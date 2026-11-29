@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useStudentJourney } from '../../../app/context'
 import { services } from '../../../services/service-gateway'
-import type { ProjectStatusHistoryDto } from '../../../types/backend'
+import { isActionAllowed, type ProjectStatusHistoryDto } from '../../../types/backend'
 import { projectStatusLabel } from '../utils/project-status'
 import { PageLoading } from '../../../components/ui/PageLoading'
 import { Avatar } from '../../../components/ui/Avatar'
@@ -36,23 +36,116 @@ export function ProjectLifecyclePage() {
   if (journey.isLoading) return <PageLoading />
   if (journey.error) return <ExecutionPage title="Hồ sơ đồ án"><ExState message="Chưa tải được hồ sơ đồ án. Hãy thử lại." retry={() => void journey.refreshAll()} /></ExecutionPage>
   if (!project || !team) return <ExecutionPage title="Hồ sơ đồ án"><ExState title="Nhóm chưa có hồ sơ đồ án" message="Hoàn thiện điều kiện nhóm rồi tạo đề cương để đăng ký." action={<Link className="ex-button" to="/project/register">Tạo đề cương</Link>} /></ExecutionPage>
+  const normalizedStatus = project.status.replaceAll('_', '').toUpperCase()
+  const isTeamLeader = Boolean(team.members.some((member) => member.userId === journey.profile?.id && member.isLeader))
+  const canEditDraft = journey.projectActions
+    ? isActionAllowed(journey.projectActions.actions, 'edit_project_draft')
+    : isTeamLeader && (normalizedStatus === 'DRAFT' || normalizedStatus === 'REVISIONREQUIRED')
+  const latestRevision = history.find((item) => item.newStatus.replaceAll('_', '').toUpperCase() === 'REVISIONREQUIRED') ?? null
   return <ExecutionPage
     title="Hồ sơ đồ án"
     eyebrow={project.code}
     description={`${project.title} · ${team.name} (${team.code})${semester?.name ? ` · ${semester.name}` : ''}`}
     action={
-      <button
-        type="button"
-        className="ex-button ex-button-icon"
-        aria-label="Làm mới"
-        title="Làm mới"
-        onClick={() => { void journey.refreshAll(); setRevision(value => value + 1) }}
-      >
-        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">refresh</span>
-      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        {(normalizedStatus === 'SUBMITTED' || normalizedStatus === 'UNDERREVIEW') && (
+          <Link to="/project/status" className="ex-button">
+            Theo dõi thẩm định
+          </Link>
+        )}
+        <button
+          type="button"
+          className="ex-button ex-button-icon"
+          aria-label="Làm mới"
+          title="Làm mới"
+          onClick={() => { void journey.refreshAll(); setRevision(value => value + 1) }}
+        >
+          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">refresh</span>
+        </button>
+      </div>
     }
   >
     <div className="flex flex-col gap-5">
+      {normalizedStatus === 'REVISIONREQUIRED' && (
+        <section
+          role="status"
+          className="flex flex-col justify-between gap-4 rounded-2xl border border-status-warning-border border-l-4 border-l-[var(--color-accent-amber)] bg-status-warning-bg p-5 shadow-xs lg:flex-row lg:items-center"
+        >
+          <div className="flex items-start gap-3">
+            <span className="material-symbols-outlined mt-0.5 text-[24px] text-status-warning-text" aria-hidden="true">edit_note</span>
+            <div className="space-y-1">
+              <h2 className="text-sm font-bold text-status-warning-text">
+                Bộ môn yêu cầu chỉnh sửa đề cương
+              </h2>
+              {latestRevision?.reason ? (
+                <p className="text-xs leading-relaxed text-ink-soft">
+                  <strong className="text-status-warning-text">
+                    Ý kiến từ {latestRevision.changedByName || 'Bộ môn'}:
+                  </strong>{' '}
+                  &ldquo;{historyReasonLabel(latestRevision.reason)}&rdquo;
+                </p>
+              ) : (
+                <p className="text-xs leading-relaxed text-status-warning-text">
+                  Đề cương cần được cập nhật theo phản hồi thẩm định trước khi nộp lại cho Bộ môn.
+                </p>
+              )}
+              {!canEditDraft && (
+                <p className="text-xs font-medium text-status-warning-text">
+                  Chỉ Trưởng nhóm mới có quyền chỉnh sửa và nộp lại đề cương. Hãy trao đổi với Trưởng nhóm để cập nhật theo góp ý trên.
+                </p>
+              )}
+            </div>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {canEditDraft && (
+              <Link
+                to="/project/edit"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-primary-hover"
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">edit_document</span>
+                Chỉnh sửa &amp; Nộp lại đề cương
+              </Link>
+            )}
+            <Link
+              to="/project/status"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-status-warning-border bg-card px-4 py-2 text-xs font-semibold text-ink transition-colors hover:border-primary hover:text-primary"
+            >
+              Xem tiến trình thẩm định
+            </Link>
+          </div>
+        </section>
+      )}
+      {normalizedStatus === 'DRAFT' && (
+        <section
+          role="status"
+          className="flex flex-col justify-between gap-3 rounded-2xl border border-hairline border-l-4 border-l-primary bg-card p-4 shadow-xs sm:flex-row sm:items-center"
+        >
+          <div className="space-y-0.5">
+            <h2 className="text-sm font-bold text-ink">Đề cương đang ở trạng thái bản nháp</h2>
+            <p className="text-xs text-ink-muted">
+              {canEditDraft
+                ? 'Hoàn thiện nội dung đề cương và nộp lên Bộ môn thẩm định khi đủ điều kiện.'
+                : 'Trưởng nhóm đang hoàn thiện bản nháp đề cương trước khi nộp lên Bộ môn.'}
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {canEditDraft && (
+              <Link
+                to="/project/edit"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-primary-hover"
+              >
+                Tiếp tục chỉnh sửa đề cương
+              </Link>
+            )}
+            <Link
+              to="/project/status"
+              className="inline-flex min-h-10 items-center rounded-lg border border-hairline bg-canvas px-3.5 py-2 text-xs font-semibold text-ink-soft transition-colors hover:border-primary hover:text-primary"
+            >
+              Xem trạng thái đề cương
+            </Link>
+          </div>
+        </section>
+      )}
       <StatTileRow
         tiles={[
           { icon: 'badge', label: 'Mã hồ sơ đồ án', value: project.code, caption: project.majors.map(m => m.majorCode).filter(Boolean).join(' · ') || 'Hồ sơ đề tài hiện tại', hero: true },

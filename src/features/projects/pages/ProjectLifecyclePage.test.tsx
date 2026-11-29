@@ -64,4 +64,38 @@ describe('ProjectLifecyclePage', () => {
     expect(screen.queryByText('Chưa có lịch sử đồ án.')).toBeNull()
     expect(screen.queryByText('SQL details')).toBeNull()
   })
+
+  it('shows revision feedback and edit/resubmit link on REVISION_REQUIRED for team leader', async () => {
+    mocks.useStudentJourney.mockReturnValue({
+      ...journey,
+      profile: { id: 9, fullName: 'Nguyễn Minh Khang' },
+      project: { ...journey.project, status: 'REVISION_REQUIRED' },
+      projectActions: {
+        actions: [{ code: 'edit_project_draft', allowed: true, reasons: [] }],
+      },
+    })
+    mocks.getHistory.mockResolvedValue([
+      { id: 10, projectId: 2, oldStatus: 'UNDER_REVIEW', newStatus: 'REVISION_REQUIRED', changedBy: 1, changedByName: 'Trưởng bộ môn IT', reason: 'Bổ sung sơ đồ kiến trúc tích hợp.', changedAt: '2026-11-29T10:00:00Z' },
+    ])
+    render(<ProjectLifecyclePage />, { wrapper: MemoryRouter })
+    expect(screen.getByText('Bộ môn yêu cầu chỉnh sửa đề cương')).toBeDefined()
+    expect((await screen.findAllByText(/Bổ sung sơ đồ kiến trúc tích hợp/)).length).toBeGreaterThan(0)
+    const editLink = screen.getByRole('link', { name: /Chỉnh sửa & Nộp lại đề cương/ })
+    expect(editLink.getAttribute('href')).toBe('/project/edit')
+  })
+
+  it('shows leader-only guidance without edit link on REVISION_REQUIRED for non-leader member', async () => {
+    mocks.useStudentJourney.mockReturnValue({
+      ...journey,
+      profile: { id: 12, fullName: 'Thành viên MKT' },
+      project: { ...journey.project, status: 'REVISION_REQUIRED' },
+      projectActions: {
+        actions: [{ code: 'edit_project_draft', allowed: false, reasons: ['TEAM_LEADER_REQUIRED'] }],
+      },
+    })
+    render(<ProjectLifecyclePage />, { wrapper: MemoryRouter })
+    expect(screen.getByText(/Chỉ Trưởng nhóm mới có quyền chỉnh sửa và nộp lại đề cương/)).toBeDefined()
+    expect(screen.queryByRole('link', { name: /Chỉnh sửa & Nộp lại đề cương/ })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Xem tiến trình thẩm định' }).getAttribute('href')).toBe('/project/status')
+  })
 })

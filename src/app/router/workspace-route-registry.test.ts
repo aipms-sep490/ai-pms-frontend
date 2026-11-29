@@ -58,6 +58,11 @@ describe('workspace route registry', () => {
     expect(finalizing.map(route => route.path)).toEqual(expect.arrayContaining(['/project/cold-reports', '/project/defense']))
   })
 
+  it('exposes proposal edit and status links in student sidebar while REVISION_REQUIRED', () => {
+    const revising = getWorkspaceNavigation(access({ identityRole: 'student', identityRoles: ['STUDENT'], projectId: 4, projectState: 'REVISION_REQUIRED' }))
+    expect(revising.map(route => route.path)).toEqual(expect.arrayContaining(['/project/edit', '/project/status']))
+  })
+
   it('does not expose evaluator navigation to a lecturer without a persisted evaluator capability', () => {
     const lecturer = getWorkspaceNavigation(access({ identityRole: 'lecturer', identityRoles: ['LECTURER'] }))
     const evaluator = getWorkspaceNavigation(access({ identityRole: 'lecturer', identityRoles: ['LECTURER'], assignments: ['EVALUATOR'] }))

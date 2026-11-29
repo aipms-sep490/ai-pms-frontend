@@ -264,6 +264,13 @@ export function StudentDashboardSummary() {
               >
                 Mở bàn giao cuối kỳ →
               </Link>
+            ) : project?.status === 'REVISION_REQUIRED' ? (
+              <Link
+                to="/project/edit"
+                className="inline-flex min-h-10 items-center gap-1 text-xs font-semibold text-primary underline underline-offset-4 hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                Chỉnh sửa &amp; nộp lại đề cương →
+              </Link>
             ) : null}
           </div>
 

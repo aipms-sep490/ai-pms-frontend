@@ -218,4 +218,42 @@ describe('ProjectReviewPage', () => {
     expect(screen.getByText(/Chỉ cán bộ bộ môn chủ trì mới có quyền phê duyệt cuối cùng/)).toBeTruthy()
     expect(screen.queryByText('LEAD_DEPARTMENT_REVIEWER_REQUIRED')).toBeNull()
   })
+
+  it('shows only the start-review action without the reason textarea or blocked approval box while SUBMITTED', () => {
+    const state = reviewState({
+      project: { code: 'P-1', title: 'Interdisciplinary project', teamName: 'Team Alpha', status: 'SUBMITTED', description: 'Desc', proposalSource: 'PUBLISHED_TOPIC' },
+      workflow: {
+        status: 'SUBMITTED',
+        actions: [
+          { code: 'start_review', allowed: true, reasons: [] },
+          { code: 'approve_project', allowed: false, reasons: ['INVALID_PROJECT_STATE', 'DEPARTMENT_APPROVALS_INCOMPLETE'] },
+        ],
+      },
+      canStart: true,
+    })
+    hook.useProjectReview.mockReturnValue(state)
+    detailPage()
+    expect(screen.getByRole('button', { name: 'Bắt đầu thẩm định' })).toBeTruthy()
+    expect(screen.queryByPlaceholderText(/lý do/i)).toBeNull()
+    expect(screen.queryByText('Chưa thể phê duyệt đề cương')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Phê duyệt đề cương' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu thẩm định' }))
+    expect(state.beginReview).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows a waiting-for-student-revision notice without the textarea or blocked approval box while REVISION_REQUIRED', () => {
+    hook.useProjectReview.mockReturnValue(reviewState({
+      project: { code: 'P-1', title: 'Interdisciplinary project', teamName: 'Team Alpha', status: 'REVISION_REQUIRED', description: 'Desc', proposalSource: 'STUDENT_PROPOSAL' },
+      workflow: {
+        status: 'REVISION_REQUIRED',
+        actions: [
+          { code: 'approve_project', allowed: false, reasons: ['INVALID_PROJECT_STATE'] },
+        ],
+      },
+    }))
+    detailPage()
+    expect(screen.getByText('Đang chờ nhóm sinh viên chỉnh sửa')).toBeTruthy()
+    expect(screen.queryByPlaceholderText(/lý do/i)).toBeNull()
+    expect(screen.queryByText('Chưa thể phê duyệt đề cương')).toBeNull()
+  })
 })

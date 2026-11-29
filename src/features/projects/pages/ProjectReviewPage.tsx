@@ -348,7 +348,11 @@ export function ProjectReviewPage() {
   const isPostReviewApproved = ['APPROVED', 'SUPERVISORPENDING', 'ACTIVE', 'FINALSUBMISSION', 'COMPLETED', 'ARCHIVED'].includes(normalizedCurrentStatus)
   const isPostReviewRejected = ['REJECTED', 'CANCELLED'].includes(normalizedCurrentStatus)
   const isPostReviewFinalized = isPostReviewApproved || isPostReviewRejected
-  const hasBackendApproval = !isPostReviewFinalized && (review.workflow?.actions?.some(action => action.code === 'approve_project') ?? false)
+  const canDecide = review.canRequestRevision || review.canApprove || review.canReject || review.canApproveDepartment || review.canRejectDepartment
+  const isAwaitingStartReview = !isPostReviewFinalized && (normalizedCurrentStatus === 'SUBMITTED' || review.canStart) && !canDecide
+  const isAwaitingStudentRevision = !isPostReviewFinalized && normalizedCurrentStatus === 'REVISIONREQUIRED' && !canDecide
+  const hasBackendApproval = !isPostReviewFinalized && !isAwaitingStartReview && !isAwaitingStudentRevision
+    && (review.workflow?.actions?.some(action => action.code === 'approve_project') ?? false)
 
   return (
     <div className="workspace-page workspace-page--wide review-page mk-page-enter">
@@ -503,12 +507,41 @@ export function ProjectReviewPage() {
                   )}
                 </div>
               </div>
+            ) : isAwaitingStartReview ? (
+              <div className="space-y-3">
+                {review.canStart ? (
+                  <>
+                    <p className="text-sm text-ink-muted">
+                      Bấm <strong>Bắt đầu thẩm định</strong> để tiếp nhận hồ sơ và mở khung nhận xét cùng các thao tác phê duyệt hoặc yêu cầu chỉnh sửa.
+                    </p>
+                    <div className="review-page__actions">
+                      <Button disabled={review.pending !== null} onClick={() => void review.beginReview()}>Bắt đầu thẩm định</Button>
+                    </div>
+                  </>
+                ) : (
+                  <p role="status" className="rounded-xl border border-hairline bg-canvas p-3.5 text-sm text-ink-muted">
+                    Đề cương vừa được nộp và đang chờ Bộ môn chủ trì bấm <strong>Bắt đầu thẩm định</strong> trước khi ghi nhận ý kiến phản hồi.
+                  </p>
+                )}
+              </div>
+            ) : isAwaitingStudentRevision ? (
+              <div role="status" className="rounded-xl border border-status-warning-border bg-status-warning-bg p-4 text-sm text-status-warning-text">
+                <p className="font-semibold">Đang chờ nhóm sinh viên chỉnh sửa</p>
+                <p className="mt-1 text-xs leading-relaxed opacity-90">
+                  Yêu cầu chỉnh sửa đã được gửi tới nhóm. Khi Trưởng nhóm cập nhật và nộp lại đề cương, hồ sơ sẽ quay lại hàng đợi để tiếp tục thẩm định.
+                </p>
+              </div>
             ) : (
               <>
-                <label className="sr-only" htmlFor="review-reason">Lý do thẩm định</label>
-                {(review.canStart || review.canRequestRevision || review.canApprove || review.canReject || review.canApproveDepartment || review.canRejectDepartment) ? <textarea id="review-reason" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Nhập lý do khi yêu cầu chỉnh sửa hoặc từ chối" /> : <p className="text-sm text-ink-muted">Hồ sơ hiện không có bước thẩm định cần xử lý.</p>}
+                {canDecide ? (
+                  <>
+                    <label className="sr-only" htmlFor="review-reason">Lý do thẩm định</label>
+                    <textarea id="review-reason" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Nhập lý do khi yêu cầu chỉnh sửa hoặc từ chối" />
+                  </>
+                ) : (
+                  <p className="text-sm text-ink-muted">Hồ sơ hiện không có bước thẩm định cần xử lý.</p>
+                )}
                 <div className="review-page__actions">
-                  {review.canStart ? <Button disabled={review.pending !== null} onClick={() => void review.beginReview()}>Bắt đầu thẩm định</Button> : null}
                   {review.canRequestRevision ? <Button className="btn-revision" variant="secondary" disabled={review.pending !== null} onClick={() => void submit('revision')}>Yêu cầu chỉnh sửa</Button> : null}
                   {!hasBackendApproval && mayPresentFinalApproval ? <Button className="btn-approve" variant="primary" disabled={review.pending !== null} onClick={() => void submit('approve')}>Phê duyệt đề cương</Button> : null}
                   {!hasBackendApproval && review.canReject ? <Button className="btn-reject" variant="danger" disabled={review.pending !== null} onClick={() => void submit('reject')}>Từ chối đề cương</Button> : null}

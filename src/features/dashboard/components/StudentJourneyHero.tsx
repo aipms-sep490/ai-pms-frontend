@@ -1,12 +1,17 @@
 import { useNavigate } from 'react-router-dom'
 import { useStudentJourney } from '../../../app/context'
+import { isActionAllowed } from '../../../types/backend'
 import { getActivePrimaryAssignment } from '../../projects/utils/project-resolution.utils'
 
 export function StudentJourneyHero() {
   const navigate = useNavigate()
-  const { journeyState, team, project, assignments, semester, period, profile, error, refreshAll } = useStudentJourney()
+  const { journeyState, team, project, assignments, semester, period, profile, projectActions, error, refreshAll } = useStudentJourney()
 
   const activeSupervisor = getActivePrimaryAssignment(assignments)
+  const isLeader = Boolean(team?.members.some((member) => member.userId === profile?.id && member.isLeader))
+  const canEditRevision = projectActions
+    ? isActionAllowed(projectActions.actions, 'edit_project_draft')
+    : (team ? isLeader : true)
   const teamDisplayName = team?.name?.trim() || team?.code?.trim() || 'của bạn'
   const minTeamSize = period?.minTeamSize ?? 4
   const maxTeamSize = period?.maxTeamSize ?? 5
@@ -82,12 +87,15 @@ export function StudentJourneyHero() {
           badge: 'Cần xử lý: Yêu cầu Chỉnh sửa',
           badgeClass: 'bg-status-error-bg text-status-error-text border-status-error-border motion-safe:animate-pulse',
           title: 'Bộ môn yêu cầu nhóm chỉnh sửa lại đề cương đồ án',
-          desc: 'Đề cương của bạn đã có phản hồi từ Hội đồng thẩm định. Vui lòng đọc kỹ ý kiến nhận xét của Bộ môn, cập nhật nội dung và nộp lại trước thời hạn.',
+          desc: canEditRevision
+            ? 'Đề cương của bạn đã có phản hồi từ Hội đồng thẩm định. Vui lòng đọc kỹ ý kiến nhận xét của Bộ môn, cập nhật nội dung và nộp lại trước thời hạn.'
+            : 'Đề cương của nhóm đã có phản hồi từ Hội đồng thẩm định. Hãy xem ý kiến nhận xét và phối hợp cùng Trưởng nhóm cập nhật, nộp lại trước thời hạn.',
           icon: 'warning',
           iconBg: 'bg-danger-strong text-white',
-          ctaText: 'Xem Ý kiến & Chỉnh sửa Ngay',
-          ctaRoute: '/project/status',
-          ctaIcon: 'edit_note',
+          ctaText: canEditRevision ? 'Chỉnh sửa & Nộp lại ngay' : 'Xem ý kiến thẩm định',
+          ctaRoute: canEditRevision ? '/project/edit' : '/project/status',
+          ctaIcon: canEditRevision ? 'edit_note' : 'visibility',
+          ...(canEditRevision ? { secondaryText: 'Xem tiến trình thẩm định', secondaryRoute: '/project/status' } : {}),
         }
       case 'PROJECT_REJECTED':
         return {

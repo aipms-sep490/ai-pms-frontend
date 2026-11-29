@@ -47,4 +47,13 @@ describe('StudentJourneyHero', () => {
     fireEvent.click(screen.getByRole('button', { name: /Xem kết quả đồ án/ }))
     expect(screen.getByTestId('location').textContent).toBe('/project/result')
   })
+
+  it('links directly to proposal edit and review status when REVISION_REQUIRED', () => {
+    state.journeyState = 'REVISION_REQUIRED'
+    render(<MemoryRouter><StudentJourneyHero /><Location /></MemoryRouter>)
+    fireEvent.click(screen.getByRole('button', { name: /Chỉnh sửa & Nộp lại ngay/ }))
+    expect(screen.getByTestId('location').textContent).toBe('/project/edit')
+    fireEvent.click(screen.getByRole('button', { name: /Xem tiến trình thẩm định/ }))
+    expect(screen.getByTestId('location').textContent).toBe('/project/status')
+  })
 })

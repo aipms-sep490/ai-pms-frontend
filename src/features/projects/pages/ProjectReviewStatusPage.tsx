@@ -101,8 +101,13 @@ export function ProjectReviewStatusPage() {
             )}
             {registration.canContinueToSupervisor && <button type="button" onClick={() => navigate('/project/supervisor')} className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-primary-hover">{registration.status === 'APPROVED' ? 'Tiếp tục đến Giảng viên hướng dẫn' : 'Mời Giảng viên hướng dẫn / Mentor'}</button>}
           </div>
+          {registration.status === 'REVISIONREQUIRED' && !registration.canEdit && (
+            <p className="mt-3 text-xs font-medium text-status-warning-text">
+              Chỉ Trưởng nhóm mới có quyền chỉnh sửa và nộp lại đề cương. Bạn có thể đọc góp ý bên dưới để phối hợp cùng Trưởng nhóm cập nhật.
+            </p>
+          )}
         </section>
-        {registration.status === 'REVISIONREQUIRED' && registration.latestRevision && <RevisionAlert reason={registration.latestRevision.reason} reviewerName={registration.latestRevision.changedByName || 'Hệ thống'} timestamp={registration.latestRevision.changedAt} onEdit={() => navigate('/project/edit')} />}
+        {registration.status === 'REVISIONREQUIRED' && registration.latestRevision && <RevisionAlert reason={registration.latestRevision.reason} reviewerName={registration.latestRevision.changedByName || 'Hệ thống'} timestamp={registration.latestRevision.changedAt} onEdit={registration.canEdit ? () => navigate('/project/edit') : undefined} />}
         {(registration.status === 'DRAFT' || registration.status === 'REVISIONREQUIRED') && <RegistrationReadinessChecklist reasons={registration.submitReasons} />}
         {registration.error && <StatusError message={registration.error.kind === 'system' ? 'Không thể tải lịch sử đồ án. Hãy thử lại.' : registration.error.message} onRetry={() => void registration.loadHistory()} />}
         <section className="rounded-2xl border border-hairline bg-card p-5 shadow-xs"><h2 className="font-heading text-base font-bold text-ink">Lịch sử thay đổi trạng thái</h2>{registration.historyLoading ? <p className="mt-3 text-sm text-ink-muted">Đang tải lịch sử…</p> : registration.error && !registration.history.length ? <p className="mt-3 text-sm text-ink-muted">Lịch sử chưa tải được.</p> : <HistoryTimeline items={registration.history.map(item => ({ at: item.changedAt, actor: item.changedByName || 'Hệ thống', action: `${item.oldStatus ? projectStatusLabel(item.oldStatus) : 'Khởi tạo'} → ${projectStatusLabel(item.newStatus)}`, note: item.reason }))} emptyLabel="Chưa có lịch sử thay đổi trạng thái." />}</section>
