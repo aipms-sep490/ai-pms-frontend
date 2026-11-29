@@ -173,15 +173,17 @@ export function ProjectRegistrationFormPage() {
       <RegistrationAcademicScope scope={registration.academicScope} organizationId={journey.semester?.organizationId} />
       {(isInterdisciplinaryScope || hasMarketingScope) && (
         <section className="rounded-xl border border-hairline border-l-4 border-l-primary bg-card p-4 text-xs text-ink-soft shadow-xs space-y-1.5">
-          <p className="font-bold uppercase tracking-wider text-primary">Lưu ý quy chuẩn học vụ (POL-04 &amp; POL-05)</p>
+          <p className="font-bold uppercase tracking-wider text-primary">
+            {isInterdisciplinaryScope ? 'Hướng dẫn viết đề cương liên ngành IT × Marketing' : 'Hướng dẫn viết đề cương ngành Marketing'}
+          </p>
           {isInterdisciplinaryScope && (
             <p>
-              <strong>Tích hợp liên ngành (POL-05 / INT-*):</strong> Nhóm liên ngành IT × MKT cần mô tả rõ hạng mục tích hợp giữa sản phẩm kỹ thuật và chiến dịch/phân tích Marketing (ví dụ <code>INT-1</code> Tracking/Analytics, <code>INT-2</code> Conversion Funnel) trong mục <em>Sản phẩm kỳ vọng</em>.
+              <strong>Sản phẩm dùng chung giữa 2 ngành:</strong> Trong ô <em>Sản phẩm kỳ vọng</em>, hãy mô tả rõ phần mà IT và Marketing phối hợp trực tiếp với nhau (ví dụ: website có gắn theo dõi hành vi / A/B test để nhóm Marketing chạy và đánh giá chiến dịch).
             </p>
           )}
           {hasMarketingScope && (
             <p>
-              <strong>Giới hạn ghi nhận dữ liệu (POL-04 / Attribution Limits):</strong> Không yêu cầu cam kết doanh số tài chính thực tế; hãy nêu rõ phạm vi dữ liệu đo lường (khảo sát, A/B test, traffic thử nghiệm) trong <em>Mục tiêu đề tài</em>.
+              <strong>Cách đánh giá hiệu quả Marketing:</strong> Trong ô <em>Mục tiêu đề tài</em>, nhóm không cần cam kết doanh thu thực tế — chỉ cần nêu rõ dữ liệu sẽ dùng để đánh giá (ví dụ: kết quả khảo sát, thử nghiệm A/B, lượt truy cập thử nghiệm).
             </p>
           )}
         </section>
