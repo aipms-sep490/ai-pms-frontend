@@ -22,7 +22,7 @@ import {
   ProjectLifecyclePage, MilestoneDetailPage, GanttPage, TeamManagementPage, TopicCataloguePage, ProjectRegistrationFormPage,
   ProjectReviewStatusPage, SupervisorSelectionPage, LoginPage, ForgotPasswordPage, ProfileSecurityPage, ResetPasswordPage,
   ProfilePage, AcademicStructurePage, AcademicGovernancePage, ProjectPeriodCatalogPage, PeriodPolicyManagementPage, AdminWorkspacePage, AdminRbacPage,
-  AdminUserDetailPage, ProjectReviewPage, ProjectGovernancePage, SupervisorMonitoringPage, TopicManagementPage,
+  AdminUserDetailPage, AiTelemetryDashboardPage, ProjectReviewPage, ProjectGovernancePage, SupervisorMonitoringPage, TopicManagementPage,
   ColdTemplateManagementPage, RegistrationSourcePage, QualificationVerificationPage, DeliverablesPage,
   EvaluatorAssignmentsPage, EvaluationWorkspacePage, EvaluatorAssignmentDetailPage, EvaluatorWorkspacePage,
   ResultPublicationPage, ResultCorrectionsPage, NotificationsPage, PortfolioDashboardPage, SupervisorDashboardPage, FinalRequirementsPage,
@@ -245,6 +245,12 @@ export const appRouter = createBrowserRouter([{ element: <RouteFrame />, errorEl
           { path: 'admin/projects/*', element: <Navigate to="/admin/access" replace /> },
           { path: 'admin/access/rbac', element: <AdminRbacPage /> },
           { path: 'admin/access/users/:userId', element: <AdminUserDetailPage /> },
+        ],
+      },
+      {
+        element: <RoleRoute allowed={['admin', 'department']} />,
+        children: [
+          { path: 'admin/ai-telemetry', element: <AiTelemetryDashboardPage /> },
         ],
       },
 

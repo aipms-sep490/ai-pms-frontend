@@ -301,6 +301,7 @@ export function getBreadcrumbForPath(pathname: string): string {
   if (pathname.startsWith('/department/topics')) return 'Quản lý đề tài'
   if (pathname.startsWith('/department/cold-templates')) return 'Mẫu báo cáo chấm nguội theo ngành'
   if (pathname === '/admin/access') return 'Quản trị nền tảng'
+  if (pathname === '/admin/ai-telemetry') return 'Giám sát AI & MLOps'
   if (pathname === '/admin/access/rbac') return 'Vai trò và quyền truy cập'
   if (/^\/admin\/access\/users\/\d+(?:\/|$)/.test(pathname)) return 'Chi tiết tài khoản'
   if (pathname === '/supervisor/workspace') return 'Hướng dẫn đồ án'

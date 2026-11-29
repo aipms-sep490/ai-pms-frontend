@@ -85,6 +85,7 @@ export const workspaceRouteRegistry: readonly WorkspaceRouteMeta[] = [
 
   // Platform Administration (strictly isolated from deep project / academic operations)
   { id: 'administration-access', path: '/admin/access', title: 'Quản trị nền tảng', breadcrumb: 'Quản trị quyền', icon: 'admin_panel_settings', section: 'administration', identityRoles: ['ADMIN'], navigationVisibility: 'always' },
+  { id: 'administration-ai-telemetry', path: '/admin/ai-telemetry', title: 'Giám sát AI & MLOps', breadcrumb: 'Giám sát AI & MLOps', icon: 'monitoring', section: 'administration', identityRoles: ['ADMIN'], navigationVisibility: 'always' },
   { id: 'academic-profile-verifications', path: '/academic/profile-verifications', title: 'Xác minh hồ sơ học vụ', breadcrumb: 'Xác minh hồ sơ học vụ', icon: 'verified_user', section: 'governance', group: '4. Review Gates & kiểm soát', groupOrder: 4, identityRoles: ['DEPARTMENT_STAFF'], navigationVisibility: 'always' },
 
   // Shared Account, AI Assistant & Calendar

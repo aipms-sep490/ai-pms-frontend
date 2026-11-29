@@ -54,7 +54,52 @@ function ProgressContent({ projectId, compact = false, dock = false, onSaved }: 
       : majorScoped ? <div className={dock ? "mt-4 grid grid-cols-2 items-stretch gap-3" : "mt-4 grid items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-4"}><Metric label="Tiến độ (phạm vi ngành)" value={`${analysis.progressSummary.progressPercentage}%`} /><Metric label="Công việc quá hạn" value={analysis.progressSummary.overdueTasks} /><Metric label="Công việc vướng mắc" value={analysis.progressSummary.blockedTasks} /><Metric label="Mốc tiến độ" value="Không khả dụng" /></div>
       : <div className={dock ? "mt-4 grid grid-cols-2 items-stretch gap-3" : "mt-4 grid items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-4"}><Metric label="Tiến độ" value={`${analysis.progressSummary.progressPercentage}%`} /><Metric label="Công việc quá hạn" value={analysis.progressSummary.overdueTasks} /><Metric label="Công việc vướng mắc" value={analysis.progressSummary.blockedTasks} /><Metric label="Độ tin cậy" value={analysis.confidence === null ? 'Chưa có' : `${Math.round(analysis.confidence * 100)}%`} /></div>}
     {!compact && <><InfoList title="Tóm tắt" items={analysis.summary ? [analysis.summary] : []} empty="Chưa có tóm tắt." /><InfoList title="Tín hiệu rủi ro" items={analysis.signals?.length ? analysis.signals.map(signal => `${displayLabel(signal.severity)}: ${signal.description}`) : analysis.factors.map(factor => `${displayLabel(factor.severity)}: ${factor.explanation}`)} empty="Hệ thống chưa trả tín hiệu rủi ro cụ thể." /><InfoList title="Gợi ý tư vấn" items={analysis.recommendations} empty="Hệ thống chưa trả gợi ý tư vấn." /><p className="mt-4 text-sm text-ink-muted">Gợi ý là văn bản tham khảo; không có nút thực thi hay quyền được suy ra từ gợi ý.</p></>}
-    {analysis.riskScore !== null && <p className="mt-4 font-semibold">Chỉ số nguy cơ: {analysis.riskScore}/100</p>}
+    {analysis.riskScore !== null && (
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <p className="font-semibold text-ink">Chỉ số nguy cơ: {analysis.riskScore}/100</p>
+        {analysis.inferenceMode === 'ONNX_ENSEMBLE_HYBRID' && (
+          <span className="rounded-full border border-primary bg-primary-subtle px-2.5 py-0.5 text-xs font-semibold text-primary">
+            ML Ensemble (ONNX · {analysis.featureVersion})
+          </span>
+        )}
+      </div>
+    )}
+    {!compact && analysis.classProbabilities && Object.keys(analysis.classProbabilities).length > 0 && (
+      <section className="mt-4 rounded-lg border border-hairline bg-canvas p-3">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Phân bố xác suất rủi ro (ML Soft-Voting Ensemble)</h3>
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const).map(level => {
+            const prob = analysis.classProbabilities?.[level] ?? 0
+            return (
+              <div key={level} className="rounded-md border border-hairline bg-card p-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-ink-soft">{displayLabel(level)}</span>
+                  <span className="font-bold tabular-nums text-ink">{Math.round(prob * 100)}%</span>
+                </div>
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-canvas">
+                  <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(2, Math.round(prob * 100))}%` }} />
+                </div>
+              </div>
+            )
+          })}
+        </div>
+        {analysis.mlFeatureContributions && analysis.mlFeatureContributions.length > 0 && (
+          <div className="mt-3 border-t border-hairline pt-2.5">
+            <p className="text-xs font-semibold text-ink-soft">Yếu tố ảnh hưởng nổi bật (SHAP Attribution)</p>
+            <ul className="mt-1.5 space-y-1 text-xs text-ink-muted">
+              {analysis.mlFeatureContributions.slice(0, 3).map(item => (
+                <li key={item.feature} className="flex items-center justify-between gap-2">
+                  <span>{item.labelVi}</span>
+                  <span className={item.direction === 'INCREASES_RISK' ? 'font-semibold text-status-error-text' : item.direction === 'REDUCES_RISK' ? 'font-semibold text-status-success-text' : 'text-ink-soft'}>
+                    {item.direction === 'INCREASES_RISK' ? '↑ Tăng rủi ro' : item.direction === 'REDUCES_RISK' ? '↓ Giảm rủi ro' : '• Trung lập'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+    )}
     {analysis.projectEvidence?.length ? <InfoList title="Công việc và hạng mục liên quan" items={analysis.projectEvidence.map(e => formatEvidenceLine(e.title, e.excerpt))} empty="" /> : null}
     {analysis.generationStatus === 'FALLBACK' && <p role="status" className="mt-3 text-sm text-ink-muted">Đang dùng diễn giải từ quy tắc vì model AI chưa khả dụng.</p>}
     {analysis.limitations && <p className="mt-4 rounded-lg border border-hairline bg-canvas p-3 text-sm text-ink-soft"><span className="font-semibold">Giới hạn:</span> {analysis.limitations}</p>}

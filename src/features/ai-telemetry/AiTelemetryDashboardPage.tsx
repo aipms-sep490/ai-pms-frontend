@@ -1,0 +1,454 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Button } from '../../components/ui/Button'
+import { StatTileRow } from '../../components/ui/StatTileRow'
+import { StatusBadge } from '../../components/ui/StatusBadge'
+import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../components/ui/Table'
+import { humanizeHttpError } from '../../services/http/humanize-http-error'
+import { getAiTelemetrySummary, reindexKnowledgeEmbeddings } from './ai-telemetry-api'
+import type { AiEvalRun, AiTelemetrySummary } from './ai-telemetry.types'
+import './ai-telemetry.css'
+
+const WINDOWS = [7, 30, 90, 365] as const
+
+const EVAL_KIND_LABELS: Record<string, string> = {
+  ML_PROGRESS_RISK: 'Mô hình ML Dự báo Rủi ro Tiến độ (ONNX Ensemble)',
+  HYBRID_RAG_RETRIEVAL: 'Truy hồi Hybrid RAG (BM25 + Multilingual-E5 + RRF)',
+  TOPIC_SIMILARITY_RETRIEVAL: 'Đối chiếu Đề tài Song ngữ (ABTT E5 + RRF)',
+  LIVE_LLM_E2E: 'Kiểm thử End-to-End LLM (Groundedness & Refusal)',
+}
+
+function formatPct(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return '—'
+  return `${(value * 100).toFixed(1)}%`
+}
+
+function formatMs(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return '—'
+  if (value >= 1000) return `${(value / 1000).toFixed(2)}s`
+  return `${Math.round(value)} ms`
+}
+
+function formatDateTime(value: string | null | undefined): string {
+  if (!value) return 'Chưa ghi nhận'
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return value
+  return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' }).format(d)
+}
+
+function parseEvalExtra(run: AiEvalRun): string {
+  try {
+    const obj = JSON.parse(run.metricsJson) as Record<string, unknown>
+    if (run.evalKind === 'ML_PROGRESS_RISK') {
+      const acc = typeof obj.accuracy === 'number' ? `Acc ${(obj.accuracy * 100).toFixed(1)}%` : ''
+      const auc = typeof obj.roc_auc_ovr === 'number' ? `ROC-AUC ${obj.roc_auc_ovr.toFixed(4)}` : ''
+      const brier = typeof obj.brier_score === 'number' ? `Brier ${obj.brier_score.toFixed(4)}` : ''
+      return [acc, auc, brier].filter(Boolean).join(' · ')
+    }
+    if (run.evalKind === 'HYBRID_RAG_RETRIEVAL') {
+      const mrr = typeof obj.mrr === 'number' ? `MRR ${obj.mrr.toFixed(4)}` : ''
+      const ndcg = typeof obj.ndcg_at_5 === 'number' ? `NDCG@5 ${obj.ndcg_at_5.toFixed(4)}` : ''
+      const r1 = typeof obj.recall_at_1 === 'number' ? `R@1 ${(obj.recall_at_1 * 100).toFixed(1)}%` : ''
+      return [r1, mrr, ndcg].filter(Boolean).join(' · ')
+    }
+    if (run.evalKind === 'TOPIC_SIMILARITY_RETRIEVAL') {
+      const mrr = typeof obj.mrr === 'number' ? `MRR ${obj.mrr.toFixed(4)}` : ''
+      const r5 = typeof obj.recall_at_5 === 'number' ? `R@5 ${(obj.recall_at_5 * 100).toFixed(1)}%` : ''
+      return [r5, mrr].filter(Boolean).join(' · ')
+    }
+    if (run.evalKind === 'LIVE_LLM_E2E') {
+      const cite = typeof obj.citation_precision === 'number' ? `CitePrec ${(obj.citation_precision * 100).toFixed(1)}%` : ''
+      const ref = typeof obj.refusal_accuracy === 'number' ? `Refusal ${(obj.refusal_accuracy * 100).toFixed(1)}%` : ''
+      return [cite, ref].filter(Boolean).join(' · ')
+    }
+    return ''
+  } catch {
+    return ''
+  }
+}
+
+export function AiTelemetryDashboardPage() {
+  const [windowDays, setWindowDays] = useState<number>(30)
+  const [data, setData] = useState<AiTelemetrySummary | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [reindexing, setReindexing] = useState(false)
+  const [reindexNotice, setReindexNotice] = useState<{ text: string; isError: boolean } | null>(null)
+
+  const [refreshTick, setRefreshTick] = useState(0)
+
+  const triggerReload = useCallback(() => {
+    setLoading(true)
+    setError(null)
+    setRefreshTick(t => t + 1)
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let active = true
+    void getAiTelemetrySummary(windowDays, controller.signal)
+      .then(summary => {
+        if (!active) return
+        setData(summary)
+        setError(null)
+      })
+      .catch(reason => {
+        if (!active || controller.signal.aborted) return
+        setError(humanizeHttpError(reason, 'Không thể tải dữ liệu giám sát chất lượng AI.'))
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [windowDays, refreshTick])
+
+  const handleWindowChange = (days: number) => {
+    setWindowDays(days)
+    setLoading(true)
+    setError(null)
+  }
+
+  const handleReindex = async () => {
+    setReindexing(true)
+    setReindexNotice(null)
+    try {
+      const res = await reindexKnowledgeEmbeddings()
+      setReindexNotice({
+        text: `Đã cập nhật vector embedding cho ${res.reindexedChunks} đoạn kiến thức (${res.processedDocuments} tài liệu PUBLISHED) bằng ${res.embeddingModel} (${res.embeddingDim} chiều).`,
+        isError: false,
+      })
+      triggerReload()
+    } catch (reason) {
+      setReindexNotice({
+        text: humanizeHttpError(reason, 'Không thể tái đánh chỉ mục embedding lúc này.'),
+        isError: true,
+      })
+    } finally {
+      setReindexing(false)
+    }
+  }
+
+  return (
+    <main className="ai-telemetry-page space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-hairline bg-card p-5 shadow-xs">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">MLOps &amp; LLMOps Observability</p>
+          <h1 className="mt-1 font-heading text-2xl font-bold text-ink">Giám sát Chất lượng Mô hình AI</h1>
+          <p className="mt-1 max-w-3xl text-sm text-ink-muted">
+            Theo dõi hiệu năng vận hành thực tế của Hybrid RAG, mô hình ML Dự báo Rủi ro Tiến độ (ONNX Ensemble), độ phủ vector embedding và kết quả các cổng kiểm định chất lượng (CI Quality Gates).
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-hairline bg-canvas p-1" role="group" aria-label="Khung thời gian thống kê">
+            {WINDOWS.map(d => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => handleWindowChange(d)}
+                className={`min-h-9 rounded-md px-3 text-xs font-semibold transition-colors ${
+                  windowDays === d
+                    ? 'bg-primary text-on-primary'
+                    : 'text-ink-soft hover:bg-card hover:text-ink'
+                }`}
+              >
+                {d === 365 ? 'Toàn thời gian' : `${d} ngày`}
+              </button>
+            ))}
+          </div>
+          <Button variant="secondary" onClick={triggerReload} disabled={loading}>
+            {loading ? 'Đang tải…' : 'Làm mới'}
+          </Button>
+          <Button variant="primary" onClick={() => void handleReindex()} disabled={reindexing}>
+            {reindexing ? 'Đang re-index…' : 'Re-index Vector RAG'}
+          </Button>
+        </div>
+      </header>
+
+      {reindexNotice && (
+        <div
+          role={reindexNotice.isError ? 'alert' : 'status'}
+          className={`rounded-xl border p-4 text-sm ${
+            reindexNotice.isError
+              ? 'border-status-error-border bg-status-error-bg text-status-error-text'
+              : 'border-status-success-border bg-status-success-bg text-status-success-text'
+          }`}
+        >
+          {reindexNotice.text}
+        </div>
+      )}
+
+      {error && (
+        <section role="alert" className="rounded-xl border border-status-error-border bg-status-error-bg p-5 text-sm text-status-error-text">
+          <p className="font-semibold">{error}</p>
+          <Button variant="secondary" className="mt-3" onClick={triggerReload}>
+            Thử tải lại
+          </Button>
+        </section>
+      )}
+
+      {loading && !data && (
+        <section role="status" className="rounded-xl border border-hairline bg-card p-6 text-sm text-ink-muted">
+          Đang tổng hợp telemetry từ AI Runs, Hybrid RAG và Model Registry…
+        </section>
+      )}
+
+      {data && (
+        <>
+          <StatTileRow
+            tiles={[
+              {
+                icon: 'analytics',
+                label: 'Tổng lượt chạy AI',
+                value: data.kpi.totalRuns.toLocaleString('vi-VN'),
+                caption: `${data.kpi.completedRuns} hoàn tất · ${data.kpi.insufficientEvidenceRuns} thiếu căn cứ · 👍 ${data.kpi.positiveFeedbackCount}/👎 ${data.kpi.negativeFeedbackCount}`,
+                tone: 'info',
+              },
+              {
+                icon: 'check_circle',
+                label: 'Tỉ lệ hoàn tất (Completed)',
+                value: formatPct(data.kpi.completionRate),
+                caption: `Fallback: ${formatPct(data.kpi.fallbackRate)} (${data.kpi.fallbackRuns} lượt)`,
+                tone: data.kpi.completionRate >= 0.8 ? 'success' : 'warning',
+              },
+              {
+                icon: 'speed',
+                label: 'Độ trễ Latency P50 / P95',
+                value: `${formatMs(data.kpi.latencyP50Ms)} / ${formatMs(data.kpi.latencyP95Ms)}`,
+                caption: data.kpi.satisfactionRate === null
+                  ? 'Đo trực tiếp từ started_at → completed_at'
+                  : `Hài lòng phản hồi: ${formatPct(data.kpi.satisfactionRate)}`,
+                tone: 'neutral',
+              },
+              {
+                icon: 'hub',
+                label: 'Độ phủ Vector Index RAG',
+                value: formatPct(data.vectorIndexHealth.coverageRate),
+                caption: `${data.vectorIndexHealth.embeddedChunks}/${data.vectorIndexHealth.publishedChunks} chunks (${data.vectorIndexHealth.publishedDocuments} tài liệu)`,
+                tone: data.vectorIndexHealth.coverageRate >= 0.99 ? 'success' : 'warning',
+              },
+            ]}
+          />
+
+          {/* Model Registry: ONNX Risk Ensemble + Multilingual E5 Embedding */}
+          <div className="grid gap-5 lg:grid-cols-2">
+            <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-primary">Gói B · Supervised ML Registry</p>
+                  <h2 className="mt-1 font-heading text-lg font-semibold text-ink">
+                    Dự báo Rủi ro Tiến độ ({data.riskModelInfo.modelVersion})
+                  </h2>
+                </div>
+                <StatusBadge
+                  tone={data.riskModelInfo.isLoaded ? 'success' : 'warning'}
+                  label={data.riskModelInfo.isLoaded ? 'ONNX Runtime Active' : 'Rule Fallback'}
+                />
+              </div>
+
+              <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <MetricBox label="Accuracy (Test)" value={formatPct(data.riskModelInfo.accuracy)} />
+                <MetricBox label="Macro-F1" value={data.riskModelInfo.macroF1?.toFixed(4) ?? '—'} />
+                <MetricBox label="ROC-AUC (OvR)" value={data.riskModelInfo.rocAucOvr?.toFixed(4) ?? '—'} />
+                <MetricBox
+                  label="Vượt Rule Baseline"
+                  value={data.riskModelInfo.macroF1GainOverRule != null ? `+${(data.riskModelInfo.macroF1GainOverRule * 100).toFixed(1)}% F1` : '—'}
+                />
+              </dl>
+
+              <div className="mt-4 space-y-1 text-xs text-ink-muted">
+                <p><span className="font-semibold text-ink-soft">Kiến trúc:</span> {data.riskModelInfo.architecture}</p>
+                <p><span className="font-semibold text-ink-soft">Augmentation:</span> {data.riskModelInfo.augmentation}</p>
+                <p>
+                  <span className="font-semibold text-ink-soft">Feature Set:</span>{' '}
+                  <span className="ai-telemetry-code">{data.riskModelInfo.featureVersion}</span>
+                  {data.riskModelInfo.onnxSizeKb ? ` · Artifact ${data.riskModelInfo.onnxSizeKb} KB` : ''}
+                  {data.riskModelInfo.brierScore != null ? ` · Brier ${data.riskModelInfo.brierScore.toFixed(4)}` : ''}
+                </p>
+              </div>
+
+              {data.riskModelInfo.topShapFeatures.length > 0 && (
+                <div className="mt-5">
+                  <h3 className="text-sm font-semibold text-ink">Top đặc trưng ảnh hưởng (Global SHAP Importance)</h3>
+                  <ul className="mt-2 space-y-2">
+                    {data.riskModelInfo.topShapFeatures.slice(0, 6).map(f => {
+                      const pct = Math.min(100, Math.round(f.normalizedWeight * 100))
+                      return (
+                        <li key={f.feature} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-medium text-ink-soft">{f.labelVi} <span className="ai-telemetry-code text-ink-muted">({f.feature})</span></span>
+                            <span className="font-semibold tabular-nums text-ink">{pct}%</span>
+                          </div>
+                          <div className="ai-telemetry-bar-track">
+                            <div className="ai-telemetry-bar-fill" style={{ width: `${Math.max(4, pct * 4)}%` }} />
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              )}
+            </section>
+
+            <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-primary">Gói A · Hybrid RAG &amp; Transfer Learning</p>
+                  <h2 className="mt-1 font-heading text-lg font-semibold text-ink">
+                    Multilingual Embedding &amp; ABTT RRF
+                  </h2>
+                </div>
+                <StatusBadge
+                  tone={data.embeddingRuntime.isSemanticActive ? 'success' : 'warning'}
+                  label={data.embeddingRuntime.isSemanticActive ? 'Semantic ONNX Active' : 'Hashed Fallback'}
+                />
+              </div>
+
+              <dl className="mt-4 grid grid-cols-2 gap-3">
+                <MetricBox label="Model Embedding" value={data.embeddingRuntime.modelId} compact />
+                <MetricBox label="Số chiều Vector" value={`${data.embeddingRuntime.dimension}-dim`} />
+                <MetricBox label="Chế độ triển khai" value={data.embeddingRuntime.providerMode} />
+                <MetricBox
+                  label="Tài liệu đã đánh chỉ mục"
+                  value={`${data.vectorIndexHealth.embeddedChunks} / ${data.vectorIndexHealth.publishedChunks}`}
+                />
+              </dl>
+
+              <div className="mt-5">
+                <h3 className="text-sm font-semibold text-ink">Phân bố theo Tính năng AI ({windowDays} ngày)</h3>
+                <div className="mt-2 space-y-2.5">
+                  {data.byFeatureKind.length === 0 ? (
+                    <p className="text-sm text-ink-muted">Chưa ghi nhận lượt chạy trong khung thời gian này.</p>
+                  ) : (
+                    data.byFeatureKind.map(item => (
+                      <div key={item.featureKind} className="space-y-1">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-medium text-ink">{item.labelVi}</span>
+                          <span className="tabular-nums text-ink-muted">
+                            {item.totalRuns} lượt · Hoàn tất {formatPct(item.completionRate)} · P50 {formatMs(item.latencyP50Ms)}
+                          </span>
+                        </div>
+                        <div className="ai-telemetry-bar-track">
+                          <div
+                            className={`ai-telemetry-bar-fill ${item.completionRate >= 0.8 ? 'ai-telemetry-bar-fill--success' : 'ai-telemetry-bar-fill--warning'}`}
+                            style={{ width: `${Math.max(4, Math.round(item.completionRate * 100))}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </section>
+          </div>
+
+          {/* Golden Eval Runs & CI Quality Gates */}
+          <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-heading text-lg font-semibold text-ink">Lịch sử Benchmark &amp; Cổng Kiểm định Chất lượng (Eval Runs)</h2>
+                <p className="mt-0.5 text-sm text-ink-muted">
+                  Kết quả định lượng so sánh mô hình mới với Baseline cũ trên tập Golden Dataset và Held-Out Test.
+                </p>
+              </div>
+              <StatusBadge tone="info" label={`${data.recentEvalRuns.length} đợt đánh giá`} />
+            </div>
+            {data.recentEvalRuns.length === 0 ? (
+              <p className="mt-4 text-sm text-ink-muted">Chưa có bản ghi benchmark nào trong bảng `ai_eval_runs`.</p>
+            ) : (
+              <div className="mt-4 overflow-x-auto">
+                <Table>
+                  <TableHead>
+                    <TableRow>
+                      <TableHeaderCell>Hạng mục kiểm định</TableHeaderCell>
+                      <TableHeaderCell>Model Version</TableHeaderCell>
+                      <TableHeaderCell>Chỉ số chính</TableHeaderCell>
+                      <TableHeaderCell>Baseline</TableHeaderCell>
+                      <TableHeaderCell>Cải thiện</TableHeaderCell>
+                      <TableHeaderCell>Chi tiết đa tiêu chí</TableHeaderCell>
+                      <TableHeaderCell>Trạng thái</TableHeaderCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {data.recentEvalRuns.map(run => (
+                      <TableRow key={run.id}>
+                        <TableCell>
+                          <div className="font-medium text-ink">{EVAL_KIND_LABELS[run.evalKind] ?? run.evalKind}</div>
+                          <div className="text-xs text-ink-muted">{run.datasetVersion} · {formatDateTime(run.createdAtUtc)}</div>
+                        </TableCell>
+                        <TableCell><span className="ai-telemetry-code text-ink-soft">{run.modelVersion}</span></TableCell>
+                        <TableCell className="tabular-nums font-semibold text-ink">
+                          {run.primaryMetricName}: {run.primaryMetricValue != null ? run.primaryMetricValue.toFixed(4) : '—'}
+                        </TableCell>
+                        <TableCell className="tabular-nums text-ink-muted">
+                          {run.baselineMetricValue != null ? run.baselineMetricValue.toFixed(4) : '—'}
+                        </TableCell>
+                        <TableCell className="tabular-nums font-semibold text-status-success-text">
+                          {run.gainOverBaseline != null ? `+${(run.gainOverBaseline * 100).toFixed(1)}%` : '—'}
+                        </TableCell>
+                        <TableCell className="text-xs text-ink-soft">{parseEvalExtra(run) || '—'}</TableCell>
+                        <TableCell>
+                          <StatusBadge tone={run.status === 'PASSED' ? 'success' : 'danger'} label={run.status} />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </section>
+
+          {/* Model Version Performance Breakdown */}
+          <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs">
+            <h2 className="font-heading text-lg font-semibold text-ink">Hiệu năng thực tế theo phiên bản Model (`ModelVersion`)</h2>
+            <p className="mt-0.5 text-sm text-ink-muted">
+              Tổng hợp trực tiếp từ `dbo.ai_runs` và `dbo.academic_knowledge_query_runs` trên môi trường vận hành.
+            </p>
+            <div className="mt-4 overflow-x-auto">
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    <TableHeaderCell>Model Version</TableHeaderCell>
+                    <TableHeaderCell>Tổng lượt</TableHeaderCell>
+                    <TableHeaderCell>Completed</TableHeaderCell>
+                    <TableHeaderCell>Fallback</TableHeaderCell>
+                    <TableHeaderCell>Tỉ lệ thành công</TableHeaderCell>
+                    <TableHeaderCell>Latency P50 / P95</TableHeaderCell>
+                    <TableHeaderCell>👍 / 👎</TableHeaderCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {data.byModelVersion.map(row => (
+                    <TableRow key={row.modelVersion}>
+                      <TableCell><span className="ai-telemetry-code font-semibold text-ink">{row.modelVersion}</span></TableCell>
+                      <TableCell className="tabular-nums">{row.totalRuns}</TableCell>
+                      <TableCell className="tabular-nums">{row.completedRuns}</TableCell>
+                      <TableCell className="tabular-nums">{row.fallbackRuns}</TableCell>
+                      <TableCell className="tabular-nums font-medium">{formatPct(row.completionRate)}</TableCell>
+                      <TableCell className="tabular-nums text-ink-soft">
+                        {formatMs(row.latencyP50Ms)} / {formatMs(row.latencyP95Ms)}
+                      </TableCell>
+                      <TableCell className="tabular-nums">{row.positiveFeedback} / {row.negativeFeedback}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </section>
+        </>
+      )}
+    </main>
+  )
+}
+
+function MetricBox({ label, value, compact = false }: { label: string; value: string; compact?: boolean }) {
+  return (
+    <div className="rounded-lg border border-hairline bg-canvas p-3">
+      <dt className="text-xs text-ink-muted">{label}</dt>
+      <dd className={`mt-1 font-bold tabular-nums text-ink ${compact ? 'ai-telemetry-code break-all' : 'text-base'}`}>
+        {value}
+      </dd>
+    </div>
+  )
+}

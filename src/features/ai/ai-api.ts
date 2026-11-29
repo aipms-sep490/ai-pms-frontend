@@ -29,6 +29,16 @@ export interface ProjectProgressAnalysis {
   generationStatus?: string
   signals?: Array<{ code: string; severity: string; count: number; description: string }>
   projectEvidence?: EvidenceReference[]
+  inferenceMode?: string
+  classProbabilities?: Record<string, number> | null
+  mlFeatureContributions?: Array<{
+    feature: string
+    labelVi: string
+    observedValue: number
+    globalImportance: number
+    impactScore: number
+    direction: string
+  }> | null
 }
 export interface ReportAiSummary { projectId: number; reportId: number; reportType: string; periodStart: string; periodEnd: string; summary: { completed: string; inProgress: string; blockers: string; risks: string; nextActions: string }; contextScope: string; evidence: EvidenceReference[]; limitationNote: string | null; generatedAt: string; generationStatus: string; runId: number | null }
 export interface ProjectAssistantResponse { projectId: number; answer: string; contextScope: string; evidence: EvidenceReference[]; limitationNote: string | null; insufficientEvidence: boolean; generatedAt: string; generationStatus: string; runId: number | null }
