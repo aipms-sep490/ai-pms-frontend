@@ -32,6 +32,16 @@ describe('getTopicSimilarity', () => {
     expect(fetch).toHaveBeenCalledWith('/api/v1/topics/similarity-check?title=%C4%90%E1%BB%81+t%C3%A0i&periodWindow=3', expect.anything())
   })
 
+  it('passes excludeTopicId and excludeProjectId when checking an existing or published-topic draft', async () => {
+    const fetch = vi.fn().mockResolvedValue(ok({ exactMatch: null, similar: [] }))
+    vi.stubGlobal('fetch', fetch)
+    await getTopicSimilarity({ title: 'Đề tài', excludeTopicId: 10014, excludeProjectId: 110011 })
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/v1/topics/similarity-check?title=%C4%90%E1%BB%81+t%C3%A0i&periodWindow=3&excludeTopicId=10014&excludeProjectId=110011',
+      expect.anything(),
+    )
+  })
+
   it('returns the exact match and similar list from the backend response', async () => {
     const response = { exactMatch: { id: 5, title: 'Trùng tên' }, similar: [{ id: 6, title: 'Gần giống', semesterCode: 'FA25', score: 0.7 }] }
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(ok(response)))

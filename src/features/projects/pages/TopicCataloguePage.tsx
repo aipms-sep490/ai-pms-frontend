@@ -37,7 +37,11 @@ export function TopicCataloguePage() {
 
   const filters = useMemo(() => ({
     academicSemesterId: academic?.selectedSemester?.id,
-    projectPeriodId: academic?.periods.find((period) => period.isOpen)?.id,
+    projectPeriodId: (
+      academic?.periods.find((period) => period.periodType === 'REGISTRATION' && period.isOpen)
+      ?? academic?.periods.find((period) => period.periodType === 'REGISTRATION')
+      ?? academic?.periods.find((period) => period.isOpen)
+    )?.id,
     projectMode,
     compatibleOnly,
     status: 'PUBLISHED' as const,

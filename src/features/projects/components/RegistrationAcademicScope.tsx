@@ -29,7 +29,7 @@ export function RegistrationAcademicScope({ scope, organizationId }: { scope: Te
       <p><strong className="text-ink">Bộ môn phụ trách:</strong> {department ? `${department.departmentName} (${department.departmentCode})` : `Chưa tải được tên bộ môn (mã ${scope.leadDepartmentId})`}</p>
       <p className="sm:col-span-2"><strong className="text-ink">Ngành chính:</strong> {scope.primaryMajorId ? majorName(scope.primaryMajorId) : 'Không áp dụng'}</p>
       {scope.trackCode === 'IT_MKT' ? (
-        <p className="sm:col-span-2"><strong className="text-ink">Đầu ra Tích hợp (POL-05 · INT-*):</strong> {scope.hasIntegrationDeliverable ? 'Đã khai báo tối thiểu 1 đầu ra INT-*' : 'Chưa khai báo đầu ra INT-* bắt buộc'}</p>
+        <p className="sm:col-span-2"><strong className="text-ink">Đầu ra Tích hợp (POL-05 · INT-*):</strong> {scope.hasIntegrationDeliverable ? 'Đã khai báo tối thiểu 1 đầu ra INT-*' : 'Áp dụng mặc định theo Khung học vụ IT_MKT (INT-*)'}</p>
       ) : null}
       {scope.mktAttributionLimitsNote ? (
         <p className="sm:col-span-2"><strong className="text-ink">Giới hạn quy kết MKT (POL-04):</strong> {scope.mktAttributionLimitsNote}</p>

@@ -340,7 +340,7 @@ export function TeamManagementPage() {
               <div className="flex shrink-0 items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => navigate('/project/register')}
+                  onClick={() => navigate('/project/source')}
                   className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-bold text-white transition-colors hover:bg-primary-hover"
                 >
                   Đăng ký đề tài
@@ -484,7 +484,7 @@ export function TeamManagementPage() {
                 refreshPending={isMutationPending('refresh-eligibility', team.id)}
                 canContinueToRegistration={team.eligibility.canRegister && permissions.canCreateProjectDraft}
                 onRefresh={handleRefreshEligibility}
-                onContinueToRegistration={() => navigate('/project/register')}
+                onContinueToRegistration={() => navigate('/project/source')}
               />}
               {!rosterLocked && <AcademicScopePanel
                 teamId={team.id}

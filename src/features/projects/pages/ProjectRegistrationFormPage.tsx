@@ -83,9 +83,12 @@ export function ProjectRegistrationFormPage() {
     if (!title) return
     setSimilarityLoading(true)
     try {
+      const selectedTopicId = registrationProject?.topicId ?? registrationProject?.selectedTopic?.id ?? undefined
       const result = await services.topic.getTopicSimilarity({
         title, keywords: splitProjectTags(registration.form.keywords),
         leadDepartmentId: registration.academicScope?.leadDepartmentId,
+        excludeTopicId: selectedTopicId ?? undefined,
+        excludeProjectId: registrationProject?.id,
       })
       setSimilarity({ title, result })
     } catch { setSimilarity(null) }
@@ -142,6 +145,12 @@ export function ProjectRegistrationFormPage() {
       action={
         <div className="flex flex-wrap items-center gap-2">
           {isDirty && <StatusBadge tone="warning" label="Có thay đổi chưa lưu" />}
+          {editable && (
+            <button type="button" onClick={() => navigate('/topics')} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-primary/40 bg-primary-subtle px-3.5 py-2 text-xs font-bold text-primary transition-colors hover:bg-primary hover:text-white">
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">lightbulb</span>
+              Chọn đề tài đã công bố
+            </button>
+          )}
           <button type="button" onClick={() => navigate('/project/status')} className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-hairline bg-card px-3.5 py-2 text-xs font-semibold text-ink-soft transition-colors hover:border-primary hover:bg-primary-subtle hover:text-primary">Xem trạng thái</button>
         </div>
       }
@@ -217,27 +226,39 @@ export function ProjectRegistrationFormPage() {
         <aside className="flex flex-col gap-5 lg:sticky lg:top-6">
           {hasProject && <RegistrationReadinessChecklist reasons={registration.submitReasons} />}
           {editable && (
-            <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs">
-              <div className="mb-3 flex items-center gap-2">
-                <span className="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">fact_check</span>
-                <h2 className="font-heading text-base font-bold text-ink">Kiểm tra trùng đề tài &amp; Ý tưởng</h2>
-              </div>
-              <AiTopicSimilarityCheck key={aiScopeKey} input={{
-                teamId: journey.team?.id ?? 0,
-                ...(registrationProject ? { projectId: registrationProject.id } : {}),
-                title: registration.form.title.trim(),
-                problemStatement: registration.form.problemStatement,
-                objectives: registration.form.objectives,
-                expectedOutput: registration.form.expectedOutput,
-                domain: registration.form.domain,
-                keywords: splitProjectTags(registration.form.keywords),
-              }}>
-                <button type="button" onClick={() => void checkSimilarity()} disabled={!registration.form.title.trim() || similarityLoading} className="min-h-11 rounded-lg border border-hairline px-4 py-2 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50">
-                  {similarityLoading ? 'Đang kiểm tra…' : 'Kiểm tra trùng đề tài'}
-                </button>
-              </AiTopicSimilarityCheck>
-              <SimilarityResult result={currentSimilarity} />
-            </section>
+            isPublishedTopic ? (
+              <section className="rounded-xl border border-status-success-border bg-status-success-bg/50 p-5 shadow-xs">
+                <div className="mb-2 flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[20px] text-status-success-text" aria-hidden="true">verified</span>
+                  <h2 className="font-heading text-base font-bold text-ink">Đề tài đã được Bộ môn thẩm định</h2>
+                </div>
+                <p className="text-xs leading-relaxed text-ink-soft">
+                  Đề cương đang sử dụng <strong>đề tài thuộc Danh mục đã công bố của Bộ môn</strong> nên không cần kiểm tra trùng lặp đề tài hay ý tưởng. Bạn có thể hoàn thiện nội dung đề cương, mời GVHD/Mentor và nộp thẩm định.
+                </p>
+              </section>
+            ) : (
+              <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs">
+                <div className="mb-3 flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">fact_check</span>
+                  <h2 className="font-heading text-base font-bold text-ink">Kiểm tra trùng đề tài &amp; Ý tưởng</h2>
+                </div>
+                <AiTopicSimilarityCheck key={aiScopeKey} input={{
+                  teamId: journey.team?.id ?? 0,
+                  ...(registrationProject ? { projectId: registrationProject.id } : {}),
+                  title: registration.form.title.trim(),
+                  problemStatement: registration.form.problemStatement,
+                  objectives: registration.form.objectives,
+                  expectedOutput: registration.form.expectedOutput,
+                  domain: registration.form.domain,
+                  keywords: splitProjectTags(registration.form.keywords),
+                }}>
+                  <button type="button" onClick={() => void checkSimilarity()} disabled={!registration.form.title.trim() || similarityLoading} className="min-h-11 rounded-lg border border-hairline px-4 py-2 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50">
+                    {similarityLoading ? 'Đang kiểm tra…' : 'Kiểm tra trùng đề tài'}
+                  </button>
+                </AiTopicSimilarityCheck>
+                <SimilarityResult result={currentSimilarity} />
+              </section>
+            )
           )}
         </aside>
       </div>

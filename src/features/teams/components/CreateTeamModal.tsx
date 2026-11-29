@@ -10,7 +10,7 @@ interface CreateTeamModalProps {
   onClose: () => void
   majors?: Array<{ id: number; name: string; departmentId?: number | null }>
   defaultMajorId?: number | null
-  onSubmit: (data: { code: string; name: string; description?: string; academicScope?: { projectMode: 'SINGLE_MAJOR' | 'INTERDISCIPLINARY'; primaryMajorId: number | null; leadDepartmentId: number; trackCode?: AcademicTrackCode | null; requirements: Array<{ majorId: number; minMembers: number; maxMembers: number; responsibility: string }> } }) => Promise<void>
+  onSubmit: (data: { code: string; name: string; description?: string; academicScope?: { projectMode: 'SINGLE_MAJOR' | 'INTERDISCIPLINARY'; primaryMajorId: number | null; leadDepartmentId: number; trackCode?: AcademicTrackCode | null; hasIntegrationDeliverable?: boolean; requirements: Array<{ majorId: number; minMembers: number; maxMembers: number; responsibility: string }> } }) => Promise<void>
 }
 
 const trackLabels: Record<AcademicTrackCode, string> = {
@@ -155,6 +155,7 @@ export function CreateTeamModal({
             primaryMajorId: projectMode === 'SINGLE_MAJOR' ? orderedMajors[0] : null,
             leadDepartmentId,
             ...(selectedTrackCode ? { trackCode: selectedTrackCode } : {}),
+            ...(projectMode === 'INTERDISCIPLINARY' || selectedTrackCode === 'IT_MKT' ? { hasIntegrationDeliverable: true } : {}),
             requirements,
           },
         })

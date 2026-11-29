@@ -76,11 +76,15 @@ export async function getTopicSimilarity(params: {
   keywords?: string[]
   leadDepartmentId?: number
   periodWindow?: number
+  excludeTopicId?: number
+  excludeProjectId?: number
 }): Promise<TopicSimilarityResultDto> {
   if (env.isMockMode) return { exactMatch: null, similar: [] }
   const query = new URLSearchParams({ title: params.title, periodWindow: String(params.periodWindow ?? 3) })
   if (params.keywords?.length) query.set('keywords', params.keywords.join(','))
   if (params.leadDepartmentId) query.set('leadDepartmentId', String(params.leadDepartmentId))
+  if (params.excludeTopicId) query.set('excludeTopicId', String(params.excludeTopicId))
+  if (params.excludeProjectId) query.set('excludeProjectId', String(params.excludeProjectId))
   return httpGet<TopicSimilarityResultDto>(`/topics/similarity-check?${query.toString()}`)
 }
 

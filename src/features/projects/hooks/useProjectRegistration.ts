@@ -80,7 +80,50 @@ export function classifyProjectError(reason: unknown): ProjectRegistrationError 
     if (reason.status === 403) return { kind: 'forbidden', message: 'Bạn không có quyền hoặc phạm vi truy cập cho thao tác này.' }
     if (reason.status === 404) return { kind: 'not-found', message: 'Không tìm thấy hồ sơ đề tài trong phạm vi truy cập của bạn.' }
     if (reason.status === 409) return { kind: 'conflict', message: 'Thông tin hồ sơ hoặc điều kiện đăng ký đã thay đổi. Dữ liệu mới nhất đã được tải lại; hãy kiểm tra trước khi thực hiện lại thao tác.' }
-    if (reason.status === 400 || reason.status === 422) return { kind: 'validation', message: 'Một số thông tin chưa hợp lệ. Hãy kiểm tra và chỉnh sửa trước khi lưu.' }
+    if (reason.status === 400 || reason.status === 422) {
+      const code = (reason.problem?.code ?? reason.problem?.errorCode ?? '').toUpperCase()
+      const detail = (reason.problem?.detail ?? reason.message ?? '').trim()
+      if (code === 'INTEGRATION_DELIVERABLE_REQUIRED' || detail.includes('INT-*') || detail.includes('POL-05')) {
+        return {
+          kind: 'validation',
+          message: 'Đồ án liên ngành IT × MKT bắt buộc khai báo ít nhất 1 hạng mục tích hợp có mã INT- (ví dụ INT-01) trong ô Sản phẩm kỳ vọng hoặc Từ khóa, rồi bấm Lưu thay đổi trước khi nộp.',
+        }
+      }
+      if (code === 'ATTRIBUTION_LIMITS_REQUIRED') {
+        return {
+          kind: 'validation',
+          message: 'Đồ án có ngành Marketing cần nêu rõ giới hạn ghi nhận dữ liệu (Attribution Limits) trong ô Mục tiêu đề tài trước khi nộp.',
+        }
+      }
+      if (code === 'SUPERVISOR_NOT_CONFIRMED') {
+        return {
+          kind: 'validation',
+          message: 'Cần có Giảng viên hướng dẫn Chính chấp nhận lời mời hướng dẫn trước khi nộp đề cương.',
+        }
+      }
+      if (code.startsWith('MENTOR_NOT_CONFIRMED')) {
+        return {
+          kind: 'validation',
+          message: 'Cần đủ Mentor chuyên ngành của tất cả các ngành chấp nhận lời mời hướng dẫn trước khi nộp đề cương.',
+        }
+      }
+      if (code === 'DUPLICATE_TOPIC_TITLE') {
+        return {
+          kind: 'validation',
+          message: 'Tên đề tài bị trùng với đề tài hoặc đồ án đã có trong 3 kỳ gần nhất. Vui lòng điều chỉnh tên đề tài rồi lưu lại.',
+        }
+      }
+      if (code.startsWith('PROPOSAL_CONTENT_INCOMPLETE')) {
+        return {
+          kind: 'validation',
+          message: 'Nội dung đề cương chưa đầy đủ (cần điền đủ Bối cảnh, Mục tiêu, Sản phẩm kỳ vọng, Lĩnh vực, Công nghệ và Từ khóa).',
+        }
+      }
+      return {
+        kind: 'validation',
+        message: reason.problem?.detail?.trim() || 'Một số thông tin chưa hợp lệ. Hãy kiểm tra và chỉnh sửa trước khi lưu.',
+      }
+    }
   }
   return { kind: 'system', message: 'Chưa thể lưu thông tin lúc này. Hãy thử lại.' }
 }

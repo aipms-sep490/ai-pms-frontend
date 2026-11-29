@@ -149,6 +149,9 @@ describe('ProjectRegistrationFormPage', () => {
       expect(screen.getByText('Đề tài đã công bố')).toBeTruthy()
       expect(screen.getByText(/TOP-5 · AI topic/)).toBeTruthy()
       expect(screen.getByDisplayValue('Prefilled Project Title')).toBeTruthy()
+      expect(screen.getByText('Đề tài đã được Bộ môn thẩm định')).toBeTruthy()
+      expect(screen.queryByText('Kiểm tra trùng đề tài')).toBeNull()
+      expect(screen.queryByText('Kiểm tra ý tưởng bằng AI')).toBeNull()
     })
 
     it('Save Draft button is ENABLED when edit_project_draft is explicitly granted', async () => {

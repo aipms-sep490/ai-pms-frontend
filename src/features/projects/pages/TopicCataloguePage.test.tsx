@@ -43,6 +43,21 @@ describe('TopicCataloguePage', () => {
     expect(discovery.useTopicDiscovery.mock.calls[0][1]).toMatchObject({ academicSemesterId: 4, projectPeriodId: 9, status: 'PUBLISHED', page: 1, pageSize: 12 })
   })
 
+  it('prefers the open REGISTRATION period when multiple project periods are open simultaneously', () => {
+    workflow.useAcademicWorkflow.mockReturnValue({
+      academic: {
+        selectedSemester: { id: 4, code: 'DEMO', name: 'Demo' },
+        periods: [
+          { id: 19, periodType: 'EVALUATION', isOpen: true },
+          { id: 14, periodType: 'REGISTRATION', isOpen: true },
+        ],
+        majors: [{ id: 12, code: 'SE', name: 'Software Engineering' }],
+      },
+    })
+    page()
+    expect(discovery.useTopicDiscovery.mock.calls[0][1]).toMatchObject({ academicSemesterId: 4, projectPeriodId: 14, status: 'PUBLISHED' })
+  })
+
   it('sends the latest Project concurrency token and renders Backend provenance after selection', async () => {
     api.selectTopic.mockResolvedValue({ ...project, topicId: 5, proposalSource: 'PUBLISHED_TOPIC', selectedTopic: { id: 5, code: 'TOP-5', title: 'AI topic' }, concurrencyToken: 'fresh-token' })
     page(); await openTopic(); fireEvent.click(screen.getByRole('button', { name: 'Chọn đề tài này' }))

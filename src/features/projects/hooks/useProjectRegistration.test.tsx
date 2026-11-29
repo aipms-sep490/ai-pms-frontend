@@ -89,4 +89,15 @@ describe('useProjectRegistration', () => {
       message: expect.stringContaining('Lịch sử kiểm tra điều kiện nhóm'),
     })
   })
+
+  it('surfaces actionable Vietnamese guidance for 422 POL-05 integration deliverable requirement', () => {
+    expect(classifyProjectError(new HttpError(
+      'IT_MKT interdisciplinary proposals require at least one declared integration deliverable (INT-*) per POL-05.',
+      422,
+      { code: 'INTEGRATION_DELIVERABLE_REQUIRED', detail: 'IT_MKT interdisciplinary proposals require at least one declared integration deliverable (INT-*) per POL-05.' },
+    ))).toMatchObject({
+      kind: 'validation',
+      message: expect.stringContaining('INT-'),
+    })
+  })
 })
