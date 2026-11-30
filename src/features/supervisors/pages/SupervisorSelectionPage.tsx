@@ -17,6 +17,7 @@ import { env } from '../../../app/config/env'
 import { PageLoading } from '../../../components/ui/PageLoading'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import type { BadgeTone } from '../../../components/ui/status-badge-tone'
+import type { SupervisorCandidateDto } from '../../../types/backend'
 
 interface Slot { key: string; type: SupervisorAssignmentType; majorId?: number; label: string }
 
@@ -56,13 +57,15 @@ export function SupervisorSelectionPage() {
   ]
   const activeSlot = slotOptions.find((option) => option.key === selection.slotKey) ?? slotOptions[0] ?? null
 
-  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [selectedCandidate, setSelectedCandidate] = useState<SupervisorCandidateDto | null>(null)
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null)
   const [message, setMessage] = useState('')
   const [onlyAvailable, setOnlyAvailable] = useState(false)
   const [departmentFilter, setDepartmentFilter] = useState('')
   const [sortBy, setSortBy] = useState<'default' | 'slots_desc' | 'name_asc'>('default')
-  const selected = selection.candidates.find((candidate) => candidate.id === selectedId) ?? null
+  const selected = selectedCandidate
+    ? selection.candidates.find((candidate) => candidate.id === selectedCandidate.id) ?? selectedCandidate
+    : null
 
   const departmentOptions = useMemo(() => {
     const set = new Set<string>()
@@ -87,12 +90,12 @@ export function SupervisorSelectionPage() {
   const candidatePager = useClientPagination(visibleCandidates, 10)
   const requestPager = useClientPagination(selection.requests, 10)
 
-  const choose = (candidateId: number) => { setSelectedId(candidateId); setSelectedSlot(activeSlot) }
+  const choose = (candidate: SupervisorCandidateDto) => { setSelectedCandidate(candidate); setSelectedSlot(activeSlot) }
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (!selected || !selectedSlot) return
     const sent = await selection.send(selected, message, selectedSlot.type, selectedSlot.majorId)
-    if (sent) { setSelectedId(null); setSelectedSlot(null); setMessage('') }
+    if (sent) { setSelectedCandidate(null); setSelectedSlot(null); setMessage('') }
   }
 
   if (journey.isLoading || selection.loading) return <div className="p-6"><PageLoading label="Đang tải quy trình chọn giảng viên hướng dẫn…" /></div>
@@ -176,8 +179,8 @@ export function SupervisorSelectionPage() {
         assignmentType={activeSlot.type}
         majorId={activeSlot.majorId}
         majorNames={majorNamesMap}
-        candidateIds={new Set(selection.candidates.map(candidate => candidate.id))}
-        onPick={id => choose(id)} />}
+        candidateIds={selection.candidateLoading || hasFilters ? undefined : new Set(selection.candidates.map(candidate => candidate.id))}
+        onPickCandidate={choose} />}
 
       {(!selection.activeAssignment || selection.missingMentorMajorIds.length > 0) && <section className="workspace-surface overflow-hidden">
         {slotOptions.length === 0 ? <p className="p-5 text-sm text-ink-muted">Bạn chưa thể gửi yêu cầu hướng dẫn ở trạng thái hiện tại.</p> : <>
@@ -185,7 +188,7 @@ export function SupervisorSelectionPage() {
             <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-ink-muted">Mời cho vị trí</p>
             {slotOptions.length > 1 ? <div className="flex flex-wrap items-center gap-2">
               {slotOptions.map((option) => <button key={option.key} type="button" aria-pressed={activeSlot?.key === option.key}
-                onClick={() => { selection.setSlotKey(option.key); setSelectedId(null); setSelectedSlot(null) }}
+                onClick={() => { selection.setSlotKey(option.key); setSelectedCandidate(null); setSelectedSlot(null) }}
                 className={`min-h-9 rounded-full border px-3 text-xs font-semibold ${activeSlot?.key === option.key ? 'border-primary bg-primary text-white' : 'border-hairline bg-card text-ink-soft hover:bg-canvas'}`}>
                 {option.label}
               </button>)}
@@ -271,7 +274,7 @@ export function SupervisorSelectionPage() {
                           <p className="mt-1.5 text-xs text-ink-muted">Chuyên môn: {candidate.expertise.map((item) => item.name).join(', ') || 'Chưa cập nhật'}</p>
                         </div>
                       </div>
-                      <Button className="mt-2 md:mt-0" size="sm" variant="secondary" disabled={!activeSlot || selection.sendRequestPending} onClick={() => choose(candidate.id)}>
+                      <Button className="mt-2 md:mt-0" size="sm" variant="secondary" disabled={!activeSlot || selection.sendRequestPending} onClick={() => choose(candidate)}>
                         {slotOptions.length > 1 ? `Chọn cho ${activeSlot?.label}` : 'Chọn giảng viên'}
                       </Button>
                     </li>
@@ -300,14 +303,14 @@ export function SupervisorSelectionPage() {
         title={selected && selectedSlot ? `Gửi yêu cầu tới ${selected.fullName}` : 'Gửi yêu cầu hướng dẫn'}
         description={selectedSlot ? `Vị trí mời: ${selectedSlot.label}` : undefined}
         busy={selection.sendRequestPending}
-        onClose={() => { setSelectedId(null); setSelectedSlot(null) }}
+        onClose={() => { setSelectedCandidate(null); setSelectedSlot(null) }}
       >
         {selected && selectedSlot ? <form className="space-y-4" onSubmit={(event) => void submit(event)}>
           <div>
             <label htmlFor="request-message" className="block text-sm font-medium text-ink-soft">Lời nhắn (tùy chọn)</label>
             <textarea id="request-message" rows={4} className="mt-1 w-full rounded-lg border border-hairline bg-card p-3 text-sm text-ink focus:border-primary focus:outline-none" placeholder="Giới thiệu ngắn về hướng đề tài và kỳ vọng của nhóm…" value={message} onChange={(event) => setMessage(event.target.value)} />
           </div>
-          <div className="flex justify-end gap-2"><Button type="button" variant="secondary" disabled={selection.sendRequestPending} onClick={() => { setSelectedId(null); setSelectedSlot(null) }}>Hủy</Button><Button type="submit" disabled={selection.sendRequestPending}>Gửi yêu cầu</Button></div>
+          <div className="flex justify-end gap-2"><Button type="button" variant="secondary" disabled={selection.sendRequestPending} onClick={() => { setSelectedCandidate(null); setSelectedSlot(null) }}>Hủy</Button><Button type="submit" disabled={selection.sendRequestPending}>Gửi yêu cầu</Button></div>
         </form> : null}
       </Modal>
     </WorkspacePage>

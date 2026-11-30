@@ -40,8 +40,14 @@ describe('TeamInvitationsPanel', () => {
     expect(screen.queryByText(/User ID|API BACKEND/)).toBeNull()
   })
 
-  it('renders backend candidates, sends search and paging to the feature hook', () => {
-    const { props } = panel()
+  it('hides the candidate list until the leader types at least 2 characters of name, MSSV, or email', () => {
+    panel({ candidateSearch: '' })
+    expect(screen.getByText(/Nhập tên, MSSV hoặc email để tìm thành viên muốn mời/)).toBeTruthy()
+    expect(screen.queryByText(/Nguyễn Văn A/)).toBeNull()
+  })
+
+  it('renders backend candidates after search input, sends search and paging to the feature hook', () => {
+    const { props } = panel({ candidateSearch: 'SE19' })
 
     fireEvent.change(screen.getByPlaceholderText(/Tìm theo MSSV/), { target: { value: 'Nguyen' } })
     fireEvent.click(screen.getByText('Trước'))
@@ -52,15 +58,15 @@ describe('TeamInvitationsPanel', () => {
   })
 
   it('prevents duplicate invite submission while that candidate mutation is pending', () => {
-    const { props } = panel({ isMutationPending: vi.fn((action: string, id?: number) => action === 'invite' && id === 9) })
-    const invite = screen.getByText('Đang gửi...') as HTMLButtonElement
+    const { props } = panel({ candidateSearch: 'SE19', isMutationPending: vi.fn((action: string, id?: number) => action === 'invite' && id === 9) })
+    const invite = screen.getByRole('button', { name: /Đang gửi\.\.\./ }) as HTMLButtonElement
 
     expect(invite.disabled).toBe(true)
     expect(props.onSendInvitation).not.toHaveBeenCalled()
   })
 
   it('shows retry only for a classified candidate load error', () => {
-    const { props } = panel({ candidateError: 'Bạn không có quyền xem ứng viên.' })
+    const { props } = panel({ candidateSearch: 'SE19', candidateError: 'Bạn không có quyền xem ứng viên.' })
 
     fireEvent.click(screen.getByText('Thử lại'))
 
@@ -74,6 +80,7 @@ describe('TeamInvitationsPanel', () => {
 
   it('filters the current page of candidates by the selected unfilled major without changing the server query', () => {
     const { props } = panel({
+      candidateSearch: '19',
       candidates: { items: [candidate, marketingCandidate], page: 1, pageSize: 12, totalCount: 2, totalPages: 1 },
       unfilledMajors: [{ majorId: 7, majorName: 'Marketing', remaining: 2 }],
     })
@@ -91,7 +98,7 @@ describe('TeamInvitationsPanel', () => {
   })
 
   it('shows a page-local empty message distinct from the no-candidates message when a major filter matches nothing on this page', () => {
-    panel({ unfilledMajors: [{ majorId: 99, majorName: 'Thiết kế', remaining: 1 }] })
+    panel({ candidateSearch: 'SE19', unfilledMajors: [{ majorId: 99, majorName: 'Thiết kế', remaining: 1 }] })
     fireEvent.click(screen.getByText('Thiết kế (còn thiếu 1)'))
     expect(screen.getByText('Không có ứng viên ngành này trong trang hiện tại.')).toBeTruthy()
   })

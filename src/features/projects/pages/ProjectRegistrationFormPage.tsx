@@ -135,12 +135,23 @@ export function ProjectRegistrationFormPage() {
     registration.academicScope?.projectMode ?? null,
   ])
 
+  const filledFieldCount = [
+    registration.form.title,
+    registration.form.domain,
+    registration.form.description,
+    registration.form.problemStatement,
+    registration.form.objectives,
+    registration.form.expectedOutput,
+    registration.form.technologies,
+    registration.form.keywords,
+  ].filter((value) => value.trim().length > 0).length
+
   return (
     <WorkspacePage
       size="wide"
       eyebrow="Đăng ký đề cương đồ án"
       title={revision ? 'Chỉnh sửa và nộp lại đề cương' : hasProject ? 'Chỉnh sửa đề cương đồ án' : 'Tạo bản nháp đề cương'}
-      description={`Nhóm: ${journey.team?.name ?? 'Chưa có nhóm'}. Hình thức đồ án, ngành và bộ môn được quản lý theo thông tin học vụ.`}
+      description={`Nhóm: ${journey.team?.name ?? 'Chưa có nhóm'}. ${hasProject ? 'Hoàn thiện nội dung đề cương, mời GVHD/Mentor rồi gửi Bộ môn thẩm định.' : 'Nhập Tên đề tài và Lĩnh vực để tạo bản nháp nhanh, sau đó bổ sung chi tiết trước khi nộp.'}`}
       backTo="/project/overview"
       action={
         <div className="flex flex-wrap items-center gap-2">
@@ -156,11 +167,46 @@ export function ProjectRegistrationFormPage() {
       }
       className="pb-16"
     >
-      <div className="flex flex-col gap-6">
-
+      <div className="flex flex-col gap-5">
       {!hasProject && !registration.canCreate && <FailureState message="Chưa thể tạo bản nháp. Nhóm cần đủ điều kiện đăng ký và bạn cần là trưởng nhóm." onRetry={() => void journey.refreshAll()} />}
       {registeringNewAfterRejection && <section className="rounded-xl border border-status-error-border bg-status-error-bg p-4 text-xs text-status-error-text"><strong>Đăng ký đề tài mới sau khi đề tài trước bị từ chối.</strong><p className="mt-1">Biểu mẫu này tạo một bản nháp hoàn toàn mới; đề cương cũ vẫn được giữ trong lịch sử.</p></section>}
       {revision && registration.latestRevision && <RevisionAlert reason={registration.latestRevision.reason} reviewerName={registration.latestRevision.changedByName || 'Hệ thống'} timestamp={registration.latestRevision.changedAt} />}
+
+      {/* Compact 3-step student draft flow guide */}
+      <ol aria-label="Quy trình hoàn thiện đề cương" className="grid gap-2.5 sm:grid-cols-3">
+        <li className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-xs ${!hasProject ? 'border-primary/40 bg-primary-subtle/70 text-primary' : 'border-hairline bg-card text-ink-soft'}`}>
+          <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full font-bold ${!hasProject ? 'bg-primary text-white' : 'bg-status-success-bg text-status-success-text'}`}>
+            {hasProject ? '✓' : '1'}
+          </span>
+          <div className="min-w-0">
+            <p className="font-bold text-ink">Tạo &amp; soạn bản nháp</p>
+            <p className="truncate text-ink-muted">{hasProject ? `Đã điền ${filledFieldCount}/8 mục đề cương` : 'Chỉ cần Tên đề tài + Lĩnh vực trước'}</p>
+          </div>
+        </li>
+        <li className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-xs ${hasProject && registration.canContinueToSupervisor ? 'border-primary/40 bg-primary-subtle/70 text-primary' : 'border-hairline bg-card text-ink-soft'}`}>
+          <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full font-bold ${hasProject && !registration.canContinueToSupervisor ? 'bg-status-success-bg text-status-success-text' : hasProject ? 'bg-primary text-white' : 'bg-canvas text-ink-muted'}`}>
+            2
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-bold text-ink">Mời GVHD / Mentor</p>
+            <p className="truncate text-ink-muted">
+              {hasProject
+                ? <Link to="/project/supervisor" className="font-semibold text-primary underline underline-offset-2">Mở trang chọn giảng viên →</Link>
+                : 'Mở sau khi tạo bản nháp thành công'}
+            </p>
+          </div>
+        </li>
+        <li className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-xs ${hasProject && (revision ? registration.canResubmit : registration.canSubmit) ? 'border-status-success-border bg-status-success-bg/60' : 'border-hairline bg-card text-ink-soft'}`}>
+          <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full font-bold ${hasProject && (revision ? registration.canResubmit : registration.canSubmit) ? 'bg-status-success-text text-white' : 'bg-canvas text-ink-muted'}`}>
+            3
+          </span>
+          <div className="min-w-0">
+            <p className="font-bold text-ink">{revision ? 'Nộp lại thẩm định' : 'Nộp Bộ môn thẩm định'}</p>
+            <p className="truncate text-ink-muted">{hasProject && (revision ? registration.canResubmit : registration.canSubmit) ? 'Sẵn sàng nộp ngay' : 'Hoàn tất đủ điều kiện rồi nộp'}</p>
+          </div>
+        </li>
+      </ol>
+
       {registrationProject ? (
         <ProjectProvenance
           project={registrationProject}
@@ -170,63 +216,195 @@ export function ProjectRegistrationFormPage() {
           onDeselect={() => void handleDeselectTopic()}
         />
       ) : null}
-      <RegistrationAcademicScope scope={registration.academicScope} organizationId={journey.semester?.organizationId} />
-      {(isInterdisciplinaryScope || hasMarketingScope) && (
-        <section className="rounded-xl border border-hairline border-l-4 border-l-primary bg-card p-4 text-xs text-ink-soft shadow-xs space-y-1.5">
-          <p className="font-bold uppercase tracking-wider text-primary">
-            {isInterdisciplinaryScope ? 'Hướng dẫn viết đề cương liên ngành IT × Marketing' : 'Hướng dẫn viết đề cương ngành Marketing'}
-          </p>
-          {isInterdisciplinaryScope && (
-            <p>
-              <strong>Sản phẩm dùng chung giữa 2 ngành:</strong> Trong ô <em>Sản phẩm kỳ vọng</em>, hãy mô tả rõ phần mà IT và Marketing phối hợp trực tiếp với nhau (ví dụ: website có gắn theo dõi hành vi / A/B test để nhóm Marketing chạy và đánh giá chiến dịch).
-            </p>
-          )}
-          {hasMarketingScope && (
-            <p>
-              <strong>Cách đánh giá hiệu quả Marketing:</strong> Trong ô <em>Mục tiêu đề tài</em>, nhóm không cần cam kết doanh thu thực tế — chỉ cần nêu rõ dữ liệu sẽ dùng để đánh giá (ví dụ: kết quả khảo sát, thử nghiệm A/B, lượt truy cập thử nghiệm).
-            </p>
-          )}
-        </section>
-      )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(340px,0.9fr)] lg:items-start">
-        <form onSubmit={submit} className="flex flex-col gap-6 rounded-xl border border-hairline bg-card p-5 shadow-xs sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(320px,0.85fr)] lg:items-start">
+        <form onSubmit={submit} className="flex flex-col gap-6 rounded-2xl border border-hairline bg-card p-5 shadow-xs sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-4">
             <div>
               <h2 className="font-heading text-base font-bold text-ink">Nội dung đề cương</h2>
-              <p className="text-xs text-ink-muted"><span aria-hidden="true">*</span> Trường bắt buộc</p>
+              <p className="mt-0.5 text-xs text-ink-muted">Các trường có dấu <span className="font-bold text-status-error-text" aria-hidden="true">*</span> là bắt buộc để lưu bản nháp.</p>
             </div>
-            {isDirty && <span className="text-xs font-medium text-status-warning-text">Nhớ lưu bản nháp trước khi nộp hoặc rời trang</span>}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full border border-hairline bg-canvas px-3 py-1 text-xs font-semibold text-ink-soft">
+                Hoàn thiện {filledFieldCount}/8 mục
+              </span>
+              {isDirty && <span className="text-xs font-semibold text-status-warning-text">Chưa lưu</span>}
+            </div>
           </div>
+
           {registration.error?.kind === 'validation' && <ValidationSummary summaryRef={validationSummaryRef} fields={registration.error.fields} message={registration.error.message} />}
-          <TextField id="project-title" label="Tên đề tài" hint={isPublishedTopic ? 'Tên đề tài đã công bố được khóa theo danh mục Khoa. Hủy chọn đề tài nếu muốn tự đề xuất tên khác.' : undefined} value={registration.form.title} required disabled={!editable || isPublishedTopic} error={registration.error?.fields?.title} onChange={(value) => registration.setField('title', value)} />
-          <TextArea id="project-description" label="Mô tả ngắn" value={registration.form.description} disabled={!editable} onChange={(value) => registration.setField('description', value)} />
-          <TextArea id="project-problem" label="Bối cảnh và vấn đề cần giải quyết" value={registration.form.problemStatement} disabled={!editable} onChange={(value) => registration.setField('problemStatement', value)} />
-          <TextArea id="project-objectives" label="Mục tiêu đề tài" value={registration.form.objectives} disabled={!editable} onChange={(value) => registration.setField('objectives', value)} />
-          <TextArea id="project-output" label="Sản phẩm kỳ vọng" value={registration.form.expectedOutput} disabled={!editable} onChange={(value) => registration.setField('expectedOutput', value)} />
-          <div className="grid gap-4 md:grid-cols-3">
-            <TextField id="project-domain" label="Lĩnh vực" value={registration.form.domain} required disabled={!editable} error={registration.error?.fields?.domain} onChange={(value) => registration.setField('domain', value)} />
-            <TextField id="project-technologies" label="Công nghệ" hint="Phân cách bằng dấu phẩy" value={registration.form.technologies} disabled={!editable} error={registration.error?.fields?.technologies} onChange={(value) => registration.setField('technologies', value)} />
-            <TextField id="project-keywords" label="Từ khóa" hint="Phân cách bằng dấu phẩy" value={registration.form.keywords} disabled={!editable} error={registration.error?.fields?.keywords} onChange={(value) => registration.setField('keywords', value)} />
-          </div>
+
+          {/* Section 1: Core identity (required to create draft) */}
+          <fieldset className="space-y-4">
+            <legend className="flex w-full items-center justify-between gap-2 border-b border-hairline/70 pb-2 text-xs font-bold uppercase tracking-wider text-primary">
+              <span>1. Thông tin cơ bản</span>
+              <span className="rounded-full bg-primary-subtle px-2.5 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-primary">
+                Bắt buộc để tạo bản nháp
+              </span>
+            </legend>
+            <TextField
+              id="project-title"
+              label="Tên đề tài"
+              placeholder="Ví dụ: Nền tảng phân tích hành vi người dùng và tối ưu chiến dịch Marketing..."
+              hint={isPublishedTopic ? 'Tên đề tài đã công bố được khóa theo danh mục Khoa. Hủy chọn đề tài nếu muốn tự đề xuất tên khác.' : undefined}
+              value={registration.form.title}
+              required
+              disabled={!editable || isPublishedTopic}
+              error={registration.error?.fields?.title}
+              onChange={(value) => registration.setField('title', value)}
+            />
+            <TextField
+              id="project-domain"
+              label="Lĩnh vực"
+              placeholder="Ví dụ: Thương mại điện tử, EdTech, FinTech, Martech..."
+              value={registration.form.domain}
+              required
+              disabled={!editable}
+              error={registration.error?.fields?.domain}
+              onChange={(value) => registration.setField('domain', value)}
+            />
+            <TextArea
+              id="project-description"
+              label="Mô tả ngắn"
+              placeholder="Tóm tắt ngắn gọn ý tưởng cốt lõi, đối tượng người dùng và giá trị chính của đồ án (2–4 câu)..."
+              value={registration.form.description}
+              disabled={!editable}
+              onChange={(value) => registration.setField('description', value)}
+            />
+          </fieldset>
+
+          {/* Section 2: Detailed proposal content */}
+          <fieldset className="space-y-4">
+            <legend className="flex w-full items-center justify-between gap-2 border-b border-hairline/70 pb-2 text-xs font-bold uppercase tracking-wider text-ink-soft">
+              <span>2. Nội dung đề cương chi tiết</span>
+              <span className="rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-ink-muted">
+                Cần điền đủ trước khi nộp thẩm định
+              </span>
+            </legend>
+            {(isInterdisciplinaryScope || hasMarketingScope) && (
+              <div className="rounded-xl border border-hairline border-l-4 border-l-primary bg-canvas/70 p-3.5 text-xs text-ink-soft space-y-1.5">
+                <p className="font-bold uppercase tracking-wider text-primary">
+                  {isInterdisciplinaryScope ? 'Gợi ý viết đề cương liên ngành IT × Marketing' : 'Gợi ý viết đề cương ngành Marketing'}
+                </p>
+                {isInterdisciplinaryScope && (
+                  <p>
+                    <strong>Sản phẩm dùng chung giữa 2 ngành:</strong> Trong ô <em>Sản phẩm kỳ vọng</em>, hãy mô tả rõ phần IT và Marketing phối hợp trực tiếp với nhau (ví dụ: website có gắn theo dõi hành vi / A/B test để nhóm Marketing chạy và đánh giá chiến dịch).
+                  </p>
+                )}
+                {hasMarketingScope && (
+                  <p>
+                    <strong>Cách đánh giá hiệu quả Marketing:</strong> Trong ô <em>Mục tiêu đề tài</em>, nhóm không cần cam kết doanh thu thực tế — chỉ cần nêu rõ dữ liệu sẽ dùng để đánh giá (ví dụ: kết quả khảo sát, thử nghiệm A/B, lượt truy cập thử nghiệm).
+                  </p>
+                )}
+              </div>
+            )}
+            <TextArea
+              id="project-problem"
+              label="Bối cảnh và vấn đề cần giải quyết"
+              placeholder="Thực trạng hiện tại đang gặp vấn đề gì? Vì sao nhóm chọn giải quyết bài toán này?"
+              value={registration.form.problemStatement}
+              disabled={!editable}
+              onChange={(value) => registration.setField('problemStatement', value)}
+            />
+            <TextArea
+              id="project-objectives"
+              label="Mục tiêu đề tài"
+              placeholder={hasMarketingScope
+                ? 'Liệt kê mục tiêu cụ thể của phần kỹ thuật và Marketing (nêu rõ chỉ số / dữ liệu dùng để đánh giá như khảo sát, A/B test)...'
+                : 'Liệt kê các mục tiêu chính về nghiệp vụ và kỹ thuật mà đồ án cần đạt được...'}
+              value={registration.form.objectives}
+              disabled={!editable}
+              onChange={(value) => registration.setField('objectives', value)}
+            />
+            <TextArea
+              id="project-output"
+              label="Sản phẩm kỳ vọng"
+              placeholder={isInterdisciplinaryScope
+                ? 'Liệt kê phần mềm/hệ thống, tài liệu và hạng mục tích hợp dùng chung giữa IT và Marketing...'
+                : 'Liệt kê các sản phẩm bàn giao: ứng dụng web/mobile, tài liệu đặc tả, báo cáo kiểm thử...'}
+              value={registration.form.expectedOutput}
+              disabled={!editable}
+              onChange={(value) => registration.setField('expectedOutput', value)}
+            />
+          </fieldset>
+
+          {/* Section 3: Tech stack & keywords */}
+          <fieldset className="space-y-4">
+            <legend className="flex w-full items-center justify-between gap-2 border-b border-hairline/70 pb-2 text-xs font-bold uppercase tracking-wider text-ink-soft">
+              <span>3. Công nghệ &amp; Từ khóa</span>
+              <span className="text-[11px] font-normal normal-case tracking-normal text-ink-muted">Phân cách từng mục bằng dấu phẩy</span>
+            </legend>
+            <div className="grid gap-4 md:grid-cols-2">
+              <TextField
+                id="project-technologies"
+                label="Công nghệ"
+                placeholder="React, .NET, SQL Server, Docker"
+                hint="Phân cách bằng dấu phẩy"
+                value={registration.form.technologies}
+                disabled={!editable}
+                error={registration.error?.fields?.technologies}
+                onChange={(value) => registration.setField('technologies', value)}
+              />
+              <TextField
+                id="project-keywords"
+                label="Từ khóa"
+                placeholder="A/B testing, analytics, landing page"
+                hint="Phân cách bằng dấu phẩy"
+                value={registration.form.keywords}
+                disabled={!editable}
+                error={registration.error?.fields?.keywords}
+                onChange={(value) => registration.setField('keywords', value)}
+              />
+            </div>
+          </fieldset>
+
           {registration.error && registration.error.kind !== 'validation' && <ErrorMessage kind={registration.error.kind} message={registration.error.message} onRetry={registration.error.kind === 'system' ? () => void journey.refreshAll() : undefined} />}
+
           <footer className="flex flex-col justify-between gap-3 border-t border-hairline pt-4 sm:flex-row sm:items-center">
-            <button
-              type="button"
-              onClick={() => void save()}
-              disabled={!registration.canEdit || registration.creating || registration.saving || submitting}
-              className={hasProject
-                ? 'inline-flex min-h-11 items-center justify-center rounded-lg border border-line-strong bg-card px-4 py-2.5 text-sm font-semibold text-ink-soft transition-colors hover:border-primary hover:bg-primary-subtle hover:text-primary disabled:opacity-50'
-                : 'inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-hover shadow-primary disabled:opacity-50'}
-            >
-              {registration.creating ? 'Đang tạo nháp...' : registration.saving ? 'Đang lưu...' : hasProject ? 'Lưu thay đổi' : 'Tạo bản nháp'}
-            </button>
-            {hasProject ? <button type="submit" disabled={submitting || registration.saving || (revision ? !registration.canResubmit : !registration.canSubmit)} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-primary-hover shadow-primary disabled:opacity-50">{registration.submitting ? 'Đang nộp...' : registration.resubmitting ? 'Đang nộp lại...' : revision ? 'Nộp lại sau chỉnh sửa' : 'Nộp đề cương'}</button> : <p className="text-xs text-ink-muted">Sau khi tạo bản nháp thành công, bạn có thể rà soát và nộp bằng thao tác riêng.</p>}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => void save()}
+                disabled={!registration.canEdit || registration.creating || registration.saving || submitting}
+                className={hasProject
+                  ? 'inline-flex min-h-11 items-center justify-center rounded-lg border border-line-strong bg-card px-4 py-2.5 text-sm font-semibold text-ink-soft transition-colors hover:border-primary hover:bg-primary-subtle hover:text-primary disabled:opacity-50'
+                  : 'inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-hover shadow-primary disabled:opacity-50'}
+              >
+                {registration.creating ? 'Đang tạo nháp...' : registration.saving ? 'Đang lưu...' : hasProject ? 'Lưu thay đổi' : 'Tạo bản nháp'}
+              </button>
+              {!hasProject && (
+                <Link
+                  to="/project/source"
+                  className="inline-flex min-h-11 items-center justify-center rounded-lg border border-hairline bg-card px-4 py-2.5 text-xs font-semibold text-ink-soft transition-colors hover:border-primary hover:text-primary"
+                >
+                  Đổi cách đăng ký
+                </Link>
+              )}
+            </div>
+            {hasProject ? <button type="submit" disabled={submitting || registration.saving || (revision ? !registration.canResubmit : !registration.canSubmit)} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-primary-hover shadow-primary disabled:opacity-50">{registration.submitting ? 'Đang nộp...' : registration.resubmitting ? 'Đang nộp lại...' : revision ? 'Nộp lại sau chỉnh sửa' : 'Nộp đề cương'}</button> : <p className="text-xs text-ink-muted">Sau khi tạo bản nháp, bạn có thể tiếp tục hoàn thiện, mời GVHD/Mentor và nộp thẩm định.</p>}
           </footer>
         </form>
 
         <aside className="flex flex-col gap-5 lg:sticky lg:top-6">
           {hasProject && <RegistrationReadinessChecklist reasons={registration.submitReasons} />}
+          {hasProject && registration.canContinueToSupervisor && (
+            <section className="rounded-xl border border-primary/25 bg-primary-subtle/60 p-4 shadow-xs space-y-2.5">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">school</span>
+                <h2 className="font-heading text-sm font-bold text-ink">Mời GVHD chính &amp; Mentor</h2>
+              </div>
+              <p className="text-xs leading-relaxed text-ink-soft">
+                Bạn có thể mời Giảng viên hướng dẫn ngay ở trạng thái bản nháp để kịp xác nhận trước khi nộp đề cương.
+              </p>
+              <Link
+                to="/project/supervisor"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-primary-hover"
+              >
+                Chọn giảng viên hướng dẫn
+                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
+              </Link>
+            </section>
+          )}
           {editable && (
             isPublishedTopic ? (
               <section className="rounded-xl border border-status-success-border bg-status-success-bg/50 p-5 shadow-xs">
@@ -262,6 +440,7 @@ export function ProjectRegistrationFormPage() {
               </section>
             )
           )}
+          <RegistrationAcademicScope scope={registration.academicScope} organizationId={journey.semester?.organizationId} />
         </aside>
       </div>
       </div>
@@ -342,8 +521,8 @@ function SimilarityResult({ result }: { result: TopicSimilarityResultDto | null 
   </div>
 }
 
-function TextField({ id, label, hint, value, required, disabled, error, onChange }: { id: string; label: string; hint?: string; value: string; required?: boolean; disabled: boolean; error?: string; onChange: (value: string) => void }) { const helpId = `${id}-help`; return <label htmlFor={id} className="block text-xs font-bold uppercase tracking-wider text-ink-soft">{label}{required ? <span aria-hidden="true"> *</span> : ''}<input id={id} value={value} disabled={disabled} aria-invalid={Boolean(error)} aria-describedby={hint || error ? helpId : undefined} onChange={(event) => onChange(event.target.value)} className={`mt-1.5 min-h-11 w-full rounded-lg border bg-card px-3.5 py-2.5 text-sm font-normal text-ink normal-case tracking-normal focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20 disabled:bg-canvas disabled:text-ink-muted ${error ? 'border-status-error-border' : 'border-line-strong'}`} />{error ? <span id={helpId} className="mt-1 block text-xs font-medium normal-case tracking-normal text-status-error-text">{error}</span> : hint ? <span id={helpId} className="mt-1 block text-xs font-normal normal-case tracking-normal text-ink-muted">{hint}</span> : null}</label> }
-function TextArea({ id, label, value, disabled, onChange }: { id: string; label: string; value: string; disabled: boolean; onChange: (value: string) => void }) { return <label htmlFor={id} className="block text-xs font-bold uppercase tracking-wider text-ink-soft">{label}<textarea id={id} value={value} disabled={disabled} rows={3} onChange={(event) => onChange(event.target.value)} className="mt-1.5 w-full rounded-lg border border-line-strong bg-card px-3.5 py-2.5 text-sm font-normal text-ink normal-case tracking-normal focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20 disabled:bg-canvas disabled:text-ink-muted" /></label> }
+function TextField({ id, label, placeholder, hint, value, required, disabled, error, onChange }: { id: string; label: string; placeholder?: string; hint?: string; value: string; required?: boolean; disabled: boolean; error?: string; onChange: (value: string) => void }) { const helpId = `${id}-help`; return <label htmlFor={id} className="block text-xs font-bold uppercase tracking-wider text-ink-soft">{label}{required ? <span className="text-status-error-text" aria-hidden="true"> *</span> : ''}<input id={id} placeholder={placeholder} value={value} disabled={disabled} aria-invalid={Boolean(error)} aria-describedby={hint || error ? helpId : undefined} onChange={(event) => onChange(event.target.value)} className={`mt-1.5 min-h-11 w-full rounded-lg border bg-card px-3.5 py-2.5 text-sm font-normal text-ink normal-case tracking-normal placeholder:text-ink-muted/70 focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20 disabled:bg-canvas disabled:text-ink-muted ${error ? 'border-status-error-border' : 'border-line-strong'}`} />{error ? <span id={helpId} className="mt-1 block text-xs font-medium normal-case tracking-normal text-status-error-text">{error}</span> : hint ? <span id={helpId} className="mt-1 block text-xs font-normal normal-case tracking-normal text-ink-muted">{hint}</span> : null}</label> }
+function TextArea({ id, label, placeholder, value, disabled, onChange }: { id: string; label: string; placeholder?: string; value: string; disabled: boolean; onChange: (value: string) => void }) { return <label htmlFor={id} className="block text-xs font-bold uppercase tracking-wider text-ink-soft">{label}<textarea id={id} placeholder={placeholder} value={value} disabled={disabled} rows={3} onChange={(event) => onChange(event.target.value)} className="mt-1.5 w-full rounded-lg border border-line-strong bg-card px-3.5 py-2.5 text-sm font-normal text-ink normal-case tracking-normal placeholder:text-ink-muted/70 focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20 disabled:bg-canvas disabled:text-ink-muted" /></label> }
 function ValidationSummary({ fields = {}, message, summaryRef }: { fields?: Partial<Record<ProjectRegistrationField, string>>; message: string; summaryRef: RefObject<HTMLDivElement | null> }) {
   const labels: Record<ProjectRegistrationField, string> = {
     title: 'Tên đề tài', domain: 'Lĩnh vực', technologies: 'Công nghệ', keywords: 'Từ khóa',

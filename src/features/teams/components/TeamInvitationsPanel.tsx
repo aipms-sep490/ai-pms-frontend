@@ -141,72 +141,136 @@ export function TeamInvitationsPanel({
         <div className="flex flex-col gap-5 p-5">
           {/* Invite form (for leader only) */}
           {isLeader && !rosterLocked && (
-            <div className="flex flex-col gap-3">
-              <div className="flex items-center justify-between">
-                <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-ink-soft">
-                  <span className="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">person_add</span>
-                  Mời sinh viên vào nhóm
-                </h4>
+            <div className="flex flex-col gap-4 rounded-xl border border-hairline bg-canvas/50 p-4 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h4 className="flex items-center gap-1.5 text-sm font-bold text-ink">
+                    <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">person_add</span>
+                    Mời sinh viên vào nhóm
+                  </h4>
+                  <p className="mt-0.5 text-xs text-ink-muted">
+                    Nhập họ tên, mã sinh viên (MSSV) hoặc email để tìm đúng thành viên cần mời.
+                  </p>
+                </div>
               </div>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <input value={candidateSearch} onChange={(event) => onCandidateSearchChange(event.target.value)}
-                  placeholder="Tìm theo MSSV, họ tên hoặc email..." aria-label="Tìm sinh viên để mời"
-                  className="min-h-11 min-w-0 rounded-lg border border-line-strong bg-card px-3 py-2 text-sm text-ink focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20" />
-                <input value={message} onChange={(event) => setMessage(event.target.value)}
-                  placeholder="Lời nhắn đính kèm (không bắt buộc)" aria-label="Lời nhắn đính kèm"
-                  className="min-h-11 min-w-0 rounded-lg border border-line-strong bg-card px-3 py-2 text-sm text-ink focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20" />
+                <label className="block space-y-1.5">
+                  <span className="block text-xs font-semibold text-ink-soft">Tìm sinh viên *</span>
+                  <div className="relative">
+                    <span className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-ink-muted" aria-hidden="true">search</span>
+                    <input
+                      value={candidateSearch}
+                      onChange={(event) => onCandidateSearchChange(event.target.value)}
+                      placeholder="Tìm theo MSSV, họ tên hoặc email..."
+                      aria-label="Tìm sinh viên để mời"
+                      className="min-h-11 w-full min-w-0 rounded-lg border border-line-strong bg-card pl-9 pr-9 py-2 text-sm text-ink focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
+                    />
+                    {candidateSearch && (
+                      <button
+                        type="button"
+                        aria-label="Xóa từ khóa tìm kiếm"
+                        onClick={() => onCandidateSearchChange('')}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-muted hover:bg-canvas hover:text-ink"
+                      >
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+                      </button>
+                    )}
+                  </div>
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="block text-xs font-semibold text-ink-soft">Lời nhắn đính kèm (tùy chọn)</span>
+                  <input
+                    value={message}
+                    onChange={(event) => setMessage(event.target.value)}
+                    placeholder="Ví dụ: Nhóm đang cần bạn phụ trách phần Marketing / Backend..."
+                    aria-label="Lời nhắn đính kèm"
+                    className="min-h-11 w-full min-w-0 rounded-lg border border-line-strong bg-card px-3 py-2 text-sm text-ink focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
+                  />
+                </label>
               </div>
-              {candidateError && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-status-error-border bg-status-error-bg p-3 text-xs font-medium text-status-error-text">
-                  <p>{candidateError}</p>
-                  <button type="button" onClick={onRetryCandidates} disabled={candidateLoading} className="min-h-11 shrink-0 rounded-lg border border-current px-3 py-1.5 font-semibold disabled:opacity-50">Thử lại</button>
-                </div>
-              )}
               {unfilledMajors.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-xs font-semibold text-ink-muted">Còn thiếu:</span>
+                  <span className="text-xs font-semibold text-ink-muted">Ngành còn thiếu:</span>
                   <button type="button" onClick={() => setMajorFilter(null)}
-                    className={`min-h-9 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${majorFilter === null ? 'border border-primary/20 bg-primary-subtle text-primary' : 'text-ink-muted hover:bg-canvas hover:text-ink'}`}>
+                    className={`min-h-9 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${majorFilter === null ? 'border border-primary/25 bg-primary-subtle text-primary' : 'border border-hairline bg-card text-ink-muted hover:bg-canvas hover:text-ink'}`}>
                     Tất cả ngành
                   </button>
                   {unfilledMajors.map((entry) => (
                     <button key={entry.majorId} type="button" onClick={() => setMajorFilter(entry.majorId)}
-                      className={`min-h-9 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${majorFilter === entry.majorId ? 'border border-primary/20 bg-primary-subtle text-primary' : 'text-ink-muted hover:bg-canvas hover:text-ink'}`}>
+                      className={`min-h-9 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${majorFilter === entry.majorId ? 'border border-primary/25 bg-primary-subtle text-primary' : 'border border-hairline bg-card text-ink-muted hover:bg-canvas hover:text-ink'}`}>
                       {entry.majorName ?? 'Chuyên ngành khác'} (còn thiếu {entry.remaining})
                     </button>
                   ))}
                 </div>
               )}
-              <div className="divide-y divide-hairline">
-                {candidateLoading && candidates.items.length === 0 ? (
-                  <p className="p-3 text-xs text-ink-muted">Đang tải ứng viên phù hợp...</p>
-                ) : visibleCandidates.length === 0 ? (
-                  <p className="p-3 text-xs text-ink-muted">{majorFilter == null ? 'Không có sinh viên phù hợp với điều kiện nhóm.' : 'Không có ứng viên ngành này trong trang hiện tại.'}</p>
-                ) : visibleCandidates.map((candidate) => (
-                  <div key={candidate.userId} className="flex flex-wrap items-center justify-between gap-3 p-3 sm:flex-nowrap">
-                    <div className="flex min-w-0 items-center gap-2.5 text-xs">
-                      <Avatar name={candidate.fullName} size="sm" />
-                      <div className="min-w-0">
-                        <p className="truncate font-bold text-ink">{candidate.fullName} · {candidate.studentCode ?? candidate.email}</p>
-                        <p className="text-ink-muted">{candidate.majorCode} — {candidate.majorName}</p>
-                      </div>
-                    </div>
-                    <button type="button" onClick={() => handleSend(candidate)}
-                      disabled={!candidate.canInvite || isMutationPending('invite', candidate.userId)}
-                      className="min-h-11 shrink-0 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-primary-hover active:scale-[0.98] disabled:border disabled:border-hairline disabled:bg-canvas disabled:text-ink-muted disabled:shadow-none">
-                      {candidate.invitationStatus === 'PENDING' ? 'Đã mời' : isMutationPending('invite', candidate.userId) ? 'Đang gửi...' : 'Gửi lời mời'}
-                    </button>
-                  </div>
-                ))}
-              </div>
-              {candidates.totalPages > 1 && (
-                <div className="flex items-center justify-end gap-2 text-xs text-ink-muted">
-                  <button type="button" onClick={() => onCandidatePageChange(candidates.page - 1)} disabled={candidates.page <= 1 || candidateLoading}
-                    className="min-h-11 rounded-lg border border-hairline bg-card px-3 py-1.5 font-semibold text-ink-soft hover:bg-canvas disabled:opacity-50">Trước</button>
-                  <span>Trang {candidates.page}/{candidates.totalPages}</span>
-                  <button type="button" onClick={() => onCandidatePageChange(candidates.page + 1)} disabled={candidates.page >= candidates.totalPages || candidateLoading}
-                    className="min-h-11 rounded-lg border border-hairline bg-card px-3 py-1.5 font-semibold text-ink-soft hover:bg-canvas disabled:opacity-50">Sau</button>
+              {candidateSearch.trim().length < 2 ? (
+                <div className="flex flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-hairline bg-card px-4 py-6 text-center">
+                  <span className="material-symbols-outlined text-[26px] text-ink-muted" aria-hidden="true">person_search</span>
+                  <p className="text-xs font-semibold text-ink">
+                    {candidateSearch.trim().length === 1
+                      ? 'Nhập thêm ít nhất 1 ký tự để tìm sinh viên'
+                      : 'Nhập tên, MSSV hoặc email để tìm thành viên muốn mời'}
+                  </p>
+                  <p className="max-w-md text-xs text-ink-muted">
+                    Hệ thống chỉ hiển thị danh sách phù hợp khi bạn nhập từ khóa (tối thiểu 2 ký tự) nhằm tránh hiện toàn bộ sinh viên.
+                  </p>
                 </div>
+              ) : (
+                <>
+                  {candidateError && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-status-error-border bg-status-error-bg p-3 text-xs font-medium text-status-error-text">
+                      <p>{candidateError}</p>
+                      <button type="button" onClick={onRetryCandidates} disabled={candidateLoading} className="min-h-11 shrink-0 rounded-lg border border-current px-3 py-1.5 font-semibold disabled:opacity-50">Thử lại</button>
+                    </div>
+                  )}
+                  <div className="overflow-hidden rounded-lg border border-hairline bg-card divide-y divide-hairline">
+                    {candidateLoading && candidates.items.length === 0 ? (
+                      <p className="p-4 text-center text-xs text-ink-muted">Đang tìm sinh viên phù hợp...</p>
+                    ) : visibleCandidates.length === 0 ? (
+                      <p className="p-4 text-center text-xs text-ink-muted">
+                        {majorFilter == null
+                          ? `Không tìm thấy sinh viên phù hợp với từ khóa "${candidateSearch.trim()}".`
+                          : 'Không có ứng viên ngành này trong trang hiện tại.'}
+                      </p>
+                    ) : visibleCandidates.map((candidate) => (
+                      <div key={candidate.userId} className="flex flex-wrap items-center justify-between gap-3 p-3.5 transition-colors hover:bg-canvas/60 sm:flex-nowrap">
+                        <div className="flex min-w-0 items-center gap-3 text-xs">
+                          <Avatar name={candidate.fullName} toneSeed={candidate.userId} size="sm" shape="circle" />
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p className="truncate text-sm font-bold text-ink">{candidate.fullName}</p>
+                              {candidate.studentCode && (
+                                <span className="rounded border border-hairline bg-canvas px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-soft">
+                                  {candidate.studentCode}
+                                </span>
+                              )}
+                            </div>
+                            <p className="truncate text-xs text-ink-muted">
+                              {candidate.email} · <span className="font-medium text-ink-soft">{candidate.majorCode} — {candidate.majorName}</span>
+                            </p>
+                          </div>
+                        </div>
+                        <button type="button" onClick={() => handleSend(candidate)}
+                          disabled={!candidate.canInvite || isMutationPending('invite', candidate.userId)}
+                          className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-primary-hover active:scale-[0.98] disabled:border disabled:border-hairline disabled:bg-canvas disabled:text-ink-muted disabled:shadow-none">
+                          <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                            {candidate.invitationStatus === 'PENDING' ? 'schedule' : 'send'}
+                          </span>
+                          {candidate.invitationStatus === 'PENDING' ? 'Đã mời' : isMutationPending('invite', candidate.userId) ? 'Đang gửi...' : 'Gửi lời mời'}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  {candidates.totalPages > 1 && (
+                    <div className="flex items-center justify-end gap-2 text-xs text-ink-muted">
+                      <button type="button" onClick={() => onCandidatePageChange(candidates.page - 1)} disabled={candidates.page <= 1 || candidateLoading}
+                        className="min-h-10 rounded-lg border border-hairline bg-card px-3 py-1.5 font-semibold text-ink-soft hover:bg-canvas disabled:opacity-50">Trước</button>
+                      <span>Trang {candidates.page}/{candidates.totalPages}</span>
+                      <button type="button" onClick={() => onCandidatePageChange(candidates.page + 1)} disabled={candidates.page >= candidates.totalPages || candidateLoading}
+                        className="min-h-10 rounded-lg border border-hairline bg-card px-3 py-1.5 font-semibold text-ink-soft hover:bg-canvas disabled:opacity-50">Sau</button>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           )}

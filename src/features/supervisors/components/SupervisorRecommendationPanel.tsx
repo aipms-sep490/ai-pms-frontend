@@ -5,6 +5,7 @@ import { displayLabel } from '../../../components/ui/display-label'
 import { Pagination } from '../../../components/ui/Pagination'
 import { useClientPagination } from '../../../components/ui/useClientPagination'
 import { HttpError } from '../../../services/http/http-client'
+import type { SupervisorCandidateDto } from '../../../types/backend'
 import {
   createSupervisorRecommendationRun,
   getSupervisorRecommendationHistory,
@@ -28,6 +29,7 @@ function recommendationFailure(reason: unknown): string {
     if (reason.problem?.code === 'ACADEMIC_SCOPE_UNKNOWN') return 'Chưa thể xem gợi ý vì đồ án chưa có bản chốt phạm vi học thuật. Bạn vẫn có thể chọn giảng viên ở danh sách bên dưới.'
     if (reason.status === 401) return 'Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục.'
     if (reason.status === 403) return 'Bạn chưa có quyền xem gợi ý giảng viên cho vị trí này.'
+    if (reason.status === 409) return 'Vị trí hướng dẫn này hiện chưa mở hoặc đã được xác nhận. Bạn có thể tải lại trang để cập nhật.'
   }
   return 'Chưa tải được gợi ý giảng viên. Thử tải lại để kiểm tra.'
 }
@@ -38,7 +40,7 @@ function recommendationFailure(reason: unknown): string {
  * preview — picking a suggestion only pre-selects a candidate; the student still sends the request
  * manually. AI never creates a request or an assignment (BR-60–63).
  */
-export function SupervisorRecommendationPanel({ projectId, assignmentType = 'PRIMARY', majorId, majorNames = {}, candidateIds, onPick }: {
+export function SupervisorRecommendationPanel({ projectId, assignmentType = 'PRIMARY', majorId, majorNames = {}, candidateIds, onPick, onPickCandidate }: {
   projectId: number
   assignmentType?: SupervisorRecommendationAssignmentType
   /** Required for a DISCIPLINE_MENTOR slot; must stay unset for PRIMARY. */
@@ -47,6 +49,7 @@ export function SupervisorRecommendationPanel({ projectId, assignmentType = 'PRI
   /** Supervisor profile ids that are selectable in the current flow. */
   candidateIds?: ReadonlySet<number>
   onPick?: (supervisorId: number) => void
+  onPickCandidate?: (candidate: SupervisorCandidateDto) => void
 }) {
   const [items, setItems] = useState<SupervisorRecommendationItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -212,7 +215,7 @@ export function SupervisorRecommendationPanel({ projectId, assignmentType = 'PRI
       <>
         <ol className="mt-4 space-y-3">
           {recPager.paginatedItems.map((item, index) => <RecommendationRow key={item.candidate.id} item={item} rank={(recPager.page - 1) * recPager.pageSize + index + 1}
-            selectable={!candidateIds || candidateIds.has(item.candidate.id)} onPick={onPick} />)}
+            selectable={item.currentlyEligible !== false && (!candidateIds || candidateIds.has(item.candidate.id))} onPick={onPick} onPickCandidate={onPickCandidate} />)}
         </ol>
         {recPager.showPagination && (
           <div className="mt-4 border-t border-hairline pt-3">
@@ -252,10 +255,15 @@ function recommendationReasonLabel(code: string): string {
   return humanizeWorkflowReason(code)
 }
 
-function RecommendationRow({ item, rank, selectable, onPick }: {
-  item: SupervisorRecommendationItem; rank: number; selectable: boolean; onPick?: (supervisorId: number) => void
+function RecommendationRow({ item, rank, selectable, onPick, onPickCandidate }: {
+  item: SupervisorRecommendationItem; rank: number; selectable: boolean; onPick?: (supervisorId: number) => void; onPickCandidate?: (candidate: SupervisorCandidateDto) => void
 }) {
   const { candidate } = item
+  const hasPicker = Boolean(onPick || onPickCandidate)
+  const handlePick = () => {
+    if (onPickCandidate) onPickCandidate(candidate)
+    else onPick?.(candidate.id)
+  }
   return <li className="rounded-xl border border-hairline bg-card p-4 shadow-xs">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
@@ -297,7 +305,7 @@ function RecommendationRow({ item, rank, selectable, onPick }: {
       </div>
     )}
 
-    {onPick && selectable && <button type="button" onClick={() => onPick(candidate.id)} className="mt-3 min-h-11 rounded-lg border border-primary px-4 text-sm font-semibold text-primary hover:bg-primary-subtle">Chọn giảng viên này</button>}
-    {onPick && !selectable && <p className="mt-3 text-xs text-ink-muted">Giảng viên này hiện không nằm trong danh sách có thể mời.</p>}
+    {hasPicker && selectable && <button type="button" onClick={handlePick} className="mt-3 min-h-11 rounded-lg border border-primary px-4 text-sm font-semibold text-primary hover:bg-primary-subtle">Chọn giảng viên này</button>}
+    {hasPicker && !selectable && <p className="mt-3 text-xs text-ink-muted">Giảng viên này hiện không nằm trong danh sách có thể mời.</p>}
   </li>
 }

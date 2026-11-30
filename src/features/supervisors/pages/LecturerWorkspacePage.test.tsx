@@ -35,7 +35,7 @@ describe('LecturerWorkspacePage', () => {
       teams: { 21: { id: 21, name: 'Nhóm 1', code: 'SE28', members: [{ userId: 2, fullName: 'Leader', majorId: 3, isLeader: true }] } },
     }))
     render(<MemoryRouter><LecturerWorkspacePage /></MemoryRouter>)
-    expect(screen.getByText(/V5 Information Technology/)).toBeTruthy()
+    expect(screen.getAllByText(/V5 Information Technology/).length).toBeGreaterThan(0)
     expect(screen.queryByText(/Chuyên ngành #3/)).toBeNull()
   })
 
@@ -113,5 +113,37 @@ describe('LecturerWorkspacePage', () => {
     fireEvent.click(acceptButtons[0])
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByText('Nhận làm Mentor chuyên ngành (Kỹ thuật phần mềm)?')).toBeTruthy()
+  })
+
+  it('shows proposal description inline and opens full proposal detail modal before accepting or rejecting', () => {
+    const req = { id: 12, projectId: 9, supervisorProfileId: 4, requestedBy: 2, status: 'PENDING', requestedAt: '2026-09-15', requestMessage: 'Mong thầy hướng dẫn nhóm em' }
+    inbox.useSupervisorInbox.mockReturnValue(state({
+      requests: [req],
+      projects: {
+        9: {
+          id: 9,
+          title: 'Nền tảng phân tích hành vi người dùng',
+          code: 'PRJ-09',
+          status: 'DRAFT',
+          teamId: 21,
+          description: 'Xây dựng hệ thống thu thập sự kiện và A/B testing cho landing page.',
+          problemStatement: 'Landing page hiện tối ưu theo cảm tính, thiếu dữ liệu.',
+          objectives: 'Thu thập sự kiện và thống kê hiệu quả chiến dịch.',
+          expectedOutput: 'Web app analytics + báo cáo A/B test.',
+          majors: [{ majorId: 3, majorCode: 'SE', majorName: 'Kỹ thuật phần mềm' }],
+          tags: [{ tagType: 'DOMAIN', name: 'Martech' }, { tagType: 'TECHNOLOGY', name: 'React' }],
+        },
+      },
+      teams: { 21: { id: 21, name: 'Nhóm SE18', code: 'SE18', members: [{ userId: 2, fullName: 'Nguyễn An', majorId: 3, isLeader: true }] } },
+    }))
+    render(<MemoryRouter><LecturerWorkspacePage /></MemoryRouter>)
+    expect(screen.getByText(/Xây dựng hệ thống thu thập sự kiện/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Xem chi tiết đề cương/ }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText(/Landing page hiện tối ưu theo cảm tính/)).toBeTruthy()
+    expect(within(dialog).getByText(/Web app analytics \+ báo cáo A\/B test/)).toBeTruthy()
+    expect(within(dialog).getByText('Martech')).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Nhận hướng dẫn' }))
+    expect(screen.getByRole('dialog').textContent).toContain('Nhận làm GVHD chính?')
   })
 })

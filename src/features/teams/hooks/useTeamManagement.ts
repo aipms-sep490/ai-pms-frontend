@@ -146,15 +146,17 @@ export function useTeamManagement() {
   }, [team])
 
   const refreshCandidates = useCallback(async () => {
-    if (!team || !permissions.canInvite) {
-      setCandidates(emptyPage(candidatePage))
+    const trimmed = candidateSearch.trim()
+    if (!team || !permissions.canInvite || trimmed.length < 2) {
+      setCandidates(emptyPage(1))
       setCandidateError(null)
+      setIsLoadingCandidates(false)
       return
     }
     setIsLoadingCandidates(true)
     try {
       const result = await services.team.getInvitationCandidates(team.id, {
-        search: candidateSearch.trim() || undefined,
+        search: trimmed,
         page: candidatePage,
         pageSize: 12,
       })
@@ -174,9 +176,15 @@ export function useTeamManagement() {
 
   useEffect(() => {
     if (!team || !permissions.canInvite) return
+    if (candidateSearch.trim().length < 2) {
+      setCandidates(emptyPage(1))
+      setCandidateError(null)
+      setIsLoadingCandidates(false)
+      return
+    }
     const timer = window.setTimeout(() => void refreshCandidates(), 250)
     return () => window.clearTimeout(timer)
-  }, [refreshCandidates, team, permissions.canInvite])
+  }, [candidateSearch, refreshCandidates, team, permissions.canInvite])
 
   const setCandidateSearch = useCallback((value: string) => {
     setCandidateSearchState(value)
