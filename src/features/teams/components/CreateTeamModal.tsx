@@ -247,9 +247,17 @@ export function CreateTeamModal({
                   ))}
                 </select>
                 {activePreset && (
-                  <p className="mt-1 text-xs text-ink-muted">
-                    Định mức: {activePreset.minTeamSize}–{activePreset.maxTeamSize} thành viên · tối thiểu {activePreset.minDistinctMajors} chuyên ngành.
-                  </p>
+                  <div className="mt-1.5 space-y-1 text-xs text-ink-muted">
+                    <p>
+                      Định mức: {activePreset.minTeamSize}–{activePreset.maxTeamSize} thành viên · tối thiểu {activePreset.minDistinctMajors} chuyên ngành.
+                    </p>
+                    {activePreset.hasPublishedBlueprint && (
+                      <p className="rounded-md border border-blue-200 bg-blue-50/70 px-2.5 py-1.5 text-blue-900">
+                        Khung kế hoạch học vụ cho đường chạy này đã được Khoa công bố. Khi đồ án chuyển sang Đang thực hiện, hệ thống sẽ tự tạo sẵn lịch các cổng kiểm duyệt (G1–G3), Sprint mẫu và công việc lõi bắt buộc.
+                        {activePreset.trackCode === 'IT_MKT' && ' Lưu ý: đồ án Liên ngành bắt buộc khai báo ít nhất 1 sản phẩm tích hợp giữa 2 ngành (mã INT-*).'}
+                      </p>
+                    )}
+                  </div>
                 )}
               </div>
             )}

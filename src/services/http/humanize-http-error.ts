@@ -1,5 +1,18 @@
 import { HttpError } from './http-client'
 
+const ERROR_CODE_MAP: Record<string, string> = {
+  RESTRICTED_DELETE: 'Không thể xóa mục lõi bắt buộc gắn với cổng kiểm duyệt hoặc dữ liệu đã phát sinh lịch sử. Vui lòng giữ lại mục này.',
+  BLUEPRINT_DUAL_APPROVAL_REQUIRED: 'Khung kế hoạch liên ngành (IT × MKT) bắt buộc phải có cả Khoa chủ trì và Khoa phối hợp bấm "Duyệt Khoa" trước khi Công bố.',
+  INTEGRATION_DELIVERABLE_REQUIRED: 'Khung kế hoạch liên ngành (IT × MKT) bắt buộc phải khai báo ít nhất 1 đầu ra tích hợp (mã INT-*) áp dụng xuyên suốt từ G1–G3 đến cuối kỳ.',
+  GATE_REQUIREMENTS_REQUIRED: 'Mỗi cổng kiểm duyệt cần có ít nhất 1 tài liệu bắt buộc hoặc liên kết với Mẫu cổng kiểm duyệt có sẵn yêu cầu.',
+  BLUEPRINT_NOT_PUBLISHED: 'Học kỳ chưa có Khung kế hoạch học vụ ở trạng thái Đã công bố cho đường chạy này. Vui lòng công bố trước khi tiếp tục.',
+  IMMUTABLE_VERSION: 'Phiên bản này đã được công bố hoặc ngừng hiệu lực nên không thể chỉnh sửa trực tiếp. Hãy bấm "Nhân bản" để tạo phiên bản mới.',
+  INVALID_GATE_DEADLINE_ORDER: 'Thứ tự 3 mốc hạn không hợp lệ: Hạn nộp bài phải trước hoặc bằng Hạn chấm, và Hạn chấm phải trước hoặc bằng Hạn sửa bài.',
+  ADMIN_NOT_ACADEMIC_AUTHORITY: 'Tài khoản quản trị hệ thống (chưa có vai trò Cán bộ Khoa) không thể thực hiện thao tác học vụ này.',
+  PROJECT_NOT_ACTIVE: 'Đồ án chưa chuyển sang trạng thái Đang thực hiện (ACTIVE) nên chưa thể áp dụng khung kế hoạch.',
+  STALE_CONCURRENCY_TOKEN: 'Dữ liệu vừa được cập nhật bởi người khác. Vui lòng tải lại trang để lấy bản mới nhất rồi thử lại.',
+}
+
 const EXACT_PHRASE_MAP: Array<[RegExp, string]> = [
   [/^failed to fetch$/i, 'Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng và thử lại.'],
   [/networkerror|load failed|network request failed/i, 'Kết nối mạng bị gián đoạn. Vui lòng thử lại sau ít phút.'],
@@ -64,6 +77,13 @@ export function humanizeHttpError(
     : typeof error === 'string'
       ? error.trim()
       : ''
+
+  if (error instanceof HttpError) {
+    const code = (error.problem?.code || error.problem?.errorCode || '').trim().toUpperCase()
+    if (code && Object.hasOwn(ERROR_CODE_MAP, code)) {
+      return ERROR_CODE_MAP[code]
+    }
+  }
 
   for (const [pattern, localized] of EXACT_PHRASE_MAP) {
     if (pattern.test(rawMessage)) return localized

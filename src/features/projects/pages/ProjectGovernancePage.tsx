@@ -10,6 +10,7 @@ import type { BadgeTone } from '../../../components/ui/status-badge-tone'
 import { AssignmentManagementPanel } from '../../supervisors/components/AssignmentManagementPanel'
 import { GateDeadlineChangePanel } from '../../review-gates/components/GateDeadlineChangePanel'
 import { TeamLeaderGovernancePanel } from '../../teams/components/TeamLeaderGovernancePanel'
+import { ProjectBlueprintSummaryCard } from '../../academic/components/ProjectBlueprintSummaryCard'
 import { forceActivateProject } from '../../working-agreement/working-agreement-api'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -506,6 +507,13 @@ export function ProjectGovernancePage() {
             projectStatus={data.governance.projectStatus}
             canManage={canManage}
             onChanged={() => void load()}
+          />
+          <ProjectBlueprintSummaryCard
+            projectId={projectId}
+            audience="staff"
+            canApplyManually={canManage}
+            projectStatus={data.governance.projectStatus}
+            onApplied={() => void load()}
           />
           <GateDeadlineChangePanel
             projectId={projectId}

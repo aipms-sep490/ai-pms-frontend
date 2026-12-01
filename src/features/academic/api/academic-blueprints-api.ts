@@ -227,6 +227,25 @@ export function getSemesterTrackPresets(semesterId: number) {
   return httpGet<SemesterTrackPresetDto[]>(`/academic/semesters/${semesterId}/track-presets`)
 }
 
+export interface ProjectAppliedBlueprintDto {
+  projectId: number
+  isApplied: boolean
+  snapshotId?: number | null
+  blueprintId?: number | null
+  blueprintCode?: string | null
+  blueprintName?: string | null
+  blueprintVersion?: number | null
+  trackCode?: AcademicTrackCode | null
+  leadDepartmentId?: number | null
+  participatingDepartmentId?: number | null
+  appliedAt?: string | null
+  config?: AcademicBlueprintConfig | null
+}
+
+export function getProjectBlueprintSnapshot(projectId: number) {
+  return httpGet<ProjectAppliedBlueprintDto>(`/projects/${projectId}/blueprint-snapshot`)
+}
+
 export function dryRunBlueprintPlan(projectId: number, blueprintId?: number) {
   const qs = blueprintId ? `?blueprintId=${blueprintId}` : ''
   return httpPost<BlueprintDryRunDiffDto>(`/projects/${projectId}/blueprint-plan/dry-run${qs}`, {})

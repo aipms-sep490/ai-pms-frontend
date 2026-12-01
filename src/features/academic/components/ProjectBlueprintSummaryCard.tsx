@@ -1,0 +1,223 @@
+import { useCallback, useEffect, useState } from 'react'
+import * as api from '../api/academic-blueprints-api'
+import { humanizeHttpError } from '../../../services/http/humanize-http-error'
+
+interface ProjectBlueprintSummaryCardProps {
+  projectId: number
+  audience: 'student' | 'staff'
+  canApplyManually?: boolean
+  projectStatus?: string
+  onApplied?: () => void
+}
+
+const TRACK_LABELS: Record<api.AcademicTrackCode, string> = {
+  IT_ONLY: 'Đơn ngành CNTT',
+  MKT_ONLY: 'Đơn ngành Marketing',
+  IT_MKT: 'Liên ngành IT × Marketing',
+}
+
+function formatViDate(value?: string | null): string {
+  if (!value) return '—'
+  const parsed = new Date(value)
+  if (Number.isNaN(parsed.getTime())) return value.slice(0, 10)
+  return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(parsed)
+}
+
+export function ProjectBlueprintSummaryCard({
+  projectId,
+  audience,
+  canApplyManually = false,
+  projectStatus,
+  onApplied,
+}: ProjectBlueprintSummaryCardProps) {
+  const [snapshot, setSnapshot] = useState<api.ProjectAppliedBlueprintDto | null>(null)
+  const [dryRun, setDryRun] = useState<api.BlueprintDryRunDiffDto | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const reload = useCallback(async () => {
+    if (!Number.isInteger(projectId) || projectId <= 0) return
+    try {
+      const data = await api.getProjectBlueprintSnapshot(projectId)
+      setSnapshot(data)
+      setError(null)
+    } catch {
+      // Non-blocking when snapshot endpoint is unavailable or mocked in tests
+      setSnapshot(null)
+    }
+  }, [projectId])
+
+  useEffect(() => {
+    if (!Number.isInteger(projectId) || projectId <= 0) return
+    let active = true
+    void api.getProjectBlueprintSnapshot(projectId)
+      .then(data => {
+        if (!active) return
+        setSnapshot(data)
+        setError(null)
+      })
+      .catch(() => {
+        if (active) setSnapshot(null)
+      })
+    return () => { active = false }
+  }, [projectId])
+
+  const handleDryRun = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const diff = await api.dryRunBlueprintPlan(projectId)
+      setDryRun(diff)
+    } catch (reason) {
+      setError(humanizeHttpError(reason, 'Chưa thể mô phỏng lộ trình từ Khung kế hoạch học vụ.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleApply = async () => {
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      await api.applyBlueprintPlan(projectId)
+      setDryRun(null)
+      setNotice('Đã áp dụng Khung kế hoạch học vụ vào đồ án và gửi thông báo tới sinh viên & giảng viên hướng dẫn.')
+      await reload()
+      onApplied?.()
+    } catch (reason) {
+      setError(humanizeHttpError(reason, 'Chưa thể áp dụng Khung kế hoạch học vụ vào đồ án này.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!snapshot) return null
+  if (audience === 'student' && !snapshot.isApplied) return null
+
+  const gateRules = snapshot.config?.gateRules ?? []
+  const sprintCount = snapshot.config?.sprintRules?.length ?? 0
+  const coreTaskCount = (snapshot.config?.milestoneRules ?? []).reduce((sum, m) => sum + (m.coreTasks?.length ?? 0), 0)
+  const integrationItems = snapshot.config?.integrationDeliverables ?? []
+  const trackLabel = snapshot.trackCode ? TRACK_LABELS[snapshot.trackCode] : ''
+
+  return (
+    <section
+      aria-label="Khung kế hoạch học vụ đang áp dụng"
+      className="rounded-xl border border-hairline bg-card p-5 shadow-xs space-y-3"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-semibold text-ink">Khung kế hoạch học vụ (AcademicBlueprint)</h2>
+            {snapshot.isApplied ? (
+              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                Đã áp dụng · v{snapshot.blueprintVersion}
+              </span>
+            ) : (
+              <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800">
+                Chưa áp dụng khung
+              </span>
+            )}
+            {trackLabel && (
+              <span className="rounded-full bg-canvas border border-hairline px-2.5 py-0.5 text-xs text-ink-soft">
+                {trackLabel}
+              </span>
+            )}
+          </div>
+          {snapshot.isApplied ? (
+            <p className="text-xs text-ink-muted">
+              Đang dùng bản chụp bất biến từ <strong className="text-ink">{snapshot.blueprintName}</strong> (<code>{snapshot.blueprintCode}</code>), áp dụng lúc {formatViDate(snapshot.appliedAt)}.
+            </p>
+          ) : (
+            <p className="text-xs text-ink-muted">
+              Đồ án này chưa được khởi tạo lộ trình từ Khung kế hoạch học vụ đã công bố.
+              {projectStatus === 'ACTIVE'
+                ? ' Bạn có thể xem trước các mốc sẽ sinh ra (Dry-Run) rồi bấm Áp dụng ngay mà không làm mất các công việc nhóm đã tự chỉnh sửa.'
+                : ' Khung kế hoạch sẽ tự động áp dụng ngay khi đồ án chuyển sang trạng thái Đang thực hiện (ACTIVE).'}
+            </p>
+          )}
+        </div>
+
+        {audience === 'staff' && canApplyManually && !snapshot.isApplied && projectStatus === 'ACTIVE' && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleDryRun()}
+              className="rounded-lg border border-teal-600 px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50 disabled:opacity-50"
+            >
+              Xem trước lộ trình (Dry-Run)
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleApply()}
+              className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+            >
+              Áp dụng Blueprint ngay
+            </button>
+          </div>
+        )}
+      </div>
+
+      {error && (
+        <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+          {error}
+        </div>
+      )}
+      {notice && (
+        <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+          {notice}
+        </div>
+      )}
+
+      {snapshot.isApplied && (
+        <div className="space-y-2.5 text-xs">
+          <div className="flex flex-wrap gap-3 text-ink-soft">
+            <span>Cổng kiểm duyệt: <strong className="text-ink">{gateRules.length}</strong></span>
+            <span>Sprint mẫu: <strong className="text-ink">{sprintCount}</strong></span>
+            <span>Công việc lõi: <strong className="text-ink">{coreTaskCount}</strong></span>
+          </div>
+
+          {integrationItems.length > 0 && (
+            <div className="rounded-lg border border-blue-200 bg-blue-50/50 px-3 py-2 text-blue-950">
+              <strong>Sản phẩm tích hợp liên ngành bắt buộc (POL-05):</strong>{' '}
+              {integrationItems.map(item => `${item.code} — ${item.title}`).join('; ')}
+            </div>
+          )}
+
+          {audience === 'student' && (
+            <ul className="list-disc pl-4 space-y-1 text-ink-muted">
+              <li>Hạn nộp 3 cổng kiểm duyệt được hệ thống tự động tính theo <strong>ngày làm việc</strong> (đã trừ Thứ 7, Chủ nhật và ngày nghỉ lễ của học kỳ).</li>
+              <li>Các <strong>công việc lõi</strong> sinh ra từ khung này gắn liền với cổng kiểm duyệt nên bị khóa, sinh viên không thể xóa.</li>
+              <li>Nếu nhóm có lý do chính đáng cần lùi hạn nộp cổng, Trưởng nhóm hoặc GVHD hãy gửi <strong>Đề nghị dời hạn</strong> ở mục bên dưới để Khoa chủ trì phê duyệt.</li>
+            </ul>
+          )}
+        </div>
+      )}
+
+      {dryRun && (
+        <div className="rounded-lg border border-hairline bg-canvas p-3 space-y-2 text-xs" data-testid="governance-blueprint-dry-run">
+          <div className="font-semibold text-ink">
+            Mô phỏng áp dụng (chưa ghi dữ liệu) — Blueprint v{dryRun.blueprintVersion}: {dryRun.gates.length} cổng kiểm duyệt, {dryRun.sprints.length} Sprint, {dryRun.coreTasks.length} công việc lõi
+          </div>
+          {dryRun.preservedCustomizedItems.length > 0 && (
+            <p className="text-emerald-700">
+              Bảo toàn nguyên vẹn {dryRun.preservedCustomizedItems.length} mục nhóm đã tự tùy chỉnh: {dryRun.preservedCustomizedItems.join(', ')}
+            </p>
+          )}
+          <div className="grid gap-2 md:grid-cols-3">
+            {dryRun.gates.map(g => (
+              <div key={g.code} className="rounded border border-hairline bg-card p-2">
+                <div className="font-medium text-ink">{g.code} — {g.title}</div>
+                <div className="text-ink-muted">Nộp: {g.submissionDueAt.slice(0, 10)} · Chấm: {g.reviewWindowEndAt.slice(0, 10)} · Sửa: {g.revisionDueAt.slice(0, 10)}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}

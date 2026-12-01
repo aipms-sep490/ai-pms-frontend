@@ -10,9 +10,9 @@ import { useAuthSession } from '../../auth/context/useAuthSession'
 import { getSemesters } from '../../academic/api/governance-api'
 import { AcademicBlueprintPanel } from '../../academic/components/AcademicBlueprintPanel'
 import { readAllPages } from '../../../services/api/paged-read'
-import { HttpError } from '../../../services/http/http-client'
+import { httpGet, HttpError } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
-import type { SemesterDto } from '../../../types/backend'
+import type { PagedResult, SemesterDto } from '../../../types/backend'
 import {
   applyPreSemesterRollover,
   checkPreSemesterAiDiff,
@@ -55,6 +55,7 @@ export function PreSemesterSetupHubPage() {
   const { session } = useAuthSession()
   const workflow = useContext(AcademicWorkflowContext)
   const [semesters, setSemesters] = useState<SemesterDto[]>([])
+  const [departments, setDepartments] = useState<Array<{ id: number; code: string; name: string }>>([])
   const [targetSemesterId, setTargetSemesterId] = useState<number>(workflow?.academic?.selectedSemester?.id ?? 0)
   const [readiness, setReadiness] = useState<PreSemesterReadiness | null>(null)
   const [loading, setLoading] = useState(true)
@@ -111,6 +112,9 @@ export function PreSemesterSetupHubPage() {
         setSemesters(list)
       })
       .catch(() => { /* keep workflow context semesters if list fails */ })
+    void httpGet<PagedResult<{ id: number; code: string; name: string }>>('/academic/departments?page=1&pageSize=100', { accessToken: session.accessToken })
+      .then(res => { if (active) setDepartments(res.items ?? []) })
+      .catch(() => { /* optional lookup */ })
     return () => { active = false }
   }, [session?.accessToken])
 
@@ -411,7 +415,7 @@ export function PreSemesterSetupHubPage() {
           <AcademicBlueprintPanel
             semesterId={readiness?.semesterId ?? targetSemesterId}
             actorDepartmentId={readiness?.departmentId ?? workflow?.academic?.departments?.[0]?.id ?? undefined}
-            departments={workflow?.academic?.departments ?? []}
+            departments={departments.length > 0 ? departments : (workflow?.academic?.departments ?? [])}
           />
         </div>
       )}

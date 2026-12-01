@@ -16,6 +16,7 @@ import { EntityIdentityStrip } from '../../../components/ui/EntityIdentityStrip'
 import { WorkspaceEmptyState } from '../../../components/ui/WorkspaceState'
 import { SubmissionPreflightPanel } from '../../ai-suite/SubmissionPreflightPanel'
 import { GateDeadlineChangePanel } from '../components/GateDeadlineChangePanel'
+import { ProjectBlueprintSummaryCard } from '../../academic/components/ProjectBlueprintSummaryCard'
 
 function timelineError(error: unknown): string {
   if (error instanceof HttpError) {
@@ -192,6 +193,12 @@ export function StudentReviewTimelinePage() {
         </div>
       ) : timeline ? (
         <div className="space-y-6">
+          {Number(timeline.projectId) > 0 && (
+            <ProjectBlueprintSummaryCard
+              projectId={Number(timeline.projectId)}
+              audience="student"
+            />
+          )}
           {isLecturer && currentGate && (
             <SupervisorGateFollowupPanel
               key={`${timeline.projectId}-${currentGate.code}`}

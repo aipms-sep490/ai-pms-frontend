@@ -71,7 +71,7 @@ export function AcademicBlueprintManagementPage() {
       size="wide"
       eyebrow="Cấu hình học vụ · QD-01"
       title="Khung kế hoạch học vụ (AcademicBlueprint)"
-      description="Thiết lập khung lộ trình 4 tháng theo từng đường chạy (IT_ONLY, MKT_ONLY, IT_MKT), đồng duyệt liên khoa và cấu hình lịch ngày nghỉ lễ độc lập với lịch bảo vệ."
+      description="Thiết lập bản kế hoạch mẫu 4 tháng cho từng loại đồ án (Đơn ngành CNTT, Đơn ngành Marketing, Liên ngành IT × MKT), đồng duyệt 2 Khoa, tự động thông báo cho sinh viên khi công bố và tự khởi tạo lịch kiểm tra, Sprint & công việc lõi ngay khi đồ án bắt đầu chạy."
     >
       <div className="space-y-5">
         <section className="flex flex-wrap items-end justify-between gap-4 rounded-xl border border-hairline bg-card p-4 shadow-xs">

@@ -37,6 +37,9 @@ const cases: Array<[string[], string, Partial<Record<string, string>>]> = [
   [['SLA_REMINDER_48H', 'SLA_ESCALATION_72H'], 'PROJECT_GATE', { LECTURER: '/review/gate-assignments', DEPARTMENT_STAFF: '/department/projects/progress-matrix' }],
   [['GATE_REVIEW_ASSIGNED', 'GATE_REVIEW_SUBMITTED', 'GATE_REVISION_SUBMITTED'], 'PROJECT_GATE', { STUDENT: '/project/timeline', LECTURER: '/review/gate-assignments', DEPARTMENT_STAFF: '/department/projects/progress-matrix' }],
   [['REVIEW_POLICY_PUBLISHED'], 'PROJECT_PERIOD', { STUDENT: '/project/timeline', LECTURER: '/supervisor/workspace', DEPARTMENT_STAFF: '/department/projects/progress-matrix' }],
+  [['ACADEMIC_BLUEPRINT_SUBMITTED', 'ACADEMIC_BLUEPRINT_APPROVAL_RECORDED'], 'ACADEMIC_BLUEPRINT', { DEPARTMENT_STAFF: '/department/blueprints' }],
+  [['ACADEMIC_BLUEPRINT_PUBLISHED'], 'ACADEMIC_BLUEPRINT', { STUDENT: '/team', LECTURER: '/supervisor/workspace', DEPARTMENT_STAFF: '/department/blueprints' }],
+  [['ACADEMIC_BLUEPRINT_APPLIED'], 'PROJECT', { STUDENT: '/project/review-gates', LECTURER: '/supervisor/workspace', DEPARTMENT_STAFF: '/department/projects/17/governance' }],
 ]
 const rows = cases.flatMap(([types, entity, destinations]) => types.map(type => ({ type, entity, destinations })))
 const roles = ['STUDENT', 'LECTURER', 'DEPARTMENT_STAFF', 'ADMIN']

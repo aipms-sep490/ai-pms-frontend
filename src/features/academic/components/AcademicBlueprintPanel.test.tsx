@@ -1,11 +1,63 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
-import { AcademicBlueprintPanel } from './AcademicBlueprintPanel'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { HttpError } from '../../../services/http/http-client'
+import * as rubricApi from '../../evaluations/rubrics-api'
+import * as gateApi from '../../review-gates/api/review-gates-api'
 import * as api from '../api/academic-blueprints-api'
+import { AcademicBlueprintPanel } from './AcademicBlueprintPanel'
 
 vi.mock('../api/academic-blueprints-api')
+vi.mock('../../review-gates/api/review-gates-api', () => ({
+  getReviewGateTemplates: vi.fn(),
+}))
+vi.mock('../../evaluations/rubrics-api', () => ({
+  listRubrics: vi.fn(),
+}))
 
 describe('AcademicBlueprintPanel', () => {
+  afterEach(() => {
+    cleanup()
+  })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(gateApi.getReviewGateTemplates).mockResolvedValue([
+      {
+        id: '3',
+        code: 'PILOT-GATE-IT-MKT',
+        name: 'Review Gate chuẩn IT_MKT',
+        mode: 'INTERDISCIPLINARY',
+        major: 'IT_MKT',
+        gatesCount: 3,
+        status: 'PUBLISHED',
+        version: '1',
+        concurrencyToken: 'gt-tok',
+        gates: [],
+      },
+    ])
+    vi.mocked(rubricApi.listRubrics).mockResolvedValue({
+      items: [
+        {
+          id: 3,
+          departmentId: 1,
+          academicSemesterId: 1,
+          code: 'PILOT-RUB-ITMKT',
+          name: 'Rubric chuẩn IT_MKT',
+          description: null,
+          status: 'PUBLISHED',
+          version: 1,
+          concurrencyToken: 'rub-tok',
+          canEdit: false,
+          criteria: [],
+        },
+      ],
+      page: 1,
+      pageSize: 100,
+      totalCount: 1,
+      totalPages: 1,
+    })
+  })
+
   it('displays readiness issues, executes Dry-Run Diff preserving customized tasks, and handles dual approval', async () => {
     vi.mocked(api.listAcademicBlueprints).mockResolvedValue([
       {
@@ -18,7 +70,13 @@ describe('AcademicBlueprintPanel', () => {
         status: 'PUBLISHED',
         leadDepartmentId: 1,
         participatingDepartmentId: 2,
-        config: {},
+        config: {
+          gateRules: [
+            { code: 'G1', sequence: 1, title: 'Review 1', objective: 'Init', submissionOffsetWorkingDays: 10, reviewDurationWorkingDays: 3, revisionDurationWorkingDays: 5 },
+          ],
+          sprintRules: [{ originId: 'SP-1', name: 'Sprint 1', startOffsetWorkingDays: 0, durationWorkingDays: 10 }],
+          integrationDeliverables: [{ code: 'INT-01', title: 'Tracking Bridge', stages: ['G1', 'FINAL'] }],
+        },
         concurrencyToken: 'tok1',
         createdBy: 1,
         createdAt: '2026-09-01T00:00:00Z',
@@ -56,13 +114,91 @@ describe('AcademicBlueprintPanel', () => {
       preservedCustomizedItems: ['TASK:TASK-CUSTOM:Custom Task'],
     })
 
-    render(<AcademicBlueprintPanel semesterId={1} projectId={50} actorDepartmentId={1} />)
+    render(
+      <AcademicBlueprintPanel
+        semesterId={1}
+        projectId={50}
+        actorDepartmentId={1}
+        departments={[
+          { id: 1, code: 'IT', name: 'Khoa CNTT' },
+          { id: 2, code: 'MKT', name: 'Khoa Marketing' },
+        ]}
+      />,
+    )
 
     await waitFor(() => expect(screen.getByText(/Blueprint Liên ngành IT×MKT/)).toBeTruthy())
     expect(screen.getByText('Sẵn sàng mở Đăng ký')).toBeTruthy()
+    expect(screen.getByText(/Tích hợp: INT-01/)).toBeTruthy()
+
+    // Toggle plain-Vietnamese guide
+    fireEvent.click(screen.getByRole('button', { name: 'Cách hoạt động?' }))
+    expect(screen.getByText(/Quy trình 3 bước dễ hiểu/)).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Xem trước Dry-Run Diff' }))
     await waitFor(() => expect(screen.getByTestId('blueprint-dry-run-diff')).toBeTruthy())
     expect(screen.getByText(/Bảo toàn mục đã tùy chỉnh \(1\)/)).toBeTruthy()
+  })
+
+  it('renders Gate Template & Rubric name dropdowns in modal and shows clear Vietnamese error on dual-approval block', async () => {
+    vi.mocked(api.listAcademicBlueprints).mockResolvedValue([
+      {
+        id: 22,
+        academicSemesterId: 1,
+        trackCode: 'IT_MKT',
+        code: 'BP-DRAFT',
+        name: 'Khung IT×MKT Chờ Duyệt',
+        version: 1,
+        status: 'IN_REVIEW',
+        leadDepartmentId: 1,
+        participatingDepartmentId: 2,
+        config: {},
+        concurrencyToken: 'tok22',
+        createdBy: 1,
+        createdAt: '2026-09-01T00:00:00Z',
+        updatedAt: '2026-09-01T00:00:00Z',
+        publishedAt: null,
+        approvals: [
+          { departmentId: 1, scopeRole: 'LEAD', decision: 'PENDING' },
+          { departmentId: 2, scopeRole: 'PARTICIPATING', decision: 'PENDING' },
+        ],
+      },
+    ])
+    vi.mocked(api.getSemesterBlueprintReadiness).mockResolvedValue({
+      academicSemesterId: 1,
+      isReadyForRegistration: false,
+      presentPeriodTypes: ['REGISTRATION'],
+      missingPeriodTypes: ['EXECUTION'],
+      publishedTracks: [],
+      missingOrUnpublishedTracks: ['IT_MKT'],
+      blockingIssues: ['Tracks without a PUBLISHED AcademicBlueprint: IT_MKT.'],
+    })
+    vi.mocked(api.publishAcademicBlueprint).mockRejectedValue(
+      new HttpError('Interdisciplinary (IT_MKT) blueprint requires APPROVED sign-off', 422, { code: 'BLUEPRINT_DUAL_APPROVAL_REQUIRED' }),
+    )
+
+    render(
+      <AcademicBlueprintPanel
+        semesterId={1}
+        actorDepartmentId={1}
+        departments={[
+          { id: 1, code: 'IT', name: 'Khoa CNTT' },
+          { id: 2, code: 'MKT', name: 'Khoa Marketing' },
+        ]}
+      />,
+    )
+
+    await waitFor(() => expect(screen.getByText('Khung IT×MKT Chờ Duyệt')).toBeTruthy())
+
+    // Negative test: Publish blocked before dual approval -> humanized Vietnamese alert
+    fireEvent.click(screen.getByRole('button', { name: 'Công bố' }))
+    await waitFor(() => expect(screen.getByText(/bắt buộc phải có cả Khoa chủ trì và Khoa phối hợp/)).toBeTruthy())
+
+    // Positive test: Create modal loads named dropdowns for Gate Template & Rubric and supports adding Sprints
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo Blueprint' }))
+    await waitFor(() => expect(screen.getByLabelText('Chọn Mẫu cổng kiểm duyệt (Gate Template)')).toBeTruthy())
+    expect(screen.getByText(/Review Gate chuẩn IT_MKT/)).toBeTruthy()
+    expect(screen.getByText(/Rubric chuẩn IT_MKT/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '+ Thêm Sprint mẫu' }))
+    expect(screen.getByDisplayValue('Sprint 3')).toBeTruthy()
   })
 })

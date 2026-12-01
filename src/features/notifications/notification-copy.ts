@@ -494,6 +494,30 @@ const copyByType: Record<string, { title: string; content: string; label: string
     label: 'Báo cáo hằng ngày',
     icon: 'summarize',
   },
+  ACADEMIC_BLUEPRINT_SUBMITTED: {
+    title: 'Có khung kế hoạch học vụ mới chờ đồng duyệt',
+    content: 'Khoa chủ trì vừa trình duyệt một khung kế hoạch học vụ. Vui lòng kiểm tra các mốc cổng kiểm duyệt, đầu ra tích hợp và xác nhận duyệt Khoa.',
+    label: 'Khung kế hoạch học vụ',
+    icon: 'architecture',
+  },
+  ACADEMIC_BLUEPRINT_APPROVAL_RECORDED: {
+    title: 'Cập nhật trạng thái đồng duyệt khung kế hoạch học vụ',
+    content: 'Một Khoa liên quan vừa ghi nhận kết quả duyệt đối với khung kế hoạch học vụ. Hãy mở danh sách khung kế hoạch để xem bước tiếp theo.',
+    label: 'Khung kế hoạch học vụ',
+    icon: 'fact_check',
+  },
+  ACADEMIC_BLUEPRINT_PUBLISHED: {
+    title: 'Khoa đã công bố khung kế hoạch học vụ cho học kỳ',
+    content: 'Khung kế hoạch và lộ trình 4 tháng cho đồ án đã được công bố chính thức. Sinh viên hãy xem kỹ các mốc nộp bài và yêu cầu bắt buộc trước khi lập nhóm và nộp đề cương.',
+    label: 'Khung kế hoạch học vụ',
+    icon: 'campaign',
+  },
+  ACADEMIC_BLUEPRINT_APPLIED: {
+    title: 'Hệ thống đã khởi tạo lộ trình 4 tháng cho đồ án',
+    content: 'Khung kế hoạch học vụ đã được áp dụng tự động cho đồ án của bạn, kèm hạn nộp các cổng kiểm duyệt, đợt Sprint mẫu và các công việc lõi bắt buộc.',
+    label: 'Lộ trình đồ án',
+    icon: 'rocket_launch',
+  },
 }
 
 const gateDecisionLabels: Record<string, string> = {
