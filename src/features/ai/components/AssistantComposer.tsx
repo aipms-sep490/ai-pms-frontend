@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { AssistantDraft, AssistantRubricOption, AssistantToolMode } from '../academic-ai-api'
 
-const acceptedFiles = '.png,.jpg,.jpeg,.webp,.pdf,.docx,.xlsx,.txt,.md,.csv,.json'
+const acceptedFiles = '.png,.jpg,.jpeg,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.md,.csv,.json'
 
 interface SlashCommandItem {
   command: string

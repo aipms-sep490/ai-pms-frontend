@@ -335,14 +335,14 @@ export function AcademicKnowledgeManagementPage() {
         <div className="rounded-xl border border-primary/25 bg-primary-subtle/40 p-3.5 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-xs font-bold text-primary">Trích xuất tự động từ tệp PDF / DOCX / XLSX</p>
-              <p className="text-xs text-ink-soft">AI tự đề xuất tên tài liệu, phân loại và tách thành các đoạn nguồn (chunks) có thể sửa/xóa trước khi lưu nháp.</p>
+              <p className="text-xs font-bold text-primary">Trích xuất tự động từ tệp PDF / Word / Excel / PowerPoint</p>
+              <p className="text-xs text-ink-soft">Hỗ trợ PDF có lớp chữ, DOC/DOCX, XLS/XLSX, PPT/PPTX, TXT/MD/CSV/JSON (tối đa 10 MB). AI tự đề xuất tiêu đề, phân loại và tách đoạn nguồn trước khi lưu nháp.</p>
             </div>
             <input
               ref={extractFileInputRef}
               type="file"
               className="sr-only"
-              accept=".pdf,.docx,.xlsx,.txt,.md,.csv,.json"
+              accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.md,.csv,.json"
               onChange={e => {
                 const file = e.target.files?.[0]
                 e.target.value = ''

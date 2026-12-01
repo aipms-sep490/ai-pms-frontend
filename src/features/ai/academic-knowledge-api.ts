@@ -66,7 +66,7 @@ export function knowledgeFailure(reason: unknown, action = 'load'): KnowledgeFai
         return {
           message: safeVietnameseDetail
             ? detail
-            : 'Không thể trích xuất nội dung từ tệp này. Kiểm tra định dạng (PDF có lớp chữ, DOCX, XLSX, TXT/MD), dung lượng tối đa 10 MB và đảm bảo tệp không bị mã hóa.',
+            : 'Không thể trích xuất nội dung từ tệp này. Kiểm tra định dạng (PDF có lớp chữ, DOC/DOCX, XLS/XLSX, PPT/PPTX, TXT/MD/CSV/JSON), dung lượng tối đa 10 MB và đảm bảo tệp không bị mã hóa.',
           retryable: false,
         }
       }

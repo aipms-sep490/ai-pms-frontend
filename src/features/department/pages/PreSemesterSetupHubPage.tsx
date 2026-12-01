@@ -614,7 +614,7 @@ export function PreSemesterSetupHubPage() {
           open
           className="max-w-4xl"
           title="AI rà soát cấu hình theo Kế hoạch học kỳ mới"
-          description={`Tải lên thông báo / kế hoạch học vụ của học kỳ ${readiness.semesterCode} (PDF, DOCX, XLSX, TXT, MD) để AI đối chiếu các điểm còn thiếu hoặc lệch ngày/trọng số.`}
+          description={`Tải lên thông báo / kế hoạch học vụ của học kỳ ${readiness.semesterCode} (PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, TXT, MD) để AI đối chiếu các điểm còn thiếu hoặc lệch ngày/trọng số.`}
           busy={diffBusy}
           onClose={() => setDiffOpen(false)}
         >
@@ -623,7 +623,7 @@ export function PreSemesterSetupHubPage() {
               <input
                 aria-label="Tệp kế hoạch học kỳ mới"
                 type="file"
-                accept=".pdf,.docx,.xlsx,.txt,.md,.csv,.json"
+                accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.md,.csv,.json"
                 onChange={e => setDiffFile(e.target.files?.[0] ?? null)}
                 className="flex-1 text-xs text-ink"
               />
