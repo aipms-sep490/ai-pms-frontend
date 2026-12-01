@@ -1,12 +1,20 @@
 import { useState } from 'react'
 import type { AssistantDraft } from '../academic-ai-api'
-import { formatMeetingTime } from '../../meetings/meeting-utils'
+import { uniqueNameMatch } from '../assistant-action-draft'
+import { formatMeetingTime, toMeetingInput } from '../../meetings/meeting-utils'
 import { AssistantProjectSetupCard, AssistantRubricSetupCard } from './AssistantSetupPlanCard'
 import { AssistantReviewGateSetupCard } from './AssistantReviewGateSetupCard'
 import { createTask } from '../../../services/api/tasks.api'
 import { getProjectMilestones } from '../../../services/api/milestones.api'
+import { services } from '../../../services/service-gateway'
 import { executionError } from '../../execution/execution-utils'
-import type { MilestoneDto } from '../../../types/backend'
+import type { MilestoneDto, ProjectMajorDto, TeamMemberDto } from '../../../types/backend'
+
+function formatDateVn(isoDate?: string | null): string | null {
+  if (!isoDate) return null
+  const parts = isoDate.slice(0, 10).split('-')
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : null
+}
 
 export function AssistantDraftCard({
   draft,
@@ -32,8 +40,16 @@ export function AssistantDraftCard({
   const [title, setTitle] = useState(draft.title)
   const [description, setDescription] = useState(draft.description)
   const [quickOpen, setQuickOpen] = useState(false)
+  const [quickContextLoaded, setQuickContextLoaded] = useState(false)
   const [milestones, setMilestones] = useState<MilestoneDto[]>([])
   const [milestoneId, setMilestoneId] = useState<number | ''>('')
+  const [projectMajors, setProjectMajors] = useState<ProjectMajorDto[]>([])
+  const [isInterdisciplinary, setIsInterdisciplinary] = useState(false)
+  const [primaryMajorId, setPrimaryMajorId] = useState<number | ''>('')
+  const [teamMembers, setTeamMembers] = useState<TeamMemberDto[]>([])
+  const [assigneeUserIds, setAssigneeUserIds] = useState<number[]>([])
+  const [priority, setPriority] = useState<string>(() => draft.task?.priority || 'MEDIUM')
+  const [dueAtInput, setDueAtInput] = useState<string>(() => toMeetingInput(draft.task?.dueAt ?? null))
   const [loadingMs, setLoadingMs] = useState(false)
   const [creatingTask, setCreatingTask] = useState(false)
   const [quickError, setQuickError] = useState('')
@@ -98,24 +114,76 @@ export function AssistantDraftCard({
     if (!projectId) return
     setQuickOpen(true)
     setQuickError('')
-    if (milestones.length > 0) return
+    if (quickContextLoaded) return
     setLoadingMs(true)
     try {
-      const list = await getProjectMilestones(projectId)
+      const [rawMilestones, project] = await Promise.all([
+        getProjectMilestones(projectId),
+        services.project.getProject(projectId).catch(() => null),
+      ])
+      const eligible = rawMilestones.filter(m => !['COMPLETED', 'CANCELLED'].includes(m.status))
+      const list = eligible.length > 0 ? eligible : rawMilestones
       setMilestones(list)
-      const hint = draft.task?.milestoneTitle?.trim().toLowerCase()
-      const matched = hint ? list.find(m => m.title.toLowerCase().includes(hint)) : undefined
-      const fallback = list.find(m => m.status !== 'COMPLETED') ?? list[0]
-      setMilestoneId((matched ?? fallback)?.id ?? '')
+
+      const matchedMs = uniqueNameMatch(list, draft.task?.milestoneTitle, m => m.title)
+      setMilestoneId((matchedMs ?? list[0])?.id ?? '')
+
+      const majors = project?.majors ?? []
+      const interdisciplinary = project?.academicScope?.projectMode === 'INTERDISCIPLINARY'
+      setProjectMajors(majors)
+      setIsInterdisciplinary(interdisciplinary)
+
+      const matchedMajor = uniqueNameMatch(majors, draft.task?.primaryMajorName, m => m.majorName, m => [m.majorCode])
+      if (matchedMajor) {
+        setPrimaryMajorId(matchedMajor.majorId)
+      } else if (!interdisciplinary && majors.length === 1) {
+        setPrimaryMajorId(majors[0].majorId)
+      } else {
+        setPrimaryMajorId('')
+      }
+
+      if (project?.teamId) {
+        const team = await services.team.getTeam(project.teamId).catch(() => null)
+        const members = team?.members ?? []
+        setTeamMembers(members)
+        const matchedMemberIds = (draft.task?.assigneeNames ?? [])
+          .map(name => uniqueNameMatch(members, name, m => m.fullName)?.userId)
+          .filter((id): id is number => typeof id === 'number')
+        setAssigneeUserIds([...new Set(matchedMemberIds)])
+      }
+      setQuickContextLoaded(true)
     } catch {
-      setQuickError('Chưa tải được danh sách mốc tiến độ. Bạn vẫn có thể mở biểu mẫu đầy đủ.')
+      setQuickError('Chưa tải được dữ liệu đồ án (mốc tiến độ / chuyên ngành). Bạn vẫn có thể mở biểu mẫu đầy đủ.')
     } finally {
       setLoadingMs(false)
     }
   }
 
+  const toggleQuickAssignee = (userId: number) => {
+    setAssigneeUserIds(current => current.includes(userId) ? current.filter(id => id !== userId) : [...current, userId])
+  }
+
+  const selectedQuickMilestone = milestones.find(m => m.id === milestoneId)
+  const quickMinDate = selectedQuickMilestone?.startDate?.slice(0, 10)
+  const quickMaxDate = selectedQuickMilestone?.dueDate?.slice(0, 10)
+  const quickWindowHint = quickMinDate && quickMaxDate
+    ? `${formatDateVn(quickMinDate)} – ${formatDateVn(quickMaxDate)}`
+    : quickMaxDate
+      ? `đến ${formatDateVn(quickMaxDate)}`
+      : null
+  const showQuickMajorSelect = isInterdisciplinary || projectMajors.length > 1
+
   const submitQuickTask = async () => {
     if (!title.trim() || !milestoneId || creatingTask) return
+    if (isInterdisciplinary && !primaryMajorId) {
+      setQuickError('Đồ án liên ngành bắt buộc chọn Ngành chính cho công việc trước khi tạo.')
+      return
+    }
+    const dueDatePart = dueAtInput ? dueAtInput.slice(0, 10) : ''
+    if (dueDatePart && ((quickMinDate && dueDatePart < quickMinDate) || (quickMaxDate && dueDatePart > quickMaxDate))) {
+      setQuickError(`Hạn hoàn thành phải nằm trong khung thời gian của mốc (${quickWindowHint ?? 'theo mốc đã chọn'}).`)
+      return
+    }
     setCreatingTask(true)
     setQuickError('')
     try {
@@ -123,17 +191,39 @@ export function AssistantDraftCard({
         milestoneId: Number(milestoneId),
         title: title.trim(),
         description: description.trim() || null,
-        priority: draft.task?.priority || 'MEDIUM',
-        dueAt: draft.task?.dueAt ?? null,
-        assigneeUserIds: [],
+        priority: priority || 'MEDIUM',
+        dueAt: dueAtInput ? new Date(`${dueAtInput}+07:00`).toISOString() : null,
+        assigneeUserIds,
+        disciplines: primaryMajorId ? [{ majorId: Number(primaryMajorId), role: 'PRIMARY' }] : [],
       })
       setCreatedTaskId(created.id)
       setQuickOpen(false)
+      if (projectId) {
+        window.dispatchEvent(new CustomEvent('aipms:task-created', { detail: { projectId, taskId: created.id } }))
+      }
     } catch (reason) {
       const detail = executionError(reason, 'tạo công việc trực tiếp')
-      setQuickError(`${detail} Bạn cũng có thể dùng nút "Mở biểu mẫu" để bổ sung chuyên ngành hoặc điều chỉnh thời gian.`)
+      setQuickError(`${detail} Bạn cũng có thể dùng nút "Mở biểu mẫu" để kiểm tra thêm thông tin.`)
     } finally {
       setCreatingTask(false)
+    }
+  }
+
+  const buildDraftForForm = (): AssistantDraft => {
+    const base: AssistantDraft = { ...draft, title: title.trim(), description }
+    if (draft.kind !== 'TASK' || !quickContextLoaded) return base
+    const chosenMs = milestones.find(m => m.id === milestoneId)
+    const chosenMajor = projectMajors.find(m => m.majorId === primaryMajorId)
+    const chosenAssignees = teamMembers.filter(m => assigneeUserIds.includes(m.userId)).map(m => m.fullName)
+    return {
+      ...base,
+      task: {
+        dueAt: dueAtInput ? new Date(`${dueAtInput}+07:00`).toISOString() : (draft.task?.dueAt ?? null),
+        priority: priority || draft.task?.priority || 'MEDIUM',
+        milestoneTitle: chosenMs?.title ?? draft.task?.milestoneTitle ?? null,
+        primaryMajorName: chosenMajor?.majorName ?? draft.task?.primaryMajorName ?? null,
+        assigneeNames: chosenAssignees.length > 0 ? chosenAssignees : (draft.task?.assigneeNames ?? []),
+      },
     }
   }
 
@@ -188,7 +278,7 @@ export function AssistantDraftCard({
           {quickOpen && canQuickCreateTask && (
             <div className="assistant-quick-task-box">
               <label>
-                Chọn mốc tiến độ
+                Mốc tiến độ *
                 <select
                   aria-label="Mốc tiến độ tạo công việc"
                   value={milestoneId}
@@ -199,9 +289,80 @@ export function AssistantDraftCard({
                   {milestones.map(m => <option key={m.id} value={m.id}>{m.title}</option>)}
                 </select>
               </label>
+              {showQuickMajorSelect && (
+                <label>
+                  Ngành chính{isInterdisciplinary ? ' *' : ''}
+                  <select
+                    aria-label="Ngành chính công việc"
+                    value={primaryMajorId}
+                    disabled={loadingMs || creatingTask}
+                    onChange={e => setPrimaryMajorId(e.target.value ? Number(e.target.value) : '')}
+                  >
+                    <option value="">{isInterdisciplinary ? '— Chọn ngành chính —' : 'Chưa phân loại'}</option>
+                    {projectMajors.map(m => <option key={m.majorId} value={m.majorId}>{m.majorName}</option>)}
+                  </select>
+                </label>
+              )}
+              <div className="assistant-quick-task-row">
+                <label>
+                  Mức ưu tiên
+                  <select
+                    aria-label="Mức ưu tiên công việc"
+                    value={priority}
+                    disabled={loadingMs || creatingTask}
+                    onChange={e => setPriority(e.target.value)}
+                  >
+                    <option value="LOW">Thấp</option>
+                    <option value="MEDIUM">Bình thường</option>
+                    <option value="HIGH">Cao</option>
+                    <option value="CRITICAL">Khẩn cấp</option>
+                  </select>
+                </label>
+                <label>
+                  Hạn hoàn thành (tùy chọn)
+                  <input
+                    aria-label="Hạn hoàn thành công việc"
+                    type="datetime-local"
+                    min={quickMinDate ? `${quickMinDate}T00:00` : undefined}
+                    max={quickMaxDate ? `${quickMaxDate}T23:59` : undefined}
+                    value={dueAtInput}
+                    disabled={loadingMs || creatingTask}
+                    onChange={e => setDueAtInput(e.target.value)}
+                  />
+                </label>
+              </div>
+              {quickWindowHint && (
+                <p className="assistant-quick-task-hint">Khung thời gian mốc: {quickWindowHint} (UTC+7)</p>
+              )}
+              {teamMembers.length > 0 && (
+                <div className="assistant-quick-assignees">
+                  <span className="assistant-quick-assignees-label">Người phụ trách</span>
+                  <div className="assistant-quick-assignee-chips">
+                    {teamMembers.map(member => {
+                      const active = assigneeUserIds.includes(member.userId)
+                      return (
+                        <button
+                          key={member.userId}
+                          type="button"
+                          aria-pressed={active}
+                          disabled={loadingMs || creatingTask}
+                          className={`assistant-quick-assignee-chip${active ? ' is-selected' : ''}`}
+                          onClick={() => toggleQuickAssignee(member.userId)}
+                        >
+                          {active ? '✓ ' : ''}{member.fullName}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
               {quickError && <p role="alert" className="assistant-draft-error">{quickError}</p>}
               <div className="assistant-draft-actions">
-                <button type="button" disabled={!title.trim() || !milestoneId || creatingTask} onClick={() => void submitQuickTask()}>
+                <button
+                  type="button"
+                  disabled={!title.trim() || !milestoneId || (isInterdisciplinary && !primaryMajorId) || loadingMs || creatingTask}
+                  onClick={() => void submitQuickTask()}
+                >
                   {creatingTask ? 'Đang tạo…' : 'Xác nhận tạo công việc'}
                 </button>
                 <button type="button" className="is-secondary" disabled={creatingTask} onClick={() => setQuickOpen(false)}>Hủy</button>
@@ -210,7 +371,7 @@ export function AssistantDraftCard({
           )}
           <div className="assistant-draft-actions">
             {onUse && (
-              <button type="button" disabled={!title.trim()} onClick={() => onUse({ ...draft, title: title.trim(), description })}>
+              <button type="button" disabled={!title.trim()} onClick={() => onUse(buildDraftForForm())}>
                 Dùng bản nháp · mở biểu mẫu
               </button>
             )}

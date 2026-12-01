@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ReportEditor } from '../reports/ReportEditor'
 import { MeetingNotesForm } from '../meetings/MeetingNotesForm'
@@ -6,7 +6,23 @@ import { AssistantDraftCard } from './components/AssistantDraftCard'
 import { readActionDraft } from './assistant-action-draft'
 import type { AssistantDraft } from './academic-ai-api'
 
-afterEach(cleanup)
+const quickMocks = vi.hoisted(() => ({
+  createTask: vi.fn(),
+  getProjectMilestones: vi.fn(),
+  getProject: vi.fn(),
+  getTeam: vi.fn(),
+}))
+
+vi.mock('../../services/api/tasks.api', () => ({ createTask: quickMocks.createTask }))
+vi.mock('../../services/api/milestones.api', () => ({ getProjectMilestones: quickMocks.getProjectMilestones }))
+vi.mock('../../services/service-gateway', () => ({
+  services: {
+    project: { getProject: quickMocks.getProject },
+    team: { getTeam: quickMocks.getTeam },
+  },
+}))
+
+afterEach(() => { cleanup(); vi.clearAllMocks() })
 const report: AssistantDraft = { kind: 'WEEKLY_REPORT', title: 'Week', description: 'Summary', report: { periodStart: '2026-11-02', periodEnd: '2026-11-08', completedWork: 'API done', inProgressWork: 'Tests', blockers: 'Review', risks: 'Delay', nextActions: 'Fix tests', plannedWork: 'Deploy' } }
 const cycles = [{ id: 7, reportType: 'WEEKLY', periodStart: '2026-11-02', periodEnd: '2026-11-08', deadline: '2026-11-09T00:00:00Z', latePolicy: 'FLAG' }] as never
 
@@ -48,4 +64,63 @@ it('discards cross-project, malformed and forged entity IDs from draft navigatio
   const parsed = readActionDraft({ kind: 'TASK', title: 'Task', description: '', projectId: 9, task: { assigneeUserIds: [999], milestoneId: 999, dueAt: 'tomorrow', priority: 'FAKE' } }, 9, 'TASK')!
   expect(parsed.task).toMatchObject({ dueAt: null, priority: null, assigneeNames: [] })
   expect(parsed.task).not.toHaveProperty('milestoneId')
+})
+
+it('quick-creates interdisciplinary AI draft tasks with matched discipline, milestone, and assignees', async () => {
+  quickMocks.getProjectMilestones.mockResolvedValue([
+    { id: 20, title: 'Mốc 2: Triển khai tính năng cốt lõi', status: 'IN_PROGRESS', startDate: '2026-12-01', dueDate: '2026-12-20' },
+  ])
+  quickMocks.getProject.mockResolvedValue({
+    id: 11,
+    teamId: 88,
+    academicScope: { projectMode: 'INTERDISCIPLINARY' },
+    majors: [
+      { majorId: 3, majorCode: 'TEST-SE', majorName: '[TEST] Kỹ thuật phần mềm' },
+      { majorId: 12, majorCode: 'TEST-MKT', majorName: '[TEST] Marketing' },
+    ],
+  })
+  quickMocks.getTeam.mockResolvedValue({
+    id: 88,
+    members: [
+      { userId: 42, fullName: 'Trần Thảo Vy' },
+      { userId: 43, fullName: 'Nguyễn Minh Khang' },
+    ],
+  })
+  quickMocks.createTask.mockResolvedValue({ id: 901 })
+
+  render(
+    <AssistantDraftCard
+      projectId={11}
+      onUse={vi.fn()}
+      draft={{
+        kind: 'TASK',
+        title: 'Xây dựng nội dung truyền thông sản phẩm cho MVP',
+        description: 'Hoàn thành 3 nội dung truyền thông.',
+        task: {
+          dueAt: null,
+          priority: 'HIGH',
+          milestoneTitle: 'Mốc 2: Triển khai tính năng cốt lõi',
+          primaryMajorName: '【TEST】Marketing',
+          assigneeNames: ['Trần Thảo Vy'],
+        },
+      }}
+    />,
+  )
+
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo nhanh tại đây' }))
+  await waitFor(() => expect((screen.getByLabelText('Ngành chính công việc') as HTMLSelectElement).value).toBe('12'))
+  expect((screen.getByLabelText('Mốc tiến độ tạo công việc') as HTMLSelectElement).value).toBe('20')
+  expect(screen.getByRole('button', { name: /Trần Thảo Vy/ }).getAttribute('aria-pressed')).toBe('true')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận tạo công việc' }))
+  await waitFor(() => expect(quickMocks.createTask).toHaveBeenCalledWith({
+    milestoneId: 20,
+    title: 'Xây dựng nội dung truyền thông sản phẩm cho MVP',
+    description: 'Hoàn thành 3 nội dung truyền thông.',
+    priority: 'HIGH',
+    dueAt: null,
+    assigneeUserIds: [42],
+    disciplines: [{ majorId: 12, role: 'PRIMARY' }],
+  }))
+  expect(await screen.findByText('Đã tạo công việc mới vào đồ án!')).toBeTruthy()
 })

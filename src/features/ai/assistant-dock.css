@@ -2053,10 +2053,54 @@
 }
 .assistant-quick-task-box {
   margin-top: 10px;
-  padding: 10px 12px;
+  padding: 12px;
   border-radius: 10px;
   border: 1px solid var(--color-hairline);
   background: var(--color-canvas);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.assistant-quick-task-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.assistant-quick-task-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--color-ink-muted);
+}
+.assistant-quick-assignees {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.assistant-quick-assignees-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-ink-soft);
+}
+.assistant-quick-assignee-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.assistant-quick-assignee-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--color-line-strong);
+  background: var(--color-card);
+  color: var(--color-ink-soft);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.assistant-quick-assignee-chip.is-selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary-subtle);
+  color: var(--color-primary);
+  font-weight: 650;
 }
 .assistant-draft-error { color: var(--color-status-error-text); }
 .assistant-draft-created {

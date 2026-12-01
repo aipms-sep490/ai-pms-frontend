@@ -74,3 +74,56 @@ it('shows milestone date bounds and surfaces exact Vietnamese execution window e
   fireEvent.submit(screen.getByRole('button', { name: 'Tạo công việc' }).closest('form')!)
   expect((await screen.findByRole('alert')).textContent).toContain('23/10/2026 – 30/11/2026')
 })
+
+it('matches fullwidth-bracket major names, normalized milestones, and async-loaded assignees from AI draft', async () => {
+  const interdisciplinaryProject = {
+    id: 9,
+    academicScopeProvenance: 'FROZEN_REGISTRATION_SNAPSHOT',
+    academicScope: { projectMode: 'INTERDISCIPLINARY', requirements: [{ majorId: 3 }, { majorId: 12 }] },
+    majors: [
+      { majorId: 3, majorCode: 'TEST-SE', majorName: '[TEST] Kỹ thuật phần mềm' },
+      { majorId: 12, majorCode: 'TEST-MKT', majorName: '[TEST] Marketing' },
+    ],
+  } as ProjectDto
+  api.getProjectMajorRequirements.mockResolvedValue({ requirements: [{ majorId: 3 }, { majorId: 12 }] })
+  api.createTask.mockResolvedValue({ id: 55 })
+  const draft = {
+    title: 'Xây dựng nội dung truyền thông sản phẩm cho MVP',
+    description: 'Hoàn thành 3 nội dung truyền thông cho landing page.',
+    task: {
+      dueAt: '2026-12-10T16:59:00Z',
+      priority: 'HIGH',
+      milestoneTitle: 'Mốc 2: Triển khai tính năng cốt lõi',
+      primaryMajorName: '【TEST】Marketing',
+      assigneeNames: ['Trần Thảo Vy'],
+    },
+  }
+  const view = render(
+    <WorkspaceTaskForm
+      project={interdisciplinaryProject}
+      initialDraft={draft}
+      milestones={[{ id: 20, title: 'Mốc 2: Triển khai tính năng cốt lõi' }]}
+      members={[]}
+      onCancel={vi.fn()}
+      onCreated={vi.fn()}
+    />,
+  )
+  await screen.findByRole('combobox', { name: 'Ngành chính' })
+  expect((screen.getByLabelText('Ngành chính') as HTMLSelectElement).value).toBe('12')
+  expect((screen.getByLabelText('Mốc đồ án') as HTMLSelectElement).value).toBe('20')
+  expect((screen.getByLabelText('Mức ưu tiên') as HTMLSelectElement).value).toBe('HIGH')
+
+  // Even when team members arrive after mount, the AI-drafted assignee becomes checked.
+  view.rerender(
+    <WorkspaceTaskForm
+      project={interdisciplinaryProject}
+      initialDraft={draft}
+      milestones={[{ id: 20, title: 'Mốc 2: Triển khai tính năng cốt lõi' }]}
+      members={[{ userId: 42, fullName: 'Trần Thảo Vy' }, { userId: 43, fullName: 'Nguyễn Minh Khang' }] as never}
+      onCancel={vi.fn()}
+      onCreated={vi.fn()}
+    />,
+  )
+  expect((screen.getByRole('checkbox', { name: 'Trần Thảo Vy' }) as HTMLInputElement).checked).toBe(true)
+  expect((screen.getByRole('checkbox', { name: 'Nguyễn Minh Khang' }) as HTMLInputElement).checked).toBe(false)
+})

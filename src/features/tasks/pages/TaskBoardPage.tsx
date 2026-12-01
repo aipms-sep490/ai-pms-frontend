@@ -190,6 +190,17 @@ export function TaskBoardPage() {
   const eligibleMilestones = milestones.filter(item => !['COMPLETED', 'CANCELLED'].includes(item.status))
   const refresh = () => setRevision(value => value + 1)
 
+  useEffect(() => {
+    const onQuickTaskCreated = (event: Event) => {
+      const detail = (event as CustomEvent<{ projectId?: number }>).detail
+      if (!detail?.projectId || detail.projectId === project.id) {
+        setRevision(value => value + 1)
+      }
+    }
+    window.addEventListener('aipms:task-created', onQuickTaskCreated)
+    return () => window.removeEventListener('aipms:task-created', onQuickTaskCreated)
+  }, [project.id])
+
   function updateParam(key: string, value: string) {
     const next = new URLSearchParams(params)
     next.delete('page')

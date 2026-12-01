@@ -4,7 +4,7 @@ import { getProjectMajorRequirements } from '../api/project-review-api'
 
 export function useProjectDisciplineScope(project: ProjectDto) {
   const [revision, setRevision] = useState(0)
-  const [state, setState] = useState<{ key: string; majors: { majorId: number; majorName: string }[]; error: string | null } | null>(null)
+  const [state, setState] = useState<{ key: string; majors: { majorId: number; majorCode?: string; majorName: string }[]; error: string | null } | null>(null)
   const scope = project.academicScope
   const known = project.academicScopeProvenance === 'FROZEN_REGISTRATION_SNAPSHOT'
     && !!scope && ['SINGLE_MAJOR', 'INTERDISCIPLINARY'].includes(scope.projectMode)
@@ -19,7 +19,14 @@ export function useProjectDisciplineScope(project: ProjectDto) {
       if (!ids.length || ids.some(id => !Number.isSafeInteger(id) || id <= 0 || !scope.requirements.some(item => item.majorId === id)) || new Set(ids).size !== ids.length) {
         setState({ key, majors: [], error: 'Phạm vi ngành chưa khớp hồ sơ đăng ký. Cần đối chiếu dữ liệu đồ án.' }); return
       }
-      setState({ key, error: null, majors: ids.map(majorId => ({ majorId, majorName: project.majors.find(item => item.majorId === majorId)?.majorName || `Ngành #${majorId}` })) })
+      setState({
+        key,
+        error: null,
+        majors: ids.map(majorId => {
+          const found = project.majors.find(item => item.majorId === majorId)
+          return { majorId, majorCode: found?.majorCode, majorName: found?.majorName || `Ngành #${majorId}` }
+        }),
+      })
     }).catch(() => { if (!controller.signal.aborted) setState({ key, majors: [], error: 'Chưa tải được phạm vi ngành của đồ án. Hãy tải lại.' }) })
     return () => controller.abort()
   }, [key, known, project.id, project.majors, scope])
