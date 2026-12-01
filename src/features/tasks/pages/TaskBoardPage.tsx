@@ -21,13 +21,44 @@ import { readActionDraft } from '../../ai/assistant-action-draft'
 import './task-board.css'
 
 const statuses: BackendTaskStatus[] = ['TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW', 'DONE', 'CANCELLED']
+const primaryBoardStatuses: BackendTaskStatus[] = ['TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW', 'DONE']
 const disciplineRoles = ['PRIMARY', 'SUPPORTING'] as const
 const disciplineRoleLabels: Record<string, string> = { PRIMARY: 'Ngành chính', SUPPORTING: 'Ngành hỗ trợ' }
 const priorityWeight: Record<string, number> = { CRITICAL: 4, URGENT: 4, HIGH: 3, MEDIUM: 2, LOW: 1 }
 const positiveId = (value: string | null) => { const id = Number(value); return Number.isSafeInteger(id) && id > 0 ? id : undefined }
 
-type TaskViewMode = 'list' | 'status' | 'board' | 'sprint'
+const BLOCKER_REASON_PRESETS = [
+  'Đang chờ đầu ra từ thành viên hoặc ngành liên quan để tiếp tục.',
+  'Cần làm rõ yêu cầu kỹ thuật hoặc phạm vi với giảng viên hướng dẫn.',
+  'Đang gặp lỗi môi trường / tích hợp kỹ thuật cần hỗ trợ tháo gỡ.',
+]
+
+const TASK_DND_MIME = 'application/x-aipms-task'
+
+type TaskViewMode = 'board' | 'list' | 'status' | 'sprint'
 type TaskSortMode = 'default' | 'due_asc' | 'priority_desc' | 'updated_desc'
+type ToastTone = 'info' | 'success' | 'error' | 'warning'
+interface BoardToast {
+  message: string
+  tone: ToastTone
+  action?: { label: string; onClick: () => void }
+}
+
+function blockedDropHint(source: BackendTaskStatus, target: BackendTaskStatus): string {
+  if ((source === 'TODO' || source === 'BLOCKED') && (target === 'IN_REVIEW' || target === 'DONE')) {
+    return source === 'TODO' ? 'Cần sang Đang làm trước' : 'Gỡ vướng mắc sang Đang làm trước'
+  }
+  if (source === 'IN_REVIEW' && (target === 'TODO' || target === 'BLOCKED')) {
+    return 'Trả về Đang làm trước'
+  }
+  if (source === 'DONE') {
+    return 'Chỉ mở lại sang Đang làm'
+  }
+  if (source === 'CANCELLED') {
+    return 'Chỉ khôi phục về Chưa bắt đầu'
+  }
+  return 'Không thể chuyển trực tiếp'
+}
 
 export function TaskBoardPage() {
   const access = useExecutionAccess()
@@ -50,18 +81,25 @@ export function TaskBoardPage() {
     ? (params.get('role') as 'PRIMARY' | 'SUPPORTING') : undefined
   const modalTaskId = positiveId(params.get('taskDetail'))
   const rawView = params.get('view')
-  const view: TaskViewMode = rawView === 'status' || rawView === 'board' || (rawView === 'sprint' && env.jiraSprintEnabled) ? rawView : 'list'
+  const view: TaskViewMode = rawView === 'list' || rawView === 'status' || (rawView === 'sprint' && env.jiraSprintEnabled) ? rawView : 'board'
+  const effectivePageSize = view === 'board' ? 100 : 12
   const [sortBy, setSortBy] = useState<TaskSortMode>('default')
+  const [showCancelledColumn, setShowCancelledColumn] = useState(false)
+  const [openQuickMenuTaskId, setOpenQuickMenuTaskId] = useState<number | null>(null)
   const dragActive = useRef(false)
+  const draggingTaskIdRef = useRef<number | null>(null)
+  const toastTimerRef = useRef<number | null>(null)
 
   const setView = (nextView: TaskViewMode) => {
     const next = new URLSearchParams(params)
-    if (nextView === 'list') next.delete('view')
+    next.delete('page')
+    if (nextView === 'board') next.delete('view')
     else next.set('view', nextView)
     setParams(next)
   }
 
   const openTaskDetail = (id: number) => {
+    setOpenQuickMenuTaskId(null)
     const next = new URLSearchParams(params)
     next.set('taskDetail', String(id))
     setParams(next)
@@ -92,7 +130,10 @@ export function TaskBoardPage() {
   const createRef = useRef<HTMLButtonElement>(null)
   const restoreCreateFocus = useRef(false)
   const [revision, setRevision] = useState(0)
+  const [summaryRevision, setSummaryRevision] = useState(0)
+  const [milestoneRevision, setMilestoneRevision] = useState(0)
   const [data, setData] = useState<PagedResult<TaskDto> | null>(null)
+  const loadedProjectIdRef = useRef<number | null>(null)
   const [boardSummary, setBoardSummary] = useState<Array<{ status: string; count: number }> | null>(null)
   const [observedAt, setObservedAt] = useState(() => Date.now())
   const [milestones, setMilestones] = useState<MilestoneDto[]>([])
@@ -102,55 +143,185 @@ export function TaskBoardPage() {
   const [error, setError] = useState('')
   const [draggingTaskId, setDraggingTaskId] = useState<number | null>(null)
   const [dragOverColumn, setDragOverColumn] = useState<BackendTaskStatus | null>(null)
-  const [dragNotice, setDragNotice] = useState<string | null>(null)
-  const statusPending = useRef(false)
-  const [savingStatus, setSavingStatus] = useState(false)
+  const [toast, setToast] = useState<BoardToast | null>(null)
+  const [pendingTransition, setPendingTransition] = useState<{ task: TaskDto; targetStatus: BackendTaskStatus } | null>(null)
+  const [transitionReason, setTransitionReason] = useState('')
+  const [transitionError, setTransitionError] = useState('')
+  const savingTaskIdsRef = useRef<Set<number>>(new Set())
+  const [savingTaskIds, setSavingTaskIds] = useState<Set<number>>(() => new Set())
+  const savingModalStatus = Boolean(pendingTransition && savingTaskIds.has(pendingTransition.task.id))
 
-  const handleDropOnColumn = async (targetStatus: BackendTaskStatus) => {
-    if (statusPending.current) return
-    setDragOverColumn(null)
-    if (access.readOnly || !draggingTaskId || !data) return
-    const currentTask = data.items.find(t => t.id === draggingTaskId)
-    setDraggingTaskId(null)
-    const token = currentTask?.concurrencyToken
-    if (!currentTask || !token || currentTask.status === targetStatus) return
+  const showToast = (nextToast: BoardToast, durationMs = 3500) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current)
+      toastTimerRef.current = null
+    }
+    setToast(nextToast)
+    if (durationMs > 0) {
+      toastTimerRef.current = window.setTimeout(() => {
+        setToast(null)
+        toastTimerRef.current = null
+      }, durationMs)
+    }
+  }
+
+  const dismissToast = () => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current)
+      toastTimerRef.current = null
+    }
+    setToast(null)
+  }
+
+  useEffect(() => () => {
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current)
+  }, [])
+
+  useEffect(() => {
+    if (openQuickMenuTaskId === null) return
+    const handleOutside = (event: MouseEvent) => {
+      if (!(event.target as HTMLElement | null)?.closest('[data-quick-move-root]')) {
+        setOpenQuickMenuTaskId(null)
+      }
+    }
+    const handleEsc = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenQuickMenuTaskId(null)
+    }
+    document.addEventListener('mousedown', handleOutside)
+    document.addEventListener('keydown', handleEsc)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('keydown', handleEsc)
+    }
+  }, [openQuickMenuTaskId])
+
+  const updateSummaryOptimistically = (
+    prev: Array<{ status: string; count: number }> | null,
+    fromStatus: string,
+    toStatus: string,
+  ) => {
+    if (!prev) return prev
+    const counts = new Map(prev.map(row => [row.status, row.count]))
+    counts.set(fromStatus, Math.max(0, (counts.get(fromStatus) ?? 0) - 1))
+    counts.set(toStatus, (counts.get(toStatus) ?? 0) + 1)
+    return Array.from(counts.entries()).map(([s, count]) => ({ status: s, count }))
+  }
+
+  const performTaskStatusTransition = async (currentTask: TaskDto, targetStatus: BackendTaskStatus, reason: string | null) => {
+    const token = currentTask.concurrencyToken
+    if (!token || savingTaskIdsRef.current.has(currentTask.id)) return
+
+    savingTaskIdsRef.current.add(currentTask.id)
+    setSavingTaskIds(new Set(savingTaskIdsRef.current))
+    const previousTask = currentTask
+    const previousSummary = boardSummary
+
+    // Optimistically move card immediately so Kanban never flashes or reloads state.
+    setData(prev => prev
+      ? { ...prev, items: prev.items.map(t => (t.id === currentTask.id ? { ...t, status: targetStatus } : t)) }
+      : prev)
+    setBoardSummary(prev => updateSummaryOptimistically(prev, currentTask.status, targetStatus))
+    showToast({ message: 'Đang cập nhật trạng thái công việc…', tone: 'info' }, 0)
+
+    try {
+      const updated = await services.task.updateTaskStatus(currentTask.id, {
+        newStatus: targetStatus,
+        reason,
+        concurrencyToken: token,
+      })
+      setData(prev => prev
+        ? {
+            ...prev,
+            items: prev.items.map(t => (t.id === currentTask.id
+              ? { ...t, ...(updated ?? {}), status: updated?.status ?? targetStatus }
+              : t)),
+          }
+        : prev)
+      setPendingTransition(null)
+      setTransitionReason('')
+      setTransitionError('')
+      setSummaryRevision(v => v + 1)
+      showToast({
+        message: `Đã chuyển "${currentTask.title}" sang "${taskStatusLabel(targetStatus)}".`,
+        tone: 'success',
+      }, 3200)
+    } catch (err) {
+      // Roll back optimistic move cleanly when server rejects the transition.
+      setData(prev => prev
+        ? { ...prev, items: prev.items.map(t => (t.id === currentTask.id ? previousTask : t)) }
+        : prev)
+      setBoardSummary(previousSummary)
+      const msg = executionError(err, 'cập nhật trạng thái')
+      setTransitionError(msg)
+      showToast({ message: msg, tone: 'error' }, 5000)
+    } finally {
+      savingTaskIdsRef.current.delete(currentTask.id)
+      setSavingTaskIds(new Set(savingTaskIdsRef.current))
+    }
+  }
+
+  const initiateStatusTransition = (currentTask: TaskDto, targetStatus: BackendTaskStatus) => {
+    setOpenQuickMenuTaskId(null)
+    if (access.readOnly || savingTaskIdsRef.current.has(currentTask.id)) return
+    const token = currentTask.concurrencyToken
+    if (!token || currentTask.status === targetStatus) return
 
     const allowed = taskTransitions[currentTask.status] ?? []
     if (!allowed.includes(targetStatus)) {
-      setDragNotice(`Không thể chuyển trực tiếp từ "${taskStatusLabel(currentTask.status)}" sang "${taskStatusLabel(targetStatus)}".`)
-      setTimeout(() => setDragNotice(null), 4000)
+      const needsInProgressFirst =
+        (currentTask.status === 'TODO' || currentTask.status === 'BLOCKED') &&
+        (targetStatus === 'IN_REVIEW' || targetStatus === 'DONE')
+      showToast({
+        message: needsInProgressFirst
+          ? `Công việc cần chuyển sang "Đang làm" trước khi sang "${taskStatusLabel(targetStatus)}".`
+          : `Không thể chuyển trực tiếp từ "${taskStatusLabel(currentTask.status)}" sang "${taskStatusLabel(targetStatus)}".`,
+        tone: 'warning',
+        action: needsInProgressFirst
+          ? {
+              label: 'Chuyển sang Đang làm',
+              onClick: () => {
+                dismissToast()
+                void performTaskStatusTransition(currentTask, 'IN_PROGRESS', null)
+              },
+            }
+          : undefined,
+      }, 5000)
       return
     }
 
-    statusPending.current = true
-    setSavingStatus(true)
-    setDragNotice('Đang cập nhật trạng thái công việc…')
-
-    try {
-      await services.task.updateTaskStatus(currentTask.id, {
-        newStatus: targetStatus,
-        reason: null,
-        concurrencyToken: token,
-      })
-      refresh()
-      setDragNotice(`Đã chuyển "${currentTask.title}" sang "${taskStatusLabel(targetStatus)}".`)
-      setTimeout(() => setDragNotice(null), 3000)
-    } catch (err) {
-      setDragNotice(executionError(err, 'cập nhật trạng thái'))
-      setTimeout(() => setDragNotice(null), 5000)
-    } finally {
-      statusPending.current = false
-      setSavingStatus(false)
+    if (targetStatus === 'BLOCKED' || currentTask.status === 'DONE' || currentTask.status === 'CANCELLED') {
+      setPendingTransition({ task: currentTask, targetStatus })
+      setTransitionReason('')
+      setTransitionError('')
+      return
     }
+
+    void performTaskStatusTransition(currentTask, targetStatus, null)
+  }
+
+  const handleDropOnColumn = (targetStatus: BackendTaskStatus, event?: React.DragEvent) => {
+    setDragOverColumn(null)
+    const transferredRaw = event?.dataTransfer?.getData?.(TASK_DND_MIME) || event?.dataTransfer?.getData?.('text/plain')
+    const transferredId = transferredRaw ? Number(transferredRaw) : NaN
+    const resolvedTaskId = draggingTaskIdRef.current ?? (Number.isSafeInteger(transferredId) && transferredId > 0 ? transferredId : null)
+    draggingTaskIdRef.current = null
+    setDraggingTaskId(null)
+    if (access.readOnly || !resolvedTaskId || !data) return
+    const currentTask = data.items.find(t => t.id === resolvedTaskId)
+    if (!currentTask) return
+    initiateStatusTransition(currentTask, targetStatus)
   }
 
   useEffect(() => {
     const controller = new AbortController()
+    if (loadedProjectIdRef.current !== null && loadedProjectIdRef.current !== project.id) {
+      setData(null)
+    }
     setLoading(true)
     setError('')
     services.task.getProjectTasks(project.id, {
       page,
-      pageSize: 12,
+      pageSize: effectivePageSize,
       search: search.trim() || undefined,
       assigneeUserId,
       milestoneId,
@@ -160,11 +331,17 @@ export function TaskBoardPage() {
       majorId,
       disciplineRole,
     }, controller.signal)
-      .then(next => { if (!controller.signal.aborted) { setData(next); setObservedAt(Date.now()) } })
+      .then(next => {
+        if (!controller.signal.aborted) {
+          setData(next)
+          loadedProjectIdRef.current = project.id
+          setObservedAt(Date.now())
+        }
+      })
       .catch(reason => { if (!controller.signal.aborted) setError(executionError(reason, 'tải công việc')) })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [project.id, page, search, assigneeUserId, milestoneId, status, priority, overdue, majorId, disciplineRole, revision])
+  }, [project.id, page, effectivePageSize, search, assigneeUserId, milestoneId, status, priority, overdue, majorId, disciplineRole, revision])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -172,23 +349,24 @@ export function TaskBoardPage() {
       .then(summary => { if (!controller.signal.aborted) setBoardSummary(summary) })
       .catch(() => { if (!controller.signal.aborted) setBoardSummary(null) })
     return () => controller.abort()
-  }, [project.id, milestoneId, revision])
+  }, [project.id, milestoneId, revision, summaryRevision])
 
   useEffect(() => {
     const controller = new AbortController()
     setMilestoneError('')
     setMilestoneLoading(true)
-    setMilestones([])
     services.milestone.getProjectMilestones(project.id, controller.signal)
       .then(items => { if (!controller.signal.aborted) setMilestones(items) })
       .catch(reason => { if (!controller.signal.aborted) setMilestoneError(executionError(reason, 'tải mốc đồ án')) })
       .finally(() => { if (!controller.signal.aborted) setMilestoneLoading(false) })
     return () => controller.abort()
-  }, [project.id, revision])
+  }, [project.id, milestoneRevision])
 
   const members = useMemo(() => team?.members ?? [], [team])
+  const milestoneTitleById = useMemo(() => new Map(milestones.map(m => [m.id, m.title])), [milestones])
   const eligibleMilestones = milestones.filter(item => !['COMPLETED', 'CANCELLED'].includes(item.status))
   const refresh = () => setRevision(value => value + 1)
+  const refreshAll = () => { setRevision(v => v + 1); setMilestoneRevision(v => v + 1) }
 
   useEffect(() => {
     const onQuickTaskCreated = (event: Event) => {
@@ -211,7 +389,7 @@ export function TaskBoardPage() {
 
   function clearAllFilters() {
     const next = new URLSearchParams()
-    if (view !== 'list') next.set('view', view)
+    if (view !== 'board') next.set('view', view)
     setSortBy('default')
     setParams(next)
   }
@@ -283,6 +461,28 @@ export function TaskBoardPage() {
   const doneCount = canUseBoardSummary && summaryMap
     ? (summaryMap.DONE ?? 0)
     : pageItems.filter(item => item.status === 'DONE').length
+  const cancelledCount = canUseBoardSummary && summaryMap
+    ? (summaryMap.CANCELLED ?? 0)
+    : pageItems.filter(item => item.status === 'CANCELLED').length
+
+  const visibleBoardStatuses = useMemo<BackendTaskStatus[]>(() => (
+    showCancelledColumn || status === 'CANCELLED' ? statuses : primaryBoardStatuses
+  ), [showCancelledColumn, status])
+
+  const draggingTask = useMemo(
+    () => (draggingTaskId && data ? data.items.find(t => t.id === draggingTaskId) ?? null : null),
+    [draggingTaskId, data],
+  )
+  const allowedDropTargets = useMemo<Set<BackendTaskStatus>>(() => {
+    if (!draggingTask) return new Set()
+    return new Set(taskTransitions[draggingTask.status] ?? [])
+  }, [draggingTask])
+
+  const initialLoading = loading && !data
+  const trimmedTransitionReason = transitionReason.trim()
+  const blockerReasonRemaining = pendingTransition?.targetStatus === 'BLOCKED'
+    ? Math.max(0, 15 - trimmedTransitionReason.length)
+    : 0
 
   return (
     <ExecutionPage
@@ -293,8 +493,8 @@ export function TaskBoardPage() {
         <>
           <button
             type="button"
-            className="ex-button ex-button-icon"
-            onClick={refresh}
+            className={`ex-button ex-button-icon ${loading && data ? 'task-refresh-spinning' : ''}`}
+            onClick={refreshAll}
             disabled={loading}
             aria-label="Cập nhật danh sách công việc"
             title="Cập nhật"
@@ -315,7 +515,6 @@ export function TaskBoardPage() {
           <button type="button" className="text-xs font-semibold underline ml-3" onClick={() => setCreated(false)} aria-label="Đóng thông báo">Đóng</button>
         </div>
       )}
-      {dragNotice && <p className="ex-notice" role="status">{dragNotice}</p>}
       {!team && <ExState message={teamLoadError ?? 'Chưa tải được danh sách thành viên nhóm. Bạn vẫn xem được công việc nhưng chưa giao được người phụ trách.'} retry={retryTeam} />}
 
       {creating && (
@@ -323,7 +522,7 @@ export function TaskBoardPage() {
           {milestoneLoading ? (
             <ExState loading />
           ) : milestoneError ? (
-            <ExState message={milestoneError} retry={refresh} />
+            <ExState message={milestoneError} retry={refreshAll} />
           ) : eligibleMilestones.length ? (
             <WorkspaceTaskForm
               key={`${project.id}:${assistantDraft?.draftKey ?? 'manual'}`}
@@ -362,9 +561,9 @@ export function TaskBoardPage() {
         <div className="ex-toolbar task-board-top-strip">
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="ex-tabs" role="group" aria-label="Cách hiển thị">
+              <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}><ExIcon name="view_kanban" />Bảng Kanban</button>
               <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}><ExIcon name="format_list_bulleted" />Danh sách</button>
               <button type="button" aria-pressed={view === 'status'} onClick={() => setView('status')}><ExIcon name="view_agenda" />Theo trạng thái</button>
-              <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}><ExIcon name="view_kanban" />Bảng Kanban</button>
               {env.jiraSprintEnabled && <button type="button" aria-pressed={view === 'sprint'} onClick={() => setView('sprint')}><ExIcon name="sprint" />Kế hoạch Sprint</button>}
             </div>
             {view !== 'sprint' && access.actor === 'student' && currentUserId && (
@@ -382,19 +581,22 @@ export function TaskBoardPage() {
           </div>
           {view !== 'sprint' && data && (
             <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted tabular-nums">
-              {data.items.length > 0 && (
+              {data.items.length > 0 && (() => {
+                const pageDoneCount = data.items.filter(t => t.status === 'DONE').length
+                return (
                 <div className="inline-flex items-center gap-1.5" aria-label="Tổng quan tiến trình công việc">
-                  <span>Tiến độ trang:</span>
+                  <span>{view === 'board' && data.totalPages <= 1 ? 'Tiến độ:' : 'Tiến độ trang:'}</span>
                   <div className="flex h-1.5 w-14 overflow-hidden rounded-full bg-hairline">
-                    <div style={{ width: `${(data.items.filter(t => t.status === 'DONE').length / data.items.length) * 100}%` }} className="bg-primary transition-all" />
+                    <div style={{ width: `${(pageDoneCount / data.items.length) * 100}%` }} className="bg-primary transition-all" />
                     <div style={{ width: `${(data.items.filter(t => t.status === 'IN_REVIEW').length / data.items.length) * 100}%` }} className="bg-status-warning-text transition-all" />
                     <div style={{ width: `${(data.items.filter(t => t.status === 'BLOCKED').length / data.items.length) * 100}%` }} className="bg-status-error-text transition-all" />
                   </div>
                   <span className="rounded-full bg-primary-subtle px-2 py-0.5 font-bold text-primary">
-                    {doneCount}/{data.items.length} ({Math.round((doneCount / data.items.length) * 100)}%)
+                    {pageDoneCount}/{data.items.length} ({Math.round((pageDoneCount / data.items.length) * 100)}%)
                   </span>
                 </div>
-              )}
+                )
+              })()}
               {data.items.length > 0 && <span className="text-hairline" aria-hidden="true">|</span>}
               <span>
                 Tổng số công việc: <strong className="text-ink">{data.totalCount}</strong>
@@ -482,18 +684,19 @@ export function TaskBoardPage() {
             hasActiveFilters={hasActiveFilters}
             onClearAll={clearAllFilters}
             resultSummary={hasActiveFilters && data ? `Hiển thị ${sortedItems.length} / ${data.totalCount} công việc` : undefined}
-            pagination={data ? { page, pages: Math.max(1, data.totalPages), total: data.totalCount, pageSize: data.pageSize, busy: loading, onPage: (nextPage) => { const next = new URLSearchParams(params); next.set('page', String(nextPage)); setParams(next) } } : undefined}
+            pagination={data && (view !== 'board' || data.totalPages > 1) ? { page, pages: Math.max(1, data.totalPages), total: data.totalCount, pageSize: data.pageSize, busy: loading, onPage: (nextPage) => { const next = new URLSearchParams(params); next.set('page', String(nextPage)); setParams(next) } } : undefined}
           />
         )}
 
         {view === 'sprint' ? (
-          <SprintBacklogPanel projectId={project.id} routeBase={routeBase} canManage={canCreate} />
-        ) : loading ? (
+          <SprintBacklogPanel projectId={project.id} routeBase={routeBase} canManage={!access.readOnly && access.canManageStructure} />
+        ) : initialLoading ? (
           <ExState loading />
-        ) : error ? (
-          <ExState message={error} retry={refresh} />
+        ) : error && !data ? (
+          <ExState message={error} retry={refreshAll} />
         ) : data && (
           <>
+            {error && <ExState message={error} retry={refreshAll} />}
             {!sortedItems.length ? (
               <ExState
                 title="Không có công việc phù hợp"
@@ -504,79 +707,254 @@ export function TaskBoardPage() {
               <>
                 {view === 'board' ? (
                   <>
-                    <p className="ex-muted ex-padding">
-                      {access.readOnly ? 'Bảng công việc chỉ xem; nhấn vào thẻ để xem chi tiết.' : 'Kéo thả thẻ công việc giữa các cột để chuyển trạng thái nhanh, hoặc nhấn vào thẻ để xem chi tiết.'} Chỉ hiển thị công việc trên trang hiện tại.
-                    </p>
-                    <section className="task-board-scroll" aria-label="Bảng công việc theo trang" tabIndex={0}>
-                      {statuses.map(value => {
+                    <div className="task-board-meta-strip">
+                      <p className="text-xs text-ink-muted">
+                        {access.readOnly
+                          ? 'Bảng công việc chỉ xem; nhấn vào thẻ để xem chi tiết.'
+                          : 'Kéo thẻ giữa các cột hoặc bấm nút ⋯ trên thẻ để chuyển trạng thái nhanh.'}
+                        {data.totalPages > 1 ? ` Đang hiển thị trang ${page}/${data.totalPages} (${data.items.length}/${data.totalCount} việc).` : ''}
+                      </p>
+                      <button
+                        type="button"
+                        className={`task-board-cancelled-toggle ${showCancelledColumn || status === 'CANCELLED' ? 'is-active' : ''}`}
+                        aria-pressed={showCancelledColumn || status === 'CANCELLED'}
+                        onClick={() => setShowCancelledColumn(prev => !prev)}
+                      >
+                        <ExIcon name={showCancelledColumn || status === 'CANCELLED' ? 'visibility_off' : 'visibility'} />
+                        <span>{showCancelledColumn || status === 'CANCELLED' ? 'Ẩn việc đã hủy' : `Hiện việc đã hủy (${cancelledCount})`}</span>
+                      </button>
+                    </div>
+                    <section
+                      className={`task-board-scroll ${visibleBoardStatuses.length === 6 ? 'task-board-scroll--6' : 'task-board-scroll--5'} ${draggingTask ? 'is-board-dragging' : ''}`}
+                      aria-label="Bảng Kanban công việc"
+                      tabIndex={0}
+                    >
+                      {visibleBoardStatuses.map(value => {
                         const colTasks = sortedItems.filter(task => task.status === value)
+                        const isSourceCol = Boolean(draggingTask && draggingTask.status === value)
+                        const isAllowedTarget = Boolean(draggingTask && !isSourceCol && allowedDropTargets.has(value))
+                        const isBlockedTarget = Boolean(draggingTask && !isSourceCol && !allowedDropTargets.has(value))
+                        const isOver = dragOverColumn === value && !isSourceCol
+                        const columnClasses = [
+                          'task-board-column',
+                          value === 'IN_PROGRESS' ? 'task-board-column--in-progress' : '',
+                          isAllowedTarget ? 'is-drop-allowed' : '',
+                          isBlockedTarget ? 'is-drop-blocked' : '',
+                          isOver && isAllowedTarget ? 'is-drag-over' : '',
+                          isOver && isBlockedTarget ? 'is-drag-over-blocked' : '',
+                        ].filter(Boolean).join(' ')
+
                         return (
                           <section
                             data-status={value}
-                            className={`task-board-column ${dragOverColumn === value ? 'is-drag-over' : ''} ${value === 'IN_PROGRESS' ? 'task-board-column--in-progress' : ''}`}
+                            className={columnClasses}
                             key={value}
                             aria-label={taskStatusLabel(value)}
-                            onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (dragOverColumn !== value) setDragOverColumn(value) }}
-                            onDragLeave={e => { if (e.currentTarget.contains(e.relatedTarget as Node)) return; if (dragOverColumn === value) setDragOverColumn(null) }}
-                            onDrop={e => { e.preventDefault(); void handleDropOnColumn(value) }}
+                            onDragOver={e => {
+                              e.preventDefault()
+                              if (e.dataTransfer) e.dataTransfer.dropEffect = isBlockedTarget ? 'none' : 'move'
+                              if (dragOverColumn !== value) setDragOverColumn(value)
+                            }}
+                            onDragLeave={e => {
+                              if (e.currentTarget.contains(e.relatedTarget as Node)) return
+                              if (dragOverColumn === value) setDragOverColumn(null)
+                            }}
+                            onDrop={e => {
+                              e.preventDefault()
+                              handleDropOnColumn(value, e)
+                            }}
                           >
-                            <h2>{taskStatusLabel(value)} <span className="text-xs font-normal text-ink-muted">({colTasks.length} trên trang này)</span></h2>
-                            <ul>
-                              {colTasks.map(task => (
-                                <li
-                                  key={task.id}
-                                  draggable={!savingStatus && !access.readOnly}
-                                  onDragStart={e => {
-                                    e.dataTransfer.setData('text/plain', String(task.id))
-                                    e.dataTransfer.effectAllowed = 'move'
-                                    dragActive.current = true
-                                    setDraggingTaskId(task.id)
-                                  }}
-                                  onDragEnd={() => {
-                                    setDraggingTaskId(null)
-                                    setDragOverColumn(null)
-                                    setTimeout(() => { dragActive.current = false }, 120)
-                                  }}
-                                  className={draggingTaskId === task.id ? 'is-card-dragging' : ''}
-                                >
-                                  <Link
-                                    className="task-board-card"
-                                    to={`${routeBase}/tasks/${task.id}`}
-                                    state={{ taskListSearch: params.toString() }}
-                                    onClick={e => {
-                                      if (e.metaKey || e.ctrlKey || e.shiftKey) return
-                                      e.preventDefault()
-                                      if (!dragActive.current) openTaskDetail(task.id)
+                            <header className="task-board-column-head">
+                              <h2>
+                                <span className={`task-board-status-dot task-board-status-dot--${value}`} aria-hidden="true" />
+                                <span className="task-board-column-title">{taskStatusLabel(value)}</span>
+                              </h2>
+                              <span className="task-board-column-count" aria-label={`${colTasks.length} công việc`}>
+                                {colTasks.length}
+                              </span>
+                            </header>
+
+                            {isBlockedTarget && draggingTask && (
+                              <p className="task-board-drop-hint task-board-drop-hint--blocked">
+                                {blockedDropHint(draggingTask.status as BackendTaskStatus, value)}
+                              </p>
+                            )}
+
+                            {isOver && isAllowedTarget && (
+                              <div className="task-board-dropzone-cue" aria-hidden="true">
+                                {value === 'BLOCKED'
+                                  ? 'Thả vào đây để ghi nhận vướng mắc…'
+                                  : `Thả để chuyển sang "${taskStatusLabel(value)}"`}
+                              </div>
+                            )}
+
+                            <ul className="task-board-list">
+                              {colTasks.map(task => {
+                                const taskSaving = savingTaskIds.has(task.id)
+                                const canDrag = !taskSaving && !access.readOnly
+                                const taskOverdue = task.status !== 'DONE' && task.status !== 'CANCELLED' && isOverdue({ ...task, assignees: [] }, observedAt)
+                                const milestoneTitle = milestoneTitleById.get(task.milestoneId)
+                                const nextTransitions = taskTransitions[task.status] ?? []
+                                const isMenuOpen = openQuickMenuTaskId === task.id
+
+                                return (
+                                  <li
+                                    key={task.id}
+                                    draggable={canDrag}
+                                    onDragStart={e => {
+                                      if (!canDrag) { e.preventDefault(); return }
+                                      e.dataTransfer?.setData?.(TASK_DND_MIME, String(task.id))
+                                      e.dataTransfer?.setData?.('text/plain', String(task.id))
+                                      if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
+                                      dragActive.current = true
+                                      draggingTaskIdRef.current = task.id
+                                      setOpenQuickMenuTaskId(null)
+                                      setDraggingTaskId(task.id)
                                     }}
+                                    onDragEnd={() => {
+                                      draggingTaskIdRef.current = null
+                                      setDraggingTaskId(null)
+                                      setDragOverColumn(null)
+                                      setTimeout(() => { dragActive.current = false }, 120)
+                                    }}
+                                    className={[
+                                      'task-board-item',
+                                      draggingTaskId === task.id ? 'is-card-dragging' : '',
+                                      taskSaving ? 'is-card-saving' : '',
+                                    ].filter(Boolean).join(' ')}
                                   >
-                                    <small>{priorityLabels[task.priority ?? ''] ?? 'Chưa có ưu tiên'}</small>
-                                    <strong>{task.title}</strong>
-                                    {(task.storyPoints != null || (task.labels?.length ?? 0) > 0) && (
-                                      <span className="task-card-chips">
-                                        {task.storyPoints != null && <span className="sprint-point-badge" aria-label={`${task.storyPoints} điểm`}>{task.storyPoints}</span>}
-                                        {(task.labels ?? []).map(label => <span key={label} className="sprint-label-chip">{label}</span>)}
-                                      </span>
-                                    )}
-                                    <div className="flex items-center justify-between gap-2 mt-1">
-                                      <span className="task-card-assignees flex items-center -space-x-1">
-                                        {task.assignees.length > 0 ? (
-                                          task.assignees.map(person => (
-                                            <Avatar key={person.userId} name={person.userFullName} title={person.userFullName} size="xs" shape="circle" />
-                                          ))
-                                        ) : (
-                                          <span className="text-xs text-ink-muted italic">Chưa phân công</span>
-                                        )}
-                                      </span>
-                                      <span className={`text-xs ${isOverdue({ ...task, assignees: [] }, observedAt) ? 'font-bold text-status-error-text' : 'text-ink-muted'}`}>
-                                        {dateLabel(task.dueAt)}
-                                      </span>
+                                    <div
+                                      className={[
+                                        'task-board-card',
+                                        `task-board-card--${task.status}`,
+                                        taskOverdue ? 'is-overdue-card' : '',
+                                        task.priority === 'CRITICAL' ? 'is-critical-card' : '',
+                                      ].filter(Boolean).join(' ')}
+                                      onClick={e => {
+                                        if ((e.target as HTMLElement).closest('button, a, [data-quick-move-root]')) return
+                                        if (!dragActive.current) openTaskDetail(task.id)
+                                      }}
+                                    >
+                                      <div className="task-board-card-top">
+                                        <span className={`task-priority-pill task-priority-pill--${task.priority ?? 'NONE'}`}>
+                                          {priorityLabels[task.priority ?? ''] ?? 'Chưa có ưu tiên'}
+                                        </span>
+                                        {taskSaving ? (
+                                          <span className="task-card-sync-pill" aria-label="Đang lưu">Đang lưu…</span>
+                                        ) : !access.readOnly && nextTransitions.length > 0 ? (
+                                          <div className="task-quick-move" data-quick-move-root>
+                                            <button
+                                              type="button"
+                                              className="task-quick-move-trigger"
+                                              aria-label={`Chuyển trạng thái ${task.title}`}
+                                              aria-expanded={isMenuOpen}
+                                              aria-haspopup="menu"
+                                              title="Chuyển trạng thái nhanh"
+                                              draggable={false}
+                                              onClick={e => {
+                                                e.stopPropagation()
+                                                setOpenQuickMenuTaskId(isMenuOpen ? null : task.id)
+                                              }}
+                                            >
+                                              <ExIcon name="more_horiz" />
+                                            </button>
+                                            {isMenuOpen && (
+                                              <div className="task-quick-move-menu" role="menu" aria-label={`Chuyển trạng thái cho ${task.title}`}>
+                                                <p className="task-quick-move-heading">Chuyển sang</p>
+                                                {nextTransitions.map(nextStatus => (
+                                                  <button
+                                                    key={nextStatus}
+                                                    type="button"
+                                                    role="menuitem"
+                                                    className="task-quick-move-item"
+                                                    onClick={e => {
+                                                      e.stopPropagation()
+                                                      initiateStatusTransition(task, nextStatus)
+                                                    }}
+                                                  >
+                                                    <span className={`task-board-status-dot task-board-status-dot--${nextStatus}`} aria-hidden="true" />
+                                                    <span>{taskStatusLabel(nextStatus)}</span>
+                                                  </button>
+                                                ))}
+                                              </div>
+                                            )}
+                                          </div>
+                                        ) : null}
+                                      </div>
+
+                                      <Link
+                                        className="task-board-card-title"
+                                        to={`${routeBase}/tasks/${task.id}`}
+                                        state={{ taskListSearch: params.toString() }}
+                                        draggable={false}
+                                        onDragStart={e => e.preventDefault()}
+                                        onClick={e => {
+                                          if (e.metaKey || e.ctrlKey || e.shiftKey) return
+                                          e.preventDefault()
+                                          e.stopPropagation()
+                                          if (!dragActive.current) openTaskDetail(task.id)
+                                        }}
+                                      >
+                                        <strong>{task.title}</strong>
+                                      </Link>
+
+                                      {milestoneTitle && (
+                                        <p className="task-board-card-milestone" title={milestoneTitle}>
+                                          <span className="material-symbols-outlined text-[13px] shrink-0" aria-hidden="true">flag</span>
+                                          <span className="truncate">{milestoneTitle}</span>
+                                        </p>
+                                      )}
+
+                                      {(task.storyPoints != null || (task.labels?.length ?? 0) > 0) && (
+                                        <span className="task-card-chips">
+                                          {task.storyPoints != null && <span className="sprint-point-badge" aria-label={`${task.storyPoints} điểm`}>{task.storyPoints}</span>}
+                                          {(task.labels ?? []).map(label => <span key={label} className="sprint-label-chip">{label}</span>)}
+                                        </span>
+                                      )}
+
+                                      <div className="task-board-card-footer">
+                                        <span className="task-card-assignees flex items-center gap-1.5 min-w-0">
+                                          {task.assignees.length > 0 ? (
+                                            <>
+                                              <span className="flex items-center -space-x-1 shrink-0">
+                                                {task.assignees.slice(0, 3).map(person => (
+                                                  <Avatar key={person.userId} name={person.userFullName} title={person.userFullName} size="xs" shape="circle" />
+                                                ))}
+                                              </span>
+                                              {task.assignees.length === 1 && (
+                                                <span className="truncate text-xs text-ink-soft">{task.assignees[0].userFullName}</span>
+                                              )}
+                                            </>
+                                          ) : (
+                                            <span className="text-xs text-ink-muted italic">Chưa phân công</span>
+                                          )}
+                                        </span>
+                                        <span className={`task-board-card-due ${taskOverdue ? 'is-overdue' : ''}`}>
+                                          {taskOverdue && <span className="material-symbols-outlined text-[13px]" aria-hidden="true">schedule</span>}
+                                          <span>{dateLabel(task.dueAt)}</span>
+                                        </span>
+                                      </div>
+                                      <span className="sr-only">{task.assignees.map(person => person.userFullName).join(', ') || 'Chưa phân công'}</span>
                                     </div>
-                                    <span className="sr-only">{task.assignees.map(person => person.userFullName).join(', ') || 'Chưa phân công'}</span>
-                                  </Link>
-                                </li>
-                              ))}
+                                  </li>
+                                )
+                              })}
                             </ul>
-                            {!colTasks.length && <p className="ex-muted">Không có việc trong cột này.</p>}
+
+                            {!colTasks.length && !(isOver && isAllowedTarget) && (
+                              <p className="task-board-empty">Không có việc trong cột này.</p>
+                            )}
+
+                            {value === 'TODO' && canCreate && !access.readOnly && (
+                              <button
+                                type="button"
+                                className="task-board-quick-add"
+                                onClick={() => { setCreating(true); setCreated(false) }}
+                              >
+                                <ExIcon name="add" />
+                                <span>Thêm công việc</span>
+                              </button>
+                            )}
                           </section>
                         )
                       })}
@@ -606,6 +984,23 @@ export function TaskBoardPage() {
         )}
       </section>
 
+      {toast && (
+        <div className={`task-board-toast task-board-toast--${toast.tone}`} role="status" aria-live="polite">
+          <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">
+            {toast.tone === 'success' ? 'check_circle' : toast.tone === 'error' ? 'error' : toast.tone === 'warning' ? 'info' : 'sync'}
+          </span>
+          <span className="task-board-toast-msg">{toast.message}</span>
+          {toast.action && (
+            <button type="button" className="task-board-toast-action" onClick={toast.action.onClick}>
+              {toast.action.label}
+            </button>
+          )}
+          <button type="button" className="task-board-toast-close" aria-label="Đóng thông báo" onClick={dismissToast}>
+            <ExIcon name="close" />
+          </button>
+        </div>
+      )}
+
       {modalTaskId && (
         <TaskDetailModal
           key={`${project.id}:${modalTaskId}`}
@@ -613,6 +1008,85 @@ export function TaskBoardPage() {
           onClose={closeTaskDetail}
           onTaskUpdated={refresh}
         />
+      )}
+      {pendingTransition && (
+        <Modal
+          open
+          busy={savingModalStatus}
+          title={`Chuyển "${pendingTransition.task.title}" sang ${taskStatusLabel(pendingTransition.targetStatus)}`}
+          description={pendingTransition.targetStatus === 'BLOCKED'
+            ? 'Trạng thái Đang vướng mắc yêu cầu nêu rõ lý do tối thiểu 15 ký tự để nhóm và giảng viên nắm được điểm nghẽn.'
+            : 'Vui lòng nêu lý do mở lại hoặc thay đổi trạng thái công việc đã đóng để lưu lịch sử kiểm toán.'}
+          onClose={() => { setPendingTransition(null); setTransitionReason(''); setTransitionError('') }}
+        >
+          <form
+            className="space-y-3"
+            onSubmit={e => {
+              e.preventDefault()
+              if (pendingTransition.targetStatus === 'BLOCKED' && trimmedTransitionReason.length < 15) {
+                setTransitionError('Cần nhập lý do vướng mắc tối thiểu 15 ký tự.')
+                return
+              }
+              if (!trimmedTransitionReason) {
+                setTransitionError('Vui lòng nhập lý do thay đổi trạng thái.')
+                return
+              }
+              setTransitionError('')
+              void performTaskStatusTransition(pendingTransition.task, pendingTransition.targetStatus, trimmedTransitionReason)
+            }}
+          >
+            {pendingTransition.targetStatus === 'BLOCKED' && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium text-ink-muted">Gợi ý nhanh (chọn để điền sẵn):</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {BLOCKER_REASON_PRESETS.map(preset => (
+                    <button
+                      key={preset}
+                      type="button"
+                      disabled={savingModalStatus}
+                      onClick={() => { setTransitionReason(preset); setTransitionError('') }}
+                      className="rounded-full border border-hairline bg-canvas px-2.5 py-1 text-left text-xs text-ink-soft transition-colors hover:border-primary hover:bg-primary-subtle hover:text-primary"
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <label className="block text-sm font-medium text-ink">
+              <span className="flex items-center justify-between gap-2">
+                <span>Lý do thay đổi *</span>
+                {pendingTransition.targetStatus === 'BLOCKED' && (
+                  <span className={`text-xs font-semibold tabular-nums ${blockerReasonRemaining === 0 ? 'text-status-success-text' : 'text-ink-muted'}`}>
+                    {trimmedTransitionReason.length}/15 ký tự
+                  </span>
+                )}
+              </span>
+              <textarea
+                autoFocus
+                rows={3}
+                maxLength={1000}
+                value={transitionReason}
+                disabled={savingModalStatus}
+                onChange={e => { setTransitionReason(e.target.value); if (transitionError) setTransitionError('') }}
+                onKeyDown={e => {
+                  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                    e.currentTarget.form?.requestSubmit()
+                  }
+                }}
+                placeholder={pendingTransition.targetStatus === 'BLOCKED' ? 'Mô tả cụ thể vướng mắc (tối thiểu 15 ký tự)...' : 'Nhập lý do thay đổi trạng thái...'}
+                className="mt-1 w-full rounded-lg border border-hairline bg-card p-2.5 text-sm text-ink"
+              />
+            </label>
+            {transitionError && <p role="alert" className="ex-notice ex-notice-error">{transitionError}</p>}
+            <div className="ex-form-footer">
+              <button type="button" className="ex-button" disabled={savingModalStatus} onClick={() => { setPendingTransition(null); setTransitionReason(''); setTransitionError('') }}>Hủy</button>
+              <button type="submit" className="ex-button ex-button-primary" disabled={savingModalStatus || (pendingTransition.targetStatus === 'BLOCKED' && trimmedTransitionReason.length < 15)}>
+                {savingModalStatus ? 'Đang lưu…' : 'Xác nhận chuyển'}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
     </ExecutionPage>
   )

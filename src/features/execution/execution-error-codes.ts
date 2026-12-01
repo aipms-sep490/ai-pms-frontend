@@ -114,6 +114,10 @@ const verifiedErrors: Record<string, WorkflowErrorFeedback> = {
     retryable: false,
     nextAction: 'reload',
   },
+  BLOCKER_REASON_TOO_SHORT: {
+    message: 'Khi chuyển sang Đang vướng mắc cần nhập lý do cụ thể tối thiểu 15 ký tự.',
+    retryable: false,
+  },
 }
 
 export function workflowErrorFromCode(code?: string): WorkflowErrorFeedback | undefined {

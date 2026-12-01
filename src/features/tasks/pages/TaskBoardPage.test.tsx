@@ -64,41 +64,129 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.resetAllMocks() })
 
 describe('TaskBoardPage', () => {
-  it('waits for persistence, prevents duplicate drops and reloads tokens before the next transition', async () => {
+  it('defaults to the Kanban board view with full pageSize=100 and keeps cancelled column toggleable', async () => {
+    api.getProjectTasks.mockResolvedValue({
+      ...empty,
+      pageSize: 100,
+      items: [
+        item,
+        { ...item, id: 2, title: 'Đang bị chặn', status: 'BLOCKED' },
+        { ...item, id: 3, title: 'Đã hủy công việc', status: 'CANCELLED' },
+      ],
+      totalCount: 3,
+      totalPages: 1,
+    })
+    renderBoard(true)
+    await screen.findByText('Phân tích yêu cầu')
+    expect(screen.getByRole('button', { name: 'Bảng Kanban' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('region', { name: 'Bảng Kanban công việc' })).toBeTruthy()
+    expect(api.getProjectTasks).toHaveBeenLastCalledWith(9, expect.objectContaining({ page: 1, pageSize: 100 }), expect.any(AbortSignal))
+    expect(screen.getByRole('link', { name: /Đang bị chặn/ })).toBeTruthy()
+    // Cancelled column is hidden by default so all 5 main workflow columns fit cleanly
+    expect(screen.queryByRole('link', { name: /Đã hủy công việc/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Hiện việc đã hủy/ }))
+    expect(screen.getByRole('link', { name: /Đã hủy công việc/ })).toBeTruthy()
+    // Card title links explicitly disable native anchor dragging so Chrome drags the card cleanly
+    expect(screen.getByRole('link', { name: /Phân tích yêu cầu/ }).getAttribute('draggable')).toBe('false')
+  })
+
+  it('optimistically moves cards without unmounting the board, prevents duplicate drops, and updates concurrency tokens inline', async () => {
     let current = { ...item, concurrencyToken: 'first-token' }
-    api.getProjectTasks.mockImplementation(async () => ({ ...empty, items: [current], totalCount: 1, totalPages: 1 }))
+    api.getProjectTasks.mockImplementation(async () => ({ ...empty, pageSize: 100, items: [current], totalCount: 1, totalPages: 1 }))
     let finish!: () => void
-    api.updateTaskStatus.mockImplementationOnce(() => new Promise(resolve => { finish = () => { current = { ...current, status: 'IN_PROGRESS', concurrencyToken: 'next-token' }; resolve(current) } }))
-      .mockImplementationOnce(async () => { current = { ...current, status: 'IN_REVIEW', concurrencyToken: 'final-token' }; return current })
+    api.updateTaskStatus
+      .mockImplementationOnce(() => new Promise(resolve => {
+        finish = () => {
+          current = { ...current, status: 'IN_PROGRESS', concurrencyToken: 'next-token' }
+          resolve(current)
+        }
+      }))
+      .mockImplementationOnce(async () => {
+        current = { ...current, status: 'IN_REVIEW', concurrencyToken: 'final-token' }
+        return current
+      })
     renderBoard(true)
     await screen.findByText(item.title)
-    fireEvent.click(screen.getByRole('button', { name: 'Bảng Kanban' }))
     const drag = (destination: string) => {
       fireEvent.dragStart(screen.getByRole('link', { name: new RegExp(item.title) }).closest('li')!, { dataTransfer: { setData: vi.fn() } })
-      fireEvent.drop(screen.getByRole('region', { name: destination }), { dataTransfer: {} })
+      fireEvent.drop(screen.getByRole('region', { name: destination }), { dataTransfer: { getData: () => String(item.id) } })
     }
-    drag('Đang làm'); drag('Đang làm')
+    drag('Đang làm')
+    // Optimistically moved right away without unmounting the board
+    expect(screen.getByRole('region', { name: 'Bảng Kanban công việc' })).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Đang làm' })).getByText(item.title)).toBeTruthy()
+    // Duplicate drop while in-flight is ignored
+    drag('Chờ kiểm tra')
     expect(api.updateTaskStatus).toHaveBeenCalledTimes(1)
     expect(screen.getByText('Đang cập nhật trạng thái công việc…')).toBeTruthy()
-    expect(within(screen.getByRole('region', { name: 'Chưa bắt đầu' })).getByText(item.title)).toBeTruthy()
     finish()
-    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Đang làm' })).getByText(item.title)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/Đã chuyển "Phân tích yêu cầu" sang "Đang làm"/)).toBeTruthy())
+    // Board did not reload full list from scratch; token updated inline from response
+    expect(api.getProjectTasks).toHaveBeenCalledTimes(1)
     drag('Chờ kiểm tra')
     await waitFor(() => expect(api.updateTaskStatus).toHaveBeenLastCalledWith(1, expect.objectContaining({ newStatus: 'IN_REVIEW', concurrencyToken: 'next-token' })))
     await waitFor(() => expect(within(screen.getByRole('region', { name: 'Chờ kiểm tra' })).getByText(item.title)).toBeTruthy())
   })
-  it('keeps the saved card in its original column when a drop fails', async () => {
-    api.getProjectTasks.mockResolvedValue({ ...empty, items: [item], totalCount: 1, totalPages: 1 })
+
+  it('rolls back the card to its original column when a drop fails', async () => {
+    api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: [item], totalCount: 1, totalPages: 1 })
     api.updateTaskStatus.mockRejectedValue(new Error('Network unavailable'))
     renderBoard(true)
     await screen.findByText(item.title)
-    fireEvent.click(screen.getByRole('button', { name: 'Bảng Kanban' }))
     fireEvent.dragStart(screen.getByRole('link', { name: new RegExp(item.title) }).closest('li')!, { dataTransfer: { setData: vi.fn() } })
-    fireEvent.drop(screen.getByRole('region', { name: 'Đang làm' }))
+    fireEvent.drop(screen.getByRole('region', { name: 'Đang làm' }), { dataTransfer: { getData: () => String(item.id) } })
     await screen.findByText('Chưa thể cập nhật trạng thái. Hãy thử lại.')
     expect(within(screen.getByRole('region', { name: 'Chưa bắt đầu' })).getByText(item.title)).toBeTruthy()
-    expect(screen.queryByText(/Đã chuyển công việc/)).toBeNull()
+    expect(screen.queryByText(/Đã chuyển "Phân tích yêu cầu"/)).toBeNull()
   })
+
+  it('opens the blocker reason modal with preset chips when dropping onto Đang vướng mắc', async () => {
+    api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: [item], totalCount: 1, totalPages: 1 })
+    api.updateTaskStatus.mockResolvedValue({ ...item, status: 'BLOCKED', concurrencyToken: 'blocked-token' })
+    renderBoard(true)
+    await screen.findByText(item.title)
+    fireEvent.dragStart(screen.getByRole('link', { name: new RegExp(item.title) }).closest('li')!, { dataTransfer: { setData: vi.fn() } })
+    fireEvent.drop(screen.getByRole('region', { name: 'Đang vướng mắc' }), { dataTransfer: { getData: () => String(item.id) } })
+    const dialog = await screen.findByRole('dialog')
+    const submitBtn = within(dialog).getByRole('button', { name: 'Xác nhận chuyển' }) as HTMLButtonElement
+    expect(submitBtn.disabled).toBe(true)
+    // Click a 1-tap blocker preset chip
+    fireEvent.click(within(dialog).getByRole('button', { name: /Đang chờ đầu ra từ thành viên/ }))
+    expect(submitBtn.disabled).toBe(false)
+    fireEvent.click(submitBtn)
+    await waitFor(() => expect(api.updateTaskStatus).toHaveBeenCalledWith(1, expect.objectContaining({
+      newStatus: 'BLOCKED',
+      reason: 'Đang chờ đầu ra từ thành viên hoặc ngành liên quan để tiếp tục.',
+      concurrencyToken: 'task-token',
+    })))
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Đang vướng mắc' })).getByText(item.title)).toBeTruthy())
+  })
+
+  it('guides the user with a one-click action when dropping TODO directly onto Chờ kiểm tra', async () => {
+    api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: [item], totalCount: 1, totalPages: 1 })
+    api.updateTaskStatus.mockResolvedValue({ ...item, status: 'IN_PROGRESS', concurrencyToken: 'ip-token' })
+    renderBoard(true)
+    await screen.findByText(item.title)
+    fireEvent.dragStart(screen.getByRole('link', { name: new RegExp(item.title) }).closest('li')!, { dataTransfer: { setData: vi.fn() } })
+    fireEvent.drop(screen.getByRole('region', { name: 'Chờ kiểm tra' }), { dataTransfer: { getData: () => String(item.id) } })
+    expect(api.updateTaskStatus).not.toHaveBeenCalled()
+    expect(await screen.findByText(/cần chuyển sang "Đang làm" trước khi sang "Chờ kiểm tra"/i)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Chuyển sang Đang làm' }))
+    await waitFor(() => expect(api.updateTaskStatus).toHaveBeenCalledWith(1, expect.objectContaining({ newStatus: 'IN_PROGRESS' })))
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Đang làm' })).getByText(item.title)).toBeTruthy())
+  })
+
+  it('allows quick status transition from the card menu without dragging', async () => {
+    api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: [item], totalCount: 1, totalPages: 1 })
+    api.updateTaskStatus.mockResolvedValue({ ...item, status: 'IN_PROGRESS', concurrencyToken: 'menu-token' })
+    renderBoard(true)
+    await screen.findByText(item.title)
+    fireEvent.click(screen.getByRole('button', { name: `Chuyển trạng thái ${item.title}` }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Đang làm' }))
+    await waitFor(() => expect(api.updateTaskStatus).toHaveBeenCalledWith(1, expect.objectContaining({ newStatus: 'IN_PROGRESS', concurrencyToken: 'task-token' })))
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Đang làm' })).getByText(item.title)).toBeTruthy())
+  })
+
   it('offers the full roster as an assignee filter', async () => {
     renderBoard(false); await screen.findByText('Không có công việc phù hợp')
     const filter = screen.getByRole('combobox', { name: 'Người phụ trách' })
@@ -115,24 +203,13 @@ describe('TaskBoardPage', () => {
     expect(screen.queryByRole('combobox', { name: 'Người phụ trách' })).toBeNull()
   })
   it('keeps Kanban cards readable but not draggable in read-only mode', async () => {
-    api.getProjectTasks.mockResolvedValue({ ...empty, items: [item], totalCount: 1, totalPages: 1 })
+    api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: [item], totalCount: 1, totalPages: 1 })
     renderBoard(true, '/project/tasks', true, true, vi.fn(), true)
     await screen.findByText('Phân tích yêu cầu')
-    fireEvent.click(screen.getByRole('button', { name: 'Bảng Kanban' }))
     expect(screen.getByText(/Bảng công việc chỉ xem/)).toBeTruthy()
     expect(screen.getByRole('link', { name: /Phân tích yêu cầu/ }).closest('li')?.draggable).toBe(false)
+    expect(screen.queryByRole('button', { name: `Chuyển trạng thái ${item.title}` })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Tạo công việc' })).toBeNull()
-  })
-  it('shows a paged board using backend statuses without hiding blocked or cancelled tasks', async () => {
-    api.getProjectTasks.mockResolvedValue({ ...empty, items: [item, { ...item, id: 2, title: 'Đang bị chặn', status: 'BLOCKED' }, { ...item, id: 3, title: 'Đã hủy công việc', status: 'CANCELLED' }], totalCount: 23, totalPages: 2 })
-    renderBoard(false)
-    await screen.findByText('Phân tích yêu cầu')
-    fireEvent.click(screen.getByRole('button', { name: 'Bảng Kanban' }))
-    expect(screen.getByRole('region', { name: 'Bảng công việc theo trang' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: /Đang bị chặn/ })).toBeTruthy()
-    expect(screen.getByRole('link', { name: /Đã hủy công việc/ })).toBeTruthy()
-    expect(screen.getByText(/Chỉ hiển thị công việc trên trang hiện tại/)).toBeTruthy()
-    expect(api.getProjectTasks).toHaveBeenCalledTimes(1)
   })
   it('hides creation for ordinary members', async () => {
     renderBoard(false); await screen.findByText('Không có công việc phù hợp')
@@ -159,16 +236,16 @@ describe('TaskBoardPage', () => {
     expect(screen.queryByRole('button', { name: 'Tạo công việc' })).toBeNull()
   })
   it('applies status immediately and debounces search to BE without manual Apply button', async () => {
-    renderBoard(false); await screen.findByText('Không có công việc phù hợp')
+    renderBoard(false, '/project/tasks?view=list'); await screen.findByText('Không có công việc phù hợp')
     fireEvent.change(screen.getByRole('combobox', { name: 'Trạng thái' }), { target: { value: 'BLOCKED' } })
     await vi.waitFor(() => expect(api.getProjectTasks).toHaveBeenLastCalledWith(9, expect.objectContaining({ status: 'BLOCKED', page: 1, pageSize: 12 }), expect.any(AbortSignal)))
     fireEvent.change(screen.getByRole('searchbox', { name: 'Tìm công việc' }), { target: { value: 'architecture' } })
     await vi.waitFor(() => expect(api.getProjectTasks).toHaveBeenLastCalledWith(9, expect.objectContaining({ search: 'architecture', status: 'BLOCKED', page: 1, pageSize: 12 }), expect.any(AbortSignal)))
   })
-  it('preserves member and milestone filters through actual server pagination', async () => {
+  it('preserves member and milestone filters through actual server pagination in list view', async () => {
     api.getProjectTasks.mockResolvedValueOnce({ ...empty, items: [item], totalCount: 21, totalPages: 2 })
       .mockResolvedValueOnce({ ...empty, page: 2, items: [{ ...item, id: 21, title: 'Công việc trang hai' }], totalCount: 21, totalPages: 2 })
-    renderBoard(false, '/project/tasks?assignee=5&milestone=3')
+    renderBoard(false, '/project/tasks?view=list&assignee=5&milestone=3')
     await screen.findByText('Phân tích yêu cầu'); expect(api.getProjectTasks).toHaveBeenCalledTimes(1)
     fireEvent.click(screen.getByRole('button', { name: 'Sau' }))
     await screen.findByText('Công việc trang hai')
@@ -195,12 +272,11 @@ describe('TaskBoardPage', () => {
   })
 
   it('opens task detail modal on card click while keeping the board rendered underneath', async () => {
-    api.getProjectTasks.mockResolvedValue({ ...empty, items: [item], totalCount: 1, totalPages: 1 })
+    api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: [item], totalCount: 1, totalPages: 1 })
     renderBoard(true)
     await screen.findByText('Phân tích yêu cầu')
-    fireEvent.click(screen.getByRole('button', { name: 'Bảng Kanban' }))
 
-    // Click on the task card on the board
+    // Click on the task card on the default Kanban board
     const cardLink = screen.getByRole('link', { name: new RegExp(item.title) })
     fireEvent.click(cardLink)
 
@@ -209,7 +285,7 @@ describe('TaskBoardPage', () => {
     expect(screen.getByRole('heading', { name: /Phân tích yêu cầu/ })).toBeDefined()
 
     // Board context is still fully present in the DOM
-    expect(screen.getByRole('region', { name: 'Bảng công việc theo trang' })).toBeDefined()
+    expect(screen.getByRole('region', { name: 'Bảng Kanban công việc' })).toBeDefined()
 
     // Close the modal
     const closeButton = screen.getByRole('button', { name: 'Đóng hộp thoại' })
@@ -219,19 +295,17 @@ describe('TaskBoardPage', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
-  it('clarifies page-level count in Kanban columns avoiding confusion with project totals', async () => {
-    api.getProjectTasks.mockResolvedValue({ ...empty, items: [item], totalCount: 20, totalPages: 1 })
+  it('displays concise numeric counts on Kanban column headers', async () => {
+    api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: [item], totalCount: 1, totalPages: 1 })
     renderBoard(false)
     await screen.findByText('Phân tích yêu cầu')
-    fireEvent.click(screen.getByRole('button', { name: 'Bảng Kanban' }))
 
-    // Column header explicitly specifies "trên trang này"
-    const heading = screen.getByRole('heading', { name: /Chưa bắt đầu/ })
-    expect(heading.textContent).toContain('trên trang này')
+    const todoColumn = screen.getByRole('region', { name: 'Chưa bắt đầu' })
+    expect(within(todoColumn).getByLabelText('1 công việc').textContent).toBe('1')
   })
 
   it('structures the toolbar into two dedicated rows separating scope and view controls (FE2-E3)', async () => {
-    api.getProjectTasks.mockResolvedValue({ ...empty, items: [item], totalCount: 25, totalPages: 2 })
+    api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: [item], totalCount: 25, totalPages: 1 })
     renderBoard(false)
     await screen.findByText('Phân tích yêu cầu')
 
