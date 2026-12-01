@@ -106,6 +106,28 @@ const projectReviewSla: Rule = { entities: ['PROJECT_REVIEW'], targets: {
   department: { url: '/department/projects/review', label: 'Mở hàng đợi thẩm định đề cương' },
 } }
 const gatePolicy: Rule = { ...gates, rolePriority: ['department', 'lecturer', 'student'], entities: ['PROJECT_PERIOD', 'REVIEW_POLICY', 'PROJECT', 'PROJECT_GATE'] }
+const blueprintStaff: Rule = {
+  entities: ['ACADEMIC_BLUEPRINT'],
+  targets: {
+    department: { url: '/department/blueprints', label: 'Mở khung kế hoạch học vụ' },
+  },
+}
+const blueprintPublished: Rule = {
+  entities: ['ACADEMIC_BLUEPRINT'],
+  targets: {
+    student: { url: '/team', label: 'Xem nhóm & đăng ký theo khung học kỳ' },
+    lecturer: ownProjects,
+    department: { url: '/department/blueprints', label: 'Xem khung kế hoạch học vụ' },
+  },
+}
+const blueprintApplied: Rule = {
+  entities: ['PROJECT'],
+  targets: {
+    student: { url: '/project/review-gates', label: 'Xem lộ trình cổng kiểm duyệt' },
+    lecturer: ownProjects,
+    department: id => ({ url: `/department/projects/${id}/governance`, label: 'Xem điều phối đồ án' }),
+  },
+}
 
 const rules: Record<string, Rule | null> = {
   TEAM_INVITATION_SENT: team, TEAM_INVITATION_ACCEPTED: team, TEAM_INVITATION_REJECTED: team, TEAM_INVITATION_CANCELLED: team,
@@ -146,6 +168,10 @@ const rules: Record<string, Rule | null> = {
   CHECKLIST_PUBLISHED: gates, GATE_DEADLINE_CHANGE_REQUESTED: gates, GATE_DEADLINE_CHANGE_DECIDED: gates,
   CRITICAL_ANCHORED_COMMENT_ADDED: gates,
   MENTOR_REFERENCE_NOTE_SAVED: mentorReferenceNote,
+  ACADEMIC_BLUEPRINT_SUBMITTED: blueprintStaff,
+  ACADEMIC_BLUEPRINT_APPROVAL_RECORDED: blueprintStaff,
+  ACADEMIC_BLUEPRINT_PUBLISHED: blueprintPublished,
+  ACADEMIC_BLUEPRINT_APPLIED: blueprintApplied,
 }
 
 export function resolveNotificationLink(

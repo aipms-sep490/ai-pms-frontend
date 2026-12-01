@@ -118,6 +118,10 @@ const verifiedErrors: Record<string, WorkflowErrorFeedback> = {
     message: 'Khi chuyển sang Đang vướng mắc cần nhập lý do cụ thể tối thiểu 15 ký tự.',
     retryable: false,
   },
+  RESTRICTED_DELETE: {
+    message: 'Không thể xóa công việc lõi gắn với cổng kiểm duyệt (sinh từ Khung kế hoạch học vụ) hoặc công việc đã có dữ liệu lịch sử. Vui lòng giữ lại công việc này.',
+    retryable: false,
+  },
 }
 
 export function workflowErrorFromCode(code?: string): WorkflowErrorFeedback | undefined {

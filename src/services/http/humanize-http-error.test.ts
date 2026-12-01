@@ -19,6 +19,13 @@ describe('humanizeHttpError', () => {
     expect(humanizeHttpError(new HttpError('Tên đề tài đã tồn tại trong học kỳ này.', 409))).toBe('Tên đề tài đã tồn tại trong học kỳ này.')
   })
 
+  it('translates explicit Blueprint and Restricted Delete error codes into clear Vietnamese', () => {
+    expect(humanizeHttpError(new HttpError('Task cannot be deleted', 409, { code: 'RESTRICTED_DELETE' }))).toContain('Không thể xóa mục lõi bắt buộc')
+    expect(humanizeHttpError(new HttpError('Dual approval required', 422, { code: 'BLUEPRINT_DUAL_APPROVAL_REQUIRED' }))).toContain('cả Khoa chủ trì và Khoa phối hợp')
+    expect(humanizeHttpError(new HttpError('Missing INT-*', 422, { code: 'INTEGRATION_DELIVERABLE_REQUIRED' }))).toContain('đầu ra tích hợp')
+    expect(humanizeHttpError(new HttpError('Immutable', 409, { code: 'IMMUTABLE_VERSION' }))).toContain('Nhân bản')
+  })
+
   it('returns the provided fallback for unknown or empty failures', () => {
     expect(humanizeHttpError(null, 'Thử lại sau.')).toBe('Thử lại sau.')
     expect(humanizeHttpError(new Error('Something went wrong internally'), 'Không thể lưu biểu mẫu.')).toBe('Không thể lưu biểu mẫu.')
