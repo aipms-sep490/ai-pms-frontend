@@ -136,4 +136,49 @@ describe('IndividualProcessScoringPanel (TK-W2-10)', () => {
     })
     expect(await screen.findByRole('button', { name: 'Tải lại phiên bản mới nhất' })).toBeTruthy()
   })
+
+  it('supports gate focus tabs, live dirty bulk save, and localized role badge', async () => {
+    vi.mocked(evaluationsApi.getProjectIndividualProcessScores).mockResolvedValue({
+      projectId: 10,
+      viewerRole: 'PRIMARY_SUPERVISOR',
+      canEdit: true,
+      gateWeights: [
+        { gateNumber: 1, weightPercent: 20 },
+        { gateNumber: 2, weightPercent: 35 },
+        { gateNumber: 3, weightPercent: 45 },
+      ],
+      students: [
+        {
+          studentId: 501,
+          studentName: 'Trần Minh Quân (SE)',
+          majorId: 1,
+          cumulativeScore: null,
+          isComplete: false,
+          gateScores: [],
+        },
+      ],
+    })
+    vi.mocked(evaluationsApi.saveIndividualProcessScore).mockResolvedValue({} as never)
+
+    render(<IndividualProcessScoringPanel projectId={10} gateInstances={mockGates} />)
+
+    expect(await screen.findByText('GVHD Chính')).toBeTruthy()
+    expect(screen.queryByText('PRIMARY_SUPERVISOR')).toBeNull()
+
+    // Edit G1 and G2 scores, then bulk save once
+    fireEvent.change(screen.getByLabelText('Điểm G1 Trần Minh Quân (SE)'), { target: { value: '8' } })
+    fireEvent.change(screen.getByLabelText('Điểm G2 Trần Minh Quân (SE)'), { target: { value: '7.5' } })
+
+    const bulkBtn = screen.getByRole('button', { name: /Lưu tất cả thay đổi \(2\)/ })
+    fireEvent.click(bulkBtn)
+
+    await waitFor(() => {
+      expect(evaluationsApi.saveIndividualProcessScore).toHaveBeenCalledTimes(2)
+    })
+
+    // Filter down to G1 only
+    fireEvent.click(screen.getByRole('button', { name: /G1 \(20%\)/ }))
+    expect(screen.getByLabelText('Điểm G1 Trần Minh Quân (SE)')).toBeTruthy()
+    expect(screen.queryByLabelText('Điểm G2 Trần Minh Quân (SE)')).toBeNull()
+  })
 })
