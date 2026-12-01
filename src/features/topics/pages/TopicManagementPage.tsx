@@ -24,7 +24,7 @@ const statusTone: Record<'DRAFT' | 'PUBLISHED' | 'CLOSED', BadgeTone> = {
   PUBLISHED: 'success',
   CLOSED: 'neutral',
 }
-const modeLabels: Record<'SINGLE_MAJOR' | 'INTERDISCIPLINARY', string> = { SINGLE_MAJOR: 'Một ngành', INTERDISCIPLINARY: 'Liên ngành' }
+const modeLabels: Record<'SINGLE_MAJOR' | 'INTERDISCIPLINARY', string> = { SINGLE_MAJOR: 'Đơn ngành', INTERDISCIPLINARY: 'Liên ngành' }
 type TopicSort = 'default' | 'title_asc' | 'code_asc'
 
 function readinessChecks(topic: Topic) {
@@ -495,7 +495,7 @@ export function TopicManagementPage({ mode = 'department' }: { mode?: 'departmen
                 onChange={event => setModeFilter(event.target.value as 'ALL' | 'SINGLE_MAJOR' | 'INTERDISCIPLINARY')}
               >
                 <option value="ALL">Tất cả chế độ</option>
-                <option value="SINGLE_MAJOR">Một ngành</option>
+                <option value="SINGLE_MAJOR">Đơn ngành</option>
                 <option value="INTERDISCIPLINARY">Liên ngành</option>
               </select>
             </label>
@@ -561,15 +561,22 @@ export function TopicManagementPage({ mode = 'department' }: { mode?: 'departmen
       />
 
       {createOpen && (
-        <Modal open className="max-w-3xl" title="Tạo bản nháp đề tài" busy={topics.saving} onClose={() => setCreateOpen(false)}>
+        <Modal
+          open
+          className="max-w-3xl"
+          title={isLecturerMode ? 'Đề xuất đề tài mới' : 'Tạo bản nháp đề tài'}
+          busy={topics.saving}
+          onClose={() => setCreateOpen(false)}
+        >
           <TopicContentForm
             catalog={catalog}
             busy={topics.saving}
+            onCancel={() => setCreateOpen(false)}
             onSave={async () => undefined}
             create={{
               onCreate: async input => {
                 const result = await topics.create(input)
-                setMessage('Đã tạo bản nháp đề tài.')
+                setMessage(isLecturerMode ? 'Đã tạo bản nháp đề tài đề xuất.' : 'Đã tạo bản nháp đề tài.')
                 setCreateOpen(false)
                 return result
               },

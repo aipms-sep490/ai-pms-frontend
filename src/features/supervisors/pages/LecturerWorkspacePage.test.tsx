@@ -146,4 +146,52 @@ describe('LecturerWorkspacePage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Nhận hướng dẫn' }))
     expect(screen.getByRole('dialog').textContent).toContain('Nhận làm GVHD chính?')
   })
+
+  it('shows pending-request alert on active projects tab and displays academic scope requirements in detail modal', () => {
+    const req = { id: 12, projectId: 10, supervisorProfileId: 4, requestedBy: 2, status: 'PENDING', requestedAt: '2026-09-15' }
+    inbox.useSupervisorInbox.mockReturnValue(state({
+      assignments: [{ id: 3, projectId: 9, isPrimary: true, assignedAt: '2026-09-15' }],
+      requests: [req],
+      projects: {
+        9: { id: 9, title: 'Đồ án đang chạy', code: 'PRJ-09', status: 'SUPERVISOR_PENDING', teamId: 21 },
+        10: {
+          id: 10,
+          title: 'Đồ án liên ngành AI x MKT',
+          code: 'PRJ-10',
+          status: 'DRAFT',
+          teamId: 22,
+          academicScope: {
+            projectMode: 'INTERDISCIPLINARY',
+            requirements: [
+              { majorId: 3, minMembers: 2, maxMembers: 3, responsibility: 'Xây dựng hệ thống backend' },
+              { majorId: 7, minMembers: 1, maxMembers: 2, responsibility: 'Nghiên cứu chiến dịch tăng trưởng' },
+            ],
+          },
+          majors: [
+            { majorId: 3, majorCode: 'SE', majorName: 'Kỹ thuật phần mềm' },
+            { majorId: 7, majorCode: 'MKT', majorName: 'Marketing' },
+          ],
+          tags: [
+            { tagType: 'DOMAIN', name: 'Martech' },
+            { tagType: 'TECHNOLOGY', name: 'React' },
+            { tagType: 'KEYWORD', name: 'A/B Testing' },
+          ],
+        },
+      },
+      teams: { 21: { id: 21, name: 'Nhóm 1', code: 'G1', members: [] }, 22: { id: 22, name: 'Nhóm 2', code: 'G2', members: [{ userId: 2, fullName: 'Trần An', majorId: 3, isLeader: true }] } },
+    }))
+    render(<MemoryRouter><LecturerWorkspacePage /></MemoryRouter>)
+    expect(screen.getByText(/Đề cương đã được phê duyệt — đang chờ nhóm hoàn tất Cam kết làm việc/)).toBeTruthy()
+    expect(screen.getByText(/Bạn có 1 yêu cầu hướng dẫn đang chờ phản hồi/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Xem yêu cầu hướng dẫn' }))
+    fireEvent.click(screen.getByRole('button', { name: /Xem chi tiết đề cương/ }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText('Quy mô thực hiện')).toBeTruthy()
+    expect(within(dialog).getByText('1 thành viên · 2 chuyên ngành')).toBeTruthy()
+    expect(within(dialog).getByText('React')).toBeTruthy()
+    expect(within(dialog).getByText('A/B Testing')).toBeTruthy()
+    expect(within(dialog).getByText('Phân bổ vai trò & sĩ số theo chuyên ngành')).toBeTruthy()
+    expect(within(dialog).getByText(/Xây dựng hệ thống backend/)).toBeTruthy()
+    expect(within(dialog).getByText(/Nghiên cứu chiến dịch tăng trưởng/)).toBeTruthy()
+  })
 })

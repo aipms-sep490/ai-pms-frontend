@@ -268,6 +268,10 @@ export function LecturerWorkspacePage() {
       action={
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="secondary" size="sm" icon="refresh" aria-label="Làm mới" disabled={inbox.loading} onClick={() => void inbox.refresh()} />
+          <Link to="/lecturer/topics" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3.5 py-1.5 text-xs font-semibold text-ink-soft hover:border-primary hover:bg-primary-subtle hover:text-primary">
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">lightbulb</span>
+            Đề xuất đề tài
+          </Link>
           <Link to="/review/gate-assignments" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3.5 py-1.5 text-xs font-semibold text-ink-soft hover:border-primary hover:bg-primary-subtle hover:text-primary">
             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">fact_check</span>
             Cổng thẩm định
@@ -296,8 +300,8 @@ export function LecturerWorkspacePage() {
         onChange={(id) => setTabOverride(id)}
         tabs={[
           { id: 'projects' as const, label: 'Đồ án đang hướng dẫn', icon: 'folder_managed', count: assignedProjects.length },
-          { id: 'requests' as const, label: 'Yêu cầu hướng dẫn', icon: 'mail', count: inbox.requests.length, badgeTone: pendingRequestCount > 0 ? 'warning' : 'default' },
-          { id: 'leader-changes' as const, label: 'Đề nghị đổi trưởng nhóm', icon: 'manage_accounts', count: leaderChangeRequests.length, badgeTone: leaderChangeRequests.length > 0 ? 'warning' : 'default' },
+          { id: 'requests' as const, label: 'Yêu cầu hướng dẫn', icon: 'mail', count: pendingRequestCount > 0 ? pendingRequestCount : null, badgeTone: pendingRequestCount > 0 ? 'warning' : 'default' },
+          { id: 'leader-changes' as const, label: 'Đề nghị đổi trưởng nhóm', icon: 'manage_accounts', count: leaderChangeRequests.length > 0 ? leaderChangeRequests.length : null, badgeTone: leaderChangeRequests.length > 0 ? 'warning' : 'default' },
         ]}
       />
 
@@ -309,6 +313,30 @@ export function LecturerWorkspacePage() {
               <p className="mt-1 text-sm text-ink-muted">Chọn công việc, báo cáo hoặc cuộc họp để tiếp tục hướng dẫn nhóm.</p>
             </div>
           </div>
+
+          {(pendingRequestCount > 0 || leaderChangeRequests.length > 0) && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-status-warning-border bg-status-warning-bg px-4 py-3 text-xs text-status-warning-text">
+              <div className="flex items-center gap-2 font-medium">
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">notifications_active</span>
+                <span>
+                  {pendingRequestCount > 0 && `Bạn có ${pendingRequestCount} yêu cầu hướng dẫn đang chờ phản hồi. `}
+                  {leaderChangeRequests.length > 0 && `Có ${leaderChangeRequests.length} đề nghị đổi trưởng nhóm cần xem xét.`}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {pendingRequestCount > 0 && (
+                  <Button size="sm" variant="secondary" onClick={() => setTabOverride('requests')}>
+                    Xem yêu cầu hướng dẫn
+                  </Button>
+                )}
+                {leaderChangeRequests.length > 0 && (
+                  <Button size="sm" variant="secondary" onClick={() => setTabOverride('leader-changes')}>
+                    Xem đổi trưởng nhóm
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
 
           {assignedProjects.length > 0 && (
             <FilterToolbar
@@ -386,7 +414,7 @@ export function LecturerWorkspacePage() {
                       const mentorMajorName = item.assignmentType === 'DISCIPLINE_MENTOR' && item.majorId
                         ? project?.majors?.find(major => major.majorId === item.majorId)?.majorName
                         : undefined
-                      return <span key={item.id} className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-bold uppercase tracking-wider ${item.isPrimary ? 'border-primary/20 bg-primary-subtle text-primary' : 'border-tag-se/25 bg-tag-se-bg text-tag-se'}`}>
+                      return <span key={item.id} className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${item.isPrimary ? 'border-primary/20 bg-primary-subtle text-primary' : 'border-tag-se/25 bg-tag-se-bg text-tag-se'}`}>
                         {item.isPrimary ? 'Hướng dẫn chính' : item.assignmentType === 'DISCIPLINE_MENTOR' ? (mentorMajorName ? `Hướng dẫn chuyên ngành · ${mentorMajorName}` : 'Hướng dẫn chuyên ngành') : 'Đồng hướng dẫn'}{item.endedAt ? ' · Đã kết thúc' : ''}
                       </span>
                     })}
@@ -415,16 +443,26 @@ export function LecturerWorkspacePage() {
                   {project?.description ? (
                     <p className="line-clamp-2 text-xs leading-relaxed text-ink-soft">{project.description}</p>
                   ) : null}
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm text-ink-muted">{mentorAssignments.length ? 'Phân công đang hoạt động trong phạm vi chuyên ngành.' : !project ? 'Chưa tải được trạng thái đồ án. Hãy tải lại để kiểm tra trước khi mở.' : assignments.every(item => item.endedAt) ? 'Phân công hướng dẫn đã kết thúc.' : 'Đồ án đang ở giai đoạn chờ duyệt hoặc chưa bước vào giai đoạn thực hiện.'}</p>
-                    {project ? (
-                      <Button size="sm" variant="secondary" icon="description" onClick={() => setDetailTarget({ projectId: project.id })}>
-                        Xem chi tiết đề cương
-                      </Button>
-                    ) : null}
-                  </div>
+                  <p className="text-xs leading-relaxed text-ink-muted">
+                    {mentorAssignments.length
+                      ? 'Phân công đang hoạt động trong phạm vi chuyên ngành.'
+                      : !project
+                        ? 'Chưa tải được trạng thái đồ án. Hãy tải lại để kiểm tra trước khi mở.'
+                        : assignments.every(item => item.endedAt)
+                          ? 'Phân công hướng dẫn đã kết thúc.'
+                          : normalizedStatus === 'SUPERVISORPENDING'
+                            ? 'Đề cương đã được phê duyệt — đang chờ nhóm hoàn tất Cam kết làm việc để mở không gian thực hiện.'
+                            : 'Đồ án đang ở giai đoạn thẩm định hoặc chưa bước vào giai đoạn thực hiện.'}
+                  </p>
                 </div>
               )}
+              {!canOpen && project ? (
+                <div className="lecturer-project-actions">
+                  <Button size="sm" variant="secondary" icon="description" onClick={() => setDetailTarget({ projectId: project.id })}>
+                    Xem chi tiết đề cương
+                  </Button>
+                </div>
+              ) : null}
               {mentorAssignments.length > 0 ? <nav className="lecturer-project-actions" aria-label={`Hướng dẫn chuyên ngành đồ án ${project?.code ?? assignment.projectId}`}>{mentorAssignments.map(item => <Link key={item.id} className="lecturer-action lecturer-action-primary" to={`/mentor/projects/${assignment.projectId}/majors/${item.majorId}/workspace`}>Mở hướng dẫn chuyên ngành{mentorAssignments.length > 1 ? ` · ${project?.majors?.find(major => major.majorId === item.majorId)?.majorName ?? 'Chưa tải được tên ngành'}` : ''}</Link>)}</nav> : null}
               {canOpen ? <nav className="lecturer-project-actions" aria-label={`Chức năng đồ án ${project?.code ?? assignment.projectId}`}>
                 <Link className="lecturer-action lecturer-action-primary" to={`/supervisor/projects/${assignment.projectId}/workspace`}>Tổng quan đồ án <span aria-hidden="true">→</span></Link>
@@ -541,78 +579,90 @@ export function LecturerWorkspacePage() {
                     />
                   </div>
                 </summary>
-                <p className="mt-3 text-xs text-ink-muted">
+                <p className="mt-2.5 text-xs text-ink-muted">
                   Vai trò được mời: <strong className="text-ink-soft">{role.badgeLabel}</strong> · Ngày gửi: {formatVnDate(request.requestedAt)}
                   {project?.status ? <> · Trạng thái đồ án: <strong className="text-ink-soft">{projectStatusLabel(project.status)}</strong></> : null}
                 </p>
-                {project ? (
-                  <div className="mt-3 space-y-2.5 rounded-xl border border-hairline bg-card p-3.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                        {project.academicScope?.projectMode && (
-                          <span className="rounded-full border border-primary/20 bg-primary-subtle px-2 py-0.5 font-semibold text-primary">
-                            {project.academicScope.projectMode === 'INTERDISCIPLINARY' ? 'Liên ngành' : 'Một ngành'}
-                          </span>
+                {(project || team) && (
+                  <div className="mt-3 space-y-3 rounded-xl border border-hairline bg-canvas/55 p-4">
+                    {project && (
+                      <>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                            {project.academicScope?.projectMode && (
+                              <span className="rounded-full border border-primary/20 bg-primary-subtle px-2 py-0.5 font-semibold text-primary">
+                                {project.academicScope.projectMode === 'INTERDISCIPLINARY' ? 'Liên ngành' : 'Đơn ngành'}
+                              </span>
+                            )}
+                            <span className="rounded-full border border-hairline bg-card px-2 py-0.5 font-medium text-ink-soft">
+                              {project.proposalSource === 'PUBLISHED_TOPIC'
+                                ? `Đề tài đã công bố${project.selectedTopic ? ` · ${project.selectedTopic.code}` : ''}`
+                                : 'Đề xuất của sinh viên'}
+                            </span>
+                            {(project.majors ?? []).map((major) => (
+                              <span key={major.majorId} className="rounded-md border border-hairline bg-card px-2 py-0.5 text-ink-muted">
+                                {major.majorCode || major.majorName}
+                              </span>
+                            ))}
+                          </div>
+                          <Button size="sm" variant="secondary" icon="description" onClick={() => setDetailTarget({ projectId: project.id, requestId: request.id })}>
+                            Xem chi tiết đề cương
+                          </Button>
+                        </div>
+                        <div className="space-y-1 border-t border-hairline pt-2.5">
+                          <p className="text-xs font-semibold text-ink-muted">Mô tả dự án</p>
+                          <p className="whitespace-pre-line text-xs leading-relaxed text-ink-soft">
+                            {project.description?.trim() || 'Nhóm chưa nhập mô tả ngắn. Bấm "Xem chi tiết đề cương" để xem bối cảnh, mục tiêu và sản phẩm kỳ vọng.'}
+                          </p>
+                        </div>
+                        {project.objectives?.trim() && (
+                          <div className="space-y-0.5">
+                            <p className="text-xs font-semibold text-ink-muted">Mục tiêu chính</p>
+                            <p className="line-clamp-2 whitespace-pre-line text-xs leading-relaxed text-ink-muted">{project.objectives}</p>
+                          </div>
                         )}
-                        <span className="rounded-full border border-hairline bg-canvas px-2 py-0.5 font-medium text-ink-soft">
-                          {project.proposalSource === 'PUBLISHED_TOPIC'
-                            ? `Đề tài đã công bố${project.selectedTopic ? ` · ${project.selectedTopic.code}` : ''}`
-                            : 'Đề xuất của sinh viên'}
-                        </span>
-                        {(project.majors ?? []).map((major) => (
-                          <span key={major.majorId} className="rounded-md border border-hairline bg-canvas px-2 py-0.5 text-ink-muted">
-                            {major.majorCode || major.majorName}
-                          </span>
-                        ))}
-                      </div>
-                      <Button size="sm" variant="secondary" icon="description" onClick={() => setDetailTarget({ projectId: project.id, requestId: request.id })}>
-                        Xem chi tiết đề cương
-                      </Button>
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Mô tả dự án</p>
-                      <p className="whitespace-pre-line text-xs leading-relaxed text-ink-soft">
-                        {project.description?.trim() || 'Nhóm chưa nhập mô tả ngắn. Bấm "Xem chi tiết đề cương" để xem bối cảnh, mục tiêu và sản phẩm kỳ vọng.'}
-                      </p>
-                    </div>
-                    {project.objectives?.trim() && (
-                      <div className="space-y-0.5">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Mục tiêu chính</p>
-                        <p className="line-clamp-2 whitespace-pre-line text-xs leading-relaxed text-ink-muted">{project.objectives}</p>
-                      </div>
+                        {(project.tags ?? []).length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 pt-0.5">
+                            {project.tags.slice(0, 8).map((tag) => (
+                              <span key={`${tag.tagType}-${tag.name}`} className="rounded-full border border-hairline bg-card px-2 py-0.5 text-xs text-ink-muted">
+                                {tag.name}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </>
                     )}
-                    {(project.tags ?? []).length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 pt-0.5">
-                        {project.tags.slice(0, 8).map((tag) => (
-                          <span key={`${tag.tagType}-${tag.name}`} className="rounded-full border border-hairline bg-canvas px-2 py-0.5 text-[11px] text-ink-muted">
-                            {tag.name}
-                          </span>
-                        ))}
+                    {team && (
+                      <div className={`lecturer-team ${project ? 'border-t border-hairline pt-3' : ''}`}>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <strong className="text-xs text-ink">{team.name} · {team.code}</strong>
+                          <span className="text-xs text-ink-muted">{team.members.length} thành viên</span>
+                        </div>
+                        <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+                          {team.members.map((member) => (
+                            <li key={member.userId} className="flex items-center gap-2 text-xs text-ink-soft">
+                              <Avatar name={member.fullName} toneSeed={member.userId} size="xs" shape="circle" />
+                              <span>
+                                <span className="font-semibold text-ink">{member.fullName}</span>
+                                {member.isLeader ? ' · Trưởng nhóm' : ''}{member.majorId ? ` · ${majorNames.get(member.majorId) ?? 'Chưa tải được tên chuyên ngành'}` : ''}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
                       </div>
                     )}
                   </div>
+                )}
+                {request.requestMessage ? (
+                  <p className="mt-3 rounded-lg border border-hairline border-l-4 border-l-primary bg-canvas/55 px-3 py-2 text-xs leading-relaxed text-ink-soft">
+                    <strong className="text-ink">Lời nhắn của nhóm:</strong> {request.requestMessage}
+                  </p>
                 ) : null}
-                {team ? (
-                  <div className="mt-3 lecturer-team rounded-r-md bg-canvas/60 p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <strong className="text-ink">{team.name} · {team.code}</strong>
-                      <span className="text-xs text-ink-muted">{team.members.length} thành viên</span>
-                    </div>
-                    <ul className="mt-2 grid gap-2 sm:grid-cols-2">
-                      {team.members.map((member) => (
-                        <li key={member.userId} className="flex items-center gap-2 text-xs text-ink-soft">
-                          <Avatar name={member.fullName} toneSeed={member.userId} size="xs" shape="circle" />
-                          <span>
-                            <span className="font-semibold text-ink">{member.fullName}</span>
-                            {member.isLeader ? ' · Trưởng nhóm' : ''}{member.majorId ? ` · ${majorNames.get(member.majorId) ?? 'Chưa tải được tên chuyên ngành'}` : ''}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                {request.responseMessage ? (
+                  <p className="mt-2 rounded-lg border border-hairline border-l-4 border-l-status-success-text bg-canvas/55 px-3 py-2 text-xs leading-relaxed text-ink-soft">
+                    <strong className="text-ink">Phản hồi của bạn:</strong> {request.responseMessage}
+                  </p>
                 ) : null}
-                {request.requestMessage ? <p className="mt-3 leading-relaxed text-ink-muted text-xs bg-card border border-hairline rounded-md p-2.5">Lời nhắn của nhóm: {request.requestMessage}</p> : null}
-                {request.responseMessage ? <p className="mt-3 rounded-md border border-hairline border-l-4 border-l-status-success-text bg-card p-2.5 text-xs leading-relaxed text-ink-soft">Phản hồi: {request.responseMessage}</p> : null}
                 {isPending ? (
                   <div className="mt-4 flex flex-wrap gap-2">
                     <Button disabled={decisionBusy} onClick={() => openSupervisionDecision(request.id, 'accept')}>Nhận hướng dẫn</Button>
@@ -696,10 +746,20 @@ export function LecturerWorkspacePage() {
         const detailProject = inbox.projects?.[detailTarget.projectId]
         const detailTeam = detailProject ? inbox.teams?.[detailProject.teamId] : null
         const detailRequest = detailTarget.requestId ? inbox.requests.find((r) => r.id === detailTarget.requestId) : undefined
-        const detailMajorNames = new Map((detailProject?.majors ?? []).map((m) => [m.majorId, m.majorName]))
+        const detailMajors = detailProject?.majors ?? []
+        const detailMajorNames = new Map(detailMajors.map((m) => [m.majorId, m.majorName]))
+        const detailRequirements = detailProject?.academicScope?.requirements ?? []
         const detailTags = (type: string) => (detailProject?.tags ?? [])
           .filter((tag) => tag.tagType.toUpperCase() === type)
           .map((tag) => tag.name)
+        const domainTags = detailTags('DOMAIN')
+        const tagGroups = [
+          { label: 'Công nghệ', items: detailTags('TECHNOLOGY') },
+          { label: 'Từ khóa', items: detailTags('KEYWORD') },
+        ].filter((group) => group.items.length > 0)
+        const scopeLabel = detailRequirements.length > 0
+          ? `${detailTeam?.members.length ? `${detailTeam.members.length} thành viên · ` : ''}${detailMajors.length || detailRequirements.length} chuyên ngành`
+          : (detailMajors.map((m) => `${m.majorCode} — ${m.majorName}`).join(' · ') || 'Chưa cập nhật')
         if (!detailProject) return null
         return (
           <Modal
@@ -710,62 +770,95 @@ export function LecturerWorkspacePage() {
             onClose={() => setDetailTarget(null)}
           >
             <div className="space-y-4 text-sm">
-              <div className="grid gap-3 rounded-xl border border-hairline bg-canvas/70 p-4 text-xs sm:grid-cols-2">
-                <div>
-                  <span className="block font-bold uppercase tracking-wider text-ink-muted">Nhóm sinh viên</span>
-                  <p className="mt-1 font-semibold text-ink">{detailTeam ? `${detailTeam.name} (${detailTeam.code})` : detailProject.teamName || '—'}</p>
+              <div className="rounded-xl border border-hairline bg-canvas/60 p-4 text-xs">
+                <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                  <div>
+                    <span className="block font-semibold text-ink-muted">Nhóm sinh viên</span>
+                    <p className="mt-1 font-semibold text-ink">{detailTeam ? `${detailTeam.name} (${detailTeam.code})` : detailProject.teamName || '—'}</p>
+                  </div>
+                  <div>
+                    <span className="block font-semibold text-ink-muted">Hình thức &amp; Nguồn đề tài</span>
+                    <p className="mt-1 font-semibold text-ink">
+                      {detailProject.academicScope?.projectMode === 'INTERDISCIPLINARY' ? 'Liên ngành' : 'Đơn ngành'} ·{' '}
+                      {detailProject.proposalSource === 'PUBLISHED_TOPIC'
+                        ? `Đề tài đã công bố${detailProject.selectedTopic ? ` (${detailProject.selectedTopic.code})` : ''}`
+                        : 'Đề xuất của sinh viên'}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="block font-semibold text-ink-muted">Lĩnh vực</span>
+                    <p className={`mt-1 ${domainTags.length > 0 ? 'font-medium text-ink' : 'text-ink-muted'}`}>
+                      {domainTags.join(', ') || 'Chưa cập nhật'}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="block font-semibold text-ink-muted">
+                      {detailRequirements.length > 0 ? 'Quy mô thực hiện' : 'Ngành tham gia'}
+                    </span>
+                    <p className="mt-1 font-medium text-ink">{scopeLabel}</p>
+                  </div>
                 </div>
-                <div>
-                  <span className="block font-bold uppercase tracking-wider text-ink-muted">Hình thức &amp; Nguồn đề tài</span>
-                  <p className="mt-1 font-semibold text-ink">
-                    {detailProject.academicScope?.projectMode === 'INTERDISCIPLINARY' ? 'Liên ngành' : 'Một ngành'} ·{' '}
-                    {detailProject.proposalSource === 'PUBLISHED_TOPIC'
-                      ? `Đề tài đã công bố${detailProject.selectedTopic ? ` (${detailProject.selectedTopic.code})` : ''}`
-                      : 'Đề xuất của sinh viên'}
-                  </p>
-                </div>
-                <div>
-                  <span className="block font-bold uppercase tracking-wider text-ink-muted">Ngành tham gia</span>
-                  <p className="mt-1 text-ink-soft">
-                    {(detailProject.majors ?? []).map((m) => `${m.majorCode} — ${m.majorName}`).join(', ') || '—'}
-                  </p>
-                </div>
-                <div>
-                  <span className="block font-bold uppercase tracking-wider text-ink-muted">Lĩnh vực</span>
-                  <p className="mt-1 text-ink-soft">{detailTags('DOMAIN').join(', ') || '—'}</p>
-                </div>
-                <div>
-                  <span className="block font-bold uppercase tracking-wider text-ink-muted">Công nghệ</span>
-                  <p className="mt-1 text-ink-soft">{detailTags('TECHNOLOGY').join(', ') || '—'}</p>
-                </div>
-                <div>
-                  <span className="block font-bold uppercase tracking-wider text-ink-muted">Từ khóa</span>
-                  <p className="mt-1 text-ink-soft">{detailTags('KEYWORD').join(', ') || '—'}</p>
-                </div>
+                {tagGroups.length > 0 && (
+                  <div className={`mt-3.5 grid gap-x-6 gap-y-3 border-t border-hairline pt-3.5 ${tagGroups.length > 1 ? 'sm:grid-cols-2' : ''}`}>
+                    {tagGroups.map((group) => (
+                      <div key={group.label}>
+                        <span className="block font-semibold text-ink-muted">{group.label}</span>
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {group.items.map((item) => (
+                            <span key={item} className="rounded-md border border-hairline bg-card px-2 py-0.5 text-xs font-medium text-ink-soft">
+                              {item}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
+
+              {(detailProject.academicScope?.requirements ?? []).length > 0 && (
+                <section className="rounded-xl border border-hairline bg-canvas/60 p-4">
+                  <h3 className="text-xs font-semibold text-ink-muted">Phân bổ vai trò &amp; sĩ số theo chuyên ngành</h3>
+                  <ul className="mt-2.5 divide-y divide-hairline rounded-lg border border-hairline bg-card px-3.5">
+                    {(detailProject.academicScope?.requirements ?? []).map((req) => (
+                      <li key={req.majorId} className="py-2.5 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <strong className="text-ink">{detailMajorNames.get(req.majorId) ?? 'Chuyên ngành tham gia'}</strong>
+                          <span className="rounded-md bg-canvas px-2 py-0.5 font-medium text-ink-muted">
+                            {req.minMembers}–{req.maxMembers} thành viên
+                          </span>
+                        </div>
+                        {req.responsibility ? (
+                          <p className="mt-1 text-ink-soft">Trách nhiệm: {req.responsibility}</p>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
 
               <div className="space-y-3">
                 <section className="rounded-xl border border-hairline bg-card p-4">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-primary">Mô tả dự án</h3>
+                  <h3 className="text-xs font-semibold text-primary">Mô tả dự án</h3>
                   <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-ink-soft">
                     {detailProject.description?.trim() || 'Nhóm chưa cập nhật mô tả ngắn.'}
                   </p>
                 </section>
                 <section className="rounded-xl border border-hairline bg-card p-4">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-ink-soft">Bối cảnh và vấn đề cần giải quyết</h3>
+                  <h3 className="text-xs font-semibold text-ink-muted">Bối cảnh và vấn đề cần giải quyết</h3>
                   <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-ink-soft">
                     {detailProject.problemStatement?.trim() || 'Nhóm chưa cập nhật bối cảnh và vấn đề.'}
                   </p>
                 </section>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <section className="rounded-xl border border-hairline bg-card p-4">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-ink-soft">Mục tiêu đề tài</h3>
+                    <h3 className="text-xs font-semibold text-ink-muted">Mục tiêu đề tài</h3>
                     <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-ink-soft">
                       {detailProject.objectives?.trim() || 'Nhóm chưa cập nhật mục tiêu.'}
                     </p>
                   </section>
                   <section className="rounded-xl border border-hairline bg-card p-4">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-ink-soft">Sản phẩm kỳ vọng</h3>
+                    <h3 className="text-xs font-semibold text-ink-muted">Sản phẩm kỳ vọng</h3>
                     <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-ink-soft">
                       {detailProject.expectedOutput?.trim() || 'Nhóm chưa cập nhật sản phẩm kỳ vọng.'}
                     </p>
@@ -775,7 +868,7 @@ export function LecturerWorkspacePage() {
 
               {detailTeam && detailTeam.members.length > 0 && (
                 <section className="rounded-xl border border-hairline bg-canvas/60 p-4">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-ink-soft">Thành viên nhóm ({detailTeam.members.length})</h3>
+                  <h3 className="text-xs font-semibold text-ink-muted">Thành viên nhóm ({detailTeam.members.length})</h3>
                   <ul className="mt-2 grid gap-2 sm:grid-cols-2">
                     {detailTeam.members.map((member) => (
                       <li key={member.userId} className="flex items-center gap-2 text-xs text-ink-soft">
@@ -792,28 +885,31 @@ export function LecturerWorkspacePage() {
               )}
 
               {detailRequest?.requestMessage && (
-                <p className="rounded-lg border border-hairline bg-canvas p-3 text-xs text-ink-soft">
+                <p className="rounded-lg border border-hairline border-l-4 border-l-primary bg-canvas/60 px-3.5 py-2.5 text-xs text-ink-soft">
                   <strong className="text-ink">Lời nhắn của nhóm:</strong> {detailRequest.requestMessage}
                 </p>
               )}
 
-              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-hairline pt-4">
-                <Button variant="secondary" onClick={() => setDetailTarget(null)}>Đóng</Button>
+              <div className="app-modal__actions">
+                <button type="button" className="app-modal__button" onClick={() => setDetailTarget(null)}>Đóng</button>
                 {detailRequest && detailRequest.status === 'PENDING' && (
                   <>
-                    <Button
-                      variant="danger"
+                    <button
+                      type="button"
+                      className="app-modal__button app-modal__button--danger"
                       disabled={decisionBusy}
                       onClick={() => { setDetailTarget(null); openSupervisionDecision(detailRequest.id, 'reject') }}
                     >
                       Từ chối
-                    </Button>
-                    <Button
+                    </button>
+                    <button
+                      type="button"
+                      className="app-modal__button app-modal__button--primary"
                       disabled={decisionBusy}
                       onClick={() => { setDetailTarget(null); openSupervisionDecision(detailRequest.id, 'accept') }}
                     >
                       Nhận hướng dẫn
-                    </Button>
+                    </button>
                   </>
                 )}
               </div>
@@ -837,12 +933,12 @@ export function LecturerWorkspacePage() {
               if (!proj?.description?.trim()) return null
               return (
                 <div className="rounded-lg border border-hairline bg-canvas/70 p-3 text-xs text-ink-soft">
-                  <span className="block font-bold uppercase tracking-wider text-ink-muted">Mô tả dự án</span>
+                  <span className="block font-semibold text-ink-muted">Mô tả dự án</span>
                   <p className="mt-1 line-clamp-4 whitespace-pre-line leading-relaxed">{proj.description}</p>
                 </div>
               )
             })()}
-            <label className="block text-xs font-bold uppercase tracking-wider text-ink-soft">
+            <label className="block text-xs font-semibold text-ink-soft">
               Phản hồi (tùy chọn)
               <textarea
                 rows={3}
@@ -850,20 +946,21 @@ export function LecturerWorkspacePage() {
                 disabled={decisionBusy}
                 placeholder={pendingDecision.decision === 'reject' ? 'Nêu ngắn gọn lý do để nhóm nắm rõ…' : 'Lời nhắn gửi tới nhóm sinh viên (không bắt buộc)…'}
                 onChange={(event) => setDecisionNote(event.target.value)}
-                className="mt-1.5 block w-full rounded-lg border border-line-strong bg-card p-3 text-sm font-normal normal-case tracking-normal text-ink focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
+                className="mt-1.5 block w-full rounded-lg border border-line-strong bg-card p-3 text-sm font-normal text-ink focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
               />
             </label>
-            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-hairline pt-4">
-              <Button variant="secondary" disabled={decisionBusy} onClick={() => setPendingDecision(null)}>Hủy</Button>
-              <Button
-                variant={pendingDecision.decision === 'reject' ? 'danger' : 'primary'}
+            <div className="app-modal__actions">
+              <button type="button" className="app-modal__button" disabled={decisionBusy} onClick={() => setPendingDecision(null)}>Hủy</button>
+              <button
+                type="button"
+                className={`app-modal__button ${pendingDecision.decision === 'reject' ? 'app-modal__button--danger' : 'app-modal__button--primary'}`}
                 disabled={decisionBusy}
                 onClick={() => void confirmDecision()}
               >
                 {pendingDecision.kind === 'supervision'
                   ? (pendingDecision.decision === 'accept' ? 'Nhận hướng dẫn' : 'Từ chối yêu cầu')
                   : (pendingDecision.decision === 'approve' ? 'Chấp thuận thay đổi' : 'Từ chối đề nghị')}
-              </Button>
+              </button>
             </div>
           </div>
         </Modal>

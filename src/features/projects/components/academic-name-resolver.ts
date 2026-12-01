@@ -5,8 +5,8 @@ export interface AcademicNameResolver {
   major: (majorId: number) => string
 }
 
-const fallbackDepartment = (id: number) => `Department #${id}`
-const fallbackMajor = (id: number) => `Major #${id}`
+const fallbackDepartment = (id: number) => `Chưa tải được tên bộ môn (mã ${id})`
+const fallbackMajor = (id: number) => `Chưa tải được tên ngành (mã ${id})`
 
 /**
  * Builds display labels from the already-loaded academic hierarchy. This is a

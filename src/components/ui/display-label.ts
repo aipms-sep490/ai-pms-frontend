@@ -15,7 +15,7 @@ const labels: Record<string, string> = {
   SUCCESS: 'Thành công', FAILURE: 'Thất bại', DENIED: 'Bị từ chối',
   TODO: 'Chưa làm', IN_PROGRESS: 'Đang thực hiện', BLOCKED: 'Đang vướng mắc', IN_REVIEW: 'Chờ duyệt', DONE: 'Hoàn thành',
   COMMON: 'Cả đồ án', MAJOR_SPECIFIC: 'Theo chuyên ngành', INDIVIDUAL: 'Theo sinh viên',
-  SINGLE_MAJOR: 'Một ngành', INTERDISCIPLINARY: 'Liên ngành',
+  SINGLE_MAJOR: 'Đơn ngành', INTERDISCIPLINARY: 'Liên ngành',
   ON_GOING: 'Quá trình', COLD: 'Chấm nguội', DEFENSE: 'Bảo vệ hội đồng',
   CLASSIFIED: 'Đã phân loại', UNCLASSIFIED: 'Chưa phân loại', VERIFIED: 'Đã xác minh', EXPIRED: 'Đã hết hạn',
   STUDENT_APPEAL: 'Khiếu nại của sinh viên', STAFF_CORRECTION: 'Đính chính của bộ môn',

@@ -33,14 +33,14 @@ export function ProjectAcademicScopePanel({ scope, names, members = [] }: Projec
           <h2 id="project-academic-scope-heading" className="mt-1 text-base font-bold text-ink">Phạm vi đào tạo</h2>
         </div>
         <span className={`rounded-full px-2 py-1 text-xs font-bold bg-primary-subtle text-primary`}>
-          {interdisciplinary ? 'Liên ngành' : 'Một ngành'}
+          {interdisciplinary ? 'Liên ngành' : 'Đơn ngành'}
         </span>
       </div>
       <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
         <div><dt className="text-xs text-ink-muted">Bộ môn phụ trách</dt><dd className="font-semibold text-ink">{names.department(scope.leadDepartmentId)}</dd></div>
         <div><dt className="text-xs text-ink-muted">Ngành chính</dt><dd className="font-semibold text-ink">{scope.primaryMajorId ? names.major(scope.primaryMajorId) : 'Không áp dụng'}</dd></div>
       </dl>
-      {interdisciplinary ? <div className="mt-4"><h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Các ngành tham gia</h3><MajorRequirementsView requirements={scope.requirements} names={names} /></div> : <p className="mt-4 text-sm text-ink-muted">Đồ án một ngành do bộ môn phụ trách thẩm định.</p>}
+      {interdisciplinary ? <div className="mt-4"><h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Các ngành tham gia</h3><MajorRequirementsView requirements={scope.requirements} names={names} /></div> : <p className="mt-4 text-sm text-ink-muted">Đồ án đơn ngành do bộ môn phụ trách thẩm định.</p>}
       <div className="mt-4">
         <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Thành viên đã xác minh</h3>
         {members.length ? <ul className="mt-2 space-y-1 text-sm text-ink-soft">{members.map((member) => <li key={member.userId}>{member.fullName} · {names.major(member.majorId)}{member.isLeader ? ' · Trưởng nhóm' : ''}</li>)}</ul> : <p className="mt-2 text-sm text-ink-muted">Chưa có thông tin xác minh thành viên.</p>}

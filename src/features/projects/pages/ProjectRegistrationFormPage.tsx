@@ -135,6 +135,7 @@ export function ProjectRegistrationFormPage() {
     registration.academicScope?.projectMode ?? null,
   ])
 
+  const hasActiveSupervisor = Boolean(journey.assignments?.some((item) => !item.endedAt))
   const filledFieldCount = [
     registration.form.title,
     registration.form.domain,
@@ -183,15 +184,15 @@ export function ProjectRegistrationFormPage() {
             <p className="truncate text-ink-muted">{hasProject ? `Đã điền ${filledFieldCount}/8 mục đề cương` : 'Chỉ cần Tên đề tài + Lĩnh vực trước'}</p>
           </div>
         </li>
-        <li className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-xs ${hasProject && registration.canContinueToSupervisor ? 'border-primary/40 bg-primary-subtle/70 text-primary' : 'border-hairline bg-card text-ink-soft'}`}>
-          <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full font-bold ${hasProject && !registration.canContinueToSupervisor ? 'bg-status-success-bg text-status-success-text' : hasProject ? 'bg-primary text-white' : 'bg-canvas text-ink-muted'}`}>
-            2
+        <li className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-xs ${hasProject && registration.canContinueToSupervisor && !hasActiveSupervisor ? 'border-primary/40 bg-primary-subtle/70 text-primary' : 'border-hairline bg-card text-ink-soft'}`}>
+          <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full font-bold ${hasActiveSupervisor ? 'bg-status-success-bg text-status-success-text' : hasProject && registration.canContinueToSupervisor ? 'bg-primary text-white' : 'bg-canvas text-ink-muted'}`}>
+            {hasActiveSupervisor ? '✓' : '2'}
           </span>
           <div className="min-w-0 flex-1">
             <p className="font-bold text-ink">Mời GVHD / Mentor</p>
             <p className="truncate text-ink-muted">
               {hasProject
-                ? <Link to="/project/supervisor" className="font-semibold text-primary underline underline-offset-2">Mở trang chọn giảng viên →</Link>
+                ? <Link to="/project/supervisor" className="font-semibold text-primary underline underline-offset-2">{hasActiveSupervisor ? 'Đã có GVHD · Xem phân công →' : 'Mở trang chọn giảng viên →'}</Link>
                 : 'Mở sau khi tạo bản nháp thành công'}
             </p>
           </div>
@@ -238,7 +239,7 @@ export function ProjectRegistrationFormPage() {
           <fieldset className="space-y-4">
             <legend className="flex w-full items-center justify-between gap-2 border-b border-hairline/70 pb-2 text-xs font-bold uppercase tracking-wider text-primary">
               <span>1. Thông tin cơ bản</span>
-              <span className="rounded-full bg-primary-subtle px-2.5 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-primary">
+              <span className="rounded-full bg-primary-subtle px-2.5 py-0.5 text-xs font-semibold normal-case tracking-normal text-primary">
                 Bắt buộc để tạo bản nháp
               </span>
             </legend>
@@ -277,7 +278,7 @@ export function ProjectRegistrationFormPage() {
           <fieldset className="space-y-4">
             <legend className="flex w-full items-center justify-between gap-2 border-b border-hairline/70 pb-2 text-xs font-bold uppercase tracking-wider text-ink-soft">
               <span>2. Nội dung đề cương chi tiết</span>
-              <span className="rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-ink-muted">
+              <span className="rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-xs font-semibold normal-case tracking-normal text-ink-muted">
                 Cần điền đủ trước khi nộp thẩm định
               </span>
             </legend>
@@ -332,7 +333,7 @@ export function ProjectRegistrationFormPage() {
           <fieldset className="space-y-4">
             <legend className="flex w-full items-center justify-between gap-2 border-b border-hairline/70 pb-2 text-xs font-bold uppercase tracking-wider text-ink-soft">
               <span>3. Công nghệ &amp; Từ khóa</span>
-              <span className="text-[11px] font-normal normal-case tracking-normal text-ink-muted">Phân cách từng mục bằng dấu phẩy</span>
+              <span className="text-xs font-normal normal-case tracking-normal text-ink-muted">Phân cách từng mục bằng dấu phẩy</span>
             </legend>
             <div className="grid gap-4 md:grid-cols-2">
               <TextField
@@ -386,7 +387,12 @@ export function ProjectRegistrationFormPage() {
         </form>
 
         <aside className="flex flex-col gap-5 lg:sticky lg:top-6">
-          {hasProject && <RegistrationReadinessChecklist reasons={registration.submitReasons} />}
+          {hasProject && (
+            <RegistrationReadinessChecklist
+              reasons={registration.submitReasons}
+              resolveMajorName={(majorId) => registrationProject?.majors?.find((m) => m.majorId === majorId)?.majorName}
+            />
+          )}
           {hasProject && registration.canContinueToSupervisor && (
             <section className="rounded-xl border border-primary/25 bg-primary-subtle/60 p-4 shadow-xs space-y-2.5">
               <div className="flex items-center gap-2">
@@ -521,8 +527,8 @@ function SimilarityResult({ result }: { result: TopicSimilarityResultDto | null 
   </div>
 }
 
-function TextField({ id, label, placeholder, hint, value, required, disabled, error, onChange }: { id: string; label: string; placeholder?: string; hint?: string; value: string; required?: boolean; disabled: boolean; error?: string; onChange: (value: string) => void }) { const helpId = `${id}-help`; return <label htmlFor={id} className="block text-xs font-bold uppercase tracking-wider text-ink-soft">{label}{required ? <span className="text-status-error-text" aria-hidden="true"> *</span> : ''}<input id={id} placeholder={placeholder} value={value} disabled={disabled} aria-invalid={Boolean(error)} aria-describedby={hint || error ? helpId : undefined} onChange={(event) => onChange(event.target.value)} className={`mt-1.5 min-h-11 w-full rounded-lg border bg-card px-3.5 py-2.5 text-sm font-normal text-ink normal-case tracking-normal placeholder:text-ink-muted/70 focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20 disabled:bg-canvas disabled:text-ink-muted ${error ? 'border-status-error-border' : 'border-line-strong'}`} />{error ? <span id={helpId} className="mt-1 block text-xs font-medium normal-case tracking-normal text-status-error-text">{error}</span> : hint ? <span id={helpId} className="mt-1 block text-xs font-normal normal-case tracking-normal text-ink-muted">{hint}</span> : null}</label> }
-function TextArea({ id, label, placeholder, value, disabled, onChange }: { id: string; label: string; placeholder?: string; value: string; disabled: boolean; onChange: (value: string) => void }) { return <label htmlFor={id} className="block text-xs font-bold uppercase tracking-wider text-ink-soft">{label}<textarea id={id} placeholder={placeholder} value={value} disabled={disabled} rows={3} onChange={(event) => onChange(event.target.value)} className="mt-1.5 w-full rounded-lg border border-line-strong bg-card px-3.5 py-2.5 text-sm font-normal text-ink normal-case tracking-normal placeholder:text-ink-muted/70 focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20 disabled:bg-canvas disabled:text-ink-muted" /></label> }
+function TextField({ id, label, placeholder, hint, value, required, disabled, error, onChange }: { id: string; label: string; placeholder?: string; hint?: string; value: string; required?: boolean; disabled: boolean; error?: string; onChange: (value: string) => void }) { const helpId = `${id}-help`; return <label htmlFor={id} className="block text-xs font-bold uppercase tracking-wider text-ink-soft">{label}{required ? <span className="text-status-error-text" aria-hidden="true"> *</span> : ''}<input id={id} placeholder={placeholder} value={value} disabled={disabled} aria-invalid={Boolean(error)} aria-describedby={hint || error ? helpId : undefined} onChange={(event) => onChange(event.target.value)} className={`mt-1.5 min-h-11 w-full rounded-lg border bg-card px-3.5 py-2.5 text-sm font-normal text-ink normal-case tracking-normal placeholder:text-ink-muted focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20 disabled:bg-canvas disabled:text-ink-muted ${error ? 'border-status-error-border' : 'border-line-strong'}`} />{error ? <span id={helpId} className="mt-1 block text-xs font-medium normal-case tracking-normal text-status-error-text">{error}</span> : hint ? <span id={helpId} className="mt-1 block text-xs font-normal normal-case tracking-normal text-ink-muted">{hint}</span> : null}</label> }
+function TextArea({ id, label, placeholder, value, disabled, onChange }: { id: string; label: string; placeholder?: string; value: string; disabled: boolean; onChange: (value: string) => void }) { return <label htmlFor={id} className="block text-xs font-bold uppercase tracking-wider text-ink-soft">{label}<textarea id={id} placeholder={placeholder} value={value} disabled={disabled} rows={3} onChange={(event) => onChange(event.target.value)} className="mt-1.5 w-full rounded-lg border border-line-strong bg-card px-3.5 py-2.5 text-sm font-normal text-ink normal-case tracking-normal placeholder:text-ink-muted focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20 disabled:bg-canvas disabled:text-ink-muted" /></label> }
 function ValidationSummary({ fields = {}, message, summaryRef }: { fields?: Partial<Record<ProjectRegistrationField, string>>; message: string; summaryRef: RefObject<HTMLDivElement | null> }) {
   const labels: Record<ProjectRegistrationField, string> = {
     title: 'Tên đề tài', domain: 'Lĩnh vực', technologies: 'Công nghệ', keywords: 'Từ khóa',

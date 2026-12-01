@@ -14,9 +14,9 @@ interface CreateTeamModalProps {
 }
 
 const trackLabels: Record<AcademicTrackCode, string> = {
-  IT_ONLY: 'Đơn ngành CNTT (IT_ONLY)',
-  MKT_ONLY: 'Đơn ngành Marketing (MKT_ONLY)',
-  IT_MKT: 'Liên ngành IT × Marketing (IT_MKT)',
+  IT_ONLY: 'Đơn ngành Công nghệ thông tin',
+  MKT_ONLY: 'Đơn ngành Marketing',
+  IT_MKT: 'Liên ngành CNTT × Marketing',
 }
 
 export function CreateTeamModal({
@@ -185,34 +185,52 @@ export function CreateTeamModal({
   }
 
   return (
-    <Modal open={isOpen} title="Tạo nhóm đồ án" description={`Học kỳ: ${semesterName}`} busy={isLoading} onClose={onClose}>
+    <Modal open={isOpen} className="max-w-xl" title="Tạo nhóm đồ án" description={`Học kỳ: ${semesterName}`} busy={isLoading} onClose={onClose}>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <div>
-            <label htmlFor="create-team-code" className="block text-xs font-medium text-ink-soft mb-1.5">
-              Mã Nhóm *
-            </label>
-            <input
-              type="text"
-              id="create-team-code"
-              autoFocus
-              disabled={isLoading}
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              placeholder="Ví dụ: SE28 hoặc AI05"
-              required
-              className="min-h-11 w-full rounded-md border border-line-strong bg-card px-3.5 py-2.5 font-mono text-sm text-ink uppercase focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
-            />
-            <p className="text-xs text-ink-muted mt-1">
-              Mã định danh nhóm trong học kỳ (chữ và số viết hoa).
-            </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="create-team-code" className="mb-1.5 block text-xs font-semibold text-ink-soft">
+                Mã nhóm *
+              </label>
+              <input
+                type="text"
+                id="create-team-code"
+                autoFocus
+                disabled={isLoading}
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                placeholder="Ví dụ: SE28 hoặc AI05"
+                required
+                className="min-h-11 w-full rounded-md border border-line-strong bg-card px-3.5 py-2.5 font-mono text-sm text-ink uppercase focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
+              />
+              <p className="mt-1 text-xs text-ink-muted">
+                Mã định danh nhóm trong học kỳ (chữ và số viết hoa).
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="create-team-name" className="mb-1.5 block text-xs font-semibold text-ink-soft">
+                Tên nhóm *
+              </label>
+              <input
+                type="text"
+                id="create-team-name"
+                disabled={isLoading}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Ví dụ: Nhóm SE28 - Capstone đồ án"
+                required
+                className="min-h-11 w-full rounded-md border border-line-strong bg-card px-3.5 py-2.5 text-sm text-ink focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
+              />
+            </div>
           </div>
 
-          {majors.length > 0 && <div className="space-y-3">
+          {majors.length > 0 && <div className="space-y-3 rounded-xl border border-hairline bg-canvas/55 p-4">
             {presets.length > 0 && (
               <div>
-                <label htmlFor="create-team-track" className="block text-xs font-medium text-ink-soft mb-1.5">
-                  Lộ trình / Track học kỳ (gợi ý tự động)
+                <label htmlFor="create-team-track" className="mb-1.5 block text-xs font-semibold text-ink-soft">
+                  Lộ trình theo học kỳ (gợi ý tự động)
                 </label>
                 <select
                   id="create-team-track"
@@ -236,8 +254,8 @@ export function CreateTeamModal({
               </div>
             )}
             <div>
-              <label className="block text-xs font-medium text-ink-soft mb-1.5">Phạm vi đồ án *</label>
-              <select value={projectMode} onChange={(event) => handleModeChange(event.target.value as 'SINGLE_MAJOR' | 'INTERDISCIPLINARY')} className="min-h-11 w-full rounded-md border border-line-strong bg-card px-3.5 py-2.5 text-sm font-normal text-ink focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20" disabled={isLoading}>
+              <label htmlFor="create-team-mode" className="mb-1.5 block text-xs font-semibold text-ink-soft">Phạm vi đồ án *</label>
+              <select id="create-team-mode" value={projectMode} onChange={(event) => handleModeChange(event.target.value as 'SINGLE_MAJOR' | 'INTERDISCIPLINARY')} className="min-h-11 w-full rounded-md border border-line-strong bg-card px-3.5 py-2.5 text-sm font-normal text-ink focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20" disabled={isLoading}>
                 <option value="SINGLE_MAJOR">Đơn ngành</option>
                 <option value="INTERDISCIPLINARY">Liên ngành</option>
               </select>
@@ -246,15 +264,23 @@ export function CreateTeamModal({
                   ? (ownMajorName ? `Nhóm Đơn ngành phải thuộc chuyên ngành của bạn (${ownMajorName}).` : 'Nhóm Đơn ngành phải thuộc đúng chuyên ngành của bạn.')
                   : (ownMajorName ? `Chọn tối thiểu 2 chuyên ngành, bắt buộc bao gồm chuyên ngành của bạn (${ownMajorName}).` : 'Chọn tối thiểu 2 chuyên ngành, bắt buộc bao gồm chuyên ngành của bạn.')}
               </p>
-              <div className="mt-2 grid gap-1 text-sm">
+              <div className="mt-2.5 grid gap-2 text-sm sm:grid-cols-2">
                 {majors.map((major) => {
                   const isOwn = defaultMajorId != null && major.id === defaultMajorId
+                  const isChecked = effectiveSelectedMajorIds.includes(major.id)
                   return (
-                    <label key={major.id} className="flex min-h-9 items-center gap-2">
+                    <label
+                      key={major.id}
+                      className={`flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 transition-colors ${
+                        isChecked
+                          ? 'border-primary/40 bg-primary-subtle/60 text-ink'
+                          : 'border-hairline bg-card text-ink-soft hover:border-line-strong'
+                      }`}
+                    >
                       <input
                         type={projectMode === 'SINGLE_MAJOR' ? 'radio' : 'checkbox'}
                         name="create-team-major"
-                        checked={effectiveSelectedMajorIds.includes(major.id)}
+                        checked={isChecked}
                         onChange={() => {
                           setError(null)
                           setSelectedMajorIds((current) => {
@@ -267,9 +293,9 @@ export function CreateTeamModal({
                         disabled={isLoading}
                         className="accent-primary"
                       />
-                      <span>{major.name}</span>
+                      <span className="min-w-0 flex-1 text-xs font-medium leading-snug">{major.name}</span>
                       {isOwn && (
-                        <span className="rounded-full bg-primary-subtle px-2 py-0.5 text-xs font-semibold text-primary">
+                        <span className="shrink-0 rounded-full bg-primary-subtle px-2 py-0.5 text-xs font-semibold text-primary">
                           Ngành của bạn
                         </span>
                       )}
@@ -281,24 +307,8 @@ export function CreateTeamModal({
           </div>}
 
           <div>
-            <label htmlFor="create-team-name" className="block text-xs font-medium text-ink-soft mb-1.5">
-              Tên Nhóm *
-            </label>
-            <input
-              type="text"
-              id="create-team-name"
-              disabled={isLoading}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Ví dụ: Nhóm SE28 - Capstone đồ án"
-              required
-              className="min-h-11 w-full rounded-md border border-line-strong bg-card px-3.5 py-2.5 text-sm text-ink focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="create-team-description" className="block text-xs font-medium text-ink-soft mb-1.5">
-              Mô tả Nhóm (Tùy chọn)
+            <label htmlFor="create-team-description" className="mb-1.5 block text-xs font-semibold text-ink-soft">
+              Mô tả nhóm (tùy chọn)
             </label>
             <textarea
               id="create-team-description"
@@ -312,13 +322,13 @@ export function CreateTeamModal({
           </div>
 
           {error && (
-            <div className="bg-status-error-bg border border-status-error-border rounded-lg p-2.5 flex items-center gap-2 text-xs text-status-error-text font-medium">
-              <span className="material-symbols-outlined text-[18px]">error</span>
+            <div className="flex items-center gap-2 rounded-lg border border-status-error-border bg-status-error-bg p-2.5 text-xs font-medium text-status-error-text">
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">error</span>
               {error}
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-3 pt-2">
+          <div className="app-modal__actions">
             <button
               type="button"
               onClick={onClose}

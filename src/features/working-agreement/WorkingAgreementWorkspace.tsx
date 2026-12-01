@@ -361,16 +361,18 @@ export function WorkingAgreementWorkspace({ projectId, readOnly = false, refresh
             <form className="collab-form space-y-4" onSubmit={event => { event.preventDefault(); save() }}>
               {sections.map((section, index) => (
                 <fieldset className="collab-stack collab-section rounded-xl border border-hairline bg-canvas/50 p-4" key={index} disabled={busy || loading || !manage || conflict}>
-                  <legend className="text-xs font-bold uppercase tracking-wider text-primary px-1">Mục {index + 1}</legend>
+                  <legend className="px-1 text-xs font-semibold text-primary">Mục {index + 1}</legend>
                   <label>Tiêu đề mục {index + 1}<input required maxLength={200} value={section.title} onChange={event => setSections(rows => rows.map((row, i) => i === index ? { ...row, title: event.target.value } : row))} /></label>
                   <label>Nội dung mục {index + 1}<textarea required maxLength={4000} rows={4} value={section.body} onChange={event => setSections(rows => rows.map((row, i) => i === index ? { ...row, body: event.target.value } : row))} /></label>
                   {sections.length > 1 && <div><Button variant="ghost" onClick={() => setSections(rows => rows.filter((_, i) => i !== index))}>Bỏ mục {index + 1}</Button></div>}
                 </fieldset>
               ))}
-              <div className="collab-actions">
+              <div className="app-modal__actions justify-between">
                 <Button variant="outline" disabled={busy || conflict || sections.length >= 20} onClick={() => setSections(rows => [...rows, ...blank()])}>Thêm mục</Button>
-                <Button type="submit" disabled={busy || loading || conflict || !manage}>{busy ? 'Đang lưu…' : 'Lưu bản nháp'}</Button>
-                <Button variant="ghost" disabled={busy} onClick={() => setEditing(false)}>Hủy chỉnh sửa</Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" className="app-modal__button" disabled={busy} onClick={() => setEditing(false)}>Hủy chỉnh sửa</button>
+                  <Button type="submit" disabled={busy || loading || conflict || !manage}>{busy ? 'Đang lưu…' : 'Lưu bản nháp'}</Button>
+                </div>
               </div>
             </form>
           </div>

@@ -176,7 +176,8 @@ describe('useTeamManagement', () => {
     mocked.team.inviteMember.mockRejectedValue(new HttpError('Already invited', 409))
     const { result } = renderHook(() => useTeamManagement())
 
-    await waitFor(() => expect(mocked.team.getInvitationCandidates).toHaveBeenCalled())
+    await waitFor(() => expect(mocked.team.getInvitations).toHaveBeenCalled())
+    expect(mocked.team.getInvitationCandidates).not.toHaveBeenCalled()
     await expect(result.current.inviteMember(99)).rejects.toBeInstanceOf(TeamManagementOperationError)
 
     expect(mocked.team.inviteMember).toHaveBeenCalledOnce()

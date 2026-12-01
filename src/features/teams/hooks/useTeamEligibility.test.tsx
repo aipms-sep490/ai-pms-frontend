@@ -43,4 +43,22 @@ describe('useTeamEligibility', () => {
 
     expect(result.current?.issues[0]).toMatchObject({ code: 'FUTURE_POLICY_REASON', title: 'Có điều kiện đăng ký chưa đạt' })
   })
+
+  it('resolves major name in Vietnamese detail and maps qualification issue codes', () => {
+    const { result } = renderHook(() => useTeamEligibility(
+      team({
+        eligibility: { canRegister: false, rosterLocked: false, reasons: ['MAJOR_MIN_MEMBERS:20', 'CERTIFICATE_EXPIRED'] },
+      }),
+      { 20: 'Marketing' },
+    ))
+
+    expect(result.current?.issues[0]).toMatchObject({
+      code: 'MAJOR_MIN_MEMBERS:20',
+      detail: 'Số thành viên của chuyên ngành Marketing chưa đạt mức tối thiểu.',
+    })
+    expect(result.current?.issues[1]).toMatchObject({
+      code: 'CERTIFICATE_EXPIRED',
+      title: 'Chứng chỉ điều kiện đã hết hạn',
+    })
+  })
 })

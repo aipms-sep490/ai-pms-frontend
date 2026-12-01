@@ -18,8 +18,9 @@ vi.mock('./DefenseChangeRequestsPanel', () => ({ DefenseChangeRequestsPanel: () 
 vi.mock('./RoomCatalogPanel', () => ({ RoomCatalogPanel: () => null }))
 vi.mock('./PeriodCalendarPanel', () => ({ PeriodCalendarPanel: () => null }))
 
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks() })
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-15T05:00:00.000Z') })
   vi.mocked(api.getGate3Schedules).mockResolvedValue([])
   vi.mocked(api.getPeriodDefenseSessions).mockResolvedValue([])
 })

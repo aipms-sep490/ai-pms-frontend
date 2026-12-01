@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { directAssignSupervisor, getAssignments, getDirectSupervisorCandidates } from '../../../services/api/supervisors.api'
+import { getProject } from '../../../services/api/projects.api'
 import type { SupervisorAssignmentDto, SupervisorCandidateDto } from '../../../types/backend'
 import * as api from '../api/assignment-management-api'
 import { Button } from '../../../components/ui/Button'
@@ -13,8 +14,14 @@ import { departmentError } from '../../department/hooks/useDepartmentSection'
 import { humanizeWorkflowReason } from '../../../components/ui/workflow-action-gate'
 import { assignmentReasonLabel } from './assignment-reason-label'
 
+interface AssignmentMajorOption {
+  majorId: number
+  majorCode?: string
+  majorName: string
+}
+
 const allowed = (item: SupervisorAssignmentDto, code: string) => item.allowedActions?.some(action => action.code === code && action.allowed) === true
-export function AssignmentManagementPanel({ projectId, projectStatus = 'ACTIVE' }: { projectId: number; canManage?: boolean; canEnd?: boolean; projectStatus?: string }) {
+export function AssignmentManagementPanel({ projectId, projectStatus = 'ACTIVE', majors }: { projectId: number; canManage?: boolean; canEnd?: boolean; projectStatus?: string; majors?: AssignmentMajorOption[] }) {
   const [assignments, setAssignments] = useState<SupervisorAssignmentDto[]>([]), [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('')
   const [directOpen, setDirectOpen] = useState(false)
   const version = useRef(0), lock = useRef(false), { requestConfirmation, confirmationDialog } = useActionConfirmation()
@@ -62,14 +69,15 @@ export function AssignmentManagementPanel({ projectId, projectStatus = 'ACTIVE' 
       {item.endReason && <p className="break-words text-sm">Lý do kết thúc: {item.endReason}</p>}{item.replacesAssignmentId && <p className="text-sm">{item.replacesSupervisorName ? `Thay thế cho ${item.replacesSupervisorName}` : 'Thay thế phân công trước đó'}</p>}
       {!item.endedAt && projectStatus === 'ACTIVE' && allowed(item, 'REPLACE') && <ReplacementPicker assignmentId={item.id} busy={busy} onReplace={id => void update(item, id)} />}
       {!item.endedAt && projectStatus === 'ACTIVE' && !item.isPrimary && allowed(item, 'END') && <Button className="min-h-11" variant="secondary" disabled={busy} onClick={() => void update(item)}>Kết thúc phân công</Button>}
-      {!item.endedAt && (!allowed(item, 'REPLACE') || !allowed(item, 'END') || item.isPrimary || projectStatus !== 'ACTIVE') && <p className="break-words text-sm text-ink-muted">{projectStatus !== 'ACTIVE' ? 'Đồ án không ở trạng thái đang thực hiện; phân công chỉ được xem hoặc gán trực tiếp (QD-08).' : item.reasons?.map(assignmentReasonLabel).join(' · ') || 'Hệ thống chưa cấp quyền cho một hoặc nhiều thao tác trên phân công này.'}</p>}
+      {!item.endedAt && (!allowed(item, 'REPLACE') || !allowed(item, 'END') || item.isPrimary || projectStatus !== 'ACTIVE') && <p className="break-words text-sm text-ink-muted">{projectStatus !== 'ACTIVE' ? 'Đồ án không ở trạng thái đang thực hiện; phân công chỉ được xem hoặc gán trực tiếp theo quyết định bộ môn.' : item.reasons?.map(assignmentReasonLabel).join(' · ') || 'Hệ thống chưa cấp quyền cho một hoặc nhiều thao tác trên phân công này.'}</p>}
     </li>)}</ul>{assignmentPager.showPagination && <Pagination page={assignmentPager.page} pages={assignmentPager.pages} total={assignmentPager.total} pageSize={assignmentPager.pageSize} onPage={assignmentPager.setPage} onPageSizeChange={assignmentPager.setPageSize} />}{!loading && !error && !assignments.length && <p className="text-sm text-ink-muted">Chưa có phân công hướng dẫn.</p>}
-    {directOpen && <DirectAssignModal projectId={projectId} onClose={() => setDirectOpen(false)} onAssigned={() => { setDirectOpen(false); setNotice('Đã gán trực tiếp giảng viên hướng dẫn thành công.'); void load() }} />}
+    {directOpen && <DirectAssignModal projectId={projectId} majors={majors} onClose={() => setDirectOpen(false)} onAssigned={() => { setDirectOpen(false); setNotice('Đã gán trực tiếp giảng viên hướng dẫn thành công.'); void load() }} />}
   </section>
 }
 
-function DirectAssignModal({ projectId, onClose, onAssigned }: { projectId: number; onClose: () => void; onAssigned: () => void }) {
+function DirectAssignModal({ projectId, majors: initialMajors, onClose, onAssigned }: { projectId: number; majors?: AssignmentMajorOption[]; onClose: () => void; onAssigned: () => void }) {
   const [assignmentType, setAssignmentType] = useState<'PRIMARY' | 'DISCIPLINE_MENTOR'>('PRIMARY')
+  const [fetchedMajors, setFetchedMajors] = useState<AssignmentMajorOption[]>([])
   const [majorId, setMajorId] = useState('')
   const [search, setSearch] = useState('')
   const [candidates, setCandidates] = useState<SupervisorCandidateDto[]>([])
@@ -79,21 +87,38 @@ function DirectAssignModal({ projectId, onClose, onAssigned }: { projectId: numb
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
+  const projectMajors = initialMajors && initialMajors.length > 0 ? initialMajors : fetchedMajors
+  const effectiveMajorId = majorId || (projectMajors[0] ? String(projectMajors[0].majorId) : '')
+
+  useEffect(() => {
+    if (initialMajors && initialMajors.length > 0) return
+    let active = true
+    getProject(projectId)
+      .then((proj) => {
+        if (!active || !proj.majors?.length) return
+        setFetchedMajors(proj.majors)
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [initialMajors, projectId])
+
   useEffect(() => {
     let active = true
-    const parsedMajor = assignmentType === 'DISCIPLINE_MENTOR' ? Number(majorId) : undefined
+    const parsedMajor = assignmentType === 'DISCIPLINE_MENTOR' ? Number(effectiveMajorId) : undefined
     if (assignmentType === 'DISCIPLINE_MENTOR' && (!parsedMajor || parsedMajor <= 0)) {
-      setCandidates([])
       return
     }
-    setLoading(true)
-    setError('')
+    queueMicrotask(() => {
+      if (!active) return
+      setLoading(true)
+      setError('')
+    })
     getDirectSupervisorCandidates(projectId, { assignmentType, majorId: parsedMajor, search: search.trim() || undefined, page: 1, pageSize: 30 })
       .then(res => { if (active) setCandidates(res.items ?? []) })
       .catch(err => { if (active) setError(departmentError(err).message) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [projectId, assignmentType, majorId, search])
+  }, [projectId, assignmentType, effectiveMajorId, search])
 
   const submit = async () => {
     const profileId = Number(selectedProfileId)
@@ -107,7 +132,7 @@ function DirectAssignModal({ projectId, onClose, onAssigned }: { projectId: numb
       await directAssignSupervisor(projectId, {
         supervisorProfileId: profileId,
         assignmentType,
-        majorId: assignmentType === 'DISCIPLINE_MENTOR' ? Number(majorId) : null,
+        majorId: assignmentType === 'DISCIPLINE_MENTOR' ? Number(effectiveMajorId) : null,
         reason: reason.trim(),
       })
       onAssigned()
@@ -119,29 +144,40 @@ function DirectAssignModal({ projectId, onClose, onAssigned }: { projectId: numb
   }
 
   return (
-    <Modal open title="Gán trực tiếp GVHD / Mentor (QD-08)" busy={busy} onClose={onClose}>
+    <Modal open title="Gán trực tiếp GVHD / Mentor" busy={busy} onClose={onClose}>
       <div className="space-y-3 text-sm">
-        {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">{error}</p>}
+        {error && <p role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg px-3 py-2 text-xs text-status-error-text">{error}</p>}
         <label className="block space-y-1">
-          <span className="text-xs font-semibold text-ink">Vai trò hướng dẫn</span>
-          <select value={assignmentType} disabled={busy} onChange={e => { setAssignmentType(e.target.value as 'PRIMARY' | 'DISCIPLINE_MENTOR'); setSelectedProfileId('') }} className="min-h-10 w-full rounded-lg border border-hairline bg-canvas px-3">
-            <option value="PRIMARY">GVHD Chính (PRIMARY)</option>
-            <option value="DISCIPLINE_MENTOR">GV Hướng dẫn chuyên ngành (DISCIPLINE_MENTOR)</option>
+          <span className="text-xs font-semibold text-ink-soft">Vai trò hướng dẫn</span>
+          <select value={assignmentType} disabled={busy} onChange={e => { setAssignmentType(e.target.value as 'PRIMARY' | 'DISCIPLINE_MENTOR'); setSelectedProfileId(''); setCandidates([]) }} className="min-h-11 w-full rounded-lg border border-line-strong bg-card px-3 text-sm text-ink">
+            <option value="PRIMARY">GVHD chính</option>
+            <option value="DISCIPLINE_MENTOR">Giảng viên hướng dẫn chuyên ngành</option>
           </select>
         </label>
         {assignmentType === 'DISCIPLINE_MENTOR' && (
           <label className="block space-y-1">
-            <span className="text-xs font-semibold text-ink">Mã ID Chuyên ngành *</span>
-            <input type="number" min={1} value={majorId} disabled={busy} onChange={e => setMajorId(e.target.value)} className="min-h-10 w-full rounded-lg border border-hairline bg-canvas px-3" />
+            <span className="text-xs font-semibold text-ink-soft">Chuyên ngành phụ trách *</span>
+            {projectMajors.length > 0 ? (
+              <select value={effectiveMajorId} disabled={busy} onChange={e => { setMajorId(e.target.value); setSelectedProfileId(''); setCandidates([]) }} className="min-h-11 w-full rounded-lg border border-line-strong bg-card px-3 text-sm text-ink">
+                <option value="">-- Chọn chuyên ngành --</option>
+                {projectMajors.map((major) => (
+                  <option key={major.majorId} value={major.majorId}>
+                    {major.majorCode ? `${major.majorCode} — ` : ''}{major.majorName}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input type="number" min={1} value={majorId} disabled={busy} onChange={e => setMajorId(e.target.value)} placeholder="Nhập mã chuyên ngành" className="min-h-11 w-full rounded-lg border border-line-strong bg-card px-3 text-sm text-ink" />
+            )}
           </label>
         )}
         <label className="block space-y-1">
-          <span className="text-xs font-semibold text-ink">Tìm giảng viên</span>
-          <input value={search} disabled={busy} onChange={e => setSearch(e.target.value)} placeholder="Nhập tên giảng viên..." className="min-h-10 w-full rounded-lg border border-hairline bg-canvas px-3" />
+          <span className="text-xs font-semibold text-ink-soft">Tìm giảng viên</span>
+          <input value={search} disabled={busy} onChange={e => setSearch(e.target.value)} placeholder="Nhập tên giảng viên..." className="min-h-11 w-full rounded-lg border border-line-strong bg-card px-3 text-sm text-ink" />
         </label>
         <label className="block space-y-1">
-          <span className="text-xs font-semibold text-ink">Chọn ứng viên đủ điều kiện (đã lọc D17 COI &amp; sức chứa) *</span>
-          <select value={selectedProfileId} disabled={busy || loading} onChange={e => setSelectedProfileId(e.target.value)} className="min-h-10 w-full rounded-lg border border-hairline bg-canvas px-3">
+          <span className="text-xs font-semibold text-ink-soft">Chọn ứng viên đủ điều kiện (đã kiểm tra xung đột &amp; hạn mức) *</span>
+          <select value={selectedProfileId} disabled={busy || loading} onChange={e => setSelectedProfileId(e.target.value)} className="min-h-11 w-full rounded-lg border border-line-strong bg-card px-3 text-sm text-ink">
             <option value="">{loading ? 'Đang tải ứng viên…' : '-- Chọn giảng viên --'}</option>
             {candidates.map(c => (
               <option key={c.id} value={c.id}>{c.fullName} · {c.departmentName} (còn {c.remainingSlots} suất)</option>
@@ -149,12 +185,12 @@ function DirectAssignModal({ projectId, onClose, onAssigned }: { projectId: numb
           </select>
         </label>
         <label className="block space-y-1">
-          <span className="text-xs font-semibold text-ink">Lý do gán trực tiếp *</span>
-          <textarea rows={2} value={reason} disabled={busy} onChange={e => setReason(e.target.value)} placeholder="VD: Phân bổ cân đối giảng viên hướng dẫn đầu kỳ theo quyết định bộ môn" className="w-full rounded-lg border border-hairline bg-canvas p-2.5" />
+          <span className="text-xs font-semibold text-ink-soft">Lý do gán trực tiếp *</span>
+          <textarea rows={2} value={reason} disabled={busy} onChange={e => setReason(e.target.value)} placeholder="VD: Phân bổ cân đối giảng viên hướng dẫn đầu kỳ theo quyết định bộ môn" className="w-full rounded-lg border border-line-strong bg-card p-2.5 text-sm text-ink" />
         </label>
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>Hủy</Button>
-          <Button type="button" disabled={busy || !selectedProfileId || !reason.trim()} onClick={() => void submit()}>Xác nhận gán trực tiếp</Button>
+        <div className="app-modal__actions">
+          <button type="button" className="app-modal__button" disabled={busy} onClick={onClose}>Hủy</button>
+          <button type="button" className="app-modal__button app-modal__button--primary" disabled={busy || !selectedProfileId || !reason.trim()} onClick={() => void submit()}>Xác nhận gán trực tiếp</button>
         </div>
       </div>
     </Modal>

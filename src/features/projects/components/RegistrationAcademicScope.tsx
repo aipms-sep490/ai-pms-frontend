@@ -2,6 +2,12 @@ import { useEffect, useState } from 'react'
 import { services } from '../../../services/service-gateway'
 import type { MajorDto, TeamAcademicScopeDto } from '../../../types/backend'
 
+const trackLabels: Record<string, string> = {
+  IT_ONLY: 'Đơn ngành CNTT',
+  MKT_ONLY: 'Đơn ngành Marketing',
+  IT_MKT: 'Liên ngành CNTT × Marketing',
+}
+
 export function RegistrationAcademicScope({ scope, organizationId }: { scope: TeamAcademicScopeDto | null; organizationId?: number }) {
   const [catalog, setCatalog] = useState<{ organizationId: number; majors: MajorDto[] } | null>(null)
   const [failed, setFailed] = useState(false)
@@ -25,7 +31,7 @@ export function RegistrationAcademicScope({ scope, organizationId }: { scope: Te
   return <section className="rounded-xl border border-hairline bg-canvas p-5" aria-label="Phạm vi đăng ký">
     <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">Phạm vi đăng ký</p>
     {scope ? <div className="mt-3 grid gap-3 text-sm text-ink-soft sm:grid-cols-2">
-      <p><strong className="text-ink">Hình thức:</strong> {scope.projectMode === 'INTERDISCIPLINARY' ? 'Liên ngành' : 'Đơn ngành'}{scope.trackCode ? ` (${scope.trackCode})` : ''}</p>
+      <p><strong className="text-ink">Hình thức:</strong> {scope.projectMode === 'INTERDISCIPLINARY' ? 'Liên ngành' : 'Đơn ngành'}{scope.trackCode ? ` · ${trackLabels[scope.trackCode] ?? scope.trackCode}` : ''}</p>
       <p><strong className="text-ink">Bộ môn phụ trách:</strong> {department ? `${department.departmentName} (${department.departmentCode})` : `Chưa tải được tên bộ môn (mã ${scope.leadDepartmentId})`}</p>
       <p className="sm:col-span-2"><strong className="text-ink">Ngành chính:</strong> {scope.primaryMajorId ? majorName(scope.primaryMajorId) : 'Không áp dụng'}</p>
       {scope.mktAttributionLimitsNote ? (

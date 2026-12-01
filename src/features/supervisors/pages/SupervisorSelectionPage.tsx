@@ -99,7 +99,17 @@ export function SupervisorSelectionPage() {
   }
 
   if (journey.isLoading || selection.loading) return <div className="p-6"><PageLoading label="Đang tải quy trình chọn giảng viên hướng dẫn…" /></div>
-  if (!journey.project) return <section className="p-6"><h1>Chọn giảng viên hướng dẫn</h1><p>Bạn chưa có đồ án để thực hiện bước này.</p></section>
+  if (!journey.project) return (
+    <WorkspacePage size="standard" eyebrow="Phân công hướng dẫn" title="Chọn giảng viên hướng dẫn" backTo="/project/overview">
+      <div className="rounded-xl border border-hairline bg-card p-6 text-center shadow-xs">
+        <p className="text-sm font-medium text-ink">Bạn chưa có đồ án để thực hiện bước này.</p>
+        <p className="mt-1 text-xs text-ink-muted">Nhóm cần hoàn thiện điều kiện và tạo bản nháp đề cương trước khi mời giảng viên hướng dẫn.</p>
+        <Link to="/project/register" className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary-hover">
+          Tạo bản nháp đề cương
+        </Link>
+      </div>
+    </WorkspacePage>
+  )
   if (selection.error?.kind === 'authentication') return <p className="p-6"><Link to="/login">Đăng nhập lại để tiếp tục.</Link></p>
 
   const hasFilters = Boolean(selection.query.search.trim() || selection.query.expertise.trim() || onlyAvailable || departmentFilter || sortBy !== 'default')
@@ -218,7 +228,7 @@ export function SupervisorSelectionPage() {
                     selection.setQuery((current) => ({ ...current, expertise: nextExpertise }))
                     void selection.applyFilters({ search: selection.query.search, expertise: nextExpertise })
                   }}
-                  className="min-h-10 rounded-lg border border-line-strong bg-card px-3 text-xs text-ink outline-none focus:border-primary"
+                  className="min-h-9 rounded-lg border border-line-strong bg-card px-3 text-xs text-ink outline-none focus:border-primary"
                 />
                 {departmentOptions.length > 1 && (
                   <select aria-label="Khoa / Bộ môn" value={departmentFilter} onChange={(e) => setDepartmentFilter(e.target.value)}>
@@ -226,7 +236,7 @@ export function SupervisorSelectionPage() {
                     {departmentOptions.map((dept) => <option key={dept} value={dept}>{dept}</option>)}
                   </select>
                 )}
-                <label className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-line-strong bg-card px-3 text-xs font-semibold text-ink-soft">
+                <label className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border border-line-strong bg-card px-3 text-xs font-semibold text-ink-soft">
                   <input type="checkbox" checked={onlyAvailable} onChange={(e) => setOnlyAvailable(e.target.checked)} className="accent-primary" />
                   Chỉ hiện GV còn slot
                 </label>
@@ -307,10 +317,13 @@ export function SupervisorSelectionPage() {
       >
         {selected && selectedSlot ? <form className="space-y-4" onSubmit={(event) => void submit(event)}>
           <div>
-            <label htmlFor="request-message" className="block text-sm font-medium text-ink-soft">Lời nhắn (tùy chọn)</label>
-            <textarea id="request-message" rows={4} className="mt-1 w-full rounded-lg border border-hairline bg-card p-3 text-sm text-ink focus:border-primary focus:outline-none" placeholder="Giới thiệu ngắn về hướng đề tài và kỳ vọng của nhóm…" value={message} onChange={(event) => setMessage(event.target.value)} />
+            <label htmlFor="request-message" className="block text-xs font-semibold text-ink-soft">Lời nhắn (tùy chọn)</label>
+            <textarea id="request-message" rows={4} className="mt-1.5 w-full rounded-lg border border-line-strong bg-card p-3 text-sm text-ink focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20" placeholder="Giới thiệu ngắn về hướng đề tài và kỳ vọng của nhóm…" value={message} onChange={(event) => setMessage(event.target.value)} />
           </div>
-          <div className="flex justify-end gap-2"><Button type="button" variant="secondary" disabled={selection.sendRequestPending} onClick={() => { setSelectedCandidate(null); setSelectedSlot(null) }}>Hủy</Button><Button type="submit" disabled={selection.sendRequestPending}>Gửi yêu cầu</Button></div>
+          <div className="app-modal__actions">
+            <button type="button" className="app-modal__button" disabled={selection.sendRequestPending} onClick={() => { setSelectedCandidate(null); setSelectedSlot(null) }}>Hủy</button>
+            <button type="submit" className="app-modal__button app-modal__button--primary" disabled={selection.sendRequestPending}>Gửi yêu cầu</button>
+          </div>
         </form> : null}
       </Modal>
     </WorkspacePage>

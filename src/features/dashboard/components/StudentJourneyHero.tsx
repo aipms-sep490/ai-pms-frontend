@@ -48,7 +48,7 @@ export function StudentJourneyHero() {
         return {
           badge: 'Giai đoạn 2: Hoàn thiện nhóm',
           badgeClass: 'bg-status-warning-bg text-status-warning-text border-status-warning-border',
-          title: `Nhóm ${teamDisplayName} đang kiện toàn nhân sự`,
+          title: `Nhóm ${teamDisplayName} đang hoàn thiện thành viên`,
           desc: `Hiện có ${team?.members.length ?? 0}/${maxTeamSize} thành viên. Quy chế yêu cầu từ ${minTeamSize} đến ${maxTeamSize} thành viên ${projectModeLabel}. Hãy hoàn thiện đội hình và kiểm tra điều kiện để mở cổng đăng ký đề tài.`,
           icon: 'diversity_3',
           iconBg: 'bg-warning-strong text-white',

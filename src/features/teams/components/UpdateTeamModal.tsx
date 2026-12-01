@@ -43,16 +43,16 @@ export function UpdateTeamModal({ isOpen, team, onClose, onSubmit, isPending }: 
   return (
     <Modal open={isOpen} title="Cập nhật thông tin nhóm" description={`Mã nhóm ${team.code} không thể thay đổi.`} busy={isPending} onClose={onClose}>
         <form onSubmit={submit} className="flex flex-col gap-4">
-          <label className="text-xs font-bold uppercase tracking-wider text-ink-soft">
+          <label className="block text-xs font-semibold text-ink-soft">
             Tên nhóm *
-            <input autoFocus disabled={isPending} value={name} onChange={(event) => setName(event.target.value)} className="mt-1.5 min-h-11 w-full rounded-md border border-line-strong bg-card px-3.5 py-2.5 text-sm font-normal text-ink normal-case tracking-normal focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20" />
+            <input autoFocus disabled={isPending} value={name} onChange={(event) => setName(event.target.value)} className="mt-1.5 min-h-11 w-full rounded-md border border-line-strong bg-card px-3.5 py-2.5 text-sm font-normal text-ink focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20" />
           </label>
-          <label className="text-xs font-bold uppercase tracking-wider text-ink-soft">
+          <label className="block text-xs font-semibold text-ink-soft">
             Mô tả
-            <textarea disabled={isPending} value={description} onChange={(event) => setDescription(event.target.value)} rows={3} className="mt-1.5 w-full rounded-md border border-line-strong bg-card px-3.5 py-2.5 text-sm font-normal text-ink normal-case tracking-normal focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20" />
+            <textarea disabled={isPending} value={description} onChange={(event) => setDescription(event.target.value)} rows={3} className="mt-1.5 w-full rounded-md border border-line-strong bg-card px-3.5 py-2.5 text-sm font-normal text-ink focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20" />
           </label>
           {error && <p className="rounded-lg border border-status-error-border bg-status-error-bg p-2.5 text-xs font-medium text-status-error-text">{error}</p>}
-          <div className="flex justify-end gap-3 pt-2">
+          <div className="app-modal__actions">
             <button type="button" onClick={onClose} disabled={isPending} className="app-modal__button">Hủy</button>
             <button type="submit" disabled={isPending} className="app-modal__button app-modal__button--primary">{isPending ? 'Đang lưu...' : 'Lưu thay đổi'}</button>
           </div>

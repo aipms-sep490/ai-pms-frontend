@@ -224,6 +224,11 @@ export function TeamInvitationsPanel({
                     </div>
                   )}
                   <div className="overflow-hidden rounded-lg border border-hairline bg-card divide-y divide-hairline">
+                    {candidateLoading && candidates.items.length > 0 && (
+                      <div className="bg-primary-subtle/50 px-3.5 py-2 text-xs font-medium text-primary" role="status">
+                        Đang cập nhật danh sách ứng viên...
+                      </div>
+                    )}
                     {candidateLoading && candidates.items.length === 0 ? (
                       <p className="p-4 text-center text-xs text-ink-muted">Đang tìm sinh viên phù hợp...</p>
                     ) : visibleCandidates.length === 0 ? (
@@ -240,7 +245,7 @@ export function TeamInvitationsPanel({
                             <div className="flex flex-wrap items-center gap-1.5">
                               <p className="truncate text-sm font-bold text-ink">{candidate.fullName}</p>
                               {candidate.studentCode && (
-                                <span className="rounded border border-hairline bg-canvas px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-soft">
+                                <span className="rounded border border-hairline bg-canvas px-1.5 py-0.5 font-mono text-xs font-semibold text-ink-soft">
                                   {candidate.studentCode}
                                 </span>
                               )}
@@ -358,7 +363,9 @@ export function TeamInvitationsPanel({
                                 ? 'border border-status-warning-border bg-status-warning-bg text-status-warning-text'
                                 : inv.status === 'ACCEPTED'
                                   ? 'border border-status-success-border bg-status-success-bg text-status-success-text'
-                                  : 'border border-status-error-border bg-status-error-bg text-status-error-text'
+                                  : inv.status === 'REJECTED'
+                                    ? 'border border-status-error-border bg-status-error-bg text-status-error-text'
+                                    : 'border border-hairline bg-canvas text-ink-muted'
                             }`}
                           >
                             {statusLabel(inv.status)}
@@ -444,7 +451,7 @@ export function TeamInvitationsPanel({
                 {receivedPagination.paginatedItems.map((inv) => {
                   const teamTitle = inv.teamName
                     ? (inv.teamName.startsWith('Nhóm') ? `Lời mời từ ${inv.teamName}` : `Lời mời từ nhóm ${inv.teamName}`)
-                    : `Lời mời từ nhóm #${inv.teamId}`
+                    : 'Lời mời tham gia nhóm'
                   const inviterName = inv.invitedByName || personName(inv.invitedBy)
 
                   return (

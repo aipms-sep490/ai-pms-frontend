@@ -161,7 +161,7 @@ export function TopHeader({
   const hasPrimarySupervisor = Boolean(getActivePrimaryAssignment(journey?.assignments ?? []))
   const stateLabel = {
     NO_TEAM: 'Chưa có nhóm',
-    TEAM_FORMING: 'Đang kiện toàn',
+    TEAM_FORMING: 'Đang lập nhóm',
     TEAM_ELIGIBLE: 'Sẵn sàng đăng ký',
     PROJECT_PENDING: 'Đang thẩm định',
     REVISION_REQUIRED: 'Cần chỉnh sửa',

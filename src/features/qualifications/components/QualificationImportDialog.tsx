@@ -79,9 +79,9 @@ export function QualificationImportDialog({ onClose, onImported }: { onClose: ()
       description="Xác nhận hàng loạt điều kiện tham gia đồ án cho sinh viên thuộc Khoa của bạn mà không cần sinh viên nộp PDF lẻ."
       onClose={onClose}
       authorized={isStaff && Boolean(session)}
-      unauthorizedMessage="Chỉ Cán bộ bộ môn (DEPARTMENT_STAFF) được nhập danh sách sinh viên đủ điều kiện."
+      unauthorizedMessage="Chỉ Cán bộ bộ môn được nhập danh sách sinh viên đủ điều kiện."
       busy={Boolean(pending)}
-      notice={<p>Cột bắt buộc: <strong>MSSV</strong>. Tùy chọn: <strong>Mã loại chứng chỉ</strong> (mặc định <code>CAPSTONE_READINESS</code>), Số chứng nhận, Ngày cấp, Ngày hết hạn (YYYY-MM-DD). Tối đa 500 dòng.</p>}
+      notice={<p>Cột bắt buộc: <strong>MSSV</strong>. Tùy chọn: <strong>Loại chứng nhận</strong> (mặc định Điều kiện tham gia đồ án), Số chứng nhận, Ngày cấp, Ngày hết hạn (YYYY-MM-DD). Tối đa 500 dòng.</p>}
       templateHref="/templates/student-qualifications-import.csv"
       fileLabel="File danh sách đủ điều kiện"
       file={file}
@@ -108,7 +108,7 @@ export function QualificationImportDialog({ onClose, onImported }: { onClose: ()
             <TableCell label="Kết quả">
               {rowErrors.length
                 ? rowErrors.map((code, idx) => <p key={idx} className="text-status-error-text">{ERROR_LABELS[code] ?? code}</p>)
-                : <StatusBadge tone="success" label="Hợp lệ (VERIFIED)" />}
+                : <StatusBadge tone="success" label="Hợp lệ" />}
             </TableCell>
           </>
         ),
@@ -116,7 +116,7 @@ export function QualificationImportDialog({ onClose, onImported }: { onClose: ()
         warningLabel: 'cập nhật',
         canCommit: preview.canCommit,
         commitCount: preview.rows.length,
-        confirmationLabel: `Tôi xác nhận đánh dấu VERIFIED cho ${preview.rows.length} dòng điều kiện tham gia đồ án thuộc Khoa ${preview.departmentName}.`,
+        confirmationLabel: `Tôi xác nhận đủ điều kiện tham gia đồ án cho ${preview.rows.length} dòng thuộc Khoa ${preview.departmentName}.`,
         invalidMessage: 'Có dòng dữ liệu không hợp lệ hoặc ngoài phạm vi Khoa. Vui lòng chỉnh sửa file rồi xem trước lại.',
       }}
       confirmed={confirmed}

@@ -513,7 +513,7 @@ export function ProjectGovernancePage() {
             canReview={canManage}
             onChanged={() => void load()}
           />
-          <AssignmentManagementPanel projectId={projectId} projectStatus={data.governance.projectStatus} />
+          <AssignmentManagementPanel projectId={projectId} projectStatus={data.governance.projectStatus} majors={data.project.majors} />
         </div>
       )}
 

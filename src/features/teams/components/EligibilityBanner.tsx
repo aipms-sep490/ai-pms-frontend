@@ -1,47 +1,14 @@
 import { useState } from 'react'
 import type { TeamEligibilityDto } from '../../../types/backend'
+import { localizeEligibilityReason } from '../utils/eligibility-localization'
 
 interface EligibilityBannerProps {
   eligibility?: TeamEligibilityDto | null
+  majorNames?: Record<number, string>
   onRefresh: () => Promise<void>
 }
 
-const REASON_MESSAGES: Record<string, { title: string; hint: string }> = {
-  TOO_FEW_MEMBERS: {
-    title: 'Chưa đủ số lượng thành viên tối thiểu',
-    hint: 'Nhóm cần tối thiểu 4 thành viên chính thức để được phép nộp đề tài.',
-  },
-  TOO_MANY_MEMBERS: {
-    title: 'Vượt quá số lượng thành viên cho phép',
-    hint: 'Nhóm không được vượt quá 5 thành viên theo quy chế của Khoa.',
-  },
-  EXACTLY_ONE_LEADER_REQUIRED: {
-    title: 'Cần duy nhất 1 Trưởng nhóm',
-    hint: 'Vui lòng chỉ định một thành viên làm Trưởng nhóm điều phối.',
-  },
-  TEAM_MUST_BE_SINGLE_MAJOR: {
-    title: 'Vi phạm quy chế chuyên ngành đơn ngành',
-    hint: 'Theo chính sách hiện hành của đợt này, toàn bộ thành viên nhóm phải thuộc cùng chuyên ngành.',
-  },
-  INELIGIBLE_MEMBER: {
-    title: 'Có thành viên chưa đủ điều kiện làm đồ án',
-    hint: 'Vui lòng kiểm tra lại điều kiện tín chỉ hoặc trạng thái học vụ của các thành viên.',
-  },
-  REGISTRATION_WINDOW_UNAVAILABLE: {
-    title: 'Đợt đăng ký đồ án hiện chưa mở',
-    hint: 'Vui lòng quay lại trong khung thời gian đăng ký đồ án quy định.',
-  },
-  TEAM_POLICY_UNCONFIGURED: {
-    title: 'Chính sách nhóm chưa được thiết lập',
-    hint: 'Liên hệ Giáo vụ Khoa để kiểm tra cấu hình chính sách đợt đồ án.',
-  },
-  ROSTER_LOCKED: {
-    title: 'Danh sách thành viên đã bị khóa',
-    hint: 'Nhóm đã nộp đề tài hoặc đang trong giai đoạn thẩm định nên không thể thay đổi thành viên.',
-  },
-}
-
-export function EligibilityBanner({ eligibility, onRefresh }: EligibilityBannerProps) {
+export function EligibilityBanner({ eligibility, majorNames = {}, onRefresh }: EligibilityBannerProps) {
   const [isRefreshing, setIsRefreshing] = useState(false)
 
   const handleRefresh = async () => {
@@ -118,10 +85,9 @@ export function EligibilityBanner({ eligibility, onRefresh }: EligibilityBannerP
 
       <div className="mt-1 grid grid-cols-1 items-stretch gap-2 md:grid-cols-2">
         {reasons.map((reason) => {
-          const info = REASON_MESSAGES[reason] ?? {
-            title: reason,
-            hint: 'Vui lòng kiểm tra lại cấu hình và thông tin nhóm.',
-          }
+          const localized = localizeEligibilityReason(reason, majorNames)
+          const title = localized.bannerTitle ?? localized.title
+          const hint = localized.bannerHint ?? localized.detail
           return (
             <div
               key={reason}
@@ -131,8 +97,8 @@ export function EligibilityBanner({ eligibility, onRefresh }: EligibilityBannerP
                 error_outline
               </span>
               <div>
-                <p className="text-xs font-semibold text-status-warning-text">{info.title}</p>
-                <p className="text-xs text-status-warning-text leading-relaxed">{info.hint}</p>
+                <p className="text-xs font-semibold text-status-warning-text">{title}</p>
+                <p className="text-xs text-status-warning-text leading-relaxed">{hint}</p>
               </div>
             </div>
           )

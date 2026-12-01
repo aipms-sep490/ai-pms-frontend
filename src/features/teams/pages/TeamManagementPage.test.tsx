@@ -55,4 +55,19 @@ describe('Team workspace cleanup', () => {
     expect(screen.queryByRole('heading')).toBeNull()
     expect(mocks.qualification).not.toHaveBeenCalled()
   })
+  it('renders plain Vietnamese forming status instead of Đang kiện toàn', async () => {
+    mocks.getMajors.mockResolvedValue([{ id: 3, name: 'Kỹ thuật phần mềm' }])
+    mocks.useTeamManagement.mockReturnValue({
+      ...locked,
+      rosterLocked: false,
+      team: {
+        ...locked.team,
+        status: 'FORMING',
+        eligibility: { canRegister: false, rosterLocked: false, reasons: ['TOO_FEW_MEMBERS'] },
+      },
+    })
+    render(<MemoryRouter><TeamManagementPage /></MemoryRouter>)
+    expect(await screen.findByText('Đang lập nhóm')).toBeTruthy()
+    expect(screen.queryByText(/kiện toàn/i)).toBeNull()
+  })
 })

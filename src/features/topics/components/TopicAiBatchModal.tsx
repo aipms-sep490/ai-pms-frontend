@@ -270,7 +270,7 @@ export function TopicAiBatchPreview({
                     <code className="rounded bg-card px-1.5 py-0.5 text-xs font-bold text-primary">{topic.code}</code>
                     <span className="font-semibold text-sm text-ink">{topic.title}</span>
                     <span className="rounded-full border border-hairline bg-card px-2 py-0.5 text-xs text-ink-soft">
-                      {topic.projectMode === 'INTERDISCIPLINARY' ? 'Liên ngành' : 'Một ngành'}
+                      {topic.projectMode === 'INTERDISCIPLINARY' ? 'Liên ngành' : 'Đơn ngành'}
                     </span>
                     {topic.duplicateTitleConflict && (
                       <span className="rounded-full border border-status-error-border bg-status-error-bg px-2 py-0.5 text-xs font-semibold text-status-error-text">
@@ -318,7 +318,7 @@ export function TopicAiBatchPreview({
                         disabled={busy || Boolean(applied)}
                         onChange={e => updateTopic(topic.tempKey, { projectMode: e.target.value })}
                       >
-                        <option value="SINGLE_MAJOR">Một ngành</option>
+                        <option value="SINGLE_MAJOR">Đơn ngành</option>
                         <option value="INTERDISCIPLINARY">Liên ngành</option>
                       </select>
                       <select
@@ -376,7 +376,7 @@ export function TopicAiBatchPreview({
                     />
                   </label>
                   <label className="text-xs font-semibold text-ink-soft">
-                    Sản phẩm kỳ vọng (Expected Output)
+                    Sản phẩm kỳ vọng
                     <textarea
                       rows={2}
                       className="mt-1 w-full rounded-lg border border-hairline bg-canvas p-2.5 text-xs font-normal text-ink"
@@ -386,7 +386,7 @@ export function TopicAiBatchPreview({
                     />
                   </label>
                   <label className="text-xs font-semibold text-ink-soft">
-                    Lĩnh vực (Domain)
+                    Lĩnh vực
                     <input
                       className="mt-1 min-h-9 w-full rounded-lg border border-hairline bg-canvas px-2.5 text-xs font-normal text-ink"
                       value={topic.domain ?? ''}
