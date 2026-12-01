@@ -201,4 +201,47 @@ describe('GateCoordinationDrawer (TK-W2-08)', () => {
       })
     })
   })
+
+  it('populates POL-02 major scope options even when consensus decisions array is empty and submits numeric majorId', async () => {
+    vi.mocked(reviewGatesApi.getGateRoundScopeConsensus).mockResolvedValue({
+      roundNumber: 1,
+      decisions: [],
+      consolidatedRevisionFeedback: null,
+    } as never)
+    vi.mocked(reviewGatesApi.recordGateRoundScopeDecision).mockResolvedValue({
+      roundNumber: 1,
+      decisions: [
+        { id: 10, scope: '1', decision: 'REVISION_REQUIRED', notes: 'Cần bổ sung kiến trúc API', concurrencyToken: 'tok-10' },
+      ],
+      consolidatedRevisionFeedback: 'Cần bổ sung kiến trúc API',
+    } as never)
+
+    render(<GateCoordinationDrawer project={mockProject} />)
+
+    const scopeSelect = (await screen.findByLabelText('Phạm vi Khoa quyết định')) as HTMLSelectElement
+    await waitFor(() => {
+      expect(scopeSelect.options.length).toBe(2)
+      expect(scopeSelect.options[0].textContent).toBe('Công nghệ thông tin')
+      expect(scopeSelect.options[1].textContent).toBe('Marketing số')
+      expect(scopeSelect.value).toBe('1')
+    })
+
+    fireEvent.change(screen.getByLabelText('Nhận xét chuyên môn vòng cổng'), {
+      target: { value: 'Cần bổ sung kiến trúc API' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Ghi nhận quyết định chuyên ngành' }))
+
+    await waitFor(() => {
+      expect(reviewGatesApi.recordGateRoundScopeDecision).toHaveBeenCalledWith(
+        '42',
+        'G1',
+        expect.objectContaining({
+          scope: '1',
+          roundNumber: 1,
+          decision: 'REVISION_REQUIRED',
+          notes: 'Cần bổ sung kiến trúc API',
+        }),
+      )
+    })
+  })
 })

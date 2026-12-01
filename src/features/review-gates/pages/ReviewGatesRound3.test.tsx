@@ -288,4 +288,19 @@ describe('R3-07 and R3-08 matrix task presence and server blockers', () => {
     expect(within(drawer).queryByRole('button', { name: 'Cập nhật quyết định Reviewer' })).toBeNull()
     expect(onUpdate).not.toHaveBeenCalled()
   })
+
+  it('hides spurious previous-gate blocker banner for future LOCKED gates while G1 is IN_REVIEW', () => {
+    const g1Project: ProjectReviewMatrixRow = {
+      ...project,
+      projectId: '40009',
+      projectName: 'Đồ án đang ở Cổng 1',
+      gateStatuses: { G1: 'IN_REVIEW', G2: 'LOCKED', G3: 'PLANNED' },
+      blockingReasons: { G1: [], G2: ['Cổng trước chưa đạt.'], G3: [] },
+    }
+    render(<ProjectProgressMatrix projects={[g1Project]} onUpdateDecision={vi.fn()} />)
+    fireEvent.click(screen.getByText('Đồ án đang ở Cổng 1'))
+    const drawer = screen.getByRole('dialog')
+    expect(within(drawer).queryByText('Lý do chưa đạt / Kiến nghị của Reviewer:')).toBeNull()
+    expect(within(drawer).queryByText('Cổng trước chưa đạt.')).toBeNull()
+  })
 })

@@ -49,7 +49,41 @@ export function ProjectProgressMatrix({
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<MatrixStatusFilter>('ALL')
   const [filterMode, setFilterMode] = useState<string>('ALL')
-  const [inspectingProject, setInspectingProject] = useState<ProjectReviewMatrixRow | null>(null)
+  const [inspectingProjectId, setInspectingProjectId] = useState<string | null>(null)
+  const [selectedDrawerGateCode, setSelectedDrawerGateCode] = useState<string>('')
+
+  const inspectingProject = useMemo(
+    () => (inspectingProjectId ? projects.find(p => p.projectId === inspectingProjectId) ?? null : null),
+    [inspectingProjectId, projects],
+  )
+
+  const openProjectDrawer = (proj: ProjectReviewMatrixRow) => {
+    setInspectingProjectId(proj.projectId)
+    const entries = Object.entries(proj.gateStatuses)
+    const activeEntry =
+      entries.find(([, st]) => st === 'REVISION_REQUIRED' || st === 'IN_REVIEW' || st === 'FAILED') ??
+      entries[0]
+    setSelectedDrawerGateCode(activeEntry?.[0] ?? 'G1')
+    if (onSelectProject) onSelectProject(proj.projectId)
+  }
+
+  const visibleBlockingEntries = useMemo(() => {
+    if (!inspectingProject?.blockingReasons) return [] as Array<[string, string[]]>
+    return Object.entries(inspectingProject.blockingReasons)
+      .map(([code, reasons]) => {
+        const st = inspectingProject.gateStatuses[code]
+        const isFutureWaitingGate = st === 'LOCKED' || st === 'PLANNED'
+        const filtered = (reasons ?? []).filter(r => {
+          const text = r.trim()
+          if (!text) return false
+          // Future locked/planned gates waiting for the previous active gate are not reviewer errors.
+          if (isFutureWaitingGate && text === 'Cổng trước chưa đạt.') return false
+          return true
+        })
+        return [code, filtered] as [string, string[]]
+      })
+      .filter(([, reasons]) => reasons.length > 0)
+  }, [inspectingProject])
 
   const revisionCount = useMemo(
     () => projects.filter(p => Object.values(p.gateStatuses).includes('REVISION_REQUIRED')).length,
@@ -209,10 +243,7 @@ export function ProjectProgressMatrix({
                 return (
                   <tr
                     key={proj.projectId}
-                    onClick={() => {
-                      setInspectingProject(proj)
-                      if (onSelectProject) onSelectProject(proj.projectId)
-                    }}
+                    onClick={() => openProjectDrawer(proj)}
                     className="cursor-pointer transition-colors hover:bg-canvas"
                   >
                     <td className="px-4 py-3.5">
@@ -285,74 +316,117 @@ export function ProjectProgressMatrix({
         <Modal
           open
           drawer
+          className="app-modal--drawer-wide"
           title={inspectingProject.projectName}
-          onClose={() => setInspectingProject(null)}
+          onClose={() => setInspectingProjectId(null)}
         >
-          <div className="space-y-4 text-xs">
-            <p className="font-mono text-xs font-bold uppercase tracking-wider text-primary">
-              {inspectingProject.projectCode ?? inspectingProject.projectId} · {inspectingProject.major}
-            </p>
-            <div>
-              <h4 className="font-bold text-ink-soft">Trạng thái các đợt cổng kiểm duyệt</h4>
-              <div className="mt-2 space-y-1.5">
-                {Object.entries(inspectingProject.gateStatuses).map(([code, st]) => (
-                  <div
-                    key={code}
-                    className="flex items-center justify-between rounded-lg border border-hairline bg-canvas p-2.5"
-                  >
-                    <span className="font-bold text-ink">{code}</span>
-                    <span
-                      className={`rounded-full border px-2 py-0.5 text-xs font-bold ${
-                        statusPillClasses[st]
-                      }`}
-                    >
-                      {statusLabels[st]}
+          <div className="space-y-5 text-xs">
+            {/* Project Meta Strip */}
+            <div className="rounded-xl border border-hairline bg-canvas p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-md bg-primary-subtle px-2 py-0.5 font-mono text-xs font-bold tracking-wide text-primary">
+                    {inspectingProject.projectCode ?? inspectingProject.projectId}
+                  </span>
+                  <span className="rounded-full border border-hairline bg-card px-2.5 py-0.5 text-xs font-semibold text-ink-soft">
+                    {inspectingProject.mode === 'INTERDISCIPLINARY' ? 'Liên ngành' : 'Đơn ngành'}
+                  </span>
+                  {inspectingProject.hasTasks !== false && (
+                    <span className="rounded-full border border-hairline bg-card px-2.5 py-0.5 text-xs font-semibold tabular-nums text-ink-soft">
+                      Tiến độ công việc: {new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(inspectingProject.taskProgress)}%
                     </span>
-                  </div>
+                  )}
+                </div>
+                {inspectingProject.mode === 'INTERDISCIPLINARY' && onSelectHybridProject && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectHybridProject(inspectingProject.projectId)
+                      setInspectingProjectId(null)
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-primary/30 bg-primary-subtle px-2.5 py-1 text-xs font-bold text-primary transition-colors hover:bg-primary/20"
+                  >
+                    Bảng kiểm duyệt liên ngành
+                    <span aria-hidden="true">→</span>
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {inspectingProject.major.split(/\s*\+\s*/).filter(Boolean).map(m => (
+                  <span key={m} className="inline-flex items-center gap-1 rounded-md border border-hairline bg-card px-2 py-0.5 text-xs font-medium text-ink">
+                    <span className="material-symbols-outlined text-[14px] text-ink-muted" aria-hidden="true">school</span>
+                    {m}
+                  </span>
                 ))}
               </div>
             </div>
 
-            {/* Blockers Explanation */}
-            {inspectingProject.blockingReasons && (
-              <div className="rounded-lg border border-status-warning-border bg-status-warning-bg p-3.5 text-status-warning-text">
-                <strong className="block font-bold">Lý do chưa đạt / Kiến nghị của Reviewer:</strong>
-                {Object.entries(inspectingProject.blockingReasons).map(([code, reasons]) => (
-                  <ul key={code} className="mt-1 list-disc pl-4 space-y-1 text-xs text-status-warning-text">
-                    {reasons.map((r, i) => (
-                      <li key={i}>{r}</li>
-                    ))}
-                  </ul>
-                ))}
+            {/* Interactive Gate Stepper */}
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-xs font-bold text-ink">Trạng thái các đợt cổng kiểm duyệt</h4>
+                <span className="text-xs text-ink-muted">Nhấp vào từng cổng để điều phối</span>
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {Object.entries(inspectingProject.gateStatuses).map(([code, st]) => {
+                  const isActive = selectedDrawerGateCode === code
+                  return (
+                    <button
+                      key={code}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => setSelectedDrawerGateCode(code)}
+                      className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-all focus-visible:outline-2 focus-visible:outline-primary ${
+                        isActive
+                          ? 'border-primary bg-primary-subtle ring-2 ring-primary/20 shadow-2xs'
+                          : 'border-hairline bg-card hover:border-line-strong hover:bg-canvas'
+                      }`}
+                    >
+                      <span className={`text-sm font-extrabold ${isActive ? 'text-primary' : 'text-ink'}`}>{code}</span>
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-xs font-bold whitespace-nowrap ${
+                          statusPillClasses[st]
+                        }`}
+                      >
+                        {statusLabels[st]}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Actionable Blockers / Reviewer Feedback */}
+            {visibleBlockingEntries.length > 0 && (
+              <div className="rounded-xl border border-status-warning-border bg-status-warning-bg p-3.5 text-status-warning-text space-y-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">warning</span>
+                  <strong className="block font-bold">Lý do chưa đạt / Kiến nghị của Reviewer:</strong>
+                </div>
+                <div className="space-y-2">
+                  {visibleBlockingEntries.map(([code, reasons]) => (
+                    <div key={code} className="space-y-1">
+                      <span className="inline-block rounded bg-card/80 px-1.5 py-0.5 font-mono text-xs font-bold text-status-warning-text border border-status-warning-border">
+                        Cổng {code}
+                      </span>
+                      <ul className="list-disc pl-5 space-y-1 text-xs text-status-warning-text">
+                        {reasons.map((r, i) => (
+                          <li key={i}>{r}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 
             {/* Governance Coordination Drawer (TK-W2-08): Reviewer Assignment, 2-Dept Consensus & Lead Override */}
-            <div className="rounded-lg border border-hairline bg-canvas p-3.5 space-y-2">
-              <div className="flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-sm text-ink-muted">visibility</span>
-                <strong className="block text-xs font-bold text-ink">
-                  Giám sát &amp; Điều phối Tiến trình Thẩm định
-                </strong>
-              </div>
-              <p className="text-xs text-ink-soft">
-                Khoa phân công 2 phản biện cố định, theo dõi đồng thuận liên ngành và thực hiện Hòa giải/Mở lại cổng (chỉ Khoa Chủ trì) ngay bên dưới.
-              </p>
-            </div>
-            <GateCoordinationDrawer project={inspectingProject} onChanged={onRefreshMatrix} />
-
-            {inspectingProject.mode === 'INTERDISCIPLINARY' && onSelectHybridProject && (
-              <button
-                type="button"
-                onClick={() => {
-                  onSelectHybridProject(inspectingProject.projectId)
-                  setInspectingProject(null)
-                }}
-                className="w-full rounded-lg border border-primary/30 bg-primary-subtle py-2 text-xs font-bold text-primary hover:bg-primary/20"
-              >
-                Mở bảng kiểm duyệt liên ngành →
-              </button>
-            )}
+            <GateCoordinationDrawer
+              project={inspectingProject}
+              selectedGateCode={selectedDrawerGateCode}
+              onSelectGateCode={setSelectedDrawerGateCode}
+              onChanged={onRefreshMatrix}
+            />
           </div>
         </Modal>
       )}
