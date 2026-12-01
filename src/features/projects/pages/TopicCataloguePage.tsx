@@ -166,7 +166,7 @@ export function TopicCataloguePage() {
               {departmentOptions.map((dept) => <option key={dept} value={dept}>{dept}</option>)}
             </select>
           )}
-          <label className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-line-strong bg-card px-3 text-xs font-semibold text-ink-soft">
+          <label className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border border-line-strong bg-card px-3 text-xs font-semibold text-ink-soft">
             <input type="checkbox" checked={compatibleOnly} onChange={(event) => { setCompatibleOnly(event.target.checked); setPage(1) }} className="accent-primary" />
             Phù hợp với ngành của tôi
           </label>
@@ -225,7 +225,7 @@ function TopicCard({ topic, onDetail }: { topic: Topic; onDetail: (id: number) =
               {remaining > 0 ? `Còn ${remaining}/${maxTeams} suất` : 'Đã đủ suất'}
             </span>
             <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${isInterdisciplinary ? 'border-tag-ai/20 bg-tag-ai-bg text-tag-ai' : 'border-hairline bg-canvas text-ink-soft'}`}>
-              {isInterdisciplinary ? 'LIÊN NGÀNH' : 'ĐƠN NGÀNH'}
+              {isInterdisciplinary ? 'Liên ngành' : 'Đơn ngành'}
             </span>
           </div>
         </div>

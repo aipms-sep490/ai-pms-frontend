@@ -38,7 +38,7 @@ export function ProjectModeSelector({
             <div className="flex items-center gap-2">
               <span className="material-symbols-outlined text-[22px] text-primary" aria-hidden="true">apartment</span>
               <div>
-                <h4 className="text-sm font-bold text-ink">Một ngành</h4>
+                <h4 className="text-sm font-bold text-ink">Đơn ngành</h4>
                 <span className="inline-block mt-0.5 text-xs font-bold text-status-success-text bg-status-success-bg border border-status-success-border px-1.5 py-0.5 rounded">
                   MỘT CHUYÊN NGÀNH
                 </span>

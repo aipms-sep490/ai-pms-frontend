@@ -108,7 +108,12 @@ export function ProjectReviewStatusPage() {
           )}
         </section>
         {registration.status === 'REVISIONREQUIRED' && registration.latestRevision && <RevisionAlert reason={registration.latestRevision.reason} reviewerName={registration.latestRevision.changedByName || 'Hệ thống'} timestamp={registration.latestRevision.changedAt} onEdit={registration.canEdit ? () => navigate('/project/edit') : undefined} />}
-        {(registration.status === 'DRAFT' || registration.status === 'REVISIONREQUIRED') && <RegistrationReadinessChecklist reasons={registration.submitReasons} />}
+        {(registration.status === 'DRAFT' || registration.status === 'REVISIONREQUIRED') && (
+          <RegistrationReadinessChecklist
+            reasons={registration.submitReasons}
+            resolveMajorName={(majorId) => project?.majors?.find((m) => m.majorId === majorId)?.majorName}
+          />
+        )}
         {registration.error && <StatusError message={registration.error.kind === 'system' ? 'Không thể tải lịch sử đồ án. Hãy thử lại.' : registration.error.message} onRetry={() => void registration.loadHistory()} />}
         <section className="rounded-2xl border border-hairline bg-card p-5 shadow-xs"><h2 className="font-heading text-base font-bold text-ink">Lịch sử thay đổi trạng thái</h2>{registration.historyLoading ? <p className="mt-3 text-sm text-ink-muted">Đang tải lịch sử…</p> : registration.error && !registration.history.length ? <p className="mt-3 text-sm text-ink-muted">Lịch sử chưa tải được.</p> : <HistoryTimeline items={registration.history.map(item => ({ at: item.changedAt, actor: item.changedByName || 'Hệ thống', action: `${item.oldStatus ? projectStatusLabel(item.oldStatus) : 'Khởi tạo'} → ${projectStatusLabel(item.newStatus)}`, note: item.reason }))} emptyLabel="Chưa có lịch sử thay đổi trạng thái." />}</section>
         <TeamReflectionPanel projectId={project.id} audience="preactivation" />

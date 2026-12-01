@@ -11,7 +11,7 @@ describe('ProjectModeSelector', () => {
     const onSelect = vi.fn()
     render(<ProjectModeSelector selectedMode="SINGLE_MAJOR" onSelectMode={onSelect} />)
 
-    expect(screen.getByText('Một ngành')).toBeDefined()
+    expect(screen.getByText('Đơn ngành')).toBeDefined()
     expect(screen.getByText('MỘT CHUYÊN NGÀNH')).toBeDefined()
     expect(screen.getAllByRole('radio')[0]).toHaveProperty('checked', true)
   })

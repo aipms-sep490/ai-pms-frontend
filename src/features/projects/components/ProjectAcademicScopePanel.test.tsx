@@ -15,9 +15,9 @@ const names = createAcademicNameResolver([{ organization: {} as any, departments
 describe('ProjectAcademicScopePanel', () => {
   it('renders SINGLE_MAJOR primary evidence without cross-department controls', () => {
     render(<ProjectAcademicScopePanel names={names} scope={{ projectMode: 'SINGLE_MAJOR', primaryMajorId: 7, leadDepartmentId: 4, requirements: [] }} members={[{ userId: 1, fullName: 'Linh', majorId: 7, isLeader: true }]} />)
-    expect(screen.getByText('Một ngành')).toBeTruthy()
+    expect(screen.getByText('Đơn ngành')).toBeTruthy()
     expect(screen.getByText('Software Engineering (SE)')).toBeTruthy()
-    expect(screen.getByText(/Đồ án một ngành do bộ môn phụ trách thẩm định/)).toBeTruthy()
+    expect(screen.getByText(/Đồ án đơn ngành do bộ môn phụ trách thẩm định/)).toBeTruthy()
     expect(screen.queryByText(/Approve as participating/)).toBeNull()
   })
 
