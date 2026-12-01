@@ -14,7 +14,7 @@ interface TeamEligibilitySummaryProps {
 export function TeamEligibilitySummary({
   team, majorNames = {}, canRefresh, refreshPending, canContinueToRegistration, onRefresh, onContinueToRegistration,
 }: TeamEligibilitySummaryProps) {
-  const eligibility = useTeamEligibility(team)
+  const eligibility = useTeamEligibility(team, majorNames)
   if (!eligibility) return null
   const pass = eligibility.status === 'PASS'
   const refresh = async () => {

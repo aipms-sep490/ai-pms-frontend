@@ -103,7 +103,7 @@ describe('TeamInvitationsPanel', () => {
     expect(screen.getByText('Không có ứng viên ngành này trong trang hiện tại.')).toBeTruthy()
   })
 
-  it('displays team name when available, with fallback to Nhóm #{teamId}', () => {
+  it('displays team name when available, with fallback when teamName is omitted', () => {
     panel({
       receivedInvitations: [
         {
@@ -132,8 +132,9 @@ describe('TeamInvitationsPanel', () => {
     // Team with teamName displays team name
     expect(screen.getByText('Lời mời từ nhóm Trí Tuệ Nhân Tạo')).toBeTruthy()
 
-    // Team without teamName falls back safely to teamId
-    expect(screen.getByText('Lời mời từ nhóm #50002')).toBeTruthy()
+    // Team without teamName avoids exposing raw internal teamId
+    expect(screen.getByText('Lời mời tham gia nhóm')).toBeTruthy()
+    expect(screen.queryByText(/#50002/)).toBeNull()
   })
 
   it('displays inviter name from invitedByName and formats expiration with dateTimeLabel', () => {

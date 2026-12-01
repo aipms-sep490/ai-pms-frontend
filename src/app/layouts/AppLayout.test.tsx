@@ -63,7 +63,7 @@ describe('AppLayout & Navigation Shell', () => {
     const journey: StudentJourneyContextValue = { journeyState: 'TEAM_FORMING', profile: null, semester: null, period: null, team: null, project: null, assignments: [], workflowContext: null, teamActions: null, projectActions: null, refreshAll: async () => {}, setSimulatedJourneyState: () => {}, ...state }
     renderAppLayout(['/project/tasks'], ['STUDENT'], journey)
     expect(screen.queryByText('Chưa có nhóm')).toBeNull()
-    expect(screen.queryByText('Đang kiện toàn')).toBeNull()
+    expect(screen.queryByText('Đang lập nhóm')).toBeNull()
     expect(screen.queryByRole('link', { name: 'Tổng quan lộ trình' })).toBeNull()
     expect(screen.queryByText(/Sắp có/)).toBeNull()
     expect(screen.getByRole('navigation', { name: /breadcrumb/ }).textContent).toContain('Công việc')

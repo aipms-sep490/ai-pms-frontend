@@ -60,13 +60,13 @@ export function TransferLeaderModal({
             </span>
             <p className="text-xs text-status-warning-text leading-relaxed">
               {requiresMentorApproval
-                ? 'Trưởng nhóm hiện tại vẫn giữ quyền cho tới khi ' + (mentorName || 'Mentor') + ' phê duyệt yêu cầu. Hệ thống sẽ xác minh lại tư cách của Trưởng nhóm mới tại thời điểm phê duyệt.'
+                ? `Trưởng nhóm hiện tại vẫn giữ quyền cho tới khi ${mentorName || 'Giảng viên hướng dẫn'} phê duyệt yêu cầu. Hệ thống sẽ xác minh lại tư cách của Trưởng nhóm mới tại thời điểm phê duyệt.`
                 : 'Sau khi chuyển quyền, bạn sẽ trở thành thành viên thông thường và không thể tự thu hồi lại quyền Trưởng nhóm.'}
             </p>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-ink-soft uppercase tracking-wider mb-2">
+            <label className="mb-2 block text-xs font-semibold text-ink-soft">
               Chọn thành viên kế nhiệm *
             </label>
             <div className="divide-y divide-hairline overflow-hidden rounded-md border border-hairline">
@@ -97,10 +97,11 @@ export function TransferLeaderModal({
           </div>
 
           {requiresMentorApproval && (
-            <label className="block text-xs font-bold text-ink-soft">
+            <label className="block text-xs font-semibold text-ink-soft">
               Lý do / ghi chú
               <textarea
-                className="mt-2 w-full rounded-md border border-line-strong bg-card p-3 font-normal text-ink focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
+                rows={3}
+                className="mt-1.5 w-full rounded-md border border-line-strong bg-card p-3 text-sm font-normal text-ink focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
                 value={message}
                 onChange={(event) => setMessage(event.target.value)}
                 placeholder="Mô tả ngắn lý do đề nghị thay đổi Trưởng nhóm"
@@ -114,7 +115,7 @@ export function TransferLeaderModal({
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-3 pt-2">
+          <div className="app-modal__actions">
             <button
               type="button"
               onClick={onClose}

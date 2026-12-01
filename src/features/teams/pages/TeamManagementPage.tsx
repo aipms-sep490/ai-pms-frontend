@@ -409,7 +409,7 @@ export function TeamManagementPage() {
               {
                 icon: 'verified',
                 label: 'Trạng thái điều kiện',
-                value: team.status === 'ELIGIBLE' ? 'Đủ điều kiện' : team.status === 'LOCKED' ? 'Đã khóa' : 'Đang kiện toàn',
+                value: team.status === 'ELIGIBLE' ? 'Đủ điều kiện' : team.status === 'LOCKED' ? 'Đã khóa' : 'Đang lập nhóm',
                 caption: team.eligibility.canRegister ? 'Sẵn sàng đăng ký đề tài' : 'Xem tab Điều kiện & Chứng chỉ',
                 tone: team.status === 'ELIGIBLE' ? 'success' : 'warning',
               },
@@ -496,7 +496,7 @@ export function TeamManagementPage() {
                 fallbackOrganizationId={team.members.find((member) => member.userId === currentUserId)?.organizationId}
                 fallbackMajorId={profile?.majorId}
               />}
-              <EligibilityHistoryPanel teamId={team.id} canCheck={permissions.canRefreshEligibility} onChanged={() => { retry() }} />
+              <EligibilityHistoryPanel teamId={team.id} majorNames={majorNames} canCheck={permissions.canRefreshEligibility} onChanged={() => { retry() }} />
             </div>
           )}
 
@@ -530,7 +530,7 @@ export function TeamManagementPage() {
         />
       )}
 
-      {team && (
+      {team && isTransferModalOpen && (
         <TransferLeaderModal
           isOpen={isTransferModalOpen}
           members={team.members}
@@ -551,7 +551,7 @@ export function TeamManagementPage() {
           busy={isMutationPending('disband', team?.id)}
           onClose={() => setIsDisbandConfirmOpen(false)}
         >
-          <div className="flex items-center justify-end gap-2.5 pt-2">
+          <div className="app-modal__actions">
             <button
               type="button"
               onClick={() => setIsDisbandConfirmOpen(false)}
@@ -575,7 +575,7 @@ export function TeamManagementPage() {
       {/* Leave Team Confirmation Dialog */}
       {isLeaveConfirmOpen && (
         <Modal open title="Rời khỏi nhóm đồ án?" description={`Bạn sẽ không còn là thành viên của nhóm ${team?.name ?? ''}. Trưởng nhóm cần bàn giao trước khi rời nhóm.`} busy={isMutationPending('leave', team?.id)} onClose={() => setIsLeaveConfirmOpen(false)}>
-            <div className="flex items-center justify-end gap-2.5 pt-2">
+            <div className="app-modal__actions">
               <button
                 type="button"
                 onClick={() => setIsLeaveConfirmOpen(false)}

@@ -56,4 +56,11 @@ describe('StudentJourneyHero', () => {
     fireEvent.click(screen.getByRole('button', { name: /Xem tiến trình thẩm định/ }))
     expect(screen.getByTestId('location').textContent).toBe('/project/status')
   })
+
+  it('uses plain Vietnamese wording for TEAM_FORMING state', () => {
+    state.journeyState = 'TEAM_FORMING'
+    render(<MemoryRouter><StudentJourneyHero /></MemoryRouter>)
+    expect(screen.getByText(/đang hoàn thiện thành viên/)).toBeTruthy()
+    expect(screen.queryByText(/kiện toàn/i)).toBeNull()
+  })
 })
