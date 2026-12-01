@@ -446,6 +446,12 @@ const copyByType: Record<string, { title: string; content: string; label: string
     label: 'Điều chỉnh hạn nộp',
     icon: 'event_available',
   },
+  GATE_PASSED_PROCESS_SCORING_READY: {
+    title: 'Cổng kiểm duyệt đã đạt — Mời chấm điểm quá trình 20%',
+    content: 'Đồ án hướng dẫn vừa đạt cổng kiểm duyệt. Giảng viên hướng dẫn chính vui lòng mở bảng điểm quá trình cá nhân 20% để chấm điểm sinh viên.',
+    label: 'Điểm quá trình 20%',
+    icon: 'grade',
+  },
   DEFENSE_STANDBY_SWAPPED: {
     title: 'Cập nhật thay đổi thành viên hội đồng bảo vệ',
     content: 'Giám khảo dự bị đã được điều động thay thế cho phiên bảo vệ. Vui lòng kiểm tra lại phân công hội đồng.',

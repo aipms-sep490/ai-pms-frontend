@@ -181,4 +181,48 @@ describe('IndividualProcessScoringPanel (TK-W2-10)', () => {
     expect(screen.getByLabelText('Điểm G1 Trần Minh Quân (SE)')).toBeTruthy()
     expect(screen.queryByLabelText('Điểm G2 Trần Minh Quân (SE)')).toBeNull()
   })
+
+  it('disables scoring inputs and shows notice for gates that have not reached PASSED (POL-03)', async () => {
+    const gatedInstances = [
+      { id: 101, gateNumber: 1, title: 'Cổng 1', status: 'PASSED' },
+      { id: 102, gateNumber: 2, title: 'Cổng 2', status: 'IN_REVIEW' },
+      { id: 103, gateNumber: 3, title: 'Cổng 3', status: 'PLANNED' },
+    ]
+    vi.mocked(evaluationsApi.getProjectIndividualProcessScores).mockResolvedValue({
+      projectId: 10,
+      viewerRole: 'PRIMARY_SUPERVISOR',
+      canEdit: true,
+      gateWeights: [
+        { gateNumber: 1, weightPercent: 20 },
+        { gateNumber: 2, weightPercent: 35 },
+        { gateNumber: 3, weightPercent: 45 },
+      ],
+      gateStatuses: [
+        { gateInstanceId: 101, gateNumber: 1, gateCode: 'G1', status: 'PASSED' },
+        { gateInstanceId: 102, gateNumber: 2, gateCode: 'G2', status: 'IN_REVIEW' },
+        { gateInstanceId: 103, gateNumber: 3, gateCode: 'G3', status: 'PLANNED' },
+      ],
+      students: [
+        {
+          studentId: 501,
+          studentName: 'Nguyễn Minh Khoa (SE)',
+          majorId: 1,
+          cumulativeScore: null,
+          isComplete: false,
+          gateScores: [],
+        },
+      ],
+    })
+
+    render(<IndividualProcessScoringPanel projectId={10} gateInstances={gatedInstances} />)
+
+    const g1Input = await screen.findByLabelText('Điểm G1 Nguyễn Minh Khoa (SE)') as HTMLInputElement
+    const g2Input = screen.getByLabelText('Điểm G2 Nguyễn Minh Khoa (SE)') as HTMLInputElement
+    const g3Input = screen.getByLabelText('Điểm G3 Nguyễn Minh Khoa (SE)') as HTMLInputElement
+
+    expect(g1Input.disabled).toBe(false)
+    expect(g2Input.disabled).toBe(true)
+    expect(g3Input.disabled).toBe(true)
+    expect(screen.getAllByText('Cổng cần đạt (PASSED) mới mở chấm điểm quá trình.')).toHaveLength(2)
+  })
 })

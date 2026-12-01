@@ -251,12 +251,20 @@ export interface StudentIndividualProcessSummary {
   gateScores: GateIndividualProcessScoreItem[]
 }
 
+export interface IndividualProcessGateStatus {
+  gateInstanceId: number
+  gateNumber: number
+  gateCode: string
+  status: string
+}
+
 export interface ProjectIndividualProcessScores {
   projectId: number
   viewerRole: string
   canEdit: boolean
   gateWeights: Array<{ gateNumber: number; weightPercent: number }>
   students: StudentIndividualProcessSummary[]
+  gateStatuses?: IndividualProcessGateStatus[] | null
 }
 
 export const getProjectIndividualProcessScores = (projectId: number, signal?: AbortSignal) =>

@@ -53,6 +53,9 @@ const projectResultPublished: Rule = { entities: ['PROJECT'], targets: {
 const mentorReferenceNote: Rule = { entities: ['PROJECT'], targets: {
   lecturer: id => ({ url: `/supervisor/projects/${id}/individual-process`, label: 'Xem nhận xét tham khảo của Mentor (20%)' }),
 } }
+const processScoringReady: Rule = { entities: ['PROJECT'], targets: {
+  lecturer: id => ({ url: `/supervisor/projects/${id}/individual-process`, label: 'Chấm điểm quá trình 20% (POL-03)' }),
+} }
 const risk: Rule = { entities: ['PROJECT'], targets: {
   student: { url: '/project/overview', label: 'Xem tiến độ đồ án hiện tại' }, lecturer: ownProjects,
   department: { url: '/department/portfolio', label: 'Xem danh mục đồ án của bộ môn' },
@@ -97,6 +100,9 @@ const gates: Rule = { entities: ['PROJECT_GATE', 'PROJECT', 'REVIEW_GATE', 'GATE
 } }
 const gateQueue: Rule = { ...gates, entities: [...gates.entities, 'REVIEW_GATE_ASSIGNMENT'], targets: { ...gates.targets,
   lecturer: { url: '/review/gate-assignments', label: 'Mở hàng đợi thẩm định' },
+} }
+const gateDeadlineChangeRequested: Rule = { ...gates, targets: { ...gates.targets,
+  department: { url: '/department/projects/progress-matrix?tab=deadlines', label: 'Mở hàng đợi đề nghị dời hạn Gate' },
 } }
 const gateSla: Rule = { entities: ['PROJECT_GATE', 'REVIEW_GATE', 'PROJECT'], targets: {
   lecturer: { url: '/review/gate-assignments', label: 'Mở hàng đợi thẩm định' },
@@ -165,7 +171,8 @@ const rules: Record<string, Rule | null> = {
   GATE_REVISION_REQUIRED: gates, EVIDENCE_VERIFIED: gates, GATE_DECISION_RECORDED: gates,
   DISCIPLINE_REVIEW_PENDING: gates, DISCIPLINE_DECISION_RECORDED: gates, DEFENSE_READINESS_CHANGED: gates,
   SLA_REMINDER_48H: gateSla, SLA_ESCALATION_72H: gateSla,
-  CHECKLIST_PUBLISHED: gates, GATE_DEADLINE_CHANGE_REQUESTED: gates, GATE_DEADLINE_CHANGE_DECIDED: gates,
+  CHECKLIST_PUBLISHED: gates, GATE_DEADLINE_CHANGE_REQUESTED: gateDeadlineChangeRequested, GATE_DEADLINE_CHANGE_DECIDED: gates,
+  GATE_PASSED_PROCESS_SCORING_READY: processScoringReady,
   CRITICAL_ANCHORED_COMMENT_ADDED: gates,
   MENTOR_REFERENCE_NOTE_SAVED: mentorReferenceNote,
   ACADEMIC_BLUEPRINT_SUBMITTED: blueprintStaff,

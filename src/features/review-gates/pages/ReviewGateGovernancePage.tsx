@@ -26,8 +26,10 @@ import type {
 import { ReviewGateBuilder } from '../components/ReviewGateBuilder'
 import { GateWorkbookPanel } from '../components/GateWorkbookPanel'
 import { ProjectProgressMatrix } from '../components/ProjectProgressMatrix'
+import { DepartmentDeadlineRequestsPanel } from '../components/DepartmentDeadlineRequestsPanel'
 import { InterdisciplinaryGatePanel } from '../components/InterdisciplinaryGatePanel'
 import { DefenseReadinessChecker } from '../components/DefenseReadinessChecker'
+import { listDepartmentGateDeadlineChangeRequests, type GateDeadlineChangeRequestDto } from '../../academic/api/academic-blueprints-api'
 import { HttpError } from '../../../services/http/http-client'
 import { gateWeightTotal, validateGateWeights } from '../api/review-gates-contract'
 import { AcademicWorkflowContext } from '../../../app/context/academic-workflow-context'
@@ -75,9 +77,12 @@ const gateDecisionLabels: Record<'PASSED' | 'REVISION_REQUIRED' | 'IN_REVIEW', s
   IN_REVIEW: 'Đang thẩm định',
 }
 
-type GovernanceTab = 'overview' | 'builder' | 'matrix' | 'hybrid' | 'defense'
+type GovernanceTab = 'overview' | 'builder' | 'matrix' | 'deadlines' | 'hybrid' | 'defense'
 
-function defaultTabForPathname(pathname: string): GovernanceTab {
+function defaultTabForLocation(pathname: string, search: string): GovernanceTab {
+  const tabParam = new URLSearchParams(search).get('tab')?.toLowerCase()
+  if (tabParam === 'deadlines') return 'deadlines'
+  if (tabParam === 'matrix') return 'matrix'
   return pathname.replace(/\/+$/, '').endsWith('/progress-matrix') ? 'matrix' : 'overview'
 }
 
@@ -86,7 +91,7 @@ export function ReviewGateGovernancePage() {
   const location = useLocation()
   const departmentKey = (academicContext?.academic?.departments ?? []).map(item => item.id).filter(id => Number.isSafeInteger(id) && id > 0).join(',')
   const { periodId } = useParams<{ periodId?: string }>()
-  const [activeTab, setActiveTab] = useState<GovernanceTab>(() => defaultTabForPathname(location.pathname))
+  const [activeTab, setActiveTab] = useState<GovernanceTab>(() => defaultTabForLocation(location.pathname, location.search))
   const [templateSearch, setTemplateSearch] = useState('')
   const [templateStatusFilter, setTemplateStatusFilter] = useState<'ALL' | 'PUBLISHED' | 'DRAFT'>('ALL')
   const [templateModeFilter, setTemplateModeFilter] = useState<'ALL' | 'SINGLE_MAJOR' | 'INTERDISCIPLINARY'>('ALL')
@@ -96,6 +101,8 @@ export function ReviewGateGovernancePage() {
   const [dirtyTemplateIds, setDirtyTemplateIds] = useState<Set<string>>(() => new Set())
   const [selectedProjectId, setSelectedProjectId] = useState<string>('')
   const [matrixProjects, setMatrixProjects] = useState<ProjectReviewMatrixRow[]>([])
+  const [deadlineRequests, setDeadlineRequests] = useState<GateDeadlineChangeRequestDto[]>([])
+  const [deadlinesLoading, setDeadlinesLoading] = useState(false)
   const [defenseSummary, setDefenseSummary] = useState<DefenseReadinessSummary | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -133,8 +140,20 @@ export function ReviewGateGovernancePage() {
   }, [academicContext?.academic?.majors, orgMajors])
 
   useEffect(() => {
-    setActiveTab(defaultTabForPathname(location.pathname))
-  }, [location.pathname])
+    setActiveTab(defaultTabForLocation(location.pathname, location.search))
+  }, [location.pathname, location.search])
+
+  const loadDeadlineRequests = useCallback(async () => {
+    setDeadlinesLoading(true)
+    try {
+      const list = await listDepartmentGateDeadlineChangeRequests()
+      setDeadlineRequests(Array.isArray(list) ? list : [])
+    } catch {
+      setDeadlineRequests([])
+    } finally {
+      setDeadlinesLoading(false)
+    }
+  }, [])
 
   const loadAllData = useCallback(async () => {
     setLoading(true)
@@ -154,7 +173,8 @@ export function ReviewGateGovernancePage() {
     } finally {
       setLoading(false)
     }
-  }, [periodId])
+    void loadDeadlineRequests()
+  }, [periodId, loadDeadlineRequests])
 
   useEffect(() => {
     void loadAllData()
@@ -318,6 +338,10 @@ export function ReviewGateGovernancePage() {
 
   const publishedCount = templates.filter(t => t.status === 'PUBLISHED').length
   const draftCount = templates.filter(t => t.status !== 'PUBLISHED').length
+  const pendingDeadlineCount = useMemo(
+    () => deadlineRequests.filter(r => r.status === 'PENDING').length,
+    [deadlineRequests],
+  )
   const selectedMatrixProject = matrixProjects.find(p => p.projectId === selectedProjectId)
 
   const resolvedPeriodLabel = useMemo(() => {
@@ -419,6 +443,16 @@ export function ReviewGateGovernancePage() {
           <span className="material-symbols-outlined ui-workspace-tab-icon" aria-hidden="true">grid_view</span>
           <span>Ma trận tiến độ</span>
           <span className="ui-workspace-tab-count" aria-hidden="true">{matrixProjects.length}</span>
+        </button>
+        <button type="button" aria-pressed={activeTab === 'deadlines'} onClick={() => setActiveTab('deadlines')} className={`ui-workspace-tab ${activeTab === 'deadlines' ? 'is-active' : ''}`}>
+          <span className="material-symbols-outlined ui-workspace-tab-icon" aria-hidden="true">schedule</span>
+          <span>Đề nghị dời hạn Gate</span>
+          <span
+            className={`ui-workspace-tab-count ${pendingDeadlineCount > 0 ? '!bg-status-warning-bg !text-status-warning-text !border !border-status-warning-border' : ''}`}
+            aria-hidden="true"
+          >
+            {pendingDeadlineCount}
+          </span>
         </button>
         <button
           type="button"
@@ -699,6 +733,19 @@ export function ReviewGateGovernancePage() {
               }}
             />
             </>
+          )}
+
+          {/* TAB 3.5: DEADLINE CHANGE REQUESTS QUEUE (Q-X-18) */}
+          {activeTab === 'deadlines' && (
+            <DepartmentDeadlineRequestsPanel
+              requests={deadlineRequests}
+              loading={deadlinesLoading}
+              onReload={loadDeadlineRequests}
+              onReviewed={msg => {
+                setNotice(msg)
+                void loadAllData()
+              }}
+            />
           )}
 
           {/* TAB 4: HYBRID */}

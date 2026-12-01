@@ -1,4 +1,4 @@
-import { httpGet, httpPost, httpPut } from '../../../services/http/http-client'
+import { httpDelete, httpGet, httpPost, httpPut } from '../../../services/http/http-client'
 
 export type AcademicTrackCode = 'IT_ONLY' | 'MKT_ONLY' | 'IT_MKT'
 
@@ -127,6 +127,15 @@ export interface GateDeadlineChangeRequestDto {
   createdAt: string
   reviewedAt?: string | null
   concurrencyToken: string
+  currentSubmissionDueAt?: string | null
+  currentReviewEndAt?: string | null
+  currentRevisionDueAt?: string | null
+  gateStatus?: string | null
+  projectCode?: string | null
+  projectTitle?: string | null
+  requestedByName?: string | null
+  reviewedByName?: string | null
+  canReview?: boolean | null
 }
 
 export interface SemesterReadinessDto {
@@ -263,6 +272,11 @@ export function listGateDeadlineChangeRequests(projectId: number, gateCode?: str
   return httpGet<GateDeadlineChangeRequestDto[]>(path)
 }
 
+export function listDepartmentGateDeadlineChangeRequests(status?: string) {
+  const qs = status && status !== 'ALL' ? `?status=${encodeURIComponent(status)}` : ''
+  return httpGet<GateDeadlineChangeRequestDto[]>(`/departments/deadline-change-requests${qs}`)
+}
+
 export function createGateDeadlineChangeRequest(
   projectId: number,
   gateCode: string,
@@ -283,4 +297,8 @@ export function reviewGateDeadlineChangeRequest(
     `/projects/${projectId}/deadline-change-requests/${requestId}/review`,
     body,
   )
+}
+
+export function cancelGateDeadlineChangeRequest(projectId: number, requestId: number) {
+  return httpDelete<void>(`/projects/${projectId}/deadline-change-requests/${requestId}`)
 }

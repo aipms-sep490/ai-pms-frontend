@@ -155,6 +155,9 @@ export interface StudentGateInstance {
   isRequired: boolean
   windowStart: string | null
   windowEnd: string | null
+  submissionDueAt?: string | null
+  reviewWindowEndAt?: string | null
+  revisionDueAt?: string | null
   concurrencyToken?: string
   latestPackageId?: number | null
   latestRoundNumber?: number | null

@@ -15,6 +15,7 @@ interface GateInstanceRef {
   id: number
   gateNumber: number
   title: string
+  status?: string
 }
 
 export function IndividualProcessScoringPage() {
@@ -41,6 +42,7 @@ export function IndividualProcessScoringPage() {
             id: Number(gate.gateInstanceId),
             gateNumber: match ? Number(match[1]) : index + 1,
             title: gate.title || gate.code,
+            status: gate.status,
           }
         })
         .filter(g => Number.isSafeInteger(g.id) && g.id > 0)

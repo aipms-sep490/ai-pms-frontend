@@ -7,7 +7,16 @@ import { useActionConfirmation } from '../../../components/ui/useActionConfirmat
 
 interface Props {
   projectId: number
-  gateInstances: Array<{ id: number; gateNumber: number; title: string }>
+  gateInstances: Array<{ id: number; gateNumber: number; title: string; status?: string }>
+}
+
+const GATE_STATUS_LABELS: Record<string, string> = {
+  PASSED: 'Đã đạt (PASSED)',
+  PLANNED: 'Đang mở / Chưa đạt (PLANNED)',
+  IN_REVIEW: 'Đang thẩm định (IN_REVIEW)',
+  REVISION_REQUIRED: 'Cần chỉnh sửa (REVISION_REQUIRED)',
+  LOCKED: 'Chưa mở (LOCKED)',
+  FAILED: 'Không đạt (FAILED)',
 }
 
 type GateFilter = 'ALL' | number
@@ -95,6 +104,25 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
 
   const isMentor = data?.viewerRole === 'DISCIPLINE_MENTOR'
 
+  const gateStatusById = useMemo(() => {
+    const map = new Map<number, string>()
+    for (const g of gateInstances) {
+      if (g.status) map.set(g.id, g.status.toUpperCase())
+    }
+    for (const gs of data?.gateStatuses ?? []) {
+      if (gs.status) map.set(gs.gateInstanceId, gs.status.toUpperCase())
+    }
+    return map
+  }, [gateInstances, data?.gateStatuses])
+
+  const isGatePassedForScoring = useCallback(
+    (gateId: number): boolean => {
+      const status = gateStatusById.get(gateId)
+      return status == null ? true : status === 'PASSED'
+    },
+    [gateStatusById],
+  )
+
   const weightByGateNumber = useMemo(() => {
     const map = new Map<number, number>()
     for (const w of data?.gateWeights ?? []) {
@@ -106,6 +134,7 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
   const isCellDirty = useCallback(
     (gateId: number, studentId: number, existing?: api.GateIndividualProcessScoreItem): boolean => {
       if (!data?.canEdit || existing?.status === 'FINALIZED') return false
+      if (!isMentor && !isGatePassedForScoring(gateId)) return false
       const key = `${gateId}:${studentId}`
       if (isMentor) {
         const current = (mentorNotes[key] ?? existing?.mentorReferenceNotes ?? '').trim()
@@ -121,7 +150,7 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
       if (!scoreChanged && !commentsChanged) return false
       return draft.score.trim() !== ''
     },
-    [data?.canEdit, drafts, isMentor, mentorNotes],
+    [data?.canEdit, drafts, isGatePassedForScoring, isMentor, mentorNotes],
   )
 
   const summary = useMemo(() => {
@@ -445,6 +474,7 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
               const weight = weightByGateNumber.get(gate.gateNumber)
               const stats = summary.gateStats.get(gate.gateNumber)
               const active = gateFilter === gate.gateNumber
+              const gateUnlocked = isMentor || isGatePassedForScoring(gate.id)
               return (
                 <button
                   key={gate.id}
@@ -457,6 +487,9 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
                       : 'border-hairline bg-canvas text-ink-soft hover:border-line-strong hover:text-ink'
                   }`}
                 >
+                  {!gateUnlocked && (
+                    <span className="material-symbols-outlined text-[14px]" aria-hidden="true" title="Cổng chưa đạt (PASSED)">lock</span>
+                  )}
                   <span>G{gate.gateNumber}{weight != null ? ` (${weight}%)` : ''}</span>
                   {stats && (
                     <span className={`rounded-full px-1.5 py-0.5 text-xs tabular-nums ${active ? 'bg-card/20 text-white' : 'bg-card text-ink-muted border border-hairline'}`}>
@@ -600,9 +633,12 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
                   }
                   const mentorDraft = mentorNotes[key] ?? existing?.mentorReferenceNotes ?? ''
                   const locked = existing?.status === 'FINALIZED'
+                  const gateStatus = gateStatusById.get(gate.id)
+                  const gatePassed = isGatePassedForScoring(gate.id)
+                  const gateLockedForPrimary = !isMentor && !gatePassed
                   const dirty = isCellDirty(gate.id, student.studentId, existing)
                   const cellErr = cellErrors[key]
-                  const primaryDisabled = !data.canEdit || locked || busyKey === key || bulkBusy
+                  const primaryDisabled = !data.canEdit || locked || gateLockedForPrimary || busyKey === key || bulkBusy
                   const weight = weightByGateNumber.get(gate.gateNumber) ?? existing?.gateWeightPercent
                   const parsedScore = parseValidScore(draft.score)
                   const weightedContribution = parsedScore != null && weight ? (parsedScore * weight) / 100 : null
@@ -615,9 +651,11 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
                           ? 'border-status-error-border bg-status-error-bg/20'
                           : locked
                             ? 'border-status-success-border bg-status-success-bg/15'
-                            : dirty
-                              ? 'border-primary/50 bg-primary-subtle/20'
-                              : 'border-hairline bg-canvas/60'
+                            : gateLockedForPrimary
+                              ? 'border-hairline bg-canvas/80 opacity-90'
+                              : dirty
+                                ? 'border-primary/50 bg-primary-subtle/20'
+                                : 'border-hairline bg-canvas/60'
                       }`}
                     >
                       {/* Gate Cell Header */}
@@ -635,7 +673,9 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
                         </div>
                         <div className="flex items-center gap-1.5">
                           {dirty && <StatusBadge tone="warning" label="Chưa lưu" />}
-                          {existing ? (
+                          {gateLockedForPrimary ? (
+                            <StatusBadge tone="warning" label={gateStatus ? (GATE_STATUS_LABELS[gateStatus] ?? gateStatus) : 'Chưa đạt'} />
+                          ) : existing ? (
                             <StatusBadge
                               tone={locked ? 'success' : existing.score == null ? 'neutral' : 'info'}
                               label={locked ? 'Đã chốt' : existing.score == null ? 'Chờ chấm' : 'Đã lưu nháp'}
@@ -645,6 +685,16 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
                           )}
                         </div>
                       </div>
+
+                      {gateLockedForPrimary && (
+                        <div
+                          role="note"
+                          className="flex items-start gap-2 rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs font-medium text-status-warning-text"
+                        >
+                          <span className="material-symbols-outlined text-[16px] shrink-0 mt-0.5" aria-hidden="true">lock</span>
+                          <span>Cổng cần đạt (PASSED) mới mở chấm điểm quá trình.</span>
+                        </div>
+                      )}
 
                       {!isMentor && (
                         <div className={`flex-1 ${isSingleGateMode ? 'grid gap-3 md:grid-cols-12 items-start' : 'space-y-3'}`}>
@@ -720,7 +770,7 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
                               <Button
                                 size="sm"
                                 variant={dirty ? 'primary' : 'secondary'}
-                                disabled={busyKey === key || bulkBusy}
+                                disabled={gateLockedForPrimary || busyKey === key || bulkBusy}
                                 onClick={() => void handleSave(gate.id, student.studentId, existing)}
                               >
                                 {busyKey === key ? 'Đang lưu…' : 'Lưu nháp'}
@@ -729,8 +779,14 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
                                 <Button
                                   size="sm"
                                   variant={dirty ? 'secondary' : 'primary'}
-                                  disabled={busyKey === key || bulkBusy}
-                                  title={dirty ? 'Bạn vừa sửa điểm — hãy lưu nháp nếu muốn chốt điểm mới' : undefined}
+                                  disabled={gateLockedForPrimary || busyKey === key || bulkBusy}
+                                  title={
+                                    gateLockedForPrimary
+                                      ? 'Cổng cần đạt (PASSED) mới mở chấm điểm quá trình.'
+                                      : dirty
+                                        ? 'Bạn vừa sửa điểm — hãy lưu nháp nếu muốn chốt điểm mới'
+                                        : undefined
+                                  }
                                   onClick={() => void handleFinalize(gate.gateNumber, student.studentName, gate.id, student.studentId, existing)}
                                 >
                                   <span className="material-symbols-outlined text-[15px]" aria-hidden="true">lock</span>

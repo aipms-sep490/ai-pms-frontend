@@ -241,7 +241,15 @@ export function StudentReviewTimelinePage() {
           {Number(timeline.projectId) > 0 && timeline.gates.length > 0 && (
             <GateDeadlineChangePanel
               projectId={Number(timeline.projectId)}
-              gates={timeline.gates.map(g => ({ code: g.code, title: g.title }))}
+              gates={timeline.gates.map(g => ({
+                code: g.code,
+                title: g.title,
+                status: g.status,
+                submissionDueAt: g.submissionDueAt ?? g.windowEnd,
+                reviewWindowEndAt: g.reviewWindowEndAt ?? g.windowEnd,
+                revisionDueAt: g.revisionDueAt ?? g.windowEnd,
+                windowEnd: g.windowEnd,
+              }))}
               canRequest={isLeader || isLecturer}
               canReview={false}
               onChanged={() => void loadTimeline(true)}
