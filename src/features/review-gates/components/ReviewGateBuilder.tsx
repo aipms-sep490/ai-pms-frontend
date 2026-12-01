@@ -509,6 +509,7 @@ export function ReviewGateBuilder({
         key={`${selectedGateIndex}-${editingRequirementIndex ?? 'new'}-${isDrawerOpen}`}
         isOpen={isDrawerOpen}
         majors={majors}
+        templateMajor={template.major}
         requirement={editingRequirementIndex !== null && currentGate ? currentGate.requirements[editingRequirementIndex] : null}
         onClose={() => {
           setIsDrawerOpen(false)

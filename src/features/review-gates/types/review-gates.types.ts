@@ -124,6 +124,7 @@ export interface StudentGateRequirement {
   majorId?: number | null
   targetStudentId?: number | null
   verifications?: GateEvidenceVerificationSummary[] | null
+  requiredReviewerCount?: number
   latestArtifact?: {
     evidenceId?: number | null
     version: number
@@ -240,6 +241,7 @@ export interface AssignedReviewItem {
   concurrencyToken: string
   latestPackageId?: number | null
   gateInstanceId?: number | null
+  gateStatus?: GateStatus | string | null
 }
 
 export interface VerifyEvidenceRequest {

@@ -47,12 +47,16 @@ export function toTemplateRequest(template: ReviewGateTemplate) {
       reviewScope: gate.reviewScope,
       weight: gate.weight ?? null,
       requirements: gate.requirements.map((requirement) => {
-        if (!requirement.code?.trim()) throw new Error('Vui lòng nhập mã yêu cầu minh chứng trước khi lưu.')
+        const trimmedCode = requirement.code?.trim() ?? ''
+        if (!trimmedCode) throw new Error('Vui lòng nhập mã yêu cầu minh chứng trước khi lưu.')
+        if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,49}$/.test(trimmedCode)) {
+          throw new Error(`Mã yêu cầu "${trimmedCode}" không hợp lệ. Chỉ dùng chữ không dấu (A–Z), chữ số (0–9), gạch ngang (-) hoặc gạch dưới (_), viết liền không dấu cách.`)
+        }
         if (!['COMMON', 'MAJOR_SPECIFIC', 'INDIVIDUAL', 'INTEGRATION'].includes(requirement.scope)) {
           throw new Error('Vui lòng chọn phạm vi COMMON, MAJOR_SPECIFIC, INDIVIDUAL hoặc INTEGRATION và mã ngành tương ứng.')
         }
         return {
-          code: requirement.code.trim(), title: requirement.title, description: requirement.description ?? null,
+          code: trimmedCode, title: requirement.title, description: requirement.description ?? null,
           type: requirement.type, scope: requirement.scope,
           majorId: requirement.majorId ?? null, targetStudentId: requirement.targetStudentId ?? null,
           targetCardinality: requirement.targetCardinality ?? null,

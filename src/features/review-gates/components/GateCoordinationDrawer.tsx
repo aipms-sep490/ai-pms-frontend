@@ -124,6 +124,7 @@ export function GateCoordinationDrawer({
   const [scopeChoice, setScopeChoice] = useState('')
   const [scopeDecision, setScopeDecision] = useState<'REVISION_REQUIRED' | 'PASSED'>('REVISION_REQUIRED')
   const [scopeNotes, setScopeNotes] = useState('')
+  const [showConsensusFormWhenPassed, setShowConsensusFormWhenPassed] = useState(false)
 
   const [canOverrideGate, setCanOverrideGate] = useState(false)
   const [gateInstance, setGateInstance] = useState<StudentGateInstance | null>(null)
@@ -176,6 +177,7 @@ export function GateCoordinationDrawer({
 
   useEffect(() => {
     setShowAssignFormWhenFull(false)
+    setShowConsensusFormWhenPassed(false)
     setRevokingId(null)
     setRevokeReason('')
     void loadGateData()
@@ -516,6 +518,17 @@ export function GateCoordinationDrawer({
           <StatusBadge tone={isPanelFull ? 'success' : 'warning'} label={`${activeAssignments.length}/2 phản biện`} />
         </div>
 
+        {gateStatus === 'LOCKED' && (
+          <div className="rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs font-medium text-status-warning-text">
+            Cổng {selectedGateCode} chưa mở do cổng trước chưa đạt. Chưa thể phân công hoặc mở chấm cổng này.
+          </div>
+        )}
+        {gateStatus === 'PLANNED' && (
+          <div className="rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs text-status-warning-text">
+            Nhóm sinh viên chưa bấm <strong>Gửi hồ sơ thẩm định</strong> (chưa đóng băng gói hồ sơ). Bạn có thể phân công trước hội đồng cố định, nhưng Phản biện chỉ được chấm sau khi nhóm nộp hồ sơ cổng.
+          </div>
+        )}
+
         {activeAssignments.length > 0 ? (
           <ul className="space-y-2">
             {activeAssignments.map(item => {
@@ -660,7 +673,7 @@ export function GateCoordinationDrawer({
                   ))
                 )}
               </select>
-              <Button size="sm" disabled={busy || !selectedReviewerId} onClick={() => void handleAssign()}>
+              <Button size="sm" disabled={busy || !selectedReviewerId || gateStatus === 'LOCKED'} onClick={() => void handleAssign()}>
                 Gán phản biện
               </Button>
             </div>
@@ -679,7 +692,7 @@ export function GateCoordinationDrawer({
               <div>
                 <h4 className="text-sm font-bold text-ink">2. Đồng thuận &amp; Phủ quyết chuyên môn 2 Khoa (POL-02)</h4>
                 <p className="mt-0.5 text-xs text-ink-muted">
-                  Theo dõi kết luận từng chuyên ngành ở vòng {currentRound}. Mọi chuyên ngành đều có quyền phủ quyết yêu cầu chỉnh sửa.
+                  Kết quả phản biện từng chuyên ngành ở mục 1 được tự động đồng bộ vào vòng {currentRound}. Bộ môn chỉ cần thao tác khi muốn phủ quyết yêu cầu chỉnh sửa hoặc ghi nhận ý kiến bổ sung.
                 </p>
               </div>
             </div>
@@ -748,8 +761,37 @@ export function GateCoordinationDrawer({
             </div>
           )}
 
-          {/* Decision Form */}
+          {/* Decision Form (collapsed when all participating scopes already passed, expandable for veto/adjustment) */}
+          {consensus?.allRequiredScopesPassed && !showConsensusFormWhenPassed ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-status-success-border bg-status-success-bg px-3 py-2 text-xs text-status-success-text">
+              <span className="font-medium">
+                Cả {consensusScopeOptions.length} chuyên ngành đã đồng thuận Đạt cho vòng {currentRound} — không cần xác nhận lại.
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setScopeDecision('REVISION_REQUIRED')
+                  setShowConsensusFormWhenPassed(true)
+                }}
+                className="font-bold underline hover:opacity-80"
+              >
+                Mở form phủ quyết / điều chỉnh
+              </button>
+            </div>
+          ) : (
           <div className="space-y-3 rounded-xl border border-hairline bg-canvas p-3">
+            {consensus?.allRequiredScopesPassed && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-ink">Phủ quyết / Điều chỉnh quyết định chuyên ngành</span>
+                <button
+                  type="button"
+                  onClick={() => setShowConsensusFormWhenPassed(false)}
+                  className="text-xs font-semibold text-ink-muted hover:text-ink"
+                >
+                  Thu gọn
+                </button>
+              </div>
+            )}
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <label className="block space-y-1">
                 <span className="text-xs font-semibold text-ink-soft">Chuyên ngành ra quyết định</span>
@@ -810,6 +852,7 @@ export function GateCoordinationDrawer({
               </Button>
             </div>
           </div>
+          )}
         </section>
       )}
 

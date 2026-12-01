@@ -51,19 +51,21 @@ export async function getRegistrationPeriod(semesterId: number): Promise<Project
   return res.items?.[0] ?? null
 }
 
-export async function getMajors(organizationId: number): Promise<MajorDto[]> {
+export async function getMajors(organizationId?: number | null): Promise<MajorDto[]> {
   if (env.isMockMode) {
+    const orgId = organizationId ?? 1
     return [
-      { id: 101, departmentId: 10, departmentCode: 'CSE', departmentName: 'Computing', organizationId,
+      { id: 101, departmentId: 10, departmentCode: 'CSE', departmentName: 'Computing', organizationId: orgId,
         organizationCode: 'FU', code: 'SE', name: 'Software Engineering', isActive: true,
         createdAt: '2026-09-01T00:00:00Z', updatedAt: '2026-09-01T00:00:00Z' },
-      { id: 102, departmentId: 10, departmentCode: 'CSE', departmentName: 'Computing', organizationId,
+      { id: 102, departmentId: 10, departmentCode: 'CSE', departmentName: 'Computing', organizationId: orgId,
         organizationCode: 'FU', code: 'AI', name: 'Artificial Intelligence', isActive: true,
         createdAt: '2026-09-01T00:00:00Z', updatedAt: '2026-09-01T00:00:00Z' },
     ]
   }
+  const orgQuery = organizationId ? `organizationId=${organizationId}&` : ''
   const result = await httpGet<PagedResult<MajorDto>>(
-    `/academic/majors?organizationId=${organizationId}&isActive=true&page=1&pageSize=100`,
+    `/academic/majors?${orgQuery}isActive=true&page=1&pageSize=100`,
   )
   return result.items
 }

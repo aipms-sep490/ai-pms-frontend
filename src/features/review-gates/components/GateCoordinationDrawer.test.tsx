@@ -244,4 +244,24 @@ describe('GateCoordinationDrawer (TK-W2-08)', () => {
       )
     })
   })
+
+  it('collapses the POL-02 decision form behind a consensus banner once all participating scopes passed, and lets staff expand to veto', async () => {
+    vi.mocked(reviewGatesApi.getGateRoundScopeConsensus).mockResolvedValue({
+      roundNumber: 2,
+      allRequiredScopesPassed: true,
+      decisions: [
+        { id: 10, scope: '1', decision: 'PASSED', notes: '[Phản biện · TS. Minh] Đạt', concurrencyToken: 'tok-10' },
+        { id: 11, scope: '2', decision: 'PASSED', notes: '[Phản biện · TS. Trang] Đạt', concurrencyToken: 'tok-11' },
+      ],
+      consolidatedRevisionFeedback: null,
+    } as never)
+
+    render(<GateCoordinationDrawer project={mockProject} />)
+
+    expect(await screen.findByText(/đã đồng thuận Đạt cho vòng 2 — không cần xác nhận lại/i)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Ghi nhận quyết định chuyên ngành' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mở form phủ quyết / điều chỉnh' }))
+    expect(await screen.findByRole('button', { name: 'Ghi nhận quyết định chuyên ngành' })).toBeTruthy()
+  })
 })

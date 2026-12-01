@@ -31,6 +31,7 @@ import { DefenseReadinessChecker } from '../components/DefenseReadinessChecker'
 import { HttpError } from '../../../services/http/http-client'
 import { gateWeightTotal, validateGateWeights } from '../api/review-gates-contract'
 import { AcademicWorkflowContext } from '../../../app/context/academic-workflow-context'
+import { getMajors } from '../../../services/api/academic.api'
 import { getDepartmentUrgentActions } from '../../calendar/action-aggregators-api'
 import { DepartmentAiDraftBar } from '../../ai-suite/DepartmentAiDraftBar'
 import { AssistantReviewGateSetupCard } from '../../ai/components/AssistantReviewGateSetupCard'
@@ -104,8 +105,32 @@ export function ReviewGateGovernancePage() {
   const [readinessRefresh, setReadinessRefresh] = useState(0)
   const [aiDraftOpen, setAiDraftOpen] = useState(false)
   const [reviewerGaps, setReviewerGaps] = useState<{ key: string; state: 'ready' | 'unavailable'; count: number } | null>(null)
+  const [orgMajors, setOrgMajors] = useState<Array<{ id: number; code?: string | null; name: string }>>([])
+  const organizationId = academicContext?.academic?.organization?.id ?? null
   const cloneSequence = useRef(0)
   const scopedReviewerGaps = reviewerGaps?.key === departmentKey ? reviewerGaps : null
+
+  useEffect(() => {
+    let active = true
+    void getMajors(organizationId)
+      .then(list => {
+        if (!active) return
+        setOrgMajors(list.map(m => ({ id: m.id, code: m.code, name: m.name })))
+      })
+      .catch(() => { /* fallback to academicContext majors */ })
+    return () => { active = false }
+  }, [organizationId])
+
+  const availableMajors = useMemo(() => {
+    const byId = new Map<number, { id: number; code?: string | null; name: string }>()
+    for (const m of academicContext?.academic?.majors ?? []) {
+      byId.set(m.id, { id: m.id, code: m.code, name: m.name })
+    }
+    for (const m of orgMajors) {
+      if (!byId.has(m.id)) byId.set(m.id, m)
+    }
+    return Array.from(byId.values())
+  }, [academicContext?.academic?.majors, orgMajors])
 
   useEffect(() => {
     setActiveTab(defaultTabForPathname(location.pathname))
@@ -644,7 +669,7 @@ export function ReviewGateGovernancePage() {
             <ReviewGateBuilder
               key={currentTemplate.id}
               template={currentTemplate}
-              majors={academicContext?.academic?.majors ?? []}
+              majors={availableMajors}
               onChange={handleTemplateChange}
               onSaveDraft={handleSaveDraft}
               onPublish={handlePublish}

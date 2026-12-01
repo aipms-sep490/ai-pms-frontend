@@ -194,16 +194,26 @@ export function AssignedReviewQueue({
   }
 
   const selectedItem = filteredAssignments.find((a) => a.id === selectedId) || filteredAssignments[0] || null
-  const reviewNotes = selectedItem ? (notesByAssignment[selectedItem.id] || '') : ''
+  const isDecided = selectedItem ? (selectedItem.status === 'DECIDED' || selectedItem.status === 'REVOKED') : false
+  const isAwaitingStudentPackage = Boolean(
+    selectedItem && !isDecided && selectedItem.gateStatus && selectedItem.gateStatus !== 'IN_REVIEW',
+  )
+  const reviewNotes = selectedItem
+    ? (notesByAssignment[selectedItem.id] ?? (isDecided ? (selectedItem.reviewerNotes ?? '') : ''))
+    : ''
   const setReviewNotes = (value: string) => {
     if (!selectedItem) return
     setNotesByAssignment(prev => ({ ...prev, [selectedItem.id]: value }))
   }
 
   const mandatoryReqs = selectedItem ? selectedItem.requirements.filter((r) => r.isMandatory) : []
-  const acceptedMandatoryCount = mandatoryReqs.filter((r) => r.verificationStatus === 'ACCEPTED').length
+  const acceptedMandatoryCount = selectedItem
+    ? mandatoryReqs.filter((r) => {
+        const myVer = r.verifications?.find(v => String(v.assignmentId) === String(selectedItem.id))
+        return myVer ? myVer.decision === 'ACCEPTED' : r.verificationStatus === 'ACCEPTED'
+      }).length
+    : 0
   const allMandatoryAccepted = mandatoryReqs.length > 0 ? acceptedMandatoryCount === mandatoryReqs.length : true
-  const isDecided = selectedItem ? (selectedItem.status === 'DECIDED' || selectedItem.status === 'REVOKED') : false
 
   const handleVerify = async (requirementId: string, decision: 'ACCEPTED' | 'REJECTED') => {
     if (!selectedItem) return
@@ -408,6 +418,15 @@ export function AssignedReviewQueue({
                 </div>
               )}
 
+              {isAwaitingStudentPackage && (
+                <div role="status" className="flex items-start gap-2 rounded-lg border border-status-warning-border bg-status-warning-bg p-3 text-xs font-semibold text-status-warning-text">
+                  <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">hourglass_top</span>
+                  <span>
+                    Nhóm sinh viên chưa bấm <strong>Gửi hồ sơ thẩm định</strong> để đóng băng gói minh chứng cho cổng {selectedItem.gateCode}. Các nút xác minh minh chứng và kết luận sẽ mở khi cổng chuyển sang trạng thái Đang thẩm định.
+                  </span>
+                </div>
+              )}
+
               {/* Requirements Checklist */}
               <div>
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -421,13 +440,34 @@ export function AssignedReviewQueue({
 
                 <div className="space-y-3">
                   {selectedItem.requirements.map((req) => {
-                    const isAccepted = req.verificationStatus === 'ACCEPTED'
-                    const isRejected = req.verificationStatus === 'REJECTED'
+                    const verifications = req.verifications ?? []
+                    const myVerification = verifications.find(v => String(v.assignmentId) === String(selectedItem.id))
+                    const acceptedCount = verifications.filter(v => v.decision === 'ACCEPTED').length
+                    const requiredCount = req.requiredReviewerCount ?? 1
+                    const isPartialApproval = requiredCount > 1 && req.verificationStatus === 'SUBMITTED' && acceptedCount > 0 && acceptedCount < requiredCount
+                    const isMyAccepted = myVerification ? myVerification.decision === 'ACCEPTED' : req.verificationStatus === 'ACCEPTED'
+                    const isRejected = myVerification ? myVerification.decision === 'REJECTED' : req.verificationStatus === 'REJECTED'
+                    const badgeTone = req.verificationStatus === 'ACCEPTED'
+                      ? 'success'
+                      : req.verificationStatus === 'REJECTED'
+                      ? 'danger'
+                      : isPartialApproval || isMyAccepted
+                      ? 'info'
+                      : 'warning'
+                    const badgeLabel = req.verificationStatus === 'ACCEPTED'
+                      ? (requiredCount > 1 ? `Đã duyệt (${Math.max(acceptedCount, requiredCount)}/${requiredCount})` : 'Đã duyệt')
+                      : req.verificationStatus === 'REJECTED'
+                      ? 'Yêu cầu nộp lại'
+                      : isPartialApproval
+                      ? `${acceptedCount}/${requiredCount} phản biện đã chấp thuận · Chờ phản biện còn lại`
+                      : isMyAccepted
+                      ? 'Bạn đã duyệt · Chờ phản biện còn lại'
+                      : 'Đã nộp · Chờ xác minh'
                     return (
                       <div
                         key={req.id}
                         className={`rounded-lg border p-4 text-xs transition-all ${
-                          isAccepted
+                          isMyAccepted
                             ? 'border-hairline border-l-4 border-l-status-success-text bg-card'
                             : isRejected
                             ? 'border-hairline border-l-4 border-l-status-error-text bg-card'
@@ -442,10 +482,7 @@ export function AssignedReviewQueue({
                               <span className="rounded border border-status-error-border bg-status-error-bg px-1.5 py-0.5 text-xs font-bold text-status-error-text">Bắt buộc</span>
                             )}
                           </div>
-                          <StatusBadge
-                            tone={isAccepted ? 'success' : isRejected ? 'danger' : 'warning'}
-                            label={isAccepted ? 'Đã duyệt' : isRejected ? 'Yêu cầu nộp lại' : 'Đã nộp · Chờ xác minh'}
-                          />
+                          <StatusBadge tone={badgeTone} label={badgeLabel} />
                         </div>
 
                         {/* Submitted artifact details */}
@@ -491,13 +528,44 @@ export function AssignedReviewQueue({
                         )}
                         <EvidenceDownloadButton projectId={selectedItem.projectId} gateCode={selectedItem.gateCode} requirement={req} />
 
+                        {/* Per-Reviewer Verifications History (non-overwriting) */}
+                        {verifications.length > 0 && (
+                          <ul className="mt-2.5 space-y-1.5" aria-label="Tiến trình duyệt các phản biện">
+                            {verifications.map((ver) => {
+                              const vAccepted = ver.decision === 'ACCEPTED'
+                              const vRejected = ver.decision === 'REJECTED'
+                              return (
+                                <li
+                                  key={`${ver.assignmentId}-${ver.reviewerId}`}
+                                  className={`rounded-md border px-2.5 py-1.5 text-xs ${
+                                    vAccepted
+                                      ? 'border-status-success-border bg-status-success-bg/50 text-status-success-text'
+                                      : vRejected
+                                      ? 'border-status-error-border bg-status-error-bg/60 text-status-error-text'
+                                      : 'border-hairline bg-canvas text-ink-soft'
+                                  }`}
+                                >
+                                  <strong>[{ver.reviewerName}]</strong> · {vAccepted ? '✓ Chấp thuận' : vRejected ? '✕ Yêu cầu sửa' : ver.decision}
+                                  {ver.feedback ? `: ${ver.feedback}` : ''}
+                                </li>
+                              )
+                            })}
+                          </ul>
+                        )}
+
                         {/* Reviewer Feedback & Actions */}
                         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-hairline/70 pt-2.5">
                           <input
                             type="text"
-                            disabled={busy || loading || isDecided}
-                            placeholder={isDecided ? 'Đợt thẩm định đã khóa chỉnh sửa.' : 'Nhận xét cụ thể cho minh chứng này (tùy chọn)...'}
-                            value={feedbackInput[`${selectedItem.id}:${req.id}`] ?? req.reviewerFeedback ?? ''}
+                            disabled={busy || loading || isDecided || isAwaitingStudentPackage}
+                            placeholder={
+                              isDecided
+                                ? 'Đợt thẩm định đã khóa chỉnh sửa.'
+                                : isAwaitingStudentPackage
+                                ? 'Đang chờ nhóm sinh viên nộp hồ sơ cổng.'
+                                : 'Nhận xét cụ thể của bạn cho minh chứng này (tùy chọn)...'
+                            }
+                            value={feedbackInput[`${selectedItem.id}:${req.id}`] ?? myVerification?.feedback ?? (verifications.length === 0 ? (req.reviewerFeedback ?? '') : '')}
                             onChange={(e) =>
                               setFeedbackInput((prev) => ({ ...prev, [`${selectedItem.id}:${req.id}`]: e.target.value }))
                             }
@@ -506,7 +574,7 @@ export function AssignedReviewQueue({
                           <Button
                             size="sm"
                             variant="secondary"
-                            disabled={busy || loading || isDecided || !req.latestArtifact || isAccepted}
+                            disabled={busy || loading || isDecided || isAwaitingStudentPackage || !req.latestArtifact || isMyAccepted}
                             onClick={() => handleVerify(req.id, 'ACCEPTED')}
                           >
                             ✓ Duyệt đạt
@@ -514,7 +582,7 @@ export function AssignedReviewQueue({
                           <Button
                             size="sm"
                             variant="danger"
-                            disabled={busy || loading || isDecided || !req.latestArtifact}
+                            disabled={busy || loading || isDecided || isAwaitingStudentPackage || !req.latestArtifact}
                             onClick={() => handleVerify(req.id, 'REJECTED')}
                           >
                             ✕ Yêu cầu sửa
@@ -584,17 +652,25 @@ export function AssignedReviewQueue({
                   <div className="review-gate-decisions flex min-w-0 max-w-full flex-wrap items-center gap-2.5">
                     <Button
                       variant="danger"
-                      disabled={busy || loading || isDecided}
+                      disabled={busy || loading || isDecided || isAwaitingStudentPackage}
                       onClick={() => handleDecision('REVISION_REQUIRED')}
                     >
                       Yêu cầu nhóm chỉnh sửa
                     </Button>
                     <Button
                       variant="primary"
-                      disabled={!allMandatoryAccepted || busy || loading || isDecided}
+                      disabled={!allMandatoryAccepted || busy || loading || isDecided || isAwaitingStudentPackage}
                       aria-describedby="pass-eligibility-reason"
                       onClick={() => handleDecision('PASSED')}
-                      title={isDecided ? 'Đợt thẩm định đã hoàn tất' : !allMandatoryAccepted ? 'Cần duyệt đạt toàn bộ minh chứng bắt buộc trước' : undefined}
+                      title={
+                        isDecided
+                          ? 'Đợt thẩm định đã hoàn tất'
+                          : isAwaitingStudentPackage
+                          ? 'Chờ nhóm sinh viên bấm Gửi hồ sơ thẩm định'
+                          : !allMandatoryAccepted
+                          ? 'Cần duyệt đạt toàn bộ minh chứng bắt buộc trước'
+                          : undefined
+                      }
                     >
                       {busy ? 'Đang lưu...' : 'Xác nhận đạt cổng kiểm duyệt'}
                     </Button>

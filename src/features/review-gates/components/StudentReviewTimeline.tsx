@@ -630,12 +630,44 @@ export function StudentReviewTimeline({
                         </td>
                       </tr>
                     ) : filteredRequirements.map((req) => {
+                      const verifications = req.verifications ?? []
+                      const acceptedCount = verifications.filter(v => v.decision === 'ACCEPTED').length
+                      const rejectedCount = verifications.filter(v => v.decision === 'REJECTED').length
+                      const requiredCount = req.requiredReviewerCount ?? ((req.scope === 'COMMON' || req.scope === 'INTEGRATION') && timeline.projectMode === 'INTERDISCIPLINARY' ? 2 : 1)
+                      const isPartialApproval = requiredCount > 1 && req.verificationStatus === 'SUBMITTED' && acceptedCount > 0 && acceptedCount < requiredCount
                       return (
                         <tr key={req.id} className="hover:bg-canvas/70">
-                          <td className="max-w-[300px] px-3.5 py-3 align-top">
+                          <td className="max-w-[340px] px-3.5 py-3 align-top">
                             <strong className="block font-semibold text-ink">{req.title}</strong>
                             <span className="text-ink-muted">{formatRequirementCode(req.code)}</span>
-                            {req.reviewerFeedback && (
+                            {verifications.length > 0 ? (
+                              <ul className="mt-2 space-y-1.5" aria-label="Nhận xét của từng phản biện">
+                                {verifications.map((ver) => {
+                                  const accepted = ver.decision === 'ACCEPTED'
+                                  const rejected = ver.decision === 'REJECTED'
+                                  return (
+                                    <li
+                                      key={`${ver.assignmentId}-${ver.reviewerId}`}
+                                      className={`rounded-md border p-2 text-xs leading-relaxed ${
+                                        accepted
+                                          ? 'border-status-success-border bg-status-success-bg/60 text-status-success-text'
+                                          : rejected
+                                          ? 'border-status-error-border bg-status-error-bg/70 text-status-error-text'
+                                          : 'border-hairline bg-canvas text-ink-soft'
+                                      }`}
+                                    >
+                                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                        <strong className="font-bold">[{ver.reviewerName}]</strong>
+                                        <span className="font-semibold">
+                                          {accepted ? '✓ Chấp thuận' : rejected ? '✕ Yêu cầu sửa' : ver.decision}
+                                        </span>
+                                      </div>
+                                      {ver.feedback && <p className="mt-0.5">{ver.feedback}</p>}
+                                    </li>
+                                  )
+                                })}
+                              </ul>
+                            ) : req.reviewerFeedback ? (
                               <p
                                 className={`mt-1.5 rounded-md border p-2 text-xs leading-relaxed ${
                                   req.verificationStatus === 'ACCEPTED'
@@ -647,7 +679,7 @@ export function StudentReviewTimeline({
                               >
                                 <strong>Nhận xét:</strong> {req.reviewerFeedback}
                               </p>
-                            )}
+                            ) : null}
                           </td>
                           <td className="px-3 py-3 align-top whitespace-nowrap">
                             <span className="inline-flex items-center rounded-md bg-canvas px-2 py-0.5 font-medium text-ink-soft">
@@ -664,8 +696,30 @@ export function StudentReviewTimeline({
                               <span className="text-xs font-medium text-ink-muted">Tùy chọn</span>
                             )}
                           </td>
-                          <td className="px-3 py-3 align-top whitespace-nowrap">
-                            {getVerificationBadge(req.verificationStatus)}
+                          <td className="px-3 py-3 align-top">
+                            {isPartialApproval ? (
+                              <div className="space-y-1">
+                                <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-status-warning-border bg-status-warning-bg px-2.5 py-0.5 text-xs font-bold text-status-warning-text">
+                                  {acceptedCount}/{requiredCount} phản biện đã chấp thuận
+                                </span>
+                                <span className="block text-xs text-ink-muted">
+                                  Đang chờ phản biện còn lại
+                                </span>
+                              </div>
+                            ) : requiredCount > 1 && req.verificationStatus === 'ACCEPTED' ? (
+                              <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-status-success-border bg-status-success-bg px-2.5 py-0.5 text-xs font-semibold text-status-success-text">
+                                ✓ Chấp thuận ({Math.max(acceptedCount, requiredCount)}/{requiredCount})
+                              </span>
+                            ) : requiredCount > 1 && req.verificationStatus === 'REJECTED' ? (
+                              <div className="space-y-1">
+                                {getVerificationBadge(req.verificationStatus)}
+                                <span className="block text-xs text-ink-muted">
+                                  {acceptedCount} chấp thuận · {rejectedCount} yêu cầu sửa
+                                </span>
+                              </div>
+                            ) : (
+                              getVerificationBadge(req.verificationStatus)
+                            )}
                           </td>
                           <td className="max-w-[320px] px-3.5 py-3 align-top">
                             {req.latestArtifact ? (
