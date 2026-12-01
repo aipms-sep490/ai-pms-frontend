@@ -47,7 +47,7 @@ function renderSubmission(req = requirement) {
 }
 
 function linkField(): HTMLInputElement {
-  return screen.getByPlaceholderText(/SDD_v3\.pdf hoặc https/) as HTMLInputElement
+  return screen.getByPlaceholderText(/https:\/\/github\.com/i) as HTMLInputElement
 }
 
 function submitForm() {
@@ -83,9 +83,37 @@ describe('R3-04 external link evidence using the live contract', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  it.each(['DOCUMENT', 'LINK'] as const)('does not offer the external link contract for requirement type %s', type => {
+  it.each(['DOCUMENT', 'FILE'] as const)('does not offer the external link contract for requirement type %s', type => {
     renderSubmission({ ...requirement, type })
     expect(screen.queryByRole('button', { name: /Liên kết ngoài/ })).toBeNull()
+  })
+
+  it('offers link mode by default for LINK requirements such as PLAN and submits a trimmed HTTPS URL', async () => {
+    const { onSubmit, onClose } = renderSubmission({ ...requirement, code: 'PLAN', type: 'LINK' })
+    expect(screen.getByRole('button', { name: /Liên kết ngoài/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Tải tệp lên/ })).toBeNull()
+    fireEvent.change(linkField(), { target: { value: ' https://docs.google.com/spreadsheets/d/plan ' } })
+    fireEvent.change(screen.getByRole('textbox', { name: /Giải trình|Ghi chú/ }), { target: { value: 'Kế hoạch tiến độ liên ngành' } })
+    submitForm()
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      mode: 'link', linkUrl: 'https://docs.google.com/spreadsheets/d/plan', artifactName: 'https://docs.google.com/spreadsheets/d/plan', notes: 'Kế hoạch tiến độ liên ngành',
+    })))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows a legacy file warning with download access when a LINK requirement has a previously uploaded binary file', () => {
+    render(<EvidenceDownloadButton projectId="40006" gateCode="G1" requirement={{
+      ...requirement,
+      code: 'PLAN',
+      type: 'LINK',
+      latestArtifact: {
+        version: 7, filename: 'plan.docx', submittedAt: '2026-12-01', submittedBy: 'Student',
+        contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        sizeBytes: 12345, sha256: 'abc', downloadUrl: '/api/v1/projects/40006/review-gates/G1/requirements/21/evidence/7/download', linkUrl: null,
+      },
+    }} />)
+    expect(screen.getByText(/nộp phiên bản mới bằng đường dẫn HTTPS hợp lệ/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Tải tệp v7/ })).toBeTruthy()
   })
 
   it('enables submission for a real EXTERNAL_LINK requirement from server capabilities', () => {

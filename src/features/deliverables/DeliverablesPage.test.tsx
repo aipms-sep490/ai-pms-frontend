@@ -195,3 +195,78 @@ it('ignores a late version response after closing and opening another deliverabl
   await waitFor(() => expect(screen.queryByText('Phản hồi tải cũ')).toBeNull())
   expect(screen.getByRole('dialog', { name: 'Lịch sử phiên bản' }).textContent).toContain('Sản phẩm cuối')
 })
+
+describe('DeliverablesPage authority, scope, and past due-date validation', () => {
+  const majors = [
+    { id: 1, majorId: 20002, majorCode: 'SE', majorName: 'Kỹ thuật phần mềm' },
+    { id: 2, majorId: 20003, majorCode: 'MKT', majorName: 'Marketing' },
+  ]
+
+  function renderWithAccess(opts: { actor: 'student' | 'supervisor' | 'mentor'; canManageStructure: boolean; readOnly?: boolean }) {
+    return render(
+      <MemoryRouter>
+        <ExecutionAccessProvider value={{
+          project: { id: 9, teamId: 1, teamName: 'Demo team', code: 'P9', title: 'Demo', status: 'ACTIVE', registeredAt: '2026-09-01', createdBy: 1, createdByName: 'Demo', createdAt: '2026-09-01', updatedAt: '2026-09-01', concurrencyToken: 'token', majors, tags: [] },
+          actor: opts.actor,
+          canManageStructure: opts.canManageStructure,
+          readOnly: opts.readOnly ?? false,
+          routeBase: opts.actor === 'student' ? '/project' : '/supervisor/projects/9',
+        }}>
+          <DeliverablesPage />
+        </ExecutionAccessProvider>
+      </MemoryRouter>,
+    )
+  }
+
+  it('allows an assigned supervisor to create deliverables even when canManageStructure is false and sends scope and major', async () => {
+    api.createDeliverable.mockResolvedValue({ ...item, id: 12, title: 'SRS ngành SE', evidenceScope: 'MAJOR_SPECIFIC', targetMajorId: 20002, isSupervisorCreated: true })
+    renderWithAccess({ actor: 'supervisor', canManageStructure: false })
+    await screen.findByText('Báo cáo thiết kế')
+    fireEvent.click(screen.getByRole('button', { name: /Tạo hạng mục/ }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText(/Tên hạng mục/), { target: { value: 'SRS ngành SE' } })
+    fireEvent.change(within(dialog).getByLabelText(/Loại hạng mục/), { target: { value: 'SRS' } })
+    fireEvent.change(within(dialog).getByLabelText(/Phạm vi áp dụng/), { target: { value: 'MAJOR_SPECIFIC' } })
+    fireEvent.change(within(dialog).getByLabelText(/Ngành áp dụng/), { target: { value: '20002' } })
+    fireEvent.change(within(dialog).getByLabelText('Hạn nộp theo giờ Việt Nam'), { target: { value: '2099-05-10T18:00' } })
+    fireEvent.submit(within(dialog).getByRole('button', { name: 'Lưu hạng mục' }).closest('form')!)
+    await waitFor(() => expect(api.createDeliverable).toHaveBeenCalledWith(9, expect.objectContaining({
+      title: 'SRS ngành SE',
+      deliverableType: 'SRS',
+      evidenceScope: 'MAJOR_SPECIFIC',
+      targetMajorId: 20002,
+      targetStudentId: null,
+    })))
+  })
+
+  it('blocks creating a deliverable with a past due date before calling the server', async () => {
+    renderWithAccess({ actor: 'supervisor', canManageStructure: false })
+    await screen.findByText('Báo cáo thiết kế')
+    fireEvent.click(screen.getByRole('button', { name: /Tạo hạng mục/ }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText(/Tên hạng mục/), { target: { value: 'Hạng mục quá khứ' } })
+    fireEvent.change(within(dialog).getByLabelText('Hạn nộp theo giờ Việt Nam'), { target: { value: '2020-01-01T10:00' } })
+    fireEvent.submit(within(dialog).getByRole('button', { name: 'Lưu hạng mục' }).closest('form')!)
+    expect((await within(dialog).findAllByRole('alert'))[0].textContent).toContain('sau thời điểm hiện tại')
+    expect(api.createDeliverable).not.toHaveBeenCalled()
+  })
+
+  it('hides edit and delete controls for student leader on supervisor-created mandatory deliverables', async () => {
+    api.getDeliverables.mockResolvedValue({
+      items: [
+        { ...item, id: 10, title: 'Yêu cầu GVHD bắt buộc', latestVersion: 0, isSupervisorCreated: true, evidenceScope: 'COMMON' },
+        { ...item, id: 11, title: 'Bản nháp nội bộ nhóm', latestVersion: 0, isSupervisorCreated: false, evidenceScope: 'COMMON' },
+      ],
+      page: 1, pageSize: 10, totalCount: 2, totalPages: 1,
+    })
+    renderWithAccess({ actor: 'student', canManageStructure: true })
+    await screen.findByText('Yêu cầu GVHD bắt buộc')
+    expect(screen.getByRole('button', { name: /Tạo hạng mục nội bộ/ })).toBeTruthy()
+    const rows = screen.getAllByRole('article')
+    expect(within(rows[0]).getByText('Yêu cầu GVHD')).toBeTruthy()
+    expect(within(rows[0]).queryByRole('button', { name: 'Sửa' })).toBeNull()
+    expect(within(rows[0]).queryByRole('button', { name: 'Xóa' })).toBeNull()
+    expect(within(rows[1]).getByRole('button', { name: 'Sửa' })).toBeTruthy()
+    expect(within(rows[1]).getByRole('button', { name: 'Xóa' })).toBeTruthy()
+  })
+})

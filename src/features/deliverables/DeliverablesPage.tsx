@@ -14,7 +14,8 @@ import { ExIcon, ExPagination, ExState, ExecutionPage } from '../execution/execu
 import { useExecutionAccess } from '../execution/context/ExecutionAccessContext'
 import { deliverableError, needsAuthoritativeRefresh } from './deliverable-errors'
 import type { WorkflowErrorFeedback } from '../execution/execution-error-codes'
-import type { Deliverable, DeliverableFeedback, DeliverableStatus, DeliverableVersion, SaveDeliverable } from './deliverable-types'
+import type { Deliverable, DeliverableEvidenceScope, DeliverableFeedback, DeliverableStatus, DeliverableVersion, SaveDeliverable } from './deliverable-types'
+import type { ProjectMajorDto, TeamMemberDto } from '../../types/backend'
 import './deliverables.css'
 import { DeliverableAiReviewModal } from './DeliverableAiReviewModal'
 import { env } from '../../app/config/env'
@@ -23,7 +24,23 @@ const statusLabel: Record<DeliverableStatus, string> = {
   DRAFT: 'Bản nháp', OPEN: 'Đang mở', SUBMITTED: 'Chờ duyệt', ACCEPTED: 'Đã chấp nhận', REJECTED: 'Cần chỉnh sửa', CLOSED: 'Đã khóa',
 }
 const statuses = Object.keys(statusLabel) as DeliverableStatus[]
-const defaultTypeOptions = ['DOCUMENT', 'REPORT', 'SOURCE_CODE', 'PRESENTATION', 'PROTOTYPE', 'DATASET']
+const defaultTypeOptions = ['SRS', 'DOCUMENT', 'DESIGN', 'REPORT', 'SOURCE_CODE', 'PRESENTATION', 'PROTOTYPE', 'DATASET', 'OTHER']
+const typeLabelMap: Record<string, string> = {
+  SRS: 'Đặc tả yêu cầu (SRS)',
+  DOCUMENT: 'Tài liệu kỹ thuật',
+  DESIGN: 'Thiết kế kiến trúc / SDD',
+  REPORT: 'Báo cáo tiến độ / tổng kết',
+  SOURCE_CODE: 'Mã nguồn',
+  PRESENTATION: 'Slide thuyết trình',
+  PROTOTYPE: 'Bản thử nghiệm (Prototype)',
+  DATASET: 'Bộ dữ liệu (Dataset)',
+  OTHER: 'Hạng mục khác',
+}
+const scopeLabelMap: Record<DeliverableEvidenceScope, string> = {
+  COMMON: 'Cả đồ án (Chung)',
+  MAJOR_SPECIFIC: 'Theo chuyên ngành',
+  INDIVIDUAL: 'Cá nhân thành viên',
+}
 type DeliverableSort = 'default' | 'due_asc' | 'title_asc' | 'version_desc'
 type VersionState = PagedResult<DeliverableVersion> & { deliverableId: number }
 type FeedbackState = PagedResult<DeliverableFeedback> & { versionId: number }
@@ -36,7 +53,14 @@ export function DeliverablesPage() {
 }
 
 function DeliverablesView() {
-  const { project, actor, canManageStructure, readOnly, routeBase } = useExecutionAccess()
+  const { project, team, actor, canManageStructure, readOnly, routeBase } = useExecutionAccess()
+  const canCreateDeliverable = !readOnly && (actor === 'supervisor' || actor === 'mentor' || canManageStructure)
+  const canReviewDeliverable = !readOnly && (actor === 'supervisor' || actor === 'mentor')
+  const canManageItem = (item: Deliverable) => canCreateDeliverable && !(actor === 'student' && item.isSupervisorCreated)
+  const projectMajors = useMemo(() => project.majors ?? [], [project.majors])
+  const teamMembers = useMemo(() => team?.members ?? [], [team?.members])
+  const majorById = useMemo(() => new Map(projectMajors.map(m => [m.majorId, m])), [projectMajors])
+  const memberById = useMemo(() => new Map(teamMembers.map(m => [m.userId, m])), [teamMembers])
   const [params, setParams] = useSearchParams()
   const page = positivePage(params.get('page'))
   const status = statuses.includes(params.get('status') as DeliverableStatus) ? params.get('status') as DeliverableStatus : undefined
@@ -167,8 +191,30 @@ function DeliverablesView() {
 
   function saveDefinition(event: FormEvent<HTMLFormElement>, item?: Deliverable) {
     event.preventDefault()
-    const body = definitionFromForm(event.currentTarget)
-    if (!body) return
+    const parsed = definitionFromForm(event.currentTarget, item)
+    if (!parsed.body) {
+      if (parsed.fieldErrors) {
+        setError({
+          message: 'Kiểm tra các trường thông tin hạng mục trước khi lưu.',
+          retryable: false,
+          fieldErrors: parsed.fieldErrors,
+          target: { kind: 'definition', id: item?.id ?? null },
+        })
+      }
+      return
+    }
+    const body = parsed.body
+    const existingDueIso = item?.dueAt ? new Date(utcTimestamp(item.dueAt)).toISOString() : null
+    const dueChanged = !item || body.dueAt !== existingDueIso
+    if (body.dueAt && dueChanged && new Date(body.dueAt).getTime() <= Date.now()) {
+      setError({
+        message: 'Hạn nộp phải nằm sau thời điểm hiện tại.',
+        retryable: false,
+        fieldErrors: { dueAt: 'Hạn nộp phải nằm sau thời điểm hiện tại.' },
+        target: { kind: 'definition', id: item?.id ?? null },
+      })
+      return
+    }
     void mutate(
       () => item ? api.updateDeliverable(item.id, body) : api.createDeliverable(project.id, body),
       item ? 'Đã cập nhật định nghĩa hạng mục.' : 'Đã tạo hạng mục cần nộp.',
@@ -261,9 +307,9 @@ function DeliverablesView() {
           <button className="ex-button ex-button-icon" type="button" aria-label="Làm mới" title="Làm mới" disabled={loading} onClick={() => setRevision(v => v + 1)}>
             <ExIcon name="refresh" />
           </button>
-          {canManageStructure && (
+          {canCreateDeliverable && (
             <button className="ex-button ex-button-primary" type="button" onClick={() => { setError(null); setShowCreate(true); setEditing(null) }}>
-              <ExIcon name="add" />Tạo hạng mục
+              <ExIcon name="add" />{actor === 'student' ? 'Tạo hạng mục nội bộ' : 'Tạo hạng mục'}
             </button>
           )}
         </>
@@ -281,11 +327,21 @@ function DeliverablesView() {
         </div>
       )}
 
-      {showCreate && canManageStructure && (
-        <Modal open title="Tạo hạng mục cần nộp" description="Loại hạng mục và hạn nộp sẽ được kiểm tra khi lưu." busy={busy} onClose={() => setShowCreate(false)}>
+      {showCreate && canCreateDeliverable && (
+        <Modal
+          open
+          title={actor === 'student' ? 'Tạo hạng mục nội bộ nhóm' : 'Tạo hạng mục cần nộp'}
+          description={actor === 'student'
+            ? 'Dùng để nộp bản nháp nội bộ xin nhận xét GVHD; các yêu cầu bắt buộc do GVHD / Cổng thẩm định quy định.'
+            : 'Phân loại hạng mục, phạm vi ngành và hạn nộp (phải ở tương lai) sẽ được kiểm tra khi lưu.'}
+          busy={busy}
+          onClose={() => setShowCreate(false)}
+        >
           {error?.target?.kind === 'definition' && error.target.id === null && <p className="ex-notice ex-notice-error" role="alert">{error.message}</p>}
           <DefinitionForm
             item={null}
+            majors={projectMajors}
+            members={teamMembers}
             busy={busy}
             fieldErrors={error?.target?.kind === 'definition' && error.target.id === null ? error.fieldErrors : undefined}
             onSubmit={saveDefinition}
@@ -294,11 +350,13 @@ function DeliverablesView() {
         </Modal>
       )}
 
-      {editing && canManageStructure && (
-        <Modal open title={`Sửa ${editing.title}`} description="Cập nhật yêu cầu đầu ra và hạn nộp." busy={busy} onClose={() => setEditing(null)}>
+      {editing && canManageItem(editing) && (
+        <Modal open title={`Sửa ${editing.title}`} description="Cập nhật yêu cầu đầu ra, phạm vi và hạn nộp." busy={busy} onClose={() => setEditing(null)}>
           {error?.target?.kind === 'definition' && error.target.id === editing.id && <p className="ex-notice ex-notice-error" role="alert">{error.message}</p>}
           <DefinitionForm
             item={editing}
+            majors={projectMajors}
+            members={teamMembers}
             busy={busy}
             fieldErrors={error?.target?.kind === 'definition' && error.target.id === editing.id ? error.fieldErrors : undefined}
             onSubmit={saveDefinition}
@@ -419,20 +477,42 @@ function DeliverablesView() {
             message={hasActiveFilters ? 'Thử xóa bộ lọc để xem toàn bộ hạng mục cần nộp.' : 'Tạo hạng mục đầu tiên để theo dõi các phiên bản bàn giao của nhóm.'}
             action={hasActiveFilters ? (
               <button type="button" className="ex-button" onClick={clearAll}>Xóa bộ lọc</button>
-            ) : canManageStructure ? (
-              <button type="button" className="ex-button ex-button-primary" onClick={() => setShowCreate(true)}><ExIcon name="add" />Tạo hạng mục đầu tiên</button>
+            ) : canCreateDeliverable ? (
+              <button type="button" className="ex-button ex-button-primary" onClick={() => setShowCreate(true)}><ExIcon name="add" />{actor === 'student' ? 'Tạo hạng mục nội bộ đầu tiên' : 'Tạo hạng mục đầu tiên'}</button>
             ) : undefined}
           />
         ) : data && (
           <>
             <div className="deliverable-list-heading"><span>Hạng mục</span><span>Trạng thái</span><span>Phiên bản</span><span>Thao tác</span></div>
             <div>
-              {sortedItems.map((item) => (
+              {sortedItems.map((item) => {
+                const targetMajor = item.targetMajorId ? majorById.get(item.targetMajorId) : undefined
+                const targetMember = item.targetStudentId ? memberById.get(item.targetStudentId) : undefined
+                const scopeBadge = item.evidenceScope === 'MAJOR_SPECIFIC'
+                  ? `Ngành ${targetMajor?.majorCode ?? targetMajor?.majorName ?? `#${item.targetMajorId ?? ''}`}`
+                  : item.evidenceScope === 'INDIVIDUAL'
+                    ? `Cá nhân${targetMember ? `: ${targetMember.fullName}` : ''}`
+                    : item.evidenceScope === 'COMMON'
+                      ? 'Cả đồ án'
+                      : null
+                return (
                 <article className="deliverable-row" key={item.id}>
                   <div className="deliverable-main">
-                    <h2>{item.title}</h2>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2>{item.title}</h2>
+                      {item.isSupervisorCreated && (
+                        <span className="inline-flex items-center rounded-full border border-primary/25 bg-primary-subtle px-2 py-0.5 text-xs font-semibold text-primary">
+                          Yêu cầu GVHD
+                        </span>
+                      )}
+                      {scopeBadge && (
+                        <span className="inline-flex items-center rounded-full border border-hairline bg-canvas px-2 py-0.5 text-xs font-medium text-ink-soft">
+                          {scopeBadge}
+                        </span>
+                      )}
+                    </div>
                     <p>{item.description || 'Chưa có mô tả.'}</p>
-                    <small>{item.deliverableType ? displayLabel(item.deliverableType) : 'Chưa phân loại'}{item.dueAt ? ` • Hạn ${formatDate(item.dueAt)}` : ' • Không đặt hạn riêng'}</small>
+                    <small>{item.deliverableType ? (typeLabelMap[item.deliverableType] ?? displayLabel(item.deliverableType)) : 'Chưa phân loại'}{item.dueAt ? ` • Hạn ${formatDate(item.dueAt)}` : ' • Không đặt hạn riêng'}</small>
                   </div>
                   <span className={`ex-badge ex-badge-${item.status}`}>{statusLabel[item.status] ?? 'Trạng thái chưa xác định'}</span>
                   <span className="deliverable-version">V{item.latestVersion}</span>
@@ -445,19 +525,20 @@ function DeliverablesView() {
                         <ExIcon name="upload_file" />Nộp phiên bản
                       </button>
                     )}
-                    {canManageStructure && (
+                    {canManageItem(item) && (
                       <button className="ex-button !min-h-9 !py-1.5 !px-3 !text-xs" type="button" onClick={() => { setError(null); setEditing(item); setShowCreate(false) }}>
                         Sửa
                       </button>
                     )}
-                    {canManageStructure && ['DRAFT', 'OPEN'].includes(item.status) && item.latestVersion === 0 && (
+                    {canManageItem(item) && ['DRAFT', 'OPEN'].includes(item.status) && item.latestVersion === 0 && (
                       <button className="ex-button !min-h-9 !py-1.5 !px-3 !text-xs !text-status-error-text" type="button" onClick={() => setDeleteTarget(item)}>
                         Xóa
                       </button>
                     )}
                   </div>
                 </article>
-              ))}
+                )
+              })}
             </div>
             {data.totalPages > 1 && (
               <ExPagination page={page} pages={data.totalPages} total={data.totalCount} busy={loading} onPage={(next) => { const query = new URLSearchParams(params); query.set('page', String(next)); setParams(query) }} />
@@ -509,7 +590,10 @@ function DeliverablesView() {
                       {!readOnly && env.aiDeliverableReviewEnabled && actor === 'student' && (
                         <button className="ex-text-button" type="button" disabled={busy} onClick={() => setReviewVersionTarget(version)}>Kiểm tra bằng AI</button>
                       )}
-                      {!readOnly && actor === 'supervisor' && version.status === 'SUBMITTED' && version.versionNumber === selected.latestVersion && (
+                      {actor === 'student' && version.status === 'SUBMITTED' && version.versionNumber === selected.latestVersion && (
+                        <small className="col-span-full text-xs text-ink-muted">Đang chờ giảng viên hướng dẫn xem xét và phê duyệt phiên bản này.</small>
+                      )}
+                      {canReviewDeliverable && version.status === 'SUBMITTED' && version.versionNumber === selected.latestVersion && (
                         <form className="deliverable-review" onSubmit={(event) => reviewVersion(event, version)}>
                           <label>Quyết định<select name="decision"><option value="ACCEPTED">Chấp nhận</option><option value="REJECTED">Yêu cầu chỉnh sửa</option></select></label>
                           <label>Nhận xét bắt buộc<input aria-label={`Nhận xét V${version.versionNumber}`} name="feedback" required maxLength={10000} /></label>
@@ -554,18 +638,132 @@ function DeliverablesView() {
   )
 }
 
-function DefinitionForm({ item, busy, fieldErrors, onSubmit, onCancel }: {
-  item: Deliverable | null; busy: boolean; fieldErrors?: Record<string, string>; onSubmit: (event: FormEvent<HTMLFormElement>, item?: Deliverable) => void; onCancel: () => void
+function DefinitionForm({ item, majors, members, busy, fieldErrors, onSubmit, onCancel }: {
+  item: Deliverable | null
+  majors: ProjectMajorDto[]
+  members: TeamMemberDto[]
+  busy: boolean
+  fieldErrors?: Record<string, string>
+  onSubmit: (event: FormEvent<HTMLFormElement>, item?: Deliverable) => void
+  onCancel: () => void
 }) {
-  const field = (name: 'title' | 'deliverableType' | 'description' | 'dueAt') => fieldErrors?.[name] && <small role="alert">{fieldErrors[name]}</small>
+  const scopeLocked = Boolean(item && item.latestVersion > 0)
+  const hasMajors = majors.length > 0
+  const initialScope: DeliverableEvidenceScope | '' = item?.evidenceScope ?? (hasMajors ? 'COMMON' : '')
+  const [scope, setScope] = useState<DeliverableEvidenceScope | ''>(initialScope)
+  const [selectedMajorId, setSelectedMajorId] = useState<string>(item?.targetMajorId ? String(item.targetMajorId) : (majors[0] ? String(majors[0].majorId) : ''))
+  const [selectedStudentId, setSelectedStudentId] = useState<string>(item?.targetStudentId ? String(item.targetStudentId) : '')
+
+  const existingType = item?.deliverableType
+  const availableTypes = useMemo(() => {
+    const list = [...defaultTypeOptions]
+    if (existingType && !list.includes(existingType)) list.unshift(existingType)
+    return list
+  }, [existingType])
+
+  const filteredMembers = useMemo(() => {
+    const majorNum = Number(selectedMajorId)
+    if (!Number.isFinite(majorNum) || majorNum <= 0) return members
+    const matched = members.filter(m => m.majorId === majorNum)
+    return matched.length > 0 ? matched : members
+  }, [members, selectedMajorId])
+
+  const field = (name: 'title' | 'deliverableType' | 'description' | 'dueAt' | 'evidenceScope' | 'targetMajorId' | 'targetStudentId') =>
+    fieldErrors?.[name] && <small role="alert">{fieldErrors[name]}</small>
+
   return (
     <form className="ex-form !p-0" onSubmit={(event) => onSubmit(event, item ?? undefined)}>
       <fieldset disabled={busy}>
         <div className="ex-fields">
           <label>Tên hạng mục *<input autoFocus name="title" required maxLength={255} defaultValue={item?.title ?? ''} aria-invalid={fieldErrors?.title ? true : undefined} />{field('title')}</label>
-          <label>Loại hạng mục<input name="deliverableType" maxLength={50} defaultValue={item?.deliverableType ?? ''} placeholder="Ví dụ: Tài liệu kỹ thuật" aria-invalid={fieldErrors?.deliverableType ? true : undefined} />{field('deliverableType')}</label>
+          <label>
+            Loại hạng mục
+            <select name="deliverableType" defaultValue={item?.deliverableType ?? 'DOCUMENT'} aria-invalid={fieldErrors?.deliverableType ? true : undefined}>
+              <option value="">Chưa phân loại</option>
+              {availableTypes.map(t => (
+                <option key={t} value={t}>{typeLabelMap[t] ?? displayLabel(t)}</option>
+              ))}
+            </select>
+            {field('deliverableType')}
+          </label>
+          {hasMajors && (
+            <>
+              <label>
+                Phạm vi áp dụng
+                <select
+                  name="evidenceScope"
+                  value={scope}
+                  disabled={scopeLocked}
+                  aria-invalid={fieldErrors?.evidenceScope ? true : undefined}
+                  onChange={e => {
+                    const next = e.target.value as DeliverableEvidenceScope | ''
+                    setScope(next)
+                    if (next === 'COMMON' || next === '') {
+                      setSelectedStudentId('')
+                    } else if (!selectedMajorId && majors[0]) {
+                      setSelectedMajorId(String(majors[0].majorId))
+                    }
+                  }}
+                >
+                  <option value="COMMON">{scopeLabelMap.COMMON}</option>
+                  <option value="MAJOR_SPECIFIC">{scopeLabelMap.MAJOR_SPECIFIC}</option>
+                  {members.length > 0 && <option value="INDIVIDUAL">{scopeLabelMap.INDIVIDUAL}</option>}
+                </select>
+                {scopeLocked && <small className="text-xs text-ink-muted">Không thể đổi phạm vi sau khi đã có phiên bản nộp.</small>}
+                {field('evidenceScope')}
+              </label>
+              {(scope === 'MAJOR_SPECIFIC' || scope === 'INDIVIDUAL') && (
+                <label>
+                  Ngành áp dụng *
+                  <select
+                    name="targetMajorId"
+                    required
+                    disabled={scopeLocked}
+                    value={selectedMajorId}
+                    aria-invalid={fieldErrors?.targetMajorId ? true : undefined}
+                    onChange={e => { setSelectedMajorId(e.target.value); setSelectedStudentId('') }}
+                  >
+                    <option value="">Chọn chuyên ngành…</option>
+                    {majors.map(m => (
+                      <option key={m.majorId} value={String(m.majorId)}>{m.majorName} ({m.majorCode})</option>
+                    ))}
+                  </select>
+                  {field('targetMajorId')}
+                </label>
+              )}
+              {scope === 'INDIVIDUAL' && (
+                <label className="ex-full">
+                  Thành viên áp dụng *
+                  <select
+                    name="targetStudentId"
+                    required
+                    disabled={scopeLocked}
+                    value={selectedStudentId}
+                    aria-invalid={fieldErrors?.targetStudentId ? true : undefined}
+                    onChange={e => setSelectedStudentId(e.target.value)}
+                  >
+                    <option value="">Chọn thành viên nhóm…</option>
+                    {filteredMembers.map(m => (
+                      <option key={m.userId} value={String(m.userId)}>{m.fullName}</option>
+                    ))}
+                  </select>
+                  {field('targetStudentId')}
+                </label>
+              )}
+            </>
+          )}
           <label className="ex-full">Mô tả<textarea name="description" maxLength={10000} rows={4} defaultValue={item?.description ?? ''} aria-invalid={fieldErrors?.description ? true : undefined} />{field('description')}</label>
-          <label className="ex-full">Hạn nộp theo giờ Việt Nam<input name="dueAt" type="datetime-local" defaultValue={toDateTimeInput(item?.dueAt ?? null)} aria-invalid={fieldErrors?.dueAt ? true : undefined} />{field('dueAt')}</label>
+          <label className="ex-full">
+            Hạn nộp theo giờ Việt Nam
+            <input
+              name="dueAt"
+              type="datetime-local"
+              min={!item ? minDateTimeInput() : undefined}
+              defaultValue={toDateTimeInput(item?.dueAt ?? null)}
+              aria-invalid={fieldErrors?.dueAt ? true : undefined}
+            />
+            {field('dueAt')}
+          </label>
         </div>
         <div className="ex-form-footer">
           <button className="ex-button" type="button" onClick={onCancel}>Hủy</button>
@@ -590,12 +788,51 @@ function DeliverableFileInput({ title, id, disabled, error }: { title: string; i
   )
 }
 
-function definitionFromForm(form: HTMLFormElement): SaveDeliverable | null {
+function definitionFromForm(form: HTMLFormElement, existing?: Deliverable): { body: SaveDeliverable | null; fieldErrors?: Record<string, string> } {
   const data = new FormData(form)
   const title = String(data.get('title') ?? '').trim()
-  if (!title) return null
-  return { title, milestoneId: null, description: String(data.get('description') ?? '').trim() || null, deliverableType: String(data.get('deliverableType') ?? '').trim() || null, dueAt: toUtc(String(data.get('dueAt') ?? '')) }
+  if (!title) return { body: null, fieldErrors: { title: 'Vui lòng nhập tên hạng mục.' } }
+  const scopeLocked = Boolean(existing && existing.latestVersion > 0)
+  const rawScope = scopeLocked ? (existing?.evidenceScope ?? '') : String(data.get('evidenceScope') ?? '').trim()
+  const evidenceScope = rawScope === 'COMMON' || rawScope === 'MAJOR_SPECIFIC' || rawScope === 'INDIVIDUAL'
+    ? rawScope
+    : undefined
+  let targetMajorId: number | null | undefined = undefined
+  let targetStudentId: number | null | undefined = undefined
+  if (evidenceScope === 'COMMON') {
+    targetMajorId = null
+    targetStudentId = null
+  } else if (evidenceScope === 'MAJOR_SPECIFIC') {
+    const parsedMajor = scopeLocked ? (existing?.targetMajorId ?? 0) : Number(data.get('targetMajorId') ?? 0)
+    if (!Number.isSafeInteger(parsedMajor) || parsedMajor <= 0) {
+      return { body: null, fieldErrors: { targetMajorId: 'Hãy chọn chuyên ngành áp dụng.' } }
+    }
+    targetMajorId = parsedMajor
+    targetStudentId = null
+  } else if (evidenceScope === 'INDIVIDUAL') {
+    const parsedMajor = scopeLocked ? (existing?.targetMajorId ?? 0) : Number(data.get('targetMajorId') ?? 0)
+    const parsedStudent = scopeLocked ? (existing?.targetStudentId ?? 0) : Number(data.get('targetStudentId') ?? 0)
+    if (!Number.isSafeInteger(parsedMajor) || parsedMajor <= 0) {
+      return { body: null, fieldErrors: { targetMajorId: 'Hãy chọn chuyên ngành áp dụng.' } }
+    }
+    if (!Number.isSafeInteger(parsedStudent) || parsedStudent <= 0) {
+      return { body: null, fieldErrors: { targetStudentId: 'Hãy chọn thành viên áp dụng.' } }
+    }
+    targetMajorId = parsedMajor
+    targetStudentId = parsedStudent
+  }
+  return {
+    body: {
+      title,
+      milestoneId: existing?.milestoneId ?? null,
+      description: String(data.get('description') ?? '').trim() || null,
+      deliverableType: String(data.get('deliverableType') ?? '').trim() || null,
+      dueAt: toUtc(String(data.get('dueAt') ?? '')),
+      ...(evidenceScope ? { evidenceScope, targetMajorId, targetStudentId } : {}),
+    },
+  }
 }
+function minDateTimeInput() { return toDateTimeInput(new Date(Date.now() + 60_000).toISOString()) }
 function positivePage(value: string | null) { const parsed = Number(value ?? 1); return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1 }
 function toUtc(value: string): string | null { return value ? new Date(`${value}:00+07:00`).toISOString() : null }
 function toDateTimeInput(value: string | null) { if (!value) return ''; const date = new Date(utcTimestamp(value)); if (Number.isNaN(date.getTime())) return ''; return new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(date).replace(' ', 'T') }

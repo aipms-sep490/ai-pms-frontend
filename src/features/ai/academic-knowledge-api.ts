@@ -57,6 +57,19 @@ export function knowledgeFailure(reason: unknown, action = 'load'): KnowledgeFai
       ? 'Chưa thể công bố ở trạng thái hiện tại. Cần có bản nháp với nội dung hợp lệ; tài liệu đã ngừng sử dụng không thể công bố. Tải lại danh sách để kiểm tra.'
       : 'Trạng thái tài liệu hoặc phiên bản không còn phù hợp. Kiểm tra phiên bản trùng và tình trạng ngừng sử dụng trước khi thao tác lại.', retryable: false }
     if (reason.status === 400 || reason.status === 422) {
+      if (action === 'extract') {
+        const detail = reason.problem?.detail?.trim()
+        const safeVietnameseDetail = detail
+          && detail.length <= 280
+          && !/[\\/]|\b(?:Exception|StackTrace|PRIVATE_|internal)\b/i.test(detail)
+          && /[àáảãạăắằẳẵặâấầẩẫậđèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ]/i.test(detail)
+        return {
+          message: safeVietnameseDetail
+            ? detail
+            : 'Không thể trích xuất nội dung từ tệp này. Kiểm tra định dạng (PDF có lớp chữ, DOCX, XLSX, TXT/MD), dung lượng tối đa 10 MB và đảm bảo tệp không bị mã hóa.',
+          retryable: false,
+        }
+      }
       const fields: KnowledgeFailure['fields'] = {}
       const messages = { title: 'Kiểm tra tên tài liệu.', version: 'Kiểm tra phiên bản.', content: 'Kiểm tra nội dung tài liệu.', effectiveFrom: 'Kiểm tra thời điểm bắt đầu hiệu lực.', effectiveTo: 'Kiểm tra thời điểm hết hiệu lực.' }
       for (const key of Object.keys(messages) as (keyof typeof messages)[]) {

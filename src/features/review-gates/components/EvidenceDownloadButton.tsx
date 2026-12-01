@@ -12,7 +12,9 @@ export function EvidenceDownloadButton({ projectId, gateCode, requirement }: {
   const [error, setError] = useState<string | null>(null)
   const artifact = requirement.latestArtifact
   if (!artifact) return null
-  if (isLinkArtifact(artifact) || requirement.type === 'LINK') {
+  const requiresLink = requirement.type === 'LINK' || requirement.type === 'EXTERNAL_LINK'
+  const isLegacyFileOnLinkReq = !isLinkArtifact(artifact) && requiresLink && Boolean(artifact.downloadUrl) && (artifact.sizeBytes ?? 0) > 0
+  if (isLinkArtifact(artifact) || (requiresLink && !isLegacyFileOnLinkReq)) {
     const link = safeEvidenceLink(artifact.linkUrl ?? artifact.filename)
     return link ? <a href={link} target="_blank" rel="noopener noreferrer" title={link}
       aria-label={`Mở minh chứng ngoài hệ thống: ${link}`}
@@ -49,6 +51,11 @@ export function EvidenceDownloadButton({ projectId, gateCode, requirement }: {
   const canAccessFile = Boolean(artifact.downloadUrl)
 
   return <div className="mt-2 space-y-1.5">
+    {isLegacyFileOnLinkReq && (
+      <p className="text-xs font-medium text-status-warning-text">
+        Yêu cầu này thuộc loại Liên kết (HTTPS). Tệp dưới đây được tải lên trước đó — vui lòng nộp phiên bản mới bằng đường dẫn HTTPS hợp lệ.
+      </p>
+    )}
     <div className="flex flex-wrap items-center gap-2">
       {canAccessFile && (
         <button

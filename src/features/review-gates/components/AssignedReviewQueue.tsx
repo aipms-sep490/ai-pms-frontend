@@ -453,7 +453,7 @@ export function AssignedReviewQueue({
                           <div className="mt-2.5 rounded-md border border-hairline bg-card p-2.5 text-ink-soft">
                             <div className="flex items-start justify-between gap-2">
                               <span className="min-w-0 font-semibold text-ink inline-flex flex-wrap items-center gap-1.5">
-                                <span>{isLinkArtifact(req.latestArtifact) || req.type === 'LINK' ? 'Liên kết minh chứng:' : 'Tệp minh chứng:'}</span>
+                                <span>{isLinkArtifact(req.latestArtifact) || req.type === 'LINK' || req.type === 'EXTERNAL_LINK' ? 'Liên kết minh chứng:' : 'Tệp minh chứng:'}</span>
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -613,7 +613,7 @@ export function AssignedReviewQueue({
 
       {/* Exact Artifact Version Preview Modal */}
       {previewingArtifact && (() => {
-        const isLink = isLinkArtifact(previewingArtifact) || previewingArtifact.requirementType === 'LINK'
+        const isLink = isLinkArtifact(previewingArtifact) || previewingArtifact.requirementType === 'LINK' || previewingArtifact.requirementType === 'EXTERNAL_LINK'
         const safeUrl = isLink ? safeEvidenceLink(previewingArtifact.linkUrl ?? previewingArtifact.filename) : null
         const canAccessFile = !isLink && Boolean(previewingArtifact.downloadUrl)
         return (

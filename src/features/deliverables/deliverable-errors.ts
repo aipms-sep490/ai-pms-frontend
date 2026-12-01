@@ -7,7 +7,10 @@ const fieldMessages: Record<string, string> = {
   title: 'Kiểm tra tên hạng mục.',
   description: 'Kiểm tra mô tả hạng mục.',
   deliverableType: 'Kiểm tra loại hạng mục.',
-  dueAt: 'Kiểm tra hạn nộp.',
+  dueAt: 'Hạn nộp phải nằm sau thời điểm hiện tại.',
+  evidenceScope: 'Kiểm tra phạm vi áp dụng của hạng mục.',
+  targetMajorId: 'Hãy chọn chuyên ngành áp dụng hợp lệ.',
+  targetStudentId: 'Hãy chọn thành viên áp dụng hợp lệ.',
   milestoneId: 'Kiểm tra mốc tiến độ đã chọn.',
   feedback: 'Kiểm tra nhận xét bắt buộc.',
 }

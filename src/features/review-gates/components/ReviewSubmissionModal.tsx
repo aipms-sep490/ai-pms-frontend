@@ -30,7 +30,18 @@ interface ReviewSubmissionModalProps {
   revisionRequired?: boolean
 }
 
-export function ReviewSubmissionModal({
+export function ReviewSubmissionModal(props: ReviewSubmissionModalProps) {
+  if (!props.requirement) return null
+  return (
+    <ReviewSubmissionModalBody
+      key={`${props.requirement.id}:${props.requirement.type}:${props.open ? 'open' : 'closed'}`}
+      {...props}
+      requirement={props.requirement}
+    />
+  )
+}
+
+function ReviewSubmissionModalBody({
   open,
   onClose,
   requirement,
@@ -41,9 +52,9 @@ export function ReviewSubmissionModal({
   onSubmit,
   onReload,
   revisionRequired = false,
-}: ReviewSubmissionModalProps) {
+}: Omit<ReviewSubmissionModalProps, 'requirement'> & { requirement: StudentGateRequirement }) {
   const isPermitted = canSubmit !== undefined ? canSubmit : isLeader
-  const externalLinkRequired = requirement?.type === 'EXTERNAL_LINK'
+  const externalLinkRequired = requirement.type === 'EXTERNAL_LINK' || requirement.type === 'LINK'
   const [submissionMode, setSubmissionMode] = useState<'file' | 'link'>(externalLinkRequired ? 'link' : 'file')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [isDragging, setIsDragging] = useState(false)
@@ -69,8 +80,6 @@ export function ReviewSubmissionModal({
     }).catch(() => { if (active) { setUploadPolicy(null); setPolicyState('unavailable') } })
     return () => { active = false }
   }, [open, externalLinkRequired])
-
-  if (!requirement) return null
 
   const currentVer = requirement.latestArtifact?.version ?? 0
   const nextVer = currentVer + 1
@@ -326,7 +335,7 @@ export function ReviewSubmissionModal({
                 disabled={!isPermitted || busy}
                 value={artifactName}
                 onChange={(e) => setArtifactName(e.target.value)}
-                placeholder="Ví dụ: SDD_v3.pdf hoặc https://github.com/.../pull/42"
+                placeholder="Ví dụ: SDD_v3.pdf"
                 className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 py-2 text-xs text-ink focus:border-primary focus:outline-hidden disabled:bg-canvas"
               />
               <p className="mt-1 text-xs text-ink-muted">
@@ -349,7 +358,7 @@ export function ReviewSubmissionModal({
               disabled={!isPermitted || busy}
               value={artifactName}
               onChange={(e) => setArtifactName(e.target.value)}
-              placeholder="Ví dụ: SDD_v3.pdf hoặc https://github.com/.../pull/42"
+              placeholder="Ví dụ: https://github.com/.../pull/42 hoặc https://docs.google.com/..."
               className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 py-2 text-xs text-ink focus:border-primary focus-visible:ring-2 focus-visible:ring-primary disabled:bg-canvas"
             />
             {linkError && <p id="external-evidence-url-error" role="alert" className="mt-1 text-xs text-status-error-text">{linkError}</p>}

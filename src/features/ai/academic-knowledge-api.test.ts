@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
+import { HttpError } from '../../services/http/http-client'
 import { readAllPages } from '../../services/api/paged-read'
 import * as knowledge from './academic-knowledge-api'
 
@@ -35,4 +36,15 @@ it('keeps draft, version, publish, retire and index as separate server operation
     await fn(9)
     expect(fetcher).toHaveBeenLastCalledWith(`/api/v1/academic/knowledge-documents/9/${action}`, expect.objectContaining({ method: 'POST', body: undefined }))
   }
+})
+
+it('uses an extraction-specific error message instead of the save-form error when extract-preview returns 400', () => {
+  const withViDetail = knowledge.knowledgeFailure(new HttpError('bad request', 400, { detail: 'PDF chưa có lớp văn bản.' }), 'extract')
+  expect(withViDetail.message).toBe('PDF chưa có lớp văn bản.')
+  expect(withViDetail.message).not.toContain('khoảng hiệu lực')
+
+  const withUnsafeDetail = knowledge.knowledgeFailure(new HttpError('bad request', 400, { detail: 'PRIVATE_STACK /var/file.docx' }), 'extract')
+  expect(withUnsafeDetail.message).toContain('Không thể trích xuất nội dung')
+  expect(withUnsafeDetail.message).not.toContain('PRIVATE_STACK')
+  expect(withUnsafeDetail.message).not.toContain('khoảng hiệu lực')
 })

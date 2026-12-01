@@ -1,5 +1,6 @@
 export type DeliverableStatus = 'DRAFT' | 'OPEN' | 'SUBMITTED' | 'ACCEPTED' | 'REJECTED' | 'CLOSED'
 export type DeliverableVersionStatus = 'SUBMITTED' | 'ACCEPTED' | 'REJECTED'
+export type DeliverableEvidenceScope = 'COMMON' | 'MAJOR_SPECIFIC' | 'INDIVIDUAL'
 
 export interface Deliverable {
   id: number
@@ -12,6 +13,10 @@ export interface Deliverable {
   status: DeliverableStatus
   createdBy: number
   latestVersion: number
+  evidenceScope?: DeliverableEvidenceScope | null
+  targetMajorId?: number | null
+  targetStudentId?: number | null
+  isSupervisorCreated?: boolean
 }
 
 export interface DeliverableVersion {
@@ -42,6 +47,9 @@ export interface SaveDeliverable {
   description: string | null
   deliverableType: string | null
   dueAt: string | null
+  evidenceScope?: DeliverableEvidenceScope | null
+  targetMajorId?: number | null
+  targetStudentId?: number | null
 }
 export interface DeliverableReviewCriterion { criterionId: number; criterionName: string; status: 'PASS' | 'PARTIAL' | 'MISSING' | string; findings: string[]; missingEvidence: string[]; suggestions: string[] }
 export interface DeliverableReviewResponse { runId: number; projectId: number; deliverableVersionId: number; status: string; readiness: string; readinessPercent: number; summary: string; criteria: DeliverableReviewCriterion[]; citations: Array<{ title: string; version: string; section: string }>; insufficientEvidence: boolean; limitationNote: string | null; generationStatus: string }
