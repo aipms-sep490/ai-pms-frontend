@@ -30,7 +30,7 @@ import { schemeStatusTone } from '../../../components/ui/status-badge-tone'
 const pendingActionLabel: Record<string, string> = {
   begin: 'bắt đầu thẩm định',
   approve: 'phê duyệt đề cương',
-  'lead-override': 'phê duyệt vượt quyền (Lead Override)',
+  'lead-override': 'phê duyệt cuối bởi Khoa chủ trì',
   reject: 'từ chối đề cương',
   revision: 'yêu cầu chỉnh sửa',
   department: 'ghi nhận ý kiến bộ môn',
@@ -313,7 +313,7 @@ export function ProjectReviewPage() {
       : decision === 'REVISION_REQUIRED'
         ? 'Ghi nhận yêu cầu chỉnh sửa'
         : 'Ghi nhận từ chối'
-    if (await requestConfirmation({ title, description: 'Quyết định của bộ môn được ghi nhận cho phiên bản đăng ký hiện tại; Khoa chủ trì sẽ tổng hợp phản hồi (POL-02) hoặc quyết định cuối.', confirmLabel, danger: decision === 'REJECTED' }) === null) return
+    if (await requestConfirmation({ title, description: 'Quyết định của bộ môn được ghi nhận cho phiên bản đăng ký hiện tại; Khoa chủ trì sẽ tổng hợp phản hồi hoặc quyết định cuối.', confirmLabel, danger: decision === 'REJECTED' }) === null) return
     const ok = await review.decideParticipatingDepartment(decision, reason.trim() || undefined)
     setMessage(ok ? 'Đã ghi nhận quyết định của bộ môn và cập nhật hồ sơ.' : 'Không thể ghi nhận thao tác. Vui lòng tải lại và thử lại.')
     if (ok) setReason('')
@@ -322,7 +322,7 @@ export function ProjectReviewPage() {
   const submitLeadOverride = async () => {
     const trimmed = overrideReason.trim()
     if (trimmed.length < 20) {
-      setOverrideError('Lý do phê duyệt vượt quyền (Lead Override) phải có ít nhất 20 ký tự.')
+      setOverrideError('Lý do phê duyệt cuối của Khoa chủ trì phải có ít nhất 20 ký tự.')
       return
     }
     setOverrideError(null)
@@ -330,9 +330,9 @@ export function ProjectReviewPage() {
     if (ok) {
       setOverrideModalOpen(false)
       setOverrideReason('')
-      setMessage('Đã thực hiện phê duyệt vượt quyền (Lead Override - POL-02) và thông báo cho các Khoa liên quan.')
+      setMessage('Đã thực hiện phê duyệt cuối bởi Khoa chủ trì và thông báo cho các Khoa liên quan.')
     } else {
-      setOverrideError(review.error?.message ?? 'Không thể phê duyệt vượt quyền lúc này.')
+      setOverrideError(review.error?.message ?? 'Không thể phê duyệt lúc này.')
     }
   }
 
@@ -436,19 +436,19 @@ export function ProjectReviewPage() {
             <div role="status" className={`rounded-xl border p-3.5 text-xs font-medium ${review.detail.slaState === 'ESCALATED_3WD' ? 'border-status-error-border bg-status-error-bg text-status-error-text' : 'border-status-warning-border bg-status-warning-bg text-status-warning-text'}`}>
               <p className="font-bold">
                 {review.detail.slaState === 'ESCALATED_3WD'
-                  ? `Quá hạn SLA đồng duyệt (${review.detail.elapsedWorkingDays ?? 3} ngày làm việc)`
-                  : `Nhắc SLA thẩm định (${review.detail.elapsedWorkingDays ?? 2} ngày làm việc)`}
+                  ? `Quá hạn thời gian đồng thẩm định (${review.detail.elapsedWorkingDays ?? 3} ngày làm việc)`
+                  : `Nhắc hạn đồng thẩm định (${review.detail.elapsedWorkingDays ?? 2} ngày làm việc)`}
               </p>
               <p className="mt-1">
                 {review.detail.slaState === 'ESCALATED_3WD'
-                  ? 'Đơn vị phối hợp chưa phản hồi quá 3 ngày làm việc. Khoa chủ trì có thể phê duyệt vượt quyền (Lead Override) theo POL-02.'
+                  ? 'Đơn vị phối hợp chưa phản hồi quá 3 ngày làm việc. Khoa chủ trì có thể thực hiện phê duyệt cuối cùng.'
                   : 'Hồ sơ đã chờ phản hồi từ 2 ngày làm việc trở lên.'}
               </p>
             </div>
           )}
           {review.detail?.consolidatedRevisionNotes && (
             <section className="rounded-xl border border-status-warning-border bg-status-warning-bg p-4 text-xs text-status-warning-text space-y-1">
-              <h3 className="font-bold uppercase tracking-wider">Tổng hợp góp ý chỉnh sửa (POL-02)</h3>
+              <h3 className="font-semibold">Tổng hợp góp ý chỉnh sửa giữa các bộ môn</h3>
               <p className="whitespace-pre-line">{review.detail.consolidatedRevisionNotes}</p>
             </section>
           )}
@@ -534,13 +534,23 @@ export function ProjectReviewPage() {
             ) : (
               <>
                 {canDecide ? (
-                  <>
-                    <label className="sr-only" htmlFor="review-reason">Lý do thẩm định</label>
-                    <textarea id="review-reason" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Nhập lý do khi yêu cầu chỉnh sửa hoặc từ chối" />
-                  </>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-ink-soft" htmlFor="review-reason">
+                      Nhận xét / Lý do thẩm định <span className="font-normal text-ink-muted">(bắt buộc khi yêu cầu chỉnh sửa hoặc từ chối)</span>
+                    </label>
+                    <textarea
+                      id="review-reason"
+                      rows={3}
+                      value={reason}
+                      onChange={(event) => setReason(event.target.value)}
+                      placeholder="Nhập lý do khi yêu cầu chỉnh sửa hoặc từ chối"
+                      className="w-full rounded-lg border border-line-strong bg-card p-3 text-sm text-ink focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
+                    />
+                  </div>
                 ) : (
                   <p className="text-sm text-ink-muted">Hồ sơ hiện không có bước thẩm định cần xử lý.</p>
                 )}
+                {message ? <p role="status" className="rounded-lg border border-hairline bg-canvas p-3 text-sm font-medium text-ink">{message}</p> : null}
                 <div className="review-page__actions">
                   {review.canRequestRevision ? <Button className="btn-revision" variant="secondary" disabled={review.pending !== null} onClick={() => void submit('revision')}>Yêu cầu chỉnh sửa</Button> : null}
                   {!hasBackendApproval && mayPresentFinalApproval ? <Button className="btn-approve" variant="primary" disabled={review.pending !== null} onClick={() => void submit('approve')}>Phê duyệt đề cương</Button> : null}
@@ -553,30 +563,29 @@ export function ProjectReviewPage() {
                 {isInterdisciplinary && review.canApprove && participatingSummary !== 'ALL_APPROVED' ? <p className="mt-2 text-sm text-ink-muted">Chỉ có thể phê duyệt cuối khi tất cả bộ môn tham gia đã đồng ý với phiên bản hiện tại.</p> : null}
                 {isInterdisciplinary && review.canApprove && review.detail?.canLeadOverride && (
                   <div className="mt-3 rounded-lg border border-status-warning-border bg-status-warning-bg p-3 space-y-2">
-                    <p className="text-xs font-semibold text-status-warning-text">Quyền xử lý ngoại lệ Khoa chủ trì (POL-02)</p>
+                    <p className="text-xs font-semibold text-status-warning-text">Quyền quyết định cuối của Khoa chủ trì</p>
                     <Button variant="secondary" disabled={review.pending !== null} onClick={() => { setOverrideError(null); setOverrideModalOpen(true) }}>
-                      Phê duyệt vượt quyền (Lead Override)
+                      Phê duyệt cuối bởi Khoa chủ trì
                     </Button>
                   </div>
                 )}
               </>
             )}
             {review.pending ? <p role="status" className="text-sm text-ink-muted">Đang xử lý {pendingActionLabel[review.pending] ?? displayLabel(review.pending)}…</p> : null}
-            {message ? <p role="status" className="rounded-lg border border-hairline bg-canvas p-3 text-sm font-medium text-ink">{message}</p> : null}
           </section>
         </aside>
       </div>
       {overrideModalOpen && (
         <Modal
           open
-          title="Phê duyệt vượt quyền (Lead Override — POL-02)"
-          description="Khoa chủ trì chịu trách nhiệm quyết định cuối sau khi quá 3 ngày làm việc hoặc khi có bất đồng ý kiến với Khoa phối hợp. Hành động này sẽ được ghi nhật ký kiểm toán và thông báo cho các bên."
+          title="Phê duyệt cuối bởi Khoa chủ trì"
+          description="Khoa chủ trì chịu trách nhiệm quyết định cuối sau khi quá 3 ngày làm việc hoặc khi chưa đạt đồng thuận với Khoa phối hợp. Hành động này sẽ được lưu lịch sử và thông báo cho các bên."
           busy={review.pending === 'lead-override'}
           onClose={() => setOverrideModalOpen(false)}
         >
           <div className="space-y-3">
             <label htmlFor="lead-override-reason" className="block text-xs font-semibold text-ink-soft">
-              Lý do phê duyệt vượt quyền (tối thiểu 20 ký tự) *
+              Lý do phê duyệt cuối (tối thiểu 20 ký tự) *
             </label>
             <textarea
               id="lead-override-reason"
@@ -584,14 +593,14 @@ export function ProjectReviewPage() {
               value={overrideReason}
               onChange={(e) => setOverrideReason(e.target.value)}
               placeholder="Nêu rõ căn cứ chuyên môn và trách nhiệm điều phối của Khoa chủ trì..."
-              className="w-full rounded-lg border border-line-strong bg-card p-3 text-sm text-ink"
+              className="w-full rounded-lg border border-line-strong bg-card p-3 text-sm text-ink focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
             />
             {overrideError && <p role="alert" className="text-xs font-medium text-status-error-text">{overrideError}</p>}
-            <div className="flex justify-end gap-2 pt-2">
-              <Button type="button" variant="secondary" disabled={review.pending === 'lead-override'} onClick={() => setOverrideModalOpen(false)}>Hủy</Button>
-              <Button type="button" disabled={review.pending === 'lead-override'} onClick={() => void submitLeadOverride()}>
-                {review.pending === 'lead-override' ? 'Đang xử lý…' : 'Xác nhận Lead Override'}
-              </Button>
+            <div className="app-modal__actions">
+              <button type="button" className="app-modal__button" disabled={review.pending === 'lead-override'} onClick={() => setOverrideModalOpen(false)}>Hủy</button>
+              <button type="button" className="app-modal__button app-modal__button--primary" disabled={review.pending === 'lead-override'} onClick={() => void submitLeadOverride()}>
+                {review.pending === 'lead-override' ? 'Đang xử lý…' : 'Xác nhận phê duyệt cuối'}
+              </button>
             </div>
           </div>
         </Modal>

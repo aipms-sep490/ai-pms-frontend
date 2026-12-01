@@ -6,9 +6,9 @@ import type { useTopicCatalog } from '../hooks/useTopicCatalog'
 
 const emptyTopicContent: TopicContent = { title: '', description: null, problemStatement: null, objectives: null, expectedOutput: null, domain: null, technologies: [], keywords: [], projectMode: 'SINGLE_MAJOR', primaryMajorId: null, requirements: [], maxTeams: 1 }
 type Catalog = ReturnType<typeof useTopicCatalog>
-type Props = { initial?: TopicContent; catalog: Catalog; busy: boolean; onSave: (content: TopicContent) => Promise<unknown>; onDirtyChange?: (dirty: boolean) => void; create?: { onCreate: (input: CreateTopic) => Promise<unknown> } }
+type Props = { initial?: TopicContent; catalog: Catalog; busy: boolean; onSave: (content: TopicContent) => Promise<unknown>; onDirtyChange?: (dirty: boolean) => void; onCancel?: () => void; create?: { onCreate: (input: CreateTopic) => Promise<unknown> } }
 
-export function TopicContentForm({ initial = emptyTopicContent, catalog, busy, onSave, onDirtyChange, create }: Props) {
+export function TopicContentForm({ initial = emptyTopicContent, catalog, busy, onSave, onDirtyChange, onCancel, create }: Props) {
   const [content, setContent] = useState<TopicContent>(() => ({ ...initial, requirements: initial.requirements.map(item => ({ ...item })) }))
   const [code, setCode] = useState(''), [periodId, setPeriodId] = useState(''), [message, setMessage] = useState(''), [success, setSuccess] = useState('')
   const lock = useRef(false), summary = useRef<HTMLDivElement>(null)
@@ -33,7 +33,7 @@ export function TopicContentForm({ initial = emptyTopicContent, catalog, busy, o
     if (!content.title.trim()) errors.title = 'Nhập tên đề tài.'
     if (create && !periodId) errors.period = 'Chọn kỳ đăng ký.'
     if (create && !code.trim()) errors.code = 'Nhập mã đề tài.'
-    if (!ids.length || (content.projectMode === 'SINGLE_MAJOR' && ids.length !== 1)) errors.requirements = 'Đề tài một ngành cần đúng một ngành yêu cầu.'
+    if (!ids.length || (content.projectMode === 'SINGLE_MAJOR' && ids.length !== 1)) errors.requirements = 'Đề tài đơn ngành cần đúng một ngành yêu cầu.'
     if (content.projectMode === 'INTERDISCIPLINARY' && ids.length < 2) errors.requirements = 'Đề tài liên ngành cần ít nhất hai ngành yêu cầu.'
     if (content.projectMode === 'SINGLE_MAJOR' && (!content.primaryMajorId || content.primaryMajorId !== ids[0])) errors.primary = 'Chọn ngành chính trùng với ngành yêu cầu.'
     content.requirements.forEach((item, index) => {
@@ -154,7 +154,7 @@ export function TopicContentForm({ initial = emptyTopicContent, catalog, busy, o
           <label>
             Hình thức đồ án
             <select aria-label="Hình thức đồ án" value={content.projectMode} onChange={event => { onDirtyChange?.(true); setContent(previous => ({ ...previous, projectMode: event.target.value as TopicContent['projectMode'], primaryMajorId: null })) }}>
-              <option value="SINGLE_MAJOR">Một ngành</option>
+              <option value="SINGLE_MAJOR">Đơn ngành</option>
               <option value="INTERDISCIPLINARY">Liên ngành</option>
             </select>
           </label>
@@ -194,14 +194,14 @@ export function TopicContentForm({ initial = emptyTopicContent, catalog, busy, o
             {content.requirements.map((item, index) => (
               <fieldset key={index} className="rounded-xl border border-hairline bg-canvas/60 p-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <legend className="text-xs font-bold uppercase tracking-wider text-ink-muted">Ngành yêu cầu {index + 1}</legend>
+                  <legend className="text-xs font-semibold text-ink-soft">Ngành tham gia #{index + 1}</legend>
                   <Button type="button" variant="secondary" onClick={() => patch('requirements', content.requirements.filter((_, i) => i !== index))}>
-                    Xóa ngành {index + 1}
+                    Xóa ngành
                   </Button>
                 </div>
                 <div className="topic__form-grid">
                   <label className="topic__wide">
-                    Ngành yêu cầu {index + 1}
+                    Chuyên ngành *
                     <select {...attributes(`major-${index}`)} aria-label={`Ngành yêu cầu ${index + 1}`} required value={item.majorId || ''} onChange={event => requirement(index, 'majorId', Number(event.target.value))}>
                       <option value="">Chọn ngành</option>
                       {majors.map(major => <option key={major.id} value={major.id}>{major.name}</option>)}
@@ -209,17 +209,17 @@ export function TopicContentForm({ initial = emptyTopicContent, catalog, busy, o
                     {inlineError(`major-${index}`)}
                   </label>
                   <label>
-                    Tối thiểu {index + 1}
+                    Số SV tối thiểu *
                     <input aria-label={`Tối thiểu ${index + 1}`} {...attributes(`min-${index}`)} required type="number" min={1} step={1} value={item.minMembers} onChange={event => requirement(index, 'minMembers', Number(event.target.value))} />
                     {inlineError(`min-${index}`)}
                   </label>
                   <label>
-                    Tối đa {index + 1}
+                    Số SV tối đa *
                     <input aria-label={`Tối đa ${index + 1}`} {...attributes(`max-${index}`)} required type="number" min={item.minMembers} step={1} value={item.maxMembers} onChange={event => requirement(index, 'maxMembers', Number(event.target.value))} />
                     {inlineError(`max-${index}`)}
                   </label>
                   <label className="topic__wide">
-                    Trách nhiệm {index + 1}
+                    Trách nhiệm chuyên môn *
                     <textarea aria-label={`Trách nhiệm ${index + 1}`} {...attributes(`responsibility-${index}`)} required rows={2} value={item.responsibility} onChange={event => requirement(index, 'responsibility', event.target.value)} />
                     {inlineError(`responsibility-${index}`)}
                   </label>
@@ -229,13 +229,20 @@ export function TopicContentForm({ initial = emptyTopicContent, catalog, busy, o
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
-          <p className="max-w-xl text-xs leading-relaxed text-ink-muted">
+        <div className={onCancel ? 'app-modal__actions justify-between' : 'flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4'}>
+          <p className="max-w-md text-xs leading-relaxed text-ink-muted">
             Bản nháp có thể lưu từng phần. Trước khi công bố, cần hoàn thiện bối cảnh, mục tiêu, sản phẩm, lĩnh vực, công nghệ và từ khóa.
           </p>
-          <Button id="topic-form-save-btn" type="submit" icon="save" disabled={busy || !!catalog.error || (create !== undefined && !catalog.department)}>
-            {busy ? 'Đang lưu…' : create ? 'Tạo bản nháp' : 'Lưu bản nháp'}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {onCancel && (
+              <button type="button" disabled={busy} onClick={onCancel} className="app-modal__button">
+                Hủy
+              </button>
+            )}
+            <Button id="topic-form-save-btn" type="submit" icon="save" disabled={busy || !!catalog.error || (create !== undefined && !catalog.department)}>
+              {busy ? 'Đang lưu…' : create ? 'Tạo bản nháp' : 'Lưu bản nháp'}
+            </Button>
+          </div>
         </div>
       </fieldset>
     </form>

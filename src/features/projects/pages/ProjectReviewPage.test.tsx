@@ -89,7 +89,7 @@ describe('ProjectReviewPage', () => {
     })
     hook.useProjectReview.mockReturnValue(state)
     detailPage()
-    expect(screen.getByText('Một ngành')).toBeTruthy()
+    expect(screen.getByText('Đơn ngành')).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Ý kiến các bộ môn tham gia' })).toBeNull()
     expect(screen.queryByText('Chấp thuận đề cương')).toBeNull()
   })
