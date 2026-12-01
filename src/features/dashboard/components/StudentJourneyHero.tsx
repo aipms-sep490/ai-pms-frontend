@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import { env } from '../../../app/config/env'
 import { useStudentJourney } from '../../../app/context'
 import { isActionAllowed } from '../../../types/backend'
 import { getActivePrimaryAssignment } from '../../projects/utils/project-resolution.utils'
@@ -118,11 +119,10 @@ export function StudentJourneyHero() {
             desc: `GVHD ${activeSupervisor.supervisorName} đã xác nhận hướng dẫn nhóm ${teamDisplayName}. Tất cả thành viên cần ký Cam kết nhóm để đồ án tự động kích hoạt sang Đang thực hiện.`,
             icon: 'handshake',
             iconBg: 'bg-warning-strong text-white',
-            ctaText: 'Mở Cam kết nhóm',
-            ctaRoute: '/project/agreement',
+            ctaText: env.workingAgreementEnabled ? 'Mở Cam kết nhóm' : 'Xem GVHD & Mentor',
+            ctaRoute: env.workingAgreementEnabled ? '/project/agreement' : '/project/supervisor',
             ctaIcon: 'edit_note',
-            secondaryText: 'Xem GVHD & Mentor',
-            secondaryRoute: '/project/supervisor',
+            ...(env.workingAgreementEnabled ? { secondaryText: 'Xem GVHD & Mentor', secondaryRoute: '/project/supervisor' } : {}),
           }
         }
         return {
@@ -147,8 +147,7 @@ export function StudentJourneyHero() {
           ctaText: 'Mở bàn giao cuối kỳ',
           ctaRoute: '/project/final-submission',
           ctaIcon: 'upload_file',
-          secondaryText: 'Lịch bảo vệ',
-          secondaryRoute: '/project/defense',
+          ...(env.defenseScheduleEnabled ? { secondaryText: 'Lịch bảo vệ', secondaryRoute: '/project/defense' } : {}),
         }
       case 'COMPLETED':
         return {

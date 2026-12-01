@@ -326,9 +326,20 @@ export function AssistantRubricSetupCard({
     0
   const initialDepartmentId = defaultDepartmentId ?? departments[0]?.id ?? null
 
+  const initialMajorId = (() => {
+    const target = plan.majorName?.trim().toLowerCase()
+    if (!target) return null
+    const matched = allMajors.find(
+      m => m.name.trim().toLowerCase() === target || (m.code?.trim().toLowerCase() === target),
+    )
+    return matched?.id ?? null
+  })()
+
   const [departmentId, setDepartmentId] = useState<number | null>(initialDepartmentId)
   const [semesterId, setSemesterId] = useState<number>(initialSemesterId)
-  const [majorId, setMajorId] = useState<number | null>(null)
+  const [majorId, setMajorId] = useState<number | null>(initialMajorId)
+  const [effectiveFrom, setEffectiveFrom] = useState<string>('')
+  const [effectiveTo, setEffectiveTo] = useState<string>('')
   const [code, setCode] = useState(plan.code)
   const [name, setName] = useState(plan.name)
   const [description, setDescription] = useState(plan.description ?? '')
@@ -431,6 +442,8 @@ export function AssistantRubricSetupCard({
         projectMode,
         evaluationStage,
         evaluationScope,
+        effectiveFrom: effectiveFrom || null,
+        effectiveTo: effectiveTo || null,
         criteria,
       })
       setApplied(result)
@@ -584,6 +597,27 @@ export function AssistantRubricSetupCard({
             </select>
           </label>
         )}
+        <label>
+          Hiệu lực từ
+          <input
+            type="date"
+            aria-label="Hiệu lực từ"
+            value={effectiveFrom}
+            disabled={busy}
+            onChange={e => { idempotencyKey.current = makeUuid(); setEffectiveFrom(e.target.value) }}
+          />
+        </label>
+        <label>
+          Hiệu lực đến
+          <input
+            type="date"
+            aria-label="Hiệu lực đến"
+            min={effectiveFrom || undefined}
+            value={effectiveTo}
+            disabled={busy}
+            onChange={e => { idempotencyKey.current = makeUuid(); setEffectiveTo(e.target.value) }}
+          />
+        </label>
       </div>
 
       <label className="assistant-setup-sublabel">
@@ -664,6 +698,30 @@ export function AssistantRubricSetupCard({
                     onChange={e => mutateCriteria(list => list.map((x, i) => i === idx ? { ...x, learningOutcome: e.target.value || null } : x))}
                     className="mt-1 w-full rounded border border-hairline bg-card px-2 py-1.5 text-xs text-ink"
                   />
+                </label>
+                <label className="text-xs text-ink-soft">
+                  Phạm vi tiêu chí
+                  <select
+                    aria-label={`Phạm vi tiêu chí ${idx + 1}`}
+                    value={c.targetScope ?? ''}
+                    disabled={busy}
+                    onChange={e => mutateCriteria(list => list.map((x, i) => i === idx ? { ...x, targetScope: e.target.value || null } : x))}
+                    className="mt-1 w-full rounded border border-hairline bg-card px-2 py-1.5 text-xs text-ink"
+                  >
+                    <option value="">Mặc định theo Rubric</option>
+                    <option value="PROJECT">Cả đồ án (PROJECT)</option>
+                    <option value="MAJOR">Theo ngành (MAJOR)</option>
+                    <option value="STUDENT">Cá nhân (STUDENT)</option>
+                  </select>
+                </label>
+                <label className="flex items-center gap-2 text-xs text-ink-soft">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(c.isIntegration)}
+                    disabled={busy}
+                    onChange={e => mutateCriteria(list => list.map((x, i) => i === idx ? { ...x, isIntegration: e.target.checked } : x))}
+                  />
+                  Tiêu chí tích hợp liên ngành (INT-01)
                 </label>
                 <label className="text-xs text-ink-soft">
                   Hướng dẫn minh chứng

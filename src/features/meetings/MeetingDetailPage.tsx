@@ -258,6 +258,7 @@ function MeetingDetailView({ id }: { id: number }) {
       const updated = await api.lockMeetingNotes(id, collaboration.concurrencyToken)
       if (alive.current) {
         setCollaboration(updated)
+        setMeeting((current) => current ? { ...current, concurrencyToken: updated.concurrencyToken } : current)
         setSuccess('Đã khóa biên bản cuộc họp.')
       }
     } catch (reason) {
@@ -280,6 +281,7 @@ function MeetingDetailView({ id }: { id: number }) {
       const updated = await api.unlockMeetingNotes(id, collaboration.concurrencyToken, cleanReason)
       if (alive.current) {
         setCollaboration(updated)
+        setMeeting((current) => current ? { ...current, concurrencyToken: updated.concurrencyToken } : current)
         setUnlockOpen(false)
         setUnlockReason('')
         setSuccess('Đã mở khóa biên bản cuộc họp và ghi nhật ký kiểm toán.')

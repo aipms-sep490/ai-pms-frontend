@@ -1,6 +1,3 @@
-export { DashboardHeader } from './DashboardHeader'
 export { DashboardMetrics } from './DashboardMetrics'
 export { MilestoneTimeline } from './MilestoneTimeline'
-export { TaskList } from './TaskList'
-export { ContributionPreview } from './ContributionPreview'
 export { StudentJourneyHero } from './StudentJourneyHero'

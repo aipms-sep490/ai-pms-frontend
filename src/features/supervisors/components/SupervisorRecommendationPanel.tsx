@@ -52,6 +52,10 @@ export function SupervisorRecommendationPanel({ projectId, assignmentType = 'PRI
   onPickCandidate?: (candidate: SupervisorCandidateDto) => void
 }) {
   const [items, setItems] = useState<SupervisorRecommendationItem[]>([])
+  const [serverPage, setServerPage] = useState(1)
+  const [serverPageSize, setServerPageSize] = useState(10)
+  const [serverTotal, setServerTotal] = useState(0)
+  const [serverTotalPages, setServerTotalPages] = useState(1)
   const [loading, setLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [revision, setRevision] = useState(0)
@@ -68,18 +72,31 @@ export function SupervisorRecommendationPanel({ projectId, assignmentType = 'PRI
   const [saveRunError, setSaveRunError] = useState('')
 
   useEffect(() => {
+    setServerPage(1)
+  }, [projectId, assignmentType, majorId])
+
+  useEffect(() => {
     const controller = new AbortController()
     setLoading(true); setErrorMessage(null)
-    void previewSupervisorRecommendations(projectId, { assignmentType, majorId }, controller.signal)
-      .then(data => { if (!controller.signal.aborted) { setItems(data.candidates.items); setErrorMessage(null) } })
+    void previewSupervisorRecommendations(projectId, { assignmentType, majorId, page: serverPage, pageSize: serverPageSize }, controller.signal)
+      .then(data => {
+        if (!controller.signal.aborted) {
+          setItems(data.candidates.items)
+          setServerTotal(data.candidates.totalCount ?? data.candidates.items.length)
+          setServerTotalPages(Math.max(1, data.candidates.totalPages ?? Math.ceil((data.candidates.totalCount ?? data.candidates.items.length) / serverPageSize)))
+          setErrorMessage(null)
+        }
+      })
       .catch(reason => {
         if (controller.signal.aborted) return
         setItems([])
+        setServerTotal(0)
+        setServerTotalPages(1)
         setErrorMessage(recommendationFailure(reason))
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [projectId, assignmentType, majorId, revision])
+  }, [projectId, assignmentType, majorId, serverPage, serverPageSize, revision])
 
   const retry = () => setRevision(value => value + 1)
 
@@ -214,20 +231,35 @@ export function SupervisorRecommendationPanel({ projectId, assignmentType = 'PRI
     {!loading && !errorMessage && activeItems.length > 0 && (
       <>
         <ol className="mt-4 space-y-3">
-          {recPager.paginatedItems.map((item, index) => <RecommendationRow key={item.candidate.id} item={item} rank={(recPager.page - 1) * recPager.pageSize + index + 1}
+          {(selectedRun ? recPager.paginatedItems : items).map((item, index) => <RecommendationRow key={item.candidate.id} item={item} rank={((selectedRun ? recPager.page : serverPage) - 1) * (selectedRun ? recPager.pageSize : serverPageSize) + index + 1}
             selectable={item.currentlyEligible !== false && (!candidateIds || candidateIds.has(item.candidate.id))} onPick={onPick} onPickCandidate={onPickCandidate} />)}
         </ol>
-        {recPager.showPagination && (
-          <div className="mt-4 border-t border-hairline pt-3">
-            <Pagination
-              page={recPager.page}
-              pages={recPager.pages}
-              total={recPager.total}
-              pageSize={recPager.pageSize}
-              onPage={recPager.setPage}
-              onPageSizeChange={recPager.setPageSize}
-            />
-          </div>
+        {selectedRun ? (
+          recPager.showPagination && (
+            <div className="mt-4 border-t border-hairline pt-3">
+              <Pagination
+                page={recPager.page}
+                pages={recPager.pages}
+                total={recPager.total}
+                pageSize={recPager.pageSize}
+                onPage={recPager.setPage}
+                onPageSizeChange={recPager.setPageSize}
+              />
+            </div>
+          )
+        ) : (
+          (serverTotalPages > 1 || serverTotal > serverPageSize) && (
+            <div className="mt-4 border-t border-hairline pt-3">
+              <Pagination
+                page={serverPage}
+                pages={serverTotalPages}
+                total={serverTotal}
+                pageSize={serverPageSize}
+                onPage={setServerPage}
+                onPageSizeChange={(nextSize) => { setServerPageSize(nextSize); setServerPage(1) }}
+              />
+            </div>
+          )
         )}
       </>
     )}

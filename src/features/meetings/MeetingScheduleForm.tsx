@@ -247,7 +247,7 @@ export function MeetingScheduleForm({
       if (!usesExternalLink) onlineUrl = null
     }
     if (onlineUrl && !safeMeetingUrl(onlineUrl)) {
-      setError('Liên kết họp phải là địa chỉ http:// hoặc https:// hợp lệ, không chứa tài khoản hoặc mật khẩu.')
+      setError('Liên kết họp phải là địa chỉ https:// hợp lệ (không chấp nhận http:// không bảo mật), không chứa tài khoản hoặc mật khẩu.')
       return
     }
     let series: { recurrence: MeetingRecurrence; occurrenceCount: number } | undefined

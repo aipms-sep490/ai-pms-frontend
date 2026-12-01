@@ -39,9 +39,15 @@ export function collectLabels(tasks: TaskDto[]): string[] {
   return [...set].sort((a, b) => a.localeCompare(b))
 }
 
-/** Normalize a free-text label input ("a, b , a") into a clean, de-duplicated list. */
+const VALID_LABEL_RE = /^[a-z0-9][a-z0-9-]{0,31}$/
+
+/** Normalize a free-text label input ("a, b , a") into a clean, de-duplicated list matching BE slug rules (max 10). */
 export function parseLabels(input: string): string[] {
   const set = new Set<string>()
-  for (const part of input.split(',')) { const clean = part.trim(); if (clean) set.add(clean) }
+  for (const part of input.split(',')) {
+    const clean = part.trim().toLowerCase()
+    if (clean && VALID_LABEL_RE.test(clean)) set.add(clean)
+    if (set.size >= 10) break
+  }
   return [...set]
 }

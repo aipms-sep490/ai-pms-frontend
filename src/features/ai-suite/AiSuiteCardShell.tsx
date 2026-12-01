@@ -1,4 +1,5 @@
 import { Children, Fragment, isValidElement, useState, type ReactNode } from 'react'
+import { env } from '../../app/config/env'
 import { formatVnTime } from './ai-suite-api'
 import type { AiSnapshotMetaDto } from './ai-suite.types'
 import './ai-suite.css'
@@ -24,6 +25,7 @@ export function AiSuiteCardShell({
   compact = false,
   collapsible = false,
   defaultCollapsed = false,
+  enabled = env.aiSuiteEnabled,
   error,
   notice,
   children,
@@ -38,12 +40,15 @@ export function AiSuiteCardShell({
   compact?: boolean
   collapsible?: boolean
   defaultCollapsed?: boolean
+  enabled?: boolean
   error?: string | null
   notice?: string | null
   children?: ReactNode
 }) {
   const [copied, setCopied] = useState(false)
   const [collapsed, setCollapsed] = useState(collapsible && defaultCollapsed)
+
+  if (!enabled) return null
 
   const handleCopy = async () => {
     if (!markdownText || !navigator.clipboard) return

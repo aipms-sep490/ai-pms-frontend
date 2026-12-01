@@ -561,7 +561,7 @@ export function ProjectReviewPage() {
                     secondary={review.canReject ? { label: 'Từ chối đề cương', onClick: () => void submit('reject'), disabled: review.pending !== null } : undefined} />
                 </ActionVerdict>}
                 {isInterdisciplinary && review.canApprove && participatingSummary !== 'ALL_APPROVED' ? <p className="mt-2 text-sm text-ink-muted">Chỉ có thể phê duyệt cuối khi tất cả bộ môn tham gia đã đồng ý với phiên bản hiện tại.</p> : null}
-                {isInterdisciplinary && review.canApprove && review.detail?.canLeadOverride && (
+                {isInterdisciplinary && review.detail?.canLeadOverride && (review.canLeadOverride || (!review.workflow?.actions?.some(a => a.code === 'lead_override_approve') && (review.canRequestRevision || review.canReject))) && (
                   <div className="mt-3 rounded-lg border border-status-warning-border bg-status-warning-bg p-3 space-y-2">
                     <p className="text-xs font-semibold text-status-warning-text">Quyền quyết định cuối của Khoa chủ trì</p>
                     <Button variant="secondary" disabled={review.pending !== null} onClick={() => { setOverrideError(null); setOverrideModalOpen(true) }}>

@@ -70,6 +70,8 @@ const fromCriterion = (value: RubricCriterion): KeyedCriterionInput => ({
   criterionCode: value.criterionCode,
   learningOutcome: value.learningOutcome,
   evidenceGuidance: value.evidenceGuidance,
+  targetScope: value.targetScope ?? null,
+  isIntegration: Boolean(value.isIntegration),
   effectiveWeightPercent: value.effectiveWeightPercent,
   levels: value.levels ?? [],
   children: value.children.map(fromCriterion),
@@ -82,7 +84,8 @@ const stripUids = (items: KeyedCriterionInput[]): CriterionInput[] =>
 const toWriteCriteria = (items: CriterionInput[]): CriterionInput[] => items.map((item, index) => ({
   name: item.name, description: item.description, weightPercent: item.weightPercent, maxScore: item.maxScore,
   sortOrder: index, isRequired: item.isRequired, learningOutcome: item.learningOutcome ?? null,
-  evidenceGuidance: item.evidenceGuidance ?? null, levels: item.children.length ? [] : item.levels ?? [],
+  evidenceGuidance: item.evidenceGuidance ?? null, targetScope: item.targetScope ?? null,
+  isIntegration: Boolean(item.isIntegration), levels: item.children.length ? [] : item.levels ?? [],
   children: toWriteCriteria(item.children),
 }))
 function hasUnnamedCriterion(items: CriterionInput[]): boolean { return items.some(item => !item.name.trim() || hasUnnamedCriterion(item.children)) }
@@ -552,6 +555,29 @@ function CriterionDetailsEditor({ item, path, disabled, onEdit }: {
     <div className="grid gap-2 sm:grid-cols-2">
       <label className="text-xs">Chuẩn đầu ra<input className="mt-1 min-h-11 w-full rounded border px-2" value={item.learningOutcome ?? ''} disabled={disabled} onChange={event => onEdit(path, { learningOutcome: event.target.value || null })} /></label>
       <label className="text-xs">Hướng dẫn minh chứng<input className="mt-1 min-h-11 w-full rounded border px-2" value={item.evidenceGuidance ?? ''} disabled={disabled} onChange={event => onEdit(path, { evidenceGuidance: event.target.value || null })} /></label>
+      <label className="text-xs">
+        Phạm vi đối tượng tiêu chí
+        <select
+          className="mt-1 min-h-11 w-full rounded border bg-card px-2"
+          value={item.targetScope ?? ''}
+          disabled={disabled}
+          onChange={event => onEdit(path, { targetScope: (event.target.value || null) as CriterionInput['targetScope'] })}
+        >
+          <option value="">Mặc định theo Rubric</option>
+          <option value="PROJECT">Cả đồ án (PROJECT)</option>
+          <option value="MAJOR">Theo chuyên ngành (MAJOR)</option>
+          <option value="STUDENT">Cá nhân sinh viên (STUDENT)</option>
+        </select>
+      </label>
+      <label className="mt-5 flex min-h-11 items-center gap-2 text-xs">
+        <input
+          type="checkbox"
+          checked={Boolean(item.isIntegration)}
+          disabled={disabled}
+          onChange={event => onEdit(path, { isIntegration: event.target.checked })}
+        />
+        Tiêu chí tích hợp liên ngành (INT-01)
+      </label>
     </div>
     {item.children.length === 0 && <><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-xs">Mức chất lượng ({levels.length})</strong><button type="button" className="min-h-11 rounded border px-3 text-xs" disabled={disabled} onClick={() => onEdit(path, { levels: [...levels, { levelOrder: levels.length + 1, label: '', descriptor: '', scoreFrom: null, scoreTo: null }] })}>Thêm mức vào bản nháp</button></div>
     {levels.map((level, index) => <fieldset key={`lvl-${level.levelOrder}-${index}`} className="grid gap-2 rounded border border-hairline p-2 sm:grid-cols-2"><legend className="px-1 text-xs font-semibold">Mức {index + 1}</legend>
@@ -663,7 +689,7 @@ function RubricReadView({ rubric, departments, semesters, majors }: { rubric: Ru
   return <div className="rubric-read-view">
     <h3>{rubric.name}</h3>
     <dl className="rubric-read-scope"><div><dt>Bộ môn</dt><dd>{departments.find(item => item.id === rubric.departmentId)?.name ?? 'Chưa có thông tin'}</dd></div><div><dt>Học kỳ</dt><dd>{semesters.find(item => item.id === rubric.academicSemesterId)?.name ?? 'Chưa có thông tin'}</dd></div></dl>
-    {rubric.evaluationScope && <dl className="rubric-read-scope"><div><dt>Phạm vi</dt><dd>{displayLabel(rubric.evaluationScope)}</dd></div><div><dt>Loại đồ án</dt><dd>{rubric.projectMode ? displayLabel(rubric.projectMode) : 'Chưa xác định'}</dd></div><div><dt>Giai đoạn</dt><dd>{rubric.evaluationStage ? (stageLabels[rubric.evaluationStage] ?? displayLabel(rubric.evaluationStage)) : 'Chưa xác định'}</dd></div><div><dt>Ngành</dt><dd>{rubric.majorId == null ? 'Không áp dụng' : majors.find(item => item.id === rubric.majorId)?.name ?? 'Chưa tải được tên ngành'}</dd></div><div><dt>Hiệu lực</dt><dd>{rubric.effectiveFrom ?? 'Chưa xác định'} – {rubric.effectiveTo ?? 'Chưa xác định'}</dd></div></dl>}
+    {rubric.evaluationScope && <dl className="rubric-read-scope"><div><dt>Phạm vi</dt><dd>{displayLabel(rubric.evaluationScope)}</dd></div><div><dt>Loại đồ án</dt><dd>{rubric.projectMode ? displayLabel(rubric.projectMode) : 'Chưa xác định'}</dd></div><div><dt>Giai đoạn</dt><dd>{rubric.evaluationStage ? (stageLabels[rubric.evaluationStage] ?? displayLabel(rubric.evaluationStage)) : 'Chưa xác định'}</dd></div><div><dt>Ngành</dt><dd>{rubric.majorId == null ? 'Không áp dụng' : majors.find(item => item.id === rubric.majorId)?.name ?? 'Chưa tải được tên ngành'}</dd></div><div><dt>Hiệu lực</dt><dd>{rubric.effectiveFrom || rubric.effectiveTo ? `${rubric.effectiveFrom ?? 'Chưa xác định'} – ${rubric.effectiveTo ?? 'Chưa xác định'}` : 'Theo học kỳ áp dụng'}</dd></div></dl>}
     {rubric.description && <p className="rubric-read-description">{rubric.description}</p>}
     <div className="rubric-criteria-title"><h3>Tiêu chí và trọng số</h3><span>{rubric.criteria.length} tiêu chí chính</span></div>
     <ol className="rubric-read-criteria">{rubric.criteria.map((item, index) => <CriterionReadView key={item.id} item={item} number={String(index + 1)} />)}</ol>

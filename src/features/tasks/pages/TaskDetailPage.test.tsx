@@ -123,9 +123,9 @@ describe('TaskDetailPage', () => {
     expect(reason.value).toBe('   ')
     expect((status as HTMLSelectElement).value).toBe('BLOCKED')
     expect(api.updateTaskStatus).not.toHaveBeenCalled()
-    fireEvent.change(reason, { target: { value: 'Chờ dữ liệu' } })
+    fireEvent.change(reason, { target: { value: 'Chờ dữ liệu tích hợp từ nhóm API' } })
     fireEvent.click(screen.getByRole('button', { name: 'Cập nhật trạng thái' }))
-    await vi.waitFor(() => expect(api.updateTaskStatus).toHaveBeenCalledWith(8, { newStatus: 'BLOCKED', reason: 'Chờ dữ liệu', concurrencyToken: 'task-token' }))
+    await vi.waitFor(() => expect(api.updateTaskStatus).toHaveBeenCalledWith(8, { newStatus: 'BLOCKED', reason: 'Chờ dữ liệu tích hợp từ nhóm API', concurrencyToken: 'task-token' }))
   })
   it('refreshes task and capability observations after a 403 without replaying the mutation', async () => {
     api.updateTaskStatus.mockRejectedValue(new HttpError('denied', 403)); renderPage(false)

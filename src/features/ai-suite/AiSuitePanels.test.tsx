@@ -1,6 +1,11 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+
+vi.mock('../../app/config/env', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../app/config/env')>()
+  return { env: { ...actual.env, aiSuiteEnabled: true } }
+})
 import * as aiSuiteApi from './ai-suite-api'
 import * as taskCriteriaApi from '../tasks/task-criteria-api'
 import { DefenseMockPanel, GateScriptAiPanel } from './DefenseMockPanel'

@@ -24,7 +24,7 @@ describe('IndividualProcessScoringPanel (TK-W2-10)', () => {
     vi.mocked(evaluationsApi.getProjectIndividualProcessScores).mockResolvedValue({
       projectId: 10,
       viewerRole: 'DISCIPLINE_MENTOR',
-      canEdit: false,
+      canEdit: true,
       gateWeights: [
         { gateNumber: 1, weightPercent: 30 },
         { gateNumber: 2, weightPercent: 35 },

@@ -28,6 +28,10 @@ export function AcademicScopePanel({
   )
   const [majors, setMajors] = useState<MajorDto[]>([])
   const [selectedIds, setSelectedIds] = useState<number[]>(scope?.requirements.map((item) => item.majorId) ?? [])
+  const [hasIntegrationDeliverable, setHasIntegrationDeliverable] = useState<boolean>(
+    scope?.hasIntegrationDeliverable ?? (scope?.projectMode === 'INTERDISCIPLINARY'),
+  )
+  const [mktAttributionLimitsNote, setMktAttributionLimitsNote] = useState<string>(scope?.mktAttributionLimitsNote ?? '')
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -101,16 +105,26 @@ export function AcademicScopePanel({
     setIsSaving(true)
     setError(null)
     try {
+      const existingReqByMajor = new Map((scope?.requirements ?? []).map(item => [item.majorId, item]))
+      const inferredTrackCode = mode === 'INTERDISCIPLINARY'
+        ? (scope?.trackCode === 'IT_MKT' ? 'IT_MKT' : 'IT_MKT')
+        : (scope?.trackCode === 'IT_ONLY' || scope?.trackCode === 'MKT_ONLY' ? scope.trackCode : null)
       await services.team.setAcademicScope(teamId, {
         projectMode: mode,
         primaryMajorId: mode === 'SINGLE_MAJOR' ? orderedIds[0] : null,
         leadDepartmentId: departmentId,
-        requirements: orderedIds.map((majorId, index) => ({
-          majorId,
-          minMembers: mode === 'SINGLE_MAJOR' ? period?.minTeamSize ?? 1 : 1,
-          maxMembers: period?.maxTeamSize ?? 5,
-          responsibility: index === 0 ? 'Chủ trì' : 'Phối hợp',
-        })),
+        trackCode: inferredTrackCode,
+        hasIntegrationDeliverable: mode === 'INTERDISCIPLINARY' ? hasIntegrationDeliverable : false,
+        mktAttributionLimitsNote: mode === 'INTERDISCIPLINARY' ? (mktAttributionLimitsNote.trim() || null) : null,
+        requirements: orderedIds.map((majorId, index) => {
+          const prev = existingReqByMajor.get(majorId)
+          return {
+            majorId,
+            minMembers: prev?.minMembers ?? (mode === 'SINGLE_MAJOR' ? period?.minTeamSize ?? 1 : 1),
+            maxMembers: prev?.maxMembers ?? (period?.maxTeamSize ?? 5),
+            responsibility: prev?.responsibility || (index === 0 ? 'Chủ trì' : 'Phối hợp'),
+          }
+        }),
         concurrencyToken: scope?.concurrencyToken ?? null,
       })
       await onSaved()
@@ -172,6 +186,29 @@ export function AcademicScopePanel({
               )
             })}
           </div>
+          {mode === 'INTERDISCIPLINARY' && (
+            <div className="space-y-2.5 rounded-lg border border-hairline bg-canvas p-3 text-xs">
+              <label className="flex cursor-pointer items-center gap-2 font-medium text-ink">
+                <input
+                  type="checkbox"
+                  checked={hasIntegrationDeliverable}
+                  onChange={e => setHasIntegrationDeliverable(e.target.checked)}
+                  className="accent-primary"
+                />
+                Có hạng mục tích hợp liên ngành bắt buộc (INT-01)
+              </label>
+              <label className="block space-y-1">
+                <span className="text-ink-muted">Ghi chú ranh giới phân bổ / đo lường Marketing (tùy chọn)</span>
+                <input
+                  value={mktAttributionLimitsNote}
+                  maxLength={500}
+                  onChange={e => setMktAttributionLimitsNote(e.target.value)}
+                  placeholder="VD: Không yêu cầu chi ngân sách chạy quảng cáo trả phí thực tế..."
+                  className="min-h-10 w-full rounded-lg border border-hairline bg-card px-3 text-xs text-ink"
+                />
+              </label>
+            </div>
+          )}
           {error && <p role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg px-3 py-2 text-xs font-medium text-status-error-text">{error}</p>}
           <button type="button" onClick={save} disabled={isSaving || majors.length === 0}
             className="min-h-11 self-start rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white shadow-primary transition-colors hover:bg-primary-hover disabled:opacity-50">

@@ -59,7 +59,7 @@ describe('SupervisorRecommendationPanel', () => {
     mocks.previewSupervisorRecommendations.mockResolvedValue(preview([]))
     render(<SupervisorRecommendationPanel projectId={9} assignmentType="DISCIPLINE_MENTOR" majorId={7} />)
     await screen.findByText('Chưa có gợi ý nào cho vị trí này.')
-    expect(mocks.previewSupervisorRecommendations).toHaveBeenCalledWith(9, { assignmentType: 'DISCIPLINE_MENTOR', majorId: 7 }, expect.anything())
+    expect(mocks.previewSupervisorRecommendations).toHaveBeenCalledWith(9, { assignmentType: 'DISCIPLINE_MENTOR', majorId: 7, page: 1, pageSize: 10 }, expect.anything())
   })
 
   it('distinguishes UNKNOWN expertise from NO_MATCH when there is nothing matched', async () => {

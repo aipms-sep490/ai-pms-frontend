@@ -29,16 +29,20 @@ function appealStatusTone(status: string): BadgeTone {
 const appealKindLabel = (kind?: string) => ({
   INDEPENDENT_80: 'Phúc khảo 80% (HĐ / Cold)',
   PROCESS_20_ERRATA: 'Đính chính 20% Quá trình',
+  DEFENSE_ABSENT_CONTEST: 'Khiếu nại vắng bảo vệ',
   DEFENSE_ABSENT: 'Khiếu nại vắng bảo vệ',
 }[kind ?? 'INDEPENDENT_80'] ?? kind ?? 'Phúc khảo 80%')
 
 export function ResultCorrectionsPage() {
   const projectId = Number(useParams().projectId)
   const { session } = useAuthSession()
-  return Number.isSafeInteger(projectId) && projectId > 0 ? <CorrectionsWorkspace key={`${projectId}:${session?.user.id}`} projectId={projectId} /> : <WorkspacePage size="wide" title="Phúc khảo và đính chính" backTo="/department/portfolio" backLabel="Danh mục đồ án"><p role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg p-4 text-sm text-status-error-text">Mã đồ án không hợp lệ.</p></WorkspacePage>
+  const isDepartmentStaff = Boolean(session?.user.roles.includes('DEPARTMENT_STAFF'))
+  return Number.isSafeInteger(projectId) && projectId > 0 ? <CorrectionsWorkspace key={`${projectId}:${session?.user.id}`} projectId={projectId} /> : <WorkspacePage size="wide" title="Phúc khảo và đính chính" backTo={isDepartmentStaff ? '/department/portfolio' : '/supervisor/workspace'} backLabel={isDepartmentStaff ? 'Danh mục đồ án' : 'Hướng dẫn đồ án'}><p role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg p-4 text-sm text-status-error-text">Mã đồ án không hợp lệ.</p></WorkspacePage>
 }
 function CorrectionsWorkspace({ projectId }: { projectId: number }) {
-  const { session } = useAuthSession(), capabilities = useProjectCapabilities(projectId)
+  const { session } = useAuthSession()
+  const isDepartmentStaff = Boolean(session?.user.roles.includes('DEPARTMENT_STAFF'))
+  const capabilities = useProjectCapabilities(isDepartmentStaff ? projectId : undefined)
   const [params, setParams] = useSearchParams(), selected = Number(params.get('request'))
   const [requests, setRequests] = useState<PagedResult<api.ResultCorrectionRequest> | null>(null)
   const [projectLabel, setProjectLabel] = useState<string | null>(null)
@@ -46,17 +50,18 @@ function CorrectionsWorkspace({ projectId }: { projectId: number }) {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
   const lead = capabilities.data?.leadDepartmentId
-  const canManage = session?.user.roles.includes('DEPARTMENT_STAFF') && lead != null && capabilities.data?.managedDepartmentIds.includes(lead) && capabilities.data.academicScopeProvenance === 'FROZEN_REGISTRATION_SNAPSHOT'
+  const canManage = isDepartmentStaff && lead != null && capabilities.data?.managedDepartmentIds.includes(lead) && capabilities.data.academicScopeProvenance === 'FROZEN_REGISTRATION_SNAPSHOT'
   useEffect(() => {
     const abort = new AbortController(); setLoading(true); setRequests(null); setError('')
     api.getResultCorrectionRequests(projectId, page, abort.signal).then(value => { if (!abort.signal.aborted) setRequests(value) }).catch(cause => { if (!abort.signal.aborted) setError(appealError(cause)) }).finally(() => { if (!abort.signal.aborted) setLoading(false) })
     return () => abort.abort()
   }, [projectId, page, revision])
   useEffect(() => {
+    if (!isDepartmentStaff) return
     let active = true
     void getProject(projectId).then(project => { if (active && project) setProjectLabel([project.code, project.title].filter(Boolean).join(' · ')) }).catch(() => undefined)
     return () => { active = false }
-  }, [projectId])
+  }, [projectId, isDepartmentStaff])
 
   const filteredRequests = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -79,7 +84,7 @@ function CorrectionsWorkspace({ projectId }: { projectId: number }) {
   if (statusFilter !== 'ALL') chips.push({ id: 'status', label: 'Trạng thái', value: displayLabel(statusFilter) })
 
   const select = (id: number) => setParams({ request: String(id) })
-  return <WorkspacePage size="wide" title="Phúc khảo và đính chính" eyebrow={projectLabel ?? 'Hồ sơ đồ án'} backTo={`/department/projects/${projectId}/result`} backLabel="Kết quả đồ án" description="Xử lý yêu cầu theo phạm vi, phiên bản kết quả và thao tác được hệ thống cấp." action={<Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại danh sách" disabled={loading} onClick={() => { capabilities.retry(); setRevision(value => value + 1) }} />}>
+  return <WorkspacePage size="wide" title="Phúc khảo và đính chính" eyebrow={projectLabel ?? 'Hồ sơ đồ án'} backTo={isDepartmentStaff ? `/department/projects/${projectId}/result` : '/supervisor/workspace'} backLabel={isDepartmentStaff ? 'Kết quả đồ án' : 'Hướng dẫn đồ án'} description="Xử lý yêu cầu theo phạm vi, phiên bản kết quả và thao tác được hệ thống cấp." action={<Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại danh sách" disabled={loading} onClick={() => { if (isDepartmentStaff) capabilities.retry(); setRevision(value => value + 1) }} />}>
     <div className="space-y-5">
       {canManage && <AppealManagementPanel projectId={projectId} onCreated={id => { select(id); setRevision(value => value + 1) }} />}
       <section className="workspace-surface space-y-4 p-5">
@@ -115,7 +120,7 @@ function CorrectionsWorkspace({ projectId }: { projectId: number }) {
             resultSummary={`${filteredRequests.length} / ${requests.totalCount} yêu cầu`}
             pagination={
               useServerPaging
-                ? { page, pages: Math.max(1, Math.ceil(requests.totalCount / 20)), total: requests.totalCount, pageSize: 20, busy: loading, onPage: setPage }
+                ? { page, pages: Math.max(1, Math.ceil(requests.totalCount / 10)), total: requests.totalCount, pageSize: 10, busy: loading, onPage: setPage }
                 : requestPager.showPagination
                   ? { page: requestPager.page, pages: requestPager.pages, total: requestPager.total, pageSize: requestPager.pageSize, onPage: requestPager.setPage }
                   : undefined

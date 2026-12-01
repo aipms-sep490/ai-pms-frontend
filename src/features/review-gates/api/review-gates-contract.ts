@@ -48,13 +48,14 @@ export function toTemplateRequest(template: ReviewGateTemplate) {
       weight: gate.weight ?? null,
       requirements: gate.requirements.map((requirement) => {
         if (!requirement.code?.trim()) throw new Error('Vui lòng nhập mã yêu cầu minh chứng trước khi lưu.')
-        if (!['COMMON', 'MAJOR_SPECIFIC', 'INDIVIDUAL'].includes(requirement.scope)) {
-          throw new Error('Vui lòng chọn phạm vi COMMON, MAJOR_SPECIFIC hoặc INDIVIDUAL và mã ngành tương ứng.')
+        if (!['COMMON', 'MAJOR_SPECIFIC', 'INDIVIDUAL', 'INTEGRATION'].includes(requirement.scope)) {
+          throw new Error('Vui lòng chọn phạm vi COMMON, MAJOR_SPECIFIC, INDIVIDUAL hoặc INTEGRATION và mã ngành tương ứng.')
         }
         return {
           code: requirement.code.trim(), title: requirement.title, description: requirement.description ?? null,
           type: requirement.type, scope: requirement.scope,
           majorId: requirement.majorId ?? null, targetStudentId: requirement.targetStudentId ?? null,
+          targetCardinality: requirement.targetCardinality ?? null,
           verification: requirement.verification, required: requirement.required,
         }
       }),

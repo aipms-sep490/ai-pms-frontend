@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { env } from '../../../app/config/env'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Modal } from '../../../components/ui/Modal'
 import { StatTileRow } from '../../../components/ui'
@@ -122,8 +123,8 @@ export function CollaborationWorkspace({ project, team, supervisor, currentUserI
           <strong>{project.title}</strong>
           <span>{supervisor?.supervisorName ? `Giảng viên hướng dẫn: ${supervisor.supervisorName}` : 'Chưa có thông tin giảng viên hướng dẫn'}</span>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Link className="cw-chip-link" to="/project/agreement"><Icon name="handshake" />Cam kết nhóm</Link>
-            <Link className="cw-chip-link" to="/project/weekly-assessments"><Icon name="rate_review" />Phản hồi tuần</Link>
+            {env.workingAgreementEnabled && <Link className="cw-chip-link" to="/project/agreement"><Icon name="handshake" />Cam kết nhóm</Link>}
+            {env.weeklyAssessmentEnabled && <Link className="cw-chip-link" to="/project/weekly-assessments"><Icon name="rate_review" />Phản hồi tuần</Link>}
             <Link className="cw-chip-link" to="/project/timeline"><Icon name="flag" />Tiến trình Cổng</Link>
           </div>
         </div>

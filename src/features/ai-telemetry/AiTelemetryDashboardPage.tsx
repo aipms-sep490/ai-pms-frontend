@@ -253,7 +253,7 @@ export function AiTelemetryDashboardPage() {
                 <MetricBox label="ROC-AUC (OvR)" value={data.riskModelInfo.rocAucOvr?.toFixed(4) ?? '—'} />
                 <MetricBox
                   label="Vượt Rule Baseline"
-                  value={data.riskModelInfo.macroF1GainOverRule != null ? `+${(data.riskModelInfo.macroF1GainOverRule * 100).toFixed(1)}% F1` : '—'}
+                  value={data.riskModelInfo.macroF1GainOverRule != null ? `${data.riskModelInfo.macroF1GainOverRule >= 0 ? '+' : ''}${(data.riskModelInfo.macroF1GainOverRule * 100).toFixed(1)}% F1` : '—'}
                 />
               </dl>
 
@@ -281,7 +281,7 @@ export function AiTelemetryDashboardPage() {
                             <span className="font-semibold tabular-nums text-ink">{pct}%</span>
                           </div>
                           <div className="ai-telemetry-bar-track">
-                            <div className="ai-telemetry-bar-fill" style={{ width: `${Math.max(4, pct * 4)}%` }} />
+                            <div className="ai-telemetry-bar-fill" style={{ width: `${Math.min(100, Math.max(4, pct * 4))}%` }} />
                           </div>
                         </li>
                       )
@@ -384,8 +384,8 @@ export function AiTelemetryDashboardPage() {
                         <TableCell className="tabular-nums text-ink-muted">
                           {run.baselineMetricValue != null ? run.baselineMetricValue.toFixed(4) : '—'}
                         </TableCell>
-                        <TableCell className="tabular-nums font-semibold text-status-success-text">
-                          {run.gainOverBaseline != null ? `+${(run.gainOverBaseline * 100).toFixed(1)}%` : '—'}
+                        <TableCell className={`tabular-nums font-semibold ${run.gainOverBaseline != null && run.gainOverBaseline < 0 ? 'text-status-error-text' : 'text-status-success-text'}`}>
+                          {run.gainOverBaseline != null ? `${run.gainOverBaseline >= 0 ? '+' : ''}${(run.gainOverBaseline * 100).toFixed(1)}%` : '—'}
                         </TableCell>
                         <TableCell className="text-xs text-ink-soft">{parseEvalExtra(run) || '—'}</TableCell>
                         <TableCell>

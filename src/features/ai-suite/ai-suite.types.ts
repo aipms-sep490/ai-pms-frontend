@@ -375,7 +375,7 @@ export interface EvaluationSchemeSuggestComponentDto {
   scope: 'COMMON' | 'MAJOR_SPECIFIC' | 'INDIVIDUAL' | string
   majorId: number | null
   majorName: string | null
-  rubricId: number
+  rubricId: number | null
   rubricCode: string
   rubricName: string
   stage: 'ON_GOING' | 'COLD' | 'DEFENSE' | string

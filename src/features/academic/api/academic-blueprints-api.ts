@@ -54,6 +54,7 @@ export interface AcademicBlueprintConfig {
   milestoneRules?: BlueprintMilestoneRule[]
   integrationDeliverables?: BlueprintIntegrationDeliverableRule[]
   evaluationSchemePreset?: string | null
+  evaluationSchemeTemplate?: unknown | null
 }
 
 export interface AcademicBlueprintApprovalDto {

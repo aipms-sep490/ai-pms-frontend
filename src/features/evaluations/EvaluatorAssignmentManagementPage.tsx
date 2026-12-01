@@ -282,7 +282,11 @@ export function EvaluatorAssignmentManagementPage() {
   }
 
   const eligiblePeriods = periods.filter(item => item.status === 'ACTIVE')
-  const publishedComponents = schemes.filter((scheme) => scheme.status === 'PUBLISHED' && scheme.projectPeriodId === Number(periodId)).flatMap((scheme) => scheme.components.map((component) => ({ scheme, component })))
+  const publishedComponents = schemes
+    .filter((scheme) => scheme.status === 'PUBLISHED' && scheme.projectPeriodId === Number(periodId))
+    .flatMap((scheme) => scheme.components
+      .filter((component) => !(component.scope === 'INDIVIDUAL' && component.stage === 'ON_GOING'))
+      .map((component) => ({ scheme, component })))
   const eligibleStudents = selectedComponent?.scope === 'INDIVIDUAL' ? (selectedScheme?.students.filter((student) => student.majorId === selectedComponent.majorId) ?? []) : []
   // v5 D14/BRX-EVAL-03: warn when a required component of the selected period lacks enough
   // active evaluators. Only reliable when active assignments are in the loaded set.

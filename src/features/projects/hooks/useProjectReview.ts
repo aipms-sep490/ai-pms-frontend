@@ -210,6 +210,7 @@ export function useProjectReview(id?: number) {
     canStart: allowed('start_review'),
     canRequestRevision: allowed('request_revision'),
     canApprove: allowed('approve_project'),
+    canLeadOverride: allowed('lead_override_approve'),
     canReject: allowed('reject_project'),
     canApproveDepartment: allowed('approve_department'),
     canRejectDepartment: allowed('reject_department'),

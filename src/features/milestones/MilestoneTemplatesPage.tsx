@@ -42,7 +42,14 @@ export function MilestoneTemplatesPage() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      setTemplates(await api.getMilestoneTemplates())
+      const [nextTemplates, nextPeriods] = await Promise.all([
+        api.getMilestoneTemplates(),
+        httpGet<PagedResult<ProjectPeriodDto>>('/academic/project-periods?page=1&pageSize=100')
+          .then(result => result.items)
+          .catch(() => [] as ProjectPeriodDto[]),
+      ])
+      setTemplates(nextTemplates)
+      setPeriods(nextPeriods)
       setError('')
     } catch (reason) {
       setError(message(reason))
@@ -53,9 +60,6 @@ export function MilestoneTemplatesPage() {
 
   useEffect(() => {
     void load()
-    void httpGet<PagedResult<ProjectPeriodDto>>('/academic/project-periods?page=1&pageSize=100')
-      .then(result => setPeriods(result.items))
-      .catch(() => setPeriods([]))
   }, [load])
 
   const filteredTemplates = useMemo(() => {

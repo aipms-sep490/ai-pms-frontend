@@ -268,14 +268,14 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
                           <textarea
                             rows={3}
                             aria-label={`Nhận xét Mentor G${gate.gateNumber} ${student.studentName}`}
-                            disabled={locked || busyKey === key}
+                            disabled={!data.canEdit || locked || busyKey === key}
                             value={mentorDraft}
                             onChange={e => setMentorNotes(prev => ({ ...prev, [key]: e.target.value }))}
                             placeholder="Đánh giá mức độ đóng góp chuyên ngành của sinh viên tại Gate này..."
-                            className="mt-1 w-full rounded border border-line-strong p-2 text-xs text-ink disabled:bg-slate-100"
+                            className="mt-1 w-full rounded border border-line-strong p-2 text-xs text-ink disabled:bg-canvas"
                           />
                         </label>
-                        {!locked && (
+                        {data.canEdit && !locked && (
                           <Button
                             size="sm"
                             variant="secondary"

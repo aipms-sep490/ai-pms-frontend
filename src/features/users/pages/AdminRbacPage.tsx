@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { BackLink } from '../../../components/ui/BackLink'
 import { Button } from '../../../components/ui/Button'
 import { displayLabel } from '../../../components/ui/display-label'
@@ -422,7 +423,7 @@ export function AdminRbacPage() {
                   ) : (
                     <p className="admin-gap" role="note">
                       Ma trận quyền hiện đang ở chế độ chỉ đọc (tham khảo). Để cấp hoặc thu hồi 4 vai trò hệ thống (ADMIN, DEPARTMENT_STAFF, LECTURER, STUDENT), vui lòng thao tác tại{' '}
-                      <a href="/admin/users" className="font-semibold text-primary underline">Quản lý tài khoản</a>. Quyền thực tế trong từng đồ án được kiểm tra theo phân công và trạng thái hồ sơ.
+                      <Link to="/admin/access" className="font-semibold text-primary underline">Quản lý tài khoản</Link>. Quyền thực tế trong từng đồ án được kiểm tra theo phân công và trạng thái hồ sơ.
                     </p>
                   )}
                 </form>

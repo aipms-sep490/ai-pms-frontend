@@ -36,19 +36,21 @@ export interface GateSessionScript {
   projectTitle: string
   mode: GateDeliveryMode
   // Offline specific fields:
-  roomCode?: string
-  building?: string
-  floor?: number
+  roomId?: number | null
+  roomCode?: string | null
+  building?: string | null
+  floor?: number | null
   // Online specific fields:
-  liveKitRoomName?: string
-  liveKitSessionId?: string
-  recordingUrl?: string
+  liveKitRoomName?: string | null
+  liveKitSessionId?: string | null
+  recordingUrl?: string | null
   // Session Timestamps:
   scheduledStartAt: string
   scheduledEndAt: string
-  actualStartAt?: string
-  actualEndAt?: string
-  totalElapsedMinutes?: number
+  actualStartAt?: string | null
+  actualEndAt?: string | null
+  totalDurationMinutes?: number | null
+  totalElapsedMinutes?: number | null
   // Content & Records:
   presences: GateParticipantPresence[]
   agendaStages: {
@@ -60,7 +62,9 @@ export interface GateSessionScript {
   remediationItems: ScriptRemediationItem[]
   generalNotes: string
   verdict: 'PENDING' | 'PASSED' | 'REVISION_REQUIRED' | 'FAILED'
-  signedBySecretary?: string
-  signedByChair?: string
+  signedBySecretary?: string | null
+  signedByChair?: string | null
+  concurrencyToken?: string | null
+  publishedAt?: string | null
   savedAt?: string
 }

@@ -87,6 +87,8 @@ export const ReviewGateModeConfigPanel: React.FC<ReviewGateModeConfigPanelProps>
 
   const handleOpenScript = (gate: GateModeItem) => {
     const existing = gate.script
+    const defaultStart = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+    const defaultEnd = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString()
     const scriptData: GateSessionScript = existing ?? {
       gateCode: gate.gateCode,
       gateTitle: gate.gateTitle,
@@ -94,8 +96,9 @@ export const ReviewGateModeConfigPanel: React.FC<ReviewGateModeConfigPanelProps>
       projectCode,
       projectTitle,
       mode: 'ONLINE',
-      scheduledStartAt: gate.scheduledStartAt ?? '',
-      scheduledEndAt: gate.scheduledEndAt ?? '',
+      liveKitRoomName: gate.liveKitRoomName ?? `gate-${gate.gateCode.toLowerCase()}-project-${projectId}`,
+      scheduledStartAt: gate.scheduledStartAt || defaultStart,
+      scheduledEndAt: gate.scheduledEndAt || defaultEnd,
       presences: [],
       agendaStages: [],
       qaLog: [],
@@ -205,7 +208,9 @@ export const ReviewGateModeConfigPanel: React.FC<ReviewGateModeConfigPanelProps>
                 setNotice(`Đã lưu biên bản phiên ${saved.gateCode}.`)
                 setError(null)
               } catch (err) {
-                setError(err instanceof Error ? err.message : 'Không thể lưu biên bản phiên lên máy chủ.')
+                const msg = err instanceof Error ? err.message : 'Không thể lưu biên bản phiên lên máy chủ.'
+                setError(msg)
+                throw err instanceof Error ? err : new Error(msg)
               }
             } else {
               setSelectedScript(updated)

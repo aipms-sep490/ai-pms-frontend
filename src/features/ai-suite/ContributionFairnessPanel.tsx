@@ -68,6 +68,7 @@ export function ContributionFairnessPanel({ projectId, enabled = env.highRiskAiE
 
   return (
     <AiSuiteCardShell
+      enabled={enabled}
       icon="balance"
       title="AI Phân tích Công bằng Đóng góp Đa chiều (Free-rider & Burnout)"
       badge="AI Phân tích đóng góp"
@@ -138,6 +139,11 @@ export function ContributionFairnessPanel({ projectId, enabled = env.highRiskAiE
                   </div>
 
                   <p className="text-xs leading-relaxed text-ink-soft">{m.assessment}</p>
+                  {m.evidenceBullets && m.evidenceBullets.length > 0 && (
+                    <ul className="list-disc space-y-0.5 pl-4 text-xs text-ink-muted">
+                      {m.evidenceBullets.map((bullet, bIdx) => <li key={bIdx}>{bullet}</li>)}
+                    </ul>
+                  )}
                 </article>
               )
             })}

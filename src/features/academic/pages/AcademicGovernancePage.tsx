@@ -5,9 +5,10 @@ import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { useActionConfirmation } from '../../../components/ui/useActionConfirmation'
 import { useClientPagination } from '../../../components/ui/useClientPagination'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useContext, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { env } from '../../../app/config/env'
+import { AuthSessionContext } from '../../auth/context/auth-session-context'
 import { Button } from '../../../components/ui/Button'
 import { academicError, type AcademicError } from '../academic-error'
 import { AcademicField } from '../components/AcademicField'
@@ -30,6 +31,8 @@ function toDate(value: string) { return value.slice(0, 10) }
 function formatDate(value: string) { return toDate(value).split('-').reverse().join('/') }
 
 export function AcademicGovernancePage() {
+  const auth = useContext(AuthSessionContext)
+  const isDepartmentStaff = (auth?.session?.user.roles ?? []).some(role => role.toUpperCase() === 'DEPARTMENT_STAFF')
   const { requestConfirmation, confirmationDialog } = useActionConfirmation()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'ALL' | GovernanceStatus>('ALL')
@@ -250,7 +253,7 @@ export function AcademicGovernancePage() {
         <dl className="governance-period-facts"><div><dt>Số thành viên</dt><dd>{period.minTeamSize}–{period.maxTeamSize}</dd></div><div><dt>Số ngành tối thiểu</dt><dd>{period.minDistinctMajors}</dd></div><div><dt>Đồ án tối đa mỗi GVHD</dt><dd>{period.maxProjectsPerSupervisor}</dd></div></dl>
         <div className="governance-record-footer"><div className="governance-record-actions">
           <Link to={`/academic/project-periods/${period.id}/policy`} className="workspace-action-link">Các phiên bản chính sách<span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span></Link>
-          <Link to={`/academic/project-periods/${period.id}/review-gates`} className="workspace-action-link">Cấu hình cổng kiểm duyệt<span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span></Link>
+          {isDepartmentStaff && <Link to={`/academic/project-periods/${period.id}/review-gates`} className="workspace-action-link">Cấu hình cổng kiểm duyệt<span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span></Link>}
           {env.roomPlannerEnabled && <Link to={`/academic/project-periods/${period.id}/room-planner`} className="workspace-action-link">Phòng & lịch bảo vệ<span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span></Link>}
           {period.periodType === 'EVALUATION' && governance.canManage && (
             <Button size="sm" variant="secondary" onClick={() => void openDefenseSchedulingModal(period)}>

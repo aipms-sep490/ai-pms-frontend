@@ -48,7 +48,15 @@ export interface ProjectAiDigest { projectId: number; generatedAtUtc: string; da
 // scope-hash-scoped server-side: a run whose evidence is no longer visible in the current
 // scope comes back with errorCode "AI_HISTORY_SCOPE_CHANGED" and emptied evidence/result,
 // not a hard failure. Never generate a new run on page mount — only explicit user actions do.
-export type AiRunKind = 'PROJECT_ASK' | 'REPORT_SUMMARY' | 'PROGRESS_ANALYSIS' | string
+export type AiRunKind = 'PROJECT_ASK' | 'REPORT_SUMMARY' | 'PROGRESS_ANALYSIS' | 'DELIVERABLE_REVIEW' | string
+export interface DeliverableReviewRunPayload {
+  summary?: string | null
+  limitationNote?: string | null
+  rubricName?: string | null
+  verdict?: string | null
+  criteria?: Array<{ criterionName?: string; status?: string; detail?: string }>
+  findings?: Array<{ criterionName?: string; status?: string; detail?: string }>
+}
 export interface AiRunDto {
   id: number; projectId: number; kind: AiRunKind; status: string; modelVersion: string; configVersion: string
   startedAt: string; completedAt: string | null; errorCode: string | null
@@ -56,6 +64,7 @@ export interface AiRunDto {
   answer?: ProjectAssistantResponse | null
   reportSummary?: ReportAiSummary | null
   progressAnalysis?: ProjectProgressAnalysis | null
+  deliverableReview?: DeliverableReviewRunPayload | null
 }
 export const getProjectAiRuns = (projectId: number, page = 1, pageSize = 10, signal?: AbortSignal) =>
   httpGet<PagedResult<AiRunDto>>(`/projects/${projectId}/ai/runs?page=${page}&pageSize=${pageSize}`, signal)

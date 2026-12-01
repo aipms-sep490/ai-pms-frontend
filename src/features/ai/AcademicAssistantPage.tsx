@@ -16,6 +16,7 @@ import type { EvidenceReference } from './ai-api'
 import { AcademicAssistantPanel } from './components/AcademicAssistantPanel'
 import { AssistantSidebar } from './components/AssistantSidebar'
 import { AssistantSourceInspector, type InspectedSource } from './components/AssistantSourceInspector'
+import { resolveAssistantDraftPath, resolveAssistantTargetPath } from './assistant-target-routes'
 import { Modal } from '../../components/ui/Modal'
 import './assistant-dock.css'
 
@@ -45,7 +46,7 @@ export function AcademicAssistantPage() {
   const cancelDeleteRef = useRef<HTMLButtonElement>(null)
 
   const roles = (session?.user.roles ?? []).map(r => r.toUpperCase())
-  const isStaffOrAdmin = roles.includes('DEPARTMENT_STAFF') || roles.includes('ADMIN')
+  const isDepartmentStaff = roles.includes('DEPARTMENT_STAFF')
   const isLecturer = roles.includes('LECTURER')
   const isStudent = roles.includes('STUDENT')
 
@@ -167,7 +168,7 @@ export function AcademicAssistantPage() {
       ? '/project'
       : isLecturer
       ? `/supervisor/projects/${selectedProjectId}`
-      : isStaffOrAdmin
+      : isDepartmentStaff
       ? `/department/projects/${selectedProjectId}`
       : undefined)
     : undefined
@@ -181,16 +182,16 @@ export function AcademicAssistantPage() {
 
   const handleUseDraft = (draft: AssistantDraft) => {
     if (!routeBase || !selectedProjectId) return
-    const target = draft.kind === 'TASK' ? 'tasks' : draft.kind === 'WEEKLY_REPORT' ? 'reports/new' : draft.kind === 'MEETING_MINUTES' ? 'meetings' : 'meetings/new'
-    navigate(`${routeBase}/${target}`, { state: { assistantDraft: { ...draft, projectId: selectedProjectId } } })
+    const dest = resolveAssistantDraftPath(routeBase, draft.kind)
+    if (!dest) return
+    navigate(dest, { state: { assistantDraft: { ...draft, projectId: selectedProjectId } } })
   }
 
   const handleOpenTarget = (target: string, resourceId?: number | null) => {
     if (!routeBase || !selectedProjectId) return
-    const allowed = new Set(['tasks', 'milestones', 'meetings', 'reports', 'deliverables', 'cold-reports', 'timeline', 'final-submission', 'files', 'agreement'])
-    if (!allowed.has(target)) return
-    const supportsDetail = ['tasks', 'milestones', 'meetings', 'reports'].includes(target) && typeof resourceId === 'number' && Number.isSafeInteger(resourceId) && resourceId > 0
-    navigate(`${routeBase}/${target}${supportsDetail ? `/${resourceId}` : ''}`)
+    const dest = resolveAssistantTargetPath(routeBase, target, resourceId)
+    if (!dest) return
+    navigate(dest)
   }
 
   const handleOpenEvidence = (evidence: EvidenceReference) => {
@@ -317,7 +318,7 @@ export function AcademicAssistantPage() {
             pageContext={selectedProject ? `Đồ án ${selectedProject.code}` : 'Trợ lý AI toàn màn hình'}
             allowReportForm={routeBase === '/project'}
             canApplyProjectSetup={canApplyProjectSetup}
-            canApplyRubricSetup={isStaffOrAdmin}
+            canApplyRubricSetup={isDepartmentStaff}
             academicSemesterId={journey?.semester?.id}
             userDisplayName={session?.user.fullName}
             userRoles={session?.user.roles}
@@ -327,7 +328,7 @@ export function AcademicAssistantPage() {
             onUseDraft={routeBase && selectedProjectId ? handleUseDraft : undefined}
             onOpenEvidence={routeBase && selectedProjectId ? handleOpenEvidence : undefined}
             onOpenTarget={routeBase && selectedProjectId ? handleOpenTarget : undefined}
-            onOpenRubrics={isStaffOrAdmin ? () => navigate('/academic/rubrics') : undefined}
+            onOpenRubrics={isDepartmentStaff ? () => navigate('/academic/rubrics') : undefined}
           />
         </div>
       </div>

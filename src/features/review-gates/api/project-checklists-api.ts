@@ -81,6 +81,8 @@ export interface PreDefenseLockStatusDto {
   finalSubmissionId?: number | null
   coldPackageId?: number | null
   draftConcurrencyToken?: string | null
+  blockers?: string[] | null
+  hasG3Checklist?: boolean
 }
 
 export const getProjectGateChecklist = (projectId: number, gateCode: string) =>

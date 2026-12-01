@@ -9,13 +9,13 @@ import { displayLabel } from '../../components/ui/display-label'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import * as api from '../../services/api/deliverables.api'
-import type { PagedResult } from '../../types/backend'
+import { getProjectMilestones } from '../../services/api/milestones.api'
+import type { MilestoneDto, PagedResult, ProjectMajorDto, TeamMemberDto } from '../../types/backend'
 import { ExIcon, ExPagination, ExState, ExecutionPage } from '../execution/execution-ui'
 import { useExecutionAccess } from '../execution/context/ExecutionAccessContext'
 import { deliverableError, needsAuthoritativeRefresh } from './deliverable-errors'
 import type { WorkflowErrorFeedback } from '../execution/execution-error-codes'
 import type { Deliverable, DeliverableEvidenceScope, DeliverableFeedback, DeliverableStatus, DeliverableVersion, SaveDeliverable } from './deliverable-types'
-import type { ProjectMajorDto, TeamMemberDto } from '../../types/backend'
 import './deliverables.css'
 import { DeliverableAiReviewModal } from './DeliverableAiReviewModal'
 import { env } from '../../app/config/env'
@@ -68,6 +68,7 @@ function DeliverablesView() {
   const search = params.get('search')?.trim() || undefined
   const [sortBy, setSortBy] = useState<DeliverableSort>('default')
   const [knownTypes, setKnownTypes] = useState<string[]>([])
+  const [milestones, setMilestones] = useState<MilestoneDto[]>([])
   const [data, setData] = useState<PagedResult<Deliverable> | null>(null)
   const [selected, setSelected] = useState<Deliverable | null>(null)
   const [versions, setVersions] = useState<VersionState | null>(null)
@@ -142,6 +143,14 @@ function DeliverablesView() {
     void load(controller.signal)
     return () => controller.abort()
   }, [load, revision])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void getProjectMilestones(project.id, controller.signal)
+      .then(list => { if (!controller.signal.aborted) setMilestones(list ?? []) })
+      .catch(() => { if (!controller.signal.aborted) setMilestones([]) })
+    return () => controller.abort()
+  }, [project.id])
 
   async function mutate(action: () => Promise<unknown>, message: string, refreshDetail = false, target?: ErrorTarget) {
     if (mutationLock.current) return
@@ -342,6 +351,7 @@ function DeliverablesView() {
             item={null}
             majors={projectMajors}
             members={teamMembers}
+            milestones={milestones}
             busy={busy}
             fieldErrors={error?.target?.kind === 'definition' && error.target.id === null ? error.fieldErrors : undefined}
             onSubmit={saveDefinition}
@@ -357,6 +367,7 @@ function DeliverablesView() {
             item={editing}
             majors={projectMajors}
             members={teamMembers}
+            milestones={milestones}
             busy={busy}
             fieldErrors={error?.target?.kind === 'definition' && error.target.id === editing.id ? error.fieldErrors : undefined}
             onSubmit={saveDefinition}
@@ -520,12 +531,12 @@ function DeliverablesView() {
                     <button className="ex-button !min-h-9 !py-1.5 !px-3 !text-xs" type="button" onClick={() => void loadVersions(item)}>
                       <ExIcon name="history" />Xem phiên bản
                     </button>
-                    {actor === 'student' && !['ACCEPTED', 'CLOSED'].includes(item.status) && (
+                    {!readOnly && actor === 'student' && !['ACCEPTED', 'CLOSED'].includes(item.status) && (
                       <button className="ex-button ex-button-primary !min-h-9 !py-1.5 !px-3 !text-xs" type="button" disabled={busy} onClick={() => { setError(null); setUploadTarget(item) }}>
                         <ExIcon name="upload_file" />Nộp phiên bản
                       </button>
                     )}
-                    {canManageItem(item) && (
+                    {canManageItem(item) && !['ACCEPTED', 'CLOSED'].includes(item.status) && (
                       <button className="ex-button !min-h-9 !py-1.5 !px-3 !text-xs" type="button" onClick={() => { setError(null); setEditing(item); setShowCreate(false) }}>
                         Sửa
                       </button>
@@ -587,7 +598,7 @@ function DeliverablesView() {
                         ))}
                       </div>
                       <button className="ex-text-button" type="button" onClick={() => void loadFeedback(version)}>Xem phản hồi</button>
-                      {!readOnly && env.aiDeliverableReviewEnabled && actor === 'student' && (
+                      {!readOnly && env.aiDeliverableReviewEnabled && (actor === 'student' || actor === 'supervisor') && (
                         <button className="ex-text-button" type="button" disabled={busy} onClick={() => setReviewVersionTarget(version)}>Kiểm tra bằng AI</button>
                       )}
                       {actor === 'student' && version.status === 'SUBMITTED' && version.versionNumber === selected.latestVersion && (
@@ -638,10 +649,11 @@ function DeliverablesView() {
   )
 }
 
-function DefinitionForm({ item, majors, members, busy, fieldErrors, onSubmit, onCancel }: {
+function DefinitionForm({ item, majors, members, milestones, busy, fieldErrors, onSubmit, onCancel }: {
   item: Deliverable | null
   majors: ProjectMajorDto[]
   members: TeamMemberDto[]
+  milestones: MilestoneDto[]
   busy: boolean
   fieldErrors?: Record<string, string>
   onSubmit: (event: FormEvent<HTMLFormElement>, item?: Deliverable) => void
@@ -686,6 +698,20 @@ function DefinitionForm({ item, majors, members, busy, fieldErrors, onSubmit, on
             </select>
             {field('deliverableType')}
           </label>
+          {(milestones.length > 0 || item?.milestoneId) && (
+            <label>
+              Mốc tiến độ liên kết
+              <select name="milestoneId" defaultValue={item?.milestoneId ? String(item.milestoneId) : ''}>
+                <option value="">Không gắn mốc cụ thể</option>
+                {milestones.map(m => (
+                  <option key={m.id} value={String(m.id)}>{m.title}</option>
+                ))}
+                {item?.milestoneId && !milestones.some(m => m.id === item.milestoneId) && (
+                  <option value={String(item.milestoneId)}>Mốc #{item.milestoneId}</option>
+                )}
+              </select>
+            </label>
+          )}
           {hasMajors && (
             <>
               <label>
@@ -821,10 +847,16 @@ function definitionFromForm(form: HTMLFormElement, existing?: Deliverable): { bo
     targetMajorId = parsedMajor
     targetStudentId = parsedStudent
   }
+  const hasMilestoneField = data.has('milestoneId')
+  const rawMilestoneId = hasMilestoneField ? String(data.get('milestoneId') ?? '').trim() : null
+  const parsedMilestoneId = rawMilestoneId ? Number(rawMilestoneId) : null
+  const milestoneId = hasMilestoneField
+    ? (parsedMilestoneId && Number.isSafeInteger(parsedMilestoneId) && parsedMilestoneId > 0 ? parsedMilestoneId : null)
+    : (existing?.milestoneId ?? null)
   return {
     body: {
       title,
-      milestoneId: existing?.milestoneId ?? null,
+      milestoneId,
       description: String(data.get('description') ?? '').trim() || null,
       deliverableType: String(data.get('deliverableType') ?? '').trim() || null,
       dueAt: toUtc(String(data.get('dueAt') ?? '')),

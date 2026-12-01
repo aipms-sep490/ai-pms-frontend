@@ -32,6 +32,9 @@ const component = (scope: EvaluationScope = 'COMMON'): DraftComponent => ({
   studentWeightPercent: 0, requiredEvaluators: 1, stage: null,
 })
 
+const isPol03ProcessComponent = (item: { scope: EvaluationScope; stage?: string | null }) =>
+  item.scope === 'INDIVIDUAL' && item.stage === 'ON_GOING'
+
 const scopeLabel: Record<EvaluationScope, string> = {
   COMMON: 'Dùng chung cho toàn đồ án',
   MAJOR_SPECIFIC: 'Theo chuyên ngành',
@@ -229,7 +232,11 @@ function EvaluationSchemeEditor({ projectId }: { projectId: number }) {
               name: name.trim(),
               passThreshold: threshold === '' ? 5 : threshold,
               policy: buildPolicyPayload(),
-              components: components.map(({ key: _key, ...item }) => ({ ...item, name: item.name.trim() })),
+              components: components.map(({ key: _key, ...item }) => ({
+        ...item,
+        name: item.name.trim(),
+        rubricId: isPol03ProcessComponent(item) && (!item.rubricId || item.rubricId <= 0) ? null : item.rubricId,
+      })),
             }),
       })
       setBulkResult(res)
@@ -266,12 +273,16 @@ function EvaluationSchemeEditor({ projectId }: { projectId: number }) {
     if (!components.length || components.length > 100) issues.push('Phương án đánh giá cần từ 1 đến 100 thành phần.')
     components.forEach((item, index) => {
       const row = index + 1
+      const isPol03 = isPol03ProcessComponent(item)
+      const hasRubric = Boolean(item.rubricId && item.rubricId > 0)
       if (!item.name.trim() || item.name.trim().length > 200) issues.push(`Thành phần ${row} cần tên hợp lệ.`)
-      if (!rubrics.some(rubric => rubric.id === item.rubricId)) issues.push(`Thành phần ${row} cần chọn bộ tiêu chí đã công bố.`)
+      if (!isPol03 && (!hasRubric || !rubrics.some(rubric => rubric.id === item.rubricId))) issues.push(`Thành phần ${row} cần chọn bộ tiêu chí đã công bố.`)
+      if (isPol03 && hasRubric && !rubrics.some(rubric => rubric.id === item.rubricId)) issues.push(`Thành phần ${row} cần chọn bộ tiêu chí đã công bố hoặc để trống cho GVHD chấm quá trình.`)
       if (!item.stage) issues.push(`Thành phần ${row} chưa có giai đoạn. Hãy chọn giai đoạn trước khi lưu; hệ thống không chấp nhận giá trị chưa xác định.`)
       else if (!['ON_GOING', 'COLD', 'DEFENSE'].includes(item.stage)) issues.push(`Thành phần ${row} có giai đoạn chưa được hệ thống hiện tại hỗ trợ. Hãy kiểm tra lại với bộ môn trước khi lưu.`)
       if (item.scope === 'COMMON' ? item.majorId !== null : item.majorId === null || !majorIds.has(item.majorId)) issues.push(`Thành phần ${row} có phạm vi hoặc chuyên ngành không phù hợp với đồ án.`)
-      if (item.requiredEvaluators < 1 || item.requiredEvaluators > 20 || !Number.isInteger(item.requiredEvaluators)) issues.push(`Thành phần ${row} cần 1–20 người chấm.`)
+      const minEval = isPol03 ? 0 : 1
+      if (item.requiredEvaluators < minEval || item.requiredEvaluators > 20 || !Number.isInteger(item.requiredEvaluators)) issues.push(`Thành phần ${row} cần ${minEval}–20 người chấm.`)
       if (item.projectWeightPercent < 0 || item.projectWeightPercent > 100 || item.studentWeightPercent < 0 || item.studentWeightPercent > 100 || !validNumber(item.projectWeightPercent, 4) || !validNumber(item.studentWeightPercent, 4) || (item.projectWeightPercent + item.studentWeightPercent === 0 && item.stage !== 'COLD')) issues.push(`Thành phần ${row} có trọng số không hợp lệ.`)
       if (item.scope === 'INDIVIDUAL' && item.projectWeightPercent !== 0) issues.push(`Thành phần ${row}: Thành phần theo cá nhân không được đóng góp vào điểm đồ án.`)
     })
@@ -290,7 +301,11 @@ function EvaluationSchemeEditor({ projectId }: { projectId: number }) {
     const includePolicy = policyDirty || (creating && (policyMode === 'OFFICIAL' || formula !== 'COMPONENT_WEIGHTS'))
     const input: schemesApi.SaveEvaluationSchemeInput = {
       projectId, projectPeriodId: periodId, name: name.trim(), passThreshold: threshold,
-      components: components.map(({ key: _key, ...item }) => ({ ...item, name: item.name.trim() })),
+      components: components.map(({ key: _key, ...item }) => ({
+        ...item,
+        name: item.name.trim(),
+        rubricId: isPol03ProcessComponent(item) && (!item.rubricId || item.rubricId <= 0) ? null : item.rubricId,
+      })),
       ...(includePolicy ? { policy: buildPolicyPayload() } : {}),
       ...(selected ? { concurrencyToken: selected.concurrencyToken } : {}),
     }
@@ -344,7 +359,17 @@ function EvaluationSchemeEditor({ projectId }: { projectId: number }) {
 
   const applyPol01Preset = (mode: 'SINGLE' | 'INTERDISCIPLINARY') => {
     if (!editable || !project) return
-    const defaultRubricId = rubrics[0]?.id ?? 0
+    const pickRubric = (scope: EvaluationScope, stage: 'COLD' | 'DEFENSE', majorId?: number | null): number => {
+      const exact = rubrics.find(r => r.evaluationScope === scope && r.evaluationStage === stage && (majorId ? r.majorId === majorId : true))
+      if (exact) return exact.id
+      if (majorId) {
+        const byMajor = rubrics.find(r => r.majorId === majorId)
+        if (byMajor) return byMajor.id
+      }
+      const byStage = rubrics.find(r => r.evaluationStage === stage && r.evaluationScope === scope)
+        ?? rubrics.find(r => r.evaluationStage === stage)
+      return byStage?.id ?? rubrics[0]?.id ?? 0
+    }
     setThreshold(5)
     setPolicyMode('OFFICIAL')
     setFailingFloor(4)
@@ -358,29 +383,29 @@ function EvaluationSchemeEditor({ projectId }: { projectId: number }) {
       if (!name.trim()) setName('Phương án đánh giá POL-01 Đơn ngành (30/50/20)')
       const majorId = project.majors[0]?.majorId ?? null
       setComponents([
-        { key: crypto.randomUUID(), name: 'Chấm Nguội Tài liệu (Cold 30%)', scope: 'COMMON', majorId: null, rubricId: defaultRubricId, projectWeightPercent: 37.5, studentWeightPercent: 30, requiredEvaluators: 2, stage: 'COLD', targetScope: 'PROJECT', isIntegration: false },
-        { key: crypto.randomUUID(), name: 'Bảo vệ Hội đồng (Defense 50%)', scope: 'COMMON', majorId: null, rubricId: defaultRubricId, projectWeightPercent: 62.5, studentWeightPercent: 50, requiredEvaluators: 2, stage: 'DEFENSE', targetScope: 'PROJECT', isIntegration: false },
-        { key: crypto.randomUUID(), name: 'Cá nhân Quá trình GVHD (G1–G3 20%)', scope: 'INDIVIDUAL', majorId, rubricId: defaultRubricId, projectWeightPercent: 0, studentWeightPercent: 20, requiredEvaluators: 1, stage: 'ON_GOING', targetScope: 'STUDENT', isIntegration: false },
+        { key: crypto.randomUUID(), name: 'Chấm Nguội Tài liệu (Cold 30%)', scope: 'COMMON', majorId: null, rubricId: pickRubric('COMMON', 'COLD'), projectWeightPercent: 37.5, studentWeightPercent: 30, requiredEvaluators: 2, stage: 'COLD', targetScope: 'PROJECT', isIntegration: false },
+        { key: crypto.randomUUID(), name: 'Bảo vệ Hội đồng (Defense 50%)', scope: 'COMMON', majorId: null, rubricId: pickRubric('COMMON', 'DEFENSE'), projectWeightPercent: 62.5, studentWeightPercent: 50, requiredEvaluators: 2, stage: 'DEFENSE', targetScope: 'PROJECT', isIntegration: false },
+        { key: crypto.randomUUID(), name: 'Cá nhân Quá trình GVHD (G1–G3 20%)', scope: 'INDIVIDUAL', majorId, rubricId: null, projectWeightPercent: 0, studentWeightPercent: 20, requiredEvaluators: 0, stage: 'ON_GOING', targetScope: 'STUDENT', isIntegration: false },
       ])
-      setNotice('Đã áp dụng mẫu POL-01 Đơn ngành CHÍNH THỨC: 30% Cold + 50% Defense + 20% GVHD G1–G3 (điểm liệt < 4.00). Hãy nhập Số quyết định phê duyệt và chọn Rubric trước khi Lưu.')
+      setNotice('Đã áp dụng mẫu POL-01 Đơn ngành CHÍNH THỨC: 30% Cold + 50% Defense + 20% GVHD G1–G3 (điểm liệt < 4.00). Hãy nhập Số quyết định phê duyệt và kiểm tra Rubric trước khi Lưu.')
     } else {
       setFormula('POL_INTER_40_40_20')
       if (!name.trim()) setName('Phương án đánh giá POL-01 Liên ngành (40/40/20)')
       const majors = project.majors
       const majorShare = majors.length > 0 ? Number((50 / majors.length).toFixed(4)) : 50
       const rows: DraftComponent[] = [
-        { key: crypto.randomUUID(), name: 'Chung — Cold (30% của 40% = 12%, gồm INT-*)', scope: 'COMMON', majorId: null, rubricId: defaultRubricId, projectWeightPercent: 15, studentWeightPercent: 12, requiredEvaluators: 2, stage: 'COLD', targetScope: 'PROJECT', isIntegration: true },
-        { key: crypto.randomUUID(), name: 'Chung — Defense (70% của 40% = 28%, gồm INT-*)', scope: 'COMMON', majorId: null, rubricId: defaultRubricId, projectWeightPercent: 35, studentWeightPercent: 28, requiredEvaluators: 2, stage: 'DEFENSE', targetScope: 'PROJECT', isIntegration: true },
+        { key: crypto.randomUUID(), name: 'Chung — Cold (30% của 40% = 12%, gồm INT-*)', scope: 'COMMON', majorId: null, rubricId: pickRubric('COMMON', 'COLD'), projectWeightPercent: 15, studentWeightPercent: 12, requiredEvaluators: 2, stage: 'COLD', targetScope: 'PROJECT', isIntegration: true },
+        { key: crypto.randomUUID(), name: 'Chung — Defense (70% của 40% = 28%, gồm INT-*)', scope: 'COMMON', majorId: null, rubricId: pickRubric('COMMON', 'DEFENSE'), projectWeightPercent: 35, studentWeightPercent: 28, requiredEvaluators: 2, stage: 'DEFENSE', targetScope: 'PROJECT', isIntegration: true },
       ]
       majors.forEach((m, i) => {
         const projWeight = i === majors.length - 1 ? Number((50 - majorShare * (majors.length - 1)).toFixed(4)) : majorShare
         rows.push(
-          { key: crypto.randomUUID(), name: `Chuyên ngành ${m.majorCode} (40%)`, scope: 'MAJOR_SPECIFIC', majorId: m.majorId, rubricId: defaultRubricId, projectWeightPercent: projWeight, studentWeightPercent: 40, requiredEvaluators: 1, stage: 'DEFENSE', targetScope: 'MAJOR', isIntegration: false },
-          { key: crypto.randomUUID(), name: `Cá nhân Quá trình GVHD — ${m.majorCode} (20%)`, scope: 'INDIVIDUAL', majorId: m.majorId, rubricId: defaultRubricId, projectWeightPercent: 0, studentWeightPercent: 20, requiredEvaluators: 1, stage: 'ON_GOING', targetScope: 'STUDENT', isIntegration: false },
+          { key: crypto.randomUUID(), name: `Chuyên ngành ${m.majorCode} (40%)`, scope: 'MAJOR_SPECIFIC', majorId: m.majorId, rubricId: pickRubric('MAJOR_SPECIFIC', 'DEFENSE', m.majorId), projectWeightPercent: projWeight, studentWeightPercent: 40, requiredEvaluators: 1, stage: 'DEFENSE', targetScope: 'MAJOR', isIntegration: false },
+          { key: crypto.randomUUID(), name: `Cá nhân Quá trình GVHD — ${m.majorCode} (20%)`, scope: 'INDIVIDUAL', majorId: m.majorId, rubricId: null, projectWeightPercent: 0, studentWeightPercent: 20, requiredEvaluators: 0, stage: 'ON_GOING', targetScope: 'STUDENT', isIntegration: false },
         )
       })
       setComponents(rows)
-      setNotice('Đã áp dụng mẫu POL-01 Liên ngành CHÍNH THỨC: 40% Chung (30% Cold + 70% Defense, gồm INT-*) + 40% Chuyên ngành riêng + 20% GVHD G1–G3 (điểm liệt < 4.00). Hãy nhập Số quyết định phê duyệt và chọn Rubric trước khi Lưu.')
+      setNotice('Đã áp dụng mẫu POL-01 Liên ngành CHÍNH THỨC: 40% Chung (30% Cold + 70% Defense, gồm INT-*) + 40% Chuyên ngành riêng + 20% GVHD G1–G3 (điểm liệt < 4.00). Hãy nhập Số quyết định phê duyệt và kiểm tra Rubric trước khi Lưu.')
     }
   }
 
@@ -513,10 +538,10 @@ function EvaluationSchemeEditor({ projectId }: { projectId: number }) {
                       <label className="text-sm">Phạm vi<select value={item.scope} onChange={event => changeScope(item.key, event.target.value as EvaluationScope)} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink disabled:bg-canvas">{(Object.keys(scopeLabel) as EvaluationScope[]).map(scope => <option key={scope} value={scope}>{scopeLabel[scope]}</option>)}</select></label>
                       <label className="text-sm">Đối tượng chấm (TargetScope)<select value={item.targetScope ?? ''} onChange={event => updateComponent(item.key, { targetScope: (event.target.value || null) as 'PROJECT' | 'MAJOR' | 'STUDENT' | null })} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink disabled:bg-canvas"><option value="">Mặc định theo phạm vi</option><option value="PROJECT">PROJECT (Toàn dự án)</option><option value="MAJOR">MAJOR (Theo ngành)</option><option value="STUDENT">STUDENT (Từng sinh viên)</option></select></label>
                       <label className="text-sm">Chuyên ngành<select value={item.majorId ?? ''} disabled={item.scope === 'COMMON'} onChange={event => updateComponent(item.key, { majorId: Number(event.target.value) || null })} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink disabled:bg-canvas"><option value="">Không áp dụng</option>{project?.majors.map(major => <option key={major.majorId} value={major.majorId}>{major.majorCode} · {major.majorName}</option>)}</select></label>
-                      <label className="text-sm">Bộ tiêu chí đã công bố<select value={item.rubricId} onChange={event => updateComponent(item.key, { rubricId: Number(event.target.value) })} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink disabled:bg-canvas"><option value={0}>Chọn bộ tiêu chí</option>{rubrics.map(rubric => <option key={rubric.id} value={rubric.id}>{rubric.code} · v{rubric.version}</option>)}</select></label>
+                      <label className="text-sm">Bộ tiêu chí đã công bố<select value={item.rubricId ?? 0} onChange={event => { const val = Number(event.target.value); updateComponent(item.key, { rubricId: val > 0 ? val : (isPol03ProcessComponent(item) ? null : 0) }) }} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink disabled:bg-canvas"><option value={0}>{isPol03ProcessComponent(item) ? 'Không cần bộ tiêu chí (GVHD chấm G1–G3)' : 'Chọn bộ tiêu chí'}</option>{item.rubricId != null && item.rubricId > 0 && !rubrics.some(r => r.id === item.rubricId) && <option value={item.rubricId}>Bộ tiêu chí #{item.rubricId}</option>}{rubrics.map(rubric => <option key={rubric.id} value={rubric.id}>{rubric.code} · v{rubric.version}</option>)}</select></label>
                       <label className="text-sm">Trọng số điểm đồ án (%)<input type="number" min="0" max="100" step="0.0001" value={item.projectWeightPercent} disabled={item.scope === 'INDIVIDUAL'} onChange={event => updateComponent(item.key, { projectWeightPercent: Number(event.target.value) })} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 text-ink disabled:bg-canvas" /></label>
                       <label className="text-sm">Trọng số điểm sinh viên (%)<input type="number" min="0" max="100" step="0.0001" value={item.studentWeightPercent} onChange={event => updateComponent(item.key, { studentWeightPercent: Number(event.target.value) })} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 text-ink disabled:bg-canvas" /></label>
-                      <label className="text-sm">Số người chấm<input type="number" min="1" max="20" step="1" value={item.requiredEvaluators} onChange={event => updateComponent(item.key, { requiredEvaluators: Number(event.target.value) })} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 text-ink disabled:bg-canvas" /></label>
+                      <label className="text-sm">Số người chấm<input type="number" min={isPol03ProcessComponent(item) ? 0 : 1} max="20" step="1" value={item.requiredEvaluators} onChange={event => updateComponent(item.key, { requiredEvaluators: Number(event.target.value) })} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 text-ink disabled:bg-canvas" /></label>
                       <label className="flex items-center gap-2 text-sm md:col-span-2"><input type="checkbox" checked={Boolean(item.isIntegration)} onChange={event => updateComponent(item.key, { isIntegration: event.target.checked })} />Bao gồm nhóm tiêu chí Tích hợp liên ngành (INT-* · POL-05)</label>
                     </div>
                   </div>

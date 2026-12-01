@@ -13,7 +13,7 @@ interface DepartmentOption {
 interface BlueprintDraftModalProps {
   semesterId: number
   leadDepartmentId: number
-  departments?: DepartmentOption[]
+  departments?: ReadonlyArray<DepartmentOption>
   editing?: api.AcademicBlueprintDto | null
   onClose: () => void
   onSaved: (saved: api.AcademicBlueprintDto) => void
@@ -40,13 +40,18 @@ export function BlueprintDraftModal({
   const [participatingDepartmentId, setParticipatingDepartmentId] = useState<string>(
     editing?.participatingDepartmentId ? String(editing.participatingDepartmentId) : '',
   )
+  const [periodPolicyVersionId, setPeriodPolicyVersionId] = useState<string>(editing?.periodPolicyVersionId ? String(editing.periodPolicyVersionId) : '')
   const [gateTemplateId, setGateTemplateId] = useState<string>(editing?.gateTemplateId ? String(editing.gateTemplateId) : '')
+  const [milestoneTemplateId, setMilestoneTemplateId] = useState<string>(editing?.milestoneTemplateId ? String(editing.milestoneTemplateId) : '')
   const [rubricId, setRubricId] = useState<string>(editing?.rubricId ? String(editing.rubricId) : '')
   const [gates, setGates] = useState<api.BlueprintGateRule[]>(
     editing?.config.gateRules?.length ? editing.config.gateRules : DEFAULT_GATES,
   )
-  const [intCode, setIntCode] = useState(editing?.config.integrationDeliverables?.[0]?.code ?? 'INT-01')
-  const [intTitle, setIntTitle] = useState(editing?.config.integrationDeliverables?.[0]?.title ?? 'Đầu ra tích hợp liên ngành IT × MKT')
+  const [integrationDeliverables, setIntegrationDeliverables] = useState<api.BlueprintIntegrationDeliverableRule[]>(
+    editing?.config.integrationDeliverables?.length
+      ? editing.config.integrationDeliverables
+      : [{ code: 'INT-01', title: 'Đầu ra tích hợp liên ngành IT × MKT', stages: ['G1', 'G2', 'G3', 'FINAL'] }],
+  )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -103,9 +108,16 @@ export function BlueprintDraftModal({
         },
       ],
       integrationDeliverables: trackCode === 'IT_MKT'
-        ? [{ code: intCode.trim().toUpperCase() || 'INT-01', title: intTitle.trim() || 'Đầu ra tích hợp liên ngành', stages: ['G1', 'G2', 'G3', 'FINAL'] }]
+        ? integrationDeliverables
+            .map((item, idx) => ({
+              code: item.code.trim().toUpperCase() || `INT-0${idx + 1}`,
+              title: item.title.trim() || 'Đầu ra tích hợp liên ngành',
+              stages: (item.stages ?? []).map(s => s.trim().toUpperCase()).filter(Boolean),
+            }))
+            .filter(item => item.code && item.title)
         : (editing?.config.integrationDeliverables ?? []),
       evaluationSchemePreset: editing?.config.evaluationSchemePreset ?? null,
+      evaluationSchemeTemplate: editing?.config.evaluationSchemeTemplate ?? null,
     }
 
     setBusy(true)
@@ -116,7 +128,9 @@ export function BlueprintDraftModal({
             participatingDepartmentId: partId,
             config,
             concurrencyToken: editing.concurrencyToken,
+            periodPolicyVersionId: periodPolicyVersionId ? Number(periodPolicyVersionId) : null,
             gateTemplateId: gateTemplateId ? Number(gateTemplateId) : null,
+            milestoneTemplateId: milestoneTemplateId ? Number(milestoneTemplateId) : null,
             rubricId: rubricId ? Number(rubricId) : null,
           })
         : await api.createAcademicBlueprint({
@@ -127,7 +141,9 @@ export function BlueprintDraftModal({
             leadDepartmentId,
             participatingDepartmentId: partId,
             config,
+            periodPolicyVersionId: periodPolicyVersionId ? Number(periodPolicyVersionId) : null,
             gateTemplateId: gateTemplateId ? Number(gateTemplateId) : null,
+            milestoneTemplateId: milestoneTemplateId ? Number(milestoneTemplateId) : null,
             rubricId: rubricId ? Number(rubricId) : null,
           })
       onSaved(saved)
@@ -232,6 +248,28 @@ export function BlueprintDraftModal({
           )}
 
           <label className="space-y-1">
+            <span className="font-medium text-ink">Period Policy Version ID (tùy chọn)</span>
+            <input
+              type="number"
+              min={1}
+              value={periodPolicyVersionId}
+              disabled={busy}
+              onChange={e => setPeriodPolicyVersionId(e.target.value)}
+              className="w-full min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="font-medium text-ink">Milestone Template ID (tùy chọn)</span>
+            <input
+              type="number"
+              min={1}
+              value={milestoneTemplateId}
+              disabled={busy}
+              onChange={e => setMilestoneTemplateId(e.target.value)}
+              className="w-full min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+            />
+          </label>
+          <label className="space-y-1">
             <span className="font-medium text-ink">Gate Template ID (tùy chọn)</span>
             <input
               type="number"
@@ -315,28 +353,66 @@ export function BlueprintDraftModal({
         </div>
 
         {trackCode === 'IT_MKT' && (
-          <div className="grid gap-3 rounded-lg border border-blue-200 bg-blue-50/50 p-3 sm:grid-cols-3 text-xs">
-            <div className="sm:col-span-3 font-semibold text-blue-900">Đầu ra tích hợp liên ngành bắt buộc (POL-05 · INT-*)</div>
-            <label>
-              <span className="text-ink-muted">Mã INT-*</span>
-              <input
-                value={intCode}
+          <div className="space-y-2.5 rounded-lg border border-primary/25 bg-primary-subtle/30 p-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-ink">Đầu ra tích hợp liên ngành bắt buộc (POL-05 · INT-*)</span>
+              <button
+                type="button"
                 disabled={busy}
-                required
-                onChange={e => setIntCode(e.target.value)}
-                className="mt-0.5 w-full rounded border border-hairline bg-white px-2 py-1.5 font-mono"
-              />
-            </label>
-            <label className="sm:col-span-2">
-              <span className="text-ink-muted">Tên đầu ra tích hợp (phủ G1–G3 & FINAL)</span>
-              <input
-                value={intTitle}
-                disabled={busy}
-                required
-                onChange={e => setIntTitle(e.target.value)}
-                className="mt-0.5 w-full rounded border border-hairline bg-white px-2 py-1.5"
-              />
-            </label>
+                onClick={() => setIntegrationDeliverables(prev => [
+                  ...prev,
+                  { code: `INT-0${prev.length + 1}`, title: '', stages: ['G1', 'G2', 'G3', 'FINAL'] },
+                ])}
+                className="rounded border border-hairline bg-card px-2 py-1 text-xs font-semibold text-primary hover:bg-primary-subtle"
+              >
+                + Thêm đầu ra INT
+              </button>
+            </div>
+            {integrationDeliverables.map((item, idx) => (
+              <div key={idx} className="grid gap-2 rounded border border-hairline bg-card p-2.5 sm:grid-cols-6">
+                <label>
+                  <span className="text-ink-muted">Mã INT-*</span>
+                  <input
+                    value={item.code}
+                    disabled={busy}
+                    required
+                    onChange={e => setIntegrationDeliverables(prev => prev.map((row, i) => i === idx ? { ...row, code: e.target.value } : row))}
+                    className="mt-0.5 w-full rounded border border-hairline bg-canvas px-2 py-1.5 font-mono"
+                  />
+                </label>
+                <label className="sm:col-span-3">
+                  <span className="text-ink-muted">Tên đầu ra tích hợp</span>
+                  <input
+                    value={item.title}
+                    disabled={busy}
+                    required
+                    onChange={e => setIntegrationDeliverables(prev => prev.map((row, i) => i === idx ? { ...row, title: e.target.value } : row))}
+                    className="mt-0.5 w-full rounded border border-hairline bg-canvas px-2 py-1.5"
+                  />
+                </label>
+                <label className="sm:col-span-2">
+                  <span className="text-ink-muted">Giai đoạn (phân tách dấu phẩy)</span>
+                  <div className="mt-0.5 flex items-center gap-1.5">
+                    <input
+                      value={(item.stages ?? []).join(', ')}
+                      disabled={busy}
+                      onChange={e => setIntegrationDeliverables(prev => prev.map((row, i) => i === idx ? { ...row, stages: e.target.value.split(',').map(s => s.trim()).filter(Boolean) } : row))}
+                      className="w-full rounded border border-hairline bg-canvas px-2 py-1.5 font-mono"
+                    />
+                    {integrationDeliverables.length > 1 && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setIntegrationDeliverables(prev => prev.filter((_, i) => i !== idx))}
+                        className="rounded border border-status-error-border px-2 py-1.5 text-xs text-status-error-text hover:bg-status-error-bg"
+                      >
+                        Xóa
+                      </button>
+                    )}
+                  </div>
+                </label>
+              </div>
+            ))}
           </div>
         )}
 

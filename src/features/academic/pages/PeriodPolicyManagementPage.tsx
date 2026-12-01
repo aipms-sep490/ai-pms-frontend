@@ -131,6 +131,10 @@ export function PeriodPolicyManagementPage() {
     const start = Date.parse(toUtcDateTime(draft.effectiveFrom) ?? ''), end = Date.parse(toUtcDateTime(draft.effectiveTo) ?? '')
     if (!draft.allowedProjectModes || !draft.allowedProposalSources) return 'Chọn ít nhất một phương thức đồ án và một nguồn đề tài.'
     if (!Number.isInteger(draft.minTeamSize) || !Number.isInteger(draft.maxTeamSize) || !Number.isInteger(draft.minDistinctMajors) || !Number.isInteger(draft.maxProjectsPerSupervisor) || draft.minTeamSize < 1 || draft.maxTeamSize < draft.minTeamSize || draft.minDistinctMajors < 1 || draft.minDistinctMajors > draft.maxTeamSize || draft.maxProjectsPerSupervisor < 1) return 'Kiểm tra số thành viên, số ngành tham gia và số đồ án tối đa của mỗi giảng viên.'
+    const expiryDays = draft.supervisorInvitationExpiryDays ?? 7
+    const maxPending = draft.maxPendingSupervisorRequestsPerSlot ?? 2
+    if (!Number.isInteger(expiryDays) || expiryDays < 1 || expiryDays > 30) return 'Hạn phản hồi lời mời GVHD phải là số nguyên từ 1 đến 30 ngày.'
+    if (!Number.isInteger(maxPending) || maxPending < 1 || maxPending > 5) return 'Số lời mời PENDING tối đa mỗi vị trí phải là số nguyên từ 1 đến 5.'
     if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) return 'Khoảng hiệu lực phải có thời điểm bắt đầu trước kết thúc.'
     return null
   }
@@ -143,7 +147,17 @@ export function PeriodPolicyManagementPage() {
     const input: api.SavePeriodPolicyInput = {
       expectedVersion: editing?.version ?? latest.version,
       operation: editing ? 'UPDATE_DRAFT' : 'SUCCESSOR',
-      policy: { allowedProjectModes: draft.allowedProjectModes, allowedProposalSources: draft.allowedProposalSources, minTeamSize: draft.minTeamSize, maxTeamSize: draft.maxTeamSize, minDistinctMajors: draft.minDistinctMajors, maxProjectsPerSupervisor: draft.maxProjectsPerSupervisor, requireWorkingAgreement: draft.requireWorkingAgreement ?? false },
+      policy: {
+        allowedProjectModes: draft.allowedProjectModes,
+        allowedProposalSources: draft.allowedProposalSources,
+        minTeamSize: draft.minTeamSize,
+        maxTeamSize: draft.maxTeamSize,
+        minDistinctMajors: draft.minDistinctMajors,
+        maxProjectsPerSupervisor: draft.maxProjectsPerSupervisor,
+        requireWorkingAgreement: draft.requireWorkingAgreement ?? false,
+        supervisorInvitationExpiryDays: draft.supervisorInvitationExpiryDays ?? 7,
+        maxPendingSupervisorRequestsPerSlot: draft.maxPendingSupervisorRequestsPerSlot ?? 2,
+      },
       effectiveFrom: toUtcDateTime(draft.effectiveFrom)!, effectiveTo: toUtcDateTime(draft.effectiveTo)!,
       ...(editing ? { concurrencyToken: editing.concurrencyToken } : {}),
     }
@@ -156,7 +170,17 @@ export function PeriodPolicyManagementPage() {
     const effectiveFromUtc = isUpcomingPeriod ? toUtcDateTime(draft.effectiveFrom)! : currentIsoTimestamp()
     const input: api.SavePeriodPolicyInput = {
       expectedVersion: editing.version, operation: 'PUBLISH', concurrencyToken: editing.concurrencyToken,
-      policy: { allowedProjectModes: draft.allowedProjectModes, allowedProposalSources: draft.allowedProposalSources, minTeamSize: draft.minTeamSize, maxTeamSize: draft.maxTeamSize, minDistinctMajors: draft.minDistinctMajors, maxProjectsPerSupervisor: draft.maxProjectsPerSupervisor, requireWorkingAgreement: draft.requireWorkingAgreement ?? false },
+      policy: {
+        allowedProjectModes: draft.allowedProjectModes,
+        allowedProposalSources: draft.allowedProposalSources,
+        minTeamSize: draft.minTeamSize,
+        maxTeamSize: draft.maxTeamSize,
+        minDistinctMajors: draft.minDistinctMajors,
+        maxProjectsPerSupervisor: draft.maxProjectsPerSupervisor,
+        requireWorkingAgreement: draft.requireWorkingAgreement ?? false,
+        supervisorInvitationExpiryDays: draft.supervisorInvitationExpiryDays ?? 7,
+        maxPendingSupervisorRequestsPerSlot: draft.maxPendingSupervisorRequestsPerSlot ?? 2,
+      },
       effectiveFrom: effectiveFromUtc, effectiveTo: toUtcDateTime(draft.effectiveTo)!,
     }
     void run(() => api.savePeriodPolicy(periodId, input), 'Đã công bố phiên bản chính sách mới.', false)
@@ -210,7 +234,7 @@ export function PeriodPolicyManagementPage() {
         blastRadius="Phiên bản mới áp dụng ngay khi công bố và kết thúc hiệu lực phiên bản trước.">
         {!draft ? <p className="text-sm text-ink-muted">Chọn “Tạo bản kế tiếp” để thay đổi chính sách. Các phiên bản đã công bố hoặc đã khóa chỉ xuất hiện trong lịch sử.</p> : <form ref={formRef} onSubmit={save} className="space-y-5"><div><h2 className="font-semibold text-ink">{editing ? `Chỉnh sửa bản nháp ${editing.version}` : 'Bản nháp kế tiếp'}</h2><p className="mt-1 text-sm text-ink-muted">Khi công bố, phiên bản mới sẽ áp dụng từ thời điểm hiện tại. Hệ thống kiểm tra lại thời gian hiệu lực và điều kiện sử dụng trước khi lưu.</p></div><PolicyEditor draft={draft} error={error} disabled={loading || busy || conflicted} onChange={setDraft} /><div className="flex flex-wrap gap-3">{editing?.status === 'DRAFT' && <button type="button" disabled={loading || busy || conflicted} onClick={publish} className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50">Công bố ngay</button>}</div></form>}
       </ConfigModeFrame></section></div>
-    <QualificationPolicyPanel periodId={periodId} />
+    {periodMeta?.periodType === 'REGISTRATION' && <QualificationPolicyPanel periodId={periodId} />}
   </WorkspacePage>
 }
 

@@ -539,6 +539,35 @@ export function GateScriptAiPanel({
             <p className="text-ink-soft leading-relaxed">{draft.executiveBrief}</p>
           </div>
 
+          {draft.strengthHighlights && draft.strengthHighlights.length > 0 && (
+            <div className="ais-subcard">
+              <p className="font-bold text-status-success-text">Điểm mạnh nổi bật:</p>
+              <ul className="mt-1 list-disc pl-5 space-y-0.5 text-ink-soft">
+                {draft.strengthHighlights.map((item, idx) => <li key={idx}>{item}</li>)}
+              </ul>
+            </div>
+          )}
+
+          {draft.riskWatchlist && draft.riskWatchlist.length > 0 && (
+            <div className="ais-subcard">
+              <p className="font-bold text-status-error-text">Rủi ro cần lưu ý khi thẩm định:</p>
+              <ul className="mt-1 list-disc pl-5 space-y-0.5 text-ink-soft">
+                {draft.riskWatchlist.map((item, idx) => <li key={idx}>{item}</li>)}
+              </ul>
+            </div>
+          )}
+
+          {draft.agendaStages && draft.agendaStages.length > 0 && (
+            <div className="ais-subcard space-y-1">
+              <p className="font-bold text-ink">Kịch bản tiến trình phiên ({draft.agendaStages.length} phần):</p>
+              <ol className="list-decimal pl-5 space-y-0.5 text-ink-soft">
+                {draft.agendaStages.map((st, idx) => (
+                  <li key={idx}><strong>{st.stage}</strong> ({st.durationMinutes} phút) — {st.purpose}</li>
+                ))}
+              </ol>
+            </div>
+          )}
+
           {draft.suggestedQuestions.length > 0 && (
             <div className="space-y-1.5">
               <p className="font-bold text-ink">Câu hỏi hội đồng gợi ý ({draft.suggestedQuestions.length}):</p>
@@ -563,6 +592,13 @@ export function GateScriptAiPanel({
               <ul className="mt-1 list-disc pl-5 space-y-0.5 text-ink-soft">
                 {draft.remediationWatchlist.map((item, idx) => <li key={idx}>{item}</li>)}
               </ul>
+            </div>
+          )}
+
+          {draft.generalNotesDraft && (
+            <div className="ais-subcard space-y-1">
+              <p className="font-bold text-ink">Ghi chú biên bản gợi ý:</p>
+              <p className="whitespace-pre-wrap text-ink-soft">{draft.generalNotesDraft}</p>
             </div>
           )}
 

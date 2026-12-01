@@ -55,6 +55,7 @@ export function RubricGradingCopilotPanel({
 
   return (
     <AiSuiteCardShell
+      enabled={enabled}
       icon="grading"
       title="AI Trợ lý Rà soát Minh chứng theo Rubric (Chống neo điểm)"
       badge="AI Tổng hợp minh chứng"
@@ -171,6 +172,7 @@ export function ScoreCalibrationPanel({ projectId, enabled = env.highRiskAiEnabl
 
   return (
     <AiSuiteCardShell
+      enabled={enabled}
       compact
       icon="tune"
       title="AI Kiểm tra Nhất quán Điểm Hội đồng (Score Calibration)"
@@ -259,6 +261,7 @@ export function AppealAssistPanel({
 
   return (
     <AiSuiteCardShell
+      enabled={enabled}
       compact
       icon="gavel"
       title="AI Trợ lý Rà soát Đơn Phúc khảo & Soạn Giải trình"

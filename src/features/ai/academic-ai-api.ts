@@ -102,6 +102,8 @@ export interface AssistantRubricCriterionDraft {
   isRequired: boolean
   learningOutcome?: string | null
   evidenceGuidance?: string | null
+  targetScope?: 'PROJECT' | 'MAJOR' | 'STUDENT' | string | null
+  isIntegration?: boolean
   levels: AssistantRubricLevelDraft[]
 }
 
@@ -252,6 +254,8 @@ export interface AssistantTopicDraft {
   technologies: string[]
   keywords: string[]
   projectMode: 'SINGLE_MAJOR' | 'INTERDISCIPLINARY' | string
+  trackCode?: 'IT_ONLY' | 'MKT_ONLY' | 'IT_MKT' | string | null
+  maxTeams?: number | null
   primaryMajorId?: number | null
   primaryMajorName?: string | null
   requirements: AssistantTopicRequirementDraft[]

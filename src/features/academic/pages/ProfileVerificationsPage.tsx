@@ -27,10 +27,20 @@ export function ProfileVerificationsPage({ embedded = false }: { embedded?: bool
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [sortBy, setSortBy] = useState<'default' | 'name_asc' | 'code_asc'>('default')
   const [resolved, setResolved] = useState<{ key: string; data: Awaited<ReturnType<typeof api.getAcademicProfiles>> | null; error: string } | null>(null)
+  const [statusTotals, setStatusTotals] = useState<{ pending: number | null; verified: number | null; rejected: number | null }>({ pending: null, verified: null, rejected: null })
   const [busy, setBusy] = useState(false), [actionError, setActionError] = useState(''), [notice, setNotice] = useState('')
   const { requestConfirmation, confirmationDialog } = useActionConfirmation()
   const requestVersion = useRef(0)
   const queryKey = `${status}:${page}:${pageSize}`
+  const refreshStatusTotals = useCallback(async () => {
+    if (embedded) return
+    const [p, v, r] = await Promise.all([
+      api.getAcademicProfiles('PENDING', 1, 1).then(res => res.totalCount).catch(() => null),
+      api.getAcademicProfiles('VERIFIED', 1, 1).then(res => res.totalCount).catch(() => null),
+      api.getAcademicProfiles('REJECTED', 1, 1).then(res => res.totalCount).catch(() => null),
+    ])
+    setStatusTotals({ pending: p, verified: v, rejected: r })
+  }, [embedded])
   const readProfiles = useCallback(async (key: string, nextStatus: string, nextPage: number, nextPageSize: number) => {
     try {
       const next = await api.getAcademicProfiles(nextStatus, nextPage, nextPageSize)
@@ -43,15 +53,18 @@ export function ProfileVerificationsPage({ embedded = false }: { embedded?: bool
     const version = ++requestVersion.current
     setActionError('')
     setResolved(null)
-    const next = await readProfiles(queryKey, status, page, pageSize)
+    const [next] = await Promise.all([readProfiles(queryKey, status, page, pageSize), refreshStatusTotals()])
     if (version === requestVersion.current) setResolved(next)
-  }, [readProfiles, queryKey, status, page, pageSize])
+  }, [readProfiles, refreshStatusTotals, queryKey, status, page, pageSize])
   useEffect(() => {
     const version = ++requestVersion.current
     void readProfiles(queryKey, status, page, pageSize).then(next => {
       if (version === requestVersion.current) setResolved(next)
     })
   }, [readProfiles, queryKey, status, page, pageSize])
+  useEffect(() => {
+    void refreshStatusTotals()
+  }, [refreshStatusTotals])
   const active = resolved?.key === queryKey ? resolved : null
   const data = active?.data ?? null
   const loading = active === null
@@ -151,9 +164,9 @@ export function ProfileVerificationsPage({ embedded = false }: { embedded?: bool
         <StatTileRow
           tiles={[
             { icon: 'badge', label: 'Hồ sơ theo bộ lọc', value: data ? data.totalCount : null, hero: true, caption: status ? academicProfileStatus(status) : 'Tất cả trạng thái hồ sơ học vụ.' },
-            { icon: 'hourglass_top', label: 'Chờ xác minh (trang)', value: data ? data.items.filter(i => i.status === 'PENDING').length : null, tone: 'warning', caption: 'Cần đối chiếu bộ môn và chuyên ngành.' },
-            { icon: 'verified', label: 'Đã xác minh (trang)', value: data ? data.items.filter(i => i.status === 'VERIFIED').length : null, tone: 'success', caption: 'Đã xác nhận thông tin học vụ.' },
-            { icon: 'edit_note', label: 'Cần bổ sung (trang)', value: data ? data.items.filter(i => i.status === 'REJECTED').length : null, tone: 'danger', caption: 'Đang chờ sinh viên cập nhật lại.' },
+            { icon: 'hourglass_top', label: 'Chờ xác minh', value: statusTotals.pending ?? (data ? data.items.filter(i => i.status === 'PENDING').length : null), tone: 'warning', caption: 'Cần đối chiếu bộ môn và chuyên ngành.' },
+            { icon: 'verified', label: 'Đã xác minh', value: statusTotals.verified ?? (data ? data.items.filter(i => i.status === 'VERIFIED').length : null), tone: 'success', caption: 'Đã xác nhận thông tin học vụ.' },
+            { icon: 'edit_note', label: 'Cần bổ sung', value: statusTotals.rejected ?? (data ? data.items.filter(i => i.status === 'REJECTED').length : null), tone: 'danger', caption: 'Đang chờ sinh viên cập nhật lại.' },
           ]}
         />
       </div>

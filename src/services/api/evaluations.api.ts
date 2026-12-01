@@ -107,7 +107,7 @@ export interface EvaluationSchemeComponentInput {
   name: string
   scope: EvaluationScope
   majorId: number | null
-  rubricId: number
+  rubricId: number | null
   projectWeightPercent: number
   studentWeightPercent: number
   requiredEvaluators: number

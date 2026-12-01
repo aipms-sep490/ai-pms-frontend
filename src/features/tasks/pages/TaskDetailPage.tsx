@@ -210,8 +210,8 @@ export function StatusEditor({ task, busy, onSubmit }: { task: TaskDto; busy: bo
     const form = new FormData(event.currentTarget)
     const status = String(form.get('status'))
     const reason = String(form.get('reason') ?? '')
-    if (status === 'BLOCKED' && !reason.trim()) {
-      setFieldError('Cần nhập lý do vướng mắc trước khi chuyển sang trạng thái Vướng mắc.')
+    if (status === 'BLOCKED' && reason.trim().length < 15) {
+      setFieldError('Cần nhập lý do vướng mắc tối thiểu 15 ký tự trước khi chuyển sang trạng thái Vướng mắc.')
       reasonRef.current?.focus()
       return
     }

@@ -412,6 +412,118 @@ export function TopicAiBatchPreview({
                       onChange={e => updateTopic(topic.tempKey, { keywords: e.target.value.split(',').map(s => s.trim()).filter(Boolean) })}
                     />
                   </label>
+                  <label className="text-xs font-semibold text-ink-soft">
+                    Track học vụ
+                    <select
+                      className="mt-1 min-h-9 w-full rounded-lg border border-hairline bg-canvas px-2 text-xs font-normal text-ink"
+                      value={topic.trackCode ?? ''}
+                      disabled={busy || Boolean(applied)}
+                      onChange={e => updateTopic(topic.tempKey, { trackCode: e.target.value || null })}
+                    >
+                      <option value="">Tự động theo chế độ</option>
+                      <option value="IT_ONLY">IT_ONLY</option>
+                      <option value="MKT_ONLY">MKT_ONLY</option>
+                      <option value="IT_MKT">IT_MKT (Liên ngành)</option>
+                    </select>
+                  </label>
+                  <label className="text-xs font-semibold text-ink-soft">
+                    Số nhóm tối đa (maxTeams)
+                    <input
+                      type="number"
+                      min={1}
+                      max={20}
+                      className="mt-1 min-h-9 w-full rounded-lg border border-hairline bg-canvas px-2.5 text-xs font-normal text-ink"
+                      value={topic.maxTeams ?? 1}
+                      disabled={busy || Boolean(applied)}
+                      onChange={e => updateTopic(topic.tempKey, { maxTeams: e.target.value ? Math.max(1, Number(e.target.value)) : 1 })}
+                    />
+                  </label>
+                  <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-2.5 sm:col-span-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-ink-soft">Cơ cấu ngành & số lượng sinh viên ({topic.requirements.length})</span>
+                      {!applied && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => updateTopic(topic.tempKey, {
+                            requirements: [
+                              ...topic.requirements,
+                              { majorId: majors[0]?.id ?? null, majorName: majors[0]?.name ?? null, minMembers: 1, maxMembers: 4, responsibility: 'Phối hợp chuyên môn' },
+                            ],
+                          })}
+                          className="text-xs font-semibold text-primary hover:underline"
+                        >
+                          + Thêm ngành
+                        </button>
+                      )}
+                    </div>
+                    {topic.requirements.map((req, rIdx) => (
+                      <div key={rIdx} className="grid gap-2 rounded border border-hairline bg-card p-2 sm:grid-cols-[1.4fr_80px_80px_1.5fr_auto]">
+                        <select
+                          aria-label={`Ngành yêu cầu ${rIdx + 1}`}
+                          className="min-h-8 rounded border border-hairline bg-canvas px-2 text-xs text-ink"
+                          value={req.majorId ?? ''}
+                          disabled={busy || Boolean(applied)}
+                          onChange={e => {
+                            const nextId = e.target.value ? Number(e.target.value) : null
+                            const found = majors.find(m => m.id === nextId)
+                            updateTopic(topic.tempKey, {
+                              requirements: topic.requirements.map((row, idx) => idx === rIdx ? { ...row, majorId: nextId, majorName: found?.name ?? row.majorName } : row),
+                            })
+                          }}
+                        >
+                          <option value="">{req.majorName ? `${req.majorName} (AI gợi ý)` : 'Chọn chuyên ngành…'}</option>
+                          {majors.map(m => (
+                            <option key={m.id} value={m.id}>{m.name}{m.code ? ` (${m.code})` : ''}</option>
+                          ))}
+                        </select>
+                        <input
+                          type="number"
+                          min={1}
+                          aria-label={`SV tối thiểu ${rIdx + 1}`}
+                          className="min-h-8 rounded border border-hairline bg-canvas px-2 text-xs text-ink"
+                          value={req.minMembers}
+                          disabled={busy || Boolean(applied)}
+                          onChange={e => updateTopic(topic.tempKey, {
+                            requirements: topic.requirements.map((row, idx) => idx === rIdx ? { ...row, minMembers: Math.max(1, Number(e.target.value) || 1) } : row),
+                          })}
+                        />
+                        <input
+                          type="number"
+                          min={1}
+                          aria-label={`SV tối đa ${rIdx + 1}`}
+                          className="min-h-8 rounded border border-hairline bg-canvas px-2 text-xs text-ink"
+                          value={req.maxMembers}
+                          disabled={busy || Boolean(applied)}
+                          onChange={e => updateTopic(topic.tempKey, {
+                            requirements: topic.requirements.map((row, idx) => idx === rIdx ? { ...row, maxMembers: Math.max(1, Number(e.target.value) || 1) } : row),
+                          })}
+                        />
+                        <input
+                          aria-label={`Vai trò ngành ${rIdx + 1}`}
+                          placeholder="Vai trò phụ trách"
+                          className="min-h-8 rounded border border-hairline bg-canvas px-2 text-xs text-ink"
+                          value={req.responsibility}
+                          disabled={busy || Boolean(applied)}
+                          onChange={e => updateTopic(topic.tempKey, {
+                            requirements: topic.requirements.map((row, idx) => idx === rIdx ? { ...row, responsibility: e.target.value } : row),
+                          })}
+                        />
+                        {!applied && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => updateTopic(topic.tempKey, {
+                              requirements: topic.requirements.filter((_, idx) => idx !== rIdx),
+                            })}
+                            className="rounded border border-status-error-border px-2 text-xs text-status-error-text hover:bg-status-error-bg"
+                          >
+                            Xóa
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

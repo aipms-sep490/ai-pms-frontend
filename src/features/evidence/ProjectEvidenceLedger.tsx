@@ -365,12 +365,13 @@ function EvidenceReviewSection({ evidenceId, readOnly = false, onReviewed }: { e
 function sourcePath(routeBase: string, item: ProjectEvidence): string | null {
   const sourceUrl = (item as ProjectEvidence & { sourceUrl?: string | null }).sourceUrl
   if (sourceUrl) return sourceUrl
+  const isMentorRoute = routeBase.startsWith('/mentor/')
   switch (item.sourceType) {
     case 'TASK': return `${routeBase}/tasks/${item.sourceId}`
     case 'MEETING': return `${routeBase}/meetings/${item.sourceId}`
     case 'PROGRESS_REPORT': return `${routeBase}/reports/${item.sourceId}`
-    case 'DELIVERABLE': return `${routeBase}/deliverables`
-    case 'FILE': return `${routeBase}/files`
+    case 'DELIVERABLE': return isMentorRoute ? null : `${routeBase}/deliverables`
+    case 'FILE': return isMentorRoute ? null : `${routeBase}/files`
     default: return null
   }
 }

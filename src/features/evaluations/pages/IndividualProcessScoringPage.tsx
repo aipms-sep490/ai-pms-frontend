@@ -32,12 +32,17 @@ export function IndividualProcessScoringPage() {
     setError(null)
     try {
       const timeline = await getStudentReviewTimeline(String(access.project.id))
-      const mapped = timeline.gates
-        .map((gate, index) => ({
-          id: Number(gate.gateInstanceId),
-          gateNumber: index + 1,
-          title: gate.title || gate.code,
-        }))
+      const g13 = timeline.gates.filter(gate => /^G?[123]$/i.test((gate.code ?? '').trim()))
+      const sourceGates = (g13.length > 0 ? g13 : timeline.gates).slice(0, 3)
+      const mapped = sourceGates
+        .map((gate, index) => {
+          const match = /^G?([123])$/i.exec((gate.code ?? '').trim())
+          return {
+            id: Number(gate.gateInstanceId),
+            gateNumber: match ? Number(match[1]) : index + 1,
+            title: gate.title || gate.code,
+          }
+        })
         .filter(g => Number.isSafeInteger(g.id) && g.id > 0)
       setGates(mapped)
     } catch (err) {

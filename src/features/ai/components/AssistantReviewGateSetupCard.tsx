@@ -470,7 +470,10 @@ export function AssistantReviewGateSetupCard({
                           className="min-h-9 rounded-lg border border-hairline bg-card px-2 text-xs text-ink"
                           value={req.scope}
                           disabled={busy || Boolean(applied)}
-                          onChange={e => updateRequirement(gIdx, rIdx, { scope: e.target.value, majorName: e.target.value === 'MAJOR_SPECIFIC' ? req.majorName : null })}
+                          onChange={e => updateRequirement(gIdx, rIdx, {
+                            scope: e.target.value,
+                            majorName: e.target.value === 'MAJOR_SPECIFIC' ? (req.majorName || majors[0]?.name || null) : null,
+                          })}
                         >
                           <option value="COMMON">Dùng chung</option>
                           <option value="MAJOR_SPECIFIC">Theo ngành</option>
@@ -496,6 +499,33 @@ export function AssistantReviewGateSetupCard({
                           >
                             Xóa
                           </button>
+                        )}
+                        {req.scope === 'MAJOR_SPECIFIC' && (
+                          <div className="sm:col-span-full">
+                            {majors.length > 0 ? (
+                              <select
+                                aria-label={`Chuyên ngành yêu cầu ${req.code}`}
+                                className="min-h-9 w-full rounded-lg border border-hairline bg-card px-2.5 text-xs text-ink"
+                                value={req.majorName ?? ''}
+                                disabled={busy || Boolean(applied)}
+                                onChange={e => updateRequirement(gIdx, rIdx, { majorName: e.target.value || null })}
+                              >
+                                <option value="">Chọn chuyên ngành áp dụng…</option>
+                                {majors.map(m => (
+                                  <option key={m.id} value={m.name}>{m.name} ({m.code})</option>
+                                ))}
+                              </select>
+                            ) : (
+                              <input
+                                aria-label={`Tên chuyên ngành yêu cầu ${req.code}`}
+                                placeholder="Nhập tên chuyên ngành áp dụng…"
+                                className="min-h-9 w-full rounded-lg border border-hairline bg-card px-2.5 text-xs text-ink"
+                                value={req.majorName ?? ''}
+                                disabled={busy || Boolean(applied)}
+                                onChange={e => updateRequirement(gIdx, rIdx, { majorName: e.target.value || null })}
+                              />
+                            )}
+                          </div>
                         )}
                       </div>
                     ))}

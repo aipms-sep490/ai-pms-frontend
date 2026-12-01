@@ -31,7 +31,7 @@ export interface SchemePolicy {
   individualGateWeights?: GateProcessWeight[] | null
 }
 export interface EvaluationSchemeComponent {
-  id: number; name: string; scope: EvaluationScope; majorId: number | null; rubricId: number
+  id: number; name: string; scope: EvaluationScope; majorId: number | null; rubricId: number | null
   projectWeightPercent: number; studentWeightPercent: number; requiredEvaluators: number
   /** Missing weights use the BE equal-mean rule; historical stages remain unknown. */
   evaluatorWeights?: SchemeEvaluatorWeight[] | null; stage?: EvaluationStage | null

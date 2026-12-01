@@ -3,6 +3,7 @@ import { getActivePrimaryAssignment } from '../utils/project-resolution.utils'
 import { Button } from '../../../components/ui/Button'
 import { HistoryTimeline } from '../../../components/ui/HistoryTimeline'
 import { useNavigate } from 'react-router-dom'
+import { env } from '../../../app/config/env'
 import { useStudentJourney } from '../../../app/context'
 import { RegistrationReadinessChecklist } from '../components/RegistrationReadinessChecklist'
 import { RevisionAlert } from '../components/RevisionAlert'
@@ -94,7 +95,7 @@ export function ProjectReviewStatusPage() {
             {registration.status === 'DRAFT' && registration.canEdit && <button type="button" onClick={() => navigate('/project/edit')} className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-primary-hover">Tiếp tục chỉnh sửa</button>}
             {registration.status === 'REVISIONREQUIRED' && registration.canEdit && <button type="button" onClick={() => navigate('/project/edit')} className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-primary-hover">Xem phản hồi và chỉnh sửa</button>}
             {rejected && registration.canCreate && <button type="button" onClick={() => navigate('/project/register')} className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-primary-hover">Đăng ký đề tài mới</button>}
-            {registration.status === 'SUPERVISORPENDING' && hasPrimarySupervisor && (
+            {env.workingAgreementEnabled && registration.status === 'SUPERVISORPENDING' && hasPrimarySupervisor && (
               <button type="button" onClick={() => navigate('/project/agreement')} className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-primary-hover">
                 Mở Cam kết nhóm để ký
               </button>

@@ -84,6 +84,7 @@ function errorMessage(reason: unknown) {
     if (reason.status === 403) return reason.message?.trim() || 'Bạn chưa có quyền kiểm tra đề tài cho nhóm này.'
     if (reason.status === 404) return 'Chưa tìm thấy nhóm hoặc đồ án trong phạm vi hiện tại.'
     if (reason.status === 429) return 'Đã vượt giới hạn kiểm tra AI. Hãy chờ một lúc rồi thử lại.'
+    if (reason.status === 503 || reason.problem?.code === 'AI_FEATURE_DISABLED') return 'Tính năng kiểm tra trùng lặp đề tài bằng AI hiện đang tạm tắt trên hệ thống.'
     if ([400, 409, 422].includes(reason.status)) return reason.message?.trim() || 'Chưa thể kiểm tra với nội dung hoặc trạng thái hiện tại. Kiểm tra thông tin nhóm và đề cương rồi thử lại.'
   }
   return 'Chưa kiểm tra được ý tưởng bằng AI. Nội dung đề cương được giữ nguyên; hãy thử lại.'

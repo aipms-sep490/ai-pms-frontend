@@ -87,6 +87,7 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, actor, routeB
       ...current,
       items: current.items.map((item) => item.id === updated.checklistItemId ? { ...item, latest: updated } : item),
     })
+    reload()
   }
 
   const allBlockers = Array.from(new Set([...(checklist?.blockers ?? []), ...(progress?.blockers ?? [])]))

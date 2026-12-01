@@ -28,6 +28,7 @@ export function AppealRequestDetail({ projectId, requestId, onChanged }: { proje
   const [preview, setPreview] = useState<api.AppealPreview | null>(null)
   const [currentVersions, setCurrentVersions] = useState<Record<string, { totalScore: number; outcome: string }>>({})
   const [withdrawReason, setWithdrawReason] = useState('')
+  const [recoveredScores, setRecoveredScores] = useState<Record<number, string>>({})
   const [file, setFile] = useState<File | null>(null)
   const lock = useRef(false), generation = useRef(0), fileInput = useRef<HTMLInputElement>(null)
   const { requestConfirmation, confirmationDialog } = useActionConfirmation()
@@ -67,17 +68,39 @@ export function AppealRequestDetail({ projectId, requestId, onChanged }: { proje
       setError(appealError(cause))
     } finally { lock.current = false; setBusy(false) }
   }
+  const allowed = (action: string) => row?.allowedActions.includes(action) ?? false
+  const requiresPreview = allowed('PREVIEW')
+  const disabled = loading || busy || stale
   async function decide(decision: 'ACCEPTED' | 'REJECTED') {
-    if (!row || !reason.trim() || (decision === 'ACCEPTED' && !preview)) return
+    if (!row || !reason.trim()) return
+    if (decision === 'ACCEPTED' && (!allowed('ACCEPT') || (requiresPreview && !preview))) return
+    const recoveredDefenseScores: api.DefenseRecoveredScoreInput[] = []
+    if (decision === 'ACCEPTED' && row.appealKind === 'DEFENSE_ABSENT_CONTEST') {
+      const compIds = row.componentIds?.length ? row.componentIds : (row.componentId ? [row.componentId] : [])
+      for (const compId of compIds) {
+        const raw = (recoveredScores[compId] ?? '').trim()
+        if (!raw) continue
+        const parsed = Number(raw)
+        if (!Number.isFinite(parsed) || parsed < 0 || parsed > 10) {
+          setError('Điểm bảo vệ khôi phục phải nằm trong khoảng 0 đến 10.')
+          return
+        }
+        recoveredDefenseScores.push({ componentId: compId, score: parsed })
+      }
+    }
     const token = row.concurrencyToken, confirmationToken = preview?.confirmationToken ?? null, current = generation.current
     await run(async () => {
       const confirmed = await requestConfirmation({ title: decision === 'ACCEPTED' ? 'Công bố kết quả đính chính?' : 'Từ chối yêu cầu?', description: 'Quyết định được lưu bất biến. Hệ thống kiểm tra lại phạm vi, tính độc lập và phiên bản kết quả.', confirmLabel: 'Xác nhận quyết định', danger: true })
       if (confirmed === null || current !== generation.current) return
-      await api.decideAppeal(projectId, requestId, { concurrencyToken: token, confirmationToken, decision, reason: reason.trim() })
+      await api.decideAppeal(projectId, requestId, {
+        concurrencyToken: token,
+        confirmationToken,
+        decision,
+        reason: reason.trim(),
+        ...(recoveredDefenseScores.length > 0 ? { recoveredDefenseScores } : {}),
+      })
     }, true)
   }
-  const allowed = (action: string) => row?.allowedActions.includes(action) ?? false
-  const disabled = loading || busy || stale
   async function loadPreview() {
     if (!row) return
     const current = generation.current
@@ -218,11 +241,33 @@ export function AppealRequestDetail({ projectId, requestId, onChanged }: { proje
           appealId={requestId}
           onUseDraftResponse={(draftText) => {
             setReason(draftText)
-            setPreview(null)
+            if (requiresPreview) setPreview(null)
           }}
         />
       )}
-      {(allowed('REVIEW') || allowed('REJECT') || allowed('ACCEPT') || allowed('SUPERVISOR_ERRATA')) && <label className="block text-sm">Lý do thẩm định / quyết định<textarea maxLength={2000} value={reason} disabled={disabled} onChange={event => { setReason(event.target.value); setPreview(null) }} className={appealInputClass} /></label>}
+      {row.appealKind === 'DEFENSE_ABSENT_CONTEST' && allowed('ACCEPT') && (
+        <fieldset className="space-y-2 rounded-lg border border-hairline bg-canvas p-3" disabled={disabled}>
+          <legend className="px-1 text-sm font-medium text-ink">Điểm bảo vệ khôi phục (tùy chọn — bỏ trống để máy chủ tự khôi phục từ bảng điểm đồ án)</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(row.componentIds?.length ? row.componentIds : (row.componentId ? [row.componentId] : [])).map((compId, idx) => (
+              <label key={compId} className="text-sm text-ink-soft">
+                {row.componentNames?.[idx] ?? (idx === 0 ? row.componentName : null) ?? `Thành phần #${compId}`} (0–10)
+                <input
+                  type="number"
+                  min="0"
+                  max="10"
+                  step="0.01"
+                  value={recoveredScores[compId] ?? ''}
+                  onChange={event => setRecoveredScores(prev => ({ ...prev, [compId]: event.target.value }))}
+                  placeholder="Để trống = tự khôi phục"
+                  className={appealInputClass}
+                />
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {(allowed('REVIEW') || allowed('REJECT') || allowed('ACCEPT') || allowed('SUPERVISOR_ERRATA')) && <label className="block text-sm">Lý do thẩm định / quyết định<textarea maxLength={2000} value={reason} disabled={disabled} onChange={event => { setReason(event.target.value); if (requiresPreview) setPreview(null) }} className={appealInputClass} /></label>}
       {allowed('SUPERVISOR_ERRATA') && <div className="flex flex-wrap gap-3"><label className="text-sm">Phản hồi GVHD Chính<select value={errataProposal} disabled={disabled} onChange={event => setErrataProposal(event.target.value as 'KEEP' | 'AMEND')} className={appealInputClass}><option value="KEEP">Giữ nguyên điểm 20%</option><option value="AMEND">Đính chính điểm quá trình 20%</option></select></label><Button disabled={disabled || !context || !reason.trim()} onClick={() => void submitSupervisorErrataResponse()}>Gửi phản hồi đính chính 20%</Button></div>}
       {allowed('REVIEW') && <div className="flex flex-wrap gap-3"><label className="text-sm">Đề nghị<select value={proposal} disabled={disabled} onChange={event => setProposal(event.target.value as 'KEEP' | 'AMEND')} className={appealInputClass}><option value="KEEP">Giữ nguyên</option><option value="AMEND">Đính chính tiêu chí</option></select></label><Button disabled={disabled || !context || !reason.trim()} onClick={() => void submitReview()}>Lưu đề nghị thẩm định</Button></div>}
       {allowed('PREVIEW') && <Button disabled={disabled} onClick={() => void loadPreview()}>Xem trước kết quả ảnh hưởng</Button>}
@@ -236,7 +281,7 @@ export function AppealRequestDetail({ projectId, requestId, onChanged }: { proje
         </section>
       })}</div>}
       {(allowed('ACCEPT') || allowed('REJECT')) && <ActionVerdict actions={[{ code: 'ACCEPT', allowed: allowed('ACCEPT'), reasons: row.blockers }]} actionCode="ACCEPT" status="ready" okLabel="Điều kiện công bố hợp lệ" blockedLabel="Không thể công bố đính chính">
-        <ActionVerdict.Decision primary={{ label: 'Chấp nhận và công bố bản đính chính', onClick: () => void decide('ACCEPTED'), disabled: disabled || !preview || !reason.trim() }}
+        <ActionVerdict.Decision primary={{ label: 'Chấp nhận và công bố bản đính chính', onClick: () => void decide('ACCEPTED'), disabled: disabled || !allowed('ACCEPT') || (requiresPreview && !preview) || !reason.trim() }}
           secondary={allowed('REJECT') ? { label: 'Từ chối yêu cầu', onClick: () => void decide('REJECTED'), disabled: disabled || !reason.trim() } : undefined} />
       </ActionVerdict>}
       {history && <section className="space-y-3"><h3 className="font-medium">Lịch sử yêu cầu</h3><HistoryTimeline items={history.items.map(item => ({ at: item.at, action: displayLabel(item.action), actor: item.actorName ?? 'Người thực hiện', note: [item.reason, item.bundleId != null ? 'Gói đính chính' : null].filter(Boolean).join(' · ') }))} emptyLabel="Chưa có sự kiện." /><AppealPaging page={page} totalCount={history.totalCount} busy={busy || loading} onChange={setPage} /></section>}

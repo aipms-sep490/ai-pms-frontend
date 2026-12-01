@@ -10,6 +10,7 @@ import { AcademicAssistantPanel } from './components/AcademicAssistantPanel'
 import { ProjectProgressAnalysisPanel } from './components/ProjectProgressAnalysisPanel'
 import { WorkflowAssistancePanel } from './components/WorkflowAssistancePanel'
 import { assistantOpenEvent, chatDockExpandedEvent, chatDockStateRequestEvent, floatingPanelEvent } from './assistant-dock-events'
+import { resolveAssistantDraftPath, resolveAssistantTargetPath } from './assistant-target-routes'
 import './assistant-dock.css'
 
 export function AssistantDock() {
@@ -108,19 +109,19 @@ function SessionAssistantDock({
 
   const useDraft = (draft: AssistantDraft) => {
     if (!routeBase || !projectId) return
+    const dest = resolveAssistantDraftPath(routeBase, draft.kind)
+    if (!dest) return
     hide()
-    const target = draft.kind === 'TASK' ? 'tasks' : draft.kind === 'WEEKLY_REPORT' ? 'reports/new' : draft.kind === 'MEETING_MINUTES' ? 'meetings' : 'meetings/new'
-    navigate(`${routeBase}/${target}`, { state: { assistantDraft: { ...draft, projectId } } })
+    navigate(dest, { state: { assistantDraft: { ...draft, projectId } } })
   }
 
   const openTarget = (target: string, resourceId?: number | null) => {
     const base = routeBase ?? workflowBase
     if (!base || !projectId) return
-    const allowedTargets = new Set(['tasks', 'milestones', 'meetings', 'reports', 'deliverables', 'cold-reports', 'timeline', 'final-submission', 'files', 'agreement'])
-    if (!allowedTargets.has(target)) return
+    const dest = resolveAssistantTargetPath(base, target, resourceId)
+    if (!dest) return
     hide()
-    const supportsDetail = ['tasks', 'milestones', 'meetings', 'reports'].includes(target) && typeof resourceId === 'number' && Number.isSafeInteger(resourceId) && resourceId > 0
-    navigate(`${base}/${target}${supportsDetail ? `/${resourceId}` : ''}`)
+    navigate(dest)
   }
 
   const openEvidence = (evidence: EvidenceReference) => {

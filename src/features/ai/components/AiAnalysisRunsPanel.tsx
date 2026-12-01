@@ -6,7 +6,7 @@ import { HttpError } from '../../../services/http/http-client'
 import { getAiRun, getProjectAiRuns, type AiRunDto, type AiRunKind } from '../ai-api'
 import { EvidenceReferences } from './EvidenceReferences'
 
-const kindLabel: Record<string, string> = { PROJECT_ASK: 'Hỏi trợ lý', REPORT_SUMMARY: 'Tóm tắt báo cáo', PROGRESS_ANALYSIS: 'Phân tích tiến độ' }
+const kindLabel: Record<string, string> = { PROJECT_ASK: 'Hỏi trợ lý', REPORT_SUMMARY: 'Tóm tắt báo cáo', PROGRESS_ANALYSIS: 'Phân tích tiến độ', DELIVERABLE_REVIEW: 'Rà soát hạng mục theo Rubric' }
 const statusLabel: Record<string, string> = { RUNNING: 'Đang xử lý', COMPLETED: 'Hoàn tất', FAILED: 'Lỗi', INSUFFICIENT_EVIDENCE: 'Chưa đủ chứng cứ', FALLBACK: 'Phản hồi dự phòng' }
 const describeKind = (kind: AiRunKind) => kindLabel[kind] ?? kind
 const describeStatus = (status: string) => statusLabel[status] ?? status
@@ -46,6 +46,28 @@ function RunDetail({ projectId, runId }: { projectId: number; runId: number }) {
       <p className="text-ink-soft">Tiến độ: {analysis.progressSummary.progressPercentage}% · Quá hạn: {analysis.progressSummary.overdueTasks} · Vướng mắc: {analysis.progressSummary.blockedTasks}</p>
       {analysis.limitations && <p className="text-ink-soft"><span className="font-semibold">Giới hạn:</span> {analysis.limitations}</p>}
     </div>
+  }
+  if (run.deliverableReview) {
+    const rev = run.deliverableReview
+    const items = rev.criteria ?? rev.findings ?? []
+    return (
+      <div className="mt-2 space-y-2 text-sm">
+        {rev.rubricName && <p className="font-semibold text-ink">Bộ tiêu chí: {rev.rubricName}</p>}
+        {rev.summary && <p className="whitespace-pre-wrap leading-6 text-ink-soft">{rev.summary}</p>}
+        {items.length > 0 && (
+          <ul className="list-disc space-y-1 pl-5 text-xs text-ink-soft">
+            {items.slice(0, 10).map((f, idx) => (
+              <li key={idx}>
+                {f.criterionName ? <strong>{f.criterionName}</strong> : null}
+                {f.status ? ` (${f.status})` : ''}
+                {f.detail ? `: ${f.detail}` : ''}
+              </li>
+            ))}
+          </ul>
+        )}
+        {rev.limitationNote && <p className="text-xs text-ink-muted"><span className="font-semibold">Giới hạn:</span> {rev.limitationNote}</p>}
+      </div>
+    )
   }
   return <p className="mt-2 text-sm text-ink-muted">Không có nội dung chi tiết cho lần phân tích này.</p>
 }

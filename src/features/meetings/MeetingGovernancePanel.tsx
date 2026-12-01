@@ -25,6 +25,7 @@ const actionLabels: Record<string, string> = {
   TODO: 'Chưa bắt đầu',
   OPEN: 'Mở',
   IN_PROGRESS: 'Đang thực hiện',
+  BLOCKED: 'Bị chặn',
   DONE: 'Hoàn thành',
   CANCELLED: 'Đã hủy',
 }
@@ -32,9 +33,21 @@ const actionLabels: Record<string, string> = {
 const projectActionStatuses: Array<{ value: ProjectActionItem['status']; label: string }> = [
   { value: 'TODO', label: 'Chưa bắt đầu' },
   { value: 'IN_PROGRESS', label: 'Đang thực hiện' },
+  { value: 'BLOCKED', label: 'Bị chặn' },
   { value: 'DONE', label: 'Hoàn thành' },
   { value: 'CANCELLED', label: 'Đã hủy' },
 ]
+
+function allowedActionTransitions(current: ProjectActionItem['status']): ProjectActionItem['status'][] {
+  switch (current) {
+    case 'TODO': return ['TODO', 'IN_PROGRESS', 'BLOCKED', 'CANCELLED']
+    case 'IN_PROGRESS': return ['IN_PROGRESS', 'BLOCKED', 'DONE', 'CANCELLED']
+    case 'BLOCKED': return ['BLOCKED', 'TODO', 'IN_PROGRESS', 'CANCELLED']
+    case 'DONE': return ['DONE', 'IN_PROGRESS']
+    case 'CANCELLED': return ['CANCELLED', 'TODO']
+    default: return ['TODO', 'IN_PROGRESS', 'BLOCKED', 'DONE', 'CANCELLED']
+  }
+}
 
 export function MeetingGovernancePanel({ meeting, concurrencyToken, candidates, canManage, disabled, onChanged }: {
   meeting: MeetingDetail; concurrencyToken: string; candidates: MeetingCandidate[]; canManage: boolean; disabled: boolean; onChanged: () => void
@@ -45,6 +58,9 @@ export function MeetingGovernancePanel({ meeting, concurrencyToken, candidates, 
     ? !access.readOnly && (access.actor === 'supervisor' || access.canManageStructure)
     : canManage
   const teamMembers = access?.team?.members ?? []
+  const projectMajors = access?.project?.majors ?? []
+  const isInterdisciplinary = access?.project?.academicScope?.projectMode === 'INTERDISCIPLINARY' || projectMajors.length > 1
+  const defaultMajorId = projectMajors[0]?.majorId ? String(projectMajors[0].majorId) : ''
 
   const [decisions, setDecisions] = useState<MeetingDecision[]>([])
   const [projectActions, setProjectActions] = useState<ProjectActionItem[]>([])
@@ -65,9 +81,11 @@ export function MeetingGovernancePanel({ meeting, concurrencyToken, candidates, 
   const [createTaskOnSubmit, setCreateTaskOnSubmit] = useState(true)
   const [selectedMilestoneId, setSelectedMilestoneId] = useState('')
   const [selectedPriority, setSelectedPriority] = useState('MEDIUM')
+  const [selectedPrimaryMajorId, setSelectedPrimaryMajorId] = useState(defaultMajorId)
   const [linkingActionId, setLinkingActionId] = useState<number | null>(null)
   const [linkMilestoneId, setLinkMilestoneId] = useState('')
   const [linkPriority, setLinkPriority] = useState('MEDIUM')
+  const [linkPrimaryMajorId, setLinkPrimaryMajorId] = useState(defaultMajorId)
   const [decisionOpen, setDecisionOpen] = useState(false)
   const [actionOpen, setActionOpen] = useState(false)
 
@@ -178,14 +196,19 @@ export function MeetingGovernancePanel({ meeting, concurrencyToken, candidates, 
         const meetingRef = `Nguồn: Cuộc họp #${meeting.id}: ${meeting.title}`
         const taskDesc = cleanDesc ? `${cleanDesc}\n\n${meetingRef}` : meetingRef
         const taskAssignees = (ownerIdNum && isAssigneeTeamMember(ownerIdNum)) ? [ownerIdNum] : []
+        const ownerMajorId = ownerIdNum ? teamMembers.find(m => m.userId === ownerIdNum)?.majorId : null
+        const resolvedMajorId = Number(selectedPrimaryMajorId) || ownerMajorId || projectMajors[0]?.majorId || 0
 
         createdTask = await tasksApi.createTask({
           milestoneId: milestoneIdNum,
-          title: cleanTitle,
+          title: cleanTitle.slice(0, 255),
           description: taskDesc,
           priority: selectedPriority || 'MEDIUM',
           dueAt: dueAtUtc,
           assigneeUserIds: taskAssignees,
+          ...(isInterdisciplinary && resolvedMajorId > 0
+            ? { disciplines: [{ majorId: resolvedMajorId, role: 'PRIMARY' as const }] }
+            : {}),
         })
       }
 
@@ -223,13 +246,18 @@ export function MeetingGovernancePanel({ meeting, concurrencyToken, candidates, 
     const taskAssignees = (assigneeIdNum && isAssigneeTeamMember(assigneeIdNum)) ? [assigneeIdNum] : []
 
     void run(async () => {
+      const ownerMajorId = assigneeIdNum ? teamMembers.find(m => m.userId === assigneeIdNum)?.majorId : null
+      const resolvedMajorId = Number(linkPrimaryMajorId) || ownerMajorId || projectMajors[0]?.majorId || 0
       const createdTask = await tasksApi.createTask({
         milestoneId: Number(linkMilestoneId),
-        title: item.title,
+        title: item.title.slice(0, 255),
         description: taskDesc,
         priority: linkPriority || 'MEDIUM',
         dueAt: item.dueAt,
         assigneeUserIds: taskAssignees,
+        ...(isInterdisciplinary && resolvedMajorId > 0
+          ? { disciplines: [{ majorId: resolvedMajorId, role: 'PRIMARY' as const }] }
+          : {}),
       })
 
       const updated = await governanceApi.updateProjectActionItem(meeting.projectId, item.id, {
@@ -383,7 +411,9 @@ export function MeetingGovernancePanel({ meeting, concurrencyToken, candidates, 
                             disabled={controlsDisabled || !mayManageActions || ['DONE', 'CANCELLED'].includes(item.status)}
                             onChange={event => updateStatus(item, event.target.value as ProjectActionItem['status'])}
                           >
-                            {projectActionStatuses.map(({ value, label }) => (
+                            {projectActionStatuses
+                              .filter(({ value }) => allowedActionTransitions(item.status).includes(value))
+                              .map(({ value, label }) => (
                               <option key={value} value={value}>{label}</option>
                             ))}
                           </select>
@@ -460,6 +490,22 @@ export function MeetingGovernancePanel({ meeting, concurrencyToken, candidates, 
                                     <option value="CRITICAL">Khẩn cấp</option>
                                   </select>
                                 </label>
+                                {isInterdisciplinary && projectMajors.length > 0 && (
+                                  <label>
+                                    Chuyên ngành chủ trì *
+                                    <select
+                                      value={linkPrimaryMajorId}
+                                      disabled={controlsDisabled}
+                                      onChange={event => setLinkPrimaryMajorId(event.target.value)}
+                                    >
+                                      {projectMajors.map(m => (
+                                        <option key={m.majorId} value={String(m.majorId)}>
+                                          {m.majorName} ({m.majorCode})
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </label>
+                                )}
                                 <div className="mtg-actions">
                                   <button
                                     type="button"
@@ -539,7 +585,7 @@ export function MeetingGovernancePanel({ meeting, concurrencyToken, candidates, 
                     Công việc
                     <input
                       required
-                      maxLength={500}
+                      maxLength={255}
                       value={title}
                       disabled={controlsDisabled}
                       onChange={event => setTitle(event.target.value)}
@@ -635,6 +681,23 @@ export function MeetingGovernancePanel({ meeting, concurrencyToken, candidates, 
                               <option value="CRITICAL">Khẩn cấp</option>
                             </select>
                           </label>
+                          {isInterdisciplinary && projectMajors.length > 0 && (
+                            <label>
+                              Chuyên ngành chủ trì *
+                              <select
+                                required={createTaskOnSubmit}
+                                value={selectedPrimaryMajorId}
+                                disabled={controlsDisabled}
+                                onChange={event => setSelectedPrimaryMajorId(event.target.value)}
+                              >
+                                {projectMajors.map(m => (
+                                  <option key={m.majorId} value={String(m.majorId)}>
+                                    {m.majorName} ({m.majorCode})
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          )}
                         </div>
                       )}
                       {milestones.length === 0 && (

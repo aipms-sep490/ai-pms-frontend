@@ -1,8 +1,10 @@
 import { WorkspacePage } from '../../components/ui/WorkspacePage'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useContext, useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useExecutionAccess } from '../execution/context/ExecutionAccessContext'
+import { AuthSessionContext } from '../auth/context/auth-session-context'
 import { askProjectAssistant, getProjectAiDigest, type ProjectAiDigest, type ProjectAssistantResponse } from './ai-api'
+import { resolveAssistantDraftPath, resolveAssistantTargetPath } from './assistant-target-routes'
 import { ProjectProgressAnalysisPanel } from './components/ProjectProgressAnalysisPanel'
 import { HttpError } from '../../services/http/http-client'
 import { EvidenceReferences } from './components/EvidenceReferences'
@@ -26,6 +28,8 @@ export function ProjectAiPage({ legacyAskEnabled }: { legacyAskEnabled?: boolean
 function ProjectAiView({ showLegacyAsk }: { showLegacyAsk: boolean }) {
   const [historyRevision, setHistoryRevision] = useState(0)
   const navigate = useNavigate()
+  const auth = useContext(AuthSessionContext)
+  const session = auth?.session ?? null
   const { project, routeBase, actor, canManageStructure } = useExecutionAccess()
   const [query, setQuery] = useState('')
   const [answer, setAnswer] = useState<ProjectAssistantResponse | null>(null)
@@ -48,15 +52,15 @@ function ProjectAiView({ showLegacyAsk }: { showLegacyAsk: boolean }) {
   }
 
   const handleUseDraft = (draft: AssistantDraft) => {
-    const target = draft.kind === 'TASK' ? 'tasks' : draft.kind === 'WEEKLY_REPORT' ? 'reports/new' : draft.kind === 'MEETING_MINUTES' ? 'meetings' : 'meetings/new'
-    navigate(`${routeBase}/${target}`, { state: { assistantDraft: { ...draft, projectId: project.id } } })
+    const dest = resolveAssistantDraftPath(routeBase, draft.kind)
+    if (!dest) return
+    navigate(dest, { state: { assistantDraft: { ...draft, projectId: project.id } } })
   }
 
   const handleOpenTarget = (target: string, resourceId?: number | null) => {
-    const allowed = new Set(['tasks', 'milestones', 'meetings', 'reports', 'deliverables', 'cold-reports', 'timeline', 'final-submission', 'files', 'agreement'])
-    if (!allowed.has(target)) return
-    const supportsDetail = ['tasks', 'milestones', 'meetings', 'reports'].includes(target) && typeof resourceId === 'number' && Number.isSafeInteger(resourceId) && resourceId > 0
-    navigate(`${routeBase}/${target}${supportsDetail ? `/${resourceId}` : ''}`)
+    const dest = resolveAssistantTargetPath(routeBase, target, resourceId)
+    if (!dest) return
+    navigate(dest)
   }
 
   const [scenarioOpen, setScenarioOpen] = useState(false)
@@ -111,6 +115,8 @@ function ProjectAiView({ showLegacyAsk }: { showLegacyAsk: boolean }) {
               pageContext="Trợ lý AI và phân tích"
               allowReportForm={actor === 'student'}
               canApplyProjectSetup={canManageStructure}
+              userDisplayName={session?.user.fullName}
+              userRoles={session?.user.roles}
               onUseDraft={handleUseDraft}
               onOpenTarget={handleOpenTarget}
             />

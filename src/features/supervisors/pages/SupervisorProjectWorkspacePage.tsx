@@ -12,6 +12,7 @@ import { useExecutionAccess } from '../../execution/context/ExecutionAccessConte
 import { formatMeetingTime } from '../../meetings/meeting-utils'
 import { projectStatusLabel } from '../../projects/utils/project-status'
 import { getPreDefenseLockStatus } from '../../review-gates/api/project-checklists-api'
+import { getProjectHealthPulse, type ProjectHealthPulse } from '../../projects/api/project-hub-api'
 import { useSupervisorOperationalSummary, type SupervisorOperationalResource } from '../hooks/useSupervisorOperationalSummary'
 import { useSupervisorProgressReview } from '../hooks/useSupervisorProgressReview'
 
@@ -37,12 +38,16 @@ export function SupervisorProjectWorkspacePage() {
   const operational = useSupervisorOperationalSummary(access.project.id)
   const progress = useSupervisorProgressReview(access.project.id)
   const [pendingFinalLock, setPendingFinalLock] = useState(false)
+  const [healthPulse, setHealthPulse] = useState<ProjectHealthPulse | null>(null)
 
   useEffect(() => {
     let active = true
     void getPreDefenseLockStatus(access.project.id)
       .then(st => { if (active) setPendingFinalLock(st.lockWorkflowStatus === 'PENDING_SUPERVISOR_LOCK') })
       .catch(() => { if (active) setPendingFinalLock(false) })
+    void getProjectHealthPulse(access.project.id)
+      .then(pulse => { if (active) setHealthPulse(pulse) })
+      .catch(() => { if (active) setHealthPulse(null) })
     return () => { active = false }
   }, [access.project.id])
   const evaluatorAssigned = operational.evaluator.state === 'ready' && operational.evaluator.data
@@ -105,11 +110,16 @@ export function SupervisorProjectWorkspacePage() {
                   {progressSummary.progressPercentage}% công việc
                 </span>
               )}
-              {progress.attention.state === 'ready' && (
+              {healthPulse ? (
+                <HealthPulseBadge
+                  healthPulseStatus={healthPulse.status}
+                  signals={healthPulse.signals}
+                />
+              ) : progress.attention.state === 'ready' ? (
                 <HealthPulseBadge
                   healthPulseStatus={blockedTasks.length >= 2 ? 'RED' : blockedTasks.length === 1 || overdueTasks.length > 0 ? 'YELLOW' : 'GREEN'}
                 />
-              )}
+              ) : null}
             </div>
           </div>
           <dl className="grid divide-y divide-hairline sm:grid-cols-2 lg:grid-cols-5 sm:divide-x sm:divide-y-0">

@@ -601,9 +601,9 @@ export function AssignedReviewQueue({
                   </div>
                 </div>
               </div>
-              {Number.isInteger(Number(selectedItem.id)) && Number(selectedItem.id) > 0 && (
+              {Number.isInteger(Number(selectedItem.gateInstanceId)) && Number(selectedItem.gateInstanceId) > 0 && (
                 <div className="mt-4">
-                  <GateScriptAiPanel key={selectedItem.id} gateInstanceId={Number(selectedItem.id)} />
+                  <GateScriptAiPanel key={selectedItem.gateInstanceId} gateInstanceId={Number(selectedItem.gateInstanceId)} />
                 </div>
               )}
             </div>

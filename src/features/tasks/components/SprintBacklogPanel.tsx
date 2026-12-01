@@ -53,6 +53,8 @@ export function SprintBacklogPanel({ projectId, routeBase, canManage = false }: 
     if (!form.name.trim()) { setError('Nhập tên sprint.'); return }
     if (!form.startAt || !form.endAt) { setError('Chọn ngày bắt đầu và kết thúc.'); return }
     if (form.endAt <= form.startAt) { setError('Ngày kết thúc phải sau ngày bắt đầu.'); return }
+    const durationDays = Math.round((Date.parse(`${form.endAt}T00:00:00Z`) - Date.parse(`${form.startAt}T00:00:00Z`)) / 86_400_000)
+    if (durationDays > 90) { setError('Thời lượng sprint không được vượt quá 90 ngày.'); return }
     void run(async () => {
       const result = await tasksApi.createSprint(projectId, { name: form.name.trim(), startAt: form.startAt, endAt: form.endAt })
       setForm({ name: '', startAt: '', endAt: '' })
@@ -164,20 +166,20 @@ function SprintCard({ sprint, tasks, sprints, routeBase, busy, labelOptions, run
     </div>
     <div className="ex-padding">
       <p className="sprint-points">{points.done}/{points.total} điểm hoàn thành · {points.count} công việc.</p>
-      <BurndownSummary burndown={burndown} />
+      <BurndownSummary burndown={burndown} sprintStatus={sprint.status} />
       {sprint.status === 'ACTIVE' && <SprintRetroAiButton projectId={sprint.projectId} sprintId={sprint.id} sprintName={sprint.name} />}
       <TaskRows tasks={tasksInSprint(tasks, sprint.id)} sprints={sprints} routeBase={routeBase} busy={busy} labelOptions={labelOptions} run={run} />
     </div>
   </section>
 }
 
-function BurndownSummary({ burndown }: { burndown: SprintBurndownDto | null }) {
+function BurndownSummary({ burndown, sprintStatus }: { burndown: SprintBurndownDto | null; sprintStatus?: string }) {
   if (!burndown || burndown.points.length === 0) return <p className="ex-muted">Chưa có dữ liệu burndown theo ngày.</p>
   const latest = burndown.points[burndown.points.length - 1]
   return <div className="sprint-burndown">
     <p className="ex-muted">
       Burndown: còn {latest.remainingPoints}/{latest.scopePoints} điểm{latest.unestimatedTasks > 0 ? ` · ${latest.unestimatedTasks} việc chưa ước lượng` : ''}
-      {burndown.complete ? ' · Đã hoàn tất' : ''}
+      {sprintStatus === 'COMPLETED' ? ' · Đã hoàn tất' : ''}
     </p>
     <ul className="sprint-burndown-points">
       {burndown.points.map(point => <li key={point.at}>{new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short' }).format(new Date(point.at))}: {point.remainingPoints}/{point.scopePoints}</li>)}

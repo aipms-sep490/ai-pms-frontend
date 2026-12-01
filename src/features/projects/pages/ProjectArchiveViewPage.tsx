@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { HttpError } from '../../../services/http/http-client'
-import { getArchiveDossier, unarchiveProject, type ProjectArchiveDossier } from '../api/archive-project'
+import { HttpError, httpGetBlob } from '../../../services/http/http-client'
+import { getArchiveDossier, unarchiveProject, type ArchiveDossierFinalFile, type ProjectArchiveDossier } from '../api/archive-project'
 import { projectStatusLabel } from '../utils/project-status'
 import { displayLabel } from '../../../components/ui/display-label'
 import { Button } from '../../../components/ui/Button'
@@ -28,6 +28,29 @@ export function ProjectArchiveViewPage() {
   const [unarchiveOpen, setUnarchiveOpen] = useState(false)
   const [unarchiveReason, setUnarchiveReason] = useState('')
   const [unarchiveBusy, setUnarchiveBusy] = useState(false)
+  const [downloadingFileId, setDownloadingFileId] = useState<number | null>(null)
+
+  async function handleDownloadArchiveFile(file: ArchiveDossierFinalFile) {
+    if (downloadingFileId !== null) return
+    setDownloadingFileId(file.fileId)
+    setError(null)
+    try {
+      const apiPath = file.downloadUrl.startsWith('/api/v1/')
+        ? file.downloadUrl.slice('/api/v1'.length)
+        : file.downloadUrl
+      const blob = await httpGetBlob(apiPath)
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = file.fileName
+      a.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch {
+      setError(`Không thể tải tệp "${file.fileName}".`)
+    } finally {
+      setDownloadingFileId(null)
+    }
+  }
 
   const load = useCallback(async () => {
     if (!Number.isSafeInteger(id) || id < 1) {
@@ -274,6 +297,28 @@ export function ProjectArchiveViewPage() {
                 </TableBody>
               </Table>
             )}
+            {dossier.results.revisionHistory.length > 0 && (
+              <div className="space-y-2 border-t border-hairline pt-3">
+                <h3 className="text-xs font-semibold text-ink">Lịch sử đính chính / tái công bố ({dossier.results.revisionHistory.length})</h3>
+                <ul className="divide-y divide-hairline rounded-lg border border-hairline bg-canvas text-xs">
+                  {dossier.results.revisionHistory.map(rev => (
+                    <li key={`${rev.revisionId ?? 'init'}-${rev.studentId ?? 'project'}-v${rev.version}`} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                      <div>
+                        <span className="font-semibold text-ink">
+                          v{rev.version} · {rev.studentId ? (rev.studentName ?? `Sinh viên #${rev.studentId}`) : 'Kết quả chung đồ án'}
+                        </span>
+                        {rev.reason && <span className="ml-2 text-ink-soft">— {rev.reason}</span>}
+                      </div>
+                      <div className="flex items-center gap-2 font-mono text-ink-muted">
+                        <strong className="text-ink">{rev.totalScore}</strong>
+                        <span>{displayLabel(rev.outcome)}</span>
+                        <span>{fmtDate(rev.publishedAt)}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </section>
 
           {/* Section 5: Defense Committee & Optional Room Session (POL-06 Non-Blocking) */}
@@ -322,9 +367,18 @@ export function ProjectArchiveViewPage() {
                       <p className="font-medium text-ink">{item.title}</p>
                       <div className="mt-1 flex flex-wrap gap-2 text-xs text-ink-muted">
                         {item.files.length === 0 ? 'Không có tệp' : item.files.map(f => (
-                          <span key={f.fileId} className="rounded bg-card px-2 py-1 border border-hairline">
-                            {f.fileName} ({(f.sizeBytes / 1024).toFixed(1)} KB)
-                          </span>
+                          <div key={f.fileId} className="inline-flex flex-wrap items-center gap-2 rounded border border-hairline bg-card px-2.5 py-1">
+                            <span className="font-medium text-ink">{f.fileName} ({(f.sizeBytes / 1024).toFixed(1)} KB)</span>
+                            {f.sha256 && <code className="font-mono text-ink-muted" title={f.sha256}>SHA256: {f.sha256.slice(0, 12)}…</code>}
+                            <button
+                              type="button"
+                              disabled={downloadingFileId === f.fileId}
+                              onClick={() => void handleDownloadArchiveFile(f)}
+                              className="font-semibold text-primary hover:underline disabled:opacity-50"
+                            >
+                              {downloadingFileId === f.fileId ? 'Đang tải…' : 'Tải xuống'}
+                            </button>
+                          </div>
                         ))}
                       </div>
                     </li>

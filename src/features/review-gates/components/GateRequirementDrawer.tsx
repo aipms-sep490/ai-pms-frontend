@@ -30,6 +30,7 @@ const requirementScopes: RequirementScope[] = [
   'COMMON',
   'MAJOR_SPECIFIC',
   'INDIVIDUAL',
+  'INTEGRATION',
 ]
 
 const verificationModes: VerificationMode[] = ['HUMAN', 'SYSTEM', 'SYSTEM + HUMAN']
@@ -45,8 +46,15 @@ export function GateRequirementDrawer({
   const [code, setCode] = useState(requirement?.code || '')
   const [majorId, setMajorId] = useState(String(requirement?.majorId ?? ''))
   const [studentId, setStudentId] = useState(String(requirement?.targetStudentId ?? ''))
+  const [targetCardinality, setTargetCardinality] = useState<'PROJECT' | 'EACH_STUDENT'>(
+    requirement?.targetCardinality === 'EACH_STUDENT'
+      ? 'EACH_STUDENT'
+      : (requirement?.scope === 'INDIVIDUAL' && !requirement?.targetStudentId ? 'EACH_STUDENT' : 'PROJECT'),
+  )
   const [error, setError] = useState<string | null>(null)
-  const [type, setType] = useState<RequirementType>(requirement?.type || 'DOCUMENT')
+  const [type, setType] = useState<RequirementType>(
+    requirement?.type === 'EXTERNAL_LINK' ? 'LINK' : (requirement?.type || 'DOCUMENT'),
+  )
   const [scope, setScope] = useState<RequirementScope>(requirement?.scope || 'COMMON')
   const [verification, setVerification] = useState<VerificationMode>(
     requirement?.verification || 'HUMAN',
@@ -58,10 +66,12 @@ export function GateRequirementDrawer({
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (!title.trim()) return
-    const needsMajor = scope === 'MAJOR_SPECIFIC'
+    const isIndividualEachStudent = scope === 'INDIVIDUAL' && targetCardinality === 'EACH_STUDENT'
+    const needsMajor = scope === 'MAJOR_SPECIFIC' || (scope === 'INDIVIDUAL' && !isIndividualEachStudent)
+    const needsStudent = scope === 'INDIVIDUAL' && !isIndividualEachStudent
     const isValidId = (value: string) => /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) > 0
-    if (!code.trim() || (needsMajor && !isValidId(majorId)) || (scope === 'INDIVIDUAL' && studentId.trim() !== '' && !isValidId(studentId))) {
-      setError('Nhập mã yêu cầu và mã ngành/sinh viên đích hợp lệ theo phạm vi đã chọn.')
+    if (!code.trim() || (needsMajor && !isValidId(majorId)) || (needsStudent && !isValidId(studentId))) {
+      setError('Nhập mã yêu cầu và chọn chuyên ngành/mã sinh viên đích hợp lệ theo phạm vi đã chọn.')
       return
     }
 
@@ -74,8 +84,9 @@ export function GateRequirementDrawer({
       verification,
       required,
       description: requirement?.description,
-      majorId: needsMajor ? Number(majorId) || null : null,
-      targetStudentId: scope === 'INDIVIDUAL' ? Number(studentId) || null : null,
+      majorId: needsMajor ? Number(majorId) || null : (isIndividualEachStudent && isValidId(majorId) ? Number(majorId) : null),
+      targetStudentId: needsStudent ? Number(studentId) || null : null,
+      targetCardinality: scope === 'INDIVIDUAL' ? targetCardinality : 'PROJECT',
     })
     onClose()
   }
@@ -169,8 +180,26 @@ export function GateRequirementDrawer({
               </div>
             </div>
 
+            {scope === 'INDIVIDUAL' && (
+              <div>
+                <label htmlFor="req-cardinality" className="block text-xs font-semibold text-ink-soft">
+                  Đối tượng áp dụng cá nhân *
+                </label>
+                <select
+                  id="req-cardinality"
+                  value={targetCardinality}
+                  onChange={e => setTargetCardinality(e.target.value as 'PROJECT' | 'EACH_STUDENT')}
+                  className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 py-2 text-sm text-ink"
+                >
+                  <option value="EACH_STUDENT">Tự động sinh cho từng thành viên (EACH_STUDENT)</option>
+                  <option value="PROJECT">Chỉ định 1 sinh viên cụ thể (PROJECT)</option>
+                </select>
+              </div>
+            )}
             {(scope === 'MAJOR_SPECIFIC' || scope === 'INDIVIDUAL') && <div>
-              <label htmlFor="req-major" className="block text-xs font-semibold text-ink-soft">Chuyên ngành đích *</label>
+              <label htmlFor="req-major" className="block text-xs font-semibold text-ink-soft">
+                Chuyên ngành đích {scope === 'MAJOR_SPECIFIC' || targetCardinality !== 'EACH_STUDENT' ? '*' : '(tùy chọn)'}
+              </label>
               {majors.length > 0 ? (
                 <select
                   id="req-major"
@@ -189,7 +218,7 @@ export function GateRequirementDrawer({
                 <input id="req-major" inputMode="numeric" value={majorId} onChange={e => setMajorId(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 py-2 text-sm text-ink" />
               )}
             </div>}
-            {scope === 'INDIVIDUAL' && <div>
+            {scope === 'INDIVIDUAL' && targetCardinality !== 'EACH_STUDENT' && <div>
               <label htmlFor="req-student" className="block text-xs font-semibold text-ink-soft">Mã sinh viên đích *</label>
               <input id="req-student" inputMode="numeric" value={studentId} onChange={e => setStudentId(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 py-2 text-sm text-ink" />
             </div>}

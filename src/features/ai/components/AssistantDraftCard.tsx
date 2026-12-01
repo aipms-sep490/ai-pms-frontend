@@ -89,6 +89,85 @@ export function AssistantDraftCard({
     )
   }
 
+  if (draft.kind === 'TOPIC_BATCH_SETUP' && draft.topicBatchSetup) {
+    const batch = draft.topicBatchSetup
+    return (
+      <section className="assistant-draft" aria-label="Bản nháp danh sách đề tài đề xuất">
+        <h3>Danh sách đề tài đề xuất ({batch.topics.length} đề tài)</h3>
+        {batch.summary && <p>{batch.summary}</p>}
+        {batch.topics.length > 0 && (
+          <ul className="mt-2 space-y-1.5 text-xs">
+            {batch.topics.slice(0, 8).map((t, idx) => (
+              <li key={t.tempKey || idx} className="rounded border border-hairline bg-canvas p-2">
+                <strong className="text-ink">{t.code} · {t.title}</strong>
+                <span className="ml-2 text-ink-muted">({t.projectMode === 'INTERDISCIPLINARY' ? 'Liên ngành' : 'Đơn ngành'})</span>
+                {t.description && <p className="mt-0.5 text-ink-soft">{t.description}</p>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {batch.warnings.length > 0 && (
+          <ul className="mt-2 list-disc pl-4 text-xs text-status-warning-text">
+            {batch.warnings.map((w, i) => <li key={i}>{w}</li>)}
+          </ul>
+        )}
+        <p className="mt-2 text-xs text-ink-muted">Mở <strong>Quản lý đề tài → Tạo hàng loạt bằng AI</strong> để rà soát và áp dụng vào ngân hàng đề tài.</p>
+      </section>
+    )
+  }
+
+  if (draft.kind === 'COLD_TEMPLATE_SETUP' && draft.coldTemplateSetup) {
+    const cold = draft.coldTemplateSetup
+    return (
+      <section className="assistant-draft" aria-label="Bản nháp mẫu chấm nguội">
+        <h3>Mẫu báo cáo chấm nguội đề xuất: {cold.name}</h3>
+        {cold.summary && <p>{cold.summary}</p>}
+        <p className="text-xs text-ink-muted">Phạm vi: {cold.scope}{cold.majorName ? ` · Ngành ${cold.majorName}` : ''} · {cold.reports.length} đầu mục kiểm tra</p>
+        {cold.reports.length > 0 && (
+          <ul className="mt-2 space-y-1 text-xs">
+            {cold.reports.slice(0, 8).map((it, idx) => (
+              <li key={idx} className="rounded border border-hairline bg-canvas px-2 py-1.5">
+                <strong className="text-ink">{it.name}</strong> ({it.code}{it.required ? ' · Bắt buộc' : ''})
+              </li>
+            ))}
+          </ul>
+        )}
+        {cold.warnings.length > 0 && (
+          <ul className="mt-2 list-disc pl-4 text-xs text-status-warning-text">
+            {cold.warnings.map((w, i) => <li key={i}>{w}</li>)}
+          </ul>
+        )}
+        <p className="mt-2 text-xs text-ink-muted">Mở <strong>Mẫu báo cáo chấm nguội</strong> để rà soát và lưu phiên bản chính thức.</p>
+      </section>
+    )
+  }
+
+  if (draft.kind === 'MILESTONE_TEMPLATE_SETUP' && draft.milestoneTemplateSetup) {
+    const ms = draft.milestoneTemplateSetup
+    return (
+      <section className="assistant-draft" aria-label="Bản nháp mẫu mốc tiến độ">
+        <h3>Mẫu mốc tiến độ đề xuất: {ms.name}</h3>
+        {ms.summary && <p>{ms.summary}</p>}
+        {ms.items.length > 0 && (
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs">
+            {ms.items.slice(0, 10).map((it, idx) => (
+              <li key={idx}>
+                <strong className="text-ink">{it.title}</strong>
+                {it.dueOffsetDays != null ? <span className="text-ink-muted"> (Hạn ngày +{it.dueOffsetDays})</span> : null}
+              </li>
+            ))}
+          </ol>
+        )}
+        {ms.warnings.length > 0 && (
+          <ul className="mt-2 list-disc pl-4 text-xs text-status-warning-text">
+            {ms.warnings.map((w, i) => <li key={i}>{w}</li>)}
+          </ul>
+        )}
+        <p className="mt-2 text-xs text-ink-muted">Mở <strong>Mẫu mốc tiến độ</strong> để rà soát và áp dụng cho kỳ thực hiện.</p>
+      </section>
+    )
+  }
+
   if (draft.kind === 'WORK_PLAN') {
     return (
       <section className="assistant-draft" aria-label="Kế hoạch công việc đề xuất">

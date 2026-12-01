@@ -7,7 +7,7 @@ interface AcademicBlueprintPanelProps {
   semesterId: number
   projectId?: number
   actorDepartmentId?: number
-  departments?: Array<{ id: number; code: string; name: string }>
+  departments?: ReadonlyArray<{ id: number; code: string; name: string }>
 }
 
 const TRACK_LABELS: Record<api.AcademicTrackCode, string> = {
@@ -25,6 +25,8 @@ export function AcademicBlueprintPanel({ semesterId, projectId, actorDepartmentI
   const [notice, setNotice] = useState<string | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [editingBlueprint, setEditingBlueprint] = useState<api.AcademicBlueprintDto | null>(null)
+  const [rejectingId, setRejectingId] = useState<number | null>(null)
+  const [rejectNotes, setRejectNotes] = useState('')
 
   const load = useCallback(async () => {
     try {
@@ -173,14 +175,24 @@ export function AcademicBlueprintPanel({ semesterId, projectId, actorDepartmentI
                 </button>
               )}
               {bp.status !== 'PUBLISHED' && bp.status !== 'RETIRED' && actorDepartmentId && (
-                <button
-                  type="button"
-                  disabled={busyId === bp.id}
-                  onClick={() => void handleAction(bp.id, () => api.recordBlueprintApproval(bp.id, { departmentId: actorDepartmentId, decision: 'APPROVED' }), 'Đã ghi nhận đồng duyệt Khoa.')}
-                  className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Duyệt Khoa
-                </button>
+                <>
+                  <button
+                    type="button"
+                    disabled={busyId === bp.id}
+                    onClick={() => void handleAction(bp.id, () => api.recordBlueprintApproval(bp.id, { departmentId: actorDepartmentId, decision: 'APPROVED' }), 'Đã ghi nhận đồng duyệt Khoa.')}
+                    className="rounded-md border border-hairline px-2.5 py-1 text-xs font-medium text-ink hover:bg-canvas"
+                  >
+                    Duyệt Khoa
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyId === bp.id}
+                    onClick={() => { setRejectingId(rejectingId === bp.id ? null : bp.id); setRejectNotes('') }}
+                    className="rounded-md border border-status-error-border px-2.5 py-1 text-xs font-medium text-status-error-text hover:bg-status-error-bg"
+                  >
+                    Từ chối Khoa
+                  </button>
+                </>
               )}
               {bp.status !== 'PUBLISHED' && bp.status !== 'RETIRED' && (
                 <button
@@ -213,6 +225,41 @@ export function AcademicBlueprintPanel({ semesterId, projectId, actorDepartmentI
                 </button>
               )}
             </div>
+            {rejectingId === bp.id && actorDepartmentId && (
+              <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-status-error-border bg-status-error-bg p-2.5 text-xs">
+                <input
+                  value={rejectNotes}
+                  disabled={busyId === bp.id}
+                  onChange={e => setRejectNotes(e.target.value)}
+                  placeholder="Nhập lý do từ chối / yêu cầu điều chỉnh Blueprint…"
+                  className="min-h-9 flex-1 rounded border border-hairline bg-card px-2.5 text-xs text-ink"
+                />
+                <button
+                  type="button"
+                  disabled={busyId === bp.id || !rejectNotes.trim()}
+                  onClick={() => void handleAction(
+                    bp.id,
+                    async () => {
+                      await api.recordBlueprintApproval(bp.id, { departmentId: actorDepartmentId, decision: 'REJECTED', notes: rejectNotes.trim() })
+                      setRejectingId(null)
+                      setRejectNotes('')
+                    },
+                    'Đã ghi nhận từ chối đồng duyệt Khoa.',
+                  )}
+                  className="min-h-9 rounded bg-status-error-text px-3 text-xs font-semibold text-white disabled:opacity-50"
+                >
+                  Xác nhận từ chối
+                </button>
+                <button
+                  type="button"
+                  disabled={busyId === bp.id}
+                  onClick={() => { setRejectingId(null); setRejectNotes('') }}
+                  className="min-h-9 rounded border border-hairline bg-card px-2.5 text-xs text-ink-soft"
+                >
+                  Hủy
+                </button>
+              </div>
+            )}
           </div>
         ))}
       </div>

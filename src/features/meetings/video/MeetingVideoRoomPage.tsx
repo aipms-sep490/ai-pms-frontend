@@ -269,13 +269,23 @@ function MeetingVideoRoomAccess({
       const taskDesc = description ? `${description}\n\n${meetingRef}` : meetingRef
       const assignees =
         item.assigneeUserId && teamMemberUserIds.includes(item.assigneeUserId) ? [item.assigneeUserId] : []
+      const projectMajors = access.project.majors ?? []
+      const isInterdisciplinary =
+        access.project.academicScope?.projectMode === 'INTERDISCIPLINARY' || projectMajors.length > 1
+      const assigneeMajorId = item.assigneeUserId
+        ? access.team?.members?.find(m => m.userId === item.assigneeUserId)?.majorId
+        : null
+      const primaryMajorId = assigneeMajorId ?? projectMajors[0]?.majorId ?? 0
       const createdTask = await tasksApi.createTask({
         milestoneId,
-        title: item.title,
+        title: item.title.trim().slice(0, 255),
         description: taskDesc,
         priority: ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].includes(item.priority) ? item.priority : 'MEDIUM',
         dueAt,
         assigneeUserIds: assignees,
+        ...(isInterdisciplinary && primaryMajorId > 0
+          ? { disciplines: [{ majorId: primaryMajorId, role: 'PRIMARY' as const }] }
+          : {}),
       })
       description = `[Task #${createdTask.id}] ${description}`.trim()
     }

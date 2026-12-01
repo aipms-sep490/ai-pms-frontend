@@ -411,6 +411,7 @@ export function PreSemesterSetupHubPage() {
           <AcademicBlueprintPanel
             semesterId={readiness?.semesterId ?? targetSemesterId}
             actorDepartmentId={readiness?.departmentId ?? workflow?.academic?.departments?.[0]?.id ?? undefined}
+            departments={workflow?.academic?.departments ?? []}
           />
         </div>
       )}

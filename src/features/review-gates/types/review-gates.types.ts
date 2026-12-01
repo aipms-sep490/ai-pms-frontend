@@ -13,6 +13,7 @@ export type RequirementScope =
   | 'COMMON'
   | 'MAJOR_SPECIFIC'
   | 'INDIVIDUAL'
+  | 'INTEGRATION'
 
 export type VerificationMode = 'HUMAN' | 'SYSTEM' | 'SYSTEM + HUMAN'
 
@@ -25,6 +26,7 @@ export interface GateRequirement {
   scope: RequirementScope
   majorId?: number | null
   targetStudentId?: number | null
+  targetCardinality?: 'PROJECT' | 'EACH_STUDENT' | string
   verification: VerificationMode
   required: boolean
   minCount?: number
@@ -237,6 +239,7 @@ export interface AssignedReviewItem {
   reviewerNotes?: string | null
   concurrencyToken: string
   latestPackageId?: number | null
+  gateInstanceId?: number | null
 }
 
 export interface VerifyEvidenceRequest {

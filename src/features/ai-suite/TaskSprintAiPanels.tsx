@@ -148,6 +148,15 @@ export function TaskBreakdownAiPanel({
             </div>
           )}
 
+          {data.relatedExistingTasks && data.relatedExistingTasks.length > 0 && (
+            <div className="ais-subcard">
+              <p className="font-bold text-ink">Công việc hiện có liên quan:</p>
+              <ul className="mt-1 list-disc pl-5 text-ink-soft">
+                {data.relatedExistingTasks.map((t, i) => <li key={i}>{t}</li>)}
+              </ul>
+            </div>
+          )}
+
           {data.potentialRisks.length > 0 && (
             <div className="ais-subcard">
               <p className="font-bold text-status-warning-text">Rủi ro kỹ thuật cần lưu ý:</p>
@@ -238,6 +247,14 @@ export function SprintRetroAiButton({ projectId, sprintId, sprintName }: { proje
                   </ul>
                 </div>
               </div>
+              {data.bottlenecks && data.bottlenecks.length > 0 && (
+                <div className="ais-subcard">
+                  <p className="font-bold text-status-error-text">Điểm nghẽn (Bottlenecks):</p>
+                  <ul className="mt-1 list-disc pl-4 space-y-0.5 text-ink-soft">
+                    {data.bottlenecks.map((item, i) => <li key={i}>{item}</li>)}
+                  </ul>
+                </div>
+              )}
               {data.nextSprintActions.length > 0 && (
                 <div className="ais-subcard">
                   <p className="font-bold text-primary">Hành động cho Sprint tiếp theo:</p>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { displayLabel } from '../../../components/ui/display-label'
 import { GateScriptAiPanel } from '../../ai-suite/DefenseMockPanel'
 import type {
@@ -20,7 +20,7 @@ export interface GateSessionScriptModalProps {
   script: GateSessionScript
   gateInstanceId?: number
   onClose: () => void
-  onSaveScript: (updatedScript: GateSessionScript) => void
+  onSaveScript: (updatedScript: GateSessionScript) => Promise<void> | void
   onViewRoomCanvas?: (roomCode: string) => void
   onJoinLiveKit?: (roomName: string) => void
 }
@@ -42,7 +42,14 @@ export const GateSessionScriptModal: React.FC<GateSessionScriptModalProps> = ({
   const [newEval, setNewEval] = useState<'SATISFACTORY' | 'ACCEPTABLE' | 'NEEDS_REVISION'>('SATISFACTORY')
   const [newRemediationTitle, setNewRemediationTitle] = useState('')
   const [newRemediationAssignee, setNewRemediationAssignee] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const [isSaved, setIsSaved] = useState(false)
+
+  useEffect(() => {
+    setScript(initialScript)
+    setSaveError(null)
+  }, [initialScript])
 
   if (!isOpen) return null
 
@@ -104,14 +111,23 @@ export const GateSessionScriptModal: React.FC<GateSessionScriptModalProps> = ({
     }))
   }
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const updated = {
       ...script,
       savedAt: new Date().toISOString(),
     }
-    onSaveScript(updated)
-    setIsSaved(true)
-    setTimeout(() => setIsSaved(false), 2500)
+    setSaving(true)
+    setSaveError(null)
+    setIsSaved(false)
+    try {
+      await onSaveScript(updated)
+      setIsSaved(true)
+      setTimeout(() => setIsSaved(false), 2500)
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Không thể lưu biên bản phiên. Kiểm tra hình thức, phòng họp, khung giờ và chữ ký xác nhận.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   const handleExportText = () => {
@@ -206,27 +222,78 @@ export const GateSessionScriptModal: React.FC<GateSessionScriptModalProps> = ({
         </div>
 
         {/* Mode & Timing Sub-bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline bg-card px-6 py-2.5 text-xs">
-          <div className="flex flex-wrap items-center gap-4 text-ink-soft">
-            {isOnline ? (
-              <>
-                <span>Phòng LiveKit: <strong className="text-primary font-mono">{script.liveKitRoomName || 'livekit-pms-room-01'}</strong></span>
-                <span>Thời lượng ghi nhận: <strong className="text-ink">{script.totalElapsedMinutes || 52} phút</strong></span>
-                <span className="flex items-center gap-1 text-status-success-text font-medium">
-                  <span className="h-2 w-2 rounded-full bg-status-success-text motion-safe:animate-pulse" />
-                  Đang theo dõi hiện diện
-                </span>
-              </>
-            ) : (
-              <>
-                <span>Phòng họp tại trường: <strong className="text-primary font-bold">{script.roomCode || 'A-201'}</strong> ({script.building || 'Tòa Alpha'} · Tầng {script.floor || 2})</span>
-                <span className="text-status-success-text font-medium">✓ Đã tự động phân chia phòng chống trùng</span>
-              </>
-            )}
-          </div>
+        <div className="space-y-2 border-b border-hairline bg-card px-6 py-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3 text-ink-soft">
+              <label className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                <span>Hình thức:</span>
+                <select
+                  aria-label="Hình thức tổ chức phiên"
+                  value={script.mode}
+                  onChange={(e) => setScript((prev) => ({ ...prev, mode: e.target.value as 'ONLINE' | 'OFFLINE' }))}
+                  className="rounded-md border border-hairline bg-canvas px-2 py-1 text-xs font-semibold text-ink"
+                >
+                  <option value="ONLINE">Trực tuyến (LiveKit)</option>
+                  <option value="OFFLINE">Trực tiếp (Tại trường)</option>
+                </select>
+              </label>
+              {isOnline ? (
+                <>
+                  <label className="inline-flex items-center gap-1.5">
+                    <span>Phòng LiveKit:</span>
+                    <input
+                      aria-label="Tên phòng LiveKit"
+                      value={script.liveKitRoomName ?? ''}
+                      onChange={(e) => setScript((prev) => ({ ...prev, liveKitRoomName: e.target.value }))}
+                      placeholder="Nhập tên phòng LiveKit…"
+                      className="rounded-md border border-hairline bg-canvas px-2 py-1 font-mono text-xs text-primary"
+                    />
+                  </label>
+                  {(script.totalDurationMinutes ?? script.totalElapsedMinutes) != null && (
+                    <span>Thời lượng ghi nhận: <strong className="text-ink">{script.totalDurationMinutes ?? script.totalElapsedMinutes} phút</strong></span>
+                  )}
+                </>
+              ) : (
+                <>
+                  <label className="inline-flex items-center gap-1.5">
+                    <span>Mã ID Phòng họp:</span>
+                    <input
+                      aria-label="Mã ID phòng họp"
+                      type="number"
+                      min={1}
+                      value={script.roomId ?? ''}
+                      onChange={(e) => setScript((prev) => ({ ...prev, roomId: e.target.value ? Number(e.target.value) : null }))}
+                      placeholder="VD: 101"
+                      className="w-24 rounded-md border border-hairline bg-canvas px-2 py-1 font-mono text-xs text-ink"
+                    />
+                  </label>
+                  {script.roomCode && (
+                    <span>Phòng: <strong className="text-primary font-bold">{script.roomCode}</strong>{script.building ? ` (${script.building}${script.floor ? ` · Tầng ${script.floor}` : ''})` : ''}</span>
+                  )}
+                </>
+              )}
+            </div>
 
-          <div className="text-xs text-ink-muted">
-            Khung giờ: <strong>{script.scheduledStartAt} – {script.scheduledEndAt}</strong>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+              <label className="inline-flex items-center gap-1">
+                <span>Bắt đầu:</span>
+                <input
+                  aria-label="Giờ bắt đầu phiên"
+                  value={script.scheduledStartAt}
+                  onChange={(e) => setScript((prev) => ({ ...prev, scheduledStartAt: e.target.value }))}
+                  className="w-44 rounded-md border border-hairline bg-canvas px-2 py-1 font-mono text-xs text-ink"
+                />
+              </label>
+              <label className="inline-flex items-center gap-1">
+                <span>Kết thúc:</span>
+                <input
+                  aria-label="Giờ kết thúc phiên"
+                  value={script.scheduledEndAt}
+                  onChange={(e) => setScript((prev) => ({ ...prev, scheduledEndAt: e.target.value }))}
+                  className="w-44 rounded-md border border-hairline bg-canvas px-2 py-1 font-mono text-xs text-ink"
+                />
+              </label>
+            </div>
           </div>
         </div>
 
@@ -637,27 +704,54 @@ export const GateSessionScriptModal: React.FC<GateSessionScriptModalProps> = ({
                 </div>
               </div>
 
-              {/* Optional Sign-off Record (Non-Blocking per TK-W2-12) */}
+              <div>
+                <label htmlFor="gate-script-general-notes" className="block font-bold text-ink text-xs uppercase tracking-wider mb-1.5">
+                  Ghi chú tổng hợp biên bản
+                </label>
+                <textarea
+                  id="gate-script-general-notes"
+                  rows={3}
+                  maxLength={4000}
+                  value={script.generalNotes ?? ''}
+                  onChange={(e) => setScript((prev) => ({ ...prev, generalNotes: e.target.value }))}
+                  placeholder="Ghi nhận nhận xét chung của hội đồng trong phiên thẩm định…"
+                  className="w-full rounded-lg border border-hairline bg-card p-2.5 text-xs text-ink"
+                />
+              </div>
+
+              {/* Sign-off Record (required by BE when verdict != PENDING) */}
               <div className="rounded-xl border border-hairline bg-canvas/40 p-4 space-y-3">
                 <div>
-                  <span className="font-bold text-ink text-xs uppercase tracking-wider">Xác nhận biên bản phiên (Tùy chọn)</span>
+                  <span className="font-bold text-ink text-xs uppercase tracking-wider">Xác nhận chữ ký biên bản (Bắt buộc khi chốt kết luận khác Chờ)</span>
                   <p className="mt-0.5 text-xs text-ink-muted">
-                    Kịch bản phiên không chặn quyền xác minh minh chứng hay chốt quyết định của phản biện cổng.
+                    Khi phán quyết là ĐẠT / SỬA ĐỔI / KHÔNG ĐẠT, Thư ký và Chủ tọa nhập đúng họ tên tài khoản đã phân công để ký xác nhận.
                   </p>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="rounded-lg border border-hairline bg-card p-3">
-                    <span className="text-xs text-ink-muted">Thư ký hội đồng ghi biên bản:</span>
-                    <p className="font-bold text-ink mt-0.5">{script.signedBySecretary || 'Chưa xác nhận'}</p>
-                    <span className={`text-xs font-medium ${script.signedBySecretary ? 'text-status-success-text' : 'text-ink-muted'}`}>
-                      {script.signedBySecretary ? '✓ Đã xác nhận từ máy chủ' : 'Chưa ký (tùy chọn)'}
+                  <div className="rounded-lg border border-hairline bg-card p-3 space-y-1.5">
+                    <label htmlFor="gate-script-secretary" className="block text-xs text-ink-muted">Thư ký hội đồng ghi biên bản:</label>
+                    <input
+                      id="gate-script-secretary"
+                      value={script.signedBySecretary ?? ''}
+                      onChange={(e) => setScript((prev) => ({ ...prev, signedBySecretary: e.target.value }))}
+                      placeholder="Nhập họ tên Thư ký để ký xác nhận…"
+                      className="min-h-9 w-full rounded-md border border-hairline bg-canvas px-2.5 py-1.5 text-xs font-semibold text-ink"
+                    />
+                    <span className={`block text-xs font-medium ${script.signedBySecretary ? 'text-status-success-text' : 'text-ink-muted'}`}>
+                      {script.signedBySecretary ? '✓ Đã điền xác nhận Thư ký' : 'Chưa ký'}
                     </span>
                   </div>
-                  <div className="rounded-lg border border-hairline bg-card p-3">
-                    <span className="text-xs text-ink-muted">Chủ tọa hội đồng phê duyệt:</span>
-                    <p className="font-bold text-ink mt-0.5">{script.signedByChair || 'Chưa xác nhận'}</p>
-                    <span className={`text-xs font-medium ${script.signedByChair ? 'text-status-success-text' : 'text-ink-muted'}`}>
-                      {script.signedByChair ? '✓ Đã xác nhận từ máy chủ' : 'Chưa ký (tùy chọn)'}
+                  <div className="rounded-lg border border-hairline bg-card p-3 space-y-1.5">
+                    <label htmlFor="gate-script-chair" className="block text-xs text-ink-muted">Chủ tọa hội đồng phê duyệt:</label>
+                    <input
+                      id="gate-script-chair"
+                      value={script.signedByChair ?? ''}
+                      onChange={(e) => setScript((prev) => ({ ...prev, signedByChair: e.target.value }))}
+                      placeholder="Nhập họ tên Chủ tọa để ký xác nhận…"
+                      className="min-h-9 w-full rounded-md border border-hairline bg-canvas px-2.5 py-1.5 text-xs font-semibold text-ink"
+                    />
+                    <span className={`block text-xs font-medium ${script.signedByChair ? 'text-status-success-text' : 'text-ink-muted'}`}>
+                      {script.signedByChair ? '✓ Đã điền xác nhận Chủ tọa' : 'Chưa ký'}
                     </span>
                   </div>
                 </div>
@@ -668,7 +762,7 @@ export const GateSessionScriptModal: React.FC<GateSessionScriptModalProps> = ({
 
         {/* Footer Actions */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline bg-canvas/60 px-6 py-4">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleExportText}
@@ -677,7 +771,10 @@ export const GateSessionScriptModal: React.FC<GateSessionScriptModalProps> = ({
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">description</span>
               <span>Xuất biên bản (.TXT / PDF)</span>
             </button>
-            {isSaved && (
+            {saveError && (
+              <span role="alert" className="text-xs font-bold text-status-error-text">{saveError}</span>
+            )}
+            {isSaved && !saveError && (
               <span className="text-xs font-bold text-status-success-text">✓ Đã lưu biên bản thành công!</span>
             )}
           </div>
@@ -686,16 +783,18 @@ export const GateSessionScriptModal: React.FC<GateSessionScriptModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-10 rounded-lg border border-hairline bg-card px-4 py-1.5 text-xs font-semibold text-ink hover:bg-canvas"
+              disabled={saving}
+              className="min-h-10 rounded-lg border border-hairline bg-card px-4 py-1.5 text-xs font-semibold text-ink hover:bg-canvas disabled:opacity-50"
             >
               Đóng
             </button>
             <button
               type="button"
-              onClick={handleSave}
-              className="min-h-10 rounded-lg bg-primary px-4 py-1.5 text-xs font-bold text-white hover:bg-primary-hover shadow-xs"
+              onClick={() => void handleSave()}
+              disabled={saving}
+              className="min-h-10 rounded-lg bg-primary px-4 py-1.5 text-xs font-bold text-white hover:bg-primary-hover shadow-xs disabled:opacity-50"
             >
-              Lưu biên bản & Phán quyết
+              {saving ? 'Đang lưu…' : 'Lưu biên bản & Phán quyết'}
             </button>
           </div>
         </div>

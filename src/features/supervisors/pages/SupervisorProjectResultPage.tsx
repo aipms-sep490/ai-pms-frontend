@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
+import { env } from '../../../app/config/env'
 import { Button } from '../../../components/ui/Button'
+import { ButtonLink } from '../../../components/ui/ButtonLink'
 import { InlineAlert } from '../../../components/ui/InlineAlert'
 import { ListLoading } from '../../../components/ui/ListLoading'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
@@ -68,7 +70,16 @@ export function SupervisorProjectResultPage() {
       backTo={`${routeBase}/workspace`}
       backLabel="Tổng quan đồ án"
       description={`${project.title} · Theo dõi điểm tổng kết và kết quả cá nhân sau khi Khoa đã công bố chính thức.`}
-      action={<Button variant="secondary" size="sm" icon="refresh" aria-label="Làm mới" disabled={loading} onClick={() => void load()} />}
+      action={
+        <div className="flex flex-wrap items-center gap-2">
+          {env.resultCorrectionEnabled && isPublished && (
+            <ButtonLink to={`/review/projects/${project.id}/corrections`} variant="secondary" size="sm">
+              Phúc khảo &amp; đính chính
+            </ButtonLink>
+          )}
+          <Button variant="secondary" size="sm" icon="refresh" aria-label="Làm mới" disabled={loading} onClick={() => void load()} />
+        </div>
+      }
     >
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
       {loading && <ListLoading label="Đang tải kết quả công bố…" />}
