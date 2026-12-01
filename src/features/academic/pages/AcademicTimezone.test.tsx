@@ -26,11 +26,12 @@ const policyPage = () => render(<MemoryRouter initialEntries={['/academic/projec
 const submitPolicy = () => fireEvent.submit(screen.getByLabelText(/Bắt đầu hiệu lực/).closest('form')!)
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-01T08:00:00.000Z') })
   hook.useAcademicGovernance.mockReturnValue(state())
   api.getPeriodPolicyHistory.mockResolvedValue([draft, published])
   api.getEffectivePeriodPolicy.mockResolvedValue(published)
 })
-afterEach(() => { cleanup(); vi.resetAllMocks() })
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.resetAllMocks() })
 
 describe('Vietnam academic time at the form boundary', () => {
   it.each(['2026-10-23T17:00:00', utcStart, '2026-10-24T00:00:00+07:00'])('reads server instant %s as Vietnam midnight in labels and edit inputs', value => {
