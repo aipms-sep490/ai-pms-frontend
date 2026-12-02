@@ -18,6 +18,7 @@ import type { ColdReportInput, ColdTemplate } from '../../services/api/cold-temp
 import { applyColdChecklist } from '../../services/api/cold.api'
 import type { ColdTemplateTarget } from '../../services/api/cold.api'
 import { AcademicWorkflowContext } from '../../app/context/academic-workflow-context'
+import { env } from '../../app/config/env'
 import { DepartmentAiDraftBar } from '../ai-suite/DepartmentAiDraftBar'
 import { applyColdTemplateAiSetup, type AssistantColdTemplateSetupPlan } from '../ai/academic-ai-api'
 
@@ -301,7 +302,7 @@ export function ColdTemplateManagementPage() {
       title="Mẫu báo cáo chấm nguội"
       eyebrow="Chấm nguội · Quản lý theo phạm vi và kỳ đồ án"
       description="Tạo bộ đầu mục báo cáo chung hoặc theo ngành cho từng kỳ đánh giá hoặc bàn giao cuối kỳ. Mỗi lần tạo là một phiên bản mới, bất biến."
-      action={
+      action={env.academicAiAssistantEnabled ? (
         <Button
           variant="secondary"
           icon="auto_awesome"
@@ -309,7 +310,7 @@ export function ColdTemplateManagementPage() {
         >
           Soạn mẫu bằng AI
         </Button>
-      }
+      ) : undefined}
     >
       {/* Thông tin ngữ cảnh khoa & Điều hướng nhanh 3 bước */}
       <section className="rounded-xl border border-hairline bg-card p-4 shadow-xs">
@@ -501,7 +502,7 @@ export function ColdTemplateManagementPage() {
         mode={createMode}
         dirty={Boolean(name || rows.length !== 1 || rows[0].code || rows[0].name || !rows[0].required)}
         busy={creating}
-        extraActions={
+        extraActions={env.academicAiAssistantEnabled ? (
           <button
             type="button"
             className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-lg border border-primary/30 bg-primary-subtle px-3.5 py-2 text-xs font-semibold text-primary transition-colors hover:border-primary hover:bg-primary hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -510,7 +511,7 @@ export function ColdTemplateManagementPage() {
             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">auto_awesome</span>
             Soạn mẫu bằng AI
           </button>
-        }
+        ) : undefined}
         onEdit={() => setCreateMode('edit')}
         onCancel={() => { setName(''); setRows([emptyRow()]); setCreateMode('view'); setCreateSuccess('Đã hủy các thay đổi.') }}
         onSave={() => void submitCreate()}

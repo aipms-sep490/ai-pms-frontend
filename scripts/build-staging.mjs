@@ -21,6 +21,8 @@ const buildEnv = {
   VITE_ENABLE_MEETING_AI: 'true',
   // High-risk scoring/appeal AI remains off on staging to prevent score-anchoring concerns.
   VITE_ENABLE_HIGH_RISK_AI: 'false',
+  // Legacy /project/gates screen is superseded by unified /project/timeline.
+  VITE_ENABLE_GATES: 'false',
   // POL-06 & Go-Live Gate G10: optional Defense Room Planner and Peer Eval stay off by default.
   VITE_ENABLE_ROOM_PLANNER: 'false',
   VITE_ENABLE_PEER_EVAL: 'false',

@@ -26,7 +26,12 @@ export function ProjectWorkingAgreementPage() {
       }
     >
       {journey.project ? (
-        <WorkingAgreementWorkspace key={journey.project.id} projectId={journey.project.id} refreshSignal={refreshSignal} />
+        <WorkingAgreementWorkspace
+          key={journey.project.id}
+          projectId={journey.project.id}
+          refreshSignal={refreshSignal}
+          onChanged={() => journey.refreshAll()}
+        />
       ) : (
         <p className="rounded-xl border border-hairline bg-card p-5 text-sm text-ink-muted">Không tìm thấy đồ án để xem cam kết nhóm.</p>
       )}

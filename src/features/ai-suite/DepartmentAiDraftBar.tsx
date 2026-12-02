@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { env } from '../../app/config/env'
 import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
 import { HttpError } from '../../services/http/http-client'
@@ -55,7 +56,7 @@ export function DepartmentAiDraftBar({
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const abortRef = useRef<AbortController | null>(null)
 
-  if (!open) return null
+  if (!open || !env.academicAiAssistantEnabled) return null
 
   function chooseFiles(incoming: File[]) {
     if (!incoming.length) return

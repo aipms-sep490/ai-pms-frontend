@@ -15,6 +15,7 @@ import { TopicContentForm } from '../components/TopicContentForm'
 import { useTopicCatalog } from '../hooks/useTopicCatalog'
 import { useActionConfirmation } from '../../../components/ui/useActionConfirmation'
 import { topicErrorMessage, type Topic } from '../api/topic-api'
+import { env } from '../../../app/config/env'
 import { TopicAiBatchModal } from '../components/TopicAiBatchModal'
 import './topic-management.css'
 
@@ -438,7 +439,7 @@ export function TopicManagementPage({ mode = 'department' }: { mode?: 'departmen
       action={
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" disabled={topics.loading} onClick={() => void topics.refresh()} />
-          {!isLecturerMode && (
+          {!isLecturerMode && env.academicAiAssistantEnabled && (
             <Button variant="secondary" icon="auto_awesome" onClick={() => setAiBatchOpen(true)}>
               Nhập / Soạn hàng loạt bằng AI
             </Button>
@@ -585,7 +586,7 @@ export function TopicManagementPage({ mode = 'department' }: { mode?: 'departmen
         </Modal>
       )}
 
-      {aiBatchOpen && (
+      {aiBatchOpen && env.academicAiAssistantEnabled && (
         <TopicAiBatchModal
           open
           onClose={() => setAiBatchOpen(false)}

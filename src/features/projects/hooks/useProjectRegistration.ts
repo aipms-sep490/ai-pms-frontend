@@ -18,6 +18,8 @@ export interface ProjectRegistrationForm {
   problemStatement: string
   objectives: string
   expectedOutput: string
+  integrationDeliverableSummary: string
+  mktAttributionLimits: string
   domain: string
   technologies: string
   keywords: string
@@ -41,6 +43,7 @@ export interface ProjectRegistrationError {
 
 const emptyForm: ProjectRegistrationForm = {
   title: '', description: '', problemStatement: '', objectives: '', expectedOutput: '',
+  integrationDeliverableSummary: '', mktAttributionLimits: '',
   domain: '', technologies: '', keywords: '',
 }
 
@@ -65,6 +68,8 @@ export function toProjectForm(project: ProjectDto | null): ProjectRegistrationFo
     problemStatement: project.problemStatement ?? '',
     objectives: project.objectives ?? '',
     expectedOutput: project.expectedOutput ?? '',
+    integrationDeliverableSummary: project.integrationDeliverableSummary ?? '',
+    mktAttributionLimits: project.mktAttributionLimits ?? '',
     domain: tags('DOMAIN'),
     technologies: tags('TECHNOLOGY'),
     keywords: tags('KEYWORD'),
@@ -210,12 +215,26 @@ export function useProjectRegistration({
     return fields
   }, [form.domain, form.keywords, form.technologies, form.title])
 
-  const payload = useCallback(() => ({
-    title: form.title.trim(), description: form.description.trim() || null,
-    objectives: form.objectives.trim() || null, problemStatement: form.problemStatement.trim() || null,
-    expectedOutput: form.expectedOutput.trim() || null, requiredMajorIds,
-    domain: form.domain.trim(), technologies: splitProjectTags(form.technologies), keywords: splitProjectTags(form.keywords),
-  }), [form, requiredMajorIds])
+  const payload = useCallback(() => {
+    const rawIntegration = form.integrationDeliverableSummary.trim()
+    const normalizedIntegration = rawIntegration
+      ? (/INT-[A-Za-z0-9_-]+/i.test(rawIntegration) ? rawIntegration : `INT-01: ${rawIntegration}`)
+      : null
+    const normalizedAttribution = form.mktAttributionLimits.trim() || null
+    return {
+      title: form.title.trim(),
+      description: form.description.trim() || null,
+      objectives: form.objectives.trim() || null,
+      problemStatement: form.problemStatement.trim() || null,
+      expectedOutput: form.expectedOutput.trim() || null,
+      ...(normalizedIntegration !== null ? { integrationDeliverableSummary: normalizedIntegration } : {}),
+      ...(normalizedAttribution !== null ? { mktAttributionLimits: normalizedAttribution } : {}),
+      requiredMajorIds,
+      domain: form.domain.trim(),
+      technologies: splitProjectTags(form.technologies),
+      keywords: splitProjectTags(form.keywords),
+    }
+  }, [form, requiredMajorIds])
 
   const refetchAuthoritative = useCallback(async (id: number) => {
     await services.project.getProject(id)
@@ -253,10 +272,14 @@ export function useProjectRegistration({
     }
   }, [canEdit, handleFailure, payload, project, refetchAuthoritative, validate])
 
-  const transition = useCallback(async (kind: 'submit' | 'resubmit', overrideProject?: ProjectDto | null): Promise<ProjectDto | null> => {
+  const transition = useCallback(async (
+    kind: 'submit' | 'resubmit',
+    overrideProject?: ProjectDto | null,
+    allowFreshlySaved = false,
+  ): Promise<ProjectDto | null> => {
     const targetProject = overrideProject ?? project
     if (!targetProject) { setError({ kind: 'validation', message: 'Hãy lưu bản nháp thành công trước khi nộp.' }); return null }
-    const permitted = kind === 'submit' ? canSubmit : canResubmit
+    const permitted = allowFreshlySaved || (kind === 'submit' ? canSubmit : canResubmit)
     if (!permitted) { setError({ kind: 'forbidden', message: 'Bạn chưa thể chuyển hồ sơ sang bước tiếp theo.' }); return null }
     setError(null)
     if (kind === 'submit') setSubmitting(true)
@@ -279,8 +302,8 @@ export function useProjectRegistration({
     canRegister, canCreate, canEdit, canSubmit, canResubmit, canContinueToSupervisor, isLeader, submitReasons,
     creating, saving, submitting, resubmitting, error, clearError: () => setError(null),
     saveDraft,
-    submit: (overrideProject?: ProjectDto | null) => transition('submit', overrideProject),
-    resubmit: (overrideProject?: ProjectDto | null) => transition('resubmit', overrideProject),
+    submit: (overrideProject?: ProjectDto | null, allowFreshlySaved = false) => transition('submit', overrideProject, allowFreshlySaved),
+    resubmit: (overrideProject?: ProjectDto | null, allowFreshlySaved = false) => transition('resubmit', overrideProject, allowFreshlySaved),
     loadHistory,
   }
 }

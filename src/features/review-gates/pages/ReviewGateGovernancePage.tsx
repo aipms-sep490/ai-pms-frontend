@@ -7,6 +7,7 @@ import { useClientPagination } from '../../../components/ui/useClientPagination'
 import { WorkspaceEmptyState } from '../../../components/ui/WorkspaceState'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
+import { env } from '../../../app/config/env'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import {
   deleteReviewGateTemplate,
@@ -416,7 +417,7 @@ export function ReviewGateGovernancePage() {
       title="Cấu hình & Giám sát Tiến trình Đồ án"
       eyebrow="Quản lý học vụ · Chính sách cổng kiểm duyệt"
       description="Thiết kế các cổng kiểm duyệt (R1..Rn), kiểm tra điều kiện minh chứng và ma trận theo dõi tiến độ các nhóm."
-      action={
+      action={env.academicAiAssistantEnabled ? (
         <button
           type="button"
           onClick={() => setAiDraftOpen(true)}
@@ -425,7 +426,7 @@ export function ReviewGateGovernancePage() {
           <span className="material-symbols-outlined text-[18px]" aria-hidden="true">auto_awesome</span>
           Soạn nháp bằng AI
         </button>
-      }
+      ) : undefined}
     >
       {confirmationDialog}
       {/* Alert Notices */}

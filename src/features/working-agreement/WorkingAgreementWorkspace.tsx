@@ -53,7 +53,7 @@ export function ProjectAgreementReadPage() {
   )
 }
 
-export function WorkingAgreementWorkspace({ projectId, readOnly = false, refreshSignal = 0 }: { projectId: number; readOnly?: boolean; refreshSignal?: number }) {
+export function WorkingAgreementWorkspace({ projectId, readOnly = false, refreshSignal = 0, onChanged }: { projectId: number; readOnly?: boolean; refreshSignal?: number; onChanged?: () => Promise<void> | void }) {
   const [latest, setLatest] = useState<WorkingAgreement | null>(null)
   const [active, setActive] = useState<WorkingAgreement | null>(null)
   const [capabilities, setCapabilities] = useState<WorkflowActionDto[]>([])
@@ -110,6 +110,7 @@ export function WorkingAgreementWorkspace({ projectId, readOnly = false, refresh
       await action(); setNotice(message); setConflict(false)
       if (closeEditor) setEditing(false)
       setRevision(value => value + 1)
+      try { await onChanged?.() } catch { /* keep local workspace refreshed even if journey refresh fails */ }
     } catch (reason) {
       setError(collaborationError(reason))
       if (reason instanceof HttpError && reason.status === 409) {

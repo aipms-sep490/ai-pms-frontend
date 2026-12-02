@@ -14,6 +14,7 @@ import { HttpError, httpGet } from '../../services/http/http-client'
 import type { PagedResult, ProjectPeriodDto } from '../../types/backend'
 import '../execution/execution.css'
 import * as api from './milestone-templates-api'
+import { env } from '../../app/config/env'
 import { DepartmentAiDraftBar } from '../ai-suite/DepartmentAiDraftBar'
 import { applyMilestoneTemplateAiSetup, type AssistantMilestoneTemplateSetupPlan } from '../ai/academic-ai-api'
 
@@ -155,7 +156,7 @@ export function MilestoneTemplatesPage() {
       action={
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" disabled={busy || loading} onClick={() => void load()} />
-          <Button variant="secondary" icon="auto_awesome" disabled={busy} onClick={() => { setAiError(''); setAiDraftOpen(true) }}>Soạn nháp bằng AI</Button>
+          {env.academicAiAssistantEnabled && <Button variant="secondary" icon="auto_awesome" disabled={busy} onClick={() => { setAiError(''); setAiDraftOpen(true) }}>Soạn nháp bằng AI</Button>}
           <Button disabled={busy} icon="add" onClick={() => { setEditor({ name: '', description: '' }); setMode('edit') }}>Tạo mẫu</Button>
         </div>
       }

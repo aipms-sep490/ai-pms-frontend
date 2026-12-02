@@ -18,6 +18,8 @@ export interface CreateProjectDraftPayload {
   objectives?: string | null
   problemStatement?: string | null
   expectedOutput?: string | null
+  integrationDeliverableSummary?: string | null
+  mktAttributionLimits?: string | null
   requiredMajorIds: number[]
   domain: string
   technologies: string[]

@@ -54,6 +54,8 @@ export interface ProjectDto {
   updatedAt: string
   problemStatement?: string | null
   expectedOutput?: string | null
+  integrationDeliverableSummary?: string | null
+  mktAttributionLimits?: string | null
   concurrencyToken: string
   majors: ProjectMajorDto[]
   tags: ProjectTagDto[]

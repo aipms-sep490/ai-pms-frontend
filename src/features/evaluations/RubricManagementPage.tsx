@@ -23,6 +23,7 @@ import { formatPercent, formatScore } from '../../components/ui/format'
 import { RubricSheetPreview } from './components/RubricSheetPreview'
 import { RubricVersionDiff } from './components/RubricVersionDiff'
 import { RubricWorkbookPanel } from './components/RubricWorkbookPanel'
+import { env } from '../../app/config/env'
 import { DepartmentAiDraftBar } from '../ai-suite/DepartmentAiDraftBar'
 import { AssistantRubricSetupCard } from '../ai/components/AssistantSetupPlanCard'
 import { rubricWeightGroupIssues, weightGroupIssueLabel, type WeightGroupIssue } from './rubric-weight-groups'
@@ -351,7 +352,7 @@ export function RubricManagementPage() {
   const modalCriterion = modalCriterionPath ? findCriterionAtPath(criteria, modalCriterionPath) : null
   const formDisabled = Boolean(selected && !selected.canEdit) || busy
 
-  return <WorkspacePage size="wide" className="rubric-page space-y-5" title="Bộ tiêu chí đánh giá" eyebrow="Cấu hình học vụ" description="Quản lý tiêu chí, trọng số và các phiên bản dùng trong từng đợt đánh giá." action={<div className="flex flex-wrap items-center gap-2"><Button variant="secondary" icon="auto_awesome" disabled={busy || loading || listFailed} onClick={() => setAiDraftOpen(true)}>Soạn nháp bằng AI</Button><Button icon="add" disabled={busy || loading || listFailed} onClick={() => void startDraft()}>Tạo bộ tiêu chí</Button></div>}>
+  return <WorkspacePage size="wide" className="rubric-page space-y-5" title="Bộ tiêu chí đánh giá" eyebrow="Cấu hình học vụ" description="Quản lý tiêu chí, trọng số và các phiên bản dùng trong từng đợt đánh giá." action={<div className="flex flex-wrap items-center gap-2">{env.academicAiAssistantEnabled && <Button variant="secondary" icon="auto_awesome" disabled={busy || loading || listFailed} onClick={() => setAiDraftOpen(true)}>Soạn nháp bằng AI</Button>}<Button icon="add" disabled={busy || loading || listFailed} onClick={() => void startDraft()}>Tạo bộ tiêu chí</Button></div>}>
     {confirmationDialog}
     <DepartmentAiDraftBar
       open={aiDraftOpen}

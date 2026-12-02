@@ -217,34 +217,46 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
   const lockWorkflowStatus = lockStatus?.lockWorkflowStatus ?? draft?.lockWorkflowStatus ?? 'OPEN'
   const isPendingSupervisorLock = lockWorkflowStatus === 'PENDING_SUPERVISOR_LOCK'
   const preDefenseBlockers = lockStatus?.blockers ?? []
-  const mergedBlockerCodes = checklist
-    ? Array.from(new Set([...checklist.blockers, ...preDefenseBlockers]))
-    : preDefenseBlockers
+  const effectiveDraftToken = lockStatus?.draftConcurrencyToken ?? checklist?.draftConcurrencyToken ?? draft?.concurrencyToken ?? null
+  const effectiveChecklistBlockers = (checklist?.blockers ?? []).filter(code => !(lockStatus && code === 'REQUIREMENTS_NOT_CONFIGURED'))
+  const mergedBlockerCodes = Array.from(new Set([...effectiveChecklistBlockers, ...preDefenseBlockers]))
+  const legacyOnlyRequirementsMissing = Boolean(
+    lockStatus
+    && checklist
+    && checklist.blockers.length > 0
+    && checklist.blockers.every(code => code === 'REQUIREMENTS_NOT_CONFIGURED'),
+  )
   const canPrepareDraft = !isPendingSupervisorLock && projectStatus === 'ACTIVE' && (draft ? draft.canEdit : periods.some(item => item.canPrepareDraft))
-  const canSubmit = !isPendingSupervisorLock && projectStatus === 'ACTIVE' && Boolean(checklist?.canSubmit) && preDefenseBlockers.length === 0
-  const submissionReasons = checklist ? [
+  const canSubmit = !isPendingSupervisorLock
+    && projectStatus === 'ACTIVE'
+    && Boolean(effectiveDraftToken)
+    && preDefenseBlockers.length === 0
+    && effectiveChecklistBlockers.length === 0
+    && (Boolean(checklist?.canSubmit) || (legacyOnlyRequirementsMissing && Boolean(draft)) || (!checklist && Boolean(lockStatus && draft)))
+  const submissionReasons = (checklist || lockStatus) ? [
     ...mergedBlockerCodes.map(code => describeBlocker(code, deliverables)),
     ...(isPendingSupervisorLock ? [blockerLabels.FINAL_LOCK_PENDING] : []),
     ...(projectStatus !== 'ACTIVE' && !mergedBlockerCodes.includes('PROJECT_NOT_ACTIVE') ? ['Đồ án chưa ở trạng thái đang thực hiện'] : []),
-    ...(!checklist.canSubmit && mergedBlockerCodes.length === 0 ? ['Danh mục kiểm tra chưa xác nhận đủ điều kiện nộp bản cuối.'] : []),
-    ...(!checklist.draftConcurrencyToken || !checklist.requirementsConcurrencyToken ? ['Thiếu phiên bản xác nhận của bản nháp hoặc cấu hình. Hãy tải lại trang.'] : []),
+    ...(!canSubmit && mergedBlockerCodes.length === 0 && !isPendingSupervisorLock && projectStatus === 'ACTIVE'
+      ? [effectiveDraftToken ? 'Danh mục kiểm tra chưa xác nhận đủ điều kiện gửi duyệt khóa.' : 'Hãy tạo và lưu bản nháp bàn giao cuối trước khi gửi duyệt khóa.']
+      : []),
   ] : []
 
   const handleRequestTwoStepLock = async () => {
-    if (!canSubmit || !checklist?.draftConcurrencyToken) return
+    if (!canSubmit || !effectiveDraftToken) return
     if (isDraftDirty) {
       setError('Bản nháp bàn giao có thay đổi chưa lưu. Vui lòng bấm "Lưu bản nháp" trước khi gửi duyệt khóa cho GVHD Chính.')
       return
     }
     const decision = await requestConfirmation({
       title: 'Gửi duyệt khóa hồ sơ cho GVHD Chính?',
-      description: 'Sau khi gửi, bản nháp Final Submission sẽ tạm khóa chỉnh sửa (PENDING_SUPERVISOR_LOCK) để GVHD Chính rà soát và ký khóa đồng thời Final + Cold.',
+      description: 'Sau khi gửi, bản nháp bàn giao cuối sẽ tạm khóa chỉnh sửa để GVHD Chính rà soát và ký khóa đồng thời gói bàn giao cuối và hồ sơ chấm nguội.',
       confirmLabel: 'Gửi duyệt khóa cho GVHD',
     })
     if (decision === null) return
     setNotice(null)
     await run(async () => {
-      await requestFinalLock(projectId, checklist.draftConcurrencyToken)
+      await requestFinalLock(projectId, effectiveDraftToken)
     }, true, 'Đã gửi yêu cầu khóa hồ sơ tới GVHD Chính. Bản nháp hiện ở trạng thái chờ GVHD ký khóa.')
   }
 
@@ -309,7 +321,7 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
             <div className="mt-auto pt-2"><Button type="submit" variant="secondary" disabled={busy || !periodId || !canPrepareDraft}>{draft ? 'Lưu bản nháp' : 'Tạo bản nháp'}</Button></div>
           </form>
         </section>
-        {checklist && <section className="workspace-surface workspace-surface-padding flex h-full flex-col"><h2 className="font-semibold text-ink">Kiểm tra trước khi bàn giao</h2><p className="mt-1 text-sm text-ink-muted">Hạn: {checklist.deadline ? formatDate(checklist.deadline) : 'Chưa có'}</p><ul className="mt-3 space-y-2 text-sm">{checklist.items.map(item => <li key={item.deliverableId} className="workspace-record-row flex items-center justify-between gap-2"><span className="flex items-center gap-2"><span className={`material-symbols-outlined text-[18px] ${item.isComplete ? 'text-status-success-text' : 'text-ink-muted'}`} aria-hidden="true">{item.isComplete ? 'check_circle' : 'radio_button_unchecked'}</span><span>{item.title}</span></span><span className="text-xs font-semibold text-ink-muted">{formatVersionBadge(item.selectedVersionId, item.selectedVersionNumber)}</span></li>)}</ul><div id="final-submission-blockers" className="mt-4"><ActionVerdict actions={[{ code: 'SUBMIT_FINAL_PACKAGE', allowed: canSubmit && Boolean(checklist.draftConcurrencyToken) && Boolean(checklist.requirementsConcurrencyToken), reasons: submissionReasons }]} actionCode="SUBMIT_FINAL_PACKAGE" status="ready" okLabel="Đủ điều kiện gửi duyệt khóa cho GVHD" blockedLabel="Chưa đủ điều kiện gửi duyệt khóa" /></div><label className="mt-4 flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} disabled={!canSubmit || busy} onChange={event => setConfirmed(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-line-strong text-primary focus:ring-primary" /><span>Tôi xác nhận hồ sơ đầy đủ và gửi yêu cầu khóa 2 bước tới GVHD Chính.</span></label><div className="mt-auto pt-4"><Button type="button" aria-describedby={!canSubmit && checklist.blockers.length > 0 ? "final-submission-blockers" : undefined} disabled={!canSubmit || !confirmed || busy || !checklist.draftConcurrencyToken || !checklist.requirementsConcurrencyToken} onClick={() => void handleRequestTwoStepLock()}>{busy ? 'Đang gửi duyệt…' : 'Gửi duyệt khóa cho GVHD'}</Button></div></section>}
+        {(checklist || lockStatus) && <section className="workspace-surface workspace-surface-padding flex h-full flex-col"><h2 className="font-semibold text-ink">Kiểm tra trước khi bàn giao</h2><p className="mt-1 text-sm text-ink-muted">Hạn: {checklist?.deadline ? formatDate(checklist.deadline) : 'Chưa có'}</p>{checklist && checklist.items.length > 0 && <ul className="mt-3 space-y-2 text-sm">{checklist.items.map(item => <li key={item.deliverableId} className="workspace-record-row flex items-center justify-between gap-2"><span className="flex items-center gap-2"><span className={`material-symbols-outlined text-[18px] ${item.isComplete ? 'text-status-success-text' : 'text-ink-muted'}`} aria-hidden="true">{item.isComplete ? 'check_circle' : 'radio_button_unchecked'}</span><span>{item.title}</span></span><span className="text-xs font-semibold text-ink-muted">{formatVersionBadge(item.selectedVersionId, item.selectedVersionNumber)}</span></li>)}</ul>}<div id="final-submission-blockers" className="mt-4"><ActionVerdict actions={[{ code: 'SUBMIT_FINAL_PACKAGE', allowed: canSubmit, reasons: submissionReasons }]} actionCode="SUBMIT_FINAL_PACKAGE" status="ready" okLabel="Đủ điều kiện gửi duyệt khóa cho GVHD" blockedLabel="Chưa đủ điều kiện gửi duyệt khóa" /></div><label className="mt-4 flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} disabled={!canSubmit || busy} onChange={event => setConfirmed(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-line-strong text-primary focus:ring-primary" /><span>Tôi xác nhận hồ sơ đầy đủ và gửi yêu cầu khóa 2 bước tới GVHD Chính.</span></label><div className="mt-auto pt-4"><Button type="button" aria-describedby={!canSubmit && mergedBlockerCodes.length > 0 ? "final-submission-blockers" : undefined} disabled={!canSubmit || !confirmed || busy || !effectiveDraftToken} onClick={() => void handleRequestTwoStepLock()}>{busy ? 'Đang gửi duyệt…' : 'Gửi duyệt khóa cho GVHD'}</Button></div></section>}
       </div>
       {lockStatus?.hasG3Checklist && <ProjectChecklistPanel projectId={projectId} gateCode="G3" hideOnNotFound />}
       <SubmissionPreflightPanel projectId={projectId} target="FINAL_SUBMISSION" />

@@ -104,12 +104,16 @@ export function ProjectRegistrationFormPage() {
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     let latestProject = registrationProject
+    let freshlySaved = false
     if (isDirty) {
       const saved = await registration.saveDraft()
       if (!saved) return
       latestProject = saved
+      freshlySaved = true
     }
-    const result = revision ? await registration.resubmit(latestProject) : await registration.submit(latestProject)
+    const result = revision
+      ? await registration.resubmit(latestProject, freshlySaved)
+      : await registration.submit(latestProject, freshlySaved)
     if (result) navigate('/project/status')
   }
 
@@ -334,6 +338,26 @@ export function ProjectRegistrationFormPage() {
               disabled={!editable}
               onChange={(value) => registration.setField('expectedOutput', value)}
             />
+            {isInterdisciplinaryScope && (
+              <TextArea
+                id="project-integration-deliverable"
+                label="Hạng mục tích hợp liên ngành IT × Marketing (bắt buộc)"
+                placeholder="VD: INT-01: Website thương mại điện tử tích hợp GA4/A-B Testing để nhóm Marketing chạy chiến dịch và đo lường chuyển đổi..."
+                value={registration.form.integrationDeliverableSummary}
+                disabled={!editable}
+                onChange={(value) => registration.setField('integrationDeliverableSummary', value)}
+              />
+            )}
+            {hasMarketingScope && (
+              <TextArea
+                id="project-mkt-attribution"
+                label="Giới hạn ghi nhận dữ liệu Marketing (Attribution Limits)"
+                placeholder="VD: Đánh giá hiệu quả qua khảo sát người dùng, thử nghiệm A/B trên môi trường sandbox và dữ liệu traffic thực nghiệm (không cam kết doanh thu thật)."
+                value={registration.form.mktAttributionLimits}
+                disabled={!editable}
+                onChange={(value) => registration.setField('mktAttributionLimits', value)}
+              />
+            )}
           </fieldset>
 
           {/* Section 3: Tech stack & keywords */}
@@ -389,7 +413,35 @@ export function ProjectRegistrationFormPage() {
                 </Link>
               )}
             </div>
-            {hasProject ? <button type="submit" disabled={submitting || registration.saving || (revision ? !registration.canResubmit : !registration.canSubmit)} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-primary-hover shadow-primary disabled:opacity-50">{registration.submitting ? 'Đang nộp...' : registration.resubmitting ? 'Đang nộp lại...' : revision ? 'Nộp lại sau chỉnh sửa' : 'Nộp đề cương'}</button> : <p className="text-xs text-ink-muted">Sau khi tạo bản nháp, bạn có thể tiếp tục hoàn thiện, mời GVHD/Mentor và nộp thẩm định.</p>}
+            {hasProject ? (() => {
+              const isContentOnlyBlocker = (code: string) =>
+                code.startsWith('PROPOSAL_CONTENT_INCOMPLETE')
+                || code === 'INTEGRATION_DELIVERABLE_REQUIRED'
+                || code === 'ATTRIBUTION_LIMITS_REQUIRED'
+                || code === 'DUPLICATE_TOPIC_TITLE'
+              const canSubmitNow = revision ? registration.canResubmit : registration.canSubmit
+              const canAutoSaveAndSubmit = Boolean(
+                isDirty
+                && editable
+                && registration.submitReasons.length > 0
+                && registration.submitReasons.every((code) => isContentOnlyBlocker(code)),
+              )
+              return (
+                <button
+                  type="submit"
+                  disabled={submitting || registration.saving || (!canSubmitNow && !canAutoSaveAndSubmit)}
+                  className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-primary-hover shadow-primary disabled:opacity-50"
+                >
+                  {registration.submitting
+                    ? 'Đang nộp...'
+                    : registration.resubmitting
+                      ? 'Đang nộp lại...'
+                      : revision
+                        ? (isDirty ? 'Lưu & Nộp lại sau chỉnh sửa' : 'Nộp lại sau chỉnh sửa')
+                        : (isDirty ? 'Lưu & Nộp đề cương' : 'Nộp đề cương')}
+                </button>
+              )
+            })() : <p className="text-xs text-ink-muted">Sau khi tạo bản nháp, bạn có thể tiếp tục hoàn thiện, mời GVHD/Mentor và nộp thẩm định.</p>}
           </footer>
         </form>
 

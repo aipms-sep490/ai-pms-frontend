@@ -198,7 +198,7 @@ export const appRouter = createBrowserRouter([{ element: <RouteFrame />, errorEl
           { path: 'academic/governance', element: <AcademicGovernancePage /> },
           { path: 'academic/project-periods/:periodId/policy', element: <PeriodPolicyManagementPage /> },
           ...(env.academicAiAssistantEnabled ? [{ path: 'academic/knowledge', element: <AcademicKnowledgeManagementPage /> }] : []),
-          ...(env.roomPlannerEnabled ? [{ path: 'academic/project-periods/:periodId/room-planner', element: <RoomPlannerPage /> }] : []),
+          { path: 'academic/project-periods/:periodId/room-planner', element: <RoomPlannerPage /> },
         ],
       },
       ...(env.resultCorrectionEnabled ? [{
