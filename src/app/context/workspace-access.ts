@@ -59,12 +59,26 @@ export function useWorkspaceAccess(): WorkspaceAccess {
       setEvaluatorState({ status: 'unknown', hasAssignment: false })
       return
     }
-    const controller = new AbortController()
-    setEvaluatorState({ status: 'loading', hasAssignment: false })
-    void getMyEvaluationAssignments(1, 1, controller.signal)
-      .then((result) => { if (!controller.signal.aborted) setEvaluatorState({ status: 'ready', hasAssignment: result.items.length > 0 }) })
-      .catch(() => { if (!controller.signal.aborted) setEvaluatorState({ status: 'unavailable', hasAssignment: false }) })
-    return () => controller.abort()
+    let activeController: AbortController | null = null
+    const fetchAssignments = (initial: boolean) => {
+      activeController?.abort()
+      const controller = new AbortController()
+      activeController = controller
+      if (initial) setEvaluatorState({ status: 'loading', hasAssignment: false })
+      void getMyEvaluationAssignments(1, 1, controller.signal)
+        .then((result) => { if (!controller.signal.aborted) setEvaluatorState({ status: 'ready', hasAssignment: result.items.length > 0 }) })
+        .catch(() => { if (!controller.signal.aborted && initial) setEvaluatorState({ status: 'unavailable', hasAssignment: false }) })
+    }
+    fetchAssignments(true)
+    const onRefresh = () => fetchAssignments(false)
+    const onVisibility = () => { if (document.visibilityState === 'visible') fetchAssignments(false) }
+    window.addEventListener('aipms:evaluator-assignments-changed', onRefresh)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      activeController?.abort()
+      window.removeEventListener('aipms:evaluator-assignments-changed', onRefresh)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [user])
 
   return useMemo(() => {

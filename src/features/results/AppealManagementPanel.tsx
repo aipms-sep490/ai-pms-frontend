@@ -58,7 +58,11 @@ export function AppealManagementPanel({ projectId, onCreated }: { projectId: num
     const current = ++generation.current; setLoading(true); setPolicy(null); setWindows(null); setResult(null)
     try {
       const [next, periods, schemes] = await Promise.all([api.getAppealPolicy(projectId), api.getAppealWindows(projectId, page), getEvaluationSchemes(projectId)])
-      if (current === generation.current) { setPolicy(next); setWindows(periods); setStudents([...new Set(schemes.filter(item => item.status === 'PUBLISHED').flatMap(item => item.students.map(student => student.studentId)))]) }
+      if (current === generation.current) {
+        const studentIds = [...new Set(schemes.filter(item => item.status === 'PUBLISHED').flatMap(item => item.students.map(student => student.studentId)))]
+        setPolicy(next); setWindows(periods); setStudents(studentIds)
+        setTargetId(prev => (prev === 'PROJECT' && studentIds.length > 0 ? String(studentIds[0]) : prev))
+      }
     } catch (cause) { if (current === generation.current) setError(appealError(cause)) }
     finally { if (current === generation.current) setLoading(false) }
   }, [projectId, page])
@@ -117,6 +121,24 @@ export function AppealManagementPanel({ projectId, onCreated }: { projectId: num
             <div className="flex flex-wrap items-center gap-2">
               <Button disabled={disabled} variant="secondary" onClick={() => void run(async () => { const next = targetId === 'PROJECT' ? await getProjectResult(projectId) : await getStudentResult(projectId, Number(targetId)); setResult(next); if (!next) setError('Đối tượng chưa có kết quả đã công bố.') })}>Đọc phiên bản kết quả hiện tại</Button>
               <Button disabled={disabled || !target} variant="secondary" onClick={() => { if (target) setTargets(items => [...items.filter(item => item.targetType !== target.targetType || item.studentId !== target.studentId), target]) }}>Thêm đối tượng vào đợt</Button>
+              {students.length > 0 && (
+                <Button disabled={disabled} variant="secondary" onClick={() => void run(async () => {
+                  const settled = await Promise.all(students.map(async id => ({ id, res: await getStudentResult(projectId, id).catch(() => null) })))
+                  const publishedTargets: api.AppealTarget[] = settled
+                    .filter((entry): entry is { id: number; res: StudentResult } => entry.res !== null)
+                    .map(entry => ({ targetType: 'STUDENT', studentId: entry.id, resultVersion: entry.res.version }))
+                  if (publishedTargets.length === 0) {
+                    setError('Chưa có sinh viên nào trong nhóm được công bố kết quả cá nhân.')
+                    return
+                  }
+                  setTargets(items => {
+                    const remaining = items.filter(item => item.targetType !== 'STUDENT')
+                    return [...remaining, ...publishedTargets]
+                  })
+                })}>
+                  Chọn toàn bộ SV trong nhóm
+                </Button>
+              )}
             </div>
             {result && <p className="rounded-lg border border-hairline bg-card px-3 py-2 text-sm font-medium text-ink">v{result.version} · {result.totalScore} · {displayLabel(result.outcome)}</p>}
             {targets.length > 0 && (

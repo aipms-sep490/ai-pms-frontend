@@ -310,7 +310,16 @@ export function DefenseManagementPanel({
         if (rows.length >= result.totalCount || result.items.length === 0) break
       }
       if (!controller.signal.aborted) { setCandidates(rows); setCandidateState('ready') }
-    })().catch(() => { if (!controller.signal.aborted) setCandidateState('error') })
+    })().catch((reason: unknown) => {
+      if (!controller.signal.aborted) {
+        if (reason instanceof HttpError && reason.status === 403) {
+          setCandidates([])
+          setCandidateState('ready')
+        } else {
+          setCandidateState('error')
+        }
+      }
+    })
     return () => controller.abort()
   }, [projectId, candidateRevision])
 

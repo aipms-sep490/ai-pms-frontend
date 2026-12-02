@@ -13,13 +13,13 @@ import { appealError, appealInputClass, AppealPaging } from './appeal-ui'
 import { ResultHistoryPanel } from './ResultHistoryPanel'
 
 /** FE1 can keep its existing projectId-only integration; identity comes from the shared session. */
-export function ResultCorrectionPanel({ projectId }: { projectId: number }) {
+export function ResultCorrectionPanel({ projectId, onResultChanged }: { projectId: number; onResultChanged?: () => void }) {
   const { session } = useAuthSession()
   const studentId = session?.user.id
-  return studentId ? <StudentAppealPanel key={projectId + ':' + studentId} projectId={projectId} studentId={studentId} /> : <p role="alert" className="rounded-lg border border-status-warning-border bg-status-warning-bg p-4 text-sm text-status-warning-text">Cần đăng nhập để xem phúc khảo.</p>
+  return studentId ? <StudentAppealPanel key={projectId + ':' + studentId} projectId={projectId} studentId={studentId} onResultChanged={onResultChanged} /> : <p role="alert" className="rounded-lg border border-status-warning-border bg-status-warning-bg p-4 text-sm text-status-warning-text">Cần đăng nhập để xem phúc khảo.</p>
 }
 
-export function StudentAppealPanel({ projectId, studentId }: { projectId: number; studentId: number }) {
+export function StudentAppealPanel({ projectId, studentId, onResultChanged }: { projectId: number; studentId: number; onResultChanged?: () => void }) {
   const [requests, setRequests] = useState<PagedResult<api.ResultCorrectionRequest> | null>(null)
   const [windows, setWindows] = useState<api.AppealWindow[]>([])
   const [result, setResult] = useState<StudentResult | null>(null)
@@ -226,7 +226,7 @@ export function StudentAppealPanel({ projectId, studentId }: { projectId: number
           </>
         )}
       </div>
-      {selectedId != null && <AppealRequestDetail key={selectedId} projectId={projectId} requestId={selectedId} onChanged={() => setRevision(value => value + 1)} />}
+      {selectedId != null && <AppealRequestDetail key={selectedId} projectId={projectId} requestId={selectedId} onChanged={() => { setRevision(value => value + 1); onResultChanged?.() }} />}
       <ResultHistoryPanel key={revision} projectId={projectId} studentId={studentId} />
     </section>
   )

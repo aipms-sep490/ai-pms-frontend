@@ -41,6 +41,7 @@ export function getEligibleAppealReviewers(projectIdOrSignal?: number | AbortSig
 }
 const root = (p: number) => `/projects/${p}/result`
 const request = (p: number, id: number) => `${root(p)}/correction-requests/${id}`
+export const getMyAssignedAppeals = (page = 1, pageSize = 20, signal?: AbortSignal) => httpGet<PagedResult<ResultCorrectionRequest>>(`/result-appeals/my?page=${page}&pageSize=${pageSize}`, signal)
 export const getAppealPolicy = (p: number, signal?: AbortSignal) => httpGet<AppealPolicy | null>(`${root(p)}/appeal-policy`, signal)
 export const recordAppealPolicy = (p: number, expectedVersion: number, approvalReference: string) => httpPost<AppealPolicy>(`${root(p)}/appeal-policy`, { expectedVersion, approvalReference })
 export const getAppealWindows = (p: number, page = 1, signal?: AbortSignal) => httpGet<PagedResult<AppealWindow>>(`${root(p)}/appeal-windows?page=${page}&pageSize=10`, signal)

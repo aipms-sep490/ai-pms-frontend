@@ -16,9 +16,9 @@ export function ActiveStudentProjectRoute({ children }: { children?: ReactNode }
   if (journey.isLoading) return <PageLoading />
   if (journey.error) return <ExState message="Chưa tải được thông tin đồ án. Hãy thử lại." retry={() => void journey.refreshAll()} />
   const fallback = resolveStudentNextAction({ journeyState: journey.journeyState, projectStatus: journey.project?.status })
-  const canViewExecutionHistory = journey.journeyState === 'ACTIVE' || journey.journeyState === 'FINAL_SUBMISSION' || journey.journeyState === 'COMPLETED'
+  const canViewExecutionHistory = journey.journeyState === 'ACTIVE' || journey.journeyState === 'FINAL_SUBMISSION' || journey.journeyState === 'COMPLETED' || journey.journeyState === 'ARCHIVED'
   if (!canViewExecutionHistory || !journey.project) return <Navigate to={fallback.route} replace />
   const isLeader = Boolean(journey.team?.members.some((member) => member.userId === journey.profile?.id && member.isLeader))
   const supervisor = journey.assignments.find((assignment) => assignment.isPrimary && !assignment.endedAt) ?? null
-  return <ExecutionAccessProvider value={{ project: journey.project, team: journey.team, supervisor, currentUserId: journey.profile?.id, actor: 'student', canManageStructure: isLeader && journey.journeyState === 'ACTIVE', executionCapabilities, routeBase: '/project' }}>{children ?? <Outlet />}</ExecutionAccessProvider>
+  return <ExecutionAccessProvider value={{ project: journey.project, team: journey.team, supervisor, currentUserId: journey.profile?.id, actor: 'student', canManageStructure: isLeader && journey.journeyState === 'ACTIVE', readOnly: journey.journeyState !== 'ACTIVE', executionCapabilities, routeBase: '/project' }}>{children ?? <Outlet />}</ExecutionAccessProvider>
 }

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useCallback, useContext, useEffect, useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { StudentJourneyContext } from '../../../app/context/StudentJourneyContext'
 import { HttpError, httpGetBlob } from '../../../services/http/http-client'
 import { getArchiveDossier, unarchiveProject, type ArchiveDossierFinalFile, type ProjectArchiveDossier } from '../api/archive-project'
 import { projectStatusLabel } from '../utils/project-status'
@@ -19,8 +20,15 @@ function fmtDate(value: string | null | undefined): string {
 }
 
 export function ProjectArchiveViewPage() {
-  const id = Number(useParams().projectId)
+  const params = useParams()
+  const location = useLocation()
+  const studentJourney = useContext(StudentJourneyContext)
+  const id = params.projectId ? Number(params.projectId) : (studentJourney?.project?.id ?? NaN)
   const navigate = useNavigate()
+  const isStudentRoute = location.pathname.startsWith('/project/')
+  const isSupervisorRoute = location.pathname.startsWith('/supervisor/')
+  const backTo = isStudentRoute ? '/project/overview' : isSupervisorRoute ? '/supervisor/workspace' : '/department/projects/archived'
+  const backLabel = isStudentRoute ? 'Tổng quan đồ án' : isSupervisorRoute ? 'Không gian hướng dẫn' : 'Kho lưu trữ'
   const [dossier, setDossier] = useState<ProjectArchiveDossier | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -115,8 +123,8 @@ export function ProjectArchiveViewPage() {
       eyebrow="Đồ án lưu trữ (Chỉ đọc)"
       title={dossier ? `Hồ sơ lưu trữ · ${dossier.code}` : 'Hồ sơ đồ án lưu trữ'}
       description="Tổng hợp toàn bộ 7 phần hồ sơ học thuật, kết quả công bố, minh chứng bàn giao và lịch sử trạng thái."
-      backTo="/department/projects/archived"
-      backLabel="Kho lưu trữ"
+      backTo={backTo}
+      backLabel={backLabel}
       action={
         <div className="flex flex-wrap items-center gap-2">
           {dossier?.canUnarchive && (

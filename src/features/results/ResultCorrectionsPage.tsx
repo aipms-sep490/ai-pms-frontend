@@ -66,7 +66,15 @@ function CorrectionsWorkspace({ projectId }: { projectId: number }) {
   const filteredRequests = useMemo(() => {
     const q = search.trim().toLowerCase()
     return (requests?.items ?? []).filter(item => {
-      if (statusFilter !== 'ALL' && item.status !== statusFilter) return false
+      if (statusFilter !== 'ALL') {
+        if (statusFilter === 'SUPERVISOR_RESPONDED') {
+          if (!(item.status === 'SUPERVISOR_RESPONDED' || (item.status === 'UNDER_REVIEW' && Boolean(item.supervisorRespondedAt)))) return false
+        } else if (statusFilter === 'REVIEWED') {
+          if (!(item.status === 'REVIEWED' || (item.status === 'UNDER_REVIEW' && Boolean(item.proposal) && !item.supervisorRespondedAt))) return false
+        } else if (item.status !== statusFilter) {
+          return false
+        }
+      }
       if (q) {
         const hay = `${item.studentName ?? ''} ${displayLabel(item.targetType)} ${item.componentName ?? ''} ${displayLabel(item.scope)} ${displayLabel(item.source)} ${displayLabel(item.status)}`.toLowerCase()
         if (!hay.includes(q)) return false
@@ -109,6 +117,7 @@ function CorrectionsWorkspace({ projectId }: { projectId: number }) {
               { value: 'REVIEWED', label: 'Đã thẩm định' },
               { value: 'ACCEPTED', label: 'Đã chấp nhận' },
               { value: 'REJECTED', label: 'Đã từ chối' },
+              { value: 'WITHDRAWN', label: 'Đã rút' },
             ]}
             activeTab={statusFilter}
             onTabChange={setStatusFilter}

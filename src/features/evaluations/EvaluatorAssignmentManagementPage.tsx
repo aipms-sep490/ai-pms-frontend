@@ -174,7 +174,7 @@ export function EvaluatorAssignmentManagementPage() {
     readAllPages(page => getEligibleEvaluators(
       projectId,
       replaceTarget.projectPeriodId,
-      { componentId: replaceTarget.componentId!, scope: replaceTarget.scope as 'COMMON' | 'MAJOR_SPECIFIC' | 'INDIVIDUAL', majorId: replaceTarget.majorId, studentId: replaceTarget.studentId },
+      { componentId: replaceTarget.componentId!, scope: replaceTarget.scope as 'COMMON' | 'MAJOR_SPECIFIC' | 'INDIVIDUAL', majorId: replaceTarget.majorId, studentId: replaceTarget.studentId, replacingAssignmentId: replaceTarget.id },
       page,
       100,
       controller.signal,
@@ -610,7 +610,7 @@ export function EvaluatorAssignmentManagementPage() {
           </p>
           <label className="block text-sm font-medium text-ink-soft" htmlFor={`replace-evaluator-${replaceTarget.id}`}>
             Giảng viên thay thế
-            {replaceCandidates.length > 0 ? (
+            {replaceCandidates.length > 0 || replaceCandidatesLoading ? (
               <select
                 id={`replace-evaluator-${replaceTarget.id}`}
                 aria-invalid={Boolean(fieldErrors.replaceEvaluatorId)}
@@ -619,7 +619,7 @@ export function EvaluatorAssignmentManagementPage() {
                 disabled={busy || replaceCandidatesLoading}
                 onChange={e => { setReplaceEvaluatorId(e.target.value); setFieldErrors(c => ({ ...c, replaceEvaluatorId: undefined })) }}
               >
-                <option value="">{replaceCandidatesLoading ? 'Đang tải ứng viên…' : 'Chọn giảng viên thay thế hợp lệ'}</option>
+                <option value="">{replaceCandidatesLoading ? 'Đang tải ứng viên hợp lệ…' : 'Chọn giảng viên thay thế hợp lệ'}</option>
                 {replaceCandidates.map(cand => (
                   <option key={cand.userId} value={cand.userId}>
                     {cand.displayName} · {cand.departmentName}
@@ -627,21 +627,9 @@ export function EvaluatorAssignmentManagementPage() {
                 ))}
               </select>
             ) : (
-              <select
-                id={`replace-evaluator-${replaceTarget.id}`}
-                aria-invalid={Boolean(fieldErrors.replaceEvaluatorId)}
-                className="mt-1.5 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink"
-                value={replaceEvaluatorId}
-                disabled={busy || replaceCandidatesLoading}
-                onChange={e => { setReplaceEvaluatorId(e.target.value); setFieldErrors(c => ({ ...c, replaceEvaluatorId: undefined })) }}
-              >
-                <option value="">{replaceCandidatesLoading ? 'Đang tải ứng viên…' : 'Chọn giảng viên trong hệ thống'}</option>
-                {Object.entries(evaluatorNames)
-                  .filter(([id]) => Number(id) !== replaceTarget.evaluatorId)
-                  .map(([id, fullName]) => (
-                    <option key={id} value={id}>{fullName}</option>
-                  ))}
-              </select>
+              <p className="mt-1.5 rounded-lg border border-status-warning-border bg-status-warning-bg p-3 text-xs text-status-warning-text">
+                Không có giảng viên thay thế nào thỏa mãn điều kiện phạm vi chuyên môn và quy tắc tránh xung đột lợi ích (không phải GVHD/Mentor của đồ án).
+              </p>
             )}
             {fieldErrors.replaceEvaluatorId && <span className="mt-1 block text-xs text-status-error-text">{fieldErrors.replaceEvaluatorId}</span>}
           </label>

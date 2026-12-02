@@ -45,6 +45,20 @@ export function AppealRequestDetail({ projectId, requestId, onChanged }: { proje
   useEffect(() => { void load(); return () => { generation.current++ } }, [load])
 
   const canAssignReviewer = row?.allowedActions.includes('ASSIGN_REVIEWER') ?? false
+  const canReadReviewContext = Boolean(row && (row.allowedActions.includes('REVIEW') || row.allowedActions.includes('PREVIEW') || row.allowedActions.includes('SUPERVISOR_ERRATA')))
+  useEffect(() => {
+    if (!canReadReviewContext || context !== null) return
+    const abort = new AbortController()
+    void Promise.all([
+      api.getAppealReviewContext(projectId, requestId, abort.signal),
+      api.getAppealEvidence(projectId, requestId, abort.signal),
+    ])
+      .then(([nextContext, nextEvidence]) => {
+        if (!abort.signal.aborted) { setContext(nextContext); setEvidence(nextEvidence) }
+      })
+      .catch(() => { /* User can still trigger manual reload via button */ })
+    return () => abort.abort()
+  }, [canReadReviewContext, context, projectId, requestId])
   useEffect(() => {
     if (!canAssignReviewer || typeof api.getEligibleAppealReviewers !== 'function') return
     const abort = new AbortController()

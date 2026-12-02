@@ -90,6 +90,7 @@ export interface ProjectResult {
   revisionId?: number | null
   supersedesVersion?: number | null
   outcomeDetail?: string | null
+  warnings?: ResultWarning[] | null
 }
 
 export interface StudentResult {
@@ -101,6 +102,7 @@ export interface StudentResult {
   revisionId?: number | null
   supersedesVersion?: number | null
   outcomeDetail?: string | null
+  warnings?: ResultWarning[] | null
 }
 
 export interface BatchPublishResult {

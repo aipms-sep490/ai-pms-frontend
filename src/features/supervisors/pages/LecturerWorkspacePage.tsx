@@ -2,8 +2,10 @@ import { formatMeetingTime } from '../../meetings/meeting-utils'
 import './lecturer-workspace.css'
 import { displayLabel } from '../../../components/ui/display-label'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { env } from '../../../app/config/env'
+import { getMyAssignedAppeals, type ResultCorrectionRequest } from '../../results/result-correction-api'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Button } from '../../../components/ui/Button'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
@@ -19,7 +21,7 @@ import { useSupervisorInbox } from '../hooks/useSupervisorInbox'
 import { useSupervisorProjectSummaries, type SupervisorProjectResource } from '../hooks/useSupervisorProjectSummaries'
 import { projectStatusLabel } from '../../projects/utils/project-status'
 
-type WorkspaceTab = 'projects' | 'requests' | 'leader-changes'
+type WorkspaceTab = 'projects' | 'requests' | 'leader-changes' | 'appeals'
 type ProjectStatusFilter = 'ALL' | 'ACTIVE' | 'FINALSUBMISSION' | 'COMPLETED' | 'OTHER'
 type ProjectRoleFilter = 'ALL' | 'PRIMARY' | 'MENTOR' | 'CO'
 type ProjectSort = 'default' | 'attention' | 'title'
@@ -92,6 +94,19 @@ export function LecturerWorkspacePage() {
   const [pendingDecision, setPendingDecision] = useState<PendingDecision | null>(null)
   const [decisionNote, setDecisionNote] = useState('')
   const [detailTarget, setDetailTarget] = useState<{ projectId: number; requestId?: number } | null>(null)
+  const [assignedAppeals, setAssignedAppeals] = useState<ResultCorrectionRequest[]>([])
+  const [appealsLoading, setAppealsLoading] = useState(false)
+
+  useEffect(() => {
+    if (!env.resultCorrectionEnabled) return
+    const controller = new AbortController()
+    setAppealsLoading(true)
+    void getMyAssignedAppeals(1, 50, controller.signal)
+      .then(res => { if (!controller.signal.aborted) setAssignedAppeals(res.items ?? []) })
+      .catch(() => { if (!controller.signal.aborted) setAssignedAppeals([]) })
+      .finally(() => { if (!controller.signal.aborted) setAppealsLoading(false) })
+    return () => controller.abort()
+  }, [])
 
   const pendingRequestCount = useMemo(
     () => inbox.requests.filter((r) => r.status === 'PENDING').length,
@@ -302,6 +317,7 @@ export function LecturerWorkspacePage() {
           { id: 'projects' as const, label: 'Đồ án đang hướng dẫn', icon: 'folder_managed', count: assignedProjects.length },
           { id: 'requests' as const, label: 'Yêu cầu hướng dẫn', icon: 'mail', count: pendingRequestCount > 0 ? pendingRequestCount : null, badgeTone: pendingRequestCount > 0 ? 'warning' : 'default' },
           { id: 'leader-changes' as const, label: 'Đề nghị đổi trưởng nhóm', icon: 'manage_accounts', count: leaderChangeRequests.length > 0 ? leaderChangeRequests.length : null, badgeTone: leaderChangeRequests.length > 0 ? 'warning' : 'default' },
+          ...(env.resultCorrectionEnabled ? [{ id: 'appeals' as const, label: 'Đơn phúc khảo được giao', icon: 'gavel', count: assignedAppeals.filter(a => a.status === 'PENDING' || a.status === 'UNDER_REVIEW').length || null, badgeTone: 'warning' as const }] : []),
         ]}
       />
 
@@ -738,6 +754,44 @@ export function LecturerWorkspacePage() {
               onPage={leaderChangePager.setPage}
               onPageSizeChange={leaderChangePager.setPageSize}
             />
+          )}
+        </section>
+      )}
+
+      {activeTab === 'appeals' && (
+        <section className="rounded-2xl border border-hairline bg-card p-5 shadow-xs space-y-4">
+          <div>
+            <h2 className="text-lg font-bold text-ink">Đơn phúc khảo &amp; đính chính được giao</h2>
+            <p className="mt-1 text-xs text-ink-muted">Danh sách đơn phúc khảo bạn được phân công thẩm định độc lập hoặc cần phản hồi đính chính điểm quá trình 20%.</p>
+          </div>
+          {appealsLoading ? (
+            <ListLoading label="Đang tải danh sách đơn phúc khảo…" />
+          ) : assignedAppeals.length === 0 ? (
+            <WorkspaceEmptyState title="Chưa có đơn phúc khảo được giao" message="Khi Khoa phân công thẩm định phúc khảo hoặc có yêu cầu đính chính điểm quá trình 20%, đơn sẽ xuất hiện tại đây." />
+          ) : (
+            <ul className="divide-y divide-hairline">
+              {assignedAppeals.map((appeal) => (
+                <li key={appeal.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-sm">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <strong className="text-ink">{appeal.studentName ?? displayLabel(appeal.targetType)}</strong>
+                      <StatusBadge tone={appeal.status === 'ACCEPTED' ? 'success' : appeal.status === 'REJECTED' ? 'danger' : 'warning'} label={displayLabel(appeal.status)} />
+                      {appeal.appealKind && <span className="rounded-full border border-hairline bg-canvas px-2 py-0.5 text-xs text-ink-muted">{displayLabel(appeal.appealKind)}</span>}
+                    </div>
+                    <p className="text-xs text-ink-soft">
+                      Thành phần: {appeal.componentNames?.length ? appeal.componentNames.join(', ') : (appeal.componentName ?? 'Kết quả đồ án')} · Phiên bản v{appeal.resultVersion}
+                    </p>
+                    <p className="text-xs text-ink-muted line-clamp-2">{appeal.reason}</p>
+                  </div>
+                  <Link
+                    to={`/review/projects/${appeal.projectId}/corrections?request=${appeal.id}`}
+                    className="inline-flex min-h-10 shrink-0 items-center rounded-lg bg-primary px-3.5 text-xs font-semibold text-white hover:bg-primary-hover"
+                  >
+                    Mở xử lý đơn →
+                  </Link>
+                </li>
+              ))}
+            </ul>
           )}
         </section>
       )}
