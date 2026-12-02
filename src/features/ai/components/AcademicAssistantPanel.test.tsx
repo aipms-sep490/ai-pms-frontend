@@ -257,3 +257,21 @@ it('labels every AI panel as advisory', () => {
   render(<AcademicAssistantPanel />)
   expect(screen.getByText(/tư vấn/i)).toBeTruthy()
 })
+
+it('hides student weekly-report and task drafting slash commands for DEPARTMENT_STAFF while keeping staff tools', () => {
+  render(
+    <AcademicAssistantPanel
+      dock
+      projectId={1}
+      allowReportForm={false}
+      canApplyRubricSetup
+      userRoles={['DEPARTMENT_STAFF']}
+    />,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Mở danh sách lệnh nhanh' }))
+  expect(screen.queryByRole('option', { name: /Soạn báo cáo tuần/ })).toBeNull()
+  expect(screen.queryByRole('option', { name: /Soạn công việc mới/ })).toBeNull()
+  expect(screen.queryByRole('option', { name: /Tự động setup đồ án/ })).toBeNull()
+  expect(screen.getByRole('option', { name: /Tự động setup Rubric/ })).toBeTruthy()
+  expect(screen.getByRole('option', { name: /Tiến độ & deadline/ })).toBeTruthy()
+})

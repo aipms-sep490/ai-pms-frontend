@@ -787,4 +787,53 @@ describe('Report list', () => {
     await act(async () => resolve({ items: [draft], totalCount: 1, totalPages: 1 }))
     expect(screen.queryByText(draft.summary)).toBeNull()
   })
+
+  it('preserves existing suggestions when selecting an upcoming cycle that returns empty prefill data', async () => {
+    api.getProgressReports.mockResolvedValue({ items: [], page: 1, pageSize: 50, totalCount: 0, totalPages: 0 })
+    api.getProgressReportPrefill
+      .mockResolvedValueOnce({
+        progressReportPeriodId: null,
+        reportType: 'WEEKLY',
+        periodStart: '2026-11-25',
+        periodEnd: '2026-12-02',
+        suggested: {
+          summary: 'Trong kỳ báo cáo, nhóm đã hoàn thành 2 công việc.',
+          completedWork: '- Nộp gói minh chứng bắt buộc G1\n- xem xét thị trường',
+          inProgressWork: null,
+          blockers: null,
+          risks: null,
+          nextActions: null,
+        },
+        evidence: [],
+        insufficientData: false,
+      })
+      .mockResolvedValueOnce({
+        progressReportPeriodId: 101,
+        reportType: 'WEEKLY',
+        periodStart: '2026-12-03',
+        periodEnd: '2026-12-10',
+        suggested: {
+          summary: null,
+          completedWork: null,
+          inProgressWork: null,
+          blockers: null,
+          risks: null,
+          nextActions: null,
+        },
+        evidence: [],
+        insufficientData: true,
+      })
+
+    mount({ path: '/project/reports/new' })
+    const summary = (await screen.findByLabelText(/Tóm tắt tiến độ/)) as HTMLTextAreaElement
+    await waitFor(() => expect(summary.value).toBe('Trong kỳ báo cáo, nhóm đã hoàn thành 2 công việc.'))
+
+    // Select an upcoming cycle whose prefill is empty -> must NOT wipe existing suggested content!
+    fireEvent.change(screen.getByLabelText(/Chọn kỳ báo cáo/), { target: { value: '101' } })
+    await waitFor(() => expect(api.getProgressReportPrefill).toHaveBeenLastCalledWith(9, 101, expect.any(AbortSignal)))
+
+    expect(summary.value).toBe('Trong kỳ báo cáo, nhóm đã hoàn thành 2 công việc.')
+    expect((screen.getByLabelText(/Công việc đã hoàn thành/) as HTMLTextAreaElement).value).toContain('Nộp gói minh chứng bắt buộc G1')
+    expect(await screen.findByText(/Kỳ vừa chọn chưa có dữ liệu mới phát sinh/)).toBeTruthy()
+  })
 })

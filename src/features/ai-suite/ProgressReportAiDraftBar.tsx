@@ -7,7 +7,13 @@ const SOURCE_LABEL: Record<string, string> = {
   TASK: 'Công việc',
   MEETING_AI: 'Biên bản AI Video Call',
   DELIVERABLE: 'Sản phẩm',
-  MILESTONE: 'Mốc tiến độ',
+  MILESTONE: 'Mốc / Cổng kiểm duyệt',
+}
+
+function formatIsoToVn(iso?: string): string {
+  if (!iso) return ''
+  const parts = iso.slice(0, 10).split('-')
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : iso
 }
 
 export function ProgressReportAiDraftBar({
@@ -31,6 +37,10 @@ export function ProgressReportAiDraftBar({
   const [error, setError] = useState<string | null>(null)
   const [applied, setApplied] = useState(false)
 
+  const periodRangeLabel = periodStart && periodEnd
+    ? `${formatIsoToVn(periodStart)} – ${formatIsoToVn(periodEnd)}`
+    : '7 ngày gần nhất (tự động)'
+
   const handleDraft = async () => {
     setLoading(true)
     setError(null)
@@ -51,13 +61,13 @@ export function ProgressReportAiDraftBar({
   }
 
   return (
-    <div className="mb-4">
+    <div className="report-ai-bar">
       <AiSuiteCardShell
         compact
-        icon="edit_note"
-        title="AI Tự soạn Báo cáo Tiến độ từ Task, Deliverables & Cuộc họp AI"
+        icon="auto_awesome"
+        title="AI Tự soạn bản nháp Báo cáo Tiến độ"
         badge="AI Soạn báo cáo"
-        subtitle="Tổng hợp công việc đã hoàn thành, đang làm, tồn đọng và biên bản AI Video Call trong kỳ. Bạn luôn có toàn quyền chỉnh sửa trước khi lưu."
+        subtitle={`Tổng hợp Task, Review Gates, Deliverables & Cuộc họp cho kỳ ${periodRangeLabel}. Nội dung AI điền vào biểu mẫu sẽ không bị mất khi đổi kỳ.`}
         meta={draft?.meta}
         error={error}
         actions={
@@ -68,7 +78,7 @@ export function ProgressReportAiDraftBar({
             onClick={() => void handleDraft()}
           >
             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">auto_awesome</span>
-            {loading ? 'Đang tổng hợp dữ liệu kỳ…' : draft ? 'Soạn lại bản nháp' : 'AI Tự soạn bản nháp'}
+            {loading ? 'AI đang tổng hợp dữ liệu…' : draft ? 'Soạn lại bản nháp' : 'AI Tự soạn bản nháp'}
           </button>
         }
       >
@@ -77,37 +87,40 @@ export function ProgressReportAiDraftBar({
             className="ais-input flex-1"
             value={note}
             disabled={disabled || loading}
-            placeholder="Ghi chú thêm cho AI (tùy chọn, vd: nhấn mạnh bản demo gửi GVHD tuần này)…"
+            placeholder="Ghi chú thêm cho AI (tùy chọn, vd: nhấn mạnh bản demo G2 hoặc khó khăn kỹ thuật tuần này)…"
             onChange={(e) => setNote(e.target.value)}
           />
         </div>
 
         {draft && (
           <div className="space-y-3 text-xs">
-            <div className="ais-subcard space-y-2">
-              <p><strong>Tóm tắt kỳ ({draft.periodStart} → {draft.periodEnd}):</strong> {draft.summary}</p>
-              <div className="grid gap-2 sm:grid-cols-2">
+            <div className="ais-subcard space-y-2.5">
+              <p className="leading-relaxed">
+                <strong>Tóm tắt kỳ ({formatIsoToVn(draft.periodStart)} – {formatIsoToVn(draft.periodEnd)}):</strong>{' '}
+                {draft.summary}
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <p className="font-bold text-status-success-text">Đã hoàn thành:</p>
-                  <p className="mt-0.5 whitespace-pre-wrap text-ink-soft">{draft.completedWork}</p>
+                  <p className="mt-1 whitespace-pre-wrap leading-relaxed text-ink-soft">{draft.completedWork}</p>
                 </div>
                 <div>
                   <p className="font-bold text-primary">Đang triển khai:</p>
-                  <p className="mt-0.5 whitespace-pre-wrap text-ink-soft">{draft.inProgressWork}</p>
+                  <p className="mt-1 whitespace-pre-wrap leading-relaxed text-ink-soft">{draft.inProgressWork}</p>
                 </div>
                 <div>
                   <p className="font-bold text-ink">Kế hoạch kỳ tới:</p>
-                  <p className="mt-0.5 whitespace-pre-wrap text-ink-soft">{draft.plannedWork}</p>
+                  <p className="mt-1 whitespace-pre-wrap leading-relaxed text-ink-soft">{draft.plannedWork}</p>
                 </div>
                 <div>
-                  <p className="font-bold text-status-warning-text">Vướng mắc & Rủi ro:</p>
-                  <p className="mt-0.5 whitespace-pre-wrap text-ink-soft">{draft.issuesAndRisks}</p>
+                  <p className="font-bold text-status-warning-text">Vướng mắc &amp; Rủi ro:</p>
+                  <p className="mt-1 whitespace-pre-wrap leading-relaxed text-ink-soft">{draft.issuesAndRisks}</p>
                 </div>
               </div>
             </div>
 
             {draft.evidence.length > 0 && (
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <p className="font-bold text-ink-muted">Dữ liệu thực tế AI đã trích xuất ({draft.evidence.length}):</p>
                 <div className="flex flex-wrap gap-1.5">
                   {draft.evidence.map((ev, idx) => (
@@ -119,7 +132,7 @@ export function ProgressReportAiDraftBar({
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 className="ais-btn ais-btn--success"
@@ -132,7 +145,7 @@ export function ProgressReportAiDraftBar({
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">done_all</span>
                 {applied ? 'Đã điền vào biểu mẫu báo cáo ✓' : 'Áp dụng vào biểu mẫu báo cáo'}
               </button>
-              <span className="text-ink-muted">Báo cáo chỉ điền vào ô nhập nháp, chưa tự động nộp.</span>
+              <span className="text-ink-muted">Chỉ điền vào ô nháp bên dưới, bạn có thể sửa tự do trước khi lưu.</span>
             </div>
           </div>
         )}

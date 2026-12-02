@@ -38,6 +38,14 @@ function buildQuickCards(projectId: number | undefined, userRoles: readonly stri
   const isLecturer = roles.includes('LECTURER') && !isStaff
 
   if (projectId) {
+    if (isStaff) {
+      return [
+        { icon: 'monitoring', title: 'Tiến độ & cổng thẩm định', detail: 'Hồ sơ, chấm nguội, Review Gates & quá hạn', query: 'Tóm tắt tiến độ tài liệu, chấm nguội, Review Gates, công việc quá hạn và các mốc cần chú ý của đồ án.', mode: 'PROGRESS' },
+        { icon: 'troubleshoot', title: 'Điểm nghẽn & rủi ro trễ hạn', detail: 'Task bị chặn, quá hạn & mức sẵn sàng', query: 'Task nào trong đồ án đang bị chặn, quá hạn, thiếu minh chứng hoặc có rủi ro ảnh hưởng cổng thẩm định?' },
+        { icon: 'fact_check', title: 'Rà soát báo cáo theo Rubric', detail: 'Đính kèm bài nộp để đối chiếu tiêu chí Khoa', query: 'Nhận xét báo cáo đính kèm theo bộ tiêu chí đã chọn: điểm tốt, minh chứng còn thiếu và cách cải thiện.', mode: 'REPORT_REVIEW' },
+        { icon: 'summarize', title: 'Soạn biên bản họp / hội đồng', detail: 'Chuyển ghi chú thành biên bản chuẩn', query: 'Soạn biên bản họp từ ghi chú sau, gồm nội dung, quyết định và việc cần làm: ', mode: 'MEETING_MINUTES' },
+      ]
+    }
     if (isLecturer) {
       return [
         { icon: 'description', title: 'Tài liệu & bài nộp nhóm', detail: 'Tiến độ bàn giao, chấm nguội & Gates', query: 'Tài liệu bàn giao, báo cáo chấm nguội và Review Gates của nhóm đã làm đến đâu rồi, mục nào còn thiếu hoặc cần yêu cầu sửa?' },
@@ -1150,6 +1158,9 @@ export function AcademicAssistantPanel({
         hidden={showHistory}
         dock={useStreamLayout}
         projectId={projectId}
+        userRoles={userRoles}
+        allowReportForm={allowReportForm}
+        canApplyProjectSetup={canApplyProjectSetup}
         canApplyRubricSetup={canApplyRubricSetup}
         toolMode={toolMode}
         draftKind={draftKind}

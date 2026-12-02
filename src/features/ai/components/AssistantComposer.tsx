@@ -81,6 +81,9 @@ export function AssistantComposer({
   hidden = false,
   dock = false,
   projectId,
+  userRoles,
+  allowReportForm = true,
+  canApplyProjectSetup = false,
   canApplyRubricSetup = false,
   toolMode,
   draftKind,
@@ -103,6 +106,9 @@ export function AssistantComposer({
   hidden?: boolean
   dock?: boolean
   projectId?: number
+  userRoles?: readonly string[]
+  allowReportForm?: boolean
+  canApplyProjectSetup?: boolean
   canApplyRubricSetup?: boolean
   toolMode?: AssistantToolMode
   draftKind?: AssistantDraft['kind']
@@ -130,10 +136,23 @@ export function AssistantComposer({
   const activeModeValue = toolMode ?? draftKind ?? ''
   const activeModeLabel = activeModeValue ? (modeBadgeLabels[activeModeValue] ?? activeModeValue) : ''
 
-  const visibleCommands = useMemo(
-    () => SLASH_COMMANDS.filter(cmd => !cmd.requiresRubricPerm || canApplyRubricSetup),
-    [canApplyRubricSetup],
-  )
+  const visibleCommands = useMemo(() => {
+    const roles = (userRoles ?? []).map(r => r.toUpperCase())
+    const isStudent = roles.includes('STUDENT')
+    const isStaff = roles.includes('DEPARTMENT_STAFF')
+    const isLecturer = roles.includes('LECTURER')
+    const isStaffOnly = isStaff && !isStudent
+    const isLecturerOnly = isLecturer && !isStudent && !isStaff
+    const isAdminOnly = roles.includes('ADMIN') && !isStudent && !isStaff && !isLecturer
+
+    return SLASH_COMMANDS.filter(cmd => {
+      if (cmd.requiresRubricPerm && !canApplyRubricSetup) return false
+      if (cmd.value === 'WEEKLY_REPORT' && (isStaffOnly || isLecturerOnly || isAdminOnly || (!isStudent && !allowReportForm))) return false
+      if (cmd.value === 'PROJECT_SETUP' && (isStaffOnly || isAdminOnly || (isLecturerOnly && !canApplyProjectSetup))) return false
+      if ((cmd.value === 'TASK' || cmd.value === 'WORK_PLAN') && (isStaffOnly || isAdminOnly)) return false
+      return true
+    })
+  }, [canApplyRubricSetup, userRoles, allowReportForm, canApplyProjectSetup])
 
   const slashTypedMatch = query.startsWith('/') && !query.includes(' ') && !query.includes('\n')
   const slashFilter = slashTypedMatch ? query.slice(1).toLowerCase() : ''

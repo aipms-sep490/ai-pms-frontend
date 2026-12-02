@@ -4,7 +4,7 @@ import { useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { useExecutionAccess, type ExecutionAccess } from '../execution/context/ExecutionAccessContext'
 import * as api from '../../services/api/progress-reports.api'
 import { useAssistantActionDraft } from '../ai/useAssistantActionDraft'
-import { ReportEditor } from './ReportEditor'
+import { ReportEditor, type ReportEditorDraftState } from './ReportEditor'
 import {
   canonicalSubmissionFields,
   formatReportDate,
@@ -58,6 +58,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
   const [dirty, setDirty] = useState(false)
   const [confirmSubmit, setConfirmSubmit] = useState(false)
   const [feedback, setFeedback] = useState('')
+  const [draftProgress, setDraftProgress] = useState<ReportEditorDraftState | null>(null)
   const handleEditorDirty = useCallback((value: boolean) => {
     setDirty(value)
     setConfirmSubmit(false)
@@ -310,6 +311,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                   busy={busy}
                   onSave={save}
                   onDirtyChange={handleEditorDirty}
+                  onDraftStateChange={create ? setDraftProgress : undefined}
                 />
               ) : (
                 report && (
@@ -352,7 +354,52 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
               <section className="report-panel report-action-panel">
                 <h2>{report?.status === 'DRAFT' || create ? 'Trước khi nộp' : 'Trạng thái báo cáo'}</h2>
                 {create ? (
-                  <p>Chọn kỳ báo cáo và điền tóm tắt để lưu nháp. Trưởng nhóm nộp sau khi các mục bắt buộc đã hoàn thiện.</p>
+                  <>
+                    <p>Chọn kỳ báo cáo và điền tóm tắt để lưu nháp. Trưởng nhóm nộp sau khi các mục bắt buộc đã hoàn thiện.</p>
+                    {(() => {
+                      const hasCycle = Boolean(draftProgress?.hasCycle)
+                      const fieldChecks = canonicalSubmissionFields.map(({ key, label }) => ({
+                        key,
+                        label,
+                        done: Boolean(draftProgress?.values[key]?.trim()),
+                      }))
+                      const completedCount = (hasCycle ? 1 : 0) + fieldChecks.filter(item => item.done).length
+                      const totalCount = 1 + fieldChecks.length
+                      const pct = Math.round((completedCount / totalCount) * 100)
+                      return (
+                        <div className="report-readiness-box">
+                          <div className="report-readiness-head">
+                            <span>Tiến độ hoàn thiện</span>
+                            <strong>{completedCount}/{totalCount} mục ({pct}%)</strong>
+                          </div>
+                          <div className="report-readiness-bar" aria-hidden="true">
+                            <div style={{ width: `${pct}%` }} />
+                          </div>
+                          <ul className="report-checklist">
+                            <li className={hasCycle ? 'is-done' : ''}>
+                              <span aria-hidden="true">{hasCycle ? '✓' : '○'}</span>
+                              <div>
+                                <strong>Kỳ báo cáo</strong>
+                                {draftProgress?.selectedCycleLabel && <small>{draftProgress.selectedCycleLabel}</small>}
+                              </div>
+                            </li>
+                            {fieldChecks.map(item => (
+                              <li key={item.key} className={item.done ? 'is-done' : ''}>
+                                <span aria-hidden="true">{item.done ? '✓' : '○'}</span>
+                                <span>{item.label}</span>
+                              </li>
+                            ))}
+                          </ul>
+                          <div className="report-workflow-tip">
+                            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">info</span>
+                            <p>
+                              <strong>Quy trình 2 bước:</strong> Lưu bản nháp để cả nhóm cùng rà soát → sau đó trưởng nhóm bấm <strong>Nộp cho GVHD</strong>.
+                            </p>
+                          </div>
+                        </div>
+                      )
+                    })()}
+                  </>
                 ) : report?.status === 'DRAFT' ? (
                   <>
                     <p>
