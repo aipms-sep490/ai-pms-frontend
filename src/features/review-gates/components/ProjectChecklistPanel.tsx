@@ -204,7 +204,7 @@ export function ProjectChecklistPanel({
       {notice && <p role="status" className="rounded-lg border border-status-success-border bg-status-success-bg px-3 py-2 text-xs text-status-success-text">{notice}</p>}
 
       {diff && (
-        <div className="rounded-lg border border-status-info-border bg-status-info-bg p-3 text-xs text-status-info-text" data-testid="checklist-diff-preview">
+        <div className="rounded-lg border border-primary/25 bg-primary-subtle p-3 text-xs text-ink" data-testid="checklist-diff-preview">
           Tổng {diff.totalItems} mục · Áp dụng: {diff.applicableItems} · N/A (Conditional): {diff.naItems} · Đã cá nhân hóa: {diff.tailoredItems}
         </div>
       )}
@@ -217,11 +217,11 @@ export function ProjectChecklistPanel({
               <span className="rounded bg-canvas px-1.5 py-0.5 text-ink-soft">{item.trackScope}</span>
               <span className="rounded bg-canvas px-1.5 py-0.5 text-ink-soft">{item.priority} · trọng số {item.weight}</span>
               {!item.isApplicable && <span className="rounded border border-status-warning-border bg-status-warning-bg px-1.5 py-0.5 font-medium text-status-warning-text">N/A: {item.naReason}</span>}
-              {item.advisoryStatus && <span className="rounded border border-status-info-border bg-status-info-bg px-1.5 py-0.5 font-medium text-status-info-text">GVHD: {item.advisoryStatus}</span>}
+              {item.advisoryStatus && <span className="rounded border border-hairline bg-canvas px-1.5 py-0.5 font-medium text-ink-soft">GVHD: {item.advisoryStatus}</span>}
               {item.reviewerScore != null && <span className="rounded border border-primary/25 bg-primary-subtle px-1.5 py-0.5 font-semibold text-primary">Phản biện: {item.reviewerScore}</span>}
             </div>
             <div className="text-ink">{item.coreQuestion}</div>
-            {item.tailoredCheckpoints && <div className="text-status-info-text">Gợi ý kiểm tra: {item.tailoredCheckpoints}</div>}
+            {item.tailoredCheckpoints && <div className="text-ink-soft">Gợi ý kiểm tra: {item.tailoredCheckpoints}</div>}
             {item.tailoredEvidence && <div className="text-primary">Minh chứng mong đợi: {item.tailoredEvidence}</div>}
             {item.advisoryNotes && <div className="text-ink-muted">Ghi chú GVHD: {item.advisoryNotes}</div>}
             {item.reviewerNotes && <div className="whitespace-pre-line text-ink-soft">Nhận xét Phản biện: {item.reviewerNotes}</div>}

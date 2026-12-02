@@ -66,7 +66,7 @@ export const ERROR_CODE_MAP: Record<string, string> = {
   IMMUTABLE_VERSION: 'Bản ghi hoặc phiên bản này đã được công bố/chốt bất biến nên không thể chỉnh sửa trực tiếp. Hãy bấm "Nhân bản" hoặc tạo phiên bản mới nếu cần cập nhật.',
   IDEMPOTENCY_CONFLICT: 'Yêu cầu gửi trùng khóa chống lặp với dữ liệu khác. Vui lòng tải lại trạng thái mới nhất rồi thử lại.',
   STALE_EVIDENCE_VERSION: 'Phiên bản minh chứng hoặc gói nộp cổng kiểm duyệt đã thay đổi. Vui lòng tải lại trước khi xác minh.',
-  INTEGRATION_DELIVERABLE_REQUIRED: 'Đồ án liên ngành Công nghệ thông tin × Marketing bắt buộc phải khai báo ít nhất 1 hạng mục tích hợp dùng chung theo quy chế.',
+  INTEGRATION_DELIVERABLE_REQUIRED: 'Đồ án liên ngành Công nghệ thông tin × Marketing bắt buộc phải khai báo ít nhất 1 đầu ra tích hợp dùng chung theo quy chế.',
   ATTRIBUTION_LIMITS_REQUIRED: 'Đồ án có ngành Marketing bắt buộc ghi rõ giới hạn đo lường dữ liệu và phạm vi không chạy quảng cáo trả phí theo quy chế.',
   STALE_REVIEW_ROUND: 'Vòng thẩm định đã chuyển sang lượt mới. Vui lòng tải lại trang để cập nhật gói hồ sơ hiện hành.',
   EVIDENCE_REQUIRED: 'Cần đính kèm đầy đủ minh chứng bắt buộc trước khi thực hiện bước này.',

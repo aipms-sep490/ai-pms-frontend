@@ -182,7 +182,7 @@ export function MilestoneTemplatesPage() {
         />
       </div>
 
-      <div className="mb-4 rounded-xl border border-status-info-border bg-status-info-bg px-4 py-3 text-sm text-status-info-text">
+      <div className="mb-4 rounded-xl border border-primary/25 bg-primary-subtle px-4 py-3 text-sm text-ink">
         <p>
           <strong>Lưu ý thứ tự ưu tiên:</strong> Nếu học kỳ đã công bố{' '}
           <Link to="/department/blueprints" className="font-semibold underline">

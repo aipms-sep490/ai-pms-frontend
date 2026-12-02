@@ -183,11 +183,12 @@ describe('department sidebar groups', () => {
     expect(screen.getAllByRole('link', { name: 'Hồ sơ tài khoản' })).toHaveLength(1)
   })
 
-  it('preserves the Admin navigation layout and academic links', () => {
-    mount('/academic/governance', false, ['ADMIN'])
+  it('keeps Admin navigation isolated to platform administration without academic governance links', () => {
+    mount('/admin/access', false, ['ADMIN'])
     expect(screen.queryByRole('button', { name: /^3\. Cấu hình học vụ/ })).toBeNull()
-    expect(screen.getByRole('link', { name: 'Quản trị nền tảng' })).toBeDefined()
-    expect(screen.getByRole('link', { name: 'Học kỳ và kỳ đồ án' }).getAttribute('aria-current')).toBe('page')
-    expect(screen.getByRole('link', { name: 'Cấu trúc đào tạo' }).getAttribute('aria-current')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Quản trị nền tảng' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: 'Giám sát AI & MLOps' })).toBeDefined()
+    expect(screen.queryByRole('link', { name: 'Học kỳ và kỳ đồ án' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Cấu trúc đào tạo' })).toBeNull()
   })
 })
