@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { todayVnIso } from '../../../components/ui/format'
 import { ImportDialog } from '../../../components/ui/ImportDialog'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { TableCell } from '../../../components/ui/Table'
@@ -62,7 +63,7 @@ export function StudentImportDialog({ onClose, onImported }: { onClose: () => vo
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `student-initial-credentials-${new Date().toISOString().slice(0, 10)}.csv`
+    link.download = `student-initial-credentials-${todayVnIso()}.csv`
     link.click()
     URL.revokeObjectURL(url)
   }

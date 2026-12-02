@@ -16,7 +16,7 @@ const lifecycleStages = [
   { label: 'Thực thi & Gate G1–G3', detail: 'Sprint · 20% GVHD', icon: 'rocket_launch', route: '/project/timeline' },
   { label: 'Khóa Final & Cold', detail: 'Khóa tiền bảo vệ 2 bước', icon: 'inventory_2', route: '/project/final-submission' },
   { label: 'Hội đồng & Công bố', detail: 'Chấm 80% · N6', icon: 'workspace_premium', route: '/project/result' },
-  { label: 'Phúc khảo & Lưu trữ', detail: 'QD-04 · Hồ sơ gốc', icon: 'archive', route: '/project/result' },
+  { label: 'Phúc khảo & Lưu trữ', detail: 'Đính chính & Hồ sơ gốc', icon: 'archive', route: '/project/result' },
 ] as const
 
 export function OverviewPage() {

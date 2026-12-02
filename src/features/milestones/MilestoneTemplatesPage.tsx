@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { ConfigModeFrame } from '../../components/ui/ConfigModeFrame'
 import { FilterToolbar, type ActiveFilterChip } from '../../components/ui/FilterToolbar'
@@ -181,6 +182,16 @@ export function MilestoneTemplatesPage() {
         />
       </div>
 
+      <div className="mb-4 rounded-xl border border-status-info-border bg-status-info-bg px-4 py-3 text-sm text-status-info-text">
+        <p>
+          <strong>Lưu ý thứ tự ưu tiên:</strong> Nếu học kỳ đã công bố{' '}
+          <Link to="/department/blueprints" className="font-semibold underline">
+            Khung kế hoạch học kỳ
+          </Link>
+          , hệ thống sẽ ưu tiên tự động sinh mốc và công việc lõi từ Khung kế hoạch khi kích hoạt đồ án. Mẫu mốc tiến độ bên dưới được dùng làm bộ mẫu chuẩn dự phòng hoặc tham khảo khi chưa áp dụng Khung kế hoạch.
+        </p>
+      </div>
+
       <ConfigModeFrame
         mode={mode}
         dirty={dirty}
@@ -190,7 +201,7 @@ export function MilestoneTemplatesPage() {
         onSave={() => formRef.current?.requestSubmit()}
         saveLabel="Lưu mẫu"
         saveDisabled={!editor?.name.trim()}
-        navigationGuard={false}
+        navigationGuard
         blastRadius="Mẫu đã lưu có thể được dùng để tạo phiên bản mốc cho kỳ đồ án. Phiên bản đã công bố được giữ nguyên; muốn đổi mốc cần tạo phiên bản mới."
       >
         {editor ? (

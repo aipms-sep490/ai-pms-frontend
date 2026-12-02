@@ -19,7 +19,7 @@ describe('room planner route rollout', () => {
     const matches = matchRoutes(appRouter.routes, '/academic/project-periods/3/room-planner') ?? []
     expect(matches.some(match => match.route.path === 'academic/project-periods/:periodId/room-planner')).toBe(true)
     const elements = matches.map(match => match.route.element).filter(isValidElement)
-    expect(elements.find(element => element.type === RoleRoute)?.props).toEqual({ allowed: ['department', 'admin'] })
+    expect(elements.find(element => element.type === RoleRoute)?.props).toEqual({ allowed: ['department'] })
     // TK-W3-06: Department committee/defense management is ALWAYS mounted regardless of flags (POL-06 non-blocking)
     const deptDefenseMatches = matchRoutes(appRouter.routes, '/department/projects/12/defense') ?? []
     expect(deptDefenseMatches.some(match => match.route.path === 'department/projects/:projectId/defense')).toBe(true)

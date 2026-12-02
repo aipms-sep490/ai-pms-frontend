@@ -28,7 +28,7 @@ export interface DeliverableVersion {
   note: string | null
   status: DeliverableVersionStatus
   submittedAt: string
-  files: Array<{ id: number; fileName: string; contentType: string; sizeBytes: number; uploadedBy: number; uploadedByName?: string | null; createdAt: string }>
+  files: Array<{ id: number; fileName: string; contentType: string; sizeBytes: number; uploadedBy: number; uploadedByName?: string | null; createdAt: string; scanStatus?: string; scanDetails?: string | null }>
 }
 
 export interface DeliverableFeedback {

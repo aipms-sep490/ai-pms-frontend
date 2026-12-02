@@ -553,7 +553,7 @@ export function DefenseManagementPanel({
       {/* Xếp lịch bảo vệ (Tùy chọn theo POL-06) */}
       {(env.roomPlannerEnabled || env.defenseScheduleEnabled || hasScheduledSession) ? (
       <section className="space-y-3 rounded-xl border border-hairline bg-card p-5 shadow-xs">
-        <h3 className="text-sm font-bold text-ink">Xếp lịch phòng bảo vệ (Tùy chọn POL-06)</h3>
+        <h3 className="text-sm font-bold text-ink">Xếp lịch phòng bảo vệ (Tùy chọn)</h3>
         {hasScheduledSession ? (
           <p className="text-xs text-ink-muted">
             Đồ án hiện đã có lịch bảo vệ được xếp. Hãy hủy lịch hiện tại nếu cần xếp lại lịch mới.
@@ -625,7 +625,7 @@ export function DefenseManagementPanel({
       </section>
       ) : (
       <section className="space-y-2 rounded-xl border border-hairline bg-canvas p-5 text-sm text-ink-soft">
-        <h3 className="text-sm font-bold text-ink">Chia phòng bảo vệ đang tắt (Tùy chọn theo POL-06)</h3>
+        <h3 className="text-sm font-bold text-ink">Chia phòng bảo vệ đang tắt (Tùy chọn)</h3>
         <p className="text-xs leading-5 text-ink-muted">
           Chia phòng bảo vệ đang tắt (tùy chọn). Sau khi xác nhận Hội đồng, Khoa chuyển thẳng sang Phân công chấm nguội &amp; bảo vệ, Chốt điểm và Công bố kết quả mà không bị chặn bởi lịch phòng.
         </p>

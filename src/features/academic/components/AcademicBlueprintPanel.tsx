@@ -125,7 +125,7 @@ export function AcademicBlueprintPanel({
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-semibold text-slate-900">AcademicBlueprint &amp; Sẵn sàng Mở đợt Học kỳ</h2>
             <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
-              Nguồn chuẩn (QD-01)
+              Nguồn chuẩn học vụ
             </span>
           </div>
           <p className="text-xs text-slate-600">

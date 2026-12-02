@@ -227,7 +227,7 @@ export function RoomFloorPlan({ rooms, selectedDate, exclusions, onChange, alloc
             ))}
           </div>
 
-          <div role="group" aria-label="Chế độ ca POL-06" className="flex rounded-lg border border-hairline bg-canvas p-0.5">
+          <div role="group" aria-label="Chế độ ca bảo vệ" className="flex rounded-lg border border-hairline bg-canvas p-0.5">
             <button
               type="button"
               onClick={() => setSlotMode('SINGLE_45')}
@@ -296,8 +296,8 @@ export function RoomFloorPlan({ rooms, selectedDate, exclusions, onChange, alloc
               </h3>
               <span className="text-xs text-ink-muted">
                 {slotMode === 'INTER_60'
-                  ? 'POL-06 Liên ngành: 6 ca · 60 phút/ca (nghỉ 15p giữa buổi)'
-                  : 'POL-06 Đơn ngành: 8 ca · 45 phút/ca (nghỉ 15p giữa buổi)'}
+                  ? 'Liên ngành: 6 ca · 60 phút/ca (nghỉ 15p giữa buổi)'
+                  : 'Đơn ngành: 8 ca · 45 phút/ca (nghỉ 15p giữa buổi)'}
               </span>
             </div>
             <Table aria-label={`Lưới thời khóa biểu tầng ${selectedFloor}`}>

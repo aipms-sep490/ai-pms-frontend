@@ -81,7 +81,7 @@ export function RoomCatalogPanel({ rooms, onChanged }: { rooms: RoomDto[]; onCha
         {open ? 'Thu gọn' : 'Quản lý phòng'}
       </button>
     </div>
-    <p className="mt-1 text-sm text-ink-muted">Các phòng ở trạng thái Hoạt động được dùng cho xếp phòng bảo vệ tùy chọn (POL-06; không chặn quy trình chấm điểm và công bố kết quả).</p>
+    <p className="mt-1 text-sm text-ink-muted">Các phòng ở trạng thái Hoạt động được dùng cho xếp phòng bảo vệ tùy chọn (không chặn quy trình chấm điểm và công bố kết quả).</p>
     {success && <p role="status" className="mt-3 text-sm text-status-success-text">{success}</p>}
     {error && <p role="alert" className="mt-3 text-sm text-status-error-text">{error}</p>}
     {uncertain && <button type="button" onClick={() => { onChanged(); setUncertain(false); setConfirmId(null); choose(null) }} className="mt-2 min-h-11 font-semibold text-primary underline">Tải lại danh mục</button>}

@@ -26,7 +26,7 @@ export interface FinalChecklist {
 export interface LockedFinalSubmission {
   id: number; projectId: number; projectPeriodId: number; status: string; isLocked: boolean
   submittedBy: number; submittedAt: string; deadline: string; notes: string | null
-  items: Array<{ deliverableVersionId: number; deliverableId: number; title: string; versionNumber: number; statusAtSubmission: string; wasRequired: boolean; files: Array<{ id: number; fileName: string; contentType: string; sizeBytes: number }> }>
+  items: Array<{ deliverableVersionId: number; deliverableId: number; title: string; versionNumber: number; statusAtSubmission: string; wasRequired: boolean; files: Array<{ id: number; fileName: string; contentType: string; sizeBytes: number; scanStatus?: string; scanDetails?: string | null }> }>
 }
 
 const root = (projectId: number) => `/v1/projects/${projectId}`

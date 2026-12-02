@@ -16,7 +16,7 @@ export function evaluationError(reason: unknown): string {
       return 'Phân công chấm điểm này đã bị thu hồi hoặc hết hiệu lực (ASSIGNMENT_REVOKED). Form đã chuyển sang chỉ đọc; dữ liệu nháp trên màn hình vẫn được giữ để bạn đối chiếu.'
     }
     if (code === 'EVALUATOR_ROLE_CONFLICT') {
-      return 'Xung đột vai trò D17 (EVALUATOR_ROLE_CONFLICT): Giảng viên hướng dẫn chính (hiện tại hoặc từng phụ trách đồ án) không thể đồng thời làm người phản biện hoặc chấm hội đồng của cùng đồ án.'
+      return 'Xung đột lợi ích giữa hướng dẫn và đánh giá: Giảng viên hướng dẫn chính (hiện tại hoặc từng phụ trách đồ án) không thể đồng thời làm người phản biện hoặc chấm hội đồng của cùng đồ án.'
     }
     if (code === 'SCOPE_ACCESS_DENIED') {
       return 'Tài nguyên này nằm ngoài phạm vi phân công hoặc chuyên ngành được cấp quyền (SCOPE_ACCESS_DENIED).'

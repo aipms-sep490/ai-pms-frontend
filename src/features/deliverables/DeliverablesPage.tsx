@@ -2,6 +2,7 @@ import { getUploadPolicy, validateUploadFile } from '../../services/api/upload-p
 import { FilterToolbar } from '../../components/ui/FilterToolbar'
 import type { FilterChipItem } from '../../components/ui/FilterChips'
 import { Modal } from '../../components/ui/Modal'
+import { ScanStatusBadge } from '../../components/ui/ScanStatusBadge'
 import { StatTileRow } from '../../components/ui/StatTileRow'
 import { utcTimestamp } from '../projects/utils/collaboration-workspace'
 import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal'
@@ -588,11 +589,12 @@ function DeliverablesView() {
                       <span className={`ex-badge ex-badge-${version.status}`}>{statusLabel[version.status] ?? displayLabel(version.status)}</span>
                       <div className="deliverable-file-list">
                         {version.files.map((file) => (
-                          <div key={file.id} className="flex items-center gap-1.5">
+                          <div key={file.id} className="flex flex-wrap items-center gap-1.5">
                             <button className="ex-text-button flex items-center gap-1" type="button" disabled={busy} onClick={() => setPreviewTarget(file)}>
                               <span className="material-symbols-outlined text-[16px]">visibility</span>
                               <span>{file.fileName}</span> <small>({formatBytes(file.sizeBytes)})</small>
                             </button>
+                            <ScanStatusBadge scanStatus={file.scanStatus} scanDetails={file.scanDetails} />
                             <button className="ex-text-button" type="button" disabled={busy} title="Tải xuống tệp" onClick={() => void download(file)}><ExIcon name="download" /></button>
                           </div>
                         ))}

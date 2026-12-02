@@ -263,7 +263,7 @@ describe('ProjectDefensePage', () => {
     mocks.env.defenseScheduleEnabled = false
     mocks.getProjectDefenseSessions.mockResolvedValue(paged([]))
     renderManagement()
-    expect(await screen.findByText('Chia phòng bảo vệ đang tắt (Tùy chọn theo POL-06)')).toBeTruthy()
+    expect(await screen.findByText('Chia phòng bảo vệ đang tắt (Tùy chọn)')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Tạo hội đồng' })).toBeTruthy()
     expect(screen.queryByLabelText(/Chọn hội đồng/)).toBeNull()
   })

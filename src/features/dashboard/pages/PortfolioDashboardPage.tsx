@@ -1,5 +1,6 @@
 import { Button } from '../../../components/ui/Button'
 import { displayLabel } from '../../../components/ui/display-label'
+import { todayVnIso } from '../../../components/ui/format'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
 import { Pagination } from '../../../components/ui/Pagination'
 import { humanizeWorkflowReason } from '../../../components/ui/workflow-action-gate'
@@ -115,7 +116,7 @@ export function PortfolioDashboardPage() {
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement('a')
       anchor.href = url
-      anchor.download = `aipms-portfolio-${new Date().toISOString().slice(0, 10)}.${exportFormat}`
+      anchor.download = `aipms-portfolio-${todayVnIso()}.${exportFormat}`
       anchor.click()
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
       setError(null); setNotice(`Đã tạo tệp ${exportFormat.toUpperCase()} theo bộ lọc hiện tại.`)

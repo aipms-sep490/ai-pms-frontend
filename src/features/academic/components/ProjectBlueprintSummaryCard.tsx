@@ -183,7 +183,7 @@ export function ProjectBlueprintSummaryCard({
 
           {integrationItems.length > 0 && (
             <div className="rounded-lg border border-blue-200 bg-blue-50/50 px-3 py-2 text-blue-950">
-              <strong>Sản phẩm tích hợp liên ngành bắt buộc (POL-05):</strong>{' '}
+              <strong>Sản phẩm tích hợp liên ngành bắt buộc:</strong>{' '}
               {integrationItems.map(item => `${item.code} — ${item.title}`).join('; ')}
             </div>
           )}

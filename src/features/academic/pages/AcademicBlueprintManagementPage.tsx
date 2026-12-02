@@ -1,5 +1,6 @@
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { AcademicWorkflowContext } from '../../../app/context/academic-workflow-context'
+import { formatVnDate } from '../../../components/ui/format'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { WorkspaceTabs } from '../../../components/ui/WorkspaceTabs'
 import { readAllPages } from '../../../services/api/paged-read'
@@ -69,7 +70,7 @@ export function AcademicBlueprintManagementPage() {
   return (
     <WorkspacePage
       size="wide"
-      eyebrow="Cấu hình học vụ · QD-01"
+      eyebrow="Cấu hình học vụ"
       title="Khung kế hoạch học vụ (AcademicBlueprint)"
       description="Thiết lập bản kế hoạch mẫu 4 tháng cho từng loại đồ án (Đơn ngành CNTT, Đơn ngành Marketing, Liên ngành IT × MKT), đồng duyệt 2 Khoa, tự động thông báo cho sinh viên khi công bố và tự khởi tạo lịch kiểm tra, Sprint & công việc lõi ngay khi đồ án bắt đầu chạy."
     >
@@ -93,7 +94,7 @@ export function AcademicBlueprintManagementPage() {
           </label>
           {selectedSemester && (
             <p className="text-xs text-ink-muted">
-              Hiệu lực học kỳ: <strong className="text-ink">{selectedSemester.startDate} → {selectedSemester.endDate}</strong>
+              Hiệu lực học kỳ: <strong className="text-ink">{formatVnDate(selectedSemester.startDate)} → {formatVnDate(selectedSemester.endDate)}</strong>
             </p>
           )}
         </section>

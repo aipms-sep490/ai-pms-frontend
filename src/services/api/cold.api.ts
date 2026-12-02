@@ -11,6 +11,8 @@ export interface ColdFile {
   sizeBytes: number
   sha256: string
   downloadUrl: string
+  scanStatus?: string
+  scanDetails?: string | null
 }
 
 /** One immutable version of a report. Only the latest version is editable while DRAFT. */

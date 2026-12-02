@@ -36,7 +36,7 @@ function assignmentError(reason: unknown, fallback: string) {
       return 'Cần thành lập và xác nhận (CONFIRMED) Hội đồng bảo vệ trước khi tải danh sách ứng viên hoặc phân công chấm nguội/bảo vệ.'
     }
     if (code === 'EVALUATOR_ROLE_CONFLICT') {
-      return 'Xung đột vai trò D17 (EVALUATOR_ROLE_CONFLICT): Giảng viên hướng dẫn chính hoặc Mentor chuyên ngành không thể được phân công chấm phản biện hoặc hội đồng cho cùng đồ án.'
+      return 'Xung đột lợi ích giữa hướng dẫn và đánh giá: Giảng viên hướng dẫn chính hoặc Cố vấn chuyên môn không thể được phân công chấm phản biện hoặc hội đồng cho cùng đồ án.'
     }
     if (code === 'FINALIZED_ASSIGNMENT') {
       return 'Phân công này đã có phiếu chấm chốt điểm (FINALIZED) hoặc kết quả đã công bố nên không thể thu hồi hay thay thế.'
@@ -276,7 +276,7 @@ export function EvaluatorAssignmentManagementPage() {
         reason,
         updateCommitteeIfNeeded: replaceUpdateCommittee,
       }),
-      'Không thể thay thế giám khảo. Kiểm tra quy tắc D17 hoặc trạng thái chốt điểm.',
+      'Không thể thay thế giám khảo. Kiểm tra quy tắc chống xung đột lợi ích hoặc trạng thái chốt điểm.',
       'Đã thu hồi phân công cũ và gán giám khảo thay thế trong cùng một giao dịch.',
     )
   }
@@ -344,7 +344,7 @@ export function EvaluatorAssignmentManagementPage() {
         tone="warning"
         action={<Link to={`/department/projects/${projectId}/defense`} className="inline-flex min-h-9 items-center rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover">Mở Hội đồng bảo vệ →</Link>}
       >
-        <strong>Chưa xác nhận Hội đồng bảo vệ (DEFENSE_COMMITTEE_REQUIRED):</strong> Vui lòng lập và xác nhận (CONFIRMED) Hội đồng trước khi phân công chấm nguội/bảo vệ. Không cần xếp lịch phòng khi chia phòng đang tắt (POL-06).
+        <strong>Chưa xác nhận Hội đồng bảo vệ:</strong> Vui lòng lập và xác nhận Hội đồng trước khi phân công chấm trước bảo vệ/bảo vệ. Không cần xếp lịch phòng khi tùy chọn chia phòng đang tắt.
       </InlineAlert>
     )}
     {notice && (
@@ -606,7 +606,7 @@ export function EvaluatorAssignmentManagementPage() {
       >
         <form onSubmit={submitReplace} className="space-y-4">
           <p className="text-sm text-ink-soft">
-            Thay thế <strong className="text-ink">{evaluatorNames[replaceTarget.evaluatorId] ?? `GV #${replaceTarget.evaluatorId}`}</strong> ở thành phần <strong className="text-ink">{componentById.get(replaceTarget.componentId ?? 0)?.name ?? displayLabel(replaceTarget.scope)}</strong> trong 1 giao dịch nguyên tử (giữ nguyên các phiếu đã chốt của giám khảo khác và kiểm tra xung đột D17).
+            Thay thế <strong className="text-ink">{evaluatorNames[replaceTarget.evaluatorId] ?? `GV #${replaceTarget.evaluatorId}`}</strong> ở thành phần <strong className="text-ink">{componentById.get(replaceTarget.componentId ?? 0)?.name ?? displayLabel(replaceTarget.scope)}</strong> trong 1 giao dịch nguyên tử (giữ nguyên các phiếu đã chốt của giám khảo khác và kiểm tra xung đột lợi ích).
           </p>
           <label className="block text-sm font-medium text-ink-soft" htmlFor={`replace-evaluator-${replaceTarget.id}`}>
             Giảng viên thay thế

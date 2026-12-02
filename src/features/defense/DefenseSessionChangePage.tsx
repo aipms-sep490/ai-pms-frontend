@@ -222,7 +222,7 @@ export function DefenseSessionChangePage() {
           <label className="text-sm font-semibold text-ink-soft">Ngày đề xuất
             <input type="date" min={todayVietnam(now)} value={date} onChange={event => setDate(event.target.value)} disabled={busy} className="mt-1 min-h-11 w-full rounded-lg border border-line-strong bg-card px-3 font-normal text-ink" />
           </label>
-          <label className="text-sm font-semibold text-ink-soft">Loại thời lượng ca (POL-06)
+          <label className="text-sm font-semibold text-ink-soft">Loại thời lượng ca bảo vệ
             <select
               value={slotProfile}
               onChange={event => { setSlotProfile(event.target.value as SlotProfile); setSlot('') }}

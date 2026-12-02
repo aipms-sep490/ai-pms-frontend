@@ -324,7 +324,7 @@ export function CreateTeamModal({
                     className="mt-0.5 accent-primary"
                   />
                   <span>
-                    <strong className="text-ink">Cam kết sản phẩm tích hợp liên ngành (INT-01 · POL-05)</strong>
+                    <strong className="text-ink">Cam kết sản phẩm tích hợp liên ngành</strong>
                     <span className="mt-0.5 block text-ink-muted">
                       Đồ án liên ngành IT × MKT bắt buộc khai báo ít nhất 1 đầu ra tích hợp (INT-*) trước khi nộp đề cương.
                     </span>

@@ -750,7 +750,7 @@ export function GateCoordinationDrawer({
                 <span className="material-symbols-outlined text-[17px]" aria-hidden="true">handshake</span>
               </span>
               <div>
-                <h4 className="text-sm font-bold text-ink">2. Đồng thuận &amp; Phủ quyết chuyên môn 2 Khoa (POL-02)</h4>
+                <h4 className="text-sm font-bold text-ink">2. Đồng thuận &amp; Phủ quyết chuyên môn 2 Khoa</h4>
                 <p className="mt-0.5 text-xs text-ink-muted">
                   Kết quả phản biện từng chuyên ngành ở mục 1 được tự động đồng bộ vào vòng {currentRound}. Bộ môn chỉ cần thao tác khi muốn phủ quyết yêu cầu chỉnh sửa hoặc ghi nhận ý kiến bổ sung.
                 </p>

@@ -54,7 +54,7 @@ function PublishedStudentResult({ project, studentId }: { project: ProjectDto; s
   const outcomeDetailNote = outcomeDetailKey ? ({
     PASSED: 'Đạt tổng điểm và không có thành phần điểm liệt (< 4.00).',
     FAILED_TOTAL: 'Không đạt — Tổng điểm thấp hơn ngưỡng đạt quy định.',
-    FAILED_COMPONENT_FLOOR: 'Không đạt — Có ít nhất 1 thành phần điểm liệt (< 4.00) theo quy chế POL-01.',
+    FAILED_COMPONENT_FLOOR: 'Không đạt — Có ít nhất 1 thành phần điểm liệt (< 4.00) theo quy chế đánh giá.',
     DEFENSE_ABSENT: 'Không đạt — Ghi nhận vắng mặt bảo vệ (DEFENSE_ABSENT).',
   } as Record<string, string>)[outcomeDetailKey] ?? outcomeDetailKey : null
   const publishedFeedback = result.breakdown?.publishedFeedback ?? []

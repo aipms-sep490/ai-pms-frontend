@@ -18,7 +18,7 @@ const outcomeLabel = (value: string | null | undefined) =>
 
 const outcomeDetailLabel = (value: string | null | undefined) => {
   switch (value) {
-    case 'PASSED': return 'Đạt toàn bộ điều kiện POL-01'
+    case 'PASSED': return 'Đạt toàn bộ điều kiện đánh giá'
     case 'FAILED_TOTAL': return 'Chưa đạt tổng điểm tối thiểu'
     case 'FAILED_COMPONENT_FLOOR': return 'Có thành phần dưới ngưỡng điểm liệt (< 4.00)'
     case 'DEFENSE_ABSENT': return 'Vắng bảo vệ (DEFENSE_ABSENT)'

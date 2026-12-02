@@ -16,6 +16,8 @@ export interface ProjectFile {
   uploadedByName?: string | null
   createdAt: string
   canDelete?: boolean
+  scanStatus?: string
+  scanDetails?: string | null
 }
 
 export interface ProjectFileFilters {

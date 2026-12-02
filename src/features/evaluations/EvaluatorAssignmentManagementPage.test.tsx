@@ -225,6 +225,6 @@ describe('EvaluatorAssignmentManagementPage', () => {
     await screen.findByRole('option', { name: /GV Trần/ })
     fireEvent.change(screen.getByLabelText('Người chấm'), { target: { value: '6' } })
     fireEvent.click(screen.getByRole('button', { name: 'Phân công người chấm' }))
-    expect(await screen.findByText(/EVALUATOR_ROLE_CONFLICT/)).toBeTruthy()
+    expect(await screen.findByText(/Xung đột lợi ích giữa hướng dẫn và đánh giá/)).toBeTruthy()
   })
 })

@@ -517,7 +517,7 @@ export function ColdTemplateManagementPage() {
         onSave={() => void submitCreate()}
         saveLabel="Tạo template"
         saveDisabled={(templateScope === 'MAJOR_SPECIFIC' && !majorId) || !projectPeriodId || !name.trim() || !rows.some(row => row.code.trim() && row.name.trim())}
-        navigationGuard={false}
+        navigationGuard
         blastRadius="Mẫu mới tạo là một phiên bản bất biến trong phạm vi ngành và kỳ đồ án đang chọn. Danh sách nộp chỉ được áp dụng cho đồ án sau thao tác riêng ở Bước 3."
       >
       <section className="flex h-full flex-col rounded-xl border border-hairline bg-card p-5 shadow-xs space-y-4">

@@ -333,7 +333,7 @@ export function ProjectArchiveViewPage() {
           <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs space-y-3">
             <h2 className="font-heading text-base font-semibold text-ink">5. Hội đồng & Lịch bảo vệ</h2>
             {!dossier.defense ? (
-              <p className="text-sm text-ink-muted">Đồ án không sử dụng phiên chia phòng bảo vệ (tùy chọn theo quy chế POL-06).</p>
+              <p className="text-sm text-ink-muted">Đồ án không sử dụng phiên chia phòng bảo vệ (tùy chọn học vụ).</p>
             ) : (
               <div className="space-y-2 text-sm">
                 <p className="font-medium text-ink">
@@ -343,7 +343,7 @@ export function ProjectArchiveViewPage() {
                 <p className="text-xs text-ink-muted">
                   {dossier.defense.room
                     ? `Phòng ${dossier.defense.room} · ${fmtDate(dossier.defense.startAt)} → ${fmtDate(dossier.defense.endAt)}`
-                    : 'Chưa xếp lịch phòng bảo vệ (chấm điểm độc lập theo POL-06)'}
+                    : 'Chưa xếp lịch phòng bảo vệ (chấm điểm độc lập)'}
                 </p>
                 {dossier.defense.members.length > 0 && (
                   <ul className="flex flex-wrap gap-2 pt-1">

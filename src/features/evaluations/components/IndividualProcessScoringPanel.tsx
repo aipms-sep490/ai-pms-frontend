@@ -115,7 +115,7 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
             ? 'Điểm 20% cá nhân quá trình đang được ẩn cho đến khi bộ môn công bố kết quả chính thức.'
             : 'Bạn không có quyền truy cập điểm 20% quá trình của đồ án này.')
         } else {
-          setError('Không thể tải bảng điểm 20% cá nhân quá trình (POL-03).')
+          setError('Không thể tải bảng điểm 20% cá nhân quá trình.')
         }
       }
     } finally {
@@ -379,7 +379,7 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
     }
     const confirmed = await requestConfirmation({
       title: `Chốt điểm G${gateNumber} cho ${studentName}?`,
-      description: `Điểm đã chốt (${existing.score.toFixed(2)}/10) là bất biến theo quy chế POL-03 và không thể sửa sau khi xác nhận.`,
+      description: `Điểm đã chốt (${existing.score.toFixed(2)}/10) là bất biến theo quy chế học vụ và không thể sửa sau khi xác nhận.`,
       confirmLabel: `Chốt điểm G${gateNumber}`,
     })
     if (confirmed === null) return
@@ -413,7 +413,7 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
   const isSingleGateMode = gateFilter !== 'ALL'
 
   return (
-    <section className="space-y-5" aria-label="Điểm 20% Cá nhân Quá trình (POL-03)">
+    <section className="space-y-5" aria-label="Điểm 20% Cá nhân Quá trình">
       {confirmationDialog}
 
       {/* Top Header + Summary Strip */}
@@ -422,7 +422,7 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="font-heading text-base font-bold text-ink">
-                {isMentor ? 'Nhận xét Quá trình Tham khảo (G1–G3 · Mentor chuyên ngành)' : 'Bảng chấm điểm Cá nhân Quá trình (20% · POL-03)'}
+                {isMentor ? 'Nhận xét Quá trình Tham khảo (G1–G3 · Mentor chuyên ngành)' : 'Bảng chấm điểm Cá nhân Quá trình (20%)'}
               </h3>
               <StatusBadge tone={data.canEdit ? 'info' : isMentor ? 'warning' : 'neutral'} label={roleLabel} />
               {!data.canEdit && <StatusBadge tone="neutral" label="Chế độ chỉ đọc" />}
@@ -464,7 +464,7 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
           </div>
 
           <div className="rounded-xl border border-hairline bg-canvas p-3.5">
-            <span className="text-xs font-semibold text-ink-muted">Cơ cấu trọng số POL-03</span>
+            <span className="text-xs font-semibold text-ink-muted">Cơ cấu trọng số quá trình</span>
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               {data.gateWeights.map(w => (
                 <span

@@ -94,7 +94,7 @@ describe('ProjectArchiveViewPage (TK-W4-05)', () => {
     expect(screen.getByText('5. Hội đồng & Lịch bảo vệ')).toBeTruthy()
     expect(screen.getByText('6. Hồ sơ bàn giao cuối kỳ')).toBeTruthy()
     expect(screen.getByText(/7\. Tổng hợp Phúc khảo/)).toBeTruthy()
-    expect(screen.getByText(/Chưa xếp lịch phòng bảo vệ \(chấm điểm độc lập theo POL-06\)/)).toBeTruthy()
+    expect(screen.getByText(/Chưa xếp lịch phòng bảo vệ \(chấm điểm độc lập\)/)).toBeTruthy()
     expect(screen.getByText('final-dossier.pdf (20.0 KB)')).toBeTruthy()
   })
 

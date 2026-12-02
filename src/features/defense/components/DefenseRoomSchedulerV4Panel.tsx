@@ -14,11 +14,13 @@ const INTER_SLOTS = [
 export function DefenseRoomSchedulerV4Panel({
   config,
   standbyPool = [],
+  currentEvaluators = [],
   onSaveConfig,
   onStandbySwap,
 }: {
   config: PeriodDefenseRoomSchedulingConfig
   standbyPool?: StandbyPoolMember[]
+  currentEvaluators?: Array<{ userId: number; fullName: string; role?: string }>
   onSaveConfig: (next: { enableDefenseRoomScheduling: boolean; coldWindowEndAt: string | null; defenseBufferHours: number }) => Promise<void>
   onStandbySwap?: (input: { replacedUserId: number; replacementUserId: number; reason: string }) => Promise<void>
 }) {
@@ -142,13 +144,29 @@ export function DefenseRoomSchedulerV4Panel({
         <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
           <h3 className="text-xs font-bold text-ink">Thay thế giám khảo khẩn cấp (Standby Pool · 1 click)</h3>
           <div className="grid gap-2 sm:grid-cols-3">
-            <input
-              aria-label="ID giám khảo bị thay"
-              className="min-h-11 rounded border border-hairline bg-card px-2 text-xs"
-              placeholder="ID GK cần thay"
-              value={replacedId}
-              onChange={e => setReplacedId(e.target.value)}
-            />
+            {currentEvaluators.length > 0 ? (
+              <select
+                aria-label="Chọn giám khảo cần thay thế"
+                className="min-h-11 rounded border border-hairline bg-card px-2 text-xs"
+                value={replacedId}
+                onChange={e => setReplacedId(e.target.value)}
+              >
+                <option value="">Chọn giám khảo cần thay…</option>
+                {currentEvaluators.map(ev => (
+                  <option key={ev.userId} value={ev.userId}>
+                    {ev.fullName}{ev.role ? ` (${ev.role})` : ''}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                aria-label="ID giám khảo bị thay"
+                className="min-h-11 rounded border border-hairline bg-card px-2 text-xs"
+                placeholder="Chọn hoặc nhập mã giám khảo cần thay"
+                value={replacedId}
+                onChange={e => setReplacedId(e.target.value)}
+              />
+            )}
             <select
               aria-label="Chọn giám khảo Standby"
               className="min-h-11 rounded border border-hairline bg-card px-2 text-xs"

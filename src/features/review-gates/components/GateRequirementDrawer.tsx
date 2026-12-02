@@ -1,5 +1,7 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { displayLabel } from '../../../components/ui/display-label'
+import { httpGet } from '../../../services/http/http-client'
+import type { PagedResult } from '../../../types/backend'
 import type {
   GateRequirement,
   RequirementScope,
@@ -98,6 +100,16 @@ export function GateRequirementDrawer({
   const [verification, setVerification] = useState<VerificationMode>(
     requirement?.verification || 'HUMAN',
   )
+  const [studentOptions, setStudentOptions] = useState<Array<{ userId: number; studentCode?: string | null; fullName: string }>>([])
+
+  useEffect(() => {
+    if (!isOpen || scope !== 'INDIVIDUAL' || targetCardinality === 'EACH_STUDENT' || studentOptions.length > 0) return
+    let active = true
+    void httpGet<PagedResult<{ userId: number; studentCode?: string | null; fullName: string }>>('/department/students?page=1&pageSize=100')
+      .then(res => { if (active) setStudentOptions(res.items ?? []) })
+      .catch(() => { /* fallback to manual input when endpoint unavailable */ })
+    return () => { active = false }
+  }, [isOpen, scope, targetCardinality, studentOptions.length])
   const [required, setRequired] = useState<boolean>(requirement?.required ?? true)
 
   const { relevantMajors, otherMajors, orderedMajors } = useMemo(() => {
@@ -348,8 +360,24 @@ export function GateRequirementDrawer({
               )}
             </div>}
             {scope === 'INDIVIDUAL' && targetCardinality !== 'EACH_STUDENT' && <div>
-              <label htmlFor="req-student" className="block text-xs font-semibold text-ink-soft">Mã sinh viên đích *</label>
-              <input id="req-student" inputMode="numeric" value={studentId} onChange={e => setStudentId(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 py-2 text-sm text-ink" />
+              <label htmlFor="req-student" className="block text-xs font-semibold text-ink-soft">Sinh viên đích *</label>
+              {studentOptions.length > 0 ? (
+                <select
+                  id="req-student"
+                  value={studentId}
+                  onChange={e => setStudentId(e.target.value)}
+                  className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 py-2 text-sm text-ink"
+                >
+                  <option value="">Chọn sinh viên…</option>
+                  {studentOptions.map(st => (
+                    <option key={st.userId} value={String(st.userId)}>
+                      {st.studentCode ? `${st.studentCode} · ` : ''}{st.fullName}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input id="req-student" inputMode="numeric" placeholder="Nhập mã định danh sinh viên" value={studentId} onChange={e => setStudentId(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 py-2 text-sm text-ink" />
+              )}
             </div>}
 
             <div>

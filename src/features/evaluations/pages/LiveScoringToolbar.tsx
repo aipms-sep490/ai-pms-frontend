@@ -71,7 +71,7 @@ export function LiveScoringToolbar({
               }`}
             >
               {isInterdisciplinaryCommonDefense
-                ? `Điểm Bảo vệ phần Chung < ${formatScore(failingFloor)} — theo POL-01 liên ngành, điều kiện liệt được xét trên tổng khối 40% Chung (30% Cold + 70% Defense). Hội đồng lưu ý rà soát.`
+                ? `Điểm Bảo vệ phần Chung < ${formatScore(failingFloor)} — theo quy chế liên ngành, điều kiện liệt được xét trên tổng khối 40% Chung (30% Chấm trước bảo vệ + 70% Bảo vệ). Hội đồng lưu ý rà soát.`
                 : `Cảnh báo điểm liệt (< ${formatScore(failingFloor)})`}
             </span>
           ) : null}

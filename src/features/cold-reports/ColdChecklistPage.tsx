@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { useExecutionAccess } from '../execution/context/ExecutionAccessContext'
 import * as api from '../../services/api/cold.api'
 import type { ColdChecklist, ColdChecklistItem, ColdSubmission } from '../../services/api/cold.api'
@@ -11,6 +11,7 @@ import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal'
 import { ActionVerdict } from '../../components/ui/ActionVerdict'
 import { FilterToolbar } from '../../components/ui/FilterToolbar'
 import { Modal } from '../../components/ui/Modal'
+import { ScanStatusBadge } from '../../components/ui/ScanStatusBadge'
 import { StatTileRow } from '../../components/ui/StatTileRow'
 import { WorkspaceEmptyState } from '../../components/ui/WorkspaceState'
 import { displayLabel } from '../../components/ui/display-label'
@@ -60,8 +61,6 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, actor, routeB
   const [progress, setProgress] = useState<api.ColdProgress | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [locking, setLocking] = useState(false)
-  const [lockError, setLockError] = useState('')
   const [revision, setRevision] = useState(0)
 
   const [search, setSearch] = useState('')
@@ -70,7 +69,7 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, actor, routeB
 
   useEffect(() => {
     const controller = new AbortController()
-    setLoading(true); setError(''); setLockError('')
+    setLoading(true); setError('')
     Promise.all([
       api.getColdChecklist(projectId, controller.signal),
       api.getColdProgress ? api.getColdProgress(projectId, controller.signal).catch(() => null) : Promise.resolve(null),
@@ -87,20 +86,6 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, actor, routeB
   }, [projectId, revision])
 
   function reload() { setRevision((value) => value + 1) }
-
-  async function handleLock() {
-    if (!checklist) return
-    setLocking(true); setLockError('')
-    try {
-      const locked = await api.lockColdChecklist(projectId, checklist.concurrencyToken)
-      setChecklist(locked)
-      reload()
-    } catch (reason) {
-      setLockError(coldError(reason))
-    } finally {
-      setLocking(false)
-    }
-  }
 
   function replaceItem(updated: ColdSubmission) {
     setChecklist((current) => current && {
@@ -191,7 +176,6 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, actor, routeB
           blockedLabel="Chưa đủ điều kiện khóa gói"
         />
       )}
-      {lockError && <ColdError message={lockError} />}
       {progress && (
         <div className="mb-5 space-y-2">
           <StatTileRow
@@ -212,15 +196,14 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, actor, routeB
             <span>Hạn nộp: {formatColdDateTime(checklist.deadline)}</span>
             {checklist.lockedAt && <span className="cold-locked-meta">• Đã khóa: {formatColdDateTime(checklist.lockedAt)}</span>}
           </div>
-          {checklist.canLock && (
-            <button
+          {checklist.canLock && checklist.status !== 'LOCKED' && (
+            <Link
               className="cold-button"
-              type="button"
-              disabled={locking || checklist.status === 'LOCKED'}
-              onClick={() => void handleLock()}
+              to={actor === 'student' ? '/project/final-submission' : `${routeBase}/final-submission`}
+              title="Sử dụng luồng khóa hồ sơ cuối kỳ 2 bước có xác nhận của GVHD"
             >
-              {locking ? 'Đang khóa…' : 'Khóa gói chấm nguội'}
-            </button>
+              Chuyển sang Khóa hồ sơ cuối kỳ (2 bước) →
+            </Link>
           )}
         </div>
 
@@ -407,7 +390,10 @@ function ColdItemRow({ item, onChanged, onConflict }: {
         {latest.files.length > 0 ? (
           <ul className="cold-file-list">
             {latest.files.map((file) => <li key={file.id}>
-              <span>{file.fileName} <small>({formatFileSize(file.sizeBytes)})</small></span>
+              <span className="flex flex-wrap items-center gap-1.5">
+                <span>{file.fileName} <small>({formatFileSize(file.sizeBytes)})</small></span>
+                <ScanStatusBadge scanStatus={file.scanStatus} scanDetails={file.scanDetails} />
+              </span>
               <div className="cold-inline-actions">
                 <button className="cold-button cold-button--secondary cold-button--compact" type="button" onClick={() => setPreviewFile({ id: file.id, fileName: file.fileName, sizeBytes: file.sizeBytes, contentType: file.contentType, submissionId: latest.id })}>Xem trước</button>
                 <button className="cold-button cold-button--secondary cold-button--compact" type="button" onClick={() => void downloadFile(latest.id, file.id, file.fileName)}>Tải xuống</button>

@@ -1,3 +1,4 @@
+import { formatVnDate } from '../../../components/ui/format'
 import { MultidisciplinaryTag } from '../../../components/ui/MultidisciplinaryTag'
 import type { KanbanTask } from '../types/milestone-kanban.types'
 
@@ -49,7 +50,7 @@ export function KanbanCard({ task }: KanbanCardProps) {
         </div>
 
         <div className="flex items-center justify-between gap-2 font-mono text-xs">
-          <span className="text-ink-muted">Hạn: {task.deadline}</span>
+          <span className="text-ink-muted">Hạn: {formatVnDate(task.deadline)}</span>
           <span className="px-1.5 py-0.2 rounded bg-canvas text-ink-muted font-bold">
             {task.storyPoints} SP
           </span>

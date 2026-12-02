@@ -3,8 +3,12 @@ import { Button } from '../../../components/ui/Button'
 import { Modal } from '../../../components/ui/Modal'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { listRubrics, type Rubric } from '../../evaluations/rubrics-api'
+import { getMilestoneTemplates, type MilestoneTemplate } from '../../milestones/milestone-templates-api'
 import { getReviewGateTemplates } from '../../review-gates/api/review-gates-api'
 import type { ReviewGateTemplate } from '../../review-gates/types/review-gates.types'
+import { httpGet } from '../../../services/http/http-client'
+import type { PagedResult, ProjectPeriodDto } from '../../../types/backend'
+import { getPeriodPolicyHistory, type PeriodPolicy } from '../api/period-policy-api'
 import * as api from '../api/academic-blueprints-api'
 
 interface DepartmentOption {
@@ -110,6 +114,8 @@ export function BlueprintDraftModal({
 
   const [gateTemplates, setGateTemplates] = useState<ReviewGateTemplate[]>([])
   const [rubrics, setRubrics] = useState<Rubric[]>([])
+  const [milestoneTemplates, setMilestoneTemplates] = useState<MilestoneTemplate[]>([])
+  const [policyVersions, setPolicyVersions] = useState<Array<PeriodPolicy & { periodName?: string }>>([])
   const [loadingLookups, setLoadingLookups] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -121,15 +127,28 @@ export function BlueprintDraftModal({
     void Promise.all([
       getReviewGateTemplates().catch(() => [] as ReviewGateTemplate[]),
       listRubrics(1, undefined, 100).then(res => res.items ?? []).catch(() => [] as Rubric[]),
-    ]).then(([tplList, rubricList]) => {
+      getMilestoneTemplates().catch(() => [] as MilestoneTemplate[]),
+      httpGet<PagedResult<ProjectPeriodDto>>(`/academic/project-periods?academicSemesterId=${semesterId}&page=1&pageSize=20`)
+        .then(async res => {
+          const all: Array<PeriodPolicy & { periodName?: string }> = []
+          for (const p of res.items ?? []) {
+            const hist = await getPeriodPolicyHistory(p.id).catch(() => [] as PeriodPolicy[])
+            for (const pv of hist) all.push({ ...pv, periodName: p.name })
+          }
+          return all
+        })
+        .catch(() => [] as Array<PeriodPolicy & { periodName?: string }>),
+    ]).then(([tplList, rubricList, msList, pvList]) => {
       if (!active) return
       setGateTemplates(tplList)
       setRubrics(rubricList)
+      setMilestoneTemplates(msList)
+      setPolicyVersions(pvList)
     }).finally(() => {
       if (active) setLoadingLookups(false)
     })
     return () => { active = false }
-  }, [])
+  }, [semesterId])
 
   const updateGate = (index: number, patch: Partial<api.BlueprintGateRule>) => {
     setGates(prev => prev.map((g, i) => (i === index ? { ...g, ...patch } : g)))
@@ -452,28 +471,62 @@ export function BlueprintDraftModal({
           </label>
 
           <label className="space-y-1">
-            <span className="font-medium text-ink">Phiên bản chính sách kỳ (Period Policy Version ID — tùy chọn)</span>
-            <input
-              type="number"
-              min={1}
-              value={periodPolicyVersionId}
-              disabled={busy}
-              placeholder="Để trống nếu không ghim phiên bản"
-              onChange={e => setPeriodPolicyVersionId(e.target.value)}
-              className="w-full min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
-            />
+            <span className="font-medium text-ink">Phiên bản chính sách kỳ (tùy chọn)</span>
+            {policyVersions.length > 0 ? (
+              <select
+                aria-label="Chọn phiên bản chính sách kỳ"
+                value={periodPolicyVersionId}
+                disabled={busy || loadingLookups}
+                onChange={e => setPeriodPolicyVersionId(e.target.value)}
+                className="w-full min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+              >
+                <option value="">— Không ghim phiên bản chính sách —</option>
+                {policyVersions.map(pv => (
+                  <option key={pv.id} value={pv.id}>
+                    {pv.periodName ? `${pv.periodName} · ` : ''}Phiên bản v{pv.version} ({STATUS_VI[pv.status] ?? pv.status})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="number"
+                min={1}
+                value={periodPolicyVersionId}
+                disabled={busy}
+                placeholder="Để trống nếu không ghim phiên bản"
+                onChange={e => setPeriodPolicyVersionId(e.target.value)}
+                className="w-full min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+              />
+            )}
           </label>
           <label className="space-y-1">
-            <span className="font-medium text-ink">Mẫu mốc tiến độ (Milestone Template ID — tùy chọn)</span>
-            <input
-              type="number"
-              min={1}
-              value={milestoneTemplateId}
-              disabled={busy}
-              placeholder="Để trống nếu dùng cấu hình mốc bên dưới"
-              onChange={e => setMilestoneTemplateId(e.target.value)}
-              className="w-full min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
-            />
+            <span className="font-medium text-ink">Mẫu mốc tiến độ dự phòng (tùy chọn)</span>
+            {milestoneTemplates.length > 0 ? (
+              <select
+                aria-label="Chọn mẫu mốc tiến độ"
+                value={milestoneTemplateId}
+                disabled={busy || loadingLookups}
+                onChange={e => setMilestoneTemplateId(e.target.value)}
+                className="w-full min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+              >
+                <option value="">— Dùng cấu hình mốc trực tiếp bên dưới —</option>
+                {milestoneTemplates.map(ms => (
+                  <option key={ms.id} value={ms.id}>
+                    {ms.name} ({ms.versions.length} phiên bản)
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="number"
+                min={1}
+                value={milestoneTemplateId}
+                disabled={busy}
+                placeholder="Để trống nếu dùng cấu hình mốc bên dưới"
+                onChange={e => setMilestoneTemplateId(e.target.value)}
+                className="w-full min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+              />
+            )}
           </label>
         </div>
 
@@ -664,7 +717,7 @@ export function BlueprintDraftModal({
           <div className="space-y-2.5 rounded-lg border border-primary/25 bg-primary-subtle/30 p-3 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-0.5">
-                <span className="font-semibold text-ink">3. Đầu ra tích hợp liên ngành bắt buộc (POL-05 · mã INT-*)</span>
+                <span className="font-semibold text-ink">3. Đầu ra tích hợp liên ngành bắt buộc</span>
                 <p className="text-xs text-ink-muted">
                   Bắt buộc có tối thiểu 1 sản phẩm chứng minh 2 ngành IT và Marketing thật sự phối hợp với nhau, phủ từ cổng G1–G3 đến cuối kỳ (FINAL).
                 </p>

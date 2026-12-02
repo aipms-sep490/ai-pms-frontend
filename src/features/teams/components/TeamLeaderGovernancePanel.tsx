@@ -210,7 +210,7 @@ export function TeamLeaderGovernancePanel({
       )}
 
       {forceModalOpen && team && (
-        <Modal open title="Cưỡng chế đổi Trưởng nhóm (Q-X-21)" busy={busy} onClose={() => setForceModalOpen(false)}>
+        <Modal open title="Khoa chỉ định đổi Trưởng nhóm" busy={busy} onClose={() => setForceModalOpen(false)}>
           <div className="space-y-3 text-sm">
             <p className="text-xs text-ink-muted">
               Chuyển quyền Trưởng nhóm ngay lập tức, tự hủy các đơn đang chờ và gửi thông báo cho Trưởng nhóm cũ, Trưởng nhóm mới và GVHD.
@@ -248,7 +248,7 @@ export function TeamLeaderGovernancePanel({
       )}
 
       {unlockModalOpen && team && (
-        <Modal open title="Mở khóa nhóm (TK-W1-11)" busy={busy} onClose={() => setUnlockModalOpen(false)}>
+        <Modal open title="Mở khóa điều chỉnh nhóm ngoại lệ" busy={busy} onClose={() => setUnlockModalOpen(false)}>
           <div className="space-y-3 text-sm">
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-ink">Lý do mở khóa *</span>

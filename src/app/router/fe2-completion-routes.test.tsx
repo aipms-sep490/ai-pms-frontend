@@ -13,9 +13,9 @@ import { getHomePath, getWorkspaceRole } from '../../features/auth/utils/role-ac
 const elements = (path: string) => (matchRoutes(appRouter.routes, path) ?? []).map(match => match.route.element).filter(isValidElement)
 
 describe('FE2 route boundaries', () => {
-  it.each(['/academic/governance', '/academic/project-periods/3/policy'])('opens %s for Admin without a department assignment', path => {
+  it.each(['/academic/governance', '/academic/project-periods/3/policy'])('restricts %s to department staff (Admin isolated from academic configuration)', path => {
     const rows = elements(path)
-    expect(rows.find(row => row.type === RoleRoute)?.props).toEqual({ allowed: ['department', 'admin'] })
+    expect(rows.find(row => row.type === RoleRoute)?.props).toEqual({ allowed: ['department'] })
     expect(rows.some(row => row.type === DepartmentAcademicScopeRoute)).toBe(false)
   })
   it('keeps agreement outside ACTIVE while preserving the task execution guard', () => {

@@ -440,7 +440,7 @@ export function AcademicKnowledgeManagementPage() {
             </div>
           )}
         </div>
-        <ConfigModeFrame mode={mode} dirty={draftDirty} busy={busy} onEdit={() => { setDraftSnapshot(snapshot()); setMode('edit') }} onCancel={cancelDraft} onSave={() => formRef.current?.requestSubmit()} saveLabel={busy ? 'Đang xử lý…' : 'Lưu bản nháp'} editDisabled={!ready} saveDisabled={!ready || (!selected && !admin && !departmentId)} allowSaveUnchanged navigationGuard={false} blastRadius="Bản nháp mới chỉ nằm trong kho quản lý. Trợ lý AI chỉ dùng tài liệu sau khi công bố; phạm vi khoa, kỳ và thời gian hiệu lực quyết định tài liệu nào được dùng. Phiên bản đang công bố có thể bị thu hồi khi công bố bản mới.">
+        <ConfigModeFrame mode={mode} dirty={draftDirty} busy={busy} onEdit={() => { setDraftSnapshot(snapshot()); setMode('edit') }} onCancel={cancelDraft} onSave={() => formRef.current?.requestSubmit()} saveLabel={busy ? 'Đang xử lý…' : 'Lưu bản nháp'} editDisabled={!ready} saveDisabled={!ready || (!selected && !admin && !departmentId)} allowSaveUnchanged navigationGuard blastRadius="Bản nháp mới chỉ nằm trong kho quản lý. Trợ lý AI chỉ dùng tài liệu sau khi công bố; phạm vi khoa, kỳ và thời gian hiệu lực quyết định tài liệu nào được dùng. Phiên bản đang công bố có thể bị thu hồi khi công bố bản mới.">
         <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs"><h2 className="font-heading text-lg font-semibold text-ink">{selected ? `Phiên bản mới: ${selected.title}` : 'Tạo tài liệu'}</h2>
           <form ref={formRef} onSubmit={event => { event.preventDefault(); void save() }} className="mt-4 space-y-3">
             <fieldset disabled={busy || !ready} className="min-w-0 space-y-3">

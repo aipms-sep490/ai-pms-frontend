@@ -53,6 +53,12 @@ export interface ReviewGate3ScheduleDto {
   concurrencyToken: string
 }
 
+export interface PeriodDefenseEvaluatorDto {
+  userId: number
+  fullName: string
+  role: string
+}
+
 export interface PeriodDefenseSessionDto {
   id: number
   projectId: number
@@ -68,6 +74,7 @@ export interface PeriodDefenseSessionDto {
   status: string
   concurrencyToken: string
   canCancel: boolean
+  evaluators?: PeriodDefenseEvaluatorDto[]
 }
 
 export const getPlannerRooms = (signal?: AbortSignal) => httpGet<RoomDto[]>('/rooms', signal)

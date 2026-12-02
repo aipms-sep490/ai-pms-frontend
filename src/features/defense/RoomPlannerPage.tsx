@@ -15,9 +15,10 @@ import { DefenseChangeRequestsPanel } from './DefenseChangeRequestsPanel'
 import { Gate3ScheduleChangePanel } from './Gate3ScheduleChangePanel'
 import { RoomCatalogPanel } from './RoomCatalogPanel'
 import { PeriodCalendarPanel } from './PeriodCalendarPanel'
-import { listStandbyPool, standbySwapEvaluator, type StandbyPoolMember } from './defense-v4-api'
+import { addStandbyPoolMember, listStandbyPool, standbySwapEvaluator, type StandbyPoolMember } from './defense-v4-api'
 import { displayLabel } from '../../components/ui/display-label'
-import { HttpError } from '../../services/http/http-client'
+import { HttpError, httpGet } from '../../services/http/http-client'
+import type { PagedResult } from '../../types/backend'
 import {
   applyDefenseSchedule,
   applyGate3Schedule,
@@ -28,7 +29,7 @@ import {
   previewDefenseSchedule,
   previewGate3Schedule,
 } from './room-planner-api'
-import type { AutoSchedulePreview, DefenseAllocation, ReviewGate3ScheduleDto, RoomDto, RoomSchedulingExclusion } from './room-planner-api'
+import type { AutoSchedulePreview, DefenseAllocation, PeriodDefenseEvaluatorDto, ReviewGate3ScheduleDto, RoomDto, RoomSchedulingExclusion } from './room-planner-api'
 
 const nextDayVietnam = () => new Date(Date.now() + 86400000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' })
 
@@ -63,6 +64,7 @@ function plannerError(reason: unknown, fallback: string): string {
 
 interface PublishedSession {
   key: string
+  sessionId?: number
   projectId: number
   projectCode?: string | null
   projectTitle?: string | null
@@ -71,6 +73,7 @@ interface PublishedSession {
   startAt: string
   endAt: string
   status: string
+  evaluators?: PeriodDefenseEvaluatorDto[]
   gate3?: ReviewGate3ScheduleDto
 }
 
@@ -86,9 +89,10 @@ async function readPublished(periodId: number, gate: 'R3' | 'R4', signal?: Abort
   }
   const sessions = await getPeriodDefenseSessions(periodId, undefined, signal)
   return sessions.filter(item => item.status === 'SCHEDULED').map(item => ({
-    key: `R4-${item.id}`, projectId: item.projectId, projectCode: item.projectCode,
+    key: `R4-${item.id}`, sessionId: item.id, projectId: item.projectId, projectCode: item.projectCode,
     projectTitle: item.projectTitle, roomId: item.roomId,
     roomCode: item.roomCode, startAt: item.startAt, endAt: item.endAt, status: item.status,
+    evaluators: item.evaluators ?? [],
   }))
 }
 
@@ -191,6 +195,11 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
   }
   const activeRooms = rooms.filter((room) => room.status === 'ACTIVE')
   const [standbyPool, setStandbyPool] = useState<StandbyPoolMember[]>([])
+  const [standbyLecturers, setStandbyLecturers] = useState<Array<{ userId: number; fullName: string; departmentId: number }>>([])
+  const [standbyMajors, setStandbyMajors] = useState<Array<{ id: number; code?: string; name: string; departmentId: number }>>([])
+  const [newStandbyUserId, setNewStandbyUserId] = useState('')
+  const [newStandbyMajorId, setNewStandbyMajorId] = useState('')
+  const [addingStandby, setAddingStandby] = useState(false)
   const [swapSessionId, setSwapSessionId] = useState('')
   const [swapReplacedId, setSwapReplacedId] = useState('')
   const [swapReplacementId, setSwapReplacementId] = useState('')
@@ -205,13 +214,49 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
     void listStandbyPool(periodId)
       .then(list => { if (active) setStandbyPool(list) })
       .catch(() => { if (active) setStandbyPool([]) })
+    void httpGet<PagedResult<{ userId: number; fullName: string; departmentId: number }>>('/supervisors?page=1&pageSize=100')
+      .then(res => { if (active) setStandbyLecturers(res.items ?? []) })
+      .catch(() => { if (active) setStandbyLecturers([]) })
+    void httpGet<Array<{ id: number; code?: string; name: string; departmentId: number }>>('/academic/majors')
+      .then(list => { if (active) setStandbyMajors(Array.isArray(list) ? list : []) })
+      .catch(() => { if (active) setStandbyMajors([]) })
     return () => { active = false }
   }, [periodId, targetGate])
+
+  const selectedSwapSession = useMemo(
+    () => published.find(s => s.sessionId != null && String(s.sessionId) === swapSessionId) ?? null,
+    [published, swapSessionId],
+  )
+  const swapSessionEvaluators = selectedSwapSession?.evaluators ?? []
+
+  const handleAddStandbyMember = async () => {
+    const uid = Number(newStandbyUserId)
+    const mid = Number(newStandbyMajorId)
+    const lecturer = standbyLecturers.find(l => l.userId === uid)
+    const major = standbyMajors.find(m => m.id === mid)
+    const deptId = lecturer?.departmentId ?? major?.departmentId ?? 0
+    if (!uid || !mid || !deptId) {
+      setSwapError('Vui lòng chọn giảng viên và chuyên ngành để thêm vào danh sách giám khảo dự bị.')
+      return
+    }
+    setAddingStandby(true); setSwapError(''); setSwapNotice('')
+    try {
+      const added = await addStandbyPoolMember({ projectPeriodId: periodId, userId: uid, majorId: mid, departmentId: deptId, isAvailable: true })
+      setStandbyPool(prev => [...prev.filter(x => x.id !== added.id && x.userId !== added.userId), added])
+      setNewStandbyUserId('')
+      setNewStandbyMajorId('')
+      setSwapNotice(`Đã thêm ${added.fullName} vào danh sách giám khảo dự bị của kỳ.`)
+    } catch (reason) {
+      setSwapError(plannerError(reason, 'Không thể thêm giảng viên vào danh sách giám khảo dự bị.'))
+    } finally {
+      setAddingStandby(false)
+    }
+  }
 
   const handleStandbySwap = async () => {
     const sId = Number(swapSessionId), oldId = Number(swapReplacedId), newId = Number(swapReplacementId)
     if (!sId || !oldId || !newId || swapReason.trim().length < 5) {
-      setSwapError('Nhập đầy đủ phiên bảo vệ, ID giám khảo cần thay, giám khảo Standby và lý do (≥ 5 ký tự).')
+      setSwapError('Chọn đầy đủ phiên bảo vệ, giám khảo cần thay, giám khảo dự bị và lý do (≥ 5 ký tự).')
       return
     }
     setSwapBusy(true); setSwapError(''); setSwapNotice('')
@@ -221,7 +266,7 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
       setSwapReason('')
       refreshPublished()
     } catch (reason) {
-      setSwapError(plannerError(reason, 'Không thể hoán đổi giám khảo dự bị. Kiểm tra xung đột D17 hoặc lịch trùng.'))
+      setSwapError(plannerError(reason, 'Không thể hoán đổi giám khảo dự bị. Kiểm tra xung đột lợi ích hoặc lịch trùng.'))
     } finally {
       setSwapBusy(false)
     }
@@ -335,8 +380,8 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
       title={`Phòng & lập lịch ${targetGate === 'R3' ? 'Gate 3 (Thẩm định chuyên môn)' : 'Gate 4 (Hội đồng bảo vệ)'}`}
       eyebrow="Điều phối phòng và lịch trình"
       description={periodMeta
-        ? `${periodMeta.code} · ${periodMeta.name} — Chọn phòng mọi tầng đang hoạt động (ca 45p/60p theo POL-06), loại trừ ca nếu cần, rồi xem trước và duyệt công bố.`
-        : 'Chọn phòng mọi tầng đang hoạt động (ca 45p/60p theo POL-06), loại trừ ca nếu cần, rồi xem trước và duyệt công bố.'}
+        ? `${periodMeta.code} · ${periodMeta.name} — Chọn phòng mọi tầng đang hoạt động (ca 45p đơn ngành / 60p liên ngành), loại trừ ca nếu cần, rồi xem trước và duyệt công bố.`
+        : 'Chọn phòng mọi tầng đang hoạt động (ca 45p đơn ngành / 60p liên ngành), loại trừ ca nếu cần, rồi xem trước và duyệt công bố.'}
     >
       <fieldset disabled={busy} className="min-w-0 space-y-5">
         <StatTileRow
@@ -475,7 +520,7 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
                 </p>
               )}
               <p className="mt-3 text-sm text-ink-muted">
-                {activeRooms.length} phòng hoạt động trên mọi tầng (chuẩn POL-06: 45p đơn ngành / 60p liên ngành) · {exclusions.length} mục loại trừ chỉ áp dụng cho lần xếp lịch này.
+                {activeRooms.length} phòng hoạt động trên mọi tầng (45 phút đơn ngành / 60 phút liên ngành) · {exclusions.length} mục loại trừ chỉ áp dụng cho lần xếp lịch này.
               </p>
             </div>
 
@@ -597,16 +642,26 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
               {!publishedLoading && !publishedError && filteredPublished.length > 0 && <div className="max-h-96 overflow-auto rounded-lg border border-hairline">
                 <Table aria-label={`Danh sách lịch đã công bố ${targetGate}`}>
                   <TableHead><TableRow head>
+                    {targetGate === 'R4' && <TableHeaderCell>Mã phiên</TableHeaderCell>}
                     <TableHeaderCell>Đồ án</TableHeaderCell>
                     <TableHeaderCell>Thời gian</TableHeaderCell>
                     <TableHeaderCell>Phòng</TableHeaderCell>
+                    {targetGate === 'R4' && <TableHeaderCell>Hội đồng / Giám khảo</TableHeaderCell>}
                     <TableHeaderCell>Trạng thái</TableHeaderCell>
                     {targetGate === 'R3' && <TableHeaderCell>Thao tác</TableHeaderCell>}
                   </TableRow></TableHead>
                   <TableBody>{publishedPager.paginatedItems.map(item => <TableRow key={item.key}>
+                    {targetGate === 'R4' && <TableCell className="font-mono text-xs text-ink-muted">{item.sessionId ? `#${item.sessionId}` : '—'}</TableCell>}
                     <TableCell className="font-semibold">{projectDisplay(item.projectId, item.projectCode, item.projectTitle)}</TableCell>
                     <TableCell>{new Date(item.startAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</TableCell>
                     <TableCell>{item.roomCode ?? 'Chưa có phòng'}</TableCell>
+                    {targetGate === 'R4' && (
+                      <TableCell className="text-xs text-ink-soft">
+                        {item.evaluators && item.evaluators.length > 0
+                          ? item.evaluators.map(ev => ev.fullName).join(', ')
+                          : 'Chưa cập nhật thành viên'}
+                      </TableCell>
+                    )}
                     <TableCell><StatusBadge tone="success" label={item.status === 'Đã công bố' ? item.status : displayLabel(item.status)} /></TableCell>
                     {targetGate === 'R3' && <TableCell>{item.gate3 &&
                       <button type="button" className="min-h-11 font-semibold text-primary underline" onClick={() => setEditingGate3(item.gate3!)}>Đổi phòng/ca</button>}</TableCell>}
@@ -630,43 +685,112 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
               /></div>}
             </section>
             {targetGate === 'R4' && (
-              <section className="rounded-2xl border border-hairline bg-card p-4 shadow-xs space-y-3" aria-label="Standby Pool và Hoán đổi 1 chạm">
+              <section className="rounded-2xl border border-hairline bg-card p-4 shadow-xs space-y-4" aria-label="Danh sách Giám khảo dự bị và Hoán đổi 1 chạm">
                 <div>
-                  <h2 className="text-base font-bold text-ink">Standby Pool &amp; Hoán đổi giám khảo 1 chạm (POL-06)</h2>
+                  <h2 className="text-base font-bold text-ink">Giám khảo dự bị &amp; Hoán đổi nhanh</h2>
                   <p className="text-xs text-ink-muted">
-                    Hoán đổi giám khảo bận đột xuất bằng giảng viên dự phòng cùng chuyên ngành trong kỳ (tự động kiểm D17 và thu hồi/cấp lại phân công Defense chưa chốt).
+                    Quản lý danh sách giảng viên dự bị và hoán đổi giám khảo bận đột xuất cùng chuyên ngành trong kỳ (tự động kiểm tra xung đột lợi ích và đồng bộ các phiếu chưa chốt).
                   </p>
                 </div>
+
+                {standbyLecturers.length > 0 && standbyMajors.length > 0 && (
+                  <div className="rounded-xl border border-hairline bg-canvas p-3 space-y-2">
+                    <div className="text-xs font-semibold text-ink">Thêm giảng viên vào danh sách dự bị ({standbyPool.length} hiện có)</div>
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      <select
+                        aria-label="Chọn giảng viên dự bị mới"
+                        className="min-h-10 rounded-lg border border-hairline bg-card px-2.5 text-xs text-ink"
+                        value={newStandbyUserId}
+                        onChange={e => setNewStandbyUserId(e.target.value)}
+                      >
+                        <option value="">Chọn giảng viên…</option>
+                        {standbyLecturers.map(l => (
+                          <option key={l.userId} value={l.userId}>{l.fullName}</option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label="Chọn chuyên ngành giám khảo dự bị"
+                        className="min-h-10 rounded-lg border border-hairline bg-card px-2.5 text-xs text-ink"
+                        value={newStandbyMajorId}
+                        onChange={e => setNewStandbyMajorId(e.target.value)}
+                      >
+                        <option value="">Chọn chuyên ngành…</option>
+                        {standbyMajors.map(m => (
+                          <option key={m.id} value={m.id}>{m.code ? `${m.code} · ${m.name}` : m.name}</option>
+                        ))}
+                      </select>
+                      <Button size="sm" variant="secondary" disabled={addingStandby || !newStandbyUserId || !newStandbyMajorId} onClick={() => void handleAddStandbyMember()}>
+                        {addingStandby ? 'Đang thêm…' : '+ Thêm vào danh sách dự bị'}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <input
-                    aria-label="ID phiên bảo vệ cần hoán đổi"
-                    className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
-                    placeholder="ID phiên bảo vệ"
-                    value={swapSessionId}
-                    onChange={e => setSwapSessionId(e.target.value)}
-                  />
-                  <input
-                    aria-label="ID giám khảo cần thay thế"
-                    className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
-                    placeholder="ID giám khảo cần thay"
-                    value={swapReplacedId}
-                    onChange={e => setSwapReplacedId(e.target.value)}
-                  />
+                  {published.some(p => p.sessionId != null) ? (
+                    <select
+                      aria-label="Chọn phiên bảo vệ cần hoán đổi"
+                      className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
+                      value={swapSessionId}
+                      onChange={e => { setSwapSessionId(e.target.value); setSwapReplacedId('') }}
+                    >
+                      <option value="">Chọn phiên bảo vệ…</option>
+                      {published.filter(p => p.sessionId != null).map(session => (
+                        <option key={session.sessionId} value={session.sessionId}>
+                          #{session.sessionId} · {session.projectCode || `Đồ án #${session.projectId}`} ({session.roomCode ?? 'Chưa có phòng'})
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      aria-label="ID phiên bảo vệ cần hoán đổi"
+                      className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
+                      placeholder="Chưa có phiên đã công bố"
+                      value={swapSessionId}
+                      onChange={e => setSwapSessionId(e.target.value)}
+                    />
+                  )}
+                  {swapSessionEvaluators.length > 0 ? (
+                    <select
+                      aria-label="Chọn giám khảo cần thay thế"
+                      className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
+                      value={swapReplacedId}
+                      onChange={e => setSwapReplacedId(e.target.value)}
+                    >
+                      <option value="">Chọn giám khảo cần thay…</option>
+                      {swapSessionEvaluators.map(ev => (
+                        <option key={ev.userId} value={ev.userId}>
+                          {ev.fullName} ({displayLabel(ev.role)})
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      aria-label="ID giám khảo cần thay thế"
+                      className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
+                      placeholder="Chọn phiên để tải giám khảo"
+                      value={swapReplacedId}
+                      onChange={e => setSwapReplacedId(e.target.value)}
+                    />
+                  )}
                   <select
-                    aria-label="Chọn giám khảo Standby dự phòng"
+                    aria-label="Chọn giám khảo dự bị thay thế"
                     className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
                     value={swapReplacementId}
                     onChange={e => setSwapReplacementId(e.target.value)}
                   >
-                    <option value="">Chọn GK Standby ({standbyPool.length})…</option>
-                    {standbyPool.map(member => (
-                      <option key={member.id} value={member.userId}>
-                        {member.fullName} (Ngành #{member.majorId})
-                      </option>
-                    ))}
+                    <option value="">Chọn giám khảo dự bị ({standbyPool.length})…</option>
+                    {standbyPool.map(member => {
+                      const majorName = standbyMajors.find(m => m.id === member.majorId)?.name
+                      return (
+                        <option key={member.id} value={member.userId}>
+                          {member.fullName}{majorName ? ` (${majorName})` : ''}
+                        </option>
+                      )
+                    })}
                   </select>
                   <input
-                    aria-label="Lý do hoán đổi Standby"
+                    aria-label="Lý do hoán đổi giám khảo"
                     className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
                     placeholder="Lý do (≥ 5 ký tự)"
                     value={swapReason}
@@ -676,7 +800,7 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
                 {swapError && <p role="alert" className="text-xs text-status-error-text">{swapError}</p>}
                 {swapNotice && <p role="status" className="text-xs text-status-success-text">{swapNotice}</p>}
                 <Button size="sm" variant="secondary" disabled={swapBusy} onClick={() => void handleStandbySwap()}>
-                  {swapBusy ? 'Đang hoán đổi…' : 'Hoán đổi giám khảo Standby'}
+                  {swapBusy ? 'Đang hoán đổi…' : 'Hoán đổi giám khảo dự bị'}
                 </Button>
               </section>
             )}

@@ -4,6 +4,7 @@ import { dateTimeLabel } from '../../execution/execution-utils'
 import './evaluator-detail.css'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { useActionConfirmation } from '../../../components/ui/useActionConfirmation'
 import * as api from '../../../services/api/evaluations.api'
 import { HttpError } from '../../../services/http/http-client'
@@ -342,7 +343,7 @@ export function EvaluatorAssignmentDetailPage() {
             onBatchFinalizeAll={() => void batchFinalizeAll()}
           />
 
-          <div className="evaluator-sticky-scorebar">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-card px-4 py-2.5 shadow-2xs">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Tiến trình:</span>
               <span className="rounded-full bg-canvas px-2.5 py-0.5 font-mono text-xs font-bold text-ink">

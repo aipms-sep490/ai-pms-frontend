@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { shiftIsoDate, todayVnIso } from '../../../components/ui/format'
 import type { DefenseSession } from '../defense-types'
 
 export interface RoomInfo {
@@ -59,21 +60,17 @@ export const DefenseTimetableGrid: React.FC<DefenseTimetableGridProps> = ({
   const [showOnlyFreeRooms, setShowOnlyFreeRooms] = useState<boolean>(false)
   const [selectedShift, setSelectedShift] = useState<'ALL' | 'MORNING' | 'AFTERNOON'>('ALL')
 
-  // Helper date navigation
+  // Helper date navigation (GMT+7 safe)
   const handlePrevDay = () => {
-    const d = new Date(currentDate)
-    d.setDate(d.getDate() - 1)
-    onDateChange?.(d.toISOString().slice(0, 10))
+    onDateChange?.(shiftIsoDate(currentDate, -1))
   }
 
   const handleNextDay = () => {
-    const d = new Date(currentDate)
-    d.setDate(d.getDate() + 1)
-    onDateChange?.(d.toISOString().slice(0, 10))
+    onDateChange?.(shiftIsoDate(currentDate, 1))
   }
 
   const handleToday = () => {
-    onDateChange?.(new Date().toISOString().slice(0, 10))
+    onDateChange?.(todayVnIso())
   }
 
   // Filter slots by shift

@@ -297,7 +297,7 @@ export function RubricManagementPage() {
           ? 'Sau khi gửi duyệt, bản nháp sẽ chỉ đọc cho đến khi có quyết định.'
           : kind === 'approve'
             ? requiresApprovalRef
-              ? `${versionContext} Bộ môn hiện chỉ có 1 Giáo vụ hoạt động (QD-07): bắt buộc nhập số quyết định/văn bản phê duyệt của Trưởng khoa (tối thiểu 5 ký tự) để lưu kiểm toán.`
+              ? `${versionContext} Bộ môn hiện chỉ có 1 Giáo vụ hoạt động: bắt buộc nhập số quyết định/văn bản phê duyệt của Trưởng khoa (tối thiểu 5 ký tự) để lưu kiểm toán.`
               : `${versionContext} Máy chủ sẽ kiểm tra quyền duyệt và nguyên tắc hai người.`
             : kind === 'reject'
               ? 'Nhập lý do để người gửi chỉnh sửa.'
@@ -321,7 +321,7 @@ export function RubricManagementPage() {
     if (decision === null) return
     const cloneCode = kind === 'clone' ? decision : null
     if (kind === 'reject' && !decision.trim()) { setError('Cần nhập lý do từ chối.'); return }
-    if (requiresApprovalRef && decision.trim().length < 5) { setError('Bộ môn có 1 giáo vụ bắt buộc nhập số quyết định phê duyệt tối thiểu 5 ký tự (QD-07).'); return }
+    if (requiresApprovalRef && decision.trim().length < 5) { setError('Bộ môn có 1 giáo vụ bắt buộc nhập số quyết định phê duyệt của Trưởng khoa (tối thiểu 5 ký tự).'); return }
     const operation = kind === 'publish' ? () => api.publishRubric(selected.id, selected.concurrencyToken)
       : kind === 'submit' ? () => api.submitRubricForApproval(selected.id, selected.concurrencyToken)
       : kind === 'approve' ? () => api.approveRubric(selected.id, selected.concurrencyToken, decision.trim() || null)
@@ -470,7 +470,7 @@ export function RubricManagementPage() {
         <div role="status" className="mt-3 rounded-lg border border-status-warning-border bg-status-warning-bg p-3 text-sm text-status-warning-text space-y-2">
           <p>
             {selected.requiresApprovalReferenceForSelfApproval
-              ? 'Đang chờ phê duyệt — Bộ môn chỉ có 1 Giáo vụ hoạt động (QD-07): cho phép tự duyệt khi nhập số quyết định của Trưởng khoa.'
+              ? 'Đang chờ phê duyệt — Bộ môn chỉ có 1 Giáo vụ hoạt động: cho phép tự duyệt khi nhập số quyết định của Trưởng khoa.'
               : 'Đang chờ phê duyệt — áp dụng nguyên tắc 4 mắt (người trình không tự duyệt khi bộ môn có từ 2 Giáo vụ trở lên).'}
           </p>
           {selected.approvals && selected.approvals.length > 0 && (

@@ -15,7 +15,7 @@ import { DepartmentAcademicScopeRoute } from '../../features/department/componen
 import { ChatPage } from '../../features/chat/ChatPage'
 import { DepartmentDocumentsPage } from '../../features/department-documents/DepartmentDocumentsPage'
 import {
-  MilestoneTemplatesPage, WorkflowPreviewPage, ProfileVerificationsPage, LecturerWorkspacePage, SupervisorProfilePage,
+  MilestoneTemplatesPage, ProfileVerificationsPage, LecturerWorkspacePage, SupervisorProfilePage,
   SupervisorProjectWorkspacePage, SupervisorProgressReviewPage, SupervisorFinalSubmissionPage, SupervisorProjectResultPage, WeeklyAssessmentsPage, IndividualProcessScoringPage,
   MentorProjectWorkspacePage, MentorWorkspacePage, OverviewPage, ActiveProjectWorkspacePage, TaskBoardPage, TaskDetailPage,
   ProgressReportsPage, MeetingsPage, CreateMeetingPage, MeetingDetailPage, MeetingVideoRoomPage, ProgressReportDetailPage,
@@ -199,7 +199,7 @@ export const appRouter = createBrowserRouter([{ element: <RouteFrame />, errorEl
         ],
       },
       {
-        element: <RoleRoute allowed={['department', 'admin']} />,
+        element: <RoleRoute allowed={['department']} />,
         children: [
           { path: 'academic', element: <AcademicStructurePage /> },
           { path: 'academic/governance', element: <AcademicGovernancePage /> },
@@ -266,7 +266,6 @@ export const appRouter = createBrowserRouter([{ element: <RouteFrame />, errorEl
         ],
       },
 
-      ...(env.workflowPreviewEnabled ? [{ path: 'preview/workflows', element: <WorkflowPreviewPage /> }] : []),
       { path: '*', element: <NotFoundPage /> },
     ],
   },

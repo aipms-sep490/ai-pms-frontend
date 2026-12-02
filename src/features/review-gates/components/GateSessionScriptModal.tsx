@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { displayLabel } from '../../../components/ui/display-label'
+import { formatVnDate, formatVnDateTime, todayVnIso } from '../../../components/ui/format'
 import { GateScriptAiPanel } from '../../ai-suite/DefenseMockPanel'
 import { getPlannerRooms, type RoomDto } from '../../defense/room-planner-api'
 import { localDateTime, toUtcDateTime } from '../../execution/execution-utils'
@@ -108,7 +109,7 @@ export const GateSessionScriptModal: React.FC<GateSessionScriptModalProps> = ({
       id: `rem-${Date.now()}`,
       title: newRemediationTitle.trim(),
       assignee: newRemediationAssignee,
-      dueDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10), // 5 business days
+      dueDate: todayVnIso(5), // 5 business days (GMT+7)
       required: true,
     }
     setScript((prev) => ({
@@ -188,14 +189,14 @@ export const GateSessionScriptModal: React.FC<GateSessionScriptModalProps> = ({
       `BIÊN BẢN VÀ KỊCH BẢN PHIÊN BẢO VỆ / THẨM ĐỊNH - ${script.gateCode}`,
       `Đồ án: [${script.projectCode}] ${script.projectTitle}`,
       `Hình thức: ${isOnline ? 'ONLINE (LiveKit)' : `OFFLINE (Phòng ${script.roomCode || 'A-201'})`}`,
-      `Thời gian: ${script.scheduledStartAt} - ${script.scheduledEndAt}`,
+      `Thời gian: ${formatVnDateTime(script.scheduledStartAt)} - ${formatVnDateTime(script.scheduledEndAt)}`,
       `Kết luận: ${displayLabel(script.verdict)}`,
       `-----------------------------------------`,
       `DANH SÁCH CÂU HỎI VẤN ĐÁP (Q&A):`,
       ...script.qaLog.map((q, i) => `${i + 1}. Người hỏi: ${q.askerName} -> Câu hỏi: ${q.question} | Trả lời: ${q.answeredBy} (${displayLabel(q.evaluation)})`),
       `-----------------------------------------`,
       `DANH MỤC YÊU CẦU SỬA ĐỔI:`,
-      ...script.remediationItems.map((r, i) => `${i + 1}. ${r.title} (Giao cho: ${r.assignee}, Hạn: ${r.dueDate})`),
+      ...script.remediationItems.map((r, i) => `${i + 1}. ${r.title} (Giao cho: ${r.assignee}, Hạn: ${formatVnDate(r.dueDate)})`),
     ]
     const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' })
     const url = URL.createObjectURL(blob)
@@ -415,7 +416,7 @@ export const GateSessionScriptModal: React.FC<GateSessionScriptModalProps> = ({
                       id: `ai-rem-${Date.now()}-${idx}`,
                       title,
                       assignee: newRemediationAssignee,
-                      dueDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+                      dueDate: todayVnIso(5),
                       required: true,
                     })),
                   ],
@@ -763,7 +764,7 @@ export const GateSessionScriptModal: React.FC<GateSessionScriptModalProps> = ({
                         </span>
                         <div>
                           <div className="font-bold text-ink">{item.title}</div>
-                          <div className="text-xs text-ink-muted">Giao cho: <strong>{item.assignee}</strong> · Hạn chót: <strong>{item.dueDate}</strong></div>
+                          <div className="text-xs text-ink-muted">Giao cho: <strong>{item.assignee}</strong> · Hạn chót: <strong>{formatVnDate(item.dueDate)}</strong></div>
                         </div>
                       </div>
                       <button

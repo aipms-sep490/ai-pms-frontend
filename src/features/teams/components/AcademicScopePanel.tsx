@@ -204,11 +204,11 @@ export function AcademicScopePanel({
                     onChange={e => setHasIntegrationDeliverable(e.target.checked)}
                     className="accent-primary"
                   />
-                  Có hạng mục tích hợp liên ngành bắt buộc (INT-01 · POL-05)
+                  Có hạng mục sản phẩm tích hợp liên ngành bắt buộc
                 </label>
               )}
               <label className="block space-y-1">
-                <span className="text-ink-muted">Ghi chú ranh giới phân bổ &amp; đo lường Marketing (POL-04)</span>
+                <span className="text-ink-muted">Ghi chú ranh giới phân bổ &amp; đo lường Marketing</span>
                 <input
                   value={mktAttributionLimitsNote}
                   maxLength={500}

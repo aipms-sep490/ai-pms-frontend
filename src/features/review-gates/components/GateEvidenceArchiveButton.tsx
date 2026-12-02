@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { todayVnIso } from '../../../components/ui/format'
 import { downloadReviewGateEvidenceArchive } from '../api/review-gates-api'
 
 export function GateEvidenceArchiveButton({ projectId, gateCode, disabled = false }: {
@@ -15,7 +16,7 @@ export function GateEvidenceArchiveButton({ projectId, gateCode, disabled = fals
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement('a')
       anchor.href = url
-      anchor.download = `${projectId}_${gateCode}_Evidence_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.zip`
+      anchor.download = `${projectId}_${gateCode}_Evidence_${todayVnIso().replace(/-/g, '')}.zip`
       document.body.appendChild(anchor)
       anchor.click()
       anchor.remove()

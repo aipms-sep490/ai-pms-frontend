@@ -71,7 +71,7 @@ const mentorReferenceNote: Rule = { entities: ['PROJECT'], targets: {
   lecturer: id => ({ url: `/supervisor/projects/${id}/individual-process`, label: 'Xem nhận xét tham khảo của Mentor (20%)' }),
 } }
 const processScoringReady: Rule = { entities: ['PROJECT'], targets: {
-  lecturer: id => ({ url: `/supervisor/projects/${id}/individual-process`, label: 'Chấm điểm quá trình 20% (POL-03)' }),
+  lecturer: id => ({ url: `/supervisor/projects/${id}/individual-process`, label: 'Chấm điểm quá trình 20%' }),
 } }
 const risk: Rule = { entities: ['PROJECT'], targets: {
   student: { url: '/project/overview', label: 'Xem tiến độ đồ án hiện tại' }, lecturer: ownProjects,

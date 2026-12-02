@@ -37,6 +37,14 @@ export const updatePeriodDefenseRoomScheduling = (
 export const listStandbyPool = (periodId: number) =>
   httpGet<StandbyPoolMember[]>(`/defense-scheduling/v4/standby-pool?periodId=${periodId}`)
 
+export const addStandbyPoolMember = (body: {
+  projectPeriodId: number
+  userId: number
+  majorId: number
+  departmentId: number
+  isAvailable?: boolean
+}) => httpPost<StandbyPoolMember>('/defense-scheduling/v4/standby-pool', body)
+
 export const standbySwapEvaluator = (
   sessionId: number,
   body: { replacedUserId: number; replacementUserId: number; reason: string },

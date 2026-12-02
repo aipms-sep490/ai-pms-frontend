@@ -12,6 +12,7 @@ import { InlineAlert } from '../../components/ui/InlineAlert'
 import { ActionVerdict } from '../../components/ui/ActionVerdict'
 import { ListLoading } from '../../components/ui/ListLoading'
 import { PageLoading } from '../../components/ui/PageLoading'
+import { ScanStatusBadge } from '../../components/ui/ScanStatusBadge'
 import { StatTileRow } from '../../components/ui/StatTileRow'
 import { useActionConfirmation } from '../../components/ui/useActionConfirmation'
 import { services } from '../../services/service-gateway'
@@ -399,6 +400,7 @@ export function LockedPackageView({ projectId, packageData, lockStatus }: { proj
                       <span className="material-symbols-outlined shrink-0 text-[18px] text-primary" aria-hidden="true">description</span>
                       <span className="truncate">{file.fileName}</span>
                       {file.sizeBytes ? <span className="shrink-0 font-mono text-xs font-normal text-ink-muted">· {formatBytes(file.sizeBytes)}</span> : null}
+                      <ScanStatusBadge scanStatus={file.scanStatus} scanDetails={file.scanDetails} />
                     </button>
                     <div className="flex shrink-0 items-center gap-1.5">
                       <button

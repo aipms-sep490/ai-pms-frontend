@@ -2,6 +2,7 @@ import { Avatar } from '../../components/ui/Avatar'
 import { Modal } from '../../components/ui/Modal'
 import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal'
 import { Pagination } from '../../components/ui/Pagination'
+import { ScanStatusBadge } from '../../components/ui/ScanStatusBadge'
 import { StatTileRow } from '../../components/ui/StatTileRow'
 import { FilterToolbar } from '../../components/ui/FilterToolbar'
 import type { FilterChipItem } from '../../components/ui/FilterChips'
@@ -493,10 +494,11 @@ export function ProjectFilesPage() {
                     >
                       {file.fileName}
                     </button>
-                    <div className="mt-1.5 flex min-w-0 items-center gap-2 text-xs text-ink-muted">
+                    <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-2 text-xs text-ink-muted">
                       <span className="inline-flex shrink-0 items-center rounded-full border border-hairline bg-canvas px-2 py-0.5 font-semibold text-ink-soft">
                         {parentLabels[file.parentType] ?? 'Tệp đồ án'}
                       </span>
+                      <ScanStatusBadge scanStatus={file.scanStatus} scanDetails={file.scanDetails} />
                       {sourceHref ? (
                         <Link to={sourceHref} className="min-w-0 flex-1 truncate font-medium text-primary hover:underline" title={parentLabel}>
                           {parentLabel}

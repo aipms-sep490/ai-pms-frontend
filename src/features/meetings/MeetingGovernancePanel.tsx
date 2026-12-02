@@ -43,8 +43,8 @@ function allowedActionTransitions(current: ProjectActionItem['status']): Project
     case 'TODO': return ['TODO', 'IN_PROGRESS', 'BLOCKED', 'CANCELLED']
     case 'IN_PROGRESS': return ['IN_PROGRESS', 'BLOCKED', 'DONE', 'CANCELLED']
     case 'BLOCKED': return ['BLOCKED', 'TODO', 'IN_PROGRESS', 'CANCELLED']
-    case 'DONE': return ['DONE', 'IN_PROGRESS']
-    case 'CANCELLED': return ['CANCELLED', 'TODO']
+    case 'DONE': return ['DONE']
+    case 'CANCELLED': return ['CANCELLED']
     default: return ['TODO', 'IN_PROGRESS', 'BLOCKED', 'DONE', 'CANCELLED']
   }
 }
