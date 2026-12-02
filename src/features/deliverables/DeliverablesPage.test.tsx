@@ -136,10 +136,38 @@ describe('DeliverablesPage', () => {
     page(); await screen.findByText('Báo cáo thiết kế')
     fireEvent.click(screen.getByRole('button', { name: 'Nộp phiên bản' }))
     const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText(/Định dạng hỗ trợ:.*PDF, DOCX, XLSX, PPTX.*20 MiB/i)).toBeTruthy()
     fireEvent.change(within(dialog).getByLabelText('Tệp Báo cáo thiết kế'), { target: { files: [new File(['a'], 'report.pdf', { type: 'application/pdf' })] } })
     fireEvent.submit(within(dialog).getByRole('button', { name: 'Nộp phiên bản' }).closest('form')!)
     expect((await screen.findByRole('status')).textContent).toContain('Đã nộp phiên bản mới')
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('surfaces specific Vietnamese file validation errors for unsupported format and 413 payload too large', async () => {
+    api.submitDeliverableVersion
+      .mockRejectedValueOnce(new HttpError('bad format', 400, {
+        errors: { file: ['File extension and MIME type must match a supported format.'] },
+      }))
+      .mockRejectedValueOnce(new HttpError('too large', 413, {
+        code: 'UPLOAD_TOO_LARGE',
+        maxBytes: 20 * 1024 * 1024,
+      }))
+    page(); await screen.findByText('Báo cáo thiết kế')
+    fireEvent.click(screen.getByRole('button', { name: 'Nộp phiên bản' }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('Tệp Báo cáo thiết kế'), { target: { files: [new File(['a'], 'package.zip', { type: 'application/x-zip-compressed' })] } })
+    fireEvent.submit(within(dialog).getByRole('button', { name: 'Nộp phiên bản' }).closest('form')!)
+    await waitFor(() => {
+      const alerts = within(dialog).getAllByRole('alert').map(el => el.textContent).join(' ')
+      expect(alerts).toContain('Định dạng tệp hoặc kiểu nội dung (MIME) không được hỗ trợ')
+    })
+
+    fireEvent.submit(within(dialog).getByRole('button', { name: 'Nộp phiên bản' }).closest('form')!)
+    await waitFor(() => {
+      const alerts = within(dialog).getAllByRole('alert').map(el => el.textContent).join(' ')
+      expect(alerts).toContain('vượt quá giới hạn dung lượng cho phép')
+      expect(alerts).toContain('20 MiB')
+    })
   })
 
   it('offers a reload after a server read error without displaying raw backend detail or trace ID', async () => {

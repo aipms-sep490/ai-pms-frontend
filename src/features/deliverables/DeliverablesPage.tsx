@@ -1,4 +1,4 @@
-import { getUploadPolicy, validateUploadFile } from '../../services/api/upload-policies.api'
+import { getUploadPolicy, uploadPolicyLabel, validateUploadFile, type UploadPolicy } from '../../services/api/upload-policies.api'
 import { FilterToolbar } from '../../components/ui/FilterToolbar'
 import type { FilterChipItem } from '../../components/ui/FilterChips'
 import { Modal } from '../../components/ui/Modal'
@@ -84,6 +84,7 @@ function DeliverablesView() {
   const [showCreate, setShowCreate] = useState(false)
   const [editing, setEditing] = useState<Deliverable | null>(null)
   const [uploadTarget, setUploadTarget] = useState<Deliverable | null>(null)
+  const [uploadPolicy, setUploadPolicy] = useState<UploadPolicy | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Deliverable | null>(null)
   const [previewTarget, setPreviewTarget] = useState<DeliverableVersion['files'][number] | null>(null)
   const [reviewVersionTarget, setReviewVersionTarget] = useState<DeliverableVersion | null>(null)
@@ -152,6 +153,15 @@ function DeliverablesView() {
       .catch(() => { if (!controller.signal.aborted) setMilestones([]) })
     return () => controller.abort()
   }, [project.id])
+
+  useEffect(() => {
+    if (!uploadTarget || uploadPolicy) return
+    let active = true
+    void getUploadPolicy('DELIVERABLE_VERSION')
+      .then(policy => { if (active && policy) setUploadPolicy(policy) })
+      .catch(() => { /* Keep default policy hint if server policy fetch fails. */ })
+    return () => { active = false }
+  }, [uploadTarget, uploadPolicy])
 
   async function mutate(action: () => Promise<unknown>, message: string, refreshDetail = false, target?: ErrorTarget) {
     if (mutationLock.current) return
@@ -239,9 +249,18 @@ function DeliverablesView() {
     const input = event.currentTarget.elements.namedItem('file')
     const files = input instanceof HTMLInputElement ? input.files : null
     const file = files ? (typeof files.item === 'function' ? files.item(0) : files[0] ?? null) : null
-    if (!isUploadFile(file)) { setError({ message: 'Hãy chọn một tệp trước khi nộp phiên bản.', retryable: false, target: { kind: 'upload', id: item.id } }); return }
-    const problem = validateUploadFile(file, await getUploadPolicy('DELIVERABLE_VERSION').catch(() => null))
-    if (problem) { setError({ message: problem, retryable: false, target: { kind: 'upload', id: item.id } }); return }
+    if (!isUploadFile(file)) {
+      const msg = 'Hãy chọn một tệp hợp lệ (khác 0 byte) trước khi nộp phiên bản.'
+      setError({ message: msg, retryable: false, fieldErrors: { file: msg }, target: { kind: 'upload', id: item.id } })
+      return
+    }
+    const policy = uploadPolicy ?? await getUploadPolicy('DELIVERABLE_VERSION').catch(() => null)
+    if (policy && !uploadPolicy) setUploadPolicy(policy)
+    const problem = validateUploadFile(file, policy)
+    if (problem) {
+      setError({ message: problem, retryable: false, fieldErrors: { file: problem }, target: { kind: 'upload', id: item.id } })
+      return
+    }
     void mutate(
       () => api.submitDeliverableVersion(item.id, item.latestVersion, file, String(form.get('note') ?? '')),
       'Đã nộp phiên bản mới. Phiên bản cũ vẫn được giữ nguyên.',
@@ -396,7 +415,17 @@ function DeliverablesView() {
                   title={uploadTarget.title}
                   id={uploadTarget.id}
                   disabled={busy}
+                  policy={uploadPolicy}
                   error={error?.target?.kind === 'upload' && error.target.id === uploadTarget.id ? error.fieldErrors?.file : undefined}
+                  onFilePicked={(picked) => {
+                    if (!picked) return
+                    const issue = validateUploadFile(picked, uploadPolicy)
+                    if (issue) {
+                      setError({ message: issue, retryable: false, fieldErrors: { file: issue }, target: { kind: 'upload', id: uploadTarget.id } })
+                    } else if (error?.target?.kind === 'upload' && error.target.id === uploadTarget.id) {
+                      setError(null)
+                    }
+                  }}
                 />
               </div>
               <label className="ex-full">
@@ -802,16 +831,49 @@ function DefinitionForm({ item, majors, members, milestones, busy, fieldErrors, 
   )
 }
 
-function DeliverableFileInput({ title, id, disabled, error }: { title: string; id: number; disabled: boolean; error?: string }) {
+const DEFAULT_DELIVERABLE_ACCEPT = '.pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.zip'
+const DEFAULT_DELIVERABLE_POLICY_HINT = 'PDF, DOCX, XLSX, PPTX, PNG, JPG, JPEG, ZIP · tối đa 20 MiB'
+
+function DeliverableFileInput({ title, id, disabled, policy, error, onFilePicked }: {
+  title: string
+  id: number
+  disabled: boolean
+  policy: UploadPolicy | null
+  error?: string
+  onFilePicked?: (file: File | null) => void
+}) {
   const [fileName, setFileName] = useState('Chưa chọn tệp')
+  const hintId = `deliverable-file-hint-${id}`
+  const errorId = `deliverable-file-error-${id}`
+  const accept = policy?.allowedExtensions?.length ? policy.allowedExtensions.join(',') : DEFAULT_DELIVERABLE_ACCEPT
+  const hintText = policy ? uploadPolicyLabel(policy) : DEFAULT_DELIVERABLE_POLICY_HINT
+  const describedBy = error ? `${hintId} ${errorId}` : hintId
+
   return (
     <label>Chọn tệp
       <span className="deliverable-file-picker">
         <span>Chọn tệp</span>
         <small>{fileName}</small>
-        <input aria-label={`Tệp ${title}`} name="file" type="file" required disabled={disabled} aria-invalid={error ? true : undefined} aria-describedby={error ? `deliverable-file-error-${id}` : undefined} onChange={(event) => setFileName(event.target.files?.[0]?.name || 'Chưa chọn tệp')} />
+        <input
+          aria-label={`Tệp ${title}`}
+          name="file"
+          type="file"
+          accept={accept}
+          required
+          disabled={disabled}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+          onChange={(event) => {
+            const picked = event.target.files?.[0] ?? null
+            setFileName(picked?.name || 'Chưa chọn tệp')
+            onFilePicked?.(picked)
+          }}
+        />
       </span>
-      {error && <small id={`deliverable-file-error-${id}`} role="alert">{error}</small>}
+      <small id={hintId} className="text-xs text-ink-muted">
+        Định dạng hỗ trợ: {hintText}
+      </small>
+      {error && <small id={errorId} role="alert" className="text-xs font-medium text-status-error-text">{error}</small>}
     </label>
   )
 }

@@ -68,6 +68,25 @@ export interface ChecklistDiffPreviewDto {
   }>
 }
 
+export interface PreDefenseDraftFileDto {
+  id: number
+  fileName: string
+  contentType: string
+  sizeBytes: number
+  scanStatus?: string
+  scanDetails?: string | null
+}
+
+export interface PreDefenseDraftItemDto {
+  deliverableVersionId: number
+  deliverableId: number
+  title: string
+  versionNumber: number
+  versionStatus: string
+  wasRequired: boolean
+  files: PreDefenseDraftFileDto[]
+}
+
 export interface PreDefenseLockStatusDto {
   projectId: number
   projectStatus: string
@@ -85,6 +104,8 @@ export interface PreDefenseLockStatusDto {
   hasG3Checklist?: boolean
   lastReturnReason?: string | null
   lastReturnedAt?: string | null
+  draftNotes?: string | null
+  draftItems?: PreDefenseDraftItemDto[] | null
 }
 
 export const getProjectGateChecklist = (projectId: number, gateCode: string) =>

@@ -94,6 +94,7 @@ interface StudentReviewTimelineProps {
   timeline: StudentReviewTimelineDto
   isLeader: boolean
   isAuthenticated?: boolean
+  viewerRole?: 'student' | 'lecturer' | 'staff'
   currentUserId?: number | null
   currentUserMajorId?: number | null
   onToggleRole?: () => void
@@ -117,6 +118,7 @@ export function StudentReviewTimeline({
   timeline,
   isLeader,
   isAuthenticated = true,
+  viewerRole = 'student',
   currentUserId = null,
   currentUserMajorId = null,
   onToggleRole,
@@ -125,6 +127,7 @@ export function StudentReviewTimeline({
   readiness,
   onReload,
 }: StudentReviewTimelineProps) {
+  const isOversightViewer = viewerRole === 'staff' || viewerRole === 'lecturer'
   const [selectedGateCode, setSelectedGateCode] = useState(timeline.currentGateCode || timeline.gates[0]?.code)
   const [activeReqForSubmission, setActiveReqForSubmission] = useState<StudentGateRequirement | null>(null)
   const [showDefenseModal, setShowDefenseModal] = useState(false)
@@ -272,7 +275,18 @@ export function StudentReviewTimeline({
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="whitespace-nowrap rounded-lg border border-hairline bg-canvas px-3 py-1 text-xs text-ink-soft">
-              Vai trò hiện tại: <strong className={isLeader ? 'text-primary' : 'text-ink'}>{isLeader ? 'Trưởng nhóm' : isAuthenticated ? 'Thành viên nhóm' : 'Chưa xác thực'}</strong>
+              Vai trò hiện tại:{' '}
+              <strong className={isLeader || viewerRole === 'staff' ? 'text-primary' : 'text-ink'}>
+                {viewerRole === 'staff'
+                  ? 'Khoa / Bộ môn (Giám sát)'
+                  : viewerRole === 'lecturer'
+                    ? 'Giảng viên hướng dẫn'
+                    : isLeader
+                      ? 'Trưởng nhóm'
+                      : isAuthenticated
+                        ? 'Thành viên nhóm'
+                        : 'Chưa xác thực'}
+              </strong>
             </div>
             {onToggleRole && (
               <div className="flex items-center gap-1.5">
@@ -295,6 +309,20 @@ export function StudentReviewTimeline({
         {!isAuthenticated ? (
           <p className="mt-2.5 border-t border-hairline pt-2.5 text-xs leading-relaxed text-ink-soft">
             <strong className="text-ink">Thông báo phân quyền:</strong> Chưa phát hiện phiên làm việc sinh viên hợp lệ. Quyền nộp hồ sơ, sửa đổi minh chứng và các thao tác thẩm định chỉ dành cho sinh viên thuộc nhóm đồ án.
+          </p>
+        ) : viewerRole === 'staff' ? (
+          <p className="mt-2.5 flex items-start gap-2 border-t border-hairline pt-2.5 text-xs leading-relaxed text-ink-soft">
+            <span className="material-symbols-outlined mt-0.5 shrink-0 text-[16px] text-primary" aria-hidden="true">visibility</span>
+            <span>
+              <strong className="text-ink">Chế độ giám sát Khoa / Bộ môn:</strong> Theo dõi toàn bộ trạng thái các cổng thẩm định (G1–G3), minh chứng đã nộp, kết luận của Hội đồng Phản biện và bảng điểm quá trình 20% bên dưới.
+            </span>
+          </p>
+        ) : viewerRole === 'lecturer' ? (
+          <p className="mt-2.5 flex items-start gap-2 border-t border-hairline pt-2.5 text-xs leading-relaxed text-ink-soft">
+            <span className="material-symbols-outlined mt-0.5 shrink-0 text-[16px] text-primary" aria-hidden="true">school</span>
+            <span>
+              <strong className="text-ink">Chế độ theo dõi GVHD:</strong> Xem toàn bộ tiến độ minh chứng và kết luận Hội đồng Phản biện, đồng thời gửi nhận xét hướng dẫn hỗ trợ nhóm chuẩn bị hồ sơ.
+            </span>
           </p>
         ) : !isLeader ? (
           <p className="mt-2.5 flex items-start gap-2 border-t border-hairline pt-2.5 text-xs leading-relaxed text-status-warning-text">
@@ -628,6 +656,54 @@ export function StudentReviewTimeline({
             </div>
           )}
 
+          {/* Reviewer panel summary decisions (visible directly on the gate card for quick oversight) */}
+          {selectedGate.reviewerFeedbacks && selectedGate.reviewerFeedbacks.length > 0 && (
+            <div className="rounded-xl border border-hairline bg-canvas/70 p-3.5 text-xs space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-ink">
+                  Kết luận Hội đồng Phản biện · {selectedGate.code} ({selectedGate.reviewerFeedbacks.length})
+                </span>
+                {activeTab !== 'feedback' && (
+                  <button type="button" onClick={() => setActiveTab('feedback')} className="font-semibold text-primary hover:underline cursor-pointer">
+                    Xem chi tiết phản hồi
+                  </button>
+                )}
+              </div>
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {selectedGate.reviewerFeedbacks.map((item, idx) => (
+                  <li key={`${item.reviewerId}-${item.decidedAt ?? idx}-${idx}`} className="rounded-lg border border-hairline bg-card px-3 py-2 space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="font-semibold text-ink">{item.reviewerName}</span>
+                      <div className="flex flex-wrap items-center gap-1">
+                        {item.roundNumber != null && (
+                          <span className="rounded-full border border-hairline bg-canvas px-2 py-0.5 text-xs font-medium text-ink-soft">
+                            Vòng {item.roundNumber}
+                          </span>
+                        )}
+                        {item.decision && (
+                          <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${
+                            item.decision === 'PASSED'
+                              ? 'border-status-success-border bg-status-success-bg text-status-success-text'
+                              : item.decision === 'REVISION_REQUIRED'
+                              ? 'border-status-warning-border bg-status-warning-bg text-status-warning-text'
+                              : 'border-hairline bg-canvas text-ink-soft'
+                          }`}>
+                            {gateStatusLabels[item.decision as GateStatus] ?? displayLabel(item.decision)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    {item.notes ? (
+                      <p className="text-xs text-ink-soft line-clamp-2">{item.notes}</p>
+                    ) : (
+                      <p className="text-xs text-ink-muted italic">Không có nhận xét bổ sung.</p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* Compact gate-scoped supervisor advice banner when present (never shown when empty or on Feedback tab) */}
           {activeTab !== 'feedback' && gateFeedbacks.length > 0 && (
             <div className="rounded-xl border border-primary/20 bg-primary-subtle/50 p-3.5 text-xs">
@@ -875,6 +951,9 @@ export function StudentReviewTimeline({
                                 : (uploadCheck.reason || timeline.capabilities?.blockingReasons?.[0])
 
                               if (!canUploadThis) {
+                                if (isOversightViewer) {
+                                  return <span className="text-xs font-medium text-ink-muted">Chỉ xem</span>
+                                }
                                 return (
                                   <div className="flex flex-col items-end gap-0.5">
                                     <button
@@ -918,7 +997,7 @@ export function StudentReviewTimeline({
                 </Table>
               </div>
 
-              {onSubmitForReview && !isGateLocked && (
+              {onSubmitForReview && !isGateLocked && (!isOversightViewer || isGateFrozenInReview) && (
                 <div className="space-y-2 border-t border-hairline pt-3">
                   {isGateFrozenInReview ? (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-status-success-border bg-status-success-bg px-3.5 py-2.5 text-xs text-status-success-text">
@@ -990,7 +1069,7 @@ export function StudentReviewTimeline({
                           </div>
                           {item.decidedAt && <time dateTime={item.decidedAt}>{dateTimeLabel(item.decidedAt)}</time>}
                         </div>
-                        <p className="whitespace-pre-wrap text-sm text-ink">{item.notes}</p>
+                        <p className="whitespace-pre-wrap text-sm text-ink">{item.notes || 'Không có nhận xét bổ sung.'}</p>
                       </li>
                     ))}
                   </ul>

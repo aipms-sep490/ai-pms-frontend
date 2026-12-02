@@ -141,4 +141,23 @@ describe('COLD checklist page', () => {
     expect(await screen.findByText('Còn báo cáo bắt buộc chưa nộp')).toBeTruthy()
     expect(screen.getByText('Software Requirement')).toBeTruthy()
   })
+
+  it('renders a clear non-error empty state with return link when no Cold package is applied (404)', async () => {
+    api.getColdChecklist.mockRejectedValueOnce(new HttpError('not found', 404, { code: 'NOT_FOUND' }))
+    const access: ExecutionAccess = {
+      project: { id: 9, title: 'Quản lý đồ án', status: 'ACTIVE' } as ExecutionAccess['project'],
+      actor: 'supervisor',
+      canManageStructure: false,
+      currentUserId: 7,
+      routeBase: '/supervisor/projects/9',
+    }
+    const router = createMemoryRouter([{
+      element: <ExecutionAccessProvider value={access}><Outlet /></ExecutionAccessProvider>,
+      children: [{ path: '/supervisor/projects/9/cold-reports', element: <ColdChecklistPage /> }],
+    }], { initialEntries: ['/supervisor/projects/9/cold-reports'] })
+    render(<RouterProvider router={router} />)
+    expect(await screen.findByText('Chưa áp dụng danh mục Chấm nguội (Cold)')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Quay lại Gói bàn giao cuối' }).getAttribute('href')).toBe('/supervisor/projects/9/final-submission')
+  })
 })

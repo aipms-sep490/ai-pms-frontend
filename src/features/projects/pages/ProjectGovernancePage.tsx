@@ -19,6 +19,8 @@ import { useParams } from 'react-router-dom'
 import { getMeetings } from '../../../services/api/meetings.api'
 import { getProgressReports } from '../../../services/api/progress-reports.api'
 import { getProject } from '../../../services/api/projects.api'
+import { getProjectIndividualProcessScores } from '../../../services/api/evaluations.api'
+import { getStudentReviewTimeline } from '../../review-gates/api/review-gates-api'
 import { readAllPages } from '../../../services/api/paged-read'
 import { HttpError } from '../../../services/http/http-client'
 import * as api from '../api/project-governance-api'
@@ -248,7 +250,11 @@ export function ProjectGovernancePage() {
               { icon: 'admin_panel_settings', label: 'Quyền điều phối', value: canManage ? 'Chủ trì' : 'Chỉ xem', tone: canManage ? 'success' : 'neutral', caption: canManage ? 'Bộ môn chủ trì có quyền thiết lập.' : 'Chế độ theo dõi theo phạm vi.' },
             ]}
           />
-          <DepartmentGovernanceOverview governance={data.governance} />
+          <DepartmentGovernanceOverview
+            governance={data.governance}
+            gateTimeline={data.gateTimeline}
+            processScores={data.processScores}
+          />
           {canManage && data.governance.projectStatus === 'SUPERVISOR_PENDING' && (
             <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-status-warning-border bg-status-warning-bg p-4 text-sm text-status-warning-text">
               <div className="space-y-1">
@@ -660,7 +666,7 @@ export function ProjectGovernancePage() {
 }
 
 async function loadData(projectId: number, cyclePage = 1, actionPage = 1, evidencePage = 1) {
-  const [project, cycles, actions, evidence, reports, meetings, governance] = await Promise.all([
+  const [project, cycles, actions, evidence, reports, meetings, governance, gateTimeline, processScores] = await Promise.all([
     getProject(projectId),
     api.getReportingCycles(projectId, undefined, cyclePage),
     api.getProjectActionItems(projectId, undefined, actionPage),
@@ -668,10 +674,14 @@ async function loadData(projectId: number, cyclePage = 1, actionPage = 1, eviden
     readAllPages(page => getProgressReports(projectId, { page, pageSize: 100 })),
     readAllPages(page => getMeetings(projectId, { page, pageSize: 100 })),
     api.getProjectGovernance(projectId),
+    getStudentReviewTimeline(String(projectId)).catch(() => null),
+    getProjectIndividualProcessScores(projectId).catch(() => null),
   ])
   return {
     project,
     governance,
+    gateTimeline,
+    processScores,
     totalPages: {
       cycles: Math.max(1, Math.ceil(cycles.totalCount / Math.max(1, cycles.pageSize))),
       actions: Math.max(1, Math.ceil(actions.totalCount / Math.max(1, actions.pageSize))),

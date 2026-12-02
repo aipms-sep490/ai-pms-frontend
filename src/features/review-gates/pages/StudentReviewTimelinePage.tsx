@@ -1,5 +1,5 @@
-import { useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { AuthSessionContext } from '../../auth/context/auth-session-context'
 import { StudentJourneyContext } from '../../../app/context/StudentJourneyContext'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
@@ -18,6 +18,7 @@ import { WorkspaceEmptyState } from '../../../components/ui/WorkspaceState'
 import { SubmissionPreflightPanel } from '../../ai-suite/SubmissionPreflightPanel'
 import { GateDeadlineChangePanel } from '../components/GateDeadlineChangePanel'
 import { ProjectBlueprintSummaryCard } from '../../academic/components/ProjectBlueprintSummaryCard'
+import { IndividualProcessScoringPanel } from '../../evaluations/components/IndividualProcessScoringPanel'
 
 function timelineError(error: unknown): string {
   if (error instanceof HttpError) {
@@ -32,6 +33,7 @@ function timelineError(error: unknown): string {
 export function StudentReviewTimelinePage() {
   const auth = useContext(AuthSessionContext)
   const studentJourney = useContext(StudentJourneyContext)
+  const location = useLocation()
   const params = useParams<{ projectId?: string }>()
   const [searchParams] = useSearchParams()
   const effectiveProjectId = params.projectId || searchParams.get('projectId') || undefined
@@ -152,6 +154,29 @@ export function StudentReviewTimelinePage() {
   }
 
   const currentGate = timeline?.gates.find((g) => g.code === timeline.currentGateCode) || timeline?.gates[0]
+  const viewerRole: 'student' | 'lecturer' | 'staff' = isStaff ? 'staff' : isLecturer ? 'lecturer' : 'student'
+  const processGateInstances = useMemo(() => {
+    if (!timeline?.gates.length) return []
+    const g13 = timeline.gates.filter(gate => /^G?[123]$/i.test((gate.code ?? '').trim()))
+    const sourceGates = (g13.length > 0 ? g13 : timeline.gates).slice(0, 3)
+    return sourceGates
+      .map((gate, index) => {
+        const match = /^G?([123])$/i.exec((gate.code ?? '').trim())
+        return {
+          id: Number(gate.gateInstanceId),
+          gateNumber: match ? Number(match[1]) : index + 1,
+          title: gate.title || gate.code,
+          status: gate.status,
+        }
+      })
+      .filter(g => Number.isSafeInteger(g.id) && g.id > 0)
+  }, [timeline])
+
+  useEffect(() => {
+    if (!loading && timeline && location.hash === '#process-scores') {
+      document.getElementById('process-scores')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [loading, timeline, location.hash])
 
   return (
     <WorkspacePage
@@ -203,7 +228,7 @@ export function StudentReviewTimelinePage() {
           {Number(timeline.projectId) > 0 && (
             <ProjectBlueprintSummaryCard
               projectId={Number(timeline.projectId)}
-              audience="student"
+              audience={isStaff ? 'staff' : 'student'}
             />
           )}
           {isLecturer && currentGate && (
@@ -233,6 +258,7 @@ export function StudentReviewTimelinePage() {
             timeline={timeline}
             isLeader={isLeader}
             isAuthenticated={Boolean(auth?.session)}
+            viewerRole={viewerRole}
             currentUserId={currentUserId}
             currentUserMajorId={currentUserMajorId}
             onSubmitRevision={handleSubmitRevision}
@@ -245,6 +271,14 @@ export function StudentReviewTimelinePage() {
               if (generation === routeGeneration.current) applyTimeline(updated)
             }}
           />}
+          {isStaff && Number(timeline.projectId) > 0 && processGateInstances.length > 0 && (
+            <section id="process-scores" aria-label="Bảng điểm quá trình 20% (G1–G3)" className="space-y-2">
+              <IndividualProcessScoringPanel
+                projectId={Number(timeline.projectId)}
+                gateInstances={processGateInstances}
+              />
+            </section>
+          )}
           {Number(timeline.projectId) > 0 && timeline.gates.length > 0 && (
             <GateDeadlineChangePanel
               projectId={Number(timeline.projectId)}
@@ -258,11 +292,11 @@ export function StudentReviewTimelinePage() {
                 windowEnd: g.windowEnd,
               }))}
               canRequest={isProjectActive && (isLeader || isLecturer)}
-              canReview={false}
+              canReview={isStaff}
               onChanged={() => void loadTimeline(true)}
             />
           )}
-          {Number(timeline.projectId) > 0 && (
+          {!isStaff && Number(timeline.projectId) > 0 && (
             <SubmissionPreflightPanel
               projectId={Number(timeline.projectId)}
               target="REVIEW_GATE"

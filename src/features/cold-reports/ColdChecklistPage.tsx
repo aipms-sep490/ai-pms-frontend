@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useExecutionAccess } from '../execution/context/ExecutionAccessContext'
 import * as api from '../../services/api/cold.api'
 import type { ColdChecklist, ColdChecklistItem, ColdSubmission } from '../../services/api/cold.api'
+import { HttpError } from '../../services/http/http-client'
 import { coldScopeLabel, formatColdDateTime, formatFileSize } from './cold-types'
 import { coldError, coldNeedsAuthoritativeRefresh } from './cold-errors'
 import { ColdBadge, ColdError, ColdLoading, ColdShell } from './cold-ui'
@@ -60,6 +61,7 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, actor, routeB
   const [checklist, setChecklist] = useState<ColdChecklist | null>(null)
   const [progress, setProgress] = useState<api.ColdProgress | null>(null)
   const [loading, setLoading] = useState(true)
+  const [notApplied, setNotApplied] = useState(false)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
 
@@ -69,7 +71,7 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, actor, routeB
 
   useEffect(() => {
     const controller = new AbortController()
-    setLoading(true); setError('')
+    setLoading(true); setError(''); setNotApplied(false)
     Promise.all([
       api.getColdChecklist(projectId, controller.signal),
       api.getColdProgress ? api.getColdProgress(projectId, controller.signal).catch(() => null) : Promise.resolve(null),
@@ -80,7 +82,16 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, actor, routeB
           if (prog) setProgress(prog)
         }
       })
-      .catch((reason: unknown) => { if (!controller.signal.aborted) setError(coldError(reason)) })
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted) return
+        if (reason instanceof HttpError && reason.status === 404) {
+          setChecklist(null)
+          setNotApplied(true)
+          setError('')
+        } else {
+          setError(coldError(reason))
+        }
+      })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [projectId, revision])
@@ -165,7 +176,32 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, actor, routeB
       <Button variant="secondary" size="sm" icon="refresh" aria-label="Làm mới" onClick={reload} disabled={loading} />
     }
   >
-    {loading && !checklist ? <ColdLoading /> : error && !checklist ? <ColdError message={error} retry={reload} /> : !checklist ? <WorkspaceEmptyState title="Chưa có checklist báo cáo" message="Hệ thống chưa trả về checklist chấm nguội cho đồ án này." /> : <>
+    {loading && !checklist ? <ColdLoading /> : notApplied && !checklist ? (
+      <WorkspaceEmptyState
+        title="Chưa áp dụng danh mục Chấm nguội (Cold)"
+        message={
+          actor === 'department'
+            ? 'Đồ án này chưa được gán mẫu danh mục Chấm nguội (Cold). Bộ môn chủ trì có thể áp dụng mẫu báo cáo từ trang Quản lý mẫu Chấm nguội nếu học kỳ yêu cầu chấm nguội riêng.'
+            : actor === 'student'
+              ? 'Khoa / Bộ môn chưa áp dụng danh mục báo cáo Chấm nguội (Cold) cho đồ án này. Bạn có thể tiếp tục chuẩn bị hồ sơ tại mục Bàn giao cuối kỳ.'
+              : 'Khoa / Bộ môn chủ trì chưa áp dụng mẫu hồ sơ Chấm nguội (Cold) cho đồ án này. Bạn vẫn có thể kiểm tra trực tiếp bản nháp Final Submission và ký khóa hồ sơ Tiền-Defense.'
+        }
+        action={
+          <Link
+            className="cold-button"
+            to={
+              actor === 'department'
+                ? '/department/cold-templates'
+                : actor === 'student'
+                  ? '/project/final-submission'
+                  : `${routeBase}/final-submission`
+            }
+          >
+            {actor === 'department' ? 'Mở Quản lý mẫu Chấm nguội' : 'Quay lại Gói bàn giao cuối'}
+          </Link>
+        }
+      />
+    ) : error && !checklist ? <ColdError message={error} retry={reload} /> : !checklist ? <WorkspaceEmptyState title="Chưa có checklist báo cáo" message="Hệ thống chưa trả về checklist chấm nguội cho đồ án này." /> : <>
       {error && <ColdError message={error} retry={reload} />}
       {showLockVerdict && (
         <ActionVerdict

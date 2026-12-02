@@ -3,7 +3,7 @@ import { WorkspacePage } from '../../components/ui/WorkspacePage'
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { useStudentJourney } from '../../app/context'
-import { getDeliverables, getDeliverableVersions } from '../../services/api/deliverables.api'
+import { downloadDeliverableFile, getDeliverables, getDeliverableVersions } from '../../services/api/deliverables.api'
 import { HttpError } from '../../services/http/http-client'
 import { hasMappedHttpErrorCode, humanizeHttpError } from '../../services/http/humanize-http-error'
 import { Button } from '../../components/ui/Button'
@@ -445,7 +445,133 @@ export function LockedPackageView({ projectId, packageData, lockStatus }: { proj
   )
 }
 
-/** Uses the locked-package endpoint only; Backend authorizes each reader's current scope. */
+function PendingDraftPackageView({ lockStatus }: { lockStatus: PreDefenseLockStatusDto }) {
+  const [error, setError] = useState<string | null>(null)
+  const [downloadingId, setDownloadingId] = useState<number | null>(null)
+  const [previewFile, setPreviewFile] = useState<{ id: number; fileName: string; contentType?: string; sizeBytes?: number } | null>(null)
+  const items = lockStatus.draftItems ?? []
+  const isPending = lockStatus.lockWorkflowStatus === 'PENDING_SUPERVISOR_LOCK'
+
+  const download = async (fileId: number, fileName: string) => {
+    setDownloadingId(fileId)
+    try {
+      const blob = await downloadDeliverableFile(fileId)
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a'); anchor.href = url; anchor.download = fileName; anchor.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      setError(null)
+    } catch { setError('Không thể tải tệp trong bản nháp bàn giao cuối.') }
+    finally { setDownloadingId(null) }
+  }
+
+  return (
+    <section className="rounded-xl border border-hairline border-l-4 border-l-primary bg-card p-5 text-ink shadow-xs" aria-label="Hồ sơ bản nháp chờ ký khóa">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">draft</span>
+          <h2 className="font-semibold text-ink">
+            {isPending ? 'Hồ sơ bản nháp chờ GVHD ký khóa' : 'Hồ sơ bản nháp hiện tại của nhóm'}
+          </h2>
+        </div>
+        <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+          isPending
+            ? 'border-status-warning-border bg-status-warning-bg text-status-warning-text'
+            : 'border-hairline bg-canvas text-ink-soft'
+        }`}>
+          {isPending ? 'Chờ GVHD ký khóa' : 'Đang soạn nháp'}
+        </span>
+      </div>
+      <p className="mt-1.5 text-sm text-ink-soft">
+        {lockStatus.lockRequestedAt ? `Gửi yêu cầu khóa lúc ${formatDate(lockStatus.lockRequestedAt)} · ` : ''}
+        {items.length} phiên bản sản phẩm trong bản nháp
+      </p>
+      <p className="mt-1 text-xs text-ink-muted">
+        {isPending
+          ? 'Kiểm tra trực tiếp từng tệp minh chứng bên dưới trước khi bấm Ký khóa Final & Cold hoặc Trả về nhóm chỉnh sửa.'
+          : 'Nhóm vẫn đang chỉnh sửa bản nháp này trước khi gửi yêu cầu ký khóa.'}
+      </p>
+      {lockStatus.draftNotes && (
+        <p className="mt-3 whitespace-pre-wrap rounded-lg border border-hairline bg-canvas p-3 text-sm text-ink-soft">
+          <strong>Ghi chú bản nháp:</strong> {lockStatus.draftNotes}
+        </p>
+      )}
+      {error && <InlineAlert tone="error" className="mt-3">{error}</InlineAlert>}
+      {items.length === 0 ? (
+        <p className="mt-3 rounded-lg border border-hairline bg-canvas p-4 text-sm text-ink-muted">
+          Bản nháp hiện chưa chọn phiên bản sản phẩm nào.
+        </p>
+      ) : (
+        <ul className="mt-3 space-y-3 text-sm">
+          {items.map(item => (
+            <li key={item.deliverableVersionId} className="rounded-lg border border-hairline bg-canvas p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <strong className="text-ink">{item.title} · phiên bản v{item.versionNumber}</strong>
+                <span className="rounded-full border border-hairline bg-card px-2.5 py-1 text-xs text-ink-soft">
+                  {item.wasRequired ? 'Bắt buộc' : 'Tùy chọn'} · {item.versionStatus === 'ACCEPTED' ? 'Đã chấp nhận' : displayLabel(item.versionStatus)}
+                </span>
+              </div>
+              {item.files.length === 0 ? (
+                <p className="mt-2 text-xs text-ink-muted">Phiên bản này chưa có tệp đính kèm.</p>
+              ) : (
+                <ul className="mt-2.5 space-y-1.5">
+                  {item.files.map(file => (
+                    <li key={file.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-card px-3 py-2">
+                      <button
+                        type="button"
+                        className="inline-flex min-h-9 min-w-0 flex-1 items-center gap-2 text-left font-semibold text-ink transition-colors hover:text-primary hover:underline"
+                        onClick={() => setPreviewFile(file)}
+                        title="Nhấn để xem trước tài liệu"
+                      >
+                        <span className="material-symbols-outlined shrink-0 text-[18px] text-primary" aria-hidden="true">description</span>
+                        <span className="truncate">{file.fileName}</span>
+                        {file.sizeBytes ? <span className="shrink-0 font-mono text-xs font-normal text-ink-muted">· {formatBytes(file.sizeBytes)}</span> : null}
+                        <ScanStatusBadge scanStatus={file.scanStatus} scanDetails={file.scanDetails} />
+                      </button>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={downloadingId !== null}
+                          className="inline-flex min-h-9 items-center gap-1 rounded-md border border-primary/25 bg-primary-subtle px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 disabled:opacity-50"
+                          onClick={() => setPreviewFile(file)}
+                        >
+                          <span className="material-symbols-outlined text-[15px]" aria-hidden="true">visibility</span>
+                          <span>Xem trước</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={downloadingId !== null}
+                          className="inline-flex min-h-9 items-center gap-1 rounded-md border border-hairline bg-card px-2.5 py-1 text-xs font-semibold text-ink-soft transition-colors hover:border-primary/35 hover:text-primary disabled:opacity-50"
+                          onClick={() => void download(file.id, file.fileName)}
+                        >
+                          <span className="material-symbols-outlined text-[15px]" aria-hidden="true">download</span>
+                          <span>{downloadingId === file.id ? 'Đang tải…' : 'Tải xuống'}</span>
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {previewFile && (
+        <DocumentPreviewModal
+          open
+          fileId={previewFile.id}
+          fileName={previewFile.fileName}
+          fileSize={previewFile.sizeBytes}
+          contentType={previewFile.contentType}
+          loadBlob={signal => downloadDeliverableFile(previewFile.id, signal)}
+          onDownload={() => void download(previewFile.id, previewFile.fileName)}
+          onClose={() => setPreviewFile(null)}
+        />
+      )}
+    </section>
+  )
+}
+
+/** Uses the locked-package endpoint and surfaces pending draft items for supervisor/department review before locking. */
 export function FinalSubmissionViewerPage({
   backTo = '/projects/lifecycle',
   backLabel = 'Hồ sơ đồ án',
@@ -506,7 +632,10 @@ export function FinalSubmissionViewerPage({
           {error}
         </InlineAlert>
       )}
-      {!loading && !error && !packageData && (
+      {!loading && !error && !packageData && lockStatus && (lockStatus.lockWorkflowStatus === 'PENDING_SUPERVISOR_LOCK' || (lockStatus.draftItems && lockStatus.draftItems.length > 0)) && (
+        <PendingDraftPackageView lockStatus={lockStatus} />
+      )}
+      {!loading && !error && !packageData && !(lockStatus && (lockStatus.lockWorkflowStatus === 'PENDING_SUPERVISOR_LOCK' || (lockStatus.draftItems && lockStatus.draftItems.length > 0))) && (
         <section className="rounded-2xl border border-hairline bg-card p-8 text-center shadow-xs">
           <span className="material-symbols-outlined text-4xl text-ink-muted" aria-hidden="true">inventory_2</span>
           <h2 className="mt-3 text-base font-semibold text-ink">Chưa có gói bàn giao cuối đã khóa</h2>

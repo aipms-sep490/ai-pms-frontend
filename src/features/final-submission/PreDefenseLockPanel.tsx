@@ -183,7 +183,7 @@ export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLo
                 className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-hairline bg-canvas px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary-subtle"
               >
                 <span className="material-symbols-outlined text-[15px]" aria-hidden="true">fact_check</span>
-                Xem hồ sơ Chấm nguội (Cold)
+                {status.coldPackageId ? 'Xem hồ sơ Chấm nguội (Cold)' : 'Hồ sơ Chấm nguội (Chưa áp dụng)'}
               </Link>
             )}
             <StatusBadge tone={badge.tone} label={badge.label} />

@@ -35,3 +35,58 @@ it('does not treat absent readiness as ready and preserves unrecognized blockers
   expect(screen.getAllByText('Chưa có kết luận')).toHaveLength(5)
   expect(screen.getByText('UNRECOGNIZED_SERVER_REASON')).toBeTruthy()
 })
+
+it('shows scored Review Gate statuses and 20% process score completion on Stage 2 when timeline data is provided', () => {
+  render(
+    <MemoryRouter>
+      <DepartmentGovernanceOverview
+        governance={base}
+        gateTimeline={{
+          projectId: '9',
+          projectCode: 'PRJ-9',
+          projectName: 'Demo',
+          projectMode: 'INTERDISCIPLINARY',
+          major: 'SE + MKT',
+          effectivePolicyVersion: '1',
+          currentGateCode: 'G3',
+          capabilities: { canSubmitPackage: false, canSubmitRevision: false, blockingReasons: [] },
+          gates: [
+            { gateInstanceId: '101', code: 'G1', title: 'Gate 1', objective: '', status: 'PASSED', reviewEligibility: 'READY', isRequired: true, windowStart: '', windowEnd: '', blockingReasons: [], requirements: [] },
+            { gateInstanceId: '102', code: 'G2', title: 'Gate 2', objective: '', status: 'PASSED', reviewEligibility: 'READY', isRequired: true, windowStart: '', windowEnd: '', blockingReasons: [], requirements: [] },
+            { gateInstanceId: '103', code: 'G3', title: 'Gate 3', objective: '', status: 'PASSED', reviewEligibility: 'READY', isRequired: true, windowStart: '', windowEnd: '', blockingReasons: [], requirements: [] },
+          ],
+        }}
+        processScores={{
+          projectId: 9,
+          viewerRole: 'DEPARTMENT_STAFF',
+          canEdit: false,
+          gateWeights: [{ gateNumber: 1, weightPercent: 20 }, { gateNumber: 2, weightPercent: 30 }, { gateNumber: 3, weightPercent: 50 }],
+          gateStatuses: [
+            { gateInstanceId: 101, gateNumber: 1, gateCode: 'G1', status: 'PASSED' },
+            { gateInstanceId: 102, gateNumber: 2, gateCode: 'G2', status: 'PASSED' },
+            { gateInstanceId: 103, gateNumber: 3, gateCode: 'G3', status: 'PASSED' },
+          ],
+          students: [
+            {
+              studentId: 1,
+              studentName: 'Nguyễn Văn A',
+              majorId: 1,
+              cumulativeScore: 9.0,
+              isComplete: true,
+              gateScores: [
+                { id: 1, gateInstanceId: 101, gateNumber: 1, studentId: 1, supervisorAssignmentId: 1, score: 9, gateWeightPercent: 20, mentorReferenceNotes: null, comments: null, status: 'FINALIZED', concurrencyToken: 't1', updatedAt: '', finalizedAt: '' },
+                { id: 2, gateInstanceId: 102, gateNumber: 2, studentId: 1, supervisorAssignmentId: 1, score: 9, gateWeightPercent: 30, mentorReferenceNotes: null, comments: null, status: 'FINALIZED', concurrencyToken: 't2', updatedAt: '', finalizedAt: '' },
+                { id: 3, gateInstanceId: 103, gateNumber: 3, studentId: 1, supervisorAssignmentId: 1, score: 9, gateWeightPercent: 50, mentorReferenceNotes: null, comments: null, status: 'FINALIZED', concurrencyToken: 't3', updatedAt: '', finalizedAt: '' },
+              ],
+            },
+          ],
+        }}
+      />
+    </MemoryRouter>,
+  )
+  expect(screen.getByText(/Đã đạt 3\/3 cổng · Điểm quá trình 20%: đã chốt 3\/3 lượt/)).toBeTruthy()
+  expect(screen.getByText(/G1: Đã đạt/)).toBeTruthy()
+  expect(screen.getByText(/G2: Đã đạt/)).toBeTruthy()
+  expect(screen.getByText(/G3: Đã đạt/)).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Xem điểm quá trình 20% (G1–G3)' }).getAttribute('href')).toBe('/department/projects/9/review-gates#process-scores')
+})
