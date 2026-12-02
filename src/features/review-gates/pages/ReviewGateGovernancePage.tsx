@@ -112,6 +112,7 @@ export function ReviewGateGovernancePage() {
   const [error, setError] = useState<string | null>(null)
   const [defenseError, setDefenseError] = useState<string | null>(null)
   const [readinessRefresh, setReadinessRefresh] = useState(0)
+  const [reviewerGapRefresh, setReviewerGapRefresh] = useState(0)
   const [aiDraftOpen, setAiDraftOpen] = useState(false)
   const [reviewerGaps, setReviewerGaps] = useState<{ key: string; state: 'ready' | 'unavailable'; count: number } | null>(null)
   const [orgMajors, setOrgMajors] = useState<Array<{ id: number; code?: string | null; name: string }>>([])
@@ -168,8 +169,11 @@ export function ReviewGateGovernancePage() {
   }, [])
 
   const loadAllData = useCallback(async (options?: { silent?: boolean; skipDeadlines?: boolean }) => {
-    if (!options?.silent) setLoading(true)
-    setError(null)
+    const silent = Boolean(options?.silent)
+    if (!silent) {
+      setLoading(true)
+      setError(null)
+    }
     try {
       const [allTemplates, matrixList] = await Promise.all([
         getReviewGateTemplates(),
@@ -180,15 +184,25 @@ export function ReviewGateGovernancePage() {
       setMatrixProjects(matrixList)
       setSelectedTemplateId(prev => tmplList.some(t => t.id === prev) ? prev : tmplList[0]?.id || '')
       setSelectedProjectId(prev => matrixList.some(p => p.projectId === prev) ? prev : matrixList[0]?.projectId || '')
+      if (silent) {
+        setReviewerGapRefresh(value => value + 1)
+        setReadinessRefresh(value => value + 1)
+      }
     } catch (err) {
-      setError(humanizeHttpError(err, 'Chưa tải được dữ liệu tiến trình học vụ.'))
+      if (!silent) {
+        setError(humanizeHttpError(err, 'Chưa tải được dữ liệu tiến trình học vụ.'))
+      }
     } finally {
-      if (!options?.silent) setLoading(false)
+      if (!silent) {
+        setLoading(false)
+      }
     }
     if (!options?.skipDeadlines) {
       void loadDeadlineRequests()
     }
   }, [periodId, loadDeadlineRequests])
+
+  const refreshDataSilently = useCallback(() => loadAllData({ silent: true }), [loadAllData])
 
   useEffect(() => {
     void loadAllData()
@@ -204,7 +218,7 @@ export function ReviewGateGovernancePage() {
       setReviewerGaps({ key: departmentKey, state: 'ready', count: projectIds.size })
     }).catch(() => { if (active) setReviewerGaps({ key: departmentKey, state: 'unavailable', count: 0 }) })
     return () => { active = false }
-  }, [activeTab, departmentKey])
+  }, [activeTab, departmentKey, reviewerGapRefresh])
 
   useEffect(() => {
     let active = true
@@ -739,7 +753,7 @@ export function ReviewGateGovernancePage() {
             <ProjectProgressMatrix
               projects={matrixProjects}
               onUpdateDecision={handleUpdateDecision}
-              onRefreshMatrix={loadAllData}
+              onRefreshMatrix={refreshDataSilently}
               onSelectProject={(id) => setSelectedProjectId(id)}
               onSelectHybridProject={(id) => {
                 setSelectedProjectId(id)
@@ -877,7 +891,7 @@ export function ReviewGateGovernancePage() {
               onApplied={result => {
                 setAiDraftOpen(false)
                 setNotice(`Đã tạo bản nháp khung cổng "${result.name}" (${result.code}) ở trạng thái DRAFT.`)
-                void loadAllData().then(() => {
+                void refreshDataSilently().then(() => {
                   setSelectedTemplateId(String(result.templateId))
                   setActiveTab('builder')
                 })

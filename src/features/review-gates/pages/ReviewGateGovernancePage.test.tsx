@@ -6,7 +6,22 @@ import { reviewGatesMockAdapter } from '../api/review-gates-mock-adapter'
 import { AcademicWorkflowContext, type AcademicWorkflowContextValue } from '../../../app/context/academic-workflow-context'
 
 const urgent = vi.hoisted(() => ({ getDepartmentUrgentActions: vi.fn() }))
+const gateCoordMocks = vi.hoisted(() => ({
+  getProjectReviewMatrixOverride: null as null | (() => Promise<unknown>),
+  getGateAssignments: vi.fn(),
+  getGateReviewerCandidates: vi.fn(),
+  assignGateReviewer: vi.fn(),
+}))
 vi.mock('../../calendar/action-aggregators-api', () => urgent)
+vi.mock('../../../services/api/projects.api', () => ({
+  getProject: vi.fn().mockResolvedValue({
+    id: 110012,
+    majors: [
+      { majorId: 1, majorName: 'Kỹ thuật phần mềm', departmentId: 10 },
+      { majorId: 2, majorName: 'Marketing', departmentId: 20 },
+    ],
+  }),
+}))
 
 vi.mock('../api/review-gates-api', async () => {
   const { reviewGatesMockAdapter: adapter } = await import('../api/review-gates-mock-adapter')
@@ -16,7 +31,10 @@ vi.mock('../api/review-gates-api', async () => {
     saveReviewGateTemplate: (template: Parameters<typeof adapter.saveTemplate>[0]) => adapter.saveTemplate(template),
     publishReviewGateTemplate: (id: string, concurrencyToken?: string) => adapter.publishTemplate(id, concurrencyToken),
     deleteReviewGateTemplate: (id: string) => adapter.deleteTemplate(id),
-    getProjectReviewMatrix: (mode?: string) => adapter.getMonitoringMatrix(mode),
+    getProjectReviewMatrix: (mode?: string) =>
+      gateCoordMocks.getProjectReviewMatrixOverride
+        ? gateCoordMocks.getProjectReviewMatrixOverride()
+        : adapter.getMonitoringMatrix(mode),
     updateGateDecision: (projectId: string, gateCode: string, newStatus: Parameters<typeof adapter.updateProjectGateDecision>[2]) =>
       adapter.updateProjectGateDecision(projectId, gateCode, newStatus),
     updateHybridScopeDecision: (projectId: string, scope: string, newStatus: Parameters<typeof adapter.updateHybridScopeDecision>[2]) =>
@@ -24,8 +42,9 @@ vi.mock('../api/review-gates-api', async () => {
     getDefenseReadiness: (projectId: string) => adapter.getDefenseReadiness(projectId),
     getReviewGateOverrideCapability: () => Promise.resolve({ canOverrideGate: false }),
     getStudentReviewTimeline: (projectId?: string) => adapter.getStudentReviewTimeline(projectId),
-    getGateAssignments: () => Promise.resolve([]),
-    getGateReviewerCandidates: () => Promise.resolve({ items: [], totalCount: 0, page: 1, pageSize: 30 }),
+    getGateAssignments: (...args: unknown[]) => gateCoordMocks.getGateAssignments(...args),
+    getGateReviewerCandidates: (...args: unknown[]) => gateCoordMocks.getGateReviewerCandidates(...args),
+    assignGateReviewer: (...args: unknown[]) => gateCoordMocks.assignGateReviewer(...args),
     getGateRoundScopeConsensus: () => Promise.resolve(null),
   }
 })
@@ -33,6 +52,10 @@ vi.mock('../api/review-gates-api', async () => {
 describe('ReviewGateGovernancePage (Academic Review Gates Vertical Slice)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    gateCoordMocks.getProjectReviewMatrixOverride = null
+    gateCoordMocks.getGateAssignments.mockResolvedValue([])
+    gateCoordMocks.getGateReviewerCandidates.mockResolvedValue({ items: [], totalCount: 0, page: 1, pageSize: 30 })
+    gateCoordMocks.assignGateReviewer.mockResolvedValue({})
   })
 
   afterEach(() => {
@@ -289,5 +312,64 @@ describe('ReviewGateGovernancePage (Academic Review Gates Vertical Slice)', () =
       expect(screen.queryByText('IT Capstone – Review 1–4')).toBeNull()
     })
     reviewGatesMockAdapter.reset()
+  })
+
+  it('keeps the project coordination drawer open and shows confirmation notice after assigning a reviewer', async () => {
+    const matrixRefreshSpy = vi.fn().mockResolvedValue([
+      {
+        projectId: '110012',
+        projectCode: 'PRJ-3179E8FC',
+        projectName: 'Hệ thống CSKH chatbot và CRM',
+        mode: 'INTERDISCIPLINARY',
+        major: 'Kỹ thuật phần mềm + Marketing',
+        dept: 'CNTT',
+        taskProgress: 40,
+        gateStatuses: { G1: 'PASSED', G2: 'IN_REVIEW', G3: 'LOCKED' },
+        blockingReasons: {},
+      },
+    ])
+    gateCoordMocks.getProjectReviewMatrixOverride = matrixRefreshSpy
+    gateCoordMocks.getGateReviewerCandidates.mockResolvedValue({
+      items: [
+        {
+          userId: 501,
+          fullName: 'TS. Vũ Đức Minh',
+          email: 'qa.gk.it1@demo.aipms.invalid',
+          isOnFixedProjectPanel: true,
+        },
+      ],
+      totalCount: 1,
+      page: 1,
+      pageSize: 30,
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/department/projects/progress-matrix']}>
+        <ReviewGateGovernancePage />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(await screen.findByText('Hệ thống CSKH chatbot và CRM'))
+    expect(await screen.findByText('1. Hội đồng Phản biện (G2)')).toBeTruthy()
+    await screen.findByText(/TS\. Vũ Đức Minh.*Hội đồng cố định/)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Gán phản biện' }))
+
+    await waitFor(() => {
+      expect(gateCoordMocks.assignGateReviewer).toHaveBeenCalledWith(
+        expect.objectContaining({
+          projectId: '110012',
+          gateCode: 'G2',
+          reviewerId: 501,
+        }),
+      )
+    })
+
+    // Drawer MUST remain open and display the success confirmation banner after background matrix refresh!
+    expect(await screen.findByText(/Đã phân công TS\. Vũ Đức Minh vào Hội đồng Phản biện cổng G2 thành công\./)).toBeTruthy()
+    expect(screen.getByText('1. Hội đồng Phản biện (G2)')).toBeTruthy()
+    await waitFor(() => {
+      expect(matrixRefreshSpy.mock.calls.length).toBeGreaterThanOrEqual(2)
+    })
   })
 })

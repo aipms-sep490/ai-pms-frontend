@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useInRouterContext } from 'react-router-dom'
 import { Button } from '../../../components/ui/Button'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
@@ -108,6 +108,13 @@ export function GateCoordinationDrawer({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const feedbackRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if ((notice || error) && typeof feedbackRef.current?.scrollIntoView === 'function') {
+      feedbackRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    }
+  }, [notice, error])
 
   const [assignments, setAssignments] = useState<GateAssignmentSummary[]>([])
   const [candidates, setCandidates] = useState<GateReviewerCandidate[]>([])
@@ -266,6 +273,9 @@ export function GateCoordinationDrawer({
       setError('Vui lòng chọn phản biện hợp lệ trước khi phân công.')
       return
     }
+    const reviewerIdNum = Number(selectedReviewerId)
+    const selectedCandidate = candidates.find(c => c.userId === reviewerIdNum)
+    const wasAlreadyAssigned = assignments.some(a => a.status !== 'REVOKED' && a.reviewerId === reviewerIdNum)
     const majorNum = project.mode === 'INTERDISCIPLINARY' && selectedMajorId ? Number(selectedMajorId) : null
     setBusy(true)
     setError(null)
@@ -274,14 +284,20 @@ export function GateCoordinationDrawer({
       await assignGateReviewer({
         projectId: project.projectId,
         gateCode: selectedGateCode,
-        reviewerId: Number(selectedReviewerId),
+        reviewerId: reviewerIdNum,
         scope: majorNum ? 'MAJOR_SPECIFIC' : 'COMMON',
         majorId: majorNum,
         studentId: null,
         concurrencyToken: gateInstance?.concurrencyToken ?? null,
         sessionRole,
       })
-      setNotice('Đã phân công phản biện thành công.')
+      const reviewerLabel = selectedCandidate?.fullName ?? 'phản biện'
+      setNotice(
+        wasAlreadyAssigned
+          ? `Đã cập nhật phân công của ${reviewerLabel} cho cổng ${selectedGateCode}.`
+          : `Đã phân công ${reviewerLabel} vào Hội đồng Phản biện cổng ${selectedGateCode} thành công.`,
+      )
+      setCandidateSearch('')
       setShowAssignFormWhenFull(false)
       await loadGateData()
       await onChanged?.()
@@ -433,6 +449,11 @@ export function GateCoordinationDrawer({
   }
 
   const activeAssignments = assignments.filter(a => a.status !== 'REVOKED')
+  const assignedReviewerIds = new Set(activeAssignments.map(a => a.reviewerId))
+  const selectedCandidate = candidates.find(c => String(c.userId) === selectedReviewerId) ?? null
+  const isSelectedCandidateAlreadyAssigned = Boolean(
+    selectedCandidate && assignedReviewerIds.has(selectedCandidate.userId),
+  )
   const gateStatus = gateInstance?.status ?? project.gateStatuses[selectedGateCode]
   const isGateLocked = gateStatus === 'PASSED' || gateStatus === 'FAILED'
   const isPanelFull = activeAssignments.length >= 2
@@ -497,18 +518,30 @@ export function GateCoordinationDrawer({
         </Button>
       </div>
 
-      {notice && (
-        <div role="status" className="flex items-start gap-2 rounded-xl border border-status-success-border bg-status-success-bg p-3 text-xs font-semibold text-status-success-text">
-          <span className="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">check_circle</span>
-          <span>{notice}</span>
-        </div>
-      )}
-      {error && (
-        <div role="alert" className="flex items-start gap-2 rounded-xl border border-status-error-border bg-status-error-bg p-3 text-xs font-semibold text-status-error-text">
-          <span className="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">error</span>
-          <span>{error}</span>
-        </div>
-      )}
+      <div ref={feedbackRef}>
+        {notice && (
+          <div role="status" className="flex items-start justify-between gap-2 rounded-xl border border-status-success-border bg-status-success-bg p-3 text-xs font-semibold text-status-success-text">
+            <span className="flex items-start gap-2">
+              <span className="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">check_circle</span>
+              <span>{notice}</span>
+            </span>
+            <button type="button" aria-label="Đóng thông báo điều phối" onClick={() => setNotice(null)} className="shrink-0 opacity-75 hover:opacity-100">
+              ✕
+            </button>
+          </div>
+        )}
+        {error && (
+          <div role="alert" className="flex items-start justify-between gap-2 rounded-xl border border-status-error-border bg-status-error-bg p-3 text-xs font-semibold text-status-error-text">
+            <span className="flex items-start gap-2">
+              <span className="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">error</span>
+              <span>{error}</span>
+            </span>
+            <button type="button" aria-label="Đóng lỗi điều phối" onClick={() => setError(null)} className="shrink-0 opacity-75 hover:opacity-100">
+              ✕
+            </button>
+          </div>
+        )}
+      </div>
 
       {/* Block 1: Reviewer Assignment & Revocation */}
       <section className="rounded-xl border border-hairline bg-card p-4 shadow-2xs space-y-3.5" aria-label="Phân công và thu hồi phản biện">
@@ -678,6 +711,11 @@ export function GateCoordinationDrawer({
                 className="min-h-9 w-full rounded-lg border border-line-strong bg-card px-2.5 py-1 text-xs text-ink"
               />
             </label>
+            {isSelectedCandidateAlreadyAssigned && selectedCandidate && (
+              <div className="rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs text-status-warning-text">
+                <strong>{selectedCandidate.fullName}</strong> đã có trong Hội đồng Phản biện cổng {selectedGateCode}. Nếu muốn phân công phản biện thứ hai, hãy chọn chuyên ngành khác hoặc giảng viên khác.
+              </div>
+            )}
             <div className="flex flex-wrap items-center gap-2">
               <select
                 aria-label="Ứng viên phản biện hợp lệ"
@@ -690,7 +728,7 @@ export function GateCoordinationDrawer({
                 ) : (
                   candidates.map(c => (
                     <option key={c.userId} value={String(c.userId)}>
-                      {c.fullName} ({c.email}){c.isOnFixedProjectPanel ? ' ★ Hội đồng cố định' : ''}
+                      {c.fullName} ({c.email}){c.isOnFixedProjectPanel ? ' ★ Hội đồng cố định' : ''}{assignedReviewerIds.has(c.userId) ? ' · Đã gán cổng này' : ''}
                     </option>
                   ))
                 )}
