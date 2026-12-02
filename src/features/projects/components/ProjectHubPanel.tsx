@@ -7,9 +7,9 @@ import type {
 } from '../api/project-hub-api'
 
 const PULSE_BADGE: Record<ProjectHealthPulse['status'], { label: string; cls: string; pill: string }> = {
-  GREEN: { label: 'Ổn định (GREEN)', cls: 'border-hairline border-l-4 border-l-status-success-text bg-card text-ink', pill: 'border-status-success-border bg-status-success-bg text-status-success-text' },
-  YELLOW: { label: 'Cần theo dõi (YELLOW)', cls: 'border-status-warning-border bg-status-warning-bg text-status-warning-text', pill: 'border-status-warning-border bg-card text-status-warning-text' },
-  RED: { label: 'Rủi ro cao (RED)', cls: 'border-status-error-border bg-status-error-bg text-status-error-text', pill: 'border-status-error-border bg-card text-status-error-text' },
+  GREEN: { label: 'Ổn định', cls: 'border-hairline border-l-4 border-l-status-success-text bg-card text-ink', pill: 'border-status-success-border bg-status-success-bg text-status-success-text' },
+  YELLOW: { label: 'Cần theo dõi', cls: 'border-status-warning-border bg-status-warning-bg text-status-warning-text', pill: 'border-status-warning-border bg-card text-status-warning-text' },
+  RED: { label: 'Rủi ro cao', cls: 'border-status-error-border bg-status-error-bg text-status-error-text', pill: 'border-status-error-border bg-card text-status-error-text' },
   INSUFFICIENT_DATA: { label: 'Chưa đủ dữ liệu', cls: 'border-hairline bg-canvas text-ink-muted', pill: 'border-hairline bg-card text-ink-muted' },
 }
 
@@ -115,10 +115,10 @@ export function ProjectHubPanel({
 
       <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold text-ink">Bản đồ hoạt động nội bộ ({heatmap.weeks} tuần · không cần Git sync)</h3>
+          <h3 className="text-xs font-bold text-ink">Bản đồ hoạt động nội bộ ({heatmap.weeks} tuần)</h3>
           {heatmap.silentMemberIds.length > 0 && (
             <span className="rounded border border-status-warning-border bg-status-warning-bg px-2 py-0.5 text-xs font-semibold text-status-warning-text">
-              {heatmap.silentMemberIds.length} thành viên im lặng &gt; 10 ngày
+              {heatmap.silentMemberIds.length} thành viên chưa có hoạt động &gt; 10 ngày
             </span>
           )}
         </div>
@@ -127,7 +127,7 @@ export function ProjectHubPanel({
             <div key={member.userId} className="flex flex-wrap items-center justify-between gap-2 rounded bg-card px-2.5 py-2 text-xs">
               <div>
                 <strong className="text-ink">{member.fullName}</strong>
-                {member.isSilentMember && <span className="ml-2 font-semibold text-status-warning-text">Silent Member &gt; 10d</span>}
+                {member.isSilentMember && <span className="ml-2 font-semibold text-status-warning-text">Cần hỗ trợ — chưa có hoạt động &gt; 10 ngày</span>}
               </div>
               <div className="flex items-center gap-1.5">
                 {member.weeklyCounts.map((count, idx) => (

@@ -129,9 +129,9 @@ export function DefenseMockPanel({ projectId }: { projectId: number }) {
   return (
     <AiSuiteCardShell
       icon="record_voice_over"
-      title="AI Luyện Bảo vệ & Chấm thử Câu trả lời (Voice / Text)"
-      badge="AI Hội đồng giả lập"
-      subtitle="Sinh câu hỏi phản biện sát đồ án thực tế, luyện nói trực tiếp bằng micro (Web Speech API) và nhận chấm điểm 0–10 + câu vặn lại tức thì."
+      title="AI Luyện Bảo vệ & Góp ý Câu trả lời (Voice / Text)"
+      badge="AI Luyện tập bảo vệ"
+      subtitle="Sinh câu hỏi phản biện sát đồ án thực tế, luyện nói trực tiếp bằng micro và nhận góp ý định tính (điểm mạnh, ý còn thiếu, câu vặn lại — không chấm điểm số)."
       meta={data?.meta}
       markdownText={markdown}
       error={error}
@@ -416,7 +416,7 @@ function DefenseQuestionCard({
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className="ais-btn ais-btn--primary" disabled={evaluating} onClick={() => void handleEvaluate()}>
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">fact_check</span>
-              {evaluating ? 'AI đang chấm câu trả lời…' : 'AI Chấm điểm câu trả lời (0–10)'}
+              {evaluating ? 'AI đang nhận xét câu trả lời…' : 'AI Góp ý câu trả lời (Định tính)'}
             </button>
           </div>
 
@@ -424,7 +424,7 @@ function DefenseQuestionCard({
             <div className="ais-subcard space-y-2.5 border-primary/25 bg-primary-subtle/20">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-xl font-extrabold text-primary">{evalResult.score.toFixed(1)}/10</span>
+                  <span className="text-xs font-bold uppercase tracking-wide text-primary">Đánh giá định tính tham khảo</span>
                   {verdictInfo && <span className={verdictInfo.cls}>{verdictInfo.text}</span>}
                 </div>
               </div>

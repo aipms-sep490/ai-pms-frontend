@@ -115,6 +115,9 @@ export function AiSuiteCardShell({
             </div>
           )}
           {children}
+          <p className="mt-3 rounded-lg border border-hairline bg-canvas px-3 py-1.5 text-xs text-ink-muted">
+            Lưu ý: Nội dung AI chỉ mang tính tham khảo học thuật, không thay thế quyết định chuyên môn hay điểm số chính thức.
+          </p>
           {meta && (
             <footer className="ais-meta-footer">
               <span>

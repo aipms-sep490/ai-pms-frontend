@@ -142,8 +142,8 @@ describe('AI Copilot Suite — All 8 Modules', () => {
       expect(screen.getByDisplayValue(/ConcurrencyToken/)).toBeTruthy()
     })
 
-    fireEvent.click(screen.getByRole('button', { name: /AI Chấm điểm câu trả lời/i }))
-    expect(await screen.findByText('8.5/10')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /AI Góp ý câu trả lời/i }))
+    expect(await screen.findByText(/Đánh giá định tính tham khảo/i)).toBeTruthy()
     expect(screen.getByText(/Nếu hai giám khảo cùng chốt điểm/i)).toBeTruthy()
 
     delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition

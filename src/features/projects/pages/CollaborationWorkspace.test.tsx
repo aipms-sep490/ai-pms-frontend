@@ -186,7 +186,7 @@ describe('collaboration workspace API integration', () => {
   it('aborts pending reads when the workspace unmounts', () => {
     mockTransport(() => new Promise<Response>(() => {}))
     const view = renderWorkspace()
-    expect(calls).toHaveLength(6)
+    expect(calls).toHaveLength(10)
     view.unmount()
     expect(calls.every(call => call.init?.signal?.aborted)).toBe(true)
   })

@@ -97,12 +97,12 @@ export function ProjectContributionsPage() {
     const headers = [
       'Mã thành viên', 'Họ và tên', 'Công việc hoàn tất', 'Công việc được giao',
       'Báo cáo đã nộp', 'Cuộc họp tham gia', 'Bản nộp hoàn tất', 'Tệp tải lên',
-      'Tổng minh chứng', 'Điểm hoạt động',
+      'Tổng minh chứng', 'Điểm hoạt động', 'Tỷ trọng nhóm (%)', 'Đúng hạn (%)', 'Tỷ lệ làm lại (%)',
     ]
     const rows = summary.members.map((m) => [
       m.userId, `"${m.displayName.replace(/"/g, '""')}"`, m.completedTasks, m.assignedTasks,
       m.submittedReports, m.attendedMeetings, m.submittedDeliverableVersions, m.uploadedFiles,
-      m.evidenceCount, m.activityScore,
+      m.evidenceCount, m.activityScore, m.teamSharePercent ?? 0, m.onTimeRate ?? '', m.reworkRate ?? '',
     ])
     const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\r\n')
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
@@ -291,15 +291,30 @@ export function ProjectContributionsPage() {
                         <Avatar name={member.displayName} size="md" shape="circle" />
                         <div className="min-w-0 flex-1">
                           <strong className="block truncate text-sm font-bold text-ink">{member.displayName}</strong>
-                          <div className="mt-1 flex items-center gap-2">
+                          <div className="mt-1 flex flex-wrap items-center gap-2">
                             <span className="text-xs text-ink-muted">Thành viên nhóm</span>
                             {pct !== null && (
                               <span className="font-mono text-xs font-semibold text-status-success-text">{pct}% việc</span>
+                            )}
+                            {member.teamSharePercent != null && member.teamSharePercent > 0 && (
+                              <span className="rounded-full border border-primary/25 bg-primary-subtle px-2 py-0.5 font-mono text-xs font-semibold text-primary">
+                                {member.teamSharePercent.toFixed(1)}% nhóm
+                              </span>
                             )}
                           </div>
                           {pct !== null && (
                             <div className="mt-1.5 h-1.5 w-full max-w-[170px] overflow-hidden rounded-full bg-hairline" aria-hidden="true">
                               <span className="block h-full rounded-full bg-academic-emerald transition-all" style={{ width: `${Math.min(100, pct)}%` }} />
+                            </div>
+                          )}
+                          {(member.onTimeRate != null || member.reworkRate != null) && (
+                            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+                              {member.onTimeRate != null && (
+                                <span className="font-medium text-status-success-text">Đúng hạn: {member.onTimeRate.toFixed(0)}%</span>
+                              )}
+                              {member.reworkRate != null && member.reworkRate > 0 && (
+                                <span className="font-medium text-status-warning-text">Làm lại: {member.reworkRate.toFixed(0)}%</span>
+                              )}
                             </div>
                           )}
                         </div>

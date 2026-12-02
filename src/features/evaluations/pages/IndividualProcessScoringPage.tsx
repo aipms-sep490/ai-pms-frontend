@@ -9,6 +9,7 @@ import { getTeam } from '../../../services/api/teams.api'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { useExecutionAccess } from '../../execution/context/ExecutionAccessContext'
 import { getStudentReviewTimeline } from '../../review-gates/api/review-gates-api'
+import { ProjectHeatmapCompact } from '../../projects/components/ProjectHubContainer'
 import { WeeklyAssessmentHistory } from '../../weekly-assessments/WeeklyAssessmentHistory'
 import { IndividualProcessScoringPanel } from '../components/IndividualProcessScoringPanel'
 
@@ -146,6 +147,7 @@ export function IndividualProcessScoringPage() {
                   Đóng góp 4 chiều
                 </Link>
               </div>
+              <ProjectHeatmapCompact projectId={access.project.id} />
               {members.length > 0 && (
                 <label className="block text-xs">
                   <span className="font-semibold text-ink-soft">Chọn sinh viên đối chiếu</span>

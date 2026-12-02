@@ -259,14 +259,17 @@ export function AiTelemetryDashboardPage() {
               </div>
 
               <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <MetricBox label="Accuracy (Test)" value={formatPct(data.riskModelInfo.accuracy)} />
-                <MetricBox label="Macro-F1" value={data.riskModelInfo.macroF1?.toFixed(4) ?? '—'} />
+                <MetricBox label="Accuracy (Tập mô phỏng)" value={formatPct(data.riskModelInfo.accuracy)} />
+                <MetricBox label="Macro-F1 (Tập mô phỏng)" value={data.riskModelInfo.macroF1?.toFixed(4) ?? '—'} />
                 <MetricBox label="ROC-AUC (OvR)" value={data.riskModelInfo.rocAucOvr?.toFixed(4) ?? '—'} />
                 <MetricBox
                   label="Vượt Rule Baseline"
                   value={data.riskModelInfo.macroF1GainOverRule != null ? `${data.riskModelInfo.macroF1GainOverRule >= 0 ? '+' : ''}${(data.riskModelInfo.macroF1GainOverRule * 100).toFixed(1)}% F1` : '—'}
                 />
               </dl>
+              <p className="mt-2 rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-1.5 text-xs text-status-warning-text">
+                Lưu ý kiểm chuẩn: Các chỉ số đánh giá mô hình ML dự báo rủi ro hiện đo trên tập kiểm thử mô phỏng (synthetic dataset); mặc định vận hành chỉ dùng bộ quy tắc Health Pulse tất định cho tới khi đủ dữ liệu gán nhãn thực tế.
+              </p>
 
               <div className="mt-4 space-y-1 text-xs text-ink-muted">
                 <p><span className="font-semibold text-ink-soft">Kiến trúc:</span> {data.riskModelInfo.architecture}</p>
@@ -281,7 +284,7 @@ export function AiTelemetryDashboardPage() {
 
               {data.riskModelInfo.topShapFeatures.length > 0 && (
                 <div className="mt-5">
-                  <h3 className="text-sm font-semibold text-ink">Top đặc trưng ảnh hưởng (Global SHAP Importance)</h3>
+                  <h3 className="text-sm font-semibold text-ink">Top đặc trưng ảnh hưởng (Mức đóng góp toàn cục · Tập kiểm thử mô phỏng)</h3>
                   <ul className="mt-2 space-y-2">
                     {data.riskModelInfo.topShapFeatures.slice(0, 6).map(f => {
                       const pct = Math.min(100, Math.round(f.normalizedWeight * 100))

@@ -58,19 +58,19 @@ export interface ProjectHealthPulse {
   evaluatedAtUtc: string
 }
 
-export const listPinnedResources = (projectId: number) =>
-  httpGet<PinnedResource[]>(`/projects/${projectId}/hub/pinned-resources`)
+export const listPinnedResources = (projectId: number, signal?: AbortSignal) =>
+  httpGet<PinnedResource[]>(`/projects/${projectId}/hub/pinned-resources`, signal)
 export const addPinnedResource = (projectId: number, body: { resourceType: string; title: string; url: string }) =>
   httpPost<PinnedResource>(`/projects/${projectId}/hub/pinned-resources`, body)
 export const deletePinnedResource = (projectId: number, resourceId: number) =>
   httpDelete(`/projects/${projectId}/hub/pinned-resources/${resourceId}`)
 
-export const listAnchoredComments = (projectId: number, gateCode: string) =>
-  httpGet<AnchoredComment[]>(`/projects/${projectId}/hub/gates/${encodeURIComponent(gateCode)}/anchored-comments`)
+export const listAnchoredComments = (projectId: number, gateCode: string, signal?: AbortSignal) =>
+  httpGet<AnchoredComment[]>(`/projects/${projectId}/hub/gates/${encodeURIComponent(gateCode)}/anchored-comments`, signal)
 export const resolveAnchoredComment = (projectId: number, gateCode: string, commentId: number) =>
   httpPost<AnchoredComment>(`/projects/${projectId}/hub/gates/${encodeURIComponent(gateCode)}/anchored-comments/${commentId}/resolve`, {})
 
-export const getInternalHeatmap = (projectId: number, weeks = 4) =>
-  httpGet<InternalContributionHeatmap>(`/projects/${projectId}/hub/contribution-heatmap?weeks=${weeks}`)
-export const getProjectHealthPulse = (projectId: number) =>
-  httpGet<ProjectHealthPulse>(`/projects/${projectId}/hub/health-pulse`)
+export const getInternalHeatmap = (projectId: number, weeks = 4, signal?: AbortSignal) =>
+  httpGet<InternalContributionHeatmap>(`/projects/${projectId}/hub/contribution-heatmap?weeks=${weeks}`, signal)
+export const getProjectHealthPulse = (projectId: number, signal?: AbortSignal) =>
+  httpGet<ProjectHealthPulse>(`/projects/${projectId}/hub/health-pulse`, signal)

@@ -5,6 +5,8 @@ export interface ContributionMember {
   userId: number; displayName: string; assignedTasks: number; completedTasks: number
   submittedReports: number; attendedMeetings: number; submittedDeliverableVersions: number
   activityScore: number; evidenceCount: number; uploadedFiles: number
+  teamSharePercent?: number; onTimeRate?: number | null; reworkRate?: number | null
+  weightedTaskPoints?: number; onTimeCompletedTasks?: number; reworkedTasks?: number
 }
 export interface ContributionSummary {
   dataStatus: string; activityVariance: number | null; members: ContributionMember[]

@@ -85,7 +85,7 @@ function ProgressContent({ projectId, compact = false, dock = false, onSaved }: 
         </div>
         {analysis.mlFeatureContributions && analysis.mlFeatureContributions.length > 0 && (
           <div className="mt-3 border-t border-hairline pt-2.5">
-            <p className="text-xs font-semibold text-ink-soft">Yếu tố ảnh hưởng nổi bật (SHAP Attribution)</p>
+            <p className="text-xs font-semibold text-ink-soft">Yếu tố ảnh hưởng nổi bật (Ước lượng mức đóng góp đặc trưng — tập kiểm thử mô phỏng)</p>
             <ul className="mt-1.5 space-y-1 text-xs text-ink-muted">
               {analysis.mlFeatureContributions.slice(0, 3).map(item => (
                 <li key={item.feature} className="flex items-center justify-between gap-2">

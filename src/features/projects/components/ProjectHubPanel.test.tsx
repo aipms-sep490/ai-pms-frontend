@@ -35,7 +35,7 @@ it('renders Health Pulse, Spec Vault pinned resources, CRITICAL anchored comment
 
   expect(screen.getByText(/Chưa đủ dữ liệu/)).toBeTruthy()
   expect(screen.getByText(/1 CRITICAL chưa giải quyết/)).toBeTruthy()
-  expect(screen.getByText(/Silent Member > 10d/)).toBeTruthy()
+  expect(screen.getByText(/Cần hỗ trợ — chưa có hoạt động > 10 ngày/)).toBeTruthy()
 
   fireEvent.click(screen.getByRole('button', { name: 'Đánh dấu đã xử lý' }))
   await waitFor(() => expect(onResolve).toHaveBeenCalledWith(9))

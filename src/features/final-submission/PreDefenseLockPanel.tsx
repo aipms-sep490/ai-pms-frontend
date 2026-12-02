@@ -268,7 +268,7 @@ export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLo
       </section>
 
       {mode === 'supervisor' && status.hasG3Checklist && (
-        <ProjectChecklistPanel projectId={projectId} gateCode="G3" hideOnNotFound />
+        <ProjectChecklistPanel projectId={projectId} gateCode="G3" canTailor canAdvise hideOnNotFound />
       )}
     </div>
   )

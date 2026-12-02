@@ -113,6 +113,24 @@ export const getChecklistDiffPreview = (projectId: number, checklistId: number) 
 export const publishProjectChecklist = (projectId: number, checklistId: number) =>
   httpPost<ProjectGateChecklistDto>(`/projects/${projectId}/checklists/${checklistId}/publish`, {})
 
+export const submitChecklistAdvisory = (
+  projectId: number,
+  checklistId: number,
+  body: {
+    items: Array<{ itemCode: string; status: string; notes?: string | null }>
+    advisorRecommendation?: 'PENDING' | 'RECOMMEND_DEFENSE' | 'NOT_RECOMMENDED' | null
+  },
+) => httpPost<ProjectGateChecklistDto>(`/projects/${projectId}/checklists/${checklistId}/advisory`, body)
+
+export const submitChecklistReviewerScore = (
+  projectId: number,
+  checklistId: number,
+  body: {
+    items: Array<{ itemCode: string; score: 0 | 0.5 | 1; notes?: string | null }>
+    reviewerRecommendation?: 'PENDING' | 'RECOMMEND_DEFENSE' | 'NOT_RECOMMENDED' | null
+  },
+) => httpPost<ProjectGateChecklistDto>(`/projects/${projectId}/checklists/${checklistId}/reviewer-score`, body)
+
 export const getPreDefenseLockStatus = (projectId: number) =>
   httpGet<PreDefenseLockStatusDto>(`/projects/${projectId}/final-submission/lock-status`)
 

@@ -14,6 +14,7 @@ import { getStudentReviewTimeline, submitRevision } from '../../review-gates/api
 import { ReviewGatesMockNotice } from '../../review-gates/components/ReviewGatesMockNotice'
 import type { StudentReviewTimelineDto } from '../../review-gates/types/review-gates.types'
 import { NextActionBanner } from '../components/NextActionBanner'
+import { ProjectHubContainer } from '../components/ProjectHubContainer'
 import type { ReviewSubmissionPayload } from '../../review-gates/components/ReviewSubmissionModal'
 
 export function CollaborationWorkspace({ project, team, supervisor, currentUserId, executionCapabilities }: {
@@ -410,6 +411,14 @@ export function CollaborationWorkspace({ project, team, supervisor, currentUserI
           </>
         )}
       </aside>
+    </div>
+    <div className="mt-5">
+      <ProjectHubContainer
+        projectId={project.id}
+        gateCode={activeGate?.code ?? 'G1'}
+        canPin={project.status === 'ACTIVE'}
+        canResolve={isTeamLeader && project.status === 'ACTIVE'}
+      />
     </div>
     <footer className="cw-page-footer"><span>{data.updatedAt ? `Cập nhật lúc ${data.updatedAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' })}` : 'Đang tải thông tin nhóm…'}</span><span>{project.code} · {team?.code || project.teamName}</span></footer>
   </div>
