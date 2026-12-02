@@ -147,33 +147,37 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
   }, [clearSession])
 
   const refreshProfile = useCallback(async () => {
-    if (!session) return
+    const current = sessionRef.current
+    if (!current) return
     setStatus('refreshing')
     setError(null)
     try {
-      const user: AuthUser = await getCurrentUser(session.accessToken)
-      persistSession({ ...session, user })
+      const user: AuthUser = await getCurrentUser(current.accessToken)
+      const latest = sessionRef.current ?? current
+      persistSession({ ...latest, user })
       setStatus('authenticated')
     } catch (reason: unknown) {
-      setStatus('authenticated')
+      setStatus(sessionRef.current ? 'authenticated' : 'session_expired')
       setError(reason instanceof Error ? reason : new Error('Profile refresh failed.'))
     }
-  }, [persistSession, session])
+  }, [persistSession])
 
   const updateProfile = useCallback(async (profile: EditableProfile) => {
-    if (!session) throw new HttpError('Authentication is required.', 401)
+    const current = sessionRef.current
+    if (!current) throw new HttpError('Authentication is required.', 401)
     const updated = await requestProfileUpdate(profile)
+    const latest = sessionRef.current ?? current
     persistSession({
-      ...session,
+      ...latest,
       user: {
-        ...session.user,
+        ...latest.user,
         fullName: updated.fullName,
         phone: updated.phone ?? null,
         title: updated.title ?? null,
       },
     })
     return updated
-  }, [persistSession, session])
+  }, [persistSession])
 
   const value = useMemo(
     () => ({ session, status, error, login, acceptExternalLogin, refreshProfile, updateProfile, logout, restoreSession }),

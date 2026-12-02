@@ -14,17 +14,17 @@ const schedule: api.ReviewGate3ScheduleDto = {
 const rooms: api.RoomDto[] = [{ id: 7, code: 'A-201', building: 'A', floor: 2, capacity: 40, status: 'ACTIVE', concurrencyToken: 'r' }]
 
 it('uses the persisted token and verifies the revised slot', async () => {
-  vi.mocked(api.changeGate3Schedule).mockResolvedValue({ ...schedule, startAt: '2026-12-02T09:30:00+07:00' })
+  vi.mocked(api.changeGate3Schedule).mockResolvedValue({ ...schedule, startAt: '2027-01-05T09:30:00+07:00' })
   vi.mocked(api.getGate3Schedules).mockResolvedValue([{ ...schedule,
-    startAt: '2026-12-02T09:30:00+07:00', endAt: '2026-12-02T10:45:00+07:00' }])
+    startAt: '2027-01-05T09:30:00+07:00', endAt: '2027-01-05T10:45:00+07:00' }])
   const changed = vi.fn(), close = vi.fn()
   render(<Gate3ScheduleChangePanel periodId={5} schedule={schedule} rooms={rooms} onChanged={changed} onClose={close} />)
-  fireEvent.change(screen.getByLabelText('Ngày mới'), { target: { value: '2026-12-02' } })
+  fireEvent.change(screen.getByLabelText('Ngày mới'), { target: { value: '2027-01-05' } })
   fireEvent.change(screen.getByLabelText('Ca mới'), { target: { value: '2' } })
   fireEvent.change(screen.getByLabelText('Lý do đổi lịch'), { target: { value: 'Phòng cũ cần bảo trì' } })
   fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đổi lịch' }))
   await waitFor(() => expect(api.changeGate3Schedule).toHaveBeenCalledWith(5, 45, {
-    roomId: 7, startAt: '2026-12-02T09:30:00+07:00', endAt: '2026-12-02T10:45:00+07:00',
+    roomId: 7, startAt: '2027-01-05T09:30:00+07:00', endAt: '2027-01-05T10:45:00+07:00',
     reason: 'Phòng cũ cần bảo trì', concurrencyToken: 'old',
   }))
   await waitFor(() => expect(changed).toHaveBeenCalledOnce())

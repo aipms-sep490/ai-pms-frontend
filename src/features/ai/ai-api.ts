@@ -54,8 +54,26 @@ export interface DeliverableReviewRunPayload {
   limitationNote?: string | null
   rubricName?: string | null
   verdict?: string | null
-  criteria?: Array<{ criterionName?: string; status?: string; detail?: string }>
-  findings?: Array<{ criterionName?: string; status?: string; detail?: string }>
+  readiness?: string | null
+  readinessPercent?: number | null
+  criteria?: Array<{
+    criterionId?: number
+    criterionName?: string
+    status?: string
+    detail?: string
+    findings?: string[]
+    missingEvidence?: string[]
+    suggestions?: string[]
+  }>
+  findings?: Array<{
+    criterionName?: string
+    status?: string
+    detail?: string
+    findings?: string[]
+    missingEvidence?: string[]
+    suggestions?: string[]
+  }>
+  citations?: Array<{ title?: string; version?: string; section?: string }>
 }
 export interface AiRunDto {
   id: number; projectId: number; kind: AiRunKind; status: string; modelVersion: string; configVersion: string

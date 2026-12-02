@@ -49,6 +49,14 @@
 .task-board-scroll--6 {
   grid-template-columns: repeat(6, minmax(212px, 1fr));
 }
+@media (max-width: 1366px) {
+  .task-board-scroll--5 {
+    grid-template-columns: repeat(5, minmax(180px, 1fr));
+  }
+  .task-board-scroll--6 {
+    grid-template-columns: repeat(6, minmax(175px, 1fr));
+  }
+}
 .task-board-scroll:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;

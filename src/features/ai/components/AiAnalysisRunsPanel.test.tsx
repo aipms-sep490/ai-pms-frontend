@@ -103,4 +103,33 @@ describe('AiAnalysisRunsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }))
     await waitFor(() => expect(mocks.getProjectAiRuns).toHaveBeenCalledWith(9, 2, 10, expect.any(AbortSignal)))
   })
+
+  it('renders backend DeliverableReviewResponseDto schema (readiness, findings, missingEvidence, suggestions) (REM-06)', async () => {
+    mocks.getProjectAiRuns.mockResolvedValue(paged([run({ id: 7, kind: 'DELIVERABLE_REVIEW' })]))
+    mocks.getAiRun.mockResolvedValue(run({
+      id: 7,
+      kind: 'DELIVERABLE_REVIEW',
+      deliverableReview: {
+        readiness: 'NEEDS_REVISION',
+        readinessPercent: 68,
+        summary: 'Thiếu biểu đồ kiến trúc và bằng chứng kiểm thử.',
+        criteria: [{
+          criterionId: 101,
+          criterionName: 'Kiến trúc hệ thống',
+          status: 'PARTIAL',
+          findings: ['Đã có mô tả tổng quan'],
+          missingEvidence: ['Chưa đính kèm sơ đồ triển khai'],
+          suggestions: ['Bổ sung sơ đồ thành phần vào chương 3'],
+        }],
+        limitationNote: 'Kết quả chỉ mang tính tham khảo.',
+      },
+    }))
+    render(<AiAnalysisRunsPanel projectId={9} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Rà soát hạng mục theo Rubric/ }))
+    expect(await screen.findByText(/Cần bổ sung \(68%\)/)).toBeTruthy()
+    expect(screen.getByText('Kiến trúc hệ thống')).toBeTruthy()
+    expect(screen.getByText(/Đã có mô tả tổng quan/)).toBeTruthy()
+    expect(screen.getByText(/Chưa đính kèm sơ đồ triển khai/)).toBeTruthy()
+    expect(screen.getByText(/Bổ sung sơ đồ thành phần vào chương 3/)).toBeTruthy()
+  })
 })

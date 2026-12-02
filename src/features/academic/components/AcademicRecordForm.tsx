@@ -16,6 +16,8 @@ type AcademicRecord = Organization | Department | Major
 interface AcademicRecordFormProps {
   kind: AcademicEntityKind
   record?: AcademicRecord
+  defaultOrganizationId?: number
+  defaultDepartmentId?: number
   hierarchy: AcademicHierarchyOrganization[]
   isSubmitting: boolean
   embedded?: boolean
@@ -51,6 +53,8 @@ function getParentIds(kind: AcademicEntityKind, record?: AcademicRecord) {
 export function AcademicRecordForm({
   kind,
   record,
+  defaultOrganizationId,
+  defaultDepartmentId,
   hierarchy,
   isSubmitting,
   embedded = false,
@@ -61,9 +65,10 @@ export function AcademicRecordForm({
   const [code, setCode] = useState(record?.code ?? '')
   const [name, setName] = useState(record?.name ?? '')
   const [description, setDescription] = useState(record?.description ?? '')
-  const [organizationId, setOrganizationId] = useState(parentIds.organizationId?.toString() ?? '')
+  const [organizationId, setOrganizationId] = useState((parentIds.organizationId ?? defaultOrganizationId)?.toString() ?? '')
   const [departmentId, setDepartmentId] = useState(() => {
     if (parentIds.departmentId) return parentIds.departmentId.toString()
+    if (defaultDepartmentId) return defaultDepartmentId.toString()
     if (kind === 'major') {
       const firstDepartment = hierarchy.flatMap((item) => item.departments).find((item) => item.department.isActive)
       if (firstDepartment) return String(firstDepartment.department.id)

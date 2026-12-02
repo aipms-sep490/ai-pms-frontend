@@ -26,6 +26,8 @@ type AcademicRecord = Organization | Department | Major
 interface EditorState {
   kind: AcademicEntityKind
   record?: AcademicRecord
+  defaultOrganizationId?: number
+  defaultDepartmentId?: number
 }
 
 const initialFilters: AcademicFilters = { search: '', includeInactive: false }
@@ -79,10 +81,10 @@ export function AcademicStructurePage() {
     return [...byId.values()].sort((a, b) => a.code.localeCompare(b.code, 'vi'))
   }, [cachedOrganizations, academic.hierarchy])
 
-  const openEditor = (kind: AcademicEntityKind, record?: AcademicRecord) => {
+  const openEditor = (kind: AcademicEntityKind, record?: AcademicRecord, defaults?: { organizationId?: number; departmentId?: number }) => {
     setOperationError(null)
     setOperationSuccess(null)
-    setEditor({ kind, record })
+    setEditor({ kind, record, defaultOrganizationId: defaults?.organizationId, defaultDepartmentId: defaults?.departmentId })
   }
 
   const saveRecord = async (draft: AcademicRecordDraft) => {
@@ -234,7 +236,7 @@ export function AcademicStructurePage() {
               canManageOrganizations={academic.canManageOrganizations}
               isSubmitting={academic.isSubmitting}
               onEdit={openEditor}
-              onCreate={({ kind }) => openEditor(kind)}
+              onCreate={({ kind, organizationId, departmentId }) => openEditor(kind, undefined, { organizationId, departmentId })}
               onStatusChange={changeStatus}
               onDelete={async (kind, record) => {
                 if (await requestConfirmation({ title: 'Xóa ' + record.name + '?', description: 'Không thể khôi phục sau khi xóa. Nếu dữ liệu đang được sử dụng, hệ thống sẽ từ chối thao tác.', confirmLabel: 'Xóa', danger: true }) === null) return
@@ -256,6 +258,8 @@ export function AcademicStructurePage() {
                 embedded
                 kind={editor.kind}
                 record={editor.record}
+                defaultOrganizationId={editor.defaultOrganizationId}
+                defaultDepartmentId={editor.defaultDepartmentId}
                 hierarchy={academic.hierarchy}
                 isSubmitting={academic.isSubmitting}
                 onCancel={() => setEditor(null)}

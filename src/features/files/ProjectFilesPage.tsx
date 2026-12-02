@@ -61,8 +61,11 @@ export function ProjectFilesPage() {
     if (file.parentType === 'VERSION') return `${executionBase}/deliverables`
     return null
   }
-  const activeStudentProject = role === 'student' && journey.journeyState === 'ACTIVE' && journey.project?.id === projectId
-  const canUpload = activeStudentProject || (role === 'lecturer' && Number.isInteger(routeId) && routeId > 0)
+  const isDepartmentRoute = location.pathname.startsWith('/department/projects/')
+  const isSupervisorRoute = location.pathname.startsWith('/supervisor/projects/')
+  const isMentorRoute = location.pathname.startsWith('/mentor/projects/')
+  const activeStudentProject = !isDepartmentRoute && !isSupervisorRoute && !isMentorRoute && role === 'student' && journey.journeyState === 'ACTIVE' && journey.project?.id === projectId
+  const canUpload = activeStudentProject || (!isDepartmentRoute && !isMentorRoute && (isSupervisorRoute || role === 'lecturer') && Number.isInteger(routeId) && routeId > 0)
 
   const [filters, setFilters] = useState<ProjectFileFilters>({ page: 1, pageSize: 12 })
   const [fromDate, setFromDate] = useState('')
@@ -175,8 +178,10 @@ export function ProjectFilesPage() {
     ]).then(([timeline, reports, meetings]) => {
       if (!active) return
       setParents([
-        ...timeline.milestones.flatMap(milestone => milestone.tasks.map(task => ({ type: 'TASK' as const, id: task.id, label: `${milestone.title} · ${task.title}` }))),
-        ...reports.filter(report => report.status === 'DRAFT').map(report => ({ type: 'REPORT' as const, id: report.id, label: `${report.reportType === 'WEEKLY' ? 'Báo cáo tuần' : 'Báo cáo tháng'} · ${new Date(report.periodStart).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}` })),
+        ...timeline.milestones.flatMap(milestone => milestone.tasks
+          .filter(task => !['DONE', 'CANCELLED'].includes(String(task.status).toUpperCase()))
+          .map(task => ({ type: 'TASK' as const, id: task.id, label: `${milestone.title} · ${task.title}` }))),
+        ...(!isSupervisorRoute ? reports.filter(report => report.status === 'DRAFT').map(report => ({ type: 'REPORT' as const, id: report.id, label: `${report.reportType === 'WEEKLY' ? 'Báo cáo tuần' : 'Báo cáo tháng'} · ${new Date(report.periodStart).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}` })) : []),
         ...meetings.filter(meeting => meeting.status === 'SCHEDULED').map(meeting => ({ type: 'MEETING' as const, id: meeting.id, label: meeting.title })),
       ])
     }).catch(() => { if (active) setParentError('Chưa thể xác nhận hạng mục còn cho phép đính kèm tệp. Hãy tải lại trước khi tải lên.') })
@@ -310,15 +315,15 @@ export function ProjectFilesPage() {
   const hasActiveFilters = activeFilterChips.length > 0 || sortBy !== 'newest'
 
   const backTo = Number.isInteger(routeId) && routeId > 0
-    ? (role === 'department' || role === 'admin' ? '/department/portfolio' : `/supervisor/projects/${routeId}/workspace`)
+    ? (isDepartmentRoute ? '/department/portfolio' : isSupervisorRoute ? `/supervisor/projects/${routeId}/workspace` : isMentorRoute ? '/mentor/workspace' : role === 'department' || role === 'admin' ? '/department/portfolio' : `/supervisor/projects/${routeId}/workspace`)
     : undefined
-  const backLabel = role === 'department' || role === 'admin' ? 'Danh mục đồ án' : 'Tổng quan đồ án'
+  const backLabel = isDepartmentRoute || (!isSupervisorRoute && !isMentorRoute && (role === 'department' || role === 'admin')) ? 'Danh mục đồ án' : 'Tổng quan đồ án'
 
   return (
     <WorkspacePage
       className="project-files-page space-y-5"
       title="Kho tệp đồ án"
-      eyebrow={journey.project?.code ? `Kho tài liệu • ${journey.project.code}` : 'Kho tài liệu đồ án'}
+      eyebrow={!isDepartmentRoute && !isSupervisorRoute && !isMentorRoute && journey.project?.code ? `Kho tài liệu • ${journey.project.code}` : 'Kho tài liệu đồ án'}
       backTo={backTo}
       backLabel={backLabel}
       description="Tìm và quản lý tài liệu theo công việc, báo cáo và cuộc họp của nhóm."

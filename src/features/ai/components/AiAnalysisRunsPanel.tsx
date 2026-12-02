@@ -50,17 +50,53 @@ function RunDetail({ projectId, runId }: { projectId: number; runId: number }) {
   if (run.deliverableReview) {
     const rev = run.deliverableReview
     const items = rev.criteria ?? rev.findings ?? []
+    const readinessLabel: Record<string, string> = {
+      READY: 'Sẵn sàng nộp',
+      NEEDS_REVISION: 'Cần bổ sung',
+      NEEDS_WORK: 'Cần bổ sung',
+      NOT_READY: 'Chưa sẵn sàng',
+      INSUFFICIENT_EVIDENCE: 'Chưa đủ minh chứng',
+    }
+    const criterionStatusLabel: Record<string, string> = {
+      MET: 'Đạt',
+      PARTIAL: 'Đạt một phần',
+      PARTIALLY_MET: 'Đạt một phần',
+      MISSING: 'Chưa đạt / Thiếu minh chứng',
+      UNMET: 'Chưa đạt',
+      INSUFFICIENT_EVIDENCE: 'Chưa đủ minh chứng',
+    }
     return (
       <div className="mt-2 space-y-2 text-sm">
-        {rev.rubricName && <p className="font-semibold text-ink">Bộ tiêu chí: {rev.rubricName}</p>}
+        {(rev.rubricName || rev.readiness || typeof rev.readinessPercent === 'number') && (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-ink">
+            {rev.rubricName && <span className="font-semibold">Bộ tiêu chí: {rev.rubricName}</span>}
+            {rev.readiness && (
+              <span className="rounded-full border border-hairline bg-canvas px-2 py-0.5 font-medium text-ink">
+                Mức sẵn sàng: {readinessLabel[rev.readiness] ?? rev.readiness}
+                {typeof rev.readinessPercent === 'number' ? ` (${rev.readinessPercent}%)` : ''}
+              </span>
+            )}
+          </div>
+        )}
         {rev.summary && <p className="whitespace-pre-wrap leading-6 text-ink-soft">{rev.summary}</p>}
         {items.length > 0 && (
-          <ul className="list-disc space-y-1 pl-5 text-xs text-ink-soft">
+          <ul className="list-disc space-y-2 pl-5 text-xs text-ink-soft">
             {items.slice(0, 10).map((f, idx) => (
-              <li key={idx}>
-                {f.criterionName ? <strong>{f.criterionName}</strong> : null}
-                {f.status ? ` (${f.status})` : ''}
-                {f.detail ? `: ${f.detail}` : ''}
+              <li key={idx} className="space-y-0.5">
+                <div>
+                  {f.criterionName ? <strong className="text-ink">{f.criterionName}</strong> : null}
+                  {f.status ? ` · ${criterionStatusLabel[f.status] ?? f.status}` : ''}
+                  {f.detail ? `: ${f.detail}` : ''}
+                </div>
+                {f.findings && f.findings.length > 0 && (
+                  <p className="text-ink-soft"><span className="font-medium text-ink">Nhận xét:</span> {f.findings.join('; ')}</p>
+                )}
+                {f.missingEvidence && f.missingEvidence.length > 0 && (
+                  <p className="text-status-warning-text"><span className="font-medium">Thiếu minh chứng:</span> {f.missingEvidence.join('; ')}</p>
+                )}
+                {f.suggestions && f.suggestions.length > 0 && (
+                  <p className="text-ink-muted"><span className="font-medium text-ink">Gợi ý cải thiện:</span> {f.suggestions.join('; ')}</p>
+                )}
               </li>
             ))}
           </ul>

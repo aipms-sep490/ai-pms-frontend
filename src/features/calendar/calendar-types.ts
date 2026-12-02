@@ -8,6 +8,7 @@ export type CalendarSourceType =
   | 'PROGRESS_REPORT'
   | 'REVIEW_GATE'
   | 'DEFENSE_SESSION'
+  | 'CHECKPOINT'
 
 export interface CalendarProjectionItem {
   sourceType: CalendarSourceType

@@ -31,6 +31,7 @@ import { InterdisciplinaryGatePanel } from '../components/InterdisciplinaryGateP
 import { DefenseReadinessChecker } from '../components/DefenseReadinessChecker'
 import { listDepartmentGateDeadlineChangeRequests, type GateDeadlineChangeRequestDto } from '../../academic/api/academic-blueprints-api'
 import { HttpError } from '../../../services/http/http-client'
+import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { gateWeightTotal, validateGateWeights } from '../api/review-gates-contract'
 import { AcademicWorkflowContext } from '../../../app/context/academic-workflow-context'
 import { getMajors } from '../../../services/api/academic.api'
@@ -103,6 +104,7 @@ export function ReviewGateGovernancePage() {
   const [matrixProjects, setMatrixProjects] = useState<ProjectReviewMatrixRow[]>([])
   const [deadlineRequests, setDeadlineRequests] = useState<GateDeadlineChangeRequestDto[]>([])
   const [deadlinesLoading, setDeadlinesLoading] = useState(false)
+  const [deadlinesError, setDeadlinesError] = useState<string | null>(null)
   const [defenseSummary, setDefenseSummary] = useState<DefenseReadinessSummary | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -118,6 +120,10 @@ export function ReviewGateGovernancePage() {
   const scopedReviewerGaps = reviewerGaps?.key === departmentKey ? reviewerGaps : null
 
   useEffect(() => {
+    if (!organizationId) {
+      setOrgMajors([])
+      return
+    }
     let active = true
     void getMajors(organizationId)
       .then(list => {
@@ -128,16 +134,21 @@ export function ReviewGateGovernancePage() {
     return () => { active = false }
   }, [organizationId])
 
+  const departmentMajors = useMemo(
+    () => (academicContext?.academic?.majors ?? []).map(m => ({ id: m.id, code: m.code, name: m.name })),
+    [academicContext?.academic?.majors],
+  )
+
   const availableMajors = useMemo(() => {
     const byId = new Map<number, { id: number; code?: string | null; name: string }>()
-    for (const m of academicContext?.academic?.majors ?? []) {
-      byId.set(m.id, { id: m.id, code: m.code, name: m.name })
+    for (const m of departmentMajors) {
+      byId.set(m.id, m)
     }
     for (const m of orgMajors) {
       if (!byId.has(m.id)) byId.set(m.id, m)
     }
     return Array.from(byId.values())
-  }, [academicContext?.academic?.majors, orgMajors])
+  }, [departmentMajors, orgMajors])
 
   useEffect(() => {
     setActiveTab(defaultTabForLocation(location.pathname, location.search))
@@ -145,18 +156,19 @@ export function ReviewGateGovernancePage() {
 
   const loadDeadlineRequests = useCallback(async () => {
     setDeadlinesLoading(true)
+    setDeadlinesError(null)
     try {
       const list = await listDepartmentGateDeadlineChangeRequests()
       setDeadlineRequests(Array.isArray(list) ? list : [])
-    } catch {
-      setDeadlineRequests([])
+    } catch (err) {
+      setDeadlinesError(humanizeHttpError(err, 'Không thể tải danh sách đề nghị dời hạn cổng.'))
     } finally {
       setDeadlinesLoading(false)
     }
   }, [])
 
-  const loadAllData = useCallback(async () => {
-    setLoading(true)
+  const loadAllData = useCallback(async (options?: { silent?: boolean; skipDeadlines?: boolean }) => {
+    if (!options?.silent) setLoading(true)
     setError(null)
     try {
       const [allTemplates, matrixList] = await Promise.all([
@@ -169,11 +181,13 @@ export function ReviewGateGovernancePage() {
       setSelectedTemplateId(prev => tmplList.some(t => t.id === prev) ? prev : tmplList[0]?.id || '')
       setSelectedProjectId(prev => matrixList.some(p => p.projectId === prev) ? prev : matrixList[0]?.projectId || '')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Chưa tải được dữ liệu tiến trình học vụ.')
+      setError(humanizeHttpError(err, 'Chưa tải được dữ liệu tiến trình học vụ.'))
     } finally {
-      setLoading(false)
+      if (!options?.silent) setLoading(false)
     }
-    void loadDeadlineRequests()
+    if (!options?.skipDeadlines) {
+      void loadDeadlineRequests()
+    }
   }, [periodId, loadDeadlineRequests])
 
   useEffect(() => {
@@ -703,7 +717,7 @@ export function ReviewGateGovernancePage() {
             <ReviewGateBuilder
               key={currentTemplate.id}
               template={currentTemplate}
-              majors={availableMajors}
+              majors={currentTemplate.mode === 'INTERDISCIPLINARY' ? availableMajors : departmentMajors}
               onChange={handleTemplateChange}
               onSaveDraft={handleSaveDraft}
               onPublish={handlePublish}
@@ -735,15 +749,16 @@ export function ReviewGateGovernancePage() {
             </>
           )}
 
-          {/* TAB 3.5: DEADLINE CHANGE REQUESTS QUEUE (Q-X-18) */}
+          {/* TAB 3.5: DEADLINE CHANGE REQUESTS QUEUE */}
           {activeTab === 'deadlines' && (
             <DepartmentDeadlineRequestsPanel
               requests={deadlineRequests}
               loading={deadlinesLoading}
+              loadError={deadlinesError}
               onReload={loadDeadlineRequests}
               onReviewed={msg => {
                 setNotice(msg)
-                void loadAllData()
+                void loadAllData({ silent: true, skipDeadlines: true })
               }}
             />
           )}

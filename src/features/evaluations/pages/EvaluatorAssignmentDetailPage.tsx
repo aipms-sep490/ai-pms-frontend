@@ -40,6 +40,7 @@ export function EvaluatorAssignmentDetailPage() {
   const [busy, setBusy] = useState(false)
   const [conflicted, setConflicted] = useState(false), [permissionLost, setPermissionLost] = useState(false)
   const mutationLock = useRef(false)
+  const editSeqRef = useRef(0)
   const [notice, setNotice] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<number, string>>({})
@@ -100,6 +101,7 @@ export function EvaluatorAssignmentDetailPage() {
   const canFinalize = Boolean(scoringAllowed && !conflicted && draft?.status === 'DRAFT' && !dirty && draft.totalScore !== null && draft.missingCriterionIds.length === 0)
 
   const updateCriterion = (criterion: EvaluationScore, patch: Partial<FieldValues[number]>) => {
+    editSeqRef.current += 1
     setValues((current) => ({ ...current, [criterion.rubricCriterionId]: { ...(current[criterion.rubricCriterionId] ?? { score: '', comments: '' }), ...patch } }))
     setFieldErrors((current) => { const next = { ...current }; delete next[criterion.rubricCriterionId]; return next })
     setAutoSaveStatus('scheduled')
@@ -148,10 +150,17 @@ export function EvaluatorAssignmentDetailPage() {
     } else {
       setBusy(true); setNotice(null); setErrorMessage(null)
     }
+    const seqAtSaveStart = editSeqRef.current
     try {
       const next = await api.saveEvaluationDraft(draft.id, { concurrencyToken: draft.concurrencyToken, comments: overallComment.trim() || null, scores })
-      setDraft(next); setValues(valuesFor(next)); setOverallComment(next.comments ?? '')
-      setAutoSaveStatus('saved')
+      setDraft(next)
+      if (!silent || editSeqRef.current === seqAtSaveStart) {
+        setValues(valuesFor(next))
+        setOverallComment(next.comments ?? '')
+        setAutoSaveStatus('saved')
+      } else {
+        setAutoSaveStatus('scheduled')
+      }
       if (!silent) setNotice('Đã lưu bản nháp theo dữ liệu máy chủ.')
       void loadWorkbench()
     } catch (reason) {
@@ -385,6 +394,7 @@ export function EvaluatorAssignmentDetailPage() {
                 if (target) updateCriterion(target, { comments: suggestedComment })
               }}
               onApplyAllComments={(suggestions, overallSummary) => {
+                editSeqRef.current += 1
                 setValues((current) => {
                   const next = { ...current }
                   for (const s of suggestions) {
@@ -398,6 +408,7 @@ export function EvaluatorAssignmentDetailPage() {
                   return next
                 })
                 if (!overallComment.trim() && overallSummary) setOverallComment(overallSummary)
+                setAutoSaveStatus('scheduled')
               }}
             />
           ) : null}
@@ -444,7 +455,7 @@ export function EvaluatorAssignmentDetailPage() {
                 <label className="mt-3 block text-sm font-semibold text-ink-soft">Nhận xét tiêu chí<textarea aria-label={`Nhận xét ${criterion.name}`} value={values[criterion.rubricCriterionId]?.comments ?? ''} onChange={(event) => updateCriterion(criterion, { comments: event.target.value })} disabled={!scoringAllowed || !editable || busy} maxLength={2000} className="mt-1 block min-h-24 w-full rounded-lg border border-hairline bg-card px-3 py-2 font-normal text-ink disabled:cursor-not-allowed disabled:opacity-50" /></label>
               </section>)}
             </div>)}
-            <section className="p-5"><label className="block text-sm font-semibold text-ink-soft">Nhận xét tổng thể<textarea aria-label="Nhận xét tổng thể" value={overallComment} onChange={(event) => setOverallComment(event.target.value)} disabled={!scoringAllowed || !editable || busy} maxLength={10000} className="mt-1 block min-h-28 w-full rounded-lg border border-hairline bg-card px-3 py-2 font-normal text-ink disabled:cursor-not-allowed disabled:opacity-50" /></label>{scoringAllowed && editable ? <button type="submit" disabled={busy || conflicted} className="mt-4 min-h-11 rounded-lg border border-primary bg-card px-4 text-sm font-semibold text-primary hover:bg-primary-subtle disabled:opacity-50">{busy ? 'Đang lưu…' : 'Lưu bản nháp'}</button> : <p className="mt-4 text-sm font-semibold text-status-success-text">{draft.status === 'FINALIZED' ? `Đánh giá đã chốt${draft.finalization ? ` lúc ${dateTimeLabel(draft.finalization.finalizedAt)}` : ''}; chỉ đọc.` : 'Bạn có quyền xem đánh giá này.'}</p>}</section>
+            <section className="p-5"><label className="block text-sm font-semibold text-ink-soft">Nhận xét tổng thể<textarea aria-label="Nhận xét tổng thể" value={overallComment} onChange={(event) => { editSeqRef.current += 1; setOverallComment(event.target.value); setAutoSaveStatus('scheduled') }} disabled={!scoringAllowed || !editable || busy} maxLength={10000} className="mt-1 block min-h-28 w-full rounded-lg border border-hairline bg-card px-3 py-2 font-normal text-ink disabled:cursor-not-allowed disabled:opacity-50" /></label>{scoringAllowed && editable ? <button type="submit" disabled={busy || conflicted} className="mt-4 min-h-11 rounded-lg border border-primary bg-card px-4 text-sm font-semibold text-primary hover:bg-primary-subtle disabled:opacity-50">{busy ? 'Đang lưu…' : 'Lưu bản nháp'}</button> : <p className="mt-4 text-sm font-semibold text-status-success-text">{draft.status === 'FINALIZED' ? `Đánh giá đã chốt${draft.finalization ? ` lúc ${dateTimeLabel(draft.finalization.finalizedAt)}` : ''}; chỉ đọc.` : 'Bạn có quyền xem đánh giá này.'}</p>}</section>
           </form>
           {scoringAllowed && editable ? <section className="rounded-xl border border-status-warning-border bg-status-warning-bg p-5 text-sm text-status-warning-text"><h2 className="font-semibold">Chốt đánh giá</h2><dl className="evaluator-score-summary"><div><dt>Điểm đã lưu</dt><dd>{draft.totalScore === null ? 'Chưa đủ điểm' : `${formatScore(draft.totalScore)}/${formatScore(draft.scoreScale)}`}</dd></div><div><dt>Tiêu chí còn thiếu</dt><dd>{formatCount(draft.missingCriterionIds.length)}</dd></div><div><dt>Bản nháp</dt><dd>{dirty ? 'Có thay đổi chưa lưu' : 'Đã đồng bộ'}</dd></div></dl>{dirty ? <p role="status" className="mt-3 font-semibold">Lưu bản nháp trước khi chốt để áp dụng điểm và nhận xét vừa sửa.</p> : null}<p className="mt-1 leading-6">Kiểm tra điểm và nhận xét trước khi chốt. Hệ thống sẽ xác nhận các điều kiện để hoàn tất đánh giá.</p><button type="button" disabled={busy || !canFinalize} onClick={() => void finalize()} className="mt-4 min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50">Yêu cầu chốt đánh giá</button></section> : null}
 

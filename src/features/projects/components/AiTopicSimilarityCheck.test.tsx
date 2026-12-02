@@ -62,3 +62,31 @@ it('locks duplicate clicks and aborts/ignores old results when scope or input ke
   resolve(result)
   await waitFor(() => expect(screen.queryByText('Đã so sánh ý tưởng.')).toBeNull())
 })
+
+it('renders local heuristic matches even when generationStatus is FALLBACK (REM-02)', async () => {
+  check.mockResolvedValue({
+    ...result,
+    generationStatus: 'FALLBACK',
+    reviewedCount: 1,
+    matches: [{
+      id: 22, sourceType: 'PROJECT', title: 'Hệ thống TMĐT nội bộ', semesterCode: 'SP26',
+      similarityLevel: 'MEDIUM', reason: 'Trùng từ khóa nền tảng bán hàng.',
+      sharedAspects: ['Bán hàng'], differences: ['Khác mô hình'],
+      proposalExcerpt: 'Cổng bán hàng', candidateExcerpt: 'Hệ thống TMĐT nội bộ',
+    }],
+  })
+  render(<AiTopicSimilarityCheck input={input} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra ý tưởng bằng AI' }))
+  expect(await screen.findByRole('heading', { name: 'Hệ thống TMĐT nội bộ' })).toBeTruthy()
+  expect(screen.getByText(/Không thể kết luận ý tưởng không trùng/)).toBeTruthy()
+  expect(screen.queryByText(/Chưa phát hiện ý tưởng tương đồng/)).toBeNull()
+})
+
+it('permits staff/lecturer check without teamId when allowWithoutTeam is true (REM-02)', async () => {
+  check.mockResolvedValue(result)
+  render(<AiTopicSimilarityCheck input={{ teamId: 0, title: 'Đề tài bộ môn', keywords: [] }} allowWithoutTeam />)
+  const button = screen.getByRole('button', { name: 'Kiểm tra ý tưởng bằng AI' }) as HTMLButtonElement
+  expect(button.disabled).toBe(false)
+  fireEvent.click(button)
+  expect(await screen.findByText('Đã so sánh ý tưởng.')).toBeTruthy()
+})

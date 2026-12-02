@@ -6,7 +6,7 @@ import type { AiTopicSimilarityRequest, AiTopicSimilarityResultDto } from '../..
 const buttonClass = 'min-h-11 rounded-lg border border-hairline px-4 py-2 text-sm font-semibold text-primary hover:bg-primary-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50'
 
 /** Key this component by actor identity and academic scope (not every keystroke) so edits preserve readable results while flagging staleness. */
-export function AiTopicSimilarityCheck({ input, children }: { input: AiTopicSimilarityRequest; children?: ReactNode }) {
+export function AiTopicSimilarityCheck({ input, allowWithoutTeam = false, children }: { input: AiTopicSimilarityRequest; allowWithoutTeam?: boolean; children?: ReactNode }) {
   const pending = useRef<AbortController | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -24,8 +24,10 @@ export function AiTopicSimilarityCheck({ input, children }: { input: AiTopicSimi
     keywords: input.keywords ?? [],
   })
 
+  const hasTeamAccess = allowWithoutTeam || Boolean(input.teamId)
+
   const check = async () => {
-    if (pending.current || !input.title.trim() || !input.teamId) return
+    if (pending.current || !input.title.trim() || !hasTeamAccess) return
     const controller = new AbortController()
     const runSignature = inputSignature
     pending.current = controller
@@ -43,8 +45,8 @@ export function AiTopicSimilarityCheck({ input, children }: { input: AiTopicSimi
   const isStale = Boolean(checked && checked.signature !== inputSignature)
 
   return <div className="min-w-0 space-y-3">
-    <div className="flex flex-wrap gap-2">{children}<button type="button" className={buttonClass} disabled={busy || !input.title.trim() || !input.teamId} onClick={() => void check()}>{busy ? 'Đang đối chiếu ý tưởng…' : isStale ? 'Kiểm tra lại bằng AI' : 'Kiểm tra ý tưởng bằng AI'}</button></div>
-    {!input.teamId && <p className="text-xs text-status-warning-text">Cần tạo nhóm đồ án với tư cách trưởng nhóm trước khi đối chiếu ý tưởng bằng AI.</p>}
+    <div className="flex flex-wrap gap-2">{children}<button type="button" className={buttonClass} disabled={busy || !input.title.trim() || !hasTeamAccess} onClick={() => void check()}>{busy ? 'Đang đối chiếu ý tưởng…' : isStale ? 'Kiểm tra lại bằng AI' : 'Kiểm tra ý tưởng bằng AI'}</button></div>
+    {!hasTeamAccess && <p className="text-xs text-status-warning-text">Cần tạo nhóm đồ án với tư cách trưởng nhóm trước khi đối chiếu ý tưởng bằng AI.</p>}
     <p className="text-xs leading-relaxed text-ink-muted">AI đối chiếu tên, vấn đề, mục tiêu và sản phẩm kỳ vọng. Bổ sung nội dung đề cương để có căn cứ tốt hơn. Kết quả chỉ hỗ trợ rà soát, không quyết định việc nộp.</p>
     {busy && <p role="status" className="text-sm text-ink-muted">Đang đọc các đề tài trong phạm vi được phép và phân tích mức tương đồng…</p>}
     {error && <div role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg p-3 text-sm text-status-error-text"><p>{error}</p><button type="button" className={`mt-2 ${buttonClass}`} onClick={() => void check()}>Thử lại kiểm tra AI</button></div>}
@@ -64,7 +66,7 @@ function AiSimilarityResult({ result, stale }: { result: AiTopicSimilarityResult
     {result.similar.length > 0 && <div><h3 className="font-semibold">Tương đồng theo từ khóa</h3><ul className="list-disc pl-5">{result.similar.map((item, index) => <li key={`${item.id}:${index}`}>{item.title} · kỳ {item.semesterCode} · điểm từ khóa {Math.round(item.score * 100)}%</li>)}</ul></div>}
     <p className="text-ink-muted">Đã đối chiếu {result.reviewedCount}/{result.candidateCount} đề tài trong tập dữ liệu được chọn.{result.truncated ? ' Danh sách đã được giới hạn; chưa bao phủ toàn bộ kết quả trong phạm vi.' : ''}</p>
     {completed && result.matches.length === 0 && <p>Chưa phát hiện ý tưởng tương đồng trong các đề tài đã đối chiếu. Đây không phải xác nhận đề tài hoàn toàn mới.</p>}
-    {completed && result.matches.map(match => <article key={`${match.sourceType}:${match.id}`} className="space-y-2 rounded-lg border border-hairline bg-card p-3 break-words">
+    {result.matches.length > 0 && result.matches.map(match => <article key={`${match.sourceType}:${match.id}`} className="space-y-2 rounded-lg border border-hairline bg-card p-3 break-words">
       <h3 className="font-semibold">{match.title}</h3>
       <p className="text-ink-muted">{match.sourceType === 'TOPIC' ? 'Đề tài' : 'Đồ án'} · kỳ {match.semesterCode} · tương đồng {({ HIGH: 'cao', MEDIUM: 'trung bình', LOW: 'thấp' })[match.similarityLevel]}</p>
       <p>{match.reason}</p>

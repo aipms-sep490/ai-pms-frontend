@@ -52,8 +52,10 @@ export function MeetingVideoSection({ meeting, routeBase }: { meeting: MeetingDe
 
   const resource = state.status === 'ready' ? state.resource : null
   const softWindowCodes = new Set(['VIDEO_JOIN_TOO_EARLY', 'VIDEO_JOIN_WINDOW_CLOSED'])
+  const waitingHostCodes = new Set(['VIDEO_SESSION_NOT_LIVE', 'VIDEO_HOST_ONLY_START', 'MEETING_VIDEO_NOT_STARTED'])
   const windowWarningMessages = (resource?.denialReasons ?? []).filter(code => softWindowCodes.has(code)).map(meetingVideoErrorCode)
-  const denialMessages = (resource?.denialReasons ?? []).filter(code => !softWindowCodes.has(code)).map(meetingVideoErrorCode)
+  const waitingMessages = (resource?.denialReasons ?? []).filter(code => waitingHostCodes.has(code)).map(meetingVideoErrorCode)
+  const denialMessages = (resource?.denialReasons ?? []).filter(code => !softWindowCodes.has(code) && !waitingHostCodes.has(code)).map(meetingVideoErrorCode)
   const roomPath = `${routeBase}/meetings/${meeting.id}/video`
   const badge = sessionBadge(resource?.session ?? null)
   const hasActions = Boolean(resource && (resource.capabilities.canStart || resource.capabilities.canJoin))
@@ -134,6 +136,17 @@ export function MeetingVideoSection({ meeting, routeBase }: { meeting: MeetingDe
             <li key={`warn-${index}`} className="flex items-center gap-1.5">
               <span className="material-symbols-outlined text-base" aria-hidden="true">schedule</span>
               <span>Cảnh báo khung giờ (không chặn vào phòng): {message}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {waitingMessages.length > 0 && (
+        <ul className="mtg-notice mtg-video-banner__alert rounded-lg border border-hairline bg-canvas px-3 py-2 text-sm text-ink-soft" role="status">
+          {waitingMessages.map((message, index) => (
+            <li key={`wait-${index}`} className="flex items-center gap-1.5">
+              <span className="material-symbols-outlined text-base text-primary" aria-hidden="true">hourglass_top</span>
+              <span>{message}</span>
             </li>
           ))}
         </ul>

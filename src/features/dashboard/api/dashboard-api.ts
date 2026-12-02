@@ -86,6 +86,8 @@ export interface DashboardFilter {
   majorId?: number
   status?: string
   search?: string
+  riskLevel?: string
+  supervisorId?: number
   page?: number
   pageSize?: number
 }

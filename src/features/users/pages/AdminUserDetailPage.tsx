@@ -19,11 +19,14 @@ import {
   getUserActiveObligations,
   issueTemporaryPassword,
   updateAcademicProfile,
+  updateUser,
   type AcademicProfile,
   type TemporaryPasswordResult,
   type UserAccount,
   type UserActiveObligations,
 } from '../api/admin-api'
+import { Modal } from '../../../components/ui/Modal'
+import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { AccountRoleAssignments } from '../components/AccountRoleAssignments'
 import { useAdminWorkspace } from '../hooks/useAdminWorkspace'
 import './admin-workspace.css'
@@ -59,6 +62,9 @@ export function AdminUserDetailPage() {
   const [state, setState] = useState<DetailState>('loading')
   const [notice, setNotice] = useState<string | null>(null)
   const [errorNotice, setErrorNotice] = useState<string | null>(null)
+  const [editUserModal, setEditUserModal] = useState<{
+    fullName: string; phone: string; studentCode: string; employeeCode: string; title: string; curriculumCode: string; submitting: boolean; error: string | null
+  } | null>(null)
   const [academicProfile, setAcademicProfile] = useState<AcademicProfile | null>(null)
   const [profileDraft, setProfileDraft] = useState({ departmentId: '', majorId: '' })
   const [academicEditing, setAcademicEditing] = useState(false)
@@ -120,6 +126,47 @@ export function AdminUserDetailPage() {
   }, [id, session])
 
   useEffect(() => { void load() }, [load])
+
+  function openEditUserModal() {
+    if (!user) return
+    setEditUserModal({
+      fullName: user.fullName ?? '',
+      phone: user.phone ?? '',
+      studentCode: user.studentCode ?? '',
+      employeeCode: user.employeeCode ?? '',
+      title: user.title ?? '',
+      curriculumCode: user.curriculumCode ?? '',
+      submitting: false,
+      error: null,
+    })
+  }
+
+  async function submitEditUser(event: FormEvent) {
+    event.preventDefault()
+    if (!session || !user || !editUserModal || editUserModal.submitting) return
+    if (!editUserModal.fullName.trim()) {
+      setEditUserModal(curr => curr ? { ...curr, error: 'Họ và tên không được để trống.' } : null)
+      return
+    }
+    setEditUserModal(curr => curr ? { ...curr, submitting: true, error: null } : null)
+    try {
+      const updated = await updateUser(user.id, {
+        fullName: editUserModal.fullName.trim(),
+        phone: editUserModal.phone.trim() || null,
+        studentCode: editUserModal.studentCode.trim() || null,
+        employeeCode: editUserModal.employeeCode.trim() || null,
+        title: editUserModal.title.trim() || null,
+        departmentId: user.departmentId,
+        majorId: user.majorId,
+        curriculumCode: editUserModal.curriculumCode.trim() || null,
+      }, session.accessToken)
+      setUser(updated)
+      setEditUserModal(null)
+      setNotice('Đã cập nhật thông tin định danh tài khoản thành công.')
+    } catch (reason) {
+      setEditUserModal(curr => curr ? { ...curr, submitting: false, error: humanizeHttpError(reason, 'Không thể cập nhật thông tin tài khoản.') } : null)
+    }
+  }
 
   function beginAcademicEdit() {
     if (!user) return
@@ -329,12 +376,16 @@ export function AdminUserDetailPage() {
 
           <div className="admin-detail-grid">
             <section className="admin-panel" aria-labelledby="admin-identity-title">
-              <h2 id="admin-identity-title">Danh tính và liên hệ</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="admin-identity-title">Danh tính và liên hệ</h2>
+                <Button size="sm" variant="secondary" onClick={openEditUserModal}>Chỉnh sửa thông tin</Button>
+              </div>
               <dl>
                 <dt>Email</dt><dd>{user.email}</dd>
                 <dt>Mã tài khoản</dt><dd>{user.studentCode ?? user.employeeCode ?? 'Không có'}</dd>
                 <dt>Chức danh</dt><dd>{user.title ?? 'Chưa cập nhật'}</dd>
                 <dt>Điện thoại</dt><dd>{user.phone ?? 'Chưa cập nhật'}</dd>
+                {user.curriculumCode && <><dt>Khung chương trình</dt><dd>{user.curriculumCode}</dd></>}
               </dl>
             </section>
 
@@ -511,6 +562,89 @@ export function AdminUserDetailPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {editUserModal && user && (
+        <Modal
+          open
+          title={`Chỉnh sửa thông tin · ${user.email}`}
+          description="Cập nhật thông tin định danh tài khoản theo yêu cầu đính chính."
+          busy={editUserModal.submitting}
+          onClose={() => setEditUserModal(null)}
+        >
+          <form className="space-y-3" onSubmit={e => void submitEditUser(e)}>
+            <label className="block text-sm font-medium text-ink-soft">
+              Họ và tên *
+              <input
+                required
+                maxLength={255}
+                className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm text-ink"
+                value={editUserModal.fullName}
+                disabled={editUserModal.submitting}
+                onChange={e => setEditUserModal(curr => curr ? { ...curr, fullName: e.target.value } : null)}
+              />
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-sm font-medium text-ink-soft">
+                Mã sinh viên (MSSV)
+                <input
+                  maxLength={50}
+                  className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm text-ink"
+                  value={editUserModal.studentCode}
+                  disabled={editUserModal.submitting}
+                  onChange={e => setEditUserModal(curr => curr ? { ...curr, studentCode: e.target.value } : null)}
+                />
+              </label>
+              <label className="block text-sm font-medium text-ink-soft">
+                Mã giảng viên / nhân sự
+                <input
+                  maxLength={50}
+                  className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm text-ink"
+                  value={editUserModal.employeeCode}
+                  disabled={editUserModal.submitting}
+                  onChange={e => setEditUserModal(curr => curr ? { ...curr, employeeCode: e.target.value } : null)}
+                />
+              </label>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-sm font-medium text-ink-soft">
+                Số điện thoại
+                <input
+                  maxLength={30}
+                  className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm text-ink"
+                  value={editUserModal.phone}
+                  disabled={editUserModal.submitting}
+                  onChange={e => setEditUserModal(curr => curr ? { ...curr, phone: e.target.value } : null)}
+                />
+              </label>
+              <label className="block text-sm font-medium text-ink-soft">
+                Chức danh / Học vị
+                <input
+                  maxLength={100}
+                  className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm text-ink"
+                  value={editUserModal.title}
+                  disabled={editUserModal.submitting}
+                  onChange={e => setEditUserModal(curr => curr ? { ...curr, title: e.target.value } : null)}
+                />
+              </label>
+            </div>
+            <label className="block text-sm font-medium text-ink-soft">
+              Mã khung chương trình (Curriculum)
+              <input
+                maxLength={50}
+                className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm text-ink"
+                value={editUserModal.curriculumCode}
+                disabled={editUserModal.submitting}
+                onChange={e => setEditUserModal(curr => curr ? { ...curr, curriculumCode: e.target.value } : null)}
+              />
+            </label>
+            {editUserModal.error && <p role="alert" className="text-sm text-status-error-text">{editUserModal.error}</p>}
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="secondary" disabled={editUserModal.submitting} onClick={() => setEditUserModal(null)}>Hủy</Button>
+              <Button type="submit" disabled={editUserModal.submitting}>{editUserModal.submitting ? 'Đang lưu…' : 'Lưu thay đổi'}</Button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {tempPasswordModal && user && (

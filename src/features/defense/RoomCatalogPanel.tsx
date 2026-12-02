@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { HttpError } from '../../services/http/http-client'
+import { hasMappedHttpErrorCode, humanizeHttpError } from '../../services/http/humanize-http-error'
 import { createRoom, deactivateRoom, getRooms, updateRoom } from './defense-api'
 import type { RoomDto, SaveRoomRequest } from './defense-api'
 
@@ -11,6 +12,8 @@ const fromRoom = (room: RoomDto): Draft => ({ code: room.code, building: room.bu
 
 function errorText(reason: unknown): string {
   if (reason instanceof HttpError) {
+    const code = reason.problem?.code ?? reason.problem?.errorCode
+    if (hasMappedHttpErrorCode(code)) return humanizeHttpError(reason)
     if (reason.status === 403) return 'Bạn không có quyền quản lý danh mục phòng.'
     if (reason.status === 409) return 'Phòng hoặc lịch đã thay đổi. Tải lại danh mục trước khi sửa.'
     if (reason.status === 400 || reason.status === 422) return 'Kiểm tra mã, tòa nhà, tầng, sức chứa và trạng thái phòng.'
@@ -78,7 +81,7 @@ export function RoomCatalogPanel({ rooms, onChanged }: { rooms: RoomDto[]; onCha
         {open ? 'Thu gọn' : 'Quản lý phòng'}
       </button>
     </div>
-    <p className="mt-1 text-sm text-ink-muted">Chỉ phòng hoạt động ở tầng 2–4 được chọn cho lần tự xếp lịch. Dữ liệu vị trí vật lý chưa có trong danh mục.</p>
+    <p className="mt-1 text-sm text-ink-muted">Các phòng ở trạng thái Hoạt động được dùng cho xếp phòng bảo vệ tùy chọn (POL-06; không chặn quy trình chấm điểm và công bố kết quả).</p>
     {success && <p role="status" className="mt-3 text-sm text-status-success-text">{success}</p>}
     {error && <p role="alert" className="mt-3 text-sm text-status-error-text">{error}</p>}
     {uncertain && <button type="button" onClick={() => { onChanged(); setUncertain(false); setConfirmId(null); choose(null) }} className="mt-2 min-h-11 font-semibold text-primary underline">Tải lại danh mục</button>}

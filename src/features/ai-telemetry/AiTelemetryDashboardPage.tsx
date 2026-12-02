@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Button } from '../../components/ui/Button'
 import { StatTileRow } from '../../components/ui/StatTileRow'
 import { StatusBadge } from '../../components/ui/StatusBadge'
+import { displayLabel } from '../../components/ui/display-label'
+import { useActionConfirmation } from '../../components/ui/useActionConfirmation'
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../components/ui/Table'
 import { humanizeHttpError } from '../../services/http/humanize-http-error'
 import { getAiTelemetrySummary, reindexKnowledgeEmbeddings } from './ai-telemetry-api'
@@ -110,7 +112,15 @@ export function AiTelemetryDashboardPage() {
     setError(null)
   }
 
+  const { requestConfirmation, confirmationDialog } = useActionConfirmation()
+
   const handleReindex = async () => {
+    const confirmed = await requestConfirmation({
+      title: 'Tái lập chỉ mục Vector RAG?',
+      description: 'Hệ thống sẽ tính lại vector embedding cho các tài liệu học vụ đã công bố trong phạm vi quyền của bạn. Quá trình có thể mất vài giây.',
+      confirmLabel: 'Xác nhận Re-index',
+    })
+    if (confirmed === null) return
     setReindexing(true)
     setReindexNotice(null)
     try {
@@ -131,7 +141,8 @@ export function AiTelemetryDashboardPage() {
   }
 
   return (
-    <main className="ai-telemetry-page space-y-6">
+    <div className="ai-telemetry-page space-y-6">
+      {confirmationDialog}
       <header className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-hairline bg-card p-5 shadow-xs">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-primary">MLOps &amp; LLMOps Observability</p>
@@ -355,7 +366,7 @@ export function AiTelemetryDashboardPage() {
               <StatusBadge tone="info" label={`${data.recentEvalRuns.length} đợt đánh giá`} />
             </div>
             {data.recentEvalRuns.length === 0 ? (
-              <p className="mt-4 text-sm text-ink-muted">Chưa có bản ghi benchmark nào trong bảng `ai_eval_runs`.</p>
+              <p className="mt-4 text-sm text-ink-muted">Chưa có bản ghi kiểm định chất lượng (benchmark) nào được lưu.</p>
             ) : (
               <div className="mt-4 overflow-x-auto">
                 <Table>
@@ -389,7 +400,7 @@ export function AiTelemetryDashboardPage() {
                         </TableCell>
                         <TableCell className="text-xs text-ink-soft">{parseEvalExtra(run) || '—'}</TableCell>
                         <TableCell>
-                          <StatusBadge tone={run.status === 'PASSED' ? 'success' : 'danger'} label={run.status} />
+                          <StatusBadge tone={run.status === 'PASSED' ? 'success' : 'danger'} label={displayLabel(run.status)} />
                         </TableCell>
                       </TableRow>
                     ))}
@@ -401,9 +412,9 @@ export function AiTelemetryDashboardPage() {
 
           {/* Model Version Performance Breakdown */}
           <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs">
-            <h2 className="font-heading text-lg font-semibold text-ink">Hiệu năng thực tế theo phiên bản Model (`ModelVersion`)</h2>
+            <h2 className="font-heading text-lg font-semibold text-ink">Hiệu năng thực tế theo phiên bản mô hình</h2>
             <p className="mt-0.5 text-sm text-ink-muted">
-              Tổng hợp trực tiếp từ `dbo.ai_runs` và `dbo.academic_knowledge_query_runs` trên môi trường vận hành.
+              Tổng hợp trực tiếp từ nhật ký vận hành AI và lịch sử tra cứu tri thức học vụ trong phạm vi quyền truy cập.
             </p>
             <div className="mt-4 overflow-x-auto">
               <Table>
@@ -438,7 +449,7 @@ export function AiTelemetryDashboardPage() {
           </section>
         </>
       )}
-    </main>
+    </div>
   )
 }
 

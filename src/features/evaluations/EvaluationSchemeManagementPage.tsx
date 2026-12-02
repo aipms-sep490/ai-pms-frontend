@@ -364,7 +364,8 @@ function EvaluationSchemeEditor({ projectId }: { projectId: number }) {
       if (exact) return exact.id
       if (majorId) {
         const byMajor = rubrics.find(r => r.majorId === majorId)
-        if (byMajor) return byMajor.id
+        // REM-07: Never fall back to another major's/department's rubric for MAJOR_SPECIFIC (prevents 409 scope mismatch).
+        return byMajor?.id ?? 0
       }
       const byStage = rubrics.find(r => r.evaluationStage === stage && r.evaluationScope === scope)
         ?? rubrics.find(r => r.evaluationStage === stage)

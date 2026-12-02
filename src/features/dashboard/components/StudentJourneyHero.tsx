@@ -110,10 +110,36 @@ export function StudentJourneyHero() {
           ctaRoute: '/project/status',
           ctaIcon: 'visibility',
         }
-      case 'SUPERVISOR_PENDING':
+      case 'SUPERVISOR_PENDING': {
+        const isInterdisciplinary = team?.academicScope?.projectMode === 'INTERDISCIPLINARY'
+        const requiredMajorIds = (project?.majors ?? []).map(m => m.majorId)
+        const coveredMentorMajorIds = new Set(
+          assignments
+            .filter(a => !a.endedAt && a.assignmentType === 'DISCIPLINE_MENTOR' && a.majorId != null)
+            .map(a => a.majorId!),
+        )
+        const missingMentorMajors = isInterdisciplinary
+          ? (project?.majors ?? []).filter(m => !coveredMentorMajorIds.has(m.majorId))
+          : []
+
+        if (activeSupervisor && missingMentorMajors.length > 0 && requiredMajorIds.length > 1) {
+          const missingNames = missingMentorMajors.map(m => m.majorName || m.majorCode).join(', ')
+          return {
+            badge: 'Giai đoạn 4: Thiếu Mentor chuyên ngành',
+            badgeClass: 'bg-status-warning-bg text-status-warning-text border-status-warning-border',
+            title: `Đã có GVHD chính · Còn thiếu Mentor chuyên ngành (${missingNames})`,
+            desc: `Đồ án liên ngành đã có GVHD chính (${activeSupervisor.supervisorName}), nhưng cần xác nhận đủ Mentor chuyên ngành cho ${missingNames} trước khi hoàn tất kích hoạt.`,
+            icon: 'school',
+            iconBg: 'bg-warning-strong text-white',
+            ctaText: 'Mời Mentor chuyên ngành',
+            ctaRoute: '/project/supervisor',
+            ctaIcon: 'person_search',
+            ...(env.workingAgreementEnabled ? { secondaryText: 'Xem Cam kết nhóm', secondaryRoute: '/project/agreement' } : {}),
+          }
+        }
         if (activeSupervisor) {
           return {
-            badge: 'Giai đoạn 5: Chờ ký Cam kết nhóm',
+            badge: 'Giai đoạn 4: Chờ ký Cam kết nhóm',
             badgeClass: 'bg-status-warning-bg text-status-warning-text border-status-warning-border',
             title: 'Đề cương & GVHD đã xác nhận! Hãy hoàn tất Cam kết nhóm',
             desc: `GVHD ${activeSupervisor.supervisorName} đã xác nhận hướng dẫn nhóm ${teamDisplayName}. Tất cả thành viên cần ký Cam kết nhóm để đồ án tự động kích hoạt sang Đang thực hiện.`,
@@ -126,7 +152,7 @@ export function StudentJourneyHero() {
           }
         }
         return {
-          badge: 'Giai đoạn 5: Chờ chốt GVHD / Mentor',
+          badge: 'Giai đoạn 4: Chờ chốt GVHD / Mentor',
           badgeClass: 'bg-status-success-bg text-status-success-text border-status-success-border',
           title: 'Đề cương đã được duyệt! Hãy chọn Giảng viên Hướng dẫn',
           desc: `Đề tài của nhóm ${teamDisplayName} đã thông qua vòng thẩm định của Bộ môn. Bước tiếp theo là gửi yêu cầu tới giảng viên có chuyên môn phù hợp.`,
@@ -136,6 +162,7 @@ export function StudentJourneyHero() {
           ctaRoute: '/project/supervisor',
           ctaIcon: 'person_search',
         }
+      }
       case 'FINAL_SUBMISSION':
         return {
           badge: 'Giai đoạn Bàn giao cuối kỳ',

@@ -2,16 +2,19 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../../components/ui/Button'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
+import { useActionConfirmation } from '../../../components/ui/useActionConfirmation'
 import { WorkspaceEmptyState } from '../../../components/ui/WorkspaceState'
 import { HttpError } from '../../../services/http/http-client'
+import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import * as api from '../../academic/api/academic-blueprints-api'
-import { dateTimeLabel, localDateTime } from '../../execution/execution-utils'
+import { dateTimeLabel } from '../../execution/execution-utils'
 
 type StatusFilter = 'PENDING' | 'APPROVED' | 'REJECTED' | 'ALL'
 
 interface DepartmentDeadlineRequestsPanelProps {
   requests: api.GateDeadlineChangeRequestDto[]
   loading?: boolean
+  loadError?: string | null
   onReload: () => Promise<void> | void
   onReviewed?: (message: string) => void
 }
@@ -30,14 +33,10 @@ function formatVnDateTime(value?: string | null): string {
   return dateTimeLabel(value)
 }
 
-function isSameMinute(a?: string | null, b?: string | null): boolean {
-  if (!a || !b) return false
-  return localDateTime(a) === localDateTime(b)
-}
-
 export function DepartmentDeadlineRequestsPanel({
   requests,
   loading = false,
+  loadError = null,
   onReload,
   onReviewed,
 }: DepartmentDeadlineRequestsPanelProps) {
@@ -47,6 +46,7 @@ export function DepartmentDeadlineRequestsPanel({
   const [busyId, setBusyId] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const { requestConfirmation, confirmationDialog } = useActionConfirmation()
 
   const counts = useMemo(() => {
     let pending = 0
@@ -71,16 +71,33 @@ export function DepartmentDeadlineRequestsPanel({
   }, [requests, statusFilter, search])
 
   const handleReview = async (req: api.GateDeadlineChangeRequestDto, decision: 'APPROVED' | 'REJECTED') => {
+    const noteText = reviewNotes[req.id]?.trim() || ''
+    if (noteText.length > 2000) {
+      setError('Ghi chú xử lý không được vượt quá 2000 ký tự.')
+      return
+    }
+    const projLabel = req.projectCode ?? `Đồ án #${req.projectId}`
+    const confirmed = await requestConfirmation({
+      title: decision === 'APPROVED'
+        ? `Phê duyệt dời hạn cổng ${req.gateCode} (${projLabel})?`
+        : `Từ chối đề nghị dời hạn cổng ${req.gateCode} (${projLabel})?`,
+      description: decision === 'APPROVED'
+        ? 'Ba mốc hạn mới sẽ áp dụng ngay cho cổng kiểm duyệt của đồ án này và thông báo cho nhóm.'
+        : 'Đề nghị sẽ bị từ chối và giữ nguyên mốc hạn hiện tại của cổng.',
+      confirmLabel: decision === 'APPROVED' ? 'Xác nhận phê duyệt' : 'Xác nhận từ chối',
+      danger: decision === 'REJECTED',
+    })
+    if (confirmed === null) return
+
     setBusyId(req.id)
     setError(null)
     setNotice(null)
     try {
       await api.reviewGateDeadlineChangeRequest(req.projectId, req.id, {
         decision,
-        reviewNotes: reviewNotes[req.id]?.trim() || undefined,
+        reviewNotes: noteText || undefined,
         concurrencyToken: req.concurrencyToken,
       })
-      const projLabel = req.projectCode ?? `#${req.projectId}`
       const msg = decision === 'APPROVED'
         ? `Đã phê duyệt dời hạn cổng ${req.gateCode} cho đồ án ${projLabel}.`
         : `Đã từ chối đề nghị dời hạn cổng ${req.gateCode} của đồ án ${projLabel}.`
@@ -94,12 +111,10 @@ export function DepartmentDeadlineRequestsPanel({
       onReviewed?.(msg)
     } catch (err) {
       if (err instanceof HttpError && err.status === 409) {
-        setError(err.problem?.detail || 'Đơn đề nghị vừa được cập nhật đồng thời. Danh sách mới đã được tải lại.')
+        setError(humanizeHttpError(err, 'Đơn đề nghị vừa được cập nhật đồng thời. Danh sách mới đã được tải lại.'))
         await onReload()
-      } else if (err instanceof HttpError) {
-        setError(err.problem?.detail || err.message || `Lỗi ${err.status}`)
       } else {
-        setError('Không thể xử lý đơn đề nghị dời hạn cổng.')
+        setError(humanizeHttpError(err, 'Không thể xử lý đơn đề nghị dời hạn cổng.'))
       }
     } finally {
       setBusyId(null)
@@ -108,11 +123,12 @@ export function DepartmentDeadlineRequestsPanel({
 
   return (
     <section aria-label="Hàng đợi đề nghị dời hạn Review Gate" className="space-y-4">
+      {confirmationDialog}
       {/* Header & Filter Bar */}
       <div className="rounded-xl border border-hairline bg-card p-4 shadow-2xs space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h3 className="text-base font-bold text-ink">Hàng đợi Đề nghị dời hạn Review Gate (Q-X-18)</h3>
+            <h3 className="text-base font-bold text-ink">Hàng đợi Đề nghị dời hạn Cổng kiểm duyệt</h3>
             <p className="text-xs text-ink-muted">
               Đối chiếu hạn cũ → hạn mới (giờ Việt Nam · UTC+7) và phê duyệt/từ chối các đề nghị điều chỉnh mốc cổng trong phạm vi Khoa phụ trách.
             </p>
@@ -147,7 +163,7 @@ export function DepartmentDeadlineRequestsPanel({
                 >
                   <span>{tab.label}</span>
                   <span
-                    className={`rounded-full px-1.5 py-0.5 text-[11px] tabular-nums ${
+                    className={`rounded-full px-1.5 py-0.5 text-xs tabular-nums ${
                       active
                         ? 'bg-white/20 text-white'
                         : tab.value === 'PENDING' && tab.count > 0
@@ -180,9 +196,12 @@ export function DepartmentDeadlineRequestsPanel({
           {notice}
         </div>
       )}
-      {error && (
-        <div role="alert" className="rounded-xl border border-status-error-border bg-status-error-bg px-4 py-3 text-xs font-semibold text-status-error-text">
-          {error}
+      {(error || loadError) && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-status-error-border bg-status-error-bg px-4 py-3 text-xs font-semibold text-status-error-text">
+          <span>{error ?? loadError}</span>
+          {loadError && !error && (
+            <Button size="sm" variant="secondary" onClick={() => void onReload()}>Thử tải lại</Button>
+          )}
         </div>
       )}
 
@@ -208,10 +227,7 @@ export function DepartmentDeadlineRequestsPanel({
             const isApproved = req.status === 'APPROVED'
             const canDecide = req.canReview !== false
             const gateStatusLabel = req.gateStatus ? GATE_STATUS_LABELS[req.gateStatus] ?? req.gateStatus : null
-            const showOldDiff = !isApproved
-              || !isSameMinute(req.currentSubmissionDueAt, req.requestedSubmissionDueAt)
-              || !isSameMinute(req.currentReviewEndAt, req.requestedReviewEndAt)
-              || !isSameMinute(req.currentRevisionDueAt, req.requestedRevisionDueAt)
+            const showOldDiff = isPending
 
             return (
               <li key={req.id} className="rounded-xl border border-hairline bg-card p-5 shadow-2xs space-y-4 text-xs">
@@ -238,7 +254,7 @@ export function DepartmentDeadlineRequestsPanel({
                         to={`/department/projects/${req.projectId}/governance`}
                         className="text-primary hover:underline"
                       >
-                        {req.projectCode ?? `PRJ-#${req.projectId}`}
+                        {req.projectCode ?? `Đồ án #${req.projectId}`}
                       </Link>
                       {req.projectTitle && (
                         <>
@@ -247,8 +263,8 @@ export function DepartmentDeadlineRequestsPanel({
                         </>
                       )}
                     </div>
-                    <div className="flex flex-wrap items-center gap-3 text-[11px] text-ink-muted">
-                      <span>Người gửi: <strong className="font-semibold text-ink-soft">{req.requestedByName ?? `User #${req.requestedBy}`}</strong></span>
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-ink-muted">
+                      <span>Người gửi: <strong className="font-semibold text-ink-soft">{req.requestedByName ?? 'Thành viên đồ án'}</strong></span>
                       <span className="tabular-nums">Gửi lúc: {formatVnDateTime(req.createdAt)}</span>
                       {req.reviewedAt && (
                         <span className="tabular-nums">
@@ -273,10 +289,10 @@ export function DepartmentDeadlineRequestsPanel({
                     { label: 'Hạn nộp bản sửa', oldVal: req.currentRevisionDueAt, newVal: req.requestedRevisionDueAt },
                   ].map(col => (
                     <div key={col.label} className="rounded-lg border border-hairline bg-canvas p-3 space-y-1.5">
-                      <span className="block text-[11px] font-bold uppercase tracking-wide text-ink-muted">{col.label}</span>
+                      <span className="block text-xs font-bold uppercase tracking-wide text-ink-muted">{col.label}</span>
                       {showOldDiff && col.oldVal ? (
                         <div className="space-y-1 tabular-nums">
-                          <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
+                          <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
                             <span>Hạn cũ:</span>
                             <span className="line-through">{formatVnDateTime(col.oldVal)}</span>
                           </div>
@@ -311,6 +327,7 @@ export function DepartmentDeadlineRequestsPanel({
                     <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-3">
                       <input
                         type="text"
+                        maxLength={2000}
                         aria-label={`Ghi chú xử lý đơn #${req.id}`}
                         placeholder="Nhập ghi chú phê duyệt hoặc lý do từ chối (tùy chọn)..."
                         value={reviewNotes[req.id] ?? ''}
@@ -335,8 +352,8 @@ export function DepartmentDeadlineRequestsPanel({
                       </Button>
                     </div>
                   ) : (
-                    <p className="border-t border-hairline pt-2.5 text-[11px] font-medium text-ink-muted">
-                      Chỉ Khoa chủ trì (Lead Department) của đồ án mới có quyền phê duyệt hoặc từ chối đề nghị dời hạn này.
+                    <p className="border-t border-hairline pt-2.5 text-xs font-medium text-ink-muted">
+                      Chỉ Khoa chủ trì của đồ án mới có quyền phê duyệt hoặc từ chối đề nghị dời hạn này.
                     </p>
                   )
                 )}

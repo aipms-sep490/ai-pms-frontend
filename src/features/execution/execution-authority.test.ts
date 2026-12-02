@@ -15,9 +15,11 @@ describe('execution authority compatibility gates', () => {
     expect(canUseTaskExecutionAction(frozen, 'assign_task', allowed)).toBe(false)
     expect(canUseTaskExecutionAction(frozen, 'change_task_status', allowed)).toBe(false)
   })
-  it('only exposes structural project actions to a student leader or active primary supervisor', () => {
-    expect(canUseProjectExecutionAction(access({ canManageStructure: true }), 'create_task')).toBe(true)
-    expect(canUseProjectExecutionAction(access({}), 'create_task')).toBe(false)
+  it('only exposes structural project actions to a student leader or active primary supervisor while allowing student members to create tasks (E2E-29)', () => {
+    expect(canUseProjectExecutionAction(access({ canManageStructure: true }), 'create_milestone')).toBe(true)
+    expect(canUseProjectExecutionAction(access({}), 'create_milestone')).toBe(false)
+    expect(canUseProjectExecutionAction(access({}), 'create_task')).toBe(true)
+    expect(canUseProjectExecutionAction(access({ actor: 'mentor', supervisor: { isPrimary: false, assignmentType: 'DISCIPLINE_MENTOR', endedAt: null } as never }), 'create_task')).toBe(false)
     expect(canUseProjectExecutionAction(access({ actor: 'supervisor', supervisor: { isPrimary: true, assignmentType: 'PRIMARY', endedAt: null } as never }), 'schedule_meeting')).toBe(true)
     expect(canUseProjectExecutionAction(access({ actor: 'supervisor', supervisor: { isPrimary: false, assignmentType: 'DISCIPLINE_MENTOR', endedAt: null } as never }), 'schedule_meeting')).toBe(false)
   })

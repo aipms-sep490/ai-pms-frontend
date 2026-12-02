@@ -47,6 +47,7 @@ export function TeamManagementPage() {
     && isLeader
     && team.members.length > 1
     && team.status !== 'DISBANDED'
+    && (hasNonRejectedProject || !rosterLocked)
     && project?.status !== 'COMPLETED'
     && project?.status !== 'ARCHIVED',
   )

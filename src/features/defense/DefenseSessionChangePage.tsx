@@ -7,6 +7,7 @@ import { useClientPagination } from '../../components/ui/useClientPagination'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { useAuthSession } from '../auth/context/useAuthSession'
 import { HttpError } from '../../services/http/http-client'
+import { humanizeHttpError } from '../../services/http/humanize-http-error'
 import {
   createDefenseChangeRequest, getDefenseSession, getSessionChangeRooms,
   getSessionDefenseChangeRequests, withdrawDefenseChangeRequest,
@@ -16,10 +17,18 @@ import type { DefenseSession } from './defense-types'
 import { isFutureOfficeSlot, todayVietnam } from './future-office-slot'
 import { InlineAlert } from '../../components/ui/InlineAlert'
 
-const slots = [
-  ['08:00', '09:15'], ['09:30', '10:45'], ['11:00', '12:15'],
-  ['13:30', '14:45'], ['15:00', '16:15'], ['16:30', '17:45'],
+const SINGLE_MAJOR_SLOTS = [
+  ['08:00', '08:45'], ['08:45', '09:30'], ['09:45', '10:30'], ['10:30', '11:15'],
+  ['13:30', '14:15'], ['14:15', '15:00'], ['15:15', '16:00'], ['16:00', '16:45'],
 ] as const
+
+const INTERDISCIPLINARY_SLOTS = [
+  ['08:00', '09:00'], ['09:15', '10:15'], ['10:15', '11:15'],
+  ['13:30', '14:30'], ['14:45', '15:45'], ['15:45', '16:45'],
+] as const
+
+type SlotProfile = 'SINGLE_MAJOR' | 'INTERDISCIPLINARY'
+
 const categories = [
   ['ROOM_FACILITY_ISSUE', 'Sự cố cơ sở vật chất'],
   ['SCHEDULE_CLASH', 'Xung đột lịch'],
@@ -30,13 +39,22 @@ const localTime = (value: string) => new Date(value).toLocaleString('vi-VN', { t
 const requestStatus: Record<string, string> = { PENDING: 'Đang chờ', APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', WITHDRAWN: 'Đã rút' }
 const nextDayVietnam = () => new Date(Date.now() + 86400000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' })
 
+function detectSlotProfile(session: DefenseSession | null): SlotProfile {
+  if (!session) return 'SINGLE_MAJOR'
+  const durationMinutes = (Date.parse(session.endAt) - Date.parse(session.startAt)) / 60_000
+  return durationMinutes >= 55 ? 'INTERDISCIPLINARY' : 'SINGLE_MAJOR'
+}
+
 function errorText(reason: unknown): string {
   if (reason instanceof HttpError) {
     if (reason.status === 401) return 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.'
     if (reason.status === 403) return 'Bạn không có quyền xem hoặc đổi lịch phiên bảo vệ này.'
     if (reason.status === 404) return 'Không tìm thấy phiên bảo vệ.'
-    if (reason.status === 409) return 'Lịch hoặc yêu cầu vừa thay đổi. Tải lại trước khi thao tác tiếp.'
-    if (reason.status === 400 || reason.status === 422) return 'Phòng, ca hoặc lý do chưa hợp lệ. Hãy kiểm tra dữ liệu.'
+    if (reason.problem?.code === 'CHANGE_REQUEST_WINDOW_EXPIRED') {
+      return 'Yêu cầu đổi phòng/ca bảo vệ phải gửi trước giờ bắt đầu phiên ít nhất 24 giờ.'
+    }
+    if (reason.status === 409) return humanizeHttpError(reason, 'Lịch hoặc yêu cầu vừa thay đổi. Tải lại trước khi thao tác tiếp.')
+    if (reason.status === 400 || reason.status === 422) return humanizeHttpError(reason, 'Phòng, ca hoặc lý do chưa hợp lệ. Hãy kiểm tra dữ liệu.')
   }
   return 'Chưa hoàn thành thao tác. Hãy kiểm tra kết nối và thử lại.'
 }
@@ -55,6 +73,7 @@ export function DefenseSessionChangePage() {
   const [revision, setRevision] = useState(0)
   const [roomId, setRoomId] = useState('')
   const [date, setDate] = useState(nextDayVietnam)
+  const [slotProfile, setSlotProfile] = useState<SlotProfile>('SINGLE_MAJOR')
   const [slot, setSlot] = useState('')
   const [category, setCategory] = useState<(typeof categories)[number][0]>('ROOM_FACILITY_ISSUE')
   const [details, setDetails] = useState('')
@@ -74,6 +93,8 @@ export function DefenseSessionChangePage() {
         const row = await getDefenseSession(sessionId, controller.signal)
         if (controller.signal.aborted) return
         setDefense(row)
+        setSlotProfile(detectSlotProfile(row))
+        setSlot('')
         try {
           const [history, options] = await Promise.all([
             getSessionDefenseChangeRequests(sessionId, controller.signal), getSessionChangeRooms(sessionId, controller.signal),
@@ -95,8 +116,11 @@ export function DefenseSessionChangePage() {
   const pending = requests.find(row => row.status === 'PENDING')
   const historyRequests = requests.filter(row => row.status !== 'PENDING')
   const historyPager = useClientPagination(historyRequests, 10)
-  const mayRequest = officer && defense?.status === 'SCHEDULED' && Date.parse(defense.endAt) > now
-  const chosenSlot = slots[Number(slot) - 1]
+  const msUntilStart = defense ? Date.parse(defense.startAt) - now : -1
+  const within24Hours = Boolean(defense && defense.status === 'SCHEDULED' && Date.parse(defense.endAt) > now && msUntilStart < 24 * 3_600_000)
+  const mayRequest = officer && defense?.status === 'SCHEDULED' && msUntilStart >= 24 * 3_600_000
+  const activeSlots = slotProfile === 'INTERDISCIPLINARY' ? INTERDISCIPLINARY_SLOTS : SINGLE_MAJOR_SLOTS
+  const chosenSlot = activeSlots[Number(slot) - 1]
   const valid = mayRequest && !pending && roomId && date && chosenSlot && isFutureOfficeSlot(date, chosenSlot[0], now) && details.trim()
     && details.length <= 2000 && (!evidenceUrl || evidenceUrl.startsWith('/api/v1/files/') || /^https:\/\//i.test(evidenceUrl))
 
@@ -181,8 +205,14 @@ export function DefenseSessionChangePage() {
           <p className="text-xs text-ink-soft">Lý do: {pending.reasonDetails}</p>
           {pending.requesterId === login?.user.id && <Button variant="secondary" size="sm" disabled={busy} onClick={() => void withdraw(pending)}>Rút yêu cầu</Button>}
         </div>}
-        {!mayRequest && <p className="text-sm text-ink-muted">Chỉ có thể đề xuất khi phiên còn hiệu lực và chưa kết thúc.</p>}
-        {mayRequest && !pending && rooms.length === 0 && <p className="text-sm text-ink-muted">Chưa có phòng hoạt động đủ sức chứa cho nhóm, hội đồng và chỗ dự phòng.</p>}
+        {!mayRequest && (
+          <p className="text-sm text-ink-muted">
+            {within24Hours
+              ? 'Theo quy chế, yêu cầu đổi phòng/ca bảo vệ phải gửi trước giờ bắt đầu phiên ít nhất 24 giờ.'
+              : 'Chỉ có thể đề xuất khi phiên còn hiệu lực và trước giờ bắt đầu ít nhất 24 giờ.'}
+          </p>
+        )}
+        {mayRequest && !pending && rooms.length === 0 && <p className="text-sm text-ink-muted">Chưa có phòng hoạt động đủ sức chứa cho nhóm và hội đồng.</p>}
         {mayRequest && !pending && <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-sm font-semibold text-ink-soft">Phòng đề xuất
             <select value={roomId} onChange={event => setRoomId(event.target.value)} disabled={busy} className="mt-1 min-h-11 w-full rounded-lg border border-line-strong bg-card px-3 font-normal text-ink">
@@ -192,9 +222,20 @@ export function DefenseSessionChangePage() {
           <label className="text-sm font-semibold text-ink-soft">Ngày đề xuất
             <input type="date" min={todayVietnam(now)} value={date} onChange={event => setDate(event.target.value)} disabled={busy} className="mt-1 min-h-11 w-full rounded-lg border border-line-strong bg-card px-3 font-normal text-ink" />
           </label>
+          <label className="text-sm font-semibold text-ink-soft">Loại thời lượng ca (POL-06)
+            <select
+              value={slotProfile}
+              onChange={event => { setSlotProfile(event.target.value as SlotProfile); setSlot('') }}
+              disabled={busy}
+              className="mt-1 min-h-11 w-full rounded-lg border border-line-strong bg-card px-3 font-normal text-ink"
+            >
+              <option value="SINGLE_MAJOR">Đơn ngành · 45 phút (8 ca/ngày)</option>
+              <option value="INTERDISCIPLINARY">Liên ngành · 60 phút (6 ca/ngày)</option>
+            </select>
+          </label>
           <label className="text-sm font-semibold text-ink-soft">Ca đề xuất
             <select value={slot} onChange={event => setSlot(event.target.value)} disabled={busy} className="mt-1 min-h-11 w-full rounded-lg border border-line-strong bg-card px-3 font-normal text-ink">
-              <option value="">Chọn ca</option>{slots.map(([start, end], index) => <option key={start} value={index + 1}>Ca {index + 1} · {start}–{end}</option>)}
+              <option value="">Chọn ca</option>{activeSlots.map(([start, end], index) => <option key={start} value={index + 1}>Ca {index + 1} · {start}–{end}</option>)}
             </select>
           </label>
           <label className="text-sm font-semibold text-ink-soft">Loại lý do

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, useInRouterContext } from 'react-router-dom'
 import { Button } from '../../../components/ui/Button'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import type { BadgeTone } from '../../../components/ui/status-badge-tone'
@@ -133,6 +134,7 @@ export function GateCoordinationDrawer({
   const [reopenReason, setReopenReason] = useState('')
 
   const { requestConfirmation, confirmationDialog } = useActionConfirmation()
+  const inRouter = useInRouterContext()
   const isNumericProject = /^\d+$/.test(project.projectId)
 
   useEffect(() => {
@@ -448,6 +450,15 @@ export function GateCoordinationDrawer({
       {/* Coordination Context Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-canvas px-3.5 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
+          {inRouter && (
+            <Link
+              to={`/department/projects/${project.projectId}/governance`}
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-hairline bg-card px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary-subtle"
+            >
+              Mở hồ sơ đồ án
+              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span>
+            </Link>
+          )}
           {!isControlled ? (
             <>
               <label htmlFor="coord-gate-select" className="text-xs font-bold text-ink">
@@ -551,19 +562,26 @@ export function GateCoordinationDrawer({
                     </div>
                     <div className="flex items-center gap-2">
                       <StatusBadge tone={statusMeta.tone} label={statusMeta.label} />
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => {
-                          setRevokingId(revokingId === item.id ? null : item.id)
-                          setRevokeReason('')
-                        }}
-                        className="min-h-8 rounded-lg border border-status-error-border bg-card px-2.5 py-1 text-xs font-semibold text-status-error-text transition-colors hover:bg-status-error-bg disabled:opacity-50"
-                      >
-                        {revokingId === item.id ? 'Đóng' : 'Thu hồi'}
-                      </button>
+                      {item.status !== 'DECIDED' && item.status !== 'REVOKED' && !isGateLocked && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            setRevokingId(revokingId === item.id ? null : item.id)
+                            setRevokeReason('')
+                          }}
+                          className="min-h-8 rounded-lg border border-status-error-border bg-card px-2.5 py-1 text-xs font-semibold text-status-error-text transition-colors hover:bg-status-error-bg disabled:opacity-50"
+                        >
+                          {revokingId === item.id ? 'Đóng' : 'Thu hồi'}
+                        </button>
+                      )}
                     </div>
                   </div>
+                  {item.reviewerNotes && (
+                    <p className="rounded-lg border border-hairline bg-card px-2.5 py-1.5 text-xs text-ink-soft">
+                      <strong className="text-ink">Nhận xét phản biện:</strong> {item.reviewerNotes}
+                    </p>
+                  )}
                   {revokingId === item.id && (
                     <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-2.5">
                       <input
@@ -589,7 +607,11 @@ export function GateCoordinationDrawer({
           </div>
         )}
 
-        {isPanelFull && !showAssignFormWhenFull ? (
+        {isGateLocked ? (
+          <div className="rounded-lg border border-hairline bg-canvas px-3 py-2 text-xs text-ink-muted">
+            Cổng {selectedGateCode} đã kết thúc ({gateStatusLabels[gateStatus] ?? gateStatus}). Không thể phân công thêm hoặc thu hồi phản biện trừ khi Khoa chủ trì mở lại cổng.
+          </div>
+        ) : isPanelFull && !showAssignFormWhenFull ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-status-success-border bg-status-success-bg px-3 py-2 text-xs text-status-success-text">
             <span className="font-medium">
               Đã đủ 2/2 phản biện cho cổng {selectedGateCode}. Thu hồi một phản biện ở trên nếu cần thay đổi.
@@ -762,7 +784,13 @@ export function GateCoordinationDrawer({
           )}
 
           {/* Decision Form (collapsed when all participating scopes already passed, expandable for veto/adjustment) */}
-          {consensus?.allRequiredScopesPassed && !showConsensusFormWhenPassed ? (
+          {(gateStatus === 'LOCKED' || gateStatus === 'PLANNED' || gateStatus === 'FAILED') ? (
+            <div className="rounded-lg border border-hairline bg-canvas px-3 py-2 text-xs text-ink-muted">
+              {gateStatus === 'FAILED'
+                ? `Cổng ${selectedGateCode} đã kết thúc (Không đạt). Cần Khoa chủ trì mở lại cổng trước khi ghi nhận đồng thuận mới.`
+                : `Nhóm sinh viên chưa gửi gói hồ sơ thẩm định cho cổng ${selectedGateCode}. Mục đồng thuận 2 Khoa sẽ mở ngay khi nhóm nộp gói hồ sơ.`}
+            </div>
+          ) : consensus?.allRequiredScopesPassed && !showConsensusFormWhenPassed ? (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-status-success-border bg-status-success-bg px-3 py-2 text-xs text-status-success-text">
               <span className="font-medium">
                 Cả {consensusScopeOptions.length} chuyên ngành đã đồng thuận Đạt cho vòng {currentRound} — không cần xác nhận lại.

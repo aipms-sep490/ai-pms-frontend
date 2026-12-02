@@ -140,7 +140,7 @@ export function StudentReviewTimeline({
     const needle = reqSearch.trim().toLowerCase()
     return list.filter((req) => {
       if (reqFilter === 'MANDATORY' && !req.isMandatory) return false
-      if (reqFilter === 'ACTION_NEEDED' && !['PENDING', 'REJECTED'].includes(req.verificationStatus)) return false
+      if (reqFilter === 'ACTION_NEEDED' && !['PENDING', 'REJECTED', 'QUARANTINED'].includes(req.verificationStatus)) return false
       if (reqFilter === 'ACCEPTED' && req.verificationStatus !== 'ACCEPTED') return false
       if (!needle) return true
       return (
@@ -155,7 +155,9 @@ export function StudentReviewTimeline({
   const totalGatesCount = timeline.gates.length
   const gateFeedbacks = (timeline.supervisorFeedbacks ?? []).filter(item => item.gateCode === selectedGate?.code)
   const revisionItems = (selectedGate?.requirements ?? []).filter(
-    req => req.verificationStatus === 'REJECTED' || (req.verificationStatus !== 'ACCEPTED' && Boolean(req.reviewerFeedback)),
+    req => req.verificationStatus === 'REJECTED'
+      || req.verificationStatus === 'QUARANTINED'
+      || (req.verificationStatus !== 'ACCEPTED' && Boolean(req.reviewerFeedback)),
   )
   const branchCount = timeline.disciplineProgress?.length ?? 0
   const branchGridCols = branchCount <= 1
@@ -238,7 +240,9 @@ export function StudentReviewTimeline({
       case 'REJECTED':
         return <span className="inline-flex items-center whitespace-nowrap rounded-md bg-status-error-bg px-2 py-0.5 text-xs font-semibold text-status-error-text border border-status-error-border">✕ Cần nộp lại</span>
       case 'QUARANTINED':
-        return <span className="inline-flex items-center whitespace-nowrap rounded-md bg-status-error-bg px-2 py-0.5 text-xs font-semibold text-status-error-text border border-status-error-border">✕ Cách ly bảo mật</span>
+        return <span className="inline-flex items-center whitespace-nowrap rounded-md bg-status-error-bg px-2 py-0.5 text-xs font-semibold text-status-error-text border border-status-error-border">⚠ Bị cách ly bảo mật</span>
+      case 'WAIVED_WITHDRAWN':
+        return <span className="inline-flex items-center whitespace-nowrap rounded-md bg-canvas px-2 py-0.5 text-xs font-medium text-ink-muted border border-hairline">Miễn nộp (SV đã rút)</span>
       case 'SUBMITTED':
         if (gateStatus === 'PLANNED') {
           return <span className="inline-flex items-center whitespace-nowrap rounded-md bg-status-warning-bg px-2 py-0.5 text-xs font-semibold text-status-warning-text border border-status-warning-border">◷ Bản nháp (chưa gửi)</span>
@@ -811,7 +815,7 @@ export function StudentReviewTimeline({
                               </div>
                             ) : requiredCount > 1 && req.verificationStatus === 'ACCEPTED' ? (
                               <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-status-success-border bg-status-success-bg px-2.5 py-0.5 text-xs font-semibold text-status-success-text">
-                                ✓ Chấp thuận ({Math.max(acceptedCount, requiredCount)}/{requiredCount})
+                                ✓ Chấp thuận ({acceptedCount}/{requiredCount})
                               </span>
                             ) : requiredCount > 1 && req.verificationStatus === 'REJECTED' ? (
                               <div className="space-y-1">
@@ -830,7 +834,15 @@ export function StudentReviewTimeline({
                                 <strong className="block break-words text-ink" title={req.latestArtifact.linkUrl ?? req.latestArtifact.filename}>v{req.latestArtifact.version}: {evidenceArtifactLabel(req.latestArtifact)}</strong>
                                 <div className="text-ink-muted">{dateTimeLabel(req.latestArtifact.submittedAt)} · {formatSubmitter(req.latestArtifact.submittedBy, req.latestArtifact.submittedByName)}</div>
                                 {req.latestArtifact.notes && <div className="text-ink-muted italic">"{req.latestArtifact.notes}"</div>}
-                                <EvidenceDownloadButton projectId={timeline.projectId} gateCode={selectedGate.code} requirement={req} />
+                                {req.latestArtifact.scanStatus && req.latestArtifact.scanStatus !== 'READY' && (
+                                  <div className="rounded-md border border-status-error-border bg-status-error-bg px-2 py-1 text-xs font-medium text-status-error-text">
+                                    Bảo mật tệp: {displayLabel(req.latestArtifact.scanStatus)}
+                                    {req.latestArtifact.scanDetails ? ` — ${req.latestArtifact.scanDetails}` : ''}
+                                  </div>
+                                )}
+                                {req.latestArtifact.scanStatus !== 'QUARANTINED' && (
+                                  <EvidenceDownloadButton projectId={timeline.projectId} gateCode={selectedGate.code} requirement={req} />
+                                )}
                               </div>
                             ) : (
                               <span className="text-ink-muted">Chưa có tệp</span>
@@ -997,22 +1009,48 @@ export function StudentReviewTimeline({
                           <strong>Góp ý của giảng viên thẩm định:</strong> {req.reviewerFeedback}
                         </p>
                       )}
+                      {req.verifications && req.verifications.length > 0 && (
+                        <ul className="mt-2 space-y-1">
+                          {req.verifications.map((ver) => (
+                            <li key={`${ver.assignmentId}-${ver.reviewerId}`} className="text-xs text-ink-soft">
+                              <strong>[{ver.reviewerName}]</strong> · {ver.decision === 'ACCEPTED' ? '✓ Chấp thuận' : ver.decision === 'REJECTED' ? '✕ Yêu cầu sửa' : ver.decision}
+                              {ver.feedback ? `: ${ver.feedback}` : ''}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                       <div className="mt-3 flex justify-end">
-                        {canSubmitSelectedGate ? (
-                          <button
-                            type="button"
-                            onClick={() => setActiveReqForSubmission(req)}
-                            className="min-h-11 rounded-lg bg-status-error-text px-4 py-1.5 text-xs font-bold text-white shadow-2xs hover:opacity-90 cursor-pointer"
-                          >
-                            Nộp bản sửa đổi ngay
-                          </button>
-                        ) : isLeader ? (
-                          <span className="text-ink-muted italic">
-                            {timeline.capabilities?.blockingReasons?.[0] || 'Cổng hiện đang đóng hoặc đã hoàn tất nộp'}
-                          </span>
-                        ) : (
-                          <span className="text-ink-muted italic">Trưởng nhóm phụ trách nộp bản sửa</span>
-                        )}
+                        {(() => {
+                          const revUploadCheck = canUploadGateRequirement(req, {
+                            isAuthenticated,
+                            isLeader,
+                            currentUserId,
+                            currentUserMajorId,
+                            gateStatus: selectedGate.status,
+                            isCurrentGate,
+                          })
+                          const canRevUpload = req.scope === 'COMMON'
+                            ? canSubmitSelectedGate
+                            : revUploadCheck.allowed && !isGateLocked && selectedGate.status !== 'LOCKED'
+                          if (canRevUpload) {
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => setActiveReqForSubmission(req)}
+                                className="min-h-11 rounded-lg bg-status-error-text px-4 py-1.5 text-xs font-bold text-white shadow-2xs hover:opacity-90 cursor-pointer"
+                              >
+                                Nộp bản sửa đổi ngay
+                              </button>
+                            )
+                          }
+                          return (
+                            <span className="text-ink-muted italic">
+                              {revUploadCheck.reason || (isLeader
+                                ? (timeline.capabilities?.blockingReasons?.[0] || 'Cổng hiện đang đóng hoặc đã hoàn tất nộp')
+                                : 'Trưởng nhóm hoặc thành viên đúng phạm vi phụ trách nộp bản sửa')}
+                            </span>
+                          )
+                        })()}
                       </div>
                     </li>
                   ))}

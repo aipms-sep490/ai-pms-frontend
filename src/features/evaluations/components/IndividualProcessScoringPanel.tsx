@@ -64,39 +64,62 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
   const [mentorNotes, setMentorNotes] = useState<Record<string, string>>({})
   const { requestConfirmation, confirmationDialog } = useActionConfirmation()
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    setCellErrors({})
-    setStaleConflict(false)
+  const load = useCallback(async (options?: { preserveError?: boolean; savedKeys?: ReadonlySet<string> }) => {
+    const preserve = Boolean(options?.preserveError)
+    const savedKeys = options?.savedKeys
+    if (!preserve) {
+      setLoading(true)
+      setError(null)
+      setCellErrors({})
+      setStaleConflict(false)
+    }
     try {
       const res = await api.getProjectIndividualProcessScores(projectId)
       setData(res)
-      const nextDrafts: Record<string, { score: string; comments: string }> = {}
-      const nextMentorNotes: Record<string, string> = {}
+      const serverDrafts: Record<string, { score: string; comments: string }> = {}
+      const serverMentorNotes: Record<string, string> = {}
       for (const s of res.students) {
         for (const g of s.gateScores) {
           const key = `${g.gateInstanceId}:${s.studentId}`
-          nextDrafts[key] = {
+          serverDrafts[key] = {
             score: g.score != null ? String(g.score) : '',
             comments: g.comments ?? '',
           }
-          nextMentorNotes[key] = g.mentorReferenceNotes ?? ''
+          serverMentorNotes[key] = g.mentorReferenceNotes ?? ''
         }
       }
-      setDrafts(nextDrafts)
-      setMentorNotes(nextMentorNotes)
-    } catch (reason) {
-      if (reason instanceof HttpError && reason.status === 403) {
-        const code = reason.problem?.code ?? reason.problem?.errorCode
-        setError(code === 'RESULT_NOT_PUBLISHED'
-          ? 'Điểm 20% cá nhân quá trình đang được ẩn cho đến khi bộ môn công bố kết quả chính thức.'
-          : 'Bạn không có quyền truy cập điểm 20% quá trình của đồ án này.')
+      if (savedKeys && savedKeys.size > 0) {
+        setDrafts(prev => {
+          const merged = { ...prev }
+          for (const key of savedKeys) {
+            if (key in serverDrafts) merged[key] = serverDrafts[key]
+          }
+          return merged
+        })
+        setMentorNotes(prev => {
+          const merged = { ...prev }
+          for (const key of savedKeys) {
+            if (key in serverMentorNotes) merged[key] = serverMentorNotes[key]
+          }
+          return merged
+        })
       } else {
-        setError('Không thể tải bảng điểm 20% cá nhân quá trình (POL-03).')
+        setDrafts(serverDrafts)
+        setMentorNotes(serverMentorNotes)
+      }
+    } catch (reason) {
+      if (!preserve) {
+        if (reason instanceof HttpError && reason.status === 403) {
+          const code = reason.problem?.code ?? reason.problem?.errorCode
+          setError(code === 'RESULT_NOT_PUBLISHED'
+            ? 'Điểm 20% cá nhân quá trình đang được ẩn cho đến khi bộ môn công bố kết quả chính thức.'
+            : 'Bạn không có quyền truy cập điểm 20% quá trình của đồ án này.')
+        } else {
+          setError('Không thể tải bảng điểm 20% cá nhân quá trình (POL-03).')
+        }
       }
     } finally {
-      setLoading(false)
+      if (!preserve) setLoading(false)
     }
   }, [projectId])
 
@@ -304,7 +327,7 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
     setError(null)
     setNotice(null)
     setStaleConflict(false)
-    let savedCount = 0
+    const savedKeys = new Set<string>()
     try {
       for (const entry of summary.dirtyEntries) {
         const key = `${entry.gate.id}:${entry.student.studentId}`
@@ -323,12 +346,12 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
             concurrencyToken: entry.existing?.concurrencyToken ?? null,
           })
         }
-        savedCount += 1
+        savedKeys.add(key)
       }
       setNotice(
         isMentor
-          ? `Đã lưu tất cả ${savedCount} nhận xét tham khảo gửi GVHD Chính.`
-          : `Đã lưu tất cả ${savedCount} bản nháp điểm quá trình 20%.`,
+          ? `Đã lưu tất cả ${savedKeys.size} nhận xét tham khảo gửi GVHD Chính.`
+          : `Đã lưu tất cả ${savedKeys.size} bản nháp điểm quá trình 20%.`,
       )
       await load()
     } catch (reason) {
@@ -336,12 +359,13 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
         const code = reason.problem?.code ?? reason.problem?.errorCode
         if (code === 'STALE_CONCURRENCY_TOKEN') setStaleConflict(true)
       }
+      const prefix = savedKeys.size > 0 ? `Đã lưu ${savedKeys.size} mục; mục tiếp theo gặp lỗi: ` : ''
       setError(
         reason instanceof HttpError
-          ? (reason.problem?.detail ?? `Đã lưu ${savedCount} mục trước khi gặp lỗi.`)
-          : `Đã lưu ${savedCount} mục trước khi gặp lỗi.`,
+          ? `${prefix}${reason.problem?.detail ?? 'Không thể lưu các mục còn lại.'}`
+          : `${prefix}Không thể lưu các mục còn lại.`,
       )
-      if (savedCount > 0) await load()
+      if (savedKeys.size > 0) await load({ preserveError: true, savedKeys })
     } finally {
       setBulkBusy(false)
     }

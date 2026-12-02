@@ -115,7 +115,10 @@ describe('ProjectArchiveViewPage (TK-W4-05)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận khôi phục' }))
     await waitFor(() => expect(archiveMocks.unarchiveProject).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/department/projects/review/42'))
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith(
+      '/department/projects/42/governance',
+      expect.objectContaining({ state: expect.objectContaining({ notice: expect.stringContaining('COMPLETED') }) }),
+    ))
   })
 
   it('hides unarchive CTA when canUnarchive is false and displays 403 error on denied dossier read', async () => {

@@ -43,11 +43,14 @@ export function ProjectResultBreakdown({ breakdown, contributions, majorNames = 
             <div><dt className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Tổng hợp theo ngành</dt><dd className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">{formatScore(breakdown.majorAggregate)}</dd></div>
           </dl>
           {breakdown.components.length > 0 && <><Table stack aria-label="Điểm thành phần do hệ thống cung cấp">
-            <TableHead><TableRow head><TableHeaderCell>Thành phần</TableHeaderCell><TableHeaderCell numeric>Điểm</TableHeaderCell><TableHeaderCell>Trạng thái</TableHeaderCell></TableRow></TableHead>
+            <TableHead><TableRow head><TableHeaderCell>Thành phần</TableHeaderCell><TableHeaderCell>Giai đoạn</TableHeaderCell><TableHeaderCell numeric>Trọng số</TableHeaderCell><TableHeaderCell numeric>Điểm</TableHeaderCell><TableHeaderCell>Trạng thái</TableHeaderCell></TableRow></TableHead>
             <TableBody>{breakdown.components.map(component => {
               const inactive = component.weightPercent === 0
               const pending = component.score == null
               const commonDefenseBelowFloor = component.scope === 'COMMON' && component.stage === 'DEFENSE' && component.score != null && component.score < 4
+              const evalProgress = typeof component.finalizedEvaluators === 'number' && typeof component.requiredEvaluators === 'number' && component.requiredEvaluators > 0
+                ? `${component.finalizedEvaluators}/${component.requiredEvaluators} phiếu chốt`
+                : null
               return <TableRow key={component.componentId} className={commonDefenseBelowFloor ? 'bg-status-warning-bg/40' : undefined}>
                 <TableCell label="Thành phần">
                   <span>{component.name}{component.majorId != null && majorNames[component.majorId] ? ` · ${majorNames[component.majorId]}` : ''}</span>
@@ -57,8 +60,15 @@ export function ProjectResultBreakdown({ breakdown, contributions, majorNames = 
                     </span>
                   )}
                 </TableCell>
+                <TableCell label="Giai đoạn">{component.stage ? displayLabel(component.stage) : '—'}</TableCell>
+                <TableCell label="Trọng số" numeric>{inactive ? '—' : `${component.weightPercent}%`}</TableCell>
                 <TableCell label="Điểm" numeric>{inactive ? 'Không áp dụng' : formatScore(component.score)}</TableCell>
-                <TableCell label="Trạng thái"><StatusBadge tone={inactive || pending ? 'warning' : 'success'} label={inactive ? 'Không tính vào tổng này' : pending ? 'Chưa có điểm' : 'Đã chấm'} /></TableCell>
+                <TableCell label="Trạng thái">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <StatusBadge tone={inactive || pending ? 'warning' : 'success'} label={inactive ? 'Không tính vào tổng này' : pending ? 'Chưa có điểm' : 'Đã chấm'} />
+                    {evalProgress && <span className="text-xs text-ink-muted">({evalProgress})</span>}
+                  </div>
+                </TableCell>
               </TableRow>
             })}</TableBody>
           </Table><p className="text-sm text-ink-muted">{breakdown.components.length} thành phần</p></>}

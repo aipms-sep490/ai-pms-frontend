@@ -14,9 +14,10 @@ const labels: Record<string, string> = {
   SUBMITTED: 'Đã nộp', REVIEWED: 'Đã nhận xét', FINALIZED: 'Đã chốt', COMPLETED: 'Đã hoàn thành', CANCELLED: 'Đã hủy', SCHEDULED: 'Đã lên lịch', RESCHEDULED: 'Đã đổi lịch',
   SUCCESS: 'Thành công', FAILURE: 'Thất bại', DENIED: 'Bị từ chối',
   TODO: 'Chưa làm', IN_PROGRESS: 'Đang thực hiện', BLOCKED: 'Đang vướng mắc', IN_REVIEW: 'Chờ duyệt', DONE: 'Hoàn thành',
-  COMMON: 'Cả đồ án', MAJOR_SPECIFIC: 'Theo chuyên ngành', INDIVIDUAL: 'Theo sinh viên',
+  COMMON: 'Cả đồ án', MAJOR_SPECIFIC: 'Theo chuyên ngành', INDIVIDUAL: 'Theo sinh viên', INTEGRATION: 'Tích hợp liên ngành (INT)',
   SINGLE_MAJOR: 'Đơn ngành', INTERDISCIPLINARY: 'Liên ngành',
-  ON_GOING: 'Quá trình', COLD: 'Chấm nguội', DEFENSE: 'Bảo vệ hội đồng',
+  IT_ONLY: 'Đơn ngành CNTT', MKT_ONLY: 'Đơn ngành Marketing', IT_MKT: 'Liên ngành IT × MKT',
+  ON_GOING: 'Quá trình (20%)', COLD: 'Chấm nguội', DEFENSE: 'Bảo vệ hội đồng', COMMITTEE: 'Hội đồng bảo vệ',
   CLASSIFIED: 'Đã phân loại', UNCLASSIFIED: 'Chưa phân loại', VERIFIED: 'Đã xác minh', EXPIRED: 'Đã hết hạn',
   STUDENT_APPEAL: 'Khiếu nại của sinh viên', STAFF_CORRECTION: 'Đính chính của bộ môn',
   SUPERVISOR_RESPONDED: 'GVHD đã phản hồi',
@@ -28,12 +29,73 @@ const labels: Record<string, string> = {
   APPEAL_WINDOWS_OPEN: 'Vẫn còn cửa sổ phúc khảo đang mở',
   OPEN_APPEALS_EXIST: 'Vẫn còn đơn phúc khảo hoặc đính chính đang chờ xử lý',
   AMEND: 'Điều chỉnh điểm', KEEP: 'Giữ nguyên kết quả',
+
+  // MAP-01: Project states, outcome details & review gate statuses
+  SUPERVISOR_PENDING: 'Chờ xác nhận GVHD',
+  FAILED_TOTAL: 'Chưa đạt (Tổng điểm < ngưỡng)',
+  FAILED_COMPONENT_FLOOR: 'Chưa đạt (Có thành phần liệt < 4.00)',
+  FAILED_COMMON_FLOOR: 'Chưa đạt (Điểm Chung liệt < 4.00)',
+  FAILED_MAJOR_FLOOR: 'Chưa đạt (Điểm Chuyên ngành liệt < 4.00)',
+  FAILED_DEFENSE_ABSENT: 'Chưa đạt (Vắng bảo vệ)',
+  QUARANTINED: 'Bị cách ly bảo mật',
+  SCANNING: 'Đang quét bảo mật',
+  PREVIEW_FAILED: 'Không tạo được bản xem trước',
+  WAIVED_WITHDRAWN: 'Miễn nộp (SV đã rút)',
+  MISSING: 'Chưa nộp',
+  NOT_SUBMITTED: 'Chưa nộp',
+  PENDING_TRAINING: 'Chờ hoàn tất đào tạo/điều kiện',
+
+  // MAP-01: Review Gate requirement types, modes & verdicts
+  EVIDENCE: 'Minh chứng tài liệu',
+  PREVIOUS_GATE: 'Cổng kiểm duyệt trước',
+  MANUAL_DECISION: 'Thẩm định thủ công',
+  METRIC: 'Chỉ số tiến độ tự động',
+  SATISFACTORY: 'Đạt yêu cầu',
+  ACCEPTABLE: 'Chấp nhận được',
+  NEEDS_REVISION: 'Cần chỉnh sửa',
+  NEEDS_WORK: 'Cần bổ sung',
+  ONLINE: 'Trực tuyến',
+  OFFLINE: 'Trực tiếp tại phòng',
+  HYBRID: 'Kết hợp trực tuyến & trực tiếp',
+
+  // MAP-01: Cold report & Deliverable document types
+  SRS: 'Đặc tả yêu cầu (SRS)',
+  SDS: 'Thiết kế hệ thống (SDS)',
+  SOURCE_CODE: 'Mã nguồn & Hướng dẫn chạy',
+  TEST_REPORT: 'Báo cáo kiểm thử',
+  FINAL_REPORT: 'Báo cáo tổng kết đồ án',
+  USER_MANUAL: 'Hướng dẫn sử dụng',
+  DEPLOYMENT_GUIDE: 'Tài liệu triển khai',
+  SLIDE_DECK: 'Slide thuyết trình bảo vệ',
+  MARKETING_PLAN: 'Kế hoạch Marketing',
+  CAMPAIGN_REPORT: 'Báo cáo chiến dịch & Đo lường',
+  INTEGRATION_DOSSIER: 'Hồ sơ tích hợp liên ngành (INT)',
+  REGULATION: 'Quy chế / Quy định học vụ',
+  GUIDELINE: 'Hướng dẫn thực hiện',
+  TEMPLATE: 'Biểu mẫu chuẩn',
+  FAQ: 'Câu hỏi thường gặp',
+
+  // MAP-01: Appeal actions & blockers
+  SUBMIT_APPEAL: 'Gửi đơn phúc khảo',
+  ASSIGN_REVIEWER: 'Phân công thẩm định độc lập',
+  SUBMIT_REVIEW: 'Ghi nhận nhận xét thẩm định',
+  SUPERVISOR_RESPOND: 'GVHD phản hồi điểm 20%',
+  PREVIEW_DECISION: 'Xem trước kết quả điều chỉnh',
+  APPROVE_APPEAL: 'Chấp thuận phúc khảo',
+  REJECT_APPEAL: 'Từ chối phúc khảo',
+  WITHDRAW_APPEAL: 'Rút đơn phúc khảo',
+  REVIEWER_REQUIRED: 'Cần phân công người thẩm định độc lập trước khi quyết định',
+  SUPERVISOR_RESPONSE_REQUIRED: 'Cần chờ GVHD chính phản hồi trước khi quyết định',
+  APPEAL_WINDOW_CLOSED: 'Đã hết thời hạn tiếp nhận phúc khảo',
+
+  // Entity types
   PROJECT: 'Đồ án', TEAM: 'Nhóm đồ án', USER: 'Tài khoản', RUBRIC: 'Bộ tiêu chí', ROLE: 'Vai trò', PERMISSION: 'Quyền truy cập', SEMESTER: 'Học kỳ',
   PROJECT_PERIOD: 'Kỳ đồ án', DEPARTMENT: 'Bộ môn', TOPIC: 'Đề tài', EVALUATION_SCHEME: 'Phương án đánh giá',
   DEFENSE_COMMITTEE: 'Hội đồng bảo vệ', DEFENSE_SESSION: 'Phiên bảo vệ', CORRECTION_REQUEST: 'Yêu cầu phúc khảo',
   EXPERT_INVITATION: 'Lời mời chuyên gia', REVIEW_GATE: 'Cổng kiểm duyệt', AI_KNOWLEDGE_DOCUMENT: 'Tài liệu tri thức AI',
   CHAT_CONVERSATION: 'Cuộc trò chuyện', CHAT_MESSAGE: 'Tin nhắn', KNOWLEDGE_QUERY_RUN: 'Tra cứu tri thức AI', ASSISTANT_CONVERSATION: 'Hội thoại Trợ lý AI',
   MEETING: 'Cuộc họp', PROGRESS_REPORT: 'Báo cáo tiến độ', TASK: 'Công việc', DELIVERABLE: 'Hạng mục nộp', MILESTONE: 'Mốc đồ án',
+  ACADEMIC_BLUEPRINT: 'Khung kế hoạch học vụ', COLD_PACKAGE: 'Hồ sơ chấm nguội', FINAL_SUBMISSION: 'Bàn giao cuối kỳ',
   HUMAN: 'Thẩm định thủ công', SYSTEM: 'Kiểm tra tự động',
   CHAIR: 'Chủ tịch hội đồng', SECRETARY: 'Thư ký hội đồng', MEMBER: 'Thành viên', REVIEWER: 'Người thẩm định', EVALUATOR: 'Người chấm',
   LEADER: 'Trưởng nhóm', STUDENT_LEADER: 'Trưởng nhóm', STUDENT_MEMBER: 'Thành viên nhóm', PRIMARY: 'Hướng dẫn chính',
@@ -43,7 +105,7 @@ const labels: Record<string, string> = {
   DISCIPLINE_MENTOR: 'Hướng dẫn chuyên ngành', PRIMARY_SUPERVISOR: 'Giảng viên hướng dẫn chính',
   CO_SUPERVISOR: 'Giảng viên đồng hướng dẫn',
   REGISTRATION: 'Đăng ký', PROJECT_REVIEW: 'Thẩm định', SUPERVISOR_SELECTION: 'Phân công hướng dẫn',
-  EXECUTION: 'Thực hiện', FINAL_SUBMISSION: 'Bàn giao cuối kỳ', EVALUATION: 'Đánh giá',
+  EXECUTION: 'Thực hiện', EVALUATION: 'Đánh giá',
   PROGRESS_PACKAGE: 'Hồ sơ tiến độ', TECHNICAL_DOCUMENT: 'Tài liệu kỹ thuật', PROPOSAL: 'Đề cương',
   OFFICIAL: 'Chính thức', SUPPORTING: 'Bổ trợ',
   MEETING_START_REMINDER: 'Nhắc trước giờ họp',
@@ -59,6 +121,22 @@ const labels: Record<string, string> = {
   FULL: 'Đủ dữ liệu', SUFFICIENT_DATA: 'Đủ dữ liệu', INSUFFICIENT_DATA: 'Chưa đủ dữ liệu', PARTIAL: 'Một phần dữ liệu', NO_DATA: 'Chưa có dữ liệu',
   MODERATE: 'Trung bình', SEVERE: 'Nghiêm trọng', INFO: 'Thông tin', WARNING: 'Cảnh báo', ERROR: 'Lỗi',
   PRESENT: 'Có mặt', ABSENT: 'Vắng mặt', LATE: 'Đi muộn', EXCUSED: 'Có phép',
+}
+
+const emailDeliveryLabels: Record<string, string> = {
+  QUEUED: 'Đang xếp hàng gửi',
+  PROCESSING: 'Đang gửi email',
+  RETRY: 'Đang thử gửi lại',
+  SENT: 'Đã gửi thành công',
+  FAILED: 'Gửi thất bại',
+  CANCELLED: 'Đã hủy gửi',
+  SKIPPED: 'Bỏ qua gửi',
+}
+
+/** Display labels for email delivery logs (distinguishes FAILED = "Gửi thất bại" vs academic "Chưa đạt"). */
+export function emailDeliveryLabel(value: string | null | undefined): string {
+  if (!value) return 'Chưa xác định'
+  return emailDeliveryLabels[value.toUpperCase()] ?? displayLabel(value)
 }
 
 /** Display labels only; API codes and user-authored content remain unchanged. */

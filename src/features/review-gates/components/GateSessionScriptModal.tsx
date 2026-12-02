@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { displayLabel } from '../../../components/ui/display-label'
 import { GateScriptAiPanel } from '../../ai-suite/DefenseMockPanel'
+import { getPlannerRooms, type RoomDto } from '../../defense/room-planner-api'
+import { localDateTime, toUtcDateTime } from '../../execution/execution-utils'
 import type {
   GateSessionScript,
   ScriptQaEntry,
@@ -42,14 +44,35 @@ export const GateSessionScriptModal: React.FC<GateSessionScriptModalProps> = ({
   const [newEval, setNewEval] = useState<'SATISFACTORY' | 'ACCEPTABLE' | 'NEEDS_REVISION'>('SATISFACTORY')
   const [newRemediationTitle, setNewRemediationTitle] = useState('')
   const [newRemediationAssignee, setNewRemediationAssignee] = useState('')
+  const [newAgendaStage, setNewAgendaStage] = useState('')
+  const [newAgendaMinutes, setNewAgendaMinutes] = useState(15)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [isSaved, setIsSaved] = useState(false)
+  const [rooms, setRooms] = useState<RoomDto[]>([])
 
   useEffect(() => {
     setScript(initialScript)
     setSaveError(null)
   }, [initialScript])
+
+  useEffect(() => {
+    if (!isOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !saving) onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isOpen, saving, onClose])
+
+  useEffect(() => {
+    if (!isOpen || script.mode !== 'OFFLINE' || rooms.length > 0) return
+    const controller = new AbortController()
+    void getPlannerRooms(controller.signal)
+      .then((items) => { if (!controller.signal.aborted) setRooms(items.filter(r => r.status === 'ACTIVE' || !r.status)) })
+      .catch(() => { /* Keep manual fallback if room catalog is unavailable. */ })
+    return () => controller.abort()
+  }, [isOpen, script.mode, rooms.length])
 
   if (!isOpen) return null
 
@@ -111,9 +134,39 @@ export const GateSessionScriptModal: React.FC<GateSessionScriptModalProps> = ({
     }))
   }
 
+  const handleAddAgendaStage = () => {
+    if (!newAgendaStage.trim()) return
+    const minutes = Number.isFinite(newAgendaMinutes) && newAgendaMinutes > 0 ? Math.min(180, Math.round(newAgendaMinutes)) : 15
+    setScript((prev) => ({
+      ...prev,
+      agendaStages: [...prev.agendaStages, { stage: newAgendaStage.trim(), durationMinutes: minutes, status: 'PENDING' }],
+    }))
+    setNewAgendaStage('')
+    setNewAgendaMinutes(15)
+  }
+
+  const handleUpdateAgendaStatus = (index: number, status: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED') => {
+    setScript((prev) => ({
+      ...prev,
+      agendaStages: prev.agendaStages.map((stage, i) => (i === index ? { ...stage, status } : stage)),
+    }))
+  }
+
+  const handleRemoveAgendaStage = (index: number) => {
+    setScript((prev) => ({
+      ...prev,
+      agendaStages: prev.agendaStages.filter((_, i) => i !== index),
+    }))
+  }
+
   const handleSave = async () => {
-    const updated = {
+    const updated: GateSessionScript = {
       ...script,
+      roomId: script.mode === 'OFFLINE' ? (script.roomId ?? null) : null,
+      roomCode: script.mode === 'OFFLINE' ? (script.roomCode ?? null) : null,
+      liveKitRoomName: script.mode === 'ONLINE' ? (script.liveKitRoomName?.trim() || null) : null,
+      signedBySecretary: script.signedBySecretary?.trim() || null,
+      signedByChair: script.signedByChair?.trim() || null,
       savedAt: new Date().toISOString(),
     }
     setSaving(true)
@@ -188,10 +241,10 @@ export const GateSessionScriptModal: React.FC<GateSessionScriptModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            {isOnline && onJoinLiveKit && (
+            {isOnline && onJoinLiveKit && script.liveKitRoomName?.trim() && (
               <button
                 type="button"
-                onClick={() => onJoinLiveKit(script.liveKitRoomName || `livekit-gate-${script.gateCode}`)}
+                onClick={() => onJoinLiveKit(script.liveKitRoomName!.trim())}
                 className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-primary-hover transition-colors"
               >
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">videocam</span>
@@ -230,7 +283,16 @@ export const GateSessionScriptModal: React.FC<GateSessionScriptModalProps> = ({
                 <select
                   aria-label="Hình thức tổ chức phiên"
                   value={script.mode}
-                  onChange={(e) => setScript((prev) => ({ ...prev, mode: e.target.value as 'ONLINE' | 'OFFLINE' }))}
+                  onChange={(e) => {
+                    const nextMode = e.target.value as 'ONLINE' | 'OFFLINE'
+                    setScript((prev) => ({
+                      ...prev,
+                      mode: nextMode,
+                      ...(nextMode === 'ONLINE'
+                        ? { roomId: null, roomCode: null, building: null, floor: null }
+                        : { liveKitRoomName: null, liveKitSessionId: null }),
+                    }))
+                  }}
                   className="rounded-md border border-hairline bg-canvas px-2 py-1 text-xs font-semibold text-ink"
                 >
                   <option value="ONLINE">Trực tuyến (LiveKit)</option>
@@ -256,16 +318,42 @@ export const GateSessionScriptModal: React.FC<GateSessionScriptModalProps> = ({
               ) : (
                 <>
                   <label className="inline-flex items-center gap-1.5">
-                    <span>Mã ID Phòng họp:</span>
-                    <input
-                      aria-label="Mã ID phòng họp"
-                      type="number"
-                      min={1}
-                      value={script.roomId ?? ''}
-                      onChange={(e) => setScript((prev) => ({ ...prev, roomId: e.target.value ? Number(e.target.value) : null }))}
-                      placeholder="VD: 101"
-                      className="w-24 rounded-md border border-hairline bg-canvas px-2 py-1 font-mono text-xs text-ink"
-                    />
+                    <span>Phòng họp:</span>
+                    {rooms.length > 0 ? (
+                      <select
+                        aria-label="Chọn phòng họp"
+                        value={script.roomId ?? ''}
+                        onChange={(e) => {
+                          const nextId = e.target.value ? Number(e.target.value) : null
+                          const matched = rooms.find(r => r.id === nextId)
+                          setScript((prev) => ({
+                            ...prev,
+                            roomId: nextId,
+                            roomCode: matched?.code ?? null,
+                            building: matched?.building ?? null,
+                            floor: matched?.floor ?? null,
+                          }))
+                        }}
+                        className="rounded-md border border-hairline bg-canvas px-2 py-1 text-xs font-medium text-ink"
+                      >
+                        <option value="">Chọn phòng họp…</option>
+                        {rooms.map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.code} ({r.building} · Tầng {r.floor} · {r.capacity} chỗ)
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        aria-label="Mã ID phòng họp"
+                        type="number"
+                        min={1}
+                        value={script.roomId ?? ''}
+                        onChange={(e) => setScript((prev) => ({ ...prev, roomId: e.target.value ? Number(e.target.value) : null }))}
+                        placeholder="VD: 101"
+                        className="w-24 rounded-md border border-hairline bg-canvas px-2 py-1 font-mono text-xs text-ink"
+                      />
+                    )}
                   </label>
                   {script.roomCode && (
                     <span>Phòng: <strong className="text-primary font-bold">{script.roomCode}</strong>{script.building ? ` (${script.building}${script.floor ? ` · Tầng ${script.floor}` : ''})` : ''}</span>
@@ -279,18 +367,20 @@ export const GateSessionScriptModal: React.FC<GateSessionScriptModalProps> = ({
                 <span>Bắt đầu:</span>
                 <input
                   aria-label="Giờ bắt đầu phiên"
-                  value={script.scheduledStartAt}
-                  onChange={(e) => setScript((prev) => ({ ...prev, scheduledStartAt: e.target.value }))}
-                  className="w-44 rounded-md border border-hairline bg-canvas px-2 py-1 font-mono text-xs text-ink"
+                  type="datetime-local"
+                  value={localDateTime(script.scheduledStartAt)}
+                  onChange={(e) => setScript((prev) => ({ ...prev, scheduledStartAt: toUtcDateTime(e.target.value) ?? prev.scheduledStartAt }))}
+                  className="rounded-md border border-hairline bg-canvas px-2 py-1 text-xs text-ink"
                 />
               </label>
               <label className="inline-flex items-center gap-1">
                 <span>Kết thúc:</span>
                 <input
                   aria-label="Giờ kết thúc phiên"
-                  value={script.scheduledEndAt}
-                  onChange={(e) => setScript((prev) => ({ ...prev, scheduledEndAt: e.target.value }))}
-                  className="w-44 rounded-md border border-hairline bg-canvas px-2 py-1 font-mono text-xs text-ink"
+                  type="datetime-local"
+                  value={localDateTime(script.scheduledEndAt)}
+                  onChange={(e) => setScript((prev) => ({ ...prev, scheduledEndAt: toUtcDateTime(e.target.value) ?? prev.scheduledEndAt }))}
+                  className="rounded-md border border-hairline bg-canvas px-2 py-1 text-xs text-ink"
                 />
               </label>
             </div>
@@ -393,11 +483,40 @@ export const GateSessionScriptModal: React.FC<GateSessionScriptModalProps> = ({
               <p className="text-xs text-ink-muted">
                 Tiến trình kịch bản chuẩn cho phiên thẩm định {script.gateCode} ({isOnline ? 'Trực tuyến trên LiveKit' : 'Trực tiếp tại phòng bảo vệ'}):
               </p>
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-hairline bg-canvas/50 p-3">
+                <input
+                  type="text"
+                  aria-label="Tên bước kịch bản mới"
+                  value={newAgendaStage}
+                  onChange={(e) => setNewAgendaStage(e.target.value)}
+                  placeholder="Thêm bước kịch bản (VD: Demo sản phẩm & kiểm thử)…"
+                  className="min-h-9 min-w-[200px] flex-1 rounded-lg border border-hairline bg-card px-2.5 text-xs text-ink"
+                />
+                <label className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
+                  <span>Phút:</span>
+                  <input
+                    type="number"
+                    aria-label="Thời lượng bước kịch bản"
+                    min={1}
+                    max={180}
+                    value={newAgendaMinutes}
+                    onChange={(e) => setNewAgendaMinutes(Number(e.target.value))}
+                    className="min-h-9 w-16 rounded-lg border border-hairline bg-card px-2 text-xs text-ink"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={handleAddAgendaStage}
+                  className="min-h-9 rounded-lg bg-primary px-3 text-xs font-bold text-white hover:bg-primary-hover"
+                >
+                  + Thêm bước
+                </button>
+              </div>
               <div className="space-y-2.5">
                 {script.agendaStages.map((stage, idx) => (
                   <div
                     key={idx}
-                    className={`flex items-center justify-between p-3.5 rounded-xl border transition-all ${
+                    className={`flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl border transition-all ${
                       stage.status === 'COMPLETED'
                         ? 'border-hairline border-l-4 border-l-status-success-text bg-card'
                         : stage.status === 'IN_PROGRESS'
@@ -422,15 +541,24 @@ export const GateSessionScriptModal: React.FC<GateSessionScriptModalProps> = ({
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
-                        stage.status === 'COMPLETED'
-                          ? 'border border-status-success-border bg-status-success-bg text-status-success-text'
-                          : stage.status === 'IN_PROGRESS'
-                          ? 'bg-primary-subtle text-primary font-bold'
-                          : 'bg-canvas text-ink-muted'
-                      }`}>
-                        {stage.status === 'COMPLETED' ? '✓ Đã hoàn thành' : stage.status === 'IN_PROGRESS' ? '▶ Đang diễn ra' : 'Chưa bắt đầu'}
-                      </span>
+                      <select
+                        aria-label={`Trạng thái bước ${idx + 1}`}
+                        value={stage.status}
+                        onChange={(e) => handleUpdateAgendaStatus(idx, e.target.value as 'PENDING' | 'IN_PROGRESS' | 'COMPLETED')}
+                        className="rounded-md border border-hairline bg-card px-2 py-1 text-xs font-semibold text-ink"
+                      >
+                        <option value="PENDING">Chưa bắt đầu</option>
+                        <option value="IN_PROGRESS">Đang diễn ra</option>
+                        <option value="COMPLETED">Đã hoàn thành</option>
+                      </select>
+                      <button
+                        type="button"
+                        aria-label={`Xóa bước ${idx + 1}`}
+                        onClick={() => handleRemoveAgendaStage(idx)}
+                        className="rounded-md p-1 text-ink-muted hover:text-status-error-text"
+                      >
+                        ✕
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -659,7 +787,21 @@ export const GateSessionScriptModal: React.FC<GateSessionScriptModalProps> = ({
                 <label className="font-bold text-ink text-xs uppercase tracking-wider block mb-2">
                   Phán quyết của Hội đồng thẩm định Cổng {script.gateCode}
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setScript((prev) => ({ ...prev, verdict: 'PENDING' }))}
+                    className={`rounded-xl border p-3 text-center transition-all ${
+                      script.verdict === 'PENDING'
+                        ? 'border-primary/40 bg-primary-subtle text-primary font-bold ring-2 ring-primary/30'
+                        : 'border-hairline bg-card text-ink hover:bg-canvas'
+                    }`}
+                  >
+                    <div className="flex justify-center"><span className="material-symbols-outlined text-[20px] text-ink-muted" aria-hidden="true">hourglass_empty</span></div>
+                    <div className="mt-1 font-bold text-xs">CHỜ KẾT LUẬN</div>
+                    <div className="text-xs text-ink-muted mt-0.5">Lưu nháp chưa ký</div>
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => setScript((prev) => ({ ...prev, verdict: 'PASSED' }))}

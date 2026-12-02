@@ -22,6 +22,8 @@ import { useActionConfirmation } from '../../../components/ui/useActionConfirmat
 import { departmentError } from '../../department/hooks/useDepartmentSection'
 import { PageLoading } from '../../../components/ui/PageLoading'
 import { DepartmentExecutiveBriefPanel } from '../../ai-suite/DepartmentExecutiveBriefPanel'
+import { getSemesters } from '../../academic/api/governance-api'
+import type { Semester } from '../../academic/types/governance.types'
 
 const statuses = ['DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'REVISION_REQUIRED', 'REJECTED', 'APPROVED', 'SUPERVISOR_PENDING', 'ACTIVE', 'FINAL_SUBMISSION', 'COMPLETED', 'ARCHIVED']
 type SortKey = 'default' | 'risk' | 'progress-asc' | 'title'
@@ -32,11 +34,38 @@ export function PortfolioDashboardPage() {
   const role = getWorkspaceRole(session?.user)
   const scope = role === 'admin' ? 'admin' : 'department'
   const [filter, setFilter] = useState<DashboardFilter>({ page: 1, pageSize: 10 })
-  const [riskFilter, setRiskFilter] = useState<string>('ALL')
-  const [supervisorFilter, setSupervisorFilter] = useState<string>('ALL')
   const [sortBy, setSortBy] = useState<SortKey>('default')
+  const riskFilter = filter.riskLevel ?? 'ALL'
+  const supervisorFilter = filter.supervisorId === undefined ? 'ALL' : filter.supervisorId <= 0 ? 'UNASSIGNED' : String(filter.supervisorId)
+  const setRiskFilter = useCallback((value: string) => {
+    setFilter(current => {
+      const next: DashboardFilter = { ...current, page: 1 }
+      if (value && value !== 'ALL') next.riskLevel = value
+      else delete next.riskLevel
+      return next
+    })
+  }, [])
+  const setSupervisorFilter = useCallback((value: string) => {
+    setFilter(current => {
+      const next: DashboardFilter = { ...current, page: 1 }
+      if (value === 'UNASSIGNED') next.supervisorId = 0
+      else if (value && value !== 'ALL' && Number.isInteger(Number(value))) next.supervisorId = Number(value)
+      else delete next.supervisorId
+      return next
+    })
+  }, [])
   const [data, setData] = useState<PortfolioDashboard | null>(null)
+  const [semesters, setSemesters] = useState<Semester[]>([])
   const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    if (!session?.accessToken) return
+    const controller = new AbortController()
+    void getSemesters(session.accessToken, { search: '' }, controller.signal)
+      .then(res => { if (!controller.signal.aborted) setSemesters(res.items) })
+      .catch(() => { /* Optional filter; keep current semester fallback. */ })
+    return () => controller.abort()
+  }, [session?.accessToken])
   const [exporting, setExporting] = useState(false)
   const [exportFormat, setExportFormat] = useState<PortfolioExportFormat>('csv')
   const [exportingResults, setExportingResults] = useState(false)
@@ -170,24 +199,20 @@ export function PortfolioDashboardPage() {
   }
 
   const supervisorOptions = useMemo(() => {
-    const names = new Set<string>()
+    const byId = new Map<number, string>()
     for (const s of data?.summary.supervisors ?? []) {
-      if (s.name) names.add(s.name)
+      if (s.userId && s.name) byId.set(s.userId, s.name)
     }
     for (const p of data?.projects.items ?? []) {
-      if (p.supervisor?.name) names.add(p.supervisor.name)
+      if (p.supervisor?.userId && p.supervisor?.name) byId.set(p.supervisor.userId, p.supervisor.name)
     }
-    return [...names].sort((a, b) => a.localeCompare(b, 'vi'))
+    return [...byId.entries()]
+      .map(([userId, name]) => ({ userId, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'vi'))
   }, [data?.projects.items, data?.summary.supervisors])
 
   const visibleProjects = useMemo(() => {
-    const raw = data?.projects.items ?? []
-    const list = raw.filter((project) => {
-      if (riskFilter !== 'ALL' && (project.analysis?.riskLevel ?? 'NONE') !== riskFilter) return false
-      if (supervisorFilter === 'UNASSIGNED' && project.supervisor?.name) return false
-      if (supervisorFilter !== 'ALL' && supervisorFilter !== 'UNASSIGNED' && project.supervisor?.name !== supervisorFilter) return false
-      return true
-    })
+    const list = data?.projects.items ?? []
     if (sortBy === 'risk') {
       return [...list].sort((a, b) => (riskRank[b.analysis?.riskLevel ?? ''] ?? 0) - (riskRank[a.analysis?.riskLevel ?? ''] ?? 0))
     }
@@ -198,24 +223,26 @@ export function PortfolioDashboardPage() {
       return [...list].sort((a, b) => a.title.localeCompare(b.title, 'vi'))
     }
     return list
-  }, [data?.projects.items, riskFilter, sortBy, supervisorFilter])
+  }, [data?.projects.items, sortBy])
 
   const activeCount = data?.summary.projectStates.find(item => item.status === 'ACTIVE')?.count ?? 0
   const completedCount = data?.summary.projectStates.find(item => item.status === 'COMPLETED')?.count ?? 0
   const attentionRisks = useMemo(() => data?.summary.riskLevels.filter(item => item.status !== 'LOW').reduce((total, item) => total + item.count, 0) ?? 0, [data])
+
+  const selectedSupervisorLabel = supervisorFilter === 'UNASSIGNED'
+    ? 'Chưa có GVHD'
+    : supervisorOptions.find(opt => String(opt.userId) === supervisorFilter)?.name ?? 'GVHD đã chọn'
 
   const activeChips = [
     ...(filter.search ? [{ id: 'search', label: 'Từ khóa', value: filter.search }] : []),
     ...(filter.status ? [{ id: 'status', label: 'Trạng thái', value: projectStatusLabel(filter.status) }] : []),
     ...(filter.majorId ? [{ id: 'major', label: 'Ngành', value: data?.summary.majors.find(m => m.majorId === filter.majorId)?.code ?? 'Ngành đã chọn' }] : []),
     ...(riskFilter !== 'ALL' ? [{ id: 'risk', label: 'Rủi ro', value: displayLabel(riskFilter) }] : []),
-    ...(supervisorFilter !== 'ALL' ? [{ id: 'supervisor', label: 'GVHD', value: supervisorFilter === 'UNASSIGNED' ? 'Chưa có GVHD' : supervisorFilter }] : []),
+    ...(supervisorFilter !== 'ALL' ? [{ id: 'supervisor', label: 'GVHD', value: selectedSupervisorLabel }] : []),
   ]
 
   function clearFilters() {
     setFilter({ page: 1, pageSize: 10 })
-    setRiskFilter('ALL')
-    setSupervisorFilter('ALL')
     setSortBy('default')
   }
 
@@ -320,6 +347,31 @@ export function PortfolioDashboardPage() {
         searchLabel="Tìm đồ án"
         controls={
           <>
+            {semesters.length > 0 && (
+              <label className="ft-select-wrap" htmlFor="portfolio-semester">
+                <span className="sr-only">Học kỳ</span>
+                <select
+                  id="portfolio-semester"
+                  aria-label="Học kỳ"
+                  className="ft-select"
+                  value={filter.semesterId ? String(filter.semesterId) : ''}
+                  onChange={event => {
+                    const nextId = event.target.value ? Number(event.target.value) : undefined
+                    setFilter(current => {
+                      const next: DashboardFilter = { ...current, page: 1 }
+                      if (nextId) next.semesterId = nextId
+                      else delete next.semesterId
+                      return next
+                    })
+                  }}
+                >
+                  <option value="">Học kỳ hiện hành</option>
+                  {semesters.map(sem => (
+                    <option key={sem.id} value={String(sem.id)}>{sem.code} · {sem.name}</option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="ft-select-wrap" htmlFor="portfolio-status">
               <span className="sr-only">Trạng thái</span>
               <select id="portfolio-status" aria-label="Trạng thái" className="ft-select" value={filter.status ?? ''} onChange={event => handleStatusChange(event.target.value)}>
@@ -327,7 +379,7 @@ export function PortfolioDashboardPage() {
                 {statuses.map(status => <option key={status} value={status}>{projectStatusLabel(status)}</option>)}
               </select>
             </label>
-            {env.aiAdvisoryEnabled && (
+            {(env.aiAdvisoryEnabled || env.aiProgressRiskEnabled) && (
               <label className="ft-select-wrap">
                 <span className="sr-only">Mức rủi ro</span>
                 <select aria-label="Mức rủi ro" className="ft-select" value={riskFilter} onChange={e => setRiskFilter(e.target.value)}>
@@ -336,6 +388,7 @@ export function PortfolioDashboardPage() {
                   <option value="HIGH">{displayLabel('HIGH')}</option>
                   <option value="MEDIUM">{displayLabel('MEDIUM')}</option>
                   <option value="LOW">{displayLabel('LOW')}</option>
+                  <option value="INSUFFICIENT_DATA">{displayLabel('INSUFFICIENT_DATA')}</option>
                 </select>
               </label>
             )}
@@ -344,7 +397,7 @@ export function PortfolioDashboardPage() {
               <select aria-label="Giảng viên hướng dẫn" className="ft-select" value={supervisorFilter} onChange={e => setSupervisorFilter(e.target.value)}>
                 <option value="ALL">Tất cả GVHD</option>
                 <option value="UNASSIGNED">Chưa có GVHD</option>
-                {supervisorOptions.map(name => <option key={name} value={name}>{name}</option>)}
+                {supervisorOptions.map(opt => <option key={opt.userId} value={String(opt.userId)}>{opt.name}</option>)}
               </select>
             </label>
           </>

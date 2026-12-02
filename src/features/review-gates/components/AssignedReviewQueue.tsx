@@ -81,7 +81,7 @@ export function AssignedReviewQueue({
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL')
   const [gateFilter, setGateFilter] = useState<string>('ALL')
-  const [sortBy, setSortBy] = useState<SortKey>('due-asc')
+  const [sortBy, setSortBy] = useState<SortKey>('status-pending')
 
   const [previewingArtifact, setPreviewingArtifact] = useState<{
     projectId: string
@@ -180,7 +180,7 @@ export function AssignedReviewQueue({
     setSearch('')
     setStatusFilter('ALL')
     setGateFilter('ALL')
-    setSortBy('due-asc')
+    setSortBy('status-pending')
   }
 
   if (assignments.length === 0) {
@@ -195,37 +195,52 @@ export function AssignedReviewQueue({
 
   const selectedItem = filteredAssignments.find((a) => a.id === selectedId) || filteredAssignments[0] || null
   const isDecided = selectedItem ? (selectedItem.status === 'DECIDED' || selectedItem.status === 'REVOKED') : false
+  const isGateClosed = Boolean(selectedItem && (selectedItem.gateStatus === 'PASSED' || selectedItem.gateStatus === 'FAILED'))
   const isAwaitingStudentPackage = Boolean(
-    selectedItem && !isDecided && selectedItem.gateStatus && selectedItem.gateStatus !== 'IN_REVIEW',
+    selectedItem && !isDecided && (selectedItem.gateStatus === 'LOCKED' || selectedItem.gateStatus === 'PLANNED'),
   )
+  const isActionBlocked = isDecided || isGateClosed || isAwaitingStudentPackage
   const reviewNotes = selectedItem
-    ? (notesByAssignment[selectedItem.id] ?? (isDecided ? (selectedItem.reviewerNotes ?? '') : ''))
+    ? (isDecided ? (selectedItem.reviewerNotes ?? '') : (notesByAssignment[selectedItem.id] ?? ''))
     : ''
   const setReviewNotes = (value: string) => {
     if (!selectedItem) return
     setNotesByAssignment(prev => ({ ...prev, [selectedItem.id]: value }))
   }
 
-  const mandatoryReqs = selectedItem ? selectedItem.requirements.filter((r) => r.isMandatory) : []
+  const mandatoryReqs = selectedItem
+    ? selectedItem.requirements.filter((r) => r.isMandatory && r.verificationStatus !== 'WAIVED_WITHDRAWN')
+    : []
   const acceptedMandatoryCount = selectedItem
     ? mandatoryReqs.filter((r) => {
-        const myVer = r.verifications?.find(v => String(v.assignmentId) === String(selectedItem.id))
-        return myVer ? myVer.decision === 'ACCEPTED' : r.verificationStatus === 'ACCEPTED'
+        if (Array.isArray(r.verifications)) {
+          const myVer = r.verifications.find(v => String(v.assignmentId) === String(selectedItem.id))
+          if (myVer) return myVer.decision === 'ACCEPTED'
+          return r.verifications.length === 0 && !r.latestArtifact && r.verificationStatus === 'ACCEPTED'
+        }
+        return r.verificationStatus === 'ACCEPTED'
       }).length
     : 0
   const allMandatoryAccepted = mandatoryReqs.length > 0 ? acceptedMandatoryCount === mandatoryReqs.length : true
+
+  const isStaleConflictError = (err: unknown) => {
+    if (!(err instanceof HttpError) || err.status !== 409) return false
+    const code = (err.problem?.code ?? err.problem?.errorCode ?? '').toUpperCase()
+    return !code || code === 'STALE_CONCURRENCY_TOKEN' || code === 'STALE_EVIDENCE_VERSION'
+  }
 
   const handleVerify = async (requirementId: string, decision: 'ACCEPTED' | 'REJECTED') => {
     if (!selectedItem) return
     try {
       setBusy(true)
+      setConflict(false)
       setActionError(null)
       setSuccessMsg(null)
       const feedback = feedbackInput[`${selectedItem.id}:${requirementId}`]?.trim()
       await onVerifyEvidence(selectedItem.id, requirementId, decision, feedback, selectedItem.concurrencyToken)
       setSuccessMsg(`Đã cập nhật trạng thái minh chứng thành ${decision === 'ACCEPTED' ? 'Chấp thuận' : 'Yêu cầu nộp lại'}.`)
     } catch (err) {
-      setConflict(err instanceof HttpError && err.status === 409)
+      setConflict(isStaleConflictError(err))
       setActionError(humanizeHttpError(err, 'Không thể xác minh minh chứng.'))
     } finally {
       setBusy(false)
@@ -235,19 +250,25 @@ export function AssignedReviewQueue({
   const handleDecision = async (decision: 'PASSED' | 'REVISION_REQUIRED') => {
     if (!selectedItem) return
     if (!reviewNotes.trim()) {
+      setConflict(false)
       setActionError('Bắt buộc nhập nhận xét / lý do thẩm định trước khi lưu kết quả.')
       return
     }
 
     try {
       setBusy(true)
+      setConflict(false)
       setActionError(null)
       setSuccessMsg(null)
       await onSubmitDecision(selectedItem.id, decision, reviewNotes.trim(), selectedItem.concurrencyToken)
       setSuccessMsg(`Đã lưu quyết định thẩm định cổng kiểm duyệt thành công: ${decision === 'PASSED' ? 'Đạt' : 'Cần chỉnh sửa'}.`)
-      setReviewNotes('')
+      setNotesByAssignment(prev => {
+        const next = { ...prev }
+        delete next[selectedItem.id]
+        return next
+      })
     } catch (err) {
-      setConflict(err instanceof HttpError && err.status === 409)
+      setConflict(isStaleConflictError(err))
       setActionError(humanizeHttpError(err, 'Không thể lưu quyết định thẩm định.'))
     } finally {
       setBusy(false)
@@ -444,20 +465,31 @@ export function AssignedReviewQueue({
                     const myVerification = verifications.find(v => String(v.assignmentId) === String(selectedItem.id))
                     const acceptedCount = verifications.filter(v => v.decision === 'ACCEPTED').length
                     const requiredCount = req.requiredReviewerCount ?? 1
+                    const isQuarantined = req.verificationStatus === 'QUARANTINED' || req.latestArtifact?.scanStatus === 'QUARANTINED'
+                    const isWaived = req.verificationStatus === 'WAIVED_WITHDRAWN'
+                    const isMissing = !req.latestArtifact && (req.verificationStatus === 'PENDING' || !req.verificationStatus)
                     const isPartialApproval = requiredCount > 1 && req.verificationStatus === 'SUBMITTED' && acceptedCount > 0 && acceptedCount < requiredCount
-                    const isMyAccepted = myVerification ? myVerification.decision === 'ACCEPTED' : req.verificationStatus === 'ACCEPTED'
+                    const isMyAccepted = myVerification ? myVerification.decision === 'ACCEPTED' : (!req.latestArtifact && req.verificationStatus === 'ACCEPTED')
                     const isRejected = myVerification ? myVerification.decision === 'REJECTED' : req.verificationStatus === 'REJECTED'
-                    const badgeTone = req.verificationStatus === 'ACCEPTED'
-                      ? 'success'
-                      : req.verificationStatus === 'REJECTED'
+                    const badgeTone = isQuarantined || req.verificationStatus === 'REJECTED'
                       ? 'danger'
+                      : isWaived || isMissing
+                      ? 'neutral'
+                      : req.verificationStatus === 'ACCEPTED'
+                      ? 'success'
                       : !req.latestArtifact
                       ? 'neutral'
                       : isPartialApproval || isMyAccepted
                       ? 'info'
                       : 'warning'
-                    const badgeLabel = req.verificationStatus === 'ACCEPTED'
-                      ? (requiredCount > 1 ? `Đã duyệt (${Math.max(acceptedCount, requiredCount)}/${requiredCount})` : 'Đã duyệt')
+                    const badgeLabel = isQuarantined
+                      ? 'Bị cách ly bảo mật'
+                      : isWaived
+                      ? 'Miễn nộp (SV đã rút)'
+                      : isMissing
+                      ? 'Chưa nộp'
+                      : req.verificationStatus === 'ACCEPTED'
+                      ? (requiredCount > 1 ? `Đã duyệt (${acceptedCount}/${requiredCount})` : 'Đã duyệt')
                       : req.verificationStatus === 'REJECTED'
                       ? 'Yêu cầu nộp lại'
                       : !req.latestArtifact
@@ -561,12 +593,14 @@ export function AssignedReviewQueue({
                         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-hairline/70 pt-2.5">
                           <input
                             type="text"
-                            disabled={busy || loading || isDecided || isAwaitingStudentPackage}
+                            disabled={busy || loading || isActionBlocked || isQuarantined || isWaived}
                             placeholder={
-                              isDecided
+                              isDecided || isGateClosed
                                 ? 'Đợt thẩm định đã khóa chỉnh sửa.'
                                 : isAwaitingStudentPackage
                                 ? 'Đang chờ nhóm sinh viên nộp hồ sơ cổng.'
+                                : isQuarantined
+                                ? 'Tệp bị cách ly bảo mật, không thể xác minh.'
                                 : 'Nhận xét cụ thể của bạn cho minh chứng này (tùy chọn)...'
                             }
                             value={feedbackInput[`${selectedItem.id}:${req.id}`] ?? myVerification?.feedback ?? (verifications.length === 0 ? (req.reviewerFeedback ?? '') : '')}
@@ -578,7 +612,7 @@ export function AssignedReviewQueue({
                           <Button
                             size="sm"
                             variant="secondary"
-                            disabled={busy || loading || isDecided || isAwaitingStudentPackage || !req.latestArtifact || isMyAccepted}
+                            disabled={busy || loading || isActionBlocked || !req.latestArtifact || isMyAccepted || isQuarantined || isWaived}
                             onClick={() => handleVerify(req.id, 'ACCEPTED')}
                           >
                             ✓ Duyệt đạt
@@ -586,7 +620,7 @@ export function AssignedReviewQueue({
                           <Button
                             size="sm"
                             variant="danger"
-                            disabled={busy || loading || isDecided || isAwaitingStudentPackage || !req.latestArtifact}
+                            disabled={busy || loading || isActionBlocked || !req.latestArtifact || isQuarantined || isWaived}
                             onClick={() => handleVerify(req.id, 'REJECTED')}
                           >
                             ✕ Yêu cầu sửa
@@ -643,8 +677,17 @@ export function AssignedReviewQueue({
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                   <div className="text-xs text-ink-muted">
                     {isDecided ? (
-                      <span className="font-semibold text-status-success-text">
+                      <span className={`font-semibold ${selectedItem.status === 'REVOKED' ? 'text-status-error-text' : 'text-status-success-text'}`}>
                         {selectedItem.status === 'REVOKED' ? 'Phân công đã thu hồi.' : 'Đã hoàn tất phiên thẩm định.'}
+                      </span>
+                    ) : isAwaitingStudentPackage ? (
+                      <span id="pass-eligibility-reason" className="inline-flex items-center gap-1.5 font-semibold text-status-warning-text">
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">hourglass_top</span>
+                        Đang chờ nhóm sinh viên bấm Gửi hồ sơ thẩm định.
+                      </span>
+                    ) : isGateClosed ? (
+                      <span id="pass-eligibility-reason" className="inline-flex items-center gap-1.5 font-semibold text-ink-muted">
+                        Cổng thẩm định đã kết thúc và khóa chỉnh sửa.
                       </span>
                     ) : !allMandatoryAccepted ? (
                       <span id="pass-eligibility-reason" className="inline-flex items-center gap-1.5 font-semibold text-status-error-text">
@@ -662,18 +705,18 @@ export function AssignedReviewQueue({
                   <div className="review-gate-decisions flex min-w-0 max-w-full flex-wrap items-center gap-2.5">
                     <Button
                       variant="danger"
-                      disabled={busy || loading || isDecided || isAwaitingStudentPackage}
+                      disabled={busy || loading || isActionBlocked}
                       onClick={() => handleDecision('REVISION_REQUIRED')}
                     >
                       Yêu cầu nhóm chỉnh sửa
                     </Button>
                     <Button
                       variant="primary"
-                      disabled={!allMandatoryAccepted || busy || loading || isDecided || isAwaitingStudentPackage}
+                      disabled={!allMandatoryAccepted || busy || loading || isActionBlocked}
                       aria-describedby="pass-eligibility-reason"
                       onClick={() => handleDecision('PASSED')}
                       title={
-                        isDecided
+                        isDecided || isGateClosed
                           ? 'Đợt thẩm định đã hoàn tất'
                           : isAwaitingStudentPackage
                           ? 'Chờ nhóm sinh viên bấm Gửi hồ sơ thẩm định'

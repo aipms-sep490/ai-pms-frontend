@@ -13,10 +13,14 @@ const mockReviewGatesApi = vi.hoisted(() => ({
 const mockWeeklyApi = vi.hoisted(() => ({
   getWeeklyAssessmentHistory: vi.fn(),
 }))
+const mockEnv = vi.hoisted(() => ({
+  weeklyAssessmentEnabled: true,
+}))
 
 vi.mock('../api/dashboard-api', () => mockDashboardApi)
 vi.mock('../../review-gates/api/review-gates-api', () => mockReviewGatesApi)
 vi.mock('../../../services/api/weekly.api', () => mockWeeklyApi)
+vi.mock('../../../app/config/env', () => ({ env: mockEnv }))
 
 afterEach(() => {
   cleanup()

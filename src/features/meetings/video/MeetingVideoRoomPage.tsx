@@ -4,6 +4,7 @@ import { Modal } from '../../../components/ui/Modal'
 import { useExecutionAccess } from '../../execution/context/ExecutionAccessContext'
 import { env } from '../../../app/config/env'
 import * as meetingsApi from '../../../services/api/meetings.api'
+import * as governanceApi from '../../projects/api/project-governance-api'
 import * as milestonesApi from '../../../services/api/milestones.api'
 import * as tasksApi from '../../../services/api/tasks.api'
 import type { MilestoneDto } from '../../../types/backend'
@@ -262,7 +263,9 @@ function MeetingVideoRoomAccess({
     const fresh = await refreshMeetingDetail()
     if (!fresh.concurrencyToken) throw new Error('Thiếu token phiên bản cuộc họp.')
     const dueAt = item.dueAt && new Date(item.dueAt).getTime() > Date.now() ? item.dueAt : null
+    const safeTitle = item.title.trim().slice(0, 255)
     let description = item.description?.trim() || ''
+    let createdTaskId: number | null = null
 
     if (milestoneId && canManage) {
       const meetingRef = `Nguồn: Trợ lý AI Cuộc họp #${fresh.id}: ${fresh.title}`
@@ -278,7 +281,7 @@ function MeetingVideoRoomAccess({
       const primaryMajorId = assigneeMajorId ?? projectMajors[0]?.majorId ?? 0
       const createdTask = await tasksApi.createTask({
         milestoneId,
-        title: item.title.trim().slice(0, 255),
+        title: safeTitle,
         description: taskDesc,
         priority: ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].includes(item.priority) ? item.priority : 'MEDIUM',
         dueAt,
@@ -287,16 +290,18 @@ function MeetingVideoRoomAccess({
           ? { disciplines: [{ majorId: primaryMajorId, role: 'PRIMARY' as const }] }
           : {}),
       })
-      description = `[Task #${createdTask.id}] ${description}`.trim()
+      createdTaskId = createdTask.id
     }
 
-    await meetingsApi.createMeetingActionItem(fresh.id, {
-      title: item.title,
+    await governanceApi.createProjectActionItem(fresh.projectId, {
+      sourceType: 'MEETING',
+      meetingId: fresh.id,
+      title: safeTitle,
       description: description || null,
-      assigneeUserId: item.assigneeUserId,
+      ownerId: item.assigneeUserId ?? null,
+      taskId: createdTaskId,
+      milestoneId: milestoneId ?? null,
       dueAt,
-      status: 'OPEN',
-      concurrencyToken: fresh.concurrencyToken,
     })
     await refreshMeetingDetail()
   }

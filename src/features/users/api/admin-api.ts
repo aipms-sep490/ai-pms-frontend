@@ -29,7 +29,9 @@ export const getPermissions=(token:string)=>httpGet<Page<Permission>>(query(endp
 export const getPermissionMatrix=(token:string)=>httpGet<PermissionMatrix>(`${endpoints.securityPermissions}/matrix`,{accessToken:token})
 export const getAudit=(token:string, filters:AuditListQuery={})=>httpGet<Page<Audit>>(query(endpoints.securityAuditLogs,{actorUserId:filters.actorUserId,action:filters.action,entityType:filters.entityType,outcome:filters.outcome,fromUtc:filters.fromUtc,toUtc:filters.toUtc,page:filters.page??1,pageSize:filters.pageSize??10}),{accessToken:token})
 export const getAccessEvents=(token:string, filters:AccessEventQuery={}, signal?:AbortSignal)=>httpGet<Page<AccessEvent>>(query(endpoints.securityAccessEvents,{search:filters.search,userId:filters.userId,eventType:filters.eventType,outcome:filters.outcome,fromUtc:filters.fromUtc,toUtc:filters.toUtc,page:filters.page??1,pageSize:filters.pageSize??10}),{accessToken:token,signal})
+export interface UpdateUserPayload{fullName:string;phone:string|null;studentCode:string|null;employeeCode:string|null;title:string|null;departmentId:number|null;majorId:number|null;curriculumCode?:string|null}
 export const createUser=(draft:UserDraft,token:string)=>httpPost<UserAccount>(endpoints.users,draft,{accessToken:token})
+export const updateUser=(id:number,body:UpdateUserPayload,token:string)=>httpPut<UserAccount>(`${endpoints.users}/${id}`,body,{accessToken:token})
 export const importUsers=(accounts:UserDraft[],token:string)=>httpPost<UserAccount[]>(`${endpoints.users}/import`,{accounts},{accessToken:token})
 export const setUserStatus=(id:number,status:UserAccount['status'],token:string,body?:UserStatusActionPayload)=>httpPatch<UserAccount>(`${endpoints.users}/${id}/status`,{status,...body},{accessToken:token})
 export const activateUser=(id:number,token:string)=>httpPost<UserAccount>(`${endpoints.users}/${id}/activate`,{}, {accessToken:token})

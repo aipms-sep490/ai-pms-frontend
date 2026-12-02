@@ -3,6 +3,7 @@ import { DocumentPreviewModal } from '../../../components/ui/DocumentPreviewModa
 import { downloadReviewGateEvidence } from '../api/review-gates-api'
 import type { StudentGateRequirement } from '../types/review-gates.types'
 import { evidenceLinkLabel, isLinkArtifact, safeEvidenceLink } from '../utils/evidence-link'
+import { displayLabel } from '../../../components/ui/display-label'
 
 export function EvidenceDownloadButton({ projectId, gateCode, requirement }: {
   projectId: string; gateCode: string; requirement: StudentGateRequirement
@@ -48,9 +49,15 @@ export function EvidenceDownloadButton({ projectId, gateCode, requirement }: {
     }
   }
 
-  const canAccessFile = Boolean(artifact.downloadUrl)
+  const canAccessFile = Boolean(artifact.downloadUrl) && artifact.scanStatus !== 'QUARANTINED'
 
   return <div className="mt-2 space-y-1.5">
+    {artifact.scanStatus && artifact.scanStatus !== 'READY' && (
+      <p role={artifact.scanStatus === 'QUARANTINED' ? 'alert' : 'status'} className={`rounded-md border px-2.5 py-1.5 text-xs font-medium ${artifact.scanStatus === 'QUARANTINED' ? 'border-status-error-border bg-status-error-bg text-status-error-text' : 'border-status-warning-border bg-status-warning-bg text-status-warning-text'}`}>
+        Kiểm tra bảo mật tệp: {displayLabel(artifact.scanStatus)}
+        {artifact.scanDetails ? ` — ${artifact.scanDetails}` : ''}
+      </p>
+    )}
     {isLegacyFileOnLinkReq && (
       <p className="text-xs font-medium text-status-warning-text">
         Yêu cầu này thuộc loại Liên kết (HTTPS). Tệp dưới đây được tải lên trước đó — vui lòng nộp phiên bản mới bằng đường dẫn HTTPS hợp lệ.

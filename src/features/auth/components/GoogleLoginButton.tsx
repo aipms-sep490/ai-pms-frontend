@@ -43,9 +43,13 @@ function loadGoogleScript() {
   return script
 }
 
-function errorMessage(error: unknown) {
+function errorMessage(error: unknown, purpose: 'LOGIN' | 'LINK' = 'LOGIN') {
   if (error instanceof HttpError && error.status === 403) return 'Nguồn truy cập này chưa được phép đăng nhập bằng Google.'
-  if (error instanceof HttpError && error.status === 401) return 'Chưa thể đăng nhập bằng tài khoản Google này. Nếu chưa liên kết, hãy đăng nhập bằng mật khẩu và liên kết Google trong hồ sơ tài khoản.'
+  if (error instanceof HttpError && error.status === 401) {
+    return purpose === 'LINK'
+      ? 'Mật khẩu hiện tại chưa đúng hoặc phiên xác thực Google đã hết hạn. Vui lòng kiểm tra mật khẩu và thử lại.'
+      : 'Chưa thể đăng nhập bằng tài khoản Google này. Nếu chưa liên kết, hãy đăng nhập bằng mật khẩu và liên kết Google trong hồ sơ tài khoản.'
+  }
   if (error instanceof HttpError && error.status === 409) return 'Tài khoản Google này đã được liên kết với tài khoản khác.'
   if (error instanceof HttpError && error.status === 429) return 'Bạn đã thử nhiều lần. Chờ một chút rồi thử lại.'
   return 'Chưa kết nối được với dịch vụ đăng nhập Google. Bạn có thể đăng nhập bằng mật khẩu hoặc thử lại.'
@@ -104,7 +108,7 @@ export function GoogleLoginButton({ purpose = 'LOGIN', currentPassword = '', onL
               const completed = await acceptExternalLogin(session)
               if (active) navigate(resolveIntendedDestination(location.state, getHomePath(completed.user)), { replace: true })
             } catch (reason) {
-              if (active) { expired = true; host.current?.replaceChildren(); setError(errorMessage(reason)) }
+              if (active) { expired = true; host.current?.replaceChildren(); setError(errorMessage(reason, purpose)) }
             } finally {
               pending = false
               if (active) setBusy(false)
@@ -113,7 +117,7 @@ export function GoogleLoginButton({ purpose = 'LOGIN', currentPassword = '', onL
         })
         window.google.accounts.id.renderButton(host.current, { theme: 'outline', size: 'large', width: Math.min(400, host.current.clientWidth || 320), text: purpose === 'LINK' ? 'continue_with' : 'signin_with', locale: 'vi' })
       } catch (reason) {
-        if (active) setError(errorMessage(reason))
+        if (active) setError(errorMessage(reason, purpose))
       } finally {
         if (active) setLoading(false)
       }

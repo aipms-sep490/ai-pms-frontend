@@ -22,7 +22,7 @@ export function WorkspacePage({ title, description, eyebrow, backTo, backLabel =
         {(backTo || eyebrow) && (
           <div className="workspace-context">
             {backTo && (
-              <BackLink className="workspace-back-inline" fallback={backTo}>
+              <BackLink className="workspace-back-inline" fallback={backTo} exact={backLabel !== 'Quay lại'}>
                 <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
                 <span>{backLabel}</span>
               </BackLink>

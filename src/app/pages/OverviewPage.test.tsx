@@ -35,7 +35,7 @@ describe('OverviewPage', () => {
       <Route path="/project/overview" element={<OverviewPage />} />
       <Route path="/project/workspace" element={<p>Phối hợp nhóm mới</p>} />
     </Routes></MemoryRouter>)
-    expect(screen.getAllByText('Lộ trình đăng ký đồ án').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Sơ đồ vòng đời đồ án (8 chặng V4)').length).toBeGreaterThan(0)
     expect(screen.queryByText('Phối hợp nhóm mới')).toBeNull()
   })
 })

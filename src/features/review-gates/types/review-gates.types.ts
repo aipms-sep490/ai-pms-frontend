@@ -120,7 +120,7 @@ export interface StudentGateRequirement {
   type: RequirementType
   scope: RequirementScope
   isMandatory: boolean
-  verificationStatus: 'PENDING' | 'SUBMITTED' | 'ACCEPTED' | 'REJECTED' | 'QUARANTINED'
+  verificationStatus: 'PENDING' | 'SUBMITTED' | 'ACCEPTED' | 'REJECTED' | 'QUARANTINED' | 'WAIVED_WITHDRAWN'
   majorId?: number | null
   targetStudentId?: number | null
   verifications?: GateEvidenceVerificationSummary[] | null

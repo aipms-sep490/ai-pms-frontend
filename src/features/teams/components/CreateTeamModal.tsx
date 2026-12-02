@@ -38,6 +38,7 @@ export function CreateTeamModal({
   const [selectedMajorIds, setSelectedMajorIds] = useState<number[] | null>(null)
   const [presets, setPresets] = useState<SemesterTrackPresetDto[]>([])
   const [selectedTrackCode, setSelectedTrackCode] = useState<AcademicTrackCode | ''>('')
+  const [hasIntegrationDeliverable, setHasIntegrationDeliverable] = useState(false)
 
   useEffect(() => {
     if (!isOpen || !semesterId) return
@@ -155,7 +156,9 @@ export function CreateTeamModal({
             primaryMajorId: projectMode === 'SINGLE_MAJOR' ? orderedMajors[0] : null,
             leadDepartmentId,
             ...(selectedTrackCode ? { trackCode: selectedTrackCode } : {}),
-            ...(projectMode === 'INTERDISCIPLINARY' || selectedTrackCode === 'IT_MKT' ? { hasIntegrationDeliverable: true } : {}),
+            ...(projectMode === 'INTERDISCIPLINARY' || selectedTrackCode === 'IT_MKT'
+              ? { hasIntegrationDeliverable }
+              : {}),
             requirements,
           },
         })
@@ -311,6 +314,23 @@ export function CreateTeamModal({
                   )
                 })}
               </div>
+              {(projectMode === 'INTERDISCIPLINARY' || selectedTrackCode === 'IT_MKT') && (
+                <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-lg border border-hairline bg-canvas p-3 text-xs text-ink-soft">
+                  <input
+                    type="checkbox"
+                    checked={hasIntegrationDeliverable}
+                    onChange={(e) => setHasIntegrationDeliverable(e.target.checked)}
+                    disabled={isLoading}
+                    className="mt-0.5 accent-primary"
+                  />
+                  <span>
+                    <strong className="text-ink">Cam kết sản phẩm tích hợp liên ngành (INT-01 · POL-05)</strong>
+                    <span className="mt-0.5 block text-ink-muted">
+                      Đồ án liên ngành IT × MKT bắt buộc khai báo ít nhất 1 đầu ra tích hợp (INT-*) trước khi nộp đề cương.
+                    </span>
+                  </span>
+                </label>
+              )}
             </div>
           </div>}
 

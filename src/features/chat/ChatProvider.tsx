@@ -70,7 +70,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       },
     }).configureLogging(LogLevel.None).withAutomaticReconnect([0, 2000, 5000, 10000, 30000]).build()
     const accept = createChatEventFilter()
-    for (const event of ['MessagesChanged', 'ConversationChanged', 'ReadStateChanged']) hub.on(event, (payload: unknown) => { if (accept(payload)) changed((payload as {conversationId:string}).conversationId) })
+    for (const event of ['MessagesChanged', 'ConversationChanged', 'ReadStateChanged', 'ReactionsChanged']) hub.on(event, (payload: unknown) => { if (accept(payload)) changed((payload as {conversationId:string}).conversationId) })
     // Revocation must bypass version filtering, including the minimal Ping envelope.
     hub.on('AccessRevoked', (payload: {conversationId?: string}) => changed(payload.conversationId))
     hub.onreconnecting(() => { if (!disposed) setState('reconnecting') })

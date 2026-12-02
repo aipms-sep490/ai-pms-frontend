@@ -1,7 +1,7 @@
 import type { ExecutionAccess } from './context/ExecutionAccessContext'
 import type { ExecutionActionCapability } from './hooks/useExecutionActionCapabilities'
 
-const structuralProjectActions = new Set(['create_task', 'create_milestone', 'reorder_milestones', 'create_progress_report', 'schedule_meeting'])
+const structuralProjectActions = new Set(['create_milestone', 'reorder_milestones', 'create_progress_report', 'schedule_meeting'])
 const structuralTaskActions = new Set(['update_task', 'delete_task', 'assign_task', 'manage_task_dependencies', 'review_task_dependency_impact'])
 const mentorTaskActions = new Set(['change_task_status', 'add_task_evidence'])
 
@@ -21,7 +21,12 @@ function studentLeader(access: ExecutionAccess): boolean {
  */
 export function canUseProjectExecutionAction(access: ExecutionAccess, action: string): boolean {
   if (access.readOnly) return false
-  if (!structuralProjectActions.has(action) || access.executionCapabilities?.get(action as never).allowed !== true) return false
+  if (access.executionCapabilities?.get(action as never).allowed !== true) return false
+  // E2E-29: Regular team members can create non-core tasks within their own major (BE enforces major ownership).
+  if (action === 'create_task') {
+    return access.actor === 'student' || activePrimarySupervisor(access)
+  }
+  if (!structuralProjectActions.has(action)) return false
   return studentLeader(access) || activePrimarySupervisor(access)
 }
 

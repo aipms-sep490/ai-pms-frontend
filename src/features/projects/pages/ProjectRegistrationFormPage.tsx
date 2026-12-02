@@ -12,6 +12,7 @@ import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { services } from '../../../services/service-gateway'
 import type { TopicSimilarityResultDto } from '../../../types/backend'
 import { AiTopicSimilarityCheck } from '../components/AiTopicSimilarityCheck'
+import { env } from '../../../app/config/env'
 
 export function ProjectRegistrationFormPage() {
   const navigate = useNavigate()
@@ -27,7 +28,7 @@ export function ProjectRegistrationFormPage() {
   })
   const hasProject = Boolean(registrationProject)
   const revision = registration.status === 'REVISIONREQUIRED'
-  const editable = !hasProject || registration.canEdit
+  const editable = registration.canEdit
   const submitting = registration.submitting || registration.resubmitting
   const validationSummaryRef = useRef<HTMLDivElement>(null)
   const [similarity, setSimilarity] = useState<{ title: string; result: TopicSimilarityResultDto } | null>(null)
@@ -102,7 +103,13 @@ export function ProjectRegistrationFormPage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    const result = revision ? await registration.resubmit() : await registration.submit()
+    let latestProject = registrationProject
+    if (isDirty) {
+      const saved = await registration.saveDraft()
+      if (!saved) return
+      latestProject = saved
+    }
+    const result = revision ? await registration.resubmit(latestProject) : await registration.submit(latestProject)
     if (result) navigate('/project/status')
   }
 
@@ -428,20 +435,28 @@ export function ProjectRegistrationFormPage() {
                   <span className="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">fact_check</span>
                   <h2 className="font-heading text-base font-bold text-ink">Kiểm tra trùng đề tài &amp; Ý tưởng</h2>
                 </div>
-                <AiTopicSimilarityCheck key={aiScopeKey} input={{
-                  teamId: journey.team?.id ?? 0,
-                  ...(registrationProject ? { projectId: registrationProject.id } : {}),
-                  title: registration.form.title.trim(),
-                  problemStatement: registration.form.problemStatement,
-                  objectives: registration.form.objectives,
-                  expectedOutput: registration.form.expectedOutput,
-                  domain: registration.form.domain,
-                  keywords: splitProjectTags(registration.form.keywords),
-                }}>
-                  <button type="button" onClick={() => void checkSimilarity()} disabled={!registration.form.title.trim() || similarityLoading} className="min-h-11 rounded-lg border border-hairline px-4 py-2 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50">
-                    {similarityLoading ? 'Đang kiểm tra…' : 'Kiểm tra trùng đề tài'}
-                  </button>
-                </AiTopicSimilarityCheck>
+                {env.aiSuiteEnabled ? (
+                  <AiTopicSimilarityCheck key={aiScopeKey} input={{
+                    teamId: journey.team?.id ?? 0,
+                    ...(registrationProject ? { projectId: registrationProject.id } : {}),
+                    title: registration.form.title.trim(),
+                    problemStatement: registration.form.problemStatement,
+                    objectives: registration.form.objectives,
+                    expectedOutput: registration.form.expectedOutput,
+                    domain: registration.form.domain,
+                    keywords: splitProjectTags(registration.form.keywords),
+                  }}>
+                    <button type="button" onClick={() => void checkSimilarity()} disabled={!registration.form.title.trim() || similarityLoading} className="min-h-11 rounded-lg border border-hairline px-4 py-2 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50">
+                      {similarityLoading ? 'Đang kiểm tra…' : 'Kiểm tra trùng đề tài'}
+                    </button>
+                  </AiTopicSimilarityCheck>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" onClick={() => void checkSimilarity()} disabled={!registration.form.title.trim() || similarityLoading} className="min-h-11 rounded-lg border border-hairline px-4 py-2 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50">
+                      {similarityLoading ? 'Đang kiểm tra…' : 'Kiểm tra trùng đề tài'}
+                    </button>
+                  </div>
+                )}
                 <SimilarityResult result={currentSimilarity} />
               </section>
             )
