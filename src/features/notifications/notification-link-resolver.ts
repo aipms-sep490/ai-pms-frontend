@@ -56,7 +56,8 @@ const report: Rule = { entities: ['PROGRESS_REPORT'], targets: {
   student: id => ({ url: `/project/reports/${id}`, label: 'Xem báo cáo' }), lecturer: ownProjects,
 } }
 const finalSubmission: Rule = { entities: ['PROJECT'], targets: {
-  student: { url: '/project/final-submission', label: 'Xem bàn giao đồ án hiện tại' }, lecturer: ownProjects,
+  student: { url: '/project/final-submission', label: 'Xem bàn giao đồ án hiện tại' },
+  lecturer: id => ({ url: `/supervisor/projects/${id}/final-submission`, label: 'Xem hồ sơ bàn giao cuối' }),
   department: id => ({ url: `/department/projects/${id}/final-submission`, label: 'Xem hồ sơ bàn giao' }),
 } }
 const result: Rule = { entities: ['PROJECT', 'STUDENT_RESULT'], targets: {
@@ -211,7 +212,7 @@ const rules: Record<string, Rule | null> = {
   PROJECT_SUBMITTED_FOR_REVIEW: proposal, PROJECT_ACTIVATED: projectActivated, PROJECT_FORCE_ACTIVATED: projectActivated,
   SUPERVISOR_SLOT_RELEASED: slotReleased, SUPERVISOR_DIRECTLY_ASSIGNED: supervision,
   PROGRESS_REPORT_SUBMITTED: report,
-  TASK_DEADLINE_REMINDER: task, TASK_OVERDUE: task, TASK_DEPENDENCY_IMPACT: task,
+  TASK_DEADLINE_REMINDER: task, TASK_OVERDUE: task, TASK_DEPENDENCY_IMPACT: task, TASK_COMMENT_CREATED: task,
   DELIVERABLE_DEADLINE_REMINDER: deliverable, DELIVERABLE_OVERDUE: deliverable,
   DELIVERABLE_SUBMITTED: deliverable, DELIVERABLE_FEEDBACK_ADDED: deliverable,
   MEETING_SCHEDULED: meeting, MEETING_START_REMINDER: meeting, MEETING_ACTION_ASSIGNED: meetingAction,
@@ -240,6 +241,7 @@ const rules: Record<string, Rule | null> = {
   SLA_REMINDER_48H: gateSla, SLA_ESCALATION_72H: gateSla,
   CHECKLIST_PUBLISHED: gates, GATE_DEADLINE_CHANGE_REQUESTED: gateDeadlineChangeRequested, GATE_DEADLINE_CHANGE_DECIDED: gates,
   GATE_PASSED_PROCESS_SCORING_READY: processScoringReady,
+  GATE_PASSED_MENTOR_NOTICE: { entities: ['PROJECT'], targets: { lecturer: { url: '/mentor/workspace', label: 'Mở không gian hướng dẫn chuyên ngành' } } },
   CRITICAL_ANCHORED_COMMENT_ADDED: gates,
   MENTOR_REFERENCE_NOTE_SAVED: mentorReferenceNote,
   ACADEMIC_BLUEPRINT_SUBMITTED: blueprintStaff,

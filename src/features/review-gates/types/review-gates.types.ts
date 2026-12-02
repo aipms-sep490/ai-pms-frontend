@@ -144,6 +144,16 @@ export interface StudentGateRequirement {
   reviewerFeedback?: string | null
 }
 
+export interface GateReviewerSummaryFeedback {
+  reviewerId: number
+  reviewerName: string
+  scope: string
+  decision?: string | null
+  notes: string
+  roundNumber?: number | null
+  decidedAt?: string | null
+}
+
 export interface StudentGateInstance {
   weight?: number
   gateInstanceId: string
@@ -163,6 +173,7 @@ export interface StudentGateInstance {
   latestRoundNumber?: number | null
   blockingReasons: Array<{ code: string; requirementCode?: string; message: string }>
   requirements: StudentGateRequirement[]
+  reviewerFeedbacks?: GateReviewerSummaryFeedback[] | null
 }
 
 export interface DisciplineBranchProgress {
@@ -178,6 +189,7 @@ export interface StudentReviewTimelineDto {
   projectCode: string
   projectName: string
   projectMode: 'SINGLE_MAJOR' | 'INTERDISCIPLINARY'
+  projectStatus?: string | null
   major: string
   effectivePolicyVersion: string
   currentGateCode: string

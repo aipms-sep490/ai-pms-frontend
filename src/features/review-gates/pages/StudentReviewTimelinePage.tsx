@@ -63,7 +63,8 @@ export function StudentReviewTimelinePage() {
     ? (studentJourney?.team?.members.find((m) => m.userId === currentUserId)?.majorId ?? null)
     : null
   const currentUserMajorId = typeof rawUser?.majorId === 'number' ? rawUser.majorId : memberMajorId
-  const isProjectActive = !studentJourney?.project || studentJourney.project.status === 'ACTIVE'
+  const resolvedProjectStatus = timeline?.projectStatus ?? studentJourney?.project?.status ?? null
+  const isProjectActive = resolvedProjectStatus ? resolvedProjectStatus.toUpperCase() === 'ACTIVE' : true
 
   // Leader state relies on real team/project capabilities (deny-by-default if session absent)
   const isLeader = !isLecturer && !isStaff && Boolean(auth?.session) && Boolean(

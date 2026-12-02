@@ -1,6 +1,7 @@
 import { getUploadPolicy, validateUploadFile } from '../../services/api/upload-policies.api'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { AuthSessionContext } from '../auth/context/auth-session-context'
 import { BackLink } from '../../components/ui/BackLink'
 import { HttpError } from '../../services/http/http-client'
 import { useChat } from './ChatProvider'
@@ -31,6 +32,7 @@ interface Pending { request: SendMessage; sending: boolean; error?: string }
 export function ChatThread({ id, userId, active = true }: { id: string; userId: string; active?: boolean }) {
   const navigate = useNavigate()
   const location = useLocation()
+  const auth = useContext(AuthSessionContext)
   const { connection, state, revision, refresh, acknowledgeRead, changedConversations } = useChat()
   const [room, setRoom] = useState<ChatConversation | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -323,15 +325,21 @@ export function ChatThread({ id, userId, active = true }: { id: string; userId: 
       window.setTimeout(() => setCopiedSummary(false), 1800)
     } catch { /* ignore */ }
   }
-  const projectRouteBase = () => {
+  const projectRouteBase = (projectId?: number) => {
     const supervisor = location.pathname.match(/^\/supervisor\/projects\/\d+/)
     const mentor = location.pathname.match(/^\/mentor\/projects\/\d+\/majors\/\d+/)
-    return supervisor ? supervisor[0] : mentor ? mentor[0] : '/project'
+    if (supervisor) return supervisor[0]
+    if (mentor) return mentor[0]
+    const roles = auth?.session?.user.roles ?? []
+    if (projectId && roles.includes('LECTURER') && !roles.includes('STUDENT')) {
+      return `/supervisor/projects/${projectId}`
+    }
+    return '/project'
   }
   const handleActionItem = (item: ChatAiSummary['actionItems'][number]) => {
     const projectId = Number(room?.projectId)
     if (!Number.isSafeInteger(projectId) || projectId <= 0) return
-    navigate(`${projectRouteBase()}/tasks`, { state: { assistantDraft: {
+    navigate(`${projectRouteBase(projectId)}/tasks`, { state: { assistantDraft: {
       projectId, kind: 'TASK', title: item.title,
       description: 'Bản nháp được trích từ cuộc trò chuyện. Kiểm tra lại trước khi lưu.',
       task: { dueAt: item.dueAt ?? null, priority: null, milestoneTitle: '', assigneeNames: item.ownerName ? [item.ownerName] : [], primaryMajorName: '' },
@@ -340,7 +348,7 @@ export function ChatThread({ id, userId, active = true }: { id: string; userId: 
   const handleSuggestedMeeting = (meeting: ChatAiSuggestedMeeting) => {
     const projectId = Number(room?.projectId)
     if (!Number.isSafeInteger(projectId) || projectId <= 0) return
-    navigate(`${projectRouteBase()}/meetings/new`, { state: { assistantDraft: {
+    navigate(`${projectRouteBase(projectId)}/meetings/new`, { state: { assistantDraft: {
       projectId, kind: 'MEETING', title: meeting.title,
       description: [meeting.description, meeting.suggestedTimeNote ? `Ghi chú thời gian từ chat: ${meeting.suggestedTimeNote}` : ''].filter(Boolean).join('\n'),
     } } })

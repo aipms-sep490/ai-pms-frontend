@@ -130,7 +130,7 @@ export function InterdisciplinaryGatePanel({
               Đồ án liên ngành{displayProjectCode ? ` · ${displayProjectCode}` : ''}
             </span>
             <h2 className="text-lg font-bold text-ink">
-              G2 · Integrated Concept & Architecture Gate
+              Điều phối thẩm định các phân nhánh chuyên môn liên ngành
             </h2>
           </div>
           <span

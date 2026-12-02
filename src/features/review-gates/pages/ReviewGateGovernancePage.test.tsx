@@ -163,7 +163,7 @@ describe('ReviewGateGovernancePage (Academic Review Gates Vertical Slice)', () =
     await screen.findByText('IT Capstone – Review 1–4')
     fireEvent.click(screen.getByRole('button', { name: 'Cổng liên ngành' }))
 
-    expect(await screen.findByText('G2 · Integrated Concept & Architecture Gate')).toBeTruthy()
+    expect(await screen.findByText('Điều phối thẩm định các phân nhánh chuyên môn liên ngành')).toBeTruthy()
     expect(screen.getByText('CHỜ THẨM ĐỊNH CÁC NGÀNH')).toBeTruthy()
     expect(screen.getByText('Có nhánh cần chỉnh sửa')).toBeTruthy()
 

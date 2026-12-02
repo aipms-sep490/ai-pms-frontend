@@ -300,7 +300,13 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
       />
       {isPendingSupervisorLock && (
         <InlineAlert tone="warning">
-          <strong>Đang chờ GVHD Chính ký khóa (PENDING_SUPERVISOR_LOCK):</strong> Trưởng nhóm đã gửi yêu cầu khóa gói bàn giao cuối. Biểu mẫu bản nháp tạm khóa chỉnh sửa cho tới khi GVHD ký khóa chính thức (LOCKED) hoặc trả về để nhóm bổ sung.
+          <strong>Đang chờ GVHD Chính ký khóa:</strong> Trưởng nhóm đã gửi yêu cầu khóa gói bàn giao cuối. Biểu mẫu bản nháp tạm khóa chỉnh sửa cho tới khi GVHD ký khóa chính thức hoặc trả về để nhóm bổ sung.
+        </InlineAlert>
+      )}
+      {!isPendingSupervisorLock && lockStatus?.lastReturnReason && (
+        <InlineAlert tone="warning">
+          <strong>GVHD Chính đã trả về hồ sơ để chỉnh sửa{lockStatus.lastReturnedAt ? ` (${formatDate(lockStatus.lastReturnedAt)})` : ''}:</strong>{' '}
+          {lockStatus.lastReturnReason}
         </InlineAlert>
       )}
       {(draft?.editBlockers.includes('LEADER_REQUIRED') || checklist?.blockers.includes('LEADER_REQUIRED')) && (

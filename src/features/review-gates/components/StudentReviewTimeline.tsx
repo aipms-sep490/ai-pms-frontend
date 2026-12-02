@@ -673,7 +673,7 @@ export function StudentReviewTimeline({
                   : 'border border-transparent text-ink-muted hover:text-ink'
               }`}
             >
-              Phản hồi đã nhận ({gateFeedbacks.length})
+              Phản hồi đã nhận ({gateFeedbacks.length + (selectedGate.reviewerFeedbacks?.length ?? 0)})
             </button>
             <button
               type="button"
@@ -959,29 +959,70 @@ export function StudentReviewTimeline({
 
           {/* TAB 2: PHẢN HỒI ĐÃ NHẬN */}
           {activeTab === 'feedback' && (
-            <div className="space-y-4 pt-1">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-                Nhật ký nhận xét & Hướng dẫn · {selectedGate.code}
-              </h4>
-              {gateFeedbacks.length > 0 ? (
-                <ul className="space-y-3">
-                  {gateFeedbacks.map((item, index) => (
-                    <li key={`${item.submittedAt}-${index}`} className="rounded-xl border border-hairline bg-canvas/60 p-4 text-xs">
-                      <div className="flex items-center justify-between text-ink-muted mb-1.5">
-                        <span className="font-semibold text-primary">{item.supervisorName ?? 'Giảng viên hướng dẫn'}</span>
-                        <time dateTime={item.submittedAt}>{dateTimeLabel(item.submittedAt)}</time>
-                      </div>
-                      <p className="whitespace-pre-wrap text-sm text-ink">{item.feedback}</p>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="rounded-xl border border-hairline bg-canvas p-6 text-center text-xs text-ink-muted">
-                  <span className="material-symbols-outlined text-3xl text-ink-muted" aria-hidden="true">chat_bubble_outline</span>
-                  <p className="mt-1 font-semibold text-ink">Chưa có nhận xét cho cổng này.</p>
-                  <p className="text-ink-muted">Theo dõi phản hồi của giảng viên hướng dẫn hoặc giảng viên thẩm định tại đây.</p>
+            <div className="space-y-5 pt-1">
+              {(selectedGate.reviewerFeedbacks?.length ?? 0) > 0 && (
+                <div className="space-y-3">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+                    Kết luận &amp; Nhận xét tổng thể của Hội đồng Phản biện · {selectedGate.code}
+                  </h4>
+                  <ul className="space-y-3">
+                    {selectedGate.reviewerFeedbacks!.map((item, index) => (
+                      <li key={`${item.reviewerId}-${item.decidedAt ?? index}-${index}`} className="rounded-xl border border-hairline bg-card p-4 text-xs shadow-2xs">
+                        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-ink-muted">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-ink">{item.reviewerName}</span>
+                            {item.roundNumber != null && (
+                              <span className="rounded-full border border-hairline bg-canvas px-2 py-0.5 font-semibold text-ink-soft">
+                                Vòng {item.roundNumber}
+                              </span>
+                            )}
+                            {item.decision && (
+                              <span className={`rounded-full border px-2 py-0.5 font-semibold ${
+                                item.decision === 'PASSED'
+                                  ? 'border-status-success-border bg-status-success-bg text-status-success-text'
+                                  : item.decision === 'REVISION_REQUIRED'
+                                  ? 'border-status-warning-border bg-status-warning-bg text-status-warning-text'
+                                  : 'border-hairline bg-canvas text-ink-soft'
+                              }`}>
+                                {gateStatusLabels[item.decision as GateStatus] ?? displayLabel(item.decision)}
+                              </span>
+                            )}
+                          </div>
+                          {item.decidedAt && <time dateTime={item.decidedAt}>{dateTimeLabel(item.decidedAt)}</time>}
+                        </div>
+                        <p className="whitespace-pre-wrap text-sm text-ink">{item.notes}</p>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               )}
+
+              <div className="space-y-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+                  Nhật ký nhận xét &amp; Hướng dẫn · {selectedGate.code}
+                </h4>
+                {gateFeedbacks.length > 0 ? (
+                  <ul className="space-y-3">
+                    {gateFeedbacks.map((item, index) => (
+                      <li key={`${item.submittedAt}-${index}`} className="rounded-xl border border-hairline bg-canvas/60 p-4 text-xs">
+                        <div className="flex items-center justify-between text-ink-muted mb-1.5">
+                          <span className="font-semibold text-primary">{item.supervisorName ?? 'Giảng viên hướng dẫn'}</span>
+                          <time dateTime={item.submittedAt}>{dateTimeLabel(item.submittedAt)}</time>
+                        </div>
+                        <p className="whitespace-pre-wrap text-sm text-ink">{item.feedback}</p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (selectedGate.reviewerFeedbacks?.length ?? 0) === 0 ? (
+                  <div className="rounded-xl border border-hairline bg-canvas p-6 text-center text-xs text-ink-muted">
+                    <span className="material-symbols-outlined text-3xl text-ink-muted" aria-hidden="true">chat_bubble_outline</span>
+                    <p className="mt-1 font-semibold text-ink">Chưa có nhận xét cho cổng này.</p>
+                    <p className="text-ink-muted">Theo dõi phản hồi của giảng viên hướng dẫn hoặc giảng viên thẩm định tại đây.</p>
+                  </div>
+                ) : (
+                  <p className="text-xs text-ink-muted">Chưa có nhận xét riêng từ giảng viên hướng dẫn ở cổng này.</p>
+                )}
+              </div>
             </div>
           )}
 

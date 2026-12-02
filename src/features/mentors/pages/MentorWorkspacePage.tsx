@@ -265,9 +265,13 @@ export function MentorWorkspacePage() {
                             <ButtonLink variant={isActiveStage ? 'primary' : 'secondary'} to={`${base}/workspace`}>
                               {isActiveStage ? 'Mở phạm vi theo dõi' : 'Xem phạm vi (Chỉ xem)'}
                             </ButtonLink>
+                            <ButtonLink to={`${base}/review-gates`}>Cổng kiểm duyệt</ButtonLink>
+                            <ButtonLink to={`${base}/mentor-notes`}>Nhận xét quá trình</ButtonLink>
                             <ButtonLink to={`${base}/tasks`}>Công việc</ButtonLink>
+                            <ButtonLink to={`${base}/deliverables`}>Hạng mục cần nộp</ButtonLink>
                             <ButtonLink to={`${base}/reports`}>Báo cáo tiến độ</ButtonLink>
                             <ButtonLink to={`${base}/meetings`}>Lịch họp</ButtonLink>
+                            {env.coldReportEnabled && <ButtonLink to={`${base}/cold-reports`}>Chấm nguội</ButtonLink>}
                             <ButtonLink to={`${base}/final-submission`}>Gói bàn giao cuối</ButtonLink>
                             {env.gatesEnabled && <ButtonLink to={`${base}/checkpoints`}>Mốc kiểm soát</ButtonLink>}
                           </nav>
@@ -315,10 +319,16 @@ export function MentorProjectWorkspacePage() {
   const reportsData = progress.reports.state === 'ready' ? progress.reports.data : null
 
   const areas: Array<[string, string, string, string]> = [
+    ['review-gates', 'fact_check', 'Cổng kiểm duyệt (G1–G3)', 'Theo dõi tiến trình nộp minh chứng và phản hồi hội đồng thẩm định.'],
+    ['mentor-notes', 'rate_review', 'Nhận xét quá trình (G1–G3)', 'Gửi nhận xét chuyên ngành để hỗ trợ GVHD chính chấm điểm quá trình 20%.'],
     ['tasks', 'checklist', 'Công việc theo phạm vi', 'Theo dõi phần việc trong chuyên ngành được phân công.'],
+    ['milestones', 'flag', 'Mốc đồ án & Lịch thực hiện', 'Theo dõi các mốc tiến độ và kế hoạch thực hiện của nhóm.'],
+    ['deliverables', 'assignment_turned_in', 'Hạng mục cần nộp & Kho tệp', 'Kiểm tra phiên bản sản phẩm và tài liệu bàn giao theo chuyên ngành.'],
     ['reports', 'description', 'Báo cáo tiến độ', 'Theo dõi báo cáo định kỳ và phản hồi kết quả thực hiện của nhóm.'],
     ['meetings', 'groups', 'Cuộc họp & Phòng trực tuyến', 'Xem lịch trao đổi, tham gia phòng họp trực tuyến và biên bản.'],
+    ['contributions', 'leaderboard', 'Đóng góp thành viên', 'Theo dõi mức độ đóng góp và khối lượng thực hiện của sinh viên.'],
     ['evidence', 'verified', 'Sổ minh chứng', 'Đối chiếu tài liệu và kết quả theo nguồn, chuyên ngành.'],
+    ...(env.coldReportEnabled ? [['cold-reports', 'inventory', 'Hồ sơ chấm nguội', 'Rà soát danh mục báo cáo chấm nguội trong phạm vi chuyên ngành.'] as [string, string, string, string]] : []),
     ['final-submission', 'inventory_2', 'Gói bàn giao cuối (theo phạm vi)', 'Xem và tải tài liệu Chung và tài liệu chuyên ngành của bạn trong bản bàn giao đã chốt.'],
     ...(env.gatesEnabled ? [['checkpoints', 'flag', 'Mốc kiểm soát tiến độ', 'Theo dõi kế hoạch và kết luận từng giai đoạn.'] as [string, string, string, string]] : []),
   ]

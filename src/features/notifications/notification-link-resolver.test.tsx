@@ -22,7 +22,7 @@ const cases: Array<[string[], string, Partial<Record<string, string>>]> = [
   [['DELIVERABLE_DEADLINE_REMINDER', 'DELIVERABLE_OVERDUE', 'DELIVERABLE_SUBMITTED', 'DELIVERABLE_FEEDBACK_ADDED'], 'DELIVERABLE_VERSION', { STUDENT: '/project/deliverables', LECTURER: '/supervisor/workspace' }],
   [['MEETING_SCHEDULED', 'MEETING_START_REMINDER'], 'MEETING', { STUDENT: '/project/meetings/17', LECTURER: '/calendar' }],
   [['MEETING_ACTION_ASSIGNED'], 'MEETING_ACTION_ITEM', { STUDENT: '/project/meetings', LECTURER: '/calendar' }],
-  [['FINAL_SUBMISSION_LOCKED', 'FINAL_SUBMISSION_DEADLINE_REMINDER', 'FINAL_SUBMISSION_OVERDUE', 'FINAL_LOCK_REQUESTED', 'FINAL_LOCK_RETURNED'], 'PROJECT', { STUDENT: '/project/final-submission', LECTURER: '/supervisor/workspace', DEPARTMENT_STAFF: '/department/projects/17/final-submission' }],
+  [['FINAL_SUBMISSION_LOCKED', 'FINAL_SUBMISSION_DEADLINE_REMINDER', 'FINAL_SUBMISSION_OVERDUE', 'FINAL_LOCK_REQUESTED', 'FINAL_LOCK_RETURNED'], 'PROJECT', { STUDENT: '/project/final-submission', LECTURER: '/supervisor/projects/17/final-submission', DEPARTMENT_STAFF: '/department/projects/17/final-submission' }],
   [['PROJECT_RESULT_PUBLISHED', 'STUDENT_RESULT_PUBLISHED'], 'STUDENT_RESULT', { STUDENT: '/project/result' }],
   [['PROJECT_RISK_MEDIUM', 'PROJECT_RISK_HIGH', 'PROJECT_RISK_CRITICAL', 'PROJECT_RISK_ALERT'], 'PROJECT', { STUDENT: '/project/overview', LECTURER: '/supervisor/workspace', DEPARTMENT_STAFF: '/department/portfolio' }],
   [['DEFENSE_SCHEDULED', 'DEFENSE_CANCELLED', 'DEFENSE_SCHEDULE_CHANGED'], 'DEFENSE_SESSION', { STUDENT: '/project/defense', LECTURER: '/lecturer/defense-sessions/17' }],

@@ -50,7 +50,7 @@ export function TeamInvitationsPanel({
   onAcceptInvitation,
   onRejectInvitation,
 }: TeamInvitationsPanelProps) {
-  const [activeTab, setActiveTab] = useState<'sent' | 'received'>('sent')
+  const [activeTab, setActiveTab] = useState<'sent' | 'received'>(() => (!isLeader && sentInvitations.length === 0 ? 'received' : 'sent'))
   const [message, setMessage] = useState('')
   const [majorFilter, setMajorFilter] = useState<number | null>(null)
   const [inviteStatusFilter, setInviteStatusFilter] = useState('')
