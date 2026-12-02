@@ -5,6 +5,7 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import { useStudentJourney } from '../../app/context'
 import { getDeliverables, getDeliverableVersions } from '../../services/api/deliverables.api'
 import { HttpError } from '../../services/http/http-client'
+import { hasMappedHttpErrorCode, humanizeHttpError } from '../../services/http/humanize-http-error'
 import { Button } from '../../components/ui/Button'
 import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal'
 import { InlineAlert } from '../../components/ui/InlineAlert'
@@ -57,6 +58,8 @@ async function allEligibleVersions(deliverableId: number): Promise<DeliverableVe
 
 function message(reason: unknown): string {
   if (reason instanceof HttpError) {
+    const code = reason.problem?.code ?? reason.problem?.errorCode
+    if (hasMappedHttpErrorCode(code)) return humanizeHttpError(reason)
     if (reason.status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
     if (reason.status === 403) return 'Hệ thống không cấp quyền thao tác với hồ sơ bàn giao này.'
     if (reason.status === 404) return 'Không tìm thấy hồ sơ hoặc gói bàn giao trong phạm vi hiện tại.'
@@ -127,10 +130,12 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    setLoaded(false)
-    setDraft(null); setChecklist(null); setLocked(null); setLockStatus(null); setDeliverables([])
+  const load = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true)
+      setLoaded(false)
+      setDraft(null); setChecklist(null); setLocked(null); setLockStatus(null); setDeliverables([])
+    }
     try {
       const [periodOptions, nextDraft, nextChecklist, nextLocked, nextDeliverables, nextLockStatus] = await Promise.all([
         allPeriods(projectId), api.getFinalDraft(projectId), api.getFinalChecklist(projectId),
@@ -151,9 +156,9 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
       setLoaded(true)
       setError(null)
     } catch (reason) { setError(message(reason)) }
-    finally { setLoading(false) }
+    finally { if (!silent) setLoading(false) }
   }, [projectId])
-  useEffect(() => { void load() }, [load])
+  useEffect(() => { void load(false) }, [load])
 
   const chooseDeliverable = async (id: number) => {
     setSelectedDeliverableId(id || null)
@@ -172,22 +177,41 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
     finally { setLoadingVersions(false) }
   }
 
-  const run = async (operation: () => Promise<unknown>, submitted = false) => {
+  const run = async (operation: () => Promise<unknown>, submitted = false, successNotice?: string) => {
     setBusy(true)
     setError(null)
-    try { await operation(); await load(); if (submitted) await onSubmitted() }
-    catch (reason) { if (reason instanceof HttpError && reason.status === 409) await load(); setError(message(reason)) }
+    try {
+      await operation()
+      await load(true)
+      if (successNotice) setNotice(successNotice)
+      if (submitted) await onSubmitted()
+    }
+    catch (reason) { if (reason instanceof HttpError && reason.status === 409) await load(true); setError(message(reason)) }
     finally { setBusy(false) }
   }
+
+  const isDraftDirty = Boolean(
+    draft
+      ? (periodId !== draft.projectPeriodId
+        || notes.trim() !== (draft.notes ?? '').trim()
+        || JSON.stringify(Object.entries(selectedVersionIds).sort(([a], [b]) => Number(a) - Number(b)))
+          !== JSON.stringify(draft.items.map(i => [String(i.deliverableId), i.deliverableVersionId]).sort(([a], [b]) => Number(a) - Number(b))))
+      : (notes.trim().length > 0 || Object.keys(selectedVersionIds).length > 0),
+  )
 
   const saveDraft = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (projectStatus !== 'ACTIVE') { setError('Đồ án đã kết thúc giai đoạn thực hiện. Bạn có thể xem bản bàn giao đã chốt nếu được cấp quyền.'); return }
     if (!periodId) { setError('Chọn đợt bàn giao do hệ thống cho phép.'); return }
     const body = { projectPeriodId: periodId, notes: notes.trim() || null, deliverableVersionIds: Object.values(selectedVersionIds) }
-    void run(() => draft
-      ? api.updateFinalDraft(projectId, { ...body, concurrencyToken: draft.concurrencyToken })
-      : api.createFinalDraft(projectId, body))
+    setNotice(null)
+    void run(
+      () => draft
+        ? api.updateFinalDraft(projectId, { ...body, concurrencyToken: draft.concurrencyToken })
+        : api.createFinalDraft(projectId, body),
+      false,
+      draft ? 'Đã lưu thay đổi bản nháp bàn giao cuối.' : 'Đã tạo bản nháp bàn giao cuối.',
+    )
   }
 
   const lockWorkflowStatus = lockStatus?.lockWorkflowStatus ?? draft?.lockWorkflowStatus ?? 'OPEN'
@@ -208,6 +232,10 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
 
   const handleRequestTwoStepLock = async () => {
     if (!canSubmit || !checklist?.draftConcurrencyToken) return
+    if (isDraftDirty) {
+      setError('Bản nháp bàn giao có thay đổi chưa lưu. Vui lòng bấm "Lưu bản nháp" trước khi gửi duyệt khóa cho GVHD Chính.')
+      return
+    }
     const decision = await requestConfirmation({
       title: 'Gửi duyệt khóa hồ sơ cho GVHD Chính?',
       description: 'Sau khi gửi, bản nháp Final Submission sẽ tạm khóa chỉnh sửa (PENDING_SUPERVISOR_LOCK) để GVHD Chính rà soát và ký khóa đồng thời Final + Cold.',
@@ -217,8 +245,7 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
     setNotice(null)
     await run(async () => {
       await requestFinalLock(projectId, checklist.draftConcurrencyToken)
-      setNotice('Đã gửi yêu cầu khóa hồ sơ tới GVHD Chính. Bản nháp hiện ở trạng thái chờ GVHD ký khóa.')
-    }, true)
+    }, true, 'Đã gửi yêu cầu khóa hồ sơ tới GVHD Chính. Bản nháp hiện ở trạng thái chờ GVHD ký khóa.')
   }
 
   const formatVersionBadge = (versionId: number | null, explicitNumber?: number | null) => {

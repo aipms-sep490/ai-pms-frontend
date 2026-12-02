@@ -94,7 +94,7 @@ export function ProjectArchiveViewPage() {
       await unarchiveProject(dossier.id, dossier.concurrencyToken, unarchiveReason.trim())
       setUnarchiveOpen(false)
       setNotice('Đã khôi phục đồ án về trạng thái Hoàn thành (COMPLETED). Đang chuyển hướng…')
-      navigate(`/department/projects/review/${dossier.id}`)
+      navigate(`/department/projects/${dossier.id}/governance`, { state: { notice: 'Đã khôi phục đồ án về trạng thái Hoàn thành (COMPLETED).' } })
     } catch (reason) {
       setError(
         reason instanceof HttpError && reason.status === 403

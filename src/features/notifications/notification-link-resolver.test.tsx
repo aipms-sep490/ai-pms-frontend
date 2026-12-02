@@ -14,7 +14,7 @@ import { getWorkspaceRole } from '../auth/utils/role-access'
 // Independent producer/legacy inventory; IDs below identify the entity in column two.
 const cases: Array<[string[], string, Partial<Record<string, string>>]> = [
   [['TEAM_INVITATION_SENT', 'TEAM_INVITATION_ACCEPTED', 'TEAM_INVITATION_REJECTED', 'TEAM_INVITATION_CANCELLED'], 'TEAM_INVITATION', { STUDENT: '/team' }],
-  [['TEAM_LEADER_CHANGE_REQUESTED', 'TEAM_LEADER_CHANGE_APPROVED', 'TEAM_LEADER_CHANGE_REJECTED'], 'TEAM_LEADER_CHANGE_REQUEST', { STUDENT: '/team', LECTURER: '/supervisor/workspace' }],
+  [['TEAM_LEADER_CHANGE_REQUESTED', 'TEAM_LEADER_CHANGE_APPROVED', 'TEAM_LEADER_CHANGE_REJECTED'], 'TEAM_LEADER_CHANGE_REQUEST', { STUDENT: '/team', LECTURER: '/supervisor/workspace', DEPARTMENT_STAFF: '/department/portfolio' }],
   [['SUPERVISOR_REQUEST_SENT', 'SUPERVISOR_REQUEST_ACCEPTED', 'SUPERVISOR_REQUEST_REJECTED', 'SUPERVISOR_REQUEST_CANCELLED', 'SUPERVISOR_REPLACED'], 'SUPERVISOR_REQUEST', { STUDENT: '/project/supervisor', LECTURER: '/supervisor/workspace' }],
   [['PROJECT_APPROVED', 'PROJECT_REJECTED', 'PROJECT_REVISION_REQUESTED', 'PROJECT_UPDATED'], 'PROJECT', { STUDENT: '/projects/lifecycle', LECTURER: '/supervisor/workspace', DEPARTMENT_STAFF: '/department/projects/review/17' }],
   [['SUPERVISOR_FEEDBACK_ADDED', 'PROGRESS_REPORT_SUBMITTED'], 'PROGRESS_REPORT', { STUDENT: '/project/reports/17', LECTURER: '/supervisor/workspace' }],
@@ -40,7 +40,7 @@ const cases: Array<[string[], string, Partial<Record<string, string>>]> = [
   [['REVIEW_POLICY_PUBLISHED'], 'PROJECT_PERIOD', { STUDENT: '/project/timeline', LECTURER: '/supervisor/workspace', DEPARTMENT_STAFF: '/department/projects/progress-matrix' }],
   [['ACADEMIC_BLUEPRINT_SUBMITTED', 'ACADEMIC_BLUEPRINT_APPROVAL_RECORDED'], 'ACADEMIC_BLUEPRINT', { DEPARTMENT_STAFF: '/department/blueprints' }],
   [['ACADEMIC_BLUEPRINT_PUBLISHED'], 'ACADEMIC_BLUEPRINT', { STUDENT: '/team', LECTURER: '/supervisor/workspace', DEPARTMENT_STAFF: '/department/blueprints' }],
-  [['ACADEMIC_BLUEPRINT_APPLIED'], 'PROJECT', { STUDENT: '/project/review-gates', LECTURER: '/supervisor/workspace', DEPARTMENT_STAFF: '/department/projects/17/governance' }],
+  [['ACADEMIC_BLUEPRINT_APPLIED'], 'PROJECT', { STUDENT: '/project/timeline', LECTURER: '/supervisor/workspace', DEPARTMENT_STAFF: '/department/projects/17/governance' }],
 ]
 const rows = cases.flatMap(([types, entity, destinations]) => types.map(type => ({ type, entity, destinations })))
 const roles = ['STUDENT', 'LECTURER', 'DEPARTMENT_STAFF', 'ADMIN']

@@ -59,5 +59,5 @@ export function SupervisorExecutionRoute() {
   if (loading) return <PageLoading />
   if (error) return <ExState message={error} retry={() => void load()} />
   if (!data) return <ExState title="Không thể mở khu vực thực hiện" message={accessProblem ?? 'Không xác nhận được quyền truy cập đồ án này.'} action={<Link className="ex-button" to="/supervisor/workspace">Về danh sách đồ án</Link>} />
-  return <ExecutionAccessProvider value={{ project: data.project, team, teamLoadError, retryTeam: () => void loadTeam(data.project.teamId), supervisor: data.assignment, currentUserId: session?.user.id, actor: 'supervisor', canManageStructure: false, readOnly: !isActive(data.project.status), executionCapabilities, routeBase: `/supervisor/projects/${id}` }}><ProjectSectionNavigation /><Outlet /></ExecutionAccessProvider>
+  return <ExecutionAccessProvider value={{ project: data.project, team, teamLoadError, retryTeam: () => void loadTeam(data.project.teamId), supervisor: data.assignment, currentUserId: session?.user.id, actor: 'supervisor', canManageStructure: isActive(data.project.status), readOnly: !isActive(data.project.status), executionCapabilities, routeBase: `/supervisor/projects/${id}` }}><ProjectSectionNavigation /><Outlet /></ExecutionAccessProvider>
 }

@@ -59,6 +59,11 @@ export interface TaskDto {
   storyPoints?: number | null
   labels?: string[]
   taskCode?: string | null
+  /** MAP-11: Blocker reason/timestamp and Review Gate core-task protection flags from BE TaskDto. */
+  blockerReason?: string | null
+  blockedSinceAt?: string | null
+  isCoreGateTask?: boolean
+  gateRequirementId?: number | null
 }
 
 export type SprintStatus = 'PLANNED' | 'ACTIVE' | 'COMPLETED'

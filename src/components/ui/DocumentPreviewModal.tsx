@@ -139,9 +139,10 @@ export function DocumentPreviewModal({
       officePdfUrlRef.current = null
     }
 
-    if (category === 'archive' || (fileSize != null && fileSize > 20 * 1024 * 1024)) {
+    const isZipPreviewable = category === 'archive' && /\.zip$/i.test(fileName) && (fileSize == null || fileSize <= 5 * 1024 * 1024)
+    if ((category === 'archive' && !isZipPreviewable) || (fileSize != null && fileSize > 20 * 1024 * 1024)) {
       setLoading(false)
-      setError(category === 'archive' ? 'Tệp nén không hỗ trợ xem trước. Hãy tải bản gốc về máy.' : category === 'office' ? 'Tệp Office lớn hơn 20 MiB. Hãy tải bản gốc về máy để xem.' : 'Tệp lớn hơn 20 MiB. Hãy tải bản gốc về máy để xem, tránh làm trình duyệt quá tải.')
+      setError(category === 'archive' ? 'Tệp nén không hỗ trợ xem trước (hoặc vượt quá 5 MiB). Hãy tải bản gốc về máy.' : category === 'office' ? 'Tệp Office lớn hơn 20 MiB. Hãy tải bản gốc về máy để xem.' : 'Tệp lớn hơn 20 MiB. Hãy tải bản gốc về máy để xem, tránh làm trình duyệt quá tải.')
       return
     }
 
@@ -162,6 +163,14 @@ export function DocumentPreviewModal({
             if (active) setTextContent(text)
           } catch {
             if (active) setTextContent('Không thể giải mã văn bản dưới dạng UTF-8.')
+          }
+        }
+        if (isZipPreviewable && resultBlob.size <= 5 * 1024 * 1024) {
+          try {
+            const preview = await previewOfficeFile(resultBlob, fileName, controller.signal)
+            if (active) setOfficePreview(preview)
+          } catch {
+            if (active && !controller.signal.aborted) setOfficeError('Chưa đọc được cấu trúc cây thư mục tệp nén. Bạn có thể tải bản gốc về máy.')
           }
         }
         if (category === 'office' && OFFICE_PDF_PREVIEW_EXTENSIONS.test(fileName)) {
@@ -416,7 +425,7 @@ export function DocumentPreviewModal({
               />
             )}
 
-            {category === 'office' && !officePdfUrl && officePreview && (
+            {(category === 'office' || category === 'archive') && !officePdfUrl && officePreview && (
               <div className="doc-preview-office-stage">
                 <p className="doc-preview-office-note">Nội dung xem nhanh chỉ đọc; bố cục và công thức có thể khác bản gốc. Tải về để kiểm tra chính xác.</p>
                 {officePreview.truncated && <p role="status" className="doc-preview-office-note">Bản xem nhanh chỉ hiển thị phần đầu tài liệu.</p>}
@@ -428,6 +437,21 @@ export function DocumentPreviewModal({
                   {officePreview.paragraphs.length ? officePreview.paragraphs.map((slide, index) => <p key={index}>{slide}</p>)
                     : <p>Không tìm thấy nội dung trang trình chiếu nào trong tệp.</p>}
                 </div>}
+                {officePreview.kind === 'ZIP_TREE' && (
+                  <div className="doc-preview-office-text space-y-1.5">
+                    <p className="text-xs font-semibold text-ink-muted">Danh sách tệp bên trong ({officePreview.zipEntries?.length ?? 0} mục):</p>
+                    {officePreview.zipEntries && officePreview.zipEntries.length > 0 ? (
+                      <ul className="divide-y divide-hairline rounded-lg border border-hairline bg-card text-xs">
+                        {officePreview.zipEntries.map((entry, idx) => (
+                          <li key={`${entry.path}-${idx}`} className="flex items-center justify-between gap-3 px-3 py-1.5">
+                            <span className="truncate font-mono text-ink" title={entry.path}>{entry.isDirectory ? `📁 ${entry.path}` : entry.path}</span>
+                            {!entry.isDirectory && <span className="shrink-0 tabular-nums text-ink-muted">{formatBytes(entry.sizeBytes)}</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : <p>Tệp nén không có mục nào.</p>}
+                  </div>
+                )}
                 {officePreview.kind === 'XLSX_GRID' && officePreview.sheets.map((sheet, index) => <section key={`${sheet.name}-${index}`} className="doc-preview-office-sheet">
                   <h3>{sheet.name}</h3>
                   <div className="doc-preview-office-scroll"><table aria-label={`Bảng tính ${sheet.name}`}><tbody>
@@ -437,7 +461,7 @@ export function DocumentPreviewModal({
               </div>
             )}
 
-            {((category === 'office' && !officePdfUrl && !officePreview) || category === 'archive' || category === 'other') && (
+            {((category === 'office' && !officePdfUrl && !officePreview) || (category === 'archive' && !officePreview) || category === 'other') && (
               <div className="doc-preview-fallback">
                 <div className="doc-preview-fallback-icon">
                   <span className="material-symbols-outlined">

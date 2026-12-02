@@ -39,7 +39,7 @@ export function resetPassword(token: string, newPassword: string): Promise<void>
 }
 
 export function changePassword(currentPassword: string, newPassword: string): Promise<void> {
-  return httpPost('/v1/auth/change-password', { currentPassword, newPassword })
+  return httpPost('/v1/auth/change-password', { currentPassword, newPassword }, { skipAuthRefresh: true })
 }
 
 export interface EditableProfile {
@@ -106,8 +106,8 @@ export interface GoogleChallenge { challengeId: string; clientId: string; nonce:
 export function getGoogleChallenge(purpose: 'LOGIN' | 'LINK' = 'LOGIN'): Promise<GoogleChallenge> { return httpPost('/v1/auth/google/challenge', { purpose }, { skipAuthRefresh: true }) }
 export interface ExternalLogin { provider: string; email: string; linkedAtUtc: string }
 export const getExternalLogins = () => httpGet<ExternalLogin[]>('/v1/auth/external-logins')
-export const linkGoogle = (challengeId: string, idToken: string, currentPassword: string) => httpPost<void>('/v1/auth/google/link', { challengeId, idToken, currentPassword })
-export const unlinkGoogle = (currentPassword: string) => httpPost<void>('/v1/auth/google/unlink', { currentPassword })
+export const linkGoogle = (challengeId: string, idToken: string, currentPassword: string) => httpPost<void>('/v1/auth/google/link', { challengeId, idToken, currentPassword }, { skipAuthRefresh: true })
+export const unlinkGoogle = (currentPassword: string) => httpPost<void>('/v1/auth/google/unlink', { currentPassword }, { skipAuthRefresh: true })
 export function loginWithGoogle(challengeId: string, idToken: string): Promise<LoginSession> {
   return httpPost('/v1/auth/google/login', { challengeId, idToken }, { skipAuthRefresh: true })
 }

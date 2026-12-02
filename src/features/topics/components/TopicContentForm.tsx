@@ -10,6 +10,8 @@ type Props = { initial?: TopicContent; catalog: Catalog; busy: boolean; onSave: 
 
 export function TopicContentForm({ initial = emptyTopicContent, catalog, busy, onSave, onDirtyChange, onCancel, create }: Props) {
   const [content, setContent] = useState<TopicContent>(() => ({ ...initial, requirements: initial.requirements.map(item => ({ ...item })) }))
+  const [technologiesText, setTechnologiesText] = useState(() => initial.technologies.join(', '))
+  const [keywordsText, setKeywordsText] = useState(() => initial.keywords.join(', '))
   const [code, setCode] = useState(''), [periodId, setPeriodId] = useState(''), [message, setMessage] = useState(''), [success, setSuccess] = useState('')
   const lock = useRef(false), summary = useRef<HTMLDivElement>(null)
   const prefix = useId()
@@ -47,12 +49,19 @@ export function TopicContentForm({ initial = emptyTopicContent, catalog, busy, o
     if (!Number.isInteger(maxTeamsVal) || maxTeamsVal < 1) errors.maxTeams = 'Số nhóm tối đa phải là số nguyên từ 1.'
     if (Object.keys(errors).length) { setFieldErrors(errors); requestAnimationFrame(() => summary.current?.focus()); return }
     lock.current = true
-    const value = { ...content, maxTeams: maxTeamsVal, title: content.title.trim(), technologies: content.technologies.map(item => item.trim()).filter(Boolean), keywords: content.keywords.map(item => item.trim()).filter(Boolean), requirements: content.requirements.map(item => ({ majorId: item.majorId, minMembers: item.minMembers, maxMembers: item.maxMembers, responsibility: item.responsibility.trim() })) }
+    const value = {
+      ...content,
+      maxTeams: maxTeamsVal,
+      title: content.title.trim(),
+      technologies: technologiesText.split(',').map(item => item.trim()).filter(Boolean),
+      keywords: keywordsText.split(',').map(item => item.trim()).filter(Boolean),
+      requirements: content.requirements.map(item => ({ majorId: item.majorId, minMembers: item.minMembers, maxMembers: item.maxMembers, responsibility: item.responsibility.trim() })),
+    }
     try {
       if (create) {
         if (!catalog.department || !periodId || !code.trim()) { setMessage('Chọn kỳ đăng ký và nhập mã đề tài trong scope bộ môn đã xác minh.'); return }
         await create.onCreate({ projectPeriodId: Number(periodId), leadDepartmentId: catalog.department.id, code: code.trim(), content: value })
-        setContent({ ...emptyTopicContent, requirements: [] }); setCode(''); setPeriodId('')
+        setContent({ ...emptyTopicContent, requirements: [] }); setTechnologiesText(''); setKeywordsText(''); setCode(''); setPeriodId('')
       } else await onSave(value)
       onDirtyChange?.(false)
       setSuccess(create ? 'Đã tạo bản nháp đề tài.' : 'Đã lưu đầy đủ nội dung đề cương.')
@@ -145,11 +154,35 @@ export function TopicContentForm({ initial = emptyTopicContent, catalog, busy, o
           </label>
           <label>
             Công nghệ (phân cách bằng dấu phẩy)
-            <input value={content.technologies.join(', ')} placeholder="VD: React, .NET, SQL Server" onChange={event => patch('technologies', event.target.value.split(','))} />
+            <input
+              value={technologiesText}
+              placeholder="VD: React, .NET, SQL Server"
+              onChange={event => {
+                onDirtyChange?.(true)
+                setTechnologiesText(event.target.value)
+              }}
+              onBlur={() => {
+                const parsed = technologiesText.split(',').map(item => item.trim()).filter(Boolean)
+                setContent(previous => ({ ...previous, technologies: parsed }))
+                setTechnologiesText(parsed.join(', '))
+              }}
+            />
           </label>
           <label className="topic__wide">
             Từ khóa (phân cách bằng dấu phẩy)
-            <input value={content.keywords.join(', ')} placeholder="VD: RAG, học vụ, trích xuất tri thức" onChange={event => patch('keywords', event.target.value.split(','))} />
+            <input
+              value={keywordsText}
+              placeholder="VD: RAG, học vụ, trích xuất tri thức"
+              onChange={event => {
+                onDirtyChange?.(true)
+                setKeywordsText(event.target.value)
+              }}
+              onBlur={() => {
+                const parsed = keywordsText.split(',').map(item => item.trim()).filter(Boolean)
+                setContent(previous => ({ ...previous, keywords: parsed }))
+                setKeywordsText(parsed.join(', '))
+              }}
+            />
           </label>
           <label>
             Hình thức đồ án

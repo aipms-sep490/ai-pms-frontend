@@ -32,6 +32,7 @@ const sourceLabels: Record<CalendarProjectionItem['sourceType'], string> = {
   PROGRESS_REPORT: 'Báo cáo tiến độ',
   REVIEW_GATE: 'Thẩm định cổng G1–G3',
   DEFENSE_SESSION: 'Phiên bảo vệ',
+  CHECKPOINT: 'Cổng kiểm soát tiến độ',
 }
 
 const sourceIcons: Record<CalendarProjectionItem['sourceType'], string> = {
@@ -44,6 +45,7 @@ const sourceIcons: Record<CalendarProjectionItem['sourceType'], string> = {
   PROGRESS_REPORT: 'description',
   REVIEW_GATE: 'fact_check',
   DEFENSE_SESSION: 'school',
+  CHECKPOINT: 'verified_user',
 }
 
 function sourceAccentClass(sourceType: CalendarProjectionItem['sourceType']): string {
@@ -55,7 +57,7 @@ function sourceAccentClass(sourceType: CalendarProjectionItem['sourceType']): st
 
 function formatClockVn(iso?: string): string {
   if (!iso) return '—'
-  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return 'Cả ngày'
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso) || /T00:00:00(?:\.000)?Z$/i.test(iso)) return 'Cả ngày'
   const parsed = new Date(iso)
   if (!Number.isFinite(parsed.getTime())) return '—'
   return parsed.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' })

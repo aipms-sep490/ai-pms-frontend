@@ -328,6 +328,7 @@ export function AcademicAssistantPage() {
             onUseDraft={routeBase && selectedProjectId ? handleUseDraft : undefined}
             onOpenEvidence={routeBase && selectedProjectId ? handleOpenEvidence : undefined}
             onOpenTarget={routeBase && selectedProjectId ? handleOpenTarget : undefined}
+            canOpenTarget={routeBase && selectedProjectId ? (target, id) => resolveAssistantTargetPath(routeBase, target, id) !== null : undefined}
             onOpenRubrics={isDepartmentStaff ? () => navigate('/academic/rubrics') : undefined}
           />
         </div>

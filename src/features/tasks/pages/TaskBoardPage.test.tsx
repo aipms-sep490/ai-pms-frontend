@@ -231,9 +231,9 @@ describe('TaskBoardPage', () => {
     renderBoard(true, '/project/tasks', false); await screen.findByText('Không có công việc phù hợp')
     expect(screen.queryByRole('button', { name: 'Tạo công việc' })).toBeNull()
   })
-  it('keeps project structural creation hidden for a member even when a broad backend predicate allows it', async () => {
+  it('allows a regular team member to create tasks when backend grants create_task capability (E2E-29)', async () => {
     renderBoard(false, '/project/tasks', true); await screen.findByText('Không có công việc phù hợp')
-    expect(screen.queryByRole('button', { name: 'Tạo công việc' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Tạo công việc' })).toBeTruthy()
   })
   it('applies status immediately and debounces search to BE without manual Apply button', async () => {
     renderBoard(false, '/project/tasks?view=list'); await screen.findByText('Không có công việc phù hợp')

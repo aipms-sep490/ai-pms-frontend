@@ -1,10 +1,12 @@
 import { httpGet } from '../http/http-client'
 
 export interface BackendCalendarItem {
-  sourceType: 'TASK' | 'MILESTONE' | 'MEETING' | 'DELIVERABLE' | 'FINAL_SUBMISSION' | 'EVALUATION_ASSIGNMENT' | 'PROGRESS_REPORT' | 'REVIEW_GATE' | 'DEFENSE_SESSION'
+  sourceType: 'TASK' | 'MILESTONE' | 'MEETING' | 'DELIVERABLE' | 'FINAL_SUBMISSION' | 'EVALUATION_ASSIGNMENT' | 'PROGRESS_REPORT' | 'REVIEW_GATE' | 'DEFENSE_SESSION' | 'CHECKPOINT'
   sourceId: number
   projectId: number
   code?: string | null
+  projectCode?: string | null
+  projectTitle?: string | null
   title: string
   startAt?: string | null
   endAt?: string | null

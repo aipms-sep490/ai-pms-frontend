@@ -116,15 +116,23 @@ function TaskDetail({ id }: { id: number }) {
   const canAddEvidence = contextValid && ['TODO', 'IN_PROGRESS', 'BLOCKED'].includes(task.status) && canUseTaskExecutionAction(access, 'add_task_evidence', allowed('add_task_evidence'), mentorScopeProven)
   const candidates = team?.members.map(member => ({ userId: member.userId, fullName: member.fullName })) ??
     [...new Map(allTasks.flatMap(item => item.assignees).map(person => [person.userId, person])).values()]
-  const mayDelete = contextValid && canUseTaskExecutionAction(access, 'delete_task', allowed('delete_task'), mentorScopeProven)
+  const mayDelete = contextValid && !task.isCoreGateTask && canUseTaskExecutionAction(access, 'delete_task', allowed('delete_task'), mentorScopeProven)
   const saved = () => { setEditing(null); reload() }
   return <ExecutionPage title={task.title} eyebrow={milestone?.title ?? project.code} backTo={taskListUrl}
     action={<><button type="button" className="ex-button ex-button-icon" aria-label="Cập nhật" title="Cập nhật" disabled={loading || mutation.busy} onClick={reload}><ExIcon name="refresh" /></button>{canUpdate && <button type="button" className="ex-button" disabled={mutation.busy} onClick={() => { mutation.clear(); setEditing('content') }}><ExIcon name="edit" />Chỉnh sửa</button>}</>}>
     <div className="ex-actions mb-6 flex flex-wrap items-center gap-2">
       <StatusBadge status={task.status} label={taskStatusLabel(task.status)} tone={taskStatusTone(task.status)} />
       <StatusBadge tone={taskPriorityTone(task.priority)} label={`Ưu tiên ${priorityLabels[task.priority ?? '']?.toLowerCase() ?? 'chưa chọn'}`} />
+      {task.isCoreGateTask && <StatusBadge tone="info" label="Việc lõi Gate (không thể xóa)" />}
     </div>
     <TaskLifecycleStepper status={task.status} />
+    {task.status === 'BLOCKED' && (task.blockerReason || task.blockedSinceAt) && (
+      <div role="alert" className="mb-4 rounded-xl border border-status-error-border bg-status-error-bg p-4 text-sm text-status-error-text space-y-1">
+        <p className="font-semibold">Công việc đang bị chặn (BLOCKED)</p>
+        {task.blockerReason && <p>{task.blockerReason}</p>}
+        {task.blockedSinceAt && <p className="text-xs opacity-90">Thời điểm ghi nhận vướng mắc: {dateTimeLabel(task.blockedSinceAt)}</p>}
+      </div>
+    )}
     <TaskReviewCallout
       task={task}
       canUpdateStatus={canUpdateStatus}
@@ -143,14 +151,14 @@ function TaskDetail({ id }: { id: number }) {
     )}
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start"><div className="xl:col-span-8 space-y-5 min-w-0">
       <section className="ex-panel"><div className="ex-panel-heading"><h2>Nội dung công việc</h2></div><div className="ex-padding ex-stack"><p className="ex-prose">{task.description?.trim() || 'Chưa có mô tả cho công việc này.'}</p><dl className="ex-facts"><div><dt>Bắt đầu dự kiến</dt><dd>{dateTimeLabel(task.startAt)}</dd></div><div><dt>Hạn hoàn thành</dt><dd>{dateTimeLabel(task.dueAt)}</dd></div>{task.parentTaskId && <div><dt>Thuộc công việc</dt><dd><Link className="ex-link" to={`${routeBase}/tasks/${task.parentTaskId}`}>{allTasks.find(item => item.id === task.parentTaskId)?.title ?? 'Xem công việc cha'}</Link></dd></div>}<div><dt>Mốc đồ án</dt><dd>{milestone ? (access.actor === 'mentor' ? milestone.title : <Link className="ex-link" to={`${routeBase}/milestones/${milestone.id}`}>{milestone.title}</Link>) : 'Đang tải thông tin mốc…'}</dd></div>{task.description?.match(/Cuộc họp #(\d+)/i)?.[1] && <div><dt>Nguồn phát sinh</dt><dd><Link className="ex-link" to={`${routeBase}/meetings/${task.description.match(/Cuộc họp #(\d+)/i)![1]}`}>Xem cuộc họp nguồn</Link></dd></div>}</dl></div></section>
-      {contextValid && <TaskCriteriaPanel key={task.id} taskId={task.id} revision={revision} />}
+      {contextValid && <TaskCriteriaPanel key={`criteria-${task.id}`} taskId={task.id} revision={revision} />}
       {contextValid && <div className="mb-4"><TaskBreakdownAiPanel key={`ai-bd-${task.id}`} projectId={project.id} taskId={task.id} taskTitle={task.title} taskDescription={task.description} onCriteriaApplied={reload} /></div>}
       <section className="ex-panel"><div className="ex-panel-heading"><div><h2>Công việc liên quan</h2><p>Các việc cần bắt đầu hoặc hoàn thành trước công việc này.</p></div>{canManageDependencies && <button className="ex-text-button" disabled={mutation.busy} onClick={() => { mutation.clear(); setEditing('dependency') }}>Thêm liên kết</button>}</div>
         <div className="ex-padding">{task.dependencies.length ? <ul className="ex-dependencies">{task.dependencies.map(dependency => <li key={dependency.id}><div><Link className="ex-link" to={`${routeBase}/tasks/${dependency.dependsOnTaskId}`}>{allTasks.find(item => item.id === dependency.dependsOnTaskId)?.title ?? 'Xem công việc liên quan'}</Link><small>{dependencyLabels[dependency.dependencyType] ?? 'Liên kết công việc'}</small></div>{canManageDependencies && <button className="ex-text-button" disabled={mutation.busy} onClick={() => { if (task.concurrencyToken) void mutation.run(() => services.task.removeTaskDependency(task.id, dependency.dependsOnTaskId, task.concurrencyToken!), reload) }}>Bỏ liên kết</button>}</li>)}</ul> : <p className="ex-muted">Chưa có liên kết với công việc khác.</p>}
           {editing === 'dependency' && <DependencyEditor tasks={allTasks.filter(item => item.id !== task.id && !task.dependencies.some(dependency => dependency.dependsOnTaskId === item.id))} busy={mutation.busy} onCancel={() => setEditing(null)} onSubmit={(dependsOnTaskId, dependencyType) => task.concurrencyToken ? mutation.run(() => services.task.addTaskDependency({ taskId: task.id, dependsOnTaskId, dependencyType, concurrencyToken: task.concurrencyToken! }), saved) : Promise.resolve(false)} />}
         </div>
       </section>
-      {contextValid && <TaskDependencyImpactPanel key={task.id} taskId={task.id} taskStatus={task.status} concurrencyToken={task.concurrencyToken} routeBase={routeBase} revision={revision} canReview={canReviewImpacts} onTaskUpdated={reload} />}
+      {contextValid && <TaskDependencyImpactPanel key={`impact-${task.id}`} taskId={task.id} taskStatus={task.status} concurrencyToken={task.concurrencyToken} routeBase={routeBase} revision={revision} canReview={canReviewImpacts} onTaskUpdated={reload} />}
       <section className="ex-panel"><div className="ex-panel-heading"><h2>Lịch sử cập nhật</h2></div><div className="ex-padding">{historyLoading ? <ExState loading /> : historyError ? <ExState message={historyError} retry={reload} /> : history.length ? <ol className="ex-history">{[...history].sort((a,b) => utcTimestamp(b.changedAt) - utcTimestamp(a.changedAt) || b.id - a.id).map(item => <li key={item.id}><strong>{item.oldStatus ? taskStatusLabel(item.oldStatus) : 'Tạo công việc'} → {taskStatusLabel(item.newStatus)}</strong><time>{dateTimeLabel(item.changedAt)} · {item.changedByFullName}</time>{item.reason && <p>{item.reason}</p>}</li>)}</ol> : <p className="ex-muted">Chưa có thay đổi trạng thái.</p>}</div></section>
       <TaskEvidenceAndComments taskId={task.id} projectId={project.id} majors={project.majors ?? []} mentorMajorId={access.actor === 'mentor' ? access.supervisor?.majorId ?? null : null} canAddEvidence={canAddEvidence} />
       <TaskDisciplinePanel taskId={task.id} majors={project.majors} canManage={canManageDisciplines} />

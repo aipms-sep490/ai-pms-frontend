@@ -154,4 +154,35 @@ describe('GateSessionScriptModal', () => {
     fireEvent.click(screen.getByText('Lưu biên bản & Phán quyết'))
     expect(handleSave).toHaveBeenCalled()
   })
+
+  it('clears opposing room fields on mode switch, allows reverting verdict to PENDING, and normalizes empty signatures (REM-03)', () => {
+    const handleSave = vi.fn()
+    render(
+      <GateSessionScriptModal
+        isOpen={true}
+        script={{ ...sampleScript, signedBySecretary: '   ', signedByChair: '' }}
+        onClose={vi.fn()}
+        onSaveScript={handleSave}
+      />
+    )
+
+    // Switch ONLINE -> OFFLINE clears liveKitRoomName
+    fireEvent.change(screen.getByLabelText('Hình thức tổ chức phiên'), { target: { value: 'OFFLINE' } })
+    fireEvent.change(screen.getByLabelText('Mã ID phòng họp'), { target: { value: '105' } })
+
+    // Revert verdict via PENDING option
+    fireEvent.click(screen.getByText(/5\. Kết luận & Chữ ký/))
+    fireEvent.click(screen.getByText('ĐẠT (PASSED)'))
+    fireEvent.click(screen.getByText('CHỜ KẾT LUẬN'))
+
+    fireEvent.click(screen.getByText('Lưu biên bản & Phán quyết'))
+    expect(handleSave).toHaveBeenCalledWith(expect.objectContaining({
+      mode: 'OFFLINE',
+      roomId: 105,
+      liveKitRoomName: null,
+      verdict: 'PENDING',
+      signedBySecretary: null,
+      signedByChair: null,
+    }))
+  })
 })

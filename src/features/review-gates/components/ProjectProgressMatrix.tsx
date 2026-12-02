@@ -135,7 +135,7 @@ export function ProjectProgressMatrix({
   const allGateCodes = Array.from(
     new Set(projects.flatMap(p => Object.keys(p.gateStatuses))),
   ).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-  const displayGateCodes = allGateCodes.length > 0 ? allGateCodes : ['R1', 'R2', 'R3', 'R4']
+  const displayGateCodes = allGateCodes.length > 0 ? allGateCodes : ['G1', 'G2', 'G3']
 
   return (
     <div className="space-y-5">

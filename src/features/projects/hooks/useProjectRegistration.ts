@@ -253,8 +253,9 @@ export function useProjectRegistration({
     }
   }, [canEdit, handleFailure, payload, project, refetchAuthoritative, validate])
 
-  const transition = useCallback(async (kind: 'submit' | 'resubmit'): Promise<ProjectDto | null> => {
-    if (!project) { setError({ kind: 'validation', message: 'Hãy lưu bản nháp thành công trước khi nộp.' }); return null }
+  const transition = useCallback(async (kind: 'submit' | 'resubmit', overrideProject?: ProjectDto | null): Promise<ProjectDto | null> => {
+    const targetProject = overrideProject ?? project
+    if (!targetProject) { setError({ kind: 'validation', message: 'Hãy lưu bản nháp thành công trước khi nộp.' }); return null }
     const permitted = kind === 'submit' ? canSubmit : canResubmit
     if (!permitted) { setError({ kind: 'forbidden', message: 'Bạn chưa thể chuyển hồ sơ sang bước tiếp theo.' }); return null }
     setError(null)
@@ -262,8 +263,8 @@ export function useProjectRegistration({
     else setResubmitting(true)
     try {
       const result = kind === 'submit'
-        ? await services.project.submitProject(project.id, project.concurrencyToken)
-        : await services.project.resubmitProject(project.id, project.concurrencyToken)
+        ? await services.project.submitProject(targetProject.id, targetProject.concurrencyToken)
+        : await services.project.resubmitProject(targetProject.id, targetProject.concurrencyToken)
       await refetchAuthoritative(result.id)
       return result
     } catch (reason) { await handleFailure(reason); return null }
@@ -277,6 +278,9 @@ export function useProjectRegistration({
     form, setField, status, academicScope, requiredMajorIds, latestRevision, history, historyLoading,
     canRegister, canCreate, canEdit, canSubmit, canResubmit, canContinueToSupervisor, isLeader, submitReasons,
     creating, saving, submitting, resubmitting, error, clearError: () => setError(null),
-    saveDraft, submit: () => transition('submit'), resubmit: () => transition('resubmit'), loadHistory,
+    saveDraft,
+    submit: (overrideProject?: ProjectDto | null) => transition('submit', overrideProject),
+    resubmit: (overrideProject?: ProjectDto | null) => transition('resubmit', overrideProject),
+    loadHistory,
   }
 }

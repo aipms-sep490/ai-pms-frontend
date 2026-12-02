@@ -96,7 +96,7 @@ export const ReviewGateModeConfigPanel: React.FC<ReviewGateModeConfigPanelProps>
       projectCode,
       projectTitle,
       mode: 'ONLINE',
-      liveKitRoomName: gate.liveKitRoomName ?? `gate-${gate.gateCode.toLowerCase()}-project-${projectId}`,
+      liveKitRoomName: gate.liveKitRoomName ?? null,
       scheduledStartAt: gate.scheduledStartAt || defaultStart,
       scheduledEndAt: gate.scheduledEndAt || defaultEnd,
       presences: [],

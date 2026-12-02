@@ -30,7 +30,9 @@ export function CollaborationWorkspace({ project, team, supervisor, currentUserI
   const [mountNow] = useState(Date.now)
   const now = data.updatedAt?.getTime() ?? mountNow
   const members = team?.members ?? []
-  // Persisted membership personalizes the read model only; every mutation is
+  const currentMemberMajorId = currentUserId
+    ? (members.find(member => member.userId === currentUserId)?.majorId ?? null)
+    : null
   // still authorized by its Backend endpoint and project execution state.
   const isTeamLeader = Boolean(currentUserId && members.some(member => member.userId === currentUserId && member.isLeader))
   const timeline = data.timeline.state === 'ready' ? data.timeline.data : null
@@ -191,6 +193,7 @@ export function CollaborationWorkspace({ project, team, supervisor, currentUserI
             project={project}
             milestones={editableMilestones}
             members={members}
+            lockedMajorId={!isTeamLeader ? currentMemberMajorId : null}
             onCancel={closeCreate}
             onCreated={() => { closeCreate(); setCreated(true); data.reload() }}
           />
@@ -401,13 +404,14 @@ export function CollaborationWorkspace({ project, team, supervisor, currentUserI
               {data.meetings.state === 'ready' && <UpcomingMeeting meetings={data.meetings.data} />}
               <div className="cw-panel-footer cw-panel-footer--between">
                 <Link className="cw-text-link" to="/project/meetings">Lịch họp và biên bản<Icon name="arrow_forward" /></Link>
+                <Link className="cw-subtle-link" to="/project/evidence">Sổ minh chứng</Link>
               </div>
             </section>
           </>
         )}
       </aside>
     </div>
-    <footer className="cw-page-footer"><span>{data.updatedAt ? `Cập nhật lúc ${data.updatedAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : 'Đang tải thông tin nhóm…'}</span><span>{project.code} · {team?.code || project.teamName}</span></footer>
+    <footer className="cw-page-footer"><span>{data.updatedAt ? `Cập nhật lúc ${data.updatedAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' })}` : 'Đang tải thông tin nhóm…'}</span><span>{project.code} · {team?.code || project.teamName}</span></footer>
   </div>
 }
 

@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { AuthSessionContext } from '../../auth/context/auth-session-context'
+import { StudentJourneyContext } from '../../../app/context/StudentJourneyContext'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { PageLoading } from '../../../components/ui/PageLoading'
 import { getDefenseReadiness, getStudentReviewTimeline, submitGateForReview, submitRevision, submitSupervisorFeedback } from '../api/review-gates-api'
@@ -30,6 +31,7 @@ function timelineError(error: unknown): string {
 
 export function StudentReviewTimelinePage() {
   const auth = useContext(AuthSessionContext)
+  const studentJourney = useContext(StudentJourneyContext)
   const params = useParams<{ projectId?: string }>()
   const [searchParams] = useSearchParams()
   const effectiveProjectId = params.projectId || searchParams.get('projectId') || undefined
@@ -57,7 +59,11 @@ export function StudentReviewTimelinePage() {
   const isStaff = (auth?.session?.user.roles.includes('DEPARTMENT_STAFF') || auth?.session?.user.roles.includes('ADMIN')) ?? false
   const rawUser = auth?.session?.user as { id?: string | number; majorId?: number | null } | undefined
   const currentUserId = rawUser?.id != null && /^\d+$/.test(String(rawUser.id)) ? Number(rawUser.id) : null
-  const currentUserMajorId = typeof rawUser?.majorId === 'number' ? rawUser.majorId : null
+  const memberMajorId = currentUserId != null
+    ? (studentJourney?.team?.members.find((m) => m.userId === currentUserId)?.majorId ?? null)
+    : null
+  const currentUserMajorId = typeof rawUser?.majorId === 'number' ? rawUser.majorId : memberMajorId
+  const isProjectActive = !studentJourney?.project || studentJourney.project.status === 'ACTIVE'
 
   // Leader state relies on real team/project capabilities (deny-by-default if session absent)
   const isLeader = !isLecturer && !isStaff && Boolean(auth?.session) && Boolean(
@@ -250,7 +256,7 @@ export function StudentReviewTimelinePage() {
                 revisionDueAt: g.revisionDueAt ?? g.windowEnd,
                 windowEnd: g.windowEnd,
               }))}
-              canRequest={isLeader || isLecturer}
+              canRequest={isProjectActive && (isLeader || isLecturer)}
               canReview={false}
               onChanged={() => void loadTimeline(true)}
             />

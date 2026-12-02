@@ -15,11 +15,14 @@ export function ProjectSectionNavigation() {
   const sections: [string, string][] = access.actor === 'mentor'
     ? [
         ['workspace', 'Tổng quan'],
+        ['review-gates', 'Cổng kiểm duyệt'],
         ['tasks', 'Công việc'],
         ['reports', 'Báo cáo'],
         ['meetings', 'Lịch họp'],
         ['evidence', 'Minh chứng'],
         ['mentor-notes', 'Nhận xét quá trình (G1–G3)'],
+        ...(env.coldReportEnabled ? [['cold-reports', 'Chấm nguội'] as [string, string]] : []),
+        ['final-submission', 'Bàn giao cuối'],
         ...(env.gatesEnabled ? [['checkpoints', 'Mốc kiểm soát'] as [string, string]] : []),
       ]
     : [
@@ -39,8 +42,10 @@ export function ProjectSectionNavigation() {
         ...(env.weeklyAssessmentEnabled ? [['weekly-assessments', 'Nhận xét tuần (Tham khảo)'] as [string, string]] : []),
         ...(env.gatesEnabled ? [['checkpoints', 'Mốc kiểm soát'] as [string, string]] : []),
         ...(env.aiAdvisoryEnabled || env.aiProgressRiskEnabled ? [['ai', 'Trợ lý AI'] as [string, string]] : []),
+        ...(env.coldReportEnabled ? [['cold-reports', 'Chấm nguội'] as [string, string]] : []),
         ['final-submission', 'Bàn giao'],
         ...(env.defenseScheduleEnabled ? [['defense', 'Bảo vệ'] as [string, string]] : []),
+        ['result', 'Kết quả'],
       ]
 
   const mentorMajorName = access.actor === 'mentor' && access.supervisor?.majorId

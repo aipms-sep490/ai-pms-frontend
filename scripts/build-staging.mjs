@@ -19,12 +19,13 @@ const buildEnv = {
   VITE_ENABLE_AI_SUITE: 'true',
   VITE_ENABLE_CHAT_AI: 'true',
   VITE_ENABLE_MEETING_AI: 'true',
-  VITE_ENABLE_HIGH_RISK_AI: 'true',
-  // Runtime APIs and schema are deployed. User authorized these modules on
-  // staging; backend permissions, policy references and windows still apply.
-  VITE_ENABLE_ROOM_PLANNER: 'true',
+  // High-risk scoring/appeal AI remains off on staging to prevent score-anchoring concerns.
+  VITE_ENABLE_HIGH_RISK_AI: 'false',
+  // POL-06 & Go-Live Gate G10: optional Defense Room Planner and Peer Eval stay off by default.
+  VITE_ENABLE_ROOM_PLANNER: 'false',
   VITE_ENABLE_PEER_EVAL: 'false',
-  VITE_ENABLE_SUPERVISOR_RECOMMENDATION: 'false',
+  // Supervisor recommendation matches BE commit 93e3dee (advisory ranking enabled on staging).
+  VITE_ENABLE_SUPERVISOR_RECOMMENDATION: 'true',
   VITE_ENABLE_RESULT_CORRECTION: 'true',
   VITE_ENABLE_WORKFLOW_PREVIEW: 'false',
 }

@@ -7,7 +7,7 @@ import type { StudentReviewTimelineDto } from '../../review-gates/types/review-g
 import { getWeeklyAssessmentHistory, type WeeklyAssessment } from '../../../services/api/weekly.api'
 import { projectStatusLabel } from '../../projects/utils/project-status'
 import { PageLoading } from '../../../components/ui/PageLoading'
-import { HealthPulseBadge } from '../../../components/ui/HealthPulseBadge'
+import { env } from '../../../app/config/env'
 
 export function StudentDashboardSummary() {
   const [data, setData] = useState<StudentDashboard | null>(null)
@@ -26,19 +26,27 @@ export function StudentDashboardSummary() {
       setError(null)
 
       if (dashboard.project?.id) {
-        try {
-          const tl = await getStudentReviewTimeline(String(dashboard.project.id))
-          setTimeline(tl)
-        } catch {
-          // Review timeline is optional or may be unconfigured; keep null gracefully
+        const [tlResult, weeklyResult] = await Promise.allSettled([
+          getStudentReviewTimeline(String(dashboard.project.id)),
+          env.weeklyAssessmentEnabled
+            ? getWeeklyAssessmentHistory(dashboard.project.id, {}, 1, 1)
+            : Promise.resolve(null),
+        ])
+
+        if (tlResult.status === 'fulfilled') {
+          setTimeline(tlResult.value)
+        } else {
           setTimeline(null)
         }
 
-        try {
-          const weekly = await getWeeklyAssessmentHistory(dashboard.project.id, {}, 1, 1)
-          setLatestAssessment(weekly.items[0] ?? null)
+        if (!env.weeklyAssessmentEnabled) {
+          setLatestAssessment(null)
+          setWeeklyStatus('unavailable')
+        } else if (weeklyResult.status === 'fulfilled' && weeklyResult.value) {
+          setLatestAssessment(weeklyResult.value.items[0] ?? null)
           setWeeklyStatus('ok')
-        } catch (weeklyErr) {
+        } else {
+          const weeklyErr = weeklyResult.status === 'rejected' ? weeklyResult.reason : null
           setLatestAssessment(null)
           setWeeklyStatus(weeklyErr instanceof HttpError && weeklyErr.status === 403 ? 'forbidden' : 'unavailable')
         }
@@ -107,13 +115,6 @@ export function StudentDashboardSummary() {
               <span className="rounded-md border border-hairline bg-card px-2 py-0.5 text-xs font-semibold text-ink-soft">
                 {project.code} · {projectStatusLabel(project.status)}
               </span>
-            )}
-            {(analysis?.healthPulseStatus || analysis?.riskLevel) && (
-              <HealthPulseBadge
-                healthPulseStatus={analysis.healthPulseStatus}
-                riskLevel={analysis.riskLevel}
-                signals={analysis.healthPulseSignals}
-              />
             )}
           </div>
           <span className="text-xs text-ink-muted">
@@ -388,12 +389,14 @@ export function StudentDashboardSummary() {
                 </p>
               </div>
             </div>
-            <Link
-              to="/project/weekly-assessments"
-              className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary underline underline-offset-4 hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              Xem chi tiết các tuần →
-            </Link>
+            {env.weeklyAssessmentEnabled && ['ACTIVE', 'FINAL_SUBMISSION', 'EVALUATION', 'COMPLETED', 'ARCHIVED'].includes((data.project?.status ?? '').toUpperCase()) && (
+              <Link
+                to="/project/weekly-assessments"
+                className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary underline underline-offset-4 hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                Xem chi tiết các tuần →
+              </Link>
+            )}
           </div>
 
           {latestAssessment ? (

@@ -87,6 +87,10 @@ export function BlueprintDraftModal({
   const [gates, setGates] = useState<api.BlueprintGateRule[]>(
     editing?.config.gateRules?.length ? editing.config.gateRules : DEFAULT_GATES,
   )
+  const [gateDeliverablesRaw, setGateDeliverablesRaw] = useState<string[]>(() =>
+    (editing?.config.gateRules?.length ? editing.config.gateRules : DEFAULT_GATES)
+      .map(g => (g.requiredDeliverables ?? []).join(', ')),
+  )
   const [sprints, setSprints] = useState<api.BlueprintSprintRule[]>(
     editing?.config.sprintRules?.length ? editing.config.sprintRules : DEFAULT_SPRINTS,
   )
@@ -96,10 +100,12 @@ export function BlueprintDraftModal({
   const [coreTaskTitle, setCoreTaskTitle] = useState(initialCoreTask.title)
   const [coreTaskGateCode, setCoreTaskGateCode] = useState(initialCoreTask.gateCode || 'G1')
 
-  const [integrationDeliverables, setIntegrationDeliverables] = useState<api.BlueprintIntegrationDeliverableRule[]>(
-    editing?.config.integrationDeliverables?.length
-      ? editing.config.integrationDeliverables
-      : [{ code: 'INT-01', title: 'Sản phẩm tích hợp liên ngành IT × MKT', stages: ['G1', 'G2', 'G3', 'FINAL'] }],
+  const initialIntegrationDeliverables: api.BlueprintIntegrationDeliverableRule[] = editing?.config.integrationDeliverables?.length
+    ? editing.config.integrationDeliverables
+    : [{ code: 'INT-01', title: 'Sản phẩm tích hợp liên ngành IT × MKT', stages: ['G1', 'G2', 'G3', 'FINAL'] }]
+  const [integrationDeliverables, setIntegrationDeliverables] = useState<api.BlueprintIntegrationDeliverableRule[]>(initialIntegrationDeliverables)
+  const [intStagesRaw, setIntStagesRaw] = useState<string[]>(() =>
+    initialIntegrationDeliverables.map(item => (item.stages ?? []).join(', ')),
   )
 
   const [gateTemplates, setGateTemplates] = useState<ReviewGateTemplate[]>([])
@@ -172,33 +178,44 @@ export function BlueprintDraftModal({
       }
     }
 
-    const normalizedGates = gates.map((g, idx) => ({
-      ...g,
-      code: g.code.trim().toUpperCase() || `G${idx + 1}`,
-      sequence: idx + 1,
-      title: g.title.trim() || `Review Gate ${idx + 1}`,
-      objective: g.objective.trim() || `Mục tiêu cổng G${idx + 1}`,
-      requiredDeliverables: (g.requiredDeliverables ?? []).map(x => x.trim()).filter(Boolean),
-    }))
+    const normalizedGates = gates.map((g, idx) => {
+      const rawText = gateDeliverablesRaw[idx]
+      const parsedDeliverables = rawText !== undefined
+        ? rawText.split(',').map(x => x.trim()).filter(Boolean)
+        : (g.requiredDeliverables ?? []).map(x => x.trim()).filter(Boolean)
+      return {
+        ...g,
+        code: g.code.trim().toUpperCase() || `G${idx + 1}`,
+        sequence: idx + 1,
+        title: g.title.trim() || `Review Gate ${idx + 1}`,
+        objective: g.objective.trim() || `Mục tiêu cổng G${idx + 1}`,
+        requiredDeliverables: parsedDeliverables,
+      }
+    })
 
     const targetGateForCore = normalizedGates.find(g => g.code === coreTaskGateCode) ?? normalizedGates[0]
+    const gateChanged = (targetGateForCore?.code || 'G1') !== (initialCoreTask.gateCode || 'G1')
     const preservedExtraMilestones = (editing?.config.milestoneRules ?? []).slice(1)
     const primaryMilestone: api.BlueprintMilestoneRule = {
       originId: initialMilestone.originId || 'MS-G1',
       title: milestoneTitle.trim() || 'Hoàn thiện hồ sơ G1',
       description: initialMilestone.description || 'Mốc chuẩn hóa từ Khung kế hoạch học vụ',
       startOffsetWorkingDays: initialMilestone.startOffsetWorkingDays ?? 0,
-      dueOffsetWorkingDays: targetGateForCore?.submissionOffsetWorkingDays ?? 10,
-      sortOrder: 1,
+      dueOffsetWorkingDays: isEdit && !gateChanged && initialMilestone.dueOffsetWorkingDays != null
+        ? initialMilestone.dueOffsetWorkingDays
+        : (targetGateForCore?.submissionOffsetWorkingDays ?? 10),
+      sortOrder: initialMilestone.sortOrder ?? 1,
       coreTasks: [
         {
           originId: initialCoreTask.originId || 'TASK-G1-CORE',
           title: coreTaskTitle.trim() || 'Nộp gói minh chứng bắt buộc G1',
-          description: 'Công việc lõi bắt buộc gắn với cổng kiểm duyệt, sinh viên không thể xóa.',
-          priority: 'HIGH',
+          description: initialCoreTask.description || 'Công việc lõi bắt buộc gắn với cổng kiểm duyệt, sinh viên không thể xóa.',
+          priority: initialCoreTask.priority || 'HIGH',
           isCoreGateTask: true,
           gateCode: targetGateForCore?.code || 'G1',
-          dueOffsetWorkingDays: targetGateForCore?.submissionOffsetWorkingDays ?? 10,
+          dueOffsetWorkingDays: isEdit && !gateChanged && initialCoreTask.dueOffsetWorkingDays != null
+            ? initialCoreTask.dueOffsetWorkingDays
+            : (targetGateForCore?.submissionOffsetWorkingDays ?? 10),
         },
         ...(initialMilestone.coreTasks?.slice(1) ?? []),
       ],
@@ -219,11 +236,17 @@ export function BlueprintDraftModal({
       milestoneRules: [primaryMilestone, ...preservedExtraMilestones],
       integrationDeliverables: trackCode === 'IT_MKT'
         ? integrationDeliverables
-            .map((item, idx) => ({
-              code: item.code.trim().toUpperCase() || `INT-0${idx + 1}`,
-              title: item.title.trim() || 'Sản phẩm tích hợp liên ngành IT × MKT',
-              stages: (item.stages ?? []).map(s => s.trim().toUpperCase()).filter(Boolean),
-            }))
+            .map((item, idx) => {
+              const rawStages = intStagesRaw[idx]
+              const parsedStages = rawStages !== undefined
+                ? rawStages.split(',').map(s => s.trim().toUpperCase()).filter(Boolean)
+                : (item.stages ?? []).map(s => s.trim().toUpperCase()).filter(Boolean)
+              return {
+                code: item.code.trim().toUpperCase() || `INT-0${idx + 1}`,
+                title: item.title.trim() || 'Sản phẩm tích hợp liên ngành IT × MKT',
+                stages: parsedStages,
+              }
+            })
             .filter(item => item.code && item.title)
         : (editing?.config.integrationDeliverables ?? []),
       evaluationSchemePreset: editing?.config.evaluationSchemePreset ?? null,
@@ -297,7 +320,7 @@ export function BlueprintDraftModal({
               <option value="MKT_ONLY">Đơn ngành Marketing (MKT_ONLY)</option>
               <option value="IT_MKT">Liên ngành IT × MKT (IT_MKT)</option>
             </select>
-            <span className="block text-[11px] text-ink-muted">
+            <span className="block text-xs text-ink-muted">
               Chọn <strong>Liên ngành IT × MKT</strong> sẽ yêu cầu Khoa phối hợp cùng ký duyệt và khai báo sản phẩm tích hợp <code>INT-*</code>.
             </span>
           </label>
@@ -311,7 +334,7 @@ export function BlueprintDraftModal({
               onChange={e => setCode(e.target.value)}
               className="w-full min-h-10 rounded-lg border border-hairline bg-canvas px-3 font-mono text-sm"
             />
-            <span className="block text-[11px] text-ink-muted">
+            <span className="block text-xs text-ink-muted">
               Mã nhận diện khung trong học kỳ. Khi nhân bản sang v2 sẽ giữ nguyên mã này.
             </span>
           </label>
@@ -356,7 +379,7 @@ export function BlueprintDraftModal({
                   className="w-full min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
                 />
               )}
-              <span className="block text-[11px] text-ink-muted">
+              <span className="block text-xs text-ink-muted">
                 Khoa phối hợp sẽ nhận thông báo khi bạn bấm Trình duyệt và bắt buộc bấm <strong>Duyệt Khoa</strong> thì mới công bố được.
               </span>
             </label>
@@ -390,7 +413,7 @@ export function BlueprintDraftModal({
                 className="w-full min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
               />
             )}
-            <span className="block text-[11px] text-ink-muted">
+            <span className="block text-xs text-ink-muted">
               Liên kết mẫu đã soạn sẵn để tự động tách ô nộp bài riêng cho từng sinh viên (<code>EACH_STUDENT</code>) và phân loại tài liệu chi tiết.
             </span>
           </label>
@@ -423,7 +446,7 @@ export function BlueprintDraftModal({
                 className="w-full min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
               />
             )}
-            <span className="block text-[11px] text-ink-muted">
+            <span className="block text-xs text-ink-muted">
               Ghim bộ tiêu chí đánh giá chuẩn đi kèm học kỳ này để hội đồng và giảng viên dễ tra cứu đồng bộ.
             </span>
           </label>
@@ -457,7 +480,7 @@ export function BlueprintDraftModal({
         <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
           <div>
             <div className="text-xs font-semibold text-ink">1. Quy tắc 3 mốc ngày làm việc cho các cổng kiểm duyệt (G1–G3)</div>
-            <p className="mt-0.5 text-[11px] text-ink-muted">
+            <p className="mt-0.5 text-xs text-ink-muted">
               Điền số <strong>ngày làm việc</strong> (tự động bỏ Thứ 7, Chủ nhật và ngày lễ theo Lịch làm việc của kỳ Thực thi). Ví dụ: <code>Nộp = 10</code>, <code>Chấm = 3</code>, <code>Sửa = 5</code> nghĩa là nộp bài sau 10 ngày làm việc kể từ đầu kỳ, phản biện chấm trong 3 ngày làm việc, và nhóm có thêm 5 ngày làm việc để sửa nếu cần.
             </p>
           </div>
@@ -508,9 +531,26 @@ export function BlueprintDraftModal({
               <label className="sm:col-span-6">
                 <span className="text-ink-muted">Danh mục tài liệu bắt buộc (phân tách bằng dấu phẩy — dùng khi không liên kết Mẫu Gate)</span>
                 <input
-                  value={(g.requiredDeliverables ?? []).join(', ')}
+                  value={gateDeliverablesRaw[idx] ?? (g.requiredDeliverables ?? []).join(', ')}
                   disabled={busy}
-                  onChange={e => updateGate(idx, { requiredDeliverables: e.target.value.split(',').map(s => s.trim()).filter(Boolean) })}
+                  onChange={e => {
+                    const nextVal = e.target.value
+                    setGateDeliverablesRaw(prev => {
+                      const next = [...prev]
+                      next[idx] = nextVal
+                      return next
+                    })
+                  }}
+                  onBlur={() => {
+                    const raw = gateDeliverablesRaw[idx] ?? ''
+                    const parsed = raw.split(',').map(s => s.trim()).filter(Boolean)
+                    updateGate(idx, { requiredDeliverables: parsed })
+                    setGateDeliverablesRaw(prev => {
+                      const next = [...prev]
+                      next[idx] = parsed.join(', ')
+                      return next
+                    })
+                  }}
                   className="mt-0.5 w-full rounded border border-hairline bg-canvas px-2 py-1"
                 />
               </label>
@@ -522,7 +562,7 @@ export function BlueprintDraftModal({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="text-xs font-semibold text-ink">2. Đợt làm việc mẫu (Sprint) & Công việc lõi tự sinh khi đồ án bắt đầu</div>
-              <p className="mt-0.5 text-[11px] text-ink-muted">
+              <p className="mt-0.5 text-xs text-ink-muted">
                 Ngay khi đồ án kích hoạt, hệ thống sẽ tạo sẵn các đợt Sprint và công việc lõi dưới đây. <strong>Công việc lõi gắn cổng sẽ bị khóa không cho sinh viên xóa</strong>; còn các công việc nhóm tự tạo thêm vẫn tùy chỉnh bình thường.
               </p>
             </div>
@@ -625,17 +665,20 @@ export function BlueprintDraftModal({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-0.5">
                 <span className="font-semibold text-ink">3. Đầu ra tích hợp liên ngành bắt buộc (POL-05 · mã INT-*)</span>
-                <p className="text-[11px] text-ink-muted">
+                <p className="text-xs text-ink-muted">
                   Bắt buộc có tối thiểu 1 sản phẩm chứng minh 2 ngành IT và Marketing thật sự phối hợp với nhau, phủ từ cổng G1–G3 đến cuối kỳ (FINAL).
                 </p>
               </div>
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => setIntegrationDeliverables(prev => [
-                  ...prev,
-                  { code: `INT-0${prev.length + 1}`, title: '', stages: ['G1', 'G2', 'G3', 'FINAL'] },
-                ])}
+                onClick={() => {
+                  setIntegrationDeliverables(prev => [
+                    ...prev,
+                    { code: `INT-0${prev.length + 1}`, title: '', stages: ['G1', 'G2', 'G3', 'FINAL'] },
+                  ])
+                  setIntStagesRaw(prev => [...prev, 'G1, G2, G3, FINAL'])
+                }}
                 className="rounded border border-hairline bg-card px-2 py-1 text-xs font-semibold text-primary hover:bg-primary-subtle"
               >
                 + Thêm đầu ra INT
@@ -668,16 +711,36 @@ export function BlueprintDraftModal({
                   <span className="text-ink-muted">Giai đoạn (phân tách dấu phẩy)</span>
                   <div className="mt-0.5 flex items-center gap-1.5">
                     <input
-                      value={(item.stages ?? []).join(', ')}
+                      value={intStagesRaw[idx] ?? (item.stages ?? []).join(', ')}
                       disabled={busy}
-                      onChange={e => setIntegrationDeliverables(prev => prev.map((row, i) => i === idx ? { ...row, stages: e.target.value.split(',').map(s => s.trim()).filter(Boolean) } : row))}
+                      onChange={e => {
+                        const nextVal = e.target.value
+                        setIntStagesRaw(prev => {
+                          const next = [...prev]
+                          next[idx] = nextVal
+                          return next
+                        })
+                      }}
+                      onBlur={() => {
+                        const raw = intStagesRaw[idx] ?? ''
+                        const parsed = raw.split(',').map(s => s.trim().toUpperCase()).filter(Boolean)
+                        setIntegrationDeliverables(prev => prev.map((row, i) => i === idx ? { ...row, stages: parsed } : row))
+                        setIntStagesRaw(prev => {
+                          const next = [...prev]
+                          next[idx] = parsed.join(', ')
+                          return next
+                        })
+                      }}
                       className="w-full rounded border border-hairline bg-canvas px-2 py-1.5 font-mono"
                     />
                     {integrationDeliverables.length > 1 && (
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => setIntegrationDeliverables(prev => prev.filter((_, i) => i !== idx))}
+                        onClick={() => {
+                          setIntegrationDeliverables(prev => prev.filter((_, i) => i !== idx))
+                          setIntStagesRaw(prev => prev.filter((_, i) => i !== idx))
+                        }}
                         className="rounded border border-status-error-border px-2 py-1.5 text-xs text-status-error-text hover:bg-status-error-bg"
                       >
                         Xóa

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Button } from '../../../components/ui/Button'
 import { displayLabel } from '../../../components/ui/display-label'
+import { AUDIT_ACTION_LABELS, auditActionLabel } from '../../../components/ui/audit-labels'
 import { FilterToolbar, type ActiveFilterChip } from '../../../components/ui/FilterToolbar'
 import { ListLoading } from '../../../components/ui/ListLoading'
 import { Modal } from '../../../components/ui/Modal'
@@ -565,8 +566,8 @@ export function AdminWorkspacePage() {
                       <div className="flex items-center gap-2">
                         <Avatar name={user.fullName} size="sm" />
                         <div className="flex min-w-0 flex-col">
-                          <strong className="truncate max-w-[148px] text-ink" title={user.fullName}>{user.fullName}</strong>
-                          <span className="truncate max-w-[148px] text-xs text-ink-muted" title={user.email}>{user.email}</span>
+                          <strong className="truncate max-w-[220px] xl:max-w-[280px] text-ink" title={user.fullName}>{user.fullName}</strong>
+                          <span className="truncate max-w-[220px] xl:max-w-[280px] text-xs text-ink-muted" title={user.email}>{user.email}</span>
                           <span className="font-mono text-xs text-ink-muted">{user.studentCode ?? user.employeeCode ?? 'Không có mã'}</span>
                         </div>
                       </div>
@@ -968,52 +969,4 @@ function Pagination({
       </div>
     </div>
   )
-}
-
-const AUDIT_ACTION_LABELS: Record<string, string> = {
-  AUTH_LOGIN: 'Đăng nhập',
-  AUTH_LOGIN_SUCCESS: 'Đăng nhập thành công',
-  AUTH_LOGIN_FAILED: 'Đăng nhập thất bại',
-  AUTH_LOGOUT: 'Đăng xuất',
-  AUTH_PASSWORD_CHANGED: 'Đổi mật khẩu',
-  AUTH_PASSWORD_RESET: 'Đặt lại mật khẩu',
-  AUTH_REFRESH_TOKEN_ROTATED: 'Gia hạn phiên đăng nhập',
-  ACCOUNT_CREATED: 'Tạo tài khoản',
-  ACCOUNT_UPDATED: 'Cập nhật tài khoản',
-  ACCOUNT_ACTIVATED: 'Kích hoạt tài khoản',
-  ACCOUNT_DEACTIVATED: 'Vô hiệu hóa tài khoản',
-  ACCOUNT_BLOCKED: 'Khóa tài khoản',
-  ACCOUNT_UNBLOCKED: 'Mở khóa tài khoản',
-  ACCOUNT_IMPORTED: 'Nhập lô tài khoản',
-  ACCOUNT_ROLE_ASSIGNED: 'Gán vai trò cho tài khoản',
-  ACCOUNT_ROLE_REMOVED: 'Gỡ vai trò khỏi tài khoản',
-  ACADEMIC_PROFILE_UPDATED: 'Cập nhật hồ sơ học vụ',
-  ACADEMIC_PROFILE_VERIFIED: 'Xác minh hồ sơ học vụ',
-  ACADEMIC_PROFILE_REJECTED: 'Yêu cầu bổ sung hồ sơ học vụ',
-  ROLE_PERMISSIONS_UPDATED: 'Cập nhật quyền của vai trò',
-  ROLE_CREATED: 'Tạo vai trò',
-  ROLE_UPDATED: 'Cập nhật vai trò',
-  ROLE_DELETED: 'Xóa vai trò',
-  PERMISSION_CREATED: 'Tạo quyền truy cập',
-  PERMISSION_UPDATED: 'Cập nhật quyền truy cập',
-  PERMISSION_DELETED: 'Xóa quyền truy cập',
-  USER_CREATED: 'Tạo người dùng',
-  USER_UPDATED: 'Cập nhật người dùng',
-  USER_STATUS_CHANGED: 'Đổi trạng thái người dùng',
-  PROJECT_CREATED: 'Tạo đồ án',
-  PROJECT_UPDATED: 'Cập nhật đồ án',
-  PROJECT_APPROVED: 'Phê duyệt đồ án',
-  PROJECT_REJECTED: 'Từ chối đồ án',
-  EXPERT_INVITED: 'Mời chuyên gia doanh nghiệp',
-  EXPERT_INVITATION_REVOKED: 'Thu hồi lời mời chuyên gia',
-  CHAT_CREATED: 'Tạo cuộc trò chuyện',
-  CHAT_MESSAGE_SENT: 'Gửi tin nhắn',
-  CHAT_MESSAGE_DELETED: 'Xóa tin nhắn',
-  ACADEMIC_ASSISTANT_ASKED: 'Hỏi đáp Trợ lý AI',
-  ASSISTANT_CONVERSATION_CREATED: 'Tạo hội thoại Trợ lý AI',
-  ASSISTANT_CONVERSATION_DELETED: 'Xóa hội thoại Trợ lý AI',
-}
-
-function auditActionLabel(code: string) {
-  return AUDIT_ACTION_LABELS[code] ?? displayLabel(code)
 }

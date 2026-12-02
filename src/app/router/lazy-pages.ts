@@ -86,6 +86,7 @@ export const RoomPlannerPage = lazy(() => import('../../features/defense/RoomPla
 export const DefenseSessionChangePage = lazy(() => import('../../features/defense/DefenseSessionChangePage').then(m => ({ default: m.DefenseSessionChangePage })))
 export const ProjectPeerEvaluationPage = lazy(() => import('../../features/peer-eval/ProjectPeerEvaluationPage').then(m => ({ default: m.ProjectPeerEvaluationPage })))
 export const ColdChecklistPage = lazy(() => import('../../features/cold-reports/ColdChecklistPage').then(m => ({ default: m.ColdChecklistPage })))
+export const DepartmentColdChecklistPage = lazy(() => import('../../features/cold-reports/ColdChecklistPage').then(m => ({ default: m.DepartmentColdChecklistPage })))
 export const DepartmentProjectRiskPage = lazy(() => import('../../features/ai/DepartmentProjectRiskPage').then(m => ({ default: m.DepartmentProjectRiskPage })))
 export const AcademicKnowledgeManagementPage = lazy(() => import('../../features/ai/AcademicKnowledgeManagementPage').then(m => ({ default: m.AcademicKnowledgeManagementPage })))
 export const AcademicAssistantPage = lazy(() => import('../../features/ai/AcademicAssistantPage').then(m => ({ default: m.AcademicAssistantPage })))

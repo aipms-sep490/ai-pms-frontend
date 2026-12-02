@@ -17,7 +17,7 @@ const base: ProjectGovernance = { projectId: 9, projectStatus: 'ACTIVE', leadDep
 it('explains unknown academic scope and directs the user to the same project dossier', () => {
   render(<MemoryRouter><DepartmentGovernanceOverview governance={base} /></MemoryRouter>)
   expect(screen.getByText('Chưa xác minh được phạm vi khoa và ngành của hồ sơ đăng ký.')).toBeTruthy()
-  expect(screen.getAllByText('Chưa sẵn sàng')).toHaveLength(3)
+  expect(screen.getAllByText('Chưa sẵn sàng')).toHaveLength(5)
   expect(screen.getByText('Chưa công bố')).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Đối chiếu hồ sơ thẩm định' }).getAttribute('href')).toBe('/department/projects/review/9')
   expect(screen.queryByRole('button')).toBeNull()
@@ -26,12 +26,12 @@ it('uses server readiness independently of the viewing actor permission', () => 
   render(<MemoryRouter><DepartmentGovernanceOverview governance={{ ...base, academicScopeProvenance: 'FROZEN_REGISTRATION_SNAPSHOT', leadDepartment: { departmentId: 1, name: 'Khoa chủ trì' }, participatingDepartments: [{ departmentId: 2, name: 'Khoa tham gia' }], blockers: [], readiness: { ...base.readiness!, canPublishResult: true } }} /></MemoryRouter>)
   expect(screen.getByText('Đã khóa theo hồ sơ đăng ký')).toBeTruthy()
   expect(screen.getAllByText('Khoa tham gia', { selector: 'dd' })).toHaveLength(2)
-  expect(screen.getByText('Đủ điều kiện theo kiểm tra hiện tại')).toBeTruthy()
+  expect(screen.getAllByText('Đủ điều kiện theo kiểm tra hiện tại').length).toBeGreaterThanOrEqual(1)
   expect(screen.getByRole('link', { name: 'Xem preview và kết quả' }).getAttribute('href')).toBe('/department/projects/9/result')
   expect(screen.queryByRole('button', { name: /Công bố/ })).toBeNull()
 })
 it('does not treat absent readiness as ready and preserves unrecognized blockers', () => {
   render(<MemoryRouter><DepartmentGovernanceOverview governance={{ ...base, readiness: undefined, blockers: ['UNRECOGNIZED_SERVER_REASON'] }} /></MemoryRouter>)
-  expect(screen.getAllByText('Chưa có kết luận')).toHaveLength(4)
+  expect(screen.getAllByText('Chưa có kết luận')).toHaveLength(5)
   expect(screen.getByText('UNRECOGNIZED_SERVER_REASON')).toBeTruthy()
 })

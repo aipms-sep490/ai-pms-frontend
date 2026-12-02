@@ -408,7 +408,7 @@ export function MeetingGovernancePanel({ meeting, concurrencyToken, candidates, 
                           Trạng thái
                           <select
                             value={item.status}
-                            disabled={controlsDisabled || !mayManageActions || ['DONE', 'CANCELLED'].includes(item.status)}
+                            disabled={controlsDisabled || !mayManageActions}
                             onChange={event => updateStatus(item, event.target.value as ProjectActionItem['status'])}
                           >
                             {projectActionStatuses

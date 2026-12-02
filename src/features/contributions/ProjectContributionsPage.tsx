@@ -179,11 +179,14 @@ export function ProjectContributionsPage() {
     }
   }
 
-  const projectEyebrow = journey.project?.code ? `Theo dõi đóng góp · ${journey.project.code}` : 'Theo dõi đóng góp'
+  const isDepartmentRoute = location.pathname.startsWith('/department/')
+  const isSupervisorRoute = location.pathname.startsWith('/supervisor/')
+  const isMentorRoute = location.pathname.startsWith('/mentor/')
+  const projectEyebrow = journey.project?.code && !isDepartmentRoute && !isSupervisorRoute && !isMentorRoute ? `Theo dõi đóng góp · ${journey.project.code}` : 'Theo dõi đóng góp'
   const backTo = Number.isInteger(routeId) && routeId > 0
-    ? (role === 'department' || role === 'admin' ? '/department/portfolio' : `/supervisor/projects/${routeId}/workspace`)
+    ? (isDepartmentRoute ? '/department/portfolio' : isSupervisorRoute ? `/supervisor/projects/${routeId}/workspace` : isMentorRoute ? `/mentor/workspace` : role === 'department' || role === 'admin' ? '/department/portfolio' : `/supervisor/projects/${routeId}/workspace`)
     : undefined
-  const backLabel = role === 'department' || role === 'admin' ? 'Danh mục đồ án' : 'Tổng quan đồ án'
+  const backLabel = isDepartmentRoute || (!isSupervisorRoute && !isMentorRoute && (role === 'department' || role === 'admin')) ? 'Danh mục đồ án' : 'Tổng quan đồ án'
 
   return (
     <WorkspacePage

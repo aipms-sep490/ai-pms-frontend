@@ -102,20 +102,28 @@ export function AcademicScopePanel({
     const orderedIds = myMajorId && selectedIds.includes(myMajorId)
       ? [myMajorId, ...selectedIds.filter((id) => id !== myMajorId)]
       : selectedIds
+    const selectedMajors = majors.filter(m => orderedIds.includes(m.id))
+    const isMktMajor = selectedMajors.some(m => {
+      const text = `${m.code ?? ''} ${m.name ?? ''}`.toUpperCase()
+      return text.includes('MKT') || text.includes('MARKETING') || text.includes('BRAND') || text.includes('DIGITAL MEDIA') || text.includes('COMMUNICATION')
+    })
+    const showMktAttribution = mode === 'INTERDISCIPLINARY' || scope?.trackCode === 'MKT_ONLY' || isMktMajor
     setIsSaving(true)
     setError(null)
     try {
       const existingReqByMajor = new Map((scope?.requirements ?? []).map(item => [item.majorId, item]))
       const inferredTrackCode = mode === 'INTERDISCIPLINARY'
-        ? (scope?.trackCode === 'IT_MKT' ? 'IT_MKT' : 'IT_MKT')
-        : (scope?.trackCode === 'IT_ONLY' || scope?.trackCode === 'MKT_ONLY' ? scope.trackCode : null)
+        ? 'IT_MKT'
+        : isMktMajor
+          ? 'MKT_ONLY'
+          : (scope?.trackCode === 'IT_ONLY' || scope?.trackCode === 'MKT_ONLY' ? scope.trackCode : 'IT_ONLY')
       await services.team.setAcademicScope(teamId, {
         projectMode: mode,
         primaryMajorId: mode === 'SINGLE_MAJOR' ? orderedIds[0] : null,
         leadDepartmentId: departmentId,
         trackCode: inferredTrackCode,
         hasIntegrationDeliverable: mode === 'INTERDISCIPLINARY' ? hasIntegrationDeliverable : false,
-        mktAttributionLimitsNote: mode === 'INTERDISCIPLINARY' ? (mktAttributionLimitsNote.trim() || null) : null,
+        mktAttributionLimitsNote: showMktAttribution ? (mktAttributionLimitsNote.trim() || null) : null,
         requirements: orderedIds.map((majorId, index) => {
           const prev = existingReqByMajor.get(majorId)
           return {
@@ -186,24 +194,26 @@ export function AcademicScopePanel({
               )
             })}
           </div>
-          {mode === 'INTERDISCIPLINARY' && (
+          {(mode === 'INTERDISCIPLINARY' || scope?.trackCode === 'MKT_ONLY' || majors.some(m => selectedIds.includes(m.id) && /MKT|MARKETING|BRAND|DIGITAL MEDIA|COMMUNICATION/i.test(`${m.code ?? ''} ${m.name ?? ''}`))) && (
             <div className="space-y-2.5 rounded-lg border border-hairline bg-canvas p-3 text-xs">
-              <label className="flex cursor-pointer items-center gap-2 font-medium text-ink">
-                <input
-                  type="checkbox"
-                  checked={hasIntegrationDeliverable}
-                  onChange={e => setHasIntegrationDeliverable(e.target.checked)}
-                  className="accent-primary"
-                />
-                Có hạng mục tích hợp liên ngành bắt buộc (INT-01)
-              </label>
+              {mode === 'INTERDISCIPLINARY' && (
+                <label className="flex cursor-pointer items-center gap-2 font-medium text-ink">
+                  <input
+                    type="checkbox"
+                    checked={hasIntegrationDeliverable}
+                    onChange={e => setHasIntegrationDeliverable(e.target.checked)}
+                    className="accent-primary"
+                  />
+                  Có hạng mục tích hợp liên ngành bắt buộc (INT-01 · POL-05)
+                </label>
+              )}
               <label className="block space-y-1">
-                <span className="text-ink-muted">Ghi chú ranh giới phân bổ / đo lường Marketing (tùy chọn)</span>
+                <span className="text-ink-muted">Ghi chú ranh giới phân bổ &amp; đo lường Marketing (POL-04)</span>
                 <input
                   value={mktAttributionLimitsNote}
                   maxLength={500}
                   onChange={e => setMktAttributionLimitsNote(e.target.value)}
-                  placeholder="VD: Không yêu cầu chi ngân sách chạy quảng cáo trả phí thực tế..."
+                  placeholder="VD: Không yêu cầu chi ngân sách chạy quảng cáo trả phí thực tế; đánh giá bằng dữ liệu giả lập / thử nghiệm pilot..."
                   className="min-h-10 w-full rounded-lg border border-hairline bg-card px-3 text-xs text-ink"
                 />
               </label>

@@ -2,10 +2,11 @@ import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import './workspace-page.css'
 
-/** Use app history when available; direct links keep a safe in-app fallback. */
-export function BackLink({ fallback, className, children }: { fallback: string; className?: string; children: ReactNode }) {
+/** Use app history when available; explicit named back links (`exact`) navigate directly to `fallback`. */
+export function BackLink({ fallback, exact = false, className, children }: { fallback: string; exact?: boolean; className?: string; children: ReactNode }) {
   const navigate = useNavigate()
-  return <Link to={fallback} replace className={className} onClick={event => {
+  return <Link to={fallback} replace={!exact} className={className} onClick={event => {
+    if (exact) return
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
     const index: unknown = window.history.state?.idx
     if (typeof index === 'number' && index > 0) {

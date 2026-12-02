@@ -16,6 +16,9 @@ import { WorkspaceTaskForm } from '../../projects/components/WorkspaceTaskForm'
 import { TaskDetailModal } from '../../tasks/components/TaskDetailModal'
 import { MilestoneScheduleDrawer } from '../components/MilestoneScheduleDrawer'
 import { calendarDay, dayLabel, scheduleInterval, scheduleRange, scheduleTicks, weekendSpans, type ScheduleScale } from '../utils/schedule'
+import { getStudentReviewTimeline } from '../../review-gates/api/review-gates-api'
+import type { StudentReviewTimelineDto } from '../../review-gates/types/review-gates.types'
+import { displayLabel } from '../../../components/ui/display-label'
 import './gantt-workbench.css'
 
 type QuickAttentionFilter = 'all' | 'done' | 'overdue' | 'blocked'
@@ -79,6 +82,7 @@ export function GanttPage() {
   const [timeline, setTimeline] = useState<ProjectTimelineDataDto | null>(null)
   const [summary, setSummary] = useState<ProjectProgressSummaryDto | null>(null)
   const [executionWindow, setExecutionWindow] = useState<ProjectExecutionWindowDto | null>(null)
+  const [gateTimeline, setGateTimeline] = useState<StudentReviewTimelineDto | null>(null)
   const [error, setError] = useState('')
   const [summaryError, setSummaryError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -133,6 +137,9 @@ export function GanttPage() {
     } else {
       setExecutionWindow(null)
     }
+    void getStudentReviewTimeline(String(project.id))
+      .then(next => { if (!controller.signal.aborted) setGateTimeline(next) })
+      .catch(() => { if (!controller.signal.aborted) setGateTimeline(null) })
     return () => controller.abort()
   }, [project.id, revision])
 
@@ -192,6 +199,31 @@ export function GanttPage() {
   const weekends = range && scale !== 'month' ? weekendSpans(range) : []
   const today = todayVietnamDay()
   const todayPosition = range && today >= range.start && today <= range.end ? (today - range.start) / range.days * 100 : null
+  const gateMarkers = useMemo(() => {
+    if (!range || !gateTimeline?.gates?.length) return []
+    return gateTimeline.gates
+      .map((gate) => {
+        const dueStr = gate.windowEnd ?? gate.windowStart
+        const day = dueStr ? calendarDay(dueStr.slice(0, 10)) : null
+        if (day == null || day < range.start || day > range.end) return null
+        return {
+          code: gate.code,
+          title: gate.title,
+          status: gate.status,
+          day,
+          left: ((day - range.start) / range.days) * 100,
+        }
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null)
+  }, [range, gateTimeline])
+  const milestoneOverGateCount = useMemo(() => {
+    if (!gateTimeline?.gates?.length || !milestones.length) return 0
+    const nextOpenGate = gateTimeline.gates.find(g => g.status !== 'PASSED' && g.windowEnd)
+    if (!nextOpenGate?.windowEnd) return 0
+    const gateDay = calendarDay(nextOpenGate.windowEnd.slice(0, 10))
+    if (gateDay == null) return 0
+    return milestones.filter(m => m.status !== 'COMPLETED' && m.status !== 'CANCELLED' && m.dueDate && (calendarDay(m.dueDate.slice(0, 10)) ?? -Infinity) > gateDay).length
+  }, [gateTimeline, milestones])
   const labelColWidth = 288
   const width = range
     ? Math.min(
@@ -407,6 +439,32 @@ export function GanttPage() {
           )
         ) : range ? (
           <>
+            {gateMarkers.length > 0 && (
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-canvas/80 px-4 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold text-ink">Trục Học vụ (Review Gates):</span>
+                  {gateMarkers.map(marker => (
+                    <span
+                      key={marker.code}
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-semibold ${
+                        marker.status === 'PASSED'
+                          ? 'border-status-success-border bg-status-success-bg text-status-success-text'
+                          : marker.status === 'REVISION_REQUIRED' || marker.status === 'FAILED'
+                            ? 'border-status-error-border bg-status-error-bg text-status-error-text'
+                            : 'border-primary/25 bg-primary-subtle text-primary'
+                      }`}
+                    >
+                      {marker.code} · {dayLabel(marker.day, false)} ({displayLabel(marker.status)})
+                    </span>
+                  ))}
+                </div>
+                {milestoneOverGateCount > 0 && (
+                  <span className="font-semibold text-status-warning-text">
+                    ⚠ {milestoneOverGateCount} mốc đang mở có hạn sau cổng kiểm duyệt kế tiếp
+                  </span>
+                )}
+              </div>
+            )}
             <div ref={scrollRef} className="gantt-scroll" tabIndex={0} aria-label="Lịch theo thời gian, có thể cuộn ngang">
               <div className="gantt-table" style={{ '--schedule-width': `${width}px` } as CSSProperties}>
                 <div className="gantt-axis">
@@ -419,6 +477,18 @@ export function GanttPage() {
                       <span className={`gantt-tick ${tick.isWeekend ? 'is-weekend' : ''}`} key={tick.day} style={{ left: `${tick.left}%` }}>
                         <span>{tick.label}</span>
                         {tick.subLabel && tick.label && <span className="gantt-tick-sub">{tick.subLabel}</span>}
+                      </span>
+                    ))}
+                    {gateMarkers.map(marker => (
+                      <span
+                        key={`axis-gate-${marker.code}`}
+                        title={`${marker.code}: ${marker.title} (${dayLabel(marker.day, true)})`}
+                        className="absolute top-0 bottom-0 z-10 border-l-2 border-dashed border-primary/70 pointer-events-none"
+                        style={{ left: `${marker.left}%` }}
+                      >
+                        <span className="ml-1 inline-block rounded bg-primary px-1 py-0.5 text-xs font-bold leading-none text-white">
+                          {marker.code}
+                        </span>
                       </span>
                     ))}
                     {todayPosition !== null && (

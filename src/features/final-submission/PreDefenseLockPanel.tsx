@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link, useInRouterContext } from 'react-router-dom'
+import { env } from '../../app/config/env'
 import { Button } from '../../components/ui/Button'
 import { InlineAlert } from '../../components/ui/InlineAlert'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { useActionConfirmation } from '../../components/ui/useActionConfirmation'
 import { HttpError } from '../../services/http/http-client'
+import { humanizeHttpError } from '../../services/http/humanize-http-error'
 import * as checklistApi from '../review-gates/api/project-checklists-api'
 import { ProjectChecklistPanel } from '../review-gates/components/ProjectChecklistPanel'
 
@@ -16,23 +19,24 @@ interface PreDefenseLockPanelProps {
 function formatLockError(reason: unknown, fallback: string): string {
   if (reason instanceof HttpError) {
     const code = reason.problem?.code ?? reason.problem?.errorCode
-    if (code === 'GATE_3_NOT_PASSED') return 'Chưa thể khóa hồ sơ: Cổng Gate 3 (và các cổng chặn bảo vệ) chưa đạt PASSED.'
+    if (code === 'GATE_3_NOT_PASSED') return 'Chưa thể khóa hồ sơ: Cổng Gate 3 (và các cổng chặn bảo vệ) chưa đạt.'
     if (code === 'EVALUATION_ALREADY_STARTED') return 'Không thể mở lại hồ sơ: Đồ án đã phát sinh phân công chấm hoặc phiếu đánh giá.'
     if (code === 'COLD_PACKAGE_INCOMPLETE') return 'Hồ sơ chấm nguội (Cold) chưa hoàn tất đủ các mục bắt buộc.'
     if (code === 'STALE_CONCURRENCY_TOKEN') return 'Trạng thái hồ sơ vừa thay đổi. Dữ liệu đã được làm mới, vui lòng kiểm tra lại.'
-    if (code === 'ADMIN_NOT_ACADEMIC_AUTHORITY' || reason.status === 403) return 'Chỉ GVHD Chính (bước ký duyệt) hoặc Giáo vụ Khoa chủ trì (Force-Lock / Reopen) mới có quyền thực hiện thao tác này.'
-    if (reason.problem?.detail) return reason.problem.detail
+    if (code === 'ADMIN_NOT_ACADEMIC_AUTHORITY' || reason.status === 403) return 'Chỉ GVHD Chính (bước ký duyệt) hoặc Giáo vụ Khoa chủ trì (Khóa cưỡng chế / Mở lại) mới có quyền thực hiện thao tác này.'
+    return humanizeHttpError(reason, fallback)
   }
   return fallback
 }
 
 const statusMeta: Record<checklistApi.PreDefenseLockStatusDto['lockWorkflowStatus'], { label: string; tone: 'neutral' | 'warning' | 'success' }> = {
-  OPEN: { label: 'Đang soạn nháp (OPEN)', tone: 'neutral' },
-  PENDING_SUPERVISOR_LOCK: { label: 'Chờ GVHD ký khóa (PENDING_SUPERVISOR_LOCK)', tone: 'warning' },
-  LOCKED: { label: 'Đã khóa Final + Cold (LOCKED)', tone: 'success' },
+  OPEN: { label: 'Đang soạn nháp', tone: 'neutral' },
+  PENDING_SUPERVISOR_LOCK: { label: 'Chờ GVHD ký khóa', tone: 'warning' },
+  LOCKED: { label: 'Đã khóa Final + Cold', tone: 'success' },
 }
 
 export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLockPanelProps) {
+  const inRouter = useInRouterContext()
   const { requestConfirmation, confirmationDialog } = useActionConfirmation()
   const [status, setStatus] = useState<checklistApi.PreDefenseLockStatusDto | null>(null)
   const [loading, setLoading] = useState(true)
@@ -172,7 +176,18 @@ export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLo
               Quy trình 2 bước hợp nhất Final Submission &amp; Cold Package trong một giao dịch nguyên tử.
             </p>
           </div>
-          <StatusBadge tone={badge.tone} label={badge.label} />
+          <div className="flex flex-wrap items-center gap-2">
+            {env.coldReportEnabled && inRouter && (
+              <Link
+                to={`/${mode === 'department' ? 'department' : 'supervisor'}/projects/${projectId}/cold-reports`}
+                className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-hairline bg-canvas px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary-subtle"
+              >
+                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">fact_check</span>
+                Xem hồ sơ Chấm nguội (Cold)
+              </Link>
+            )}
+            <StatusBadge tone={badge.tone} label={badge.label} />
+          </div>
         </div>
 
         {status.coldManifestSha256 && (

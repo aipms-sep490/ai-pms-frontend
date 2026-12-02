@@ -17,14 +17,30 @@ const ownProjects: NotificationLink = { url: '/supervisor/workspace', label: 'Xe
 const studentTeam: NotificationLink = { url: '/team', label: 'Mở nhóm và lời mời' }
 const studentDeliverables: NotificationLink = { url: '/project/deliverables', label: 'Xem hạng mục của đồ án hiện tại' }
 const team: Rule = { entities: ['TEAM_INVITATION', 'TEAM'], targets: { student: studentTeam } }
-const leaderChange: Rule = { entities: ['TEAM_LEADER_CHANGE_REQUEST', 'TEAM'], targets: { student: studentTeam, lecturer: ownProjects } }
-const supervision: Rule = { entities: ['SUPERVISOR_REQUEST', 'SUPERVISOR_ASSIGNMENT'], targets: {
-  student: { url: '/project/supervisor', label: 'Xem đề nghị hướng dẫn hiện tại' }, lecturer: ownProjects,
-} }
-const proposal: Rule = { entities: ['PROJECT'], targets: {
-  student: { url: '/projects/lifecycle', label: 'Xem hồ sơ đồ án hiện tại' }, lecturer: ownProjects,
-  department: id => ({ url: `/department/projects/review/${id}`, label: 'Xem hồ sơ thẩm định' }),
-} }
+const leaderChange: Rule = {
+  entities: ['TEAM_LEADER_CHANGE_REQUEST', 'TEAM'],
+  targets: {
+    student: studentTeam,
+    lecturer: ownProjects,
+    department: { url: '/department/portfolio', label: 'Xem danh mục đồ án của bộ môn' },
+  },
+}
+const supervision: Rule = {
+  entities: ['SUPERVISOR_REQUEST', 'SUPERVISOR_ASSIGNMENT', 'PROJECT'],
+  targets: {
+    student: { url: '/project/supervisor', label: 'Xem đề nghị hướng dẫn hiện tại' },
+    lecturer: ownProjects,
+  },
+}
+const proposal: Rule = {
+  entities: ['PROJECT'],
+  rolePriority: ['student', 'department', 'lecturer'],
+  targets: {
+    student: { url: '/projects/lifecycle', label: 'Xem hồ sơ đồ án hiện tại' },
+    lecturer: ownProjects,
+    department: id => ({ url: `/department/projects/review/${id}`, label: 'Xem hồ sơ thẩm định' }),
+  },
+}
 const task: Rule = { entities: ['TASK'], targets: {
   student: id => ({ url: `/project/tasks/${id}`, label: 'Xem công việc' }), lecturer: ownProjects,
 } }
@@ -64,11 +80,16 @@ const defense: Rule = { entities: ['DEFENSE_SESSION'], feature: 'defenseSchedule
   student: { url: '/project/defense', label: 'Xem lịch bảo vệ đồ án hiện tại' },
   lecturer: id => ({ url: `/lecturer/defense-sessions/${id}`, label: 'Xem phiên bảo vệ được phân công' }),
 } }
-const defenseStandby: Rule = { entities: ['DEFENSE_SESSION'], feature: 'defenseScheduleEnabled', targets: {
-  student: { url: '/project/defense', label: 'Xem lịch bảo vệ đồ án hiện tại' },
-  lecturer: id => ({ url: `/lecturer/defense-sessions/${id}`, label: 'Xem phiên bảo vệ được phân công' }),
-  department: { url: '/department/portfolio', label: 'Xem danh mục đồ án bảo vệ' },
-} }
+const defenseStandby: Rule = {
+  entities: ['DEFENSE_SESSION'],
+  feature: 'defenseScheduleEnabled',
+  rolePriority: ['student', 'department', 'lecturer'],
+  targets: {
+    student: { url: '/project/defense', label: 'Xem lịch bảo vệ đồ án hiện tại' },
+    lecturer: id => ({ url: `/lecturer/defense-sessions/${id}`, label: 'Xem phiên bảo vệ được phân công' }),
+    department: { url: '/department/portfolio', label: 'Xem danh mục đồ án bảo vệ' },
+  },
+}
 const gate3Schedule: Rule = { entities: ['GATE_SESSION_SCRIPT'], targets: {
   student: { url: '/project/timeline', label: 'Xem lịch cổng kiểm duyệt 3 của đồ án' },
   lecturer: { url: '/review/gate-assignments', label: 'Xem lịch cổng kiểm duyệt 3 được phân công' },
@@ -101,13 +122,22 @@ const gates: Rule = { entities: ['PROJECT_GATE', 'PROJECT', 'REVIEW_GATE', 'GATE
 const gateQueue: Rule = { ...gates, entities: [...gates.entities, 'REVIEW_GATE_ASSIGNMENT'], targets: { ...gates.targets,
   lecturer: { url: '/review/gate-assignments', label: 'Mở hàng đợi thẩm định' },
 } }
-const gateDeadlineChangeRequested: Rule = { ...gates, targets: { ...gates.targets,
-  department: { url: '/department/projects/progress-matrix?tab=deadlines', label: 'Mở hàng đợi đề nghị dời hạn Gate' },
-} }
-const gateSla: Rule = { entities: ['PROJECT_GATE', 'REVIEW_GATE', 'PROJECT'], targets: {
-  lecturer: { url: '/review/gate-assignments', label: 'Mở hàng đợi thẩm định' },
-  department: { url: '/department/projects/progress-matrix', label: 'Mở ma trận tiến trình' },
-} }
+const gateDeadlineChangeRequested: Rule = {
+  ...gates,
+  rolePriority: ['department', 'lecturer', 'student'],
+  targets: {
+    ...gates.targets,
+    department: { url: '/department/projects/progress-matrix?tab=deadlines', label: 'Mở hàng đợi đề nghị dời hạn Gate' },
+  },
+}
+const gateSla: Rule = {
+  entities: ['PROJECT_GATE', 'REVIEW_GATE', 'PROJECT'],
+  rolePriority: ['department', 'lecturer'],
+  targets: {
+    lecturer: { url: '/review/gate-assignments', label: 'Mở hàng đợi thẩm định' },
+    department: { url: '/department/projects/progress-matrix', label: 'Mở ma trận tiến trình' },
+  },
+}
 const projectReviewSla: Rule = { entities: ['PROJECT_REVIEW'], targets: {
   department: { url: '/department/projects/review', label: 'Mở hàng đợi thẩm định đề cương' },
 } }
@@ -120,6 +150,7 @@ const blueprintStaff: Rule = {
 }
 const blueprintPublished: Rule = {
   entities: ['ACADEMIC_BLUEPRINT'],
+  rolePriority: ['student', 'department', 'lecturer'],
   targets: {
     student: { url: '/team', label: 'Xem nhóm & đăng ký theo khung học kỳ' },
     lecturer: ownProjects,
@@ -128,10 +159,46 @@ const blueprintPublished: Rule = {
 }
 const blueprintApplied: Rule = {
   entities: ['PROJECT'],
+  rolePriority: ['student', 'department', 'lecturer'],
   targets: {
-    student: { url: '/project/review-gates', label: 'Xem lộ trình cổng kiểm duyệt' },
+    student: { url: '/project/timeline', label: 'Xem lộ trình cổng kiểm duyệt' },
     lecturer: ownProjects,
     department: id => ({ url: `/department/projects/${id}/governance`, label: 'Xem điều phối đồ án' }),
+  },
+}
+const accountLockedWithObligations: Rule = {
+  entities: ['USER', 'ACCOUNT'],
+  rolePriority: ['department', 'admin'],
+  targets: {
+    department: { url: '/department/portfolio', label: 'Kiểm tra đồ án bị ảnh hưởng' },
+    admin: id => ({ url: `/admin/access/users/${id}`, label: 'Xem hồ sơ tài khoản' }),
+  },
+}
+const workingAgreementPublished: Rule = {
+  entities: ['PROJECT', 'WORKING_AGREEMENT'],
+  targets: {
+    student: { url: '/project/agreement', label: 'Xem cam kết làm việc nhóm' },
+    lecturer: ownProjects,
+  },
+}
+const rubricApprovalRequested: Rule = {
+  entities: ['RUBRIC', 'RUBRIC_VERSION'],
+  targets: {
+    department: { url: '/academic/rubrics', label: 'Mở quản lý bộ tiêu chí Rubric' },
+  },
+}
+const profileVerification: Rule = {
+  entities: ['USER', 'ACADEMIC_PROFILE', 'STUDENT_QUALIFICATION'],
+  targets: {
+    student: { url: '/profile', label: 'Xem hồ sơ học vụ cá nhân' },
+    department: { url: '/academic/profile-verifications', label: 'Mở xác minh hồ sơ sinh viên' },
+  },
+}
+const studentQualificationVerified: Rule = {
+  entities: ['USER', 'STUDENT_QUALIFICATION', 'ACADEMIC_PROFILE'],
+  targets: {
+    student: { url: '/project/overview', label: 'Xem lộ trình đăng ký đồ án' },
+    department: { url: '/department/student-qualifications', label: 'Xem điều kiện sinh viên' },
   },
 }
 
@@ -179,6 +246,20 @@ const rules: Record<string, Rule | null> = {
   ACADEMIC_BLUEPRINT_APPROVAL_RECORDED: blueprintStaff,
   ACADEMIC_BLUEPRINT_PUBLISHED: blueprintPublished,
   ACADEMIC_BLUEPRINT_APPLIED: blueprintApplied,
+  // E2E-62: 13 previously missing backend notification types
+  ACCOUNT_LOCKED_WITH_OBLIGATIONS: accountLockedWithObligations,
+  WORKING_AGREEMENT_PUBLISHED: workingAgreementPublished,
+  FINAL_SUBMISSION_REOPENED: finalSubmission,
+  REVIEW_GATE_REOPENED: gates,
+  PROJECT_DEPARTMENT_DECISION_RECORDED: proposal,
+  PROJECT_PROPOSAL_LEAD_OVERRIDE: proposal,
+  TEAM_LEADER_FORCED: leaderChange,
+  TEAM_UNLOCKED_BY_DEPARTMENT: team,
+  RUBRIC_APPROVAL_REQUESTED: rubricApprovalRequested,
+  ACADEMIC_PROFILE_VERIFIED: profileVerification,
+  STUDENT_QUALIFICATION_VERIFIED: studentQualificationVerified,
+  STUDENT_ACCOUNTS_IMPORTED_PENDING_VERIFICATION: profileVerification,
+  ACTION_ITEM_ASSIGNED: meetingAction,
 }
 
 export function resolveNotificationLink(

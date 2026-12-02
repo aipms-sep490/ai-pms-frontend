@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
+import { useParams } from 'react-router-dom'
 import { useExecutionAccess } from '../execution/context/ExecutionAccessContext'
 import * as api from '../../services/api/cold.api'
 import type { ColdChecklist, ColdChecklistItem, ColdSubmission } from '../../services/api/cold.api'
@@ -29,6 +30,25 @@ export function ColdChecklistPage() {
       actor={actor}
       routeBase={routeBase}
       canManageStructure={canManageStructure}
+    />
+  )
+}
+
+/** NAV-01: Read-only Department Staff route inside DepartmentProjectLayout (without ExecutionAccessContext). */
+export function DepartmentColdChecklistPage() {
+  const { projectId } = useParams()
+  const numericId = Number(projectId)
+  if (!Number.isSafeInteger(numericId) || numericId <= 0) {
+    return <ColdError message="Mã đồ án không hợp lệ để xem hồ sơ Chấm nguội." />
+  }
+  return (
+    <ColdChecklistBody
+      key={numericId}
+      projectId={numericId}
+      projectTitle="Hồ sơ đồ án"
+      actor="department"
+      routeBase={`/department/projects/${numericId}`}
+      canManageStructure={false}
     />
   )
 }
@@ -90,7 +110,7 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, actor, routeB
     reload()
   }
 
-  const allBlockers = Array.from(new Set([...(checklist?.blockers ?? []), ...(progress?.blockers ?? [])]))
+  const lockBlockers = Array.from(new Set(checklist?.blockers ?? []))
   const showLockVerdict = Boolean(checklist && (canManageStructure || checklist.canLock || actor !== 'student'))
 
   const items = checklist?.items ?? []
@@ -154,16 +174,17 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, actor, routeB
     title="Chấm nguội theo ngành"
     projectTitle={projectTitle}
     eyebrow={projectCode ? `Chấm nguội · ${projectCode}` : `Chấm nguội · ${projectTitle}`}
-    backTo={actor === 'student' ? undefined : `${routeBase}/workspace`}
+    backTo={actor === 'student' ? undefined : actor === 'department' ? `${routeBase}/final-submission` : `${routeBase}/workspace`}
     description={actor === 'student' ? 'Nộp từng báo cáo theo ngành hoặc cá nhân được giao trước hạn. Hội đồng sẽ chấm sau khi khóa gói.' : 'Theo dõi báo cáo chấm nguội của nhóm theo từng ngành và cá nhân.'}
     action={
       <Button variant="secondary" size="sm" icon="refresh" aria-label="Làm mới" onClick={reload} disabled={loading} />
     }
   >
-    {loading ? <ColdLoading /> : error ? <ColdError message={error} retry={reload} /> : !checklist ? <WorkspaceEmptyState title="Chưa có checklist báo cáo" message="Hệ thống chưa trả về checklist chấm nguội cho đồ án này." /> : <>
+    {loading && !checklist ? <ColdLoading /> : error && !checklist ? <ColdError message={error} retry={reload} /> : !checklist ? <WorkspaceEmptyState title="Chưa có checklist báo cáo" message="Hệ thống chưa trả về checklist chấm nguội cho đồ án này." /> : <>
+      {error && <ColdError message={error} retry={reload} />}
       {showLockVerdict && (
         <ActionVerdict
-          actions={[{ code: 'LOCK_COLD_PACKAGE', allowed: checklist.canLock, reasons: allBlockers }]}
+          actions={[{ code: 'LOCK_COLD_PACKAGE', allowed: checklist.canLock, reasons: lockBlockers }]}
           actionCode="LOCK_COLD_PACKAGE"
           status="ready"
           okLabel="Đủ điều kiện khóa gói"
@@ -502,8 +523,8 @@ function ColdItemRow({ item, onChanged, onConflict }: {
               <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">Tệp đính kèm ({latest.files.length})</span>
               <label className="cold-file-picker">
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">upload_file</span>
-                <span>Chọn tệp đính kèm (.pdf, .docx, .zip)</span>
-                <input type="file" accept=".pdf,.docx,.zip" disabled={busy} onChange={uploadFile} />
+                <span>Chọn tệp đính kèm (.pdf, .docx, .xlsx, .pptx, ảnh, .zip, .mp4)</span>
+                <input type="file" accept=".pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.zip,.mp4" disabled={busy} onChange={uploadFile} />
               </label>
             </div>
             <ul className="cold-file-list">

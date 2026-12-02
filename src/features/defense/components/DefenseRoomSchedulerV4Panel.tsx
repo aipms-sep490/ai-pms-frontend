@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { localDateTime, toUtcDateTime } from '../../execution/execution-utils'
 import type { PeriodDefenseRoomSchedulingConfig, StandbyPoolMember } from '../defense-v4-api'
 
 const SINGLE_SLOTS = [
@@ -81,13 +82,12 @@ export function DefenseRoomSchedulerV4Panel({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-xs text-ink-soft">
-          Mốc kết thúc cửa sổ chấm Cold (UTC ISO)
+          Mốc kết thúc cửa sổ chấm Cold (giờ Việt Nam)
           <input
-            type="text"
+            type="datetime-local"
             className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm"
-            value={coldEnd}
-            onChange={e => setColdEnd(e.target.value)}
-            placeholder="2026-12-10T10:00:00Z"
+            value={localDateTime(coldEnd)}
+            onChange={e => setColdEnd(toUtcDateTime(e.target.value) ?? '')}
           />
         </label>
         <label className="text-xs text-ink-soft">
@@ -158,7 +158,7 @@ export function DefenseRoomSchedulerV4Panel({
               <option value="">Chọn GK dự phòng…</option>
               {standbyPool.map(member => (
                 <option key={member.id} value={member.userId}>
-                  {member.fullName} (#{member.userId})
+                  {member.fullName}
                 </option>
               ))}
             </select>

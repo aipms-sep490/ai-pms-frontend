@@ -41,9 +41,11 @@ const formatDue = (value?: string | null) => {
 export function AssistantStructuredReportView({
   report,
   onOpenTarget,
+  canOpenTarget,
 }: {
   report: AssistantStructuredReport
   onOpenTarget?: (target: string, resourceId?: number | null) => void
+  canOpenTarget?: (target: string, resourceId?: number | null) => boolean
 }) {
   const [filter, setFilter] = useState<'ALL' | AssistantDiagnosticItem['category']>('ALL')
   const categories = useMemo(
@@ -136,7 +138,7 @@ export function AssistantStructuredReportView({
                 </p>
               )}
 
-              {onOpenTarget && item.target && (
+              {onOpenTarget && item.target && (!canOpenTarget || canOpenTarget(item.target, item.resourceId)) && (
                 <div className="assistant-diagnostic-actions">
                   <button
                     type="button"

@@ -50,7 +50,9 @@ function SessionChatDock({ userId }: { userId: string }) {
   }, [expanded])
 
   useEffect(() => {
-    if (unreadCount > prevUnreadRef.current && !expanded) {
+    const previous = prevUnreadRef.current
+    prevUnreadRef.current = unreadCount
+    if (unreadCount > previous && !expanded) {
       const room = inbox?.items?.find(r => r.unreadCount > 0) || inbox?.items?.[0]
       if (room) {
         setIncomingToast({
@@ -62,7 +64,6 @@ function SessionChatDock({ userId }: { userId: string }) {
         return () => clearTimeout(timer)
       }
     }
-    prevUnreadRef.current = unreadCount
   }, [unreadCount, expanded, inbox?.items])
 
   useEffect(() => {

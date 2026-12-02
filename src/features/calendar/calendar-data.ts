@@ -108,7 +108,9 @@ export async function loadCalendarAttention(input: CalendarLoaderInput, apis: Ca
       })(),
       loadActions(role === 'student' ? 'next-actions' : 'triage-queue', role === 'student' ? 'Việc cần làm của sinh viên' : 'Việc cần xử lý của giảng viên', () => role === 'student' ? apis.getStudentNextActions(input.signal) : apis.getSupervisorTriageQueue(input.signal)),
     ])
-    result.sources.push({ id: 'progress-report-deadline', label: 'Hạn báo cáo tiến độ', state: 'unsupported', message: 'Kỳ báo cáo hiện chưa kèm hạn nộp cụ thể.' })
+    if (!result.calendar.some(item => item.sourceType === 'PROGRESS_REPORT')) {
+      result.sources.push({ id: 'progress-report-deadline', label: 'Hạn báo cáo tiến độ', state: 'unsupported', message: 'Kỳ báo cáo hiện chưa kèm hạn nộp cụ thể.' })
+    }
     if (!scopedCalendarReady && dashboard && !input.signal?.aborted) await loadStudentCalendarFallback(dashboard, result, apis, input.signal)
     return { ...result, attention: sort(result.attention) }
   }

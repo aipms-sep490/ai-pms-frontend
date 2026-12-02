@@ -242,7 +242,7 @@ export function AcademicBlueprintPanel({
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
                       {gateRules.length > 0 && (
                         <span>
                           Cổng kiểm duyệt ({gateRules.length}):{' '}
@@ -314,7 +314,7 @@ export function AcademicBlueprintPanel({
                         </button>
                       </>
                     )}
-                    {bp.status !== 'PUBLISHED' && bp.status !== 'RETIRED' && (
+                    {bp.status !== 'PUBLISHED' && bp.status !== 'RETIRED' && actorDepartmentId === bp.leadDepartmentId && (
                       <button
                         type="button"
                         disabled={busyId === bp.id}
@@ -328,7 +328,7 @@ export function AcademicBlueprintPanel({
                         Công bố
                       </button>
                     )}
-                    {bp.status === 'PUBLISHED' && (
+                    {bp.status === 'PUBLISHED' && actorDepartmentId === bp.leadDepartmentId && (
                       <button
                         type="button"
                         disabled={busyId === bp.id}
@@ -425,7 +425,7 @@ export function AcademicBlueprintPanel({
       {modalOpen && actorDepartmentId && (
         <BlueprintDraftModal
           semesterId={semesterId}
-          leadDepartmentId={actorDepartmentId}
+          leadDepartmentId={editingBlueprint?.leadDepartmentId ?? actorDepartmentId}
           departments={departments}
           editing={editingBlueprint}
           onClose={() => { setModalOpen(false); setEditingBlueprint(null) }}

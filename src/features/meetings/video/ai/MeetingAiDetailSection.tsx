@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { env } from '../../../../app/config/env'
 import * as meetingsApi from '../../../../services/api/meetings.api'
+import * as governanceApi from '../../../projects/api/project-governance-api'
 import * as milestonesApi from '../../../../services/api/milestones.api'
 import * as tasksApi from '../../../../services/api/tasks.api'
+import { ExecutionAccessContext } from '../../../execution/context/ExecutionAccessContext'
 import type { MilestoneDto } from '../../../../types/backend'
 import type { MeetingDetail } from '../../meeting-types'
 import type { MeetingAiActionItem } from './meeting-video-ai.types'
@@ -28,6 +30,7 @@ export function MeetingAiDetailSection({
   onApplySupervisorFeedback?: (draft: string) => void
   onMeetingChanged: () => void
 }) {
+  const access = useContext(ExecutionAccessContext)
   const isInAppVideo = env.videoMeetingEnabled && meeting.videoChannel === 'IN_APP_VIDEO'
   const showFeature = env.meetingAiEnabled
 
@@ -62,6 +65,8 @@ export function MeetingAiDetailSection({
         : null
 
     let description = item.description?.trim() || ''
+    let createdTaskId: number | null = null
+    const safeTitle = item.title.trim().slice(0, 255)
     if (milestoneId && canManage) {
       const meetingRef = `Nguồn: Trợ lý AI Cuộc họp #${meeting.id}: ${meeting.title}`
       const taskDesc = description ? `${description}\n\n${meetingRef}` : meetingRef
@@ -69,26 +74,38 @@ export function MeetingAiDetailSection({
         item.assigneeUserId && teamMemberUserIds.includes(item.assigneeUserId)
           ? [item.assigneeUserId]
           : []
+      const projectMajors = access?.project?.majors ?? []
+      const isInterdisciplinary =
+        access?.project?.academicScope?.projectMode === 'INTERDISCIPLINARY' || projectMajors.length > 1
+      const assigneeMajorId = item.assigneeUserId
+        ? access?.team?.members?.find(m => m.userId === item.assigneeUserId)?.majorId
+        : null
+      const primaryMajorId = assigneeMajorId ?? projectMajors[0]?.majorId ?? 0
       const createdTask = await tasksApi.createTask({
         milestoneId,
-        title: item.title,
+        title: safeTitle,
         description: taskDesc,
         priority: ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].includes(item.priority)
           ? item.priority
           : 'MEDIUM',
         dueAt,
         assigneeUserIds: assignees,
+        ...(isInterdisciplinary && primaryMajorId > 0
+          ? { disciplines: [{ majorId: primaryMajorId, role: 'PRIMARY' as const }] }
+          : {}),
       })
-      description = `[Task #${createdTask.id}] ${description}`.trim()
+      createdTaskId = createdTask.id
     }
 
-    await meetingsApi.createMeetingActionItem(meeting.id, {
-      title: item.title,
+    await governanceApi.createProjectActionItem(meeting.projectId, {
+      sourceType: 'MEETING',
+      meetingId: meeting.id,
+      title: safeTitle,
       description: description || null,
-      assigneeUserId: item.assigneeUserId,
+      ownerId: item.assigneeUserId ?? null,
+      taskId: createdTaskId,
+      milestoneId: milestoneId ?? null,
       dueAt,
-      status: 'OPEN',
-      concurrencyToken: meeting.concurrencyToken,
     })
     onMeetingChanged()
   }

@@ -86,13 +86,27 @@ describe('DocumentPreviewModal', () => {
     expect(download).toHaveBeenCalledTimes(1)
   })
 
-  it.each([['archive.zip', 1024], ['report.docx', 21 * 1024 * 1024]])('does not prefetch unsupported or oversized %s previews', async (fileName, fileSize) => {
+  it.each([['archive.rar', 1024], ['huge.zip', 6 * 1024 * 1024], ['report.docx', 21 * 1024 * 1024]])('does not prefetch unsupported or oversized %s previews', async (fileName, fileSize) => {
     const loadBlob = vi.fn().mockResolvedValue(new Blob(['content']))
     render(<DocumentPreviewModal open onClose={vi.fn()} fileName={String(fileName)} fileSize={Number(fileSize)} loadBlob={loadBlob} />)
     await screen.findByRole('alert')
     expect(loadBlob).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Tải về' }))
     await waitFor(() => expect(loadBlob).toHaveBeenCalledTimes(1))
+  })
+
+  it('previews bounded .zip archives as a safe read-only file tree (E2E-72)', async () => {
+    office.previewOfficeFile.mockResolvedValueOnce({
+      kind: 'ZIP_TREE',
+      paragraphs: [],
+      sheets: [],
+      zipEntries: [{ path: 'docs/README.md', sizeBytes: 512, compressedBytes: 256, isDirectory: false }],
+      truncated: false,
+    })
+    const loadBlob = vi.fn().mockResolvedValue(new Blob(['zip bytes'], { type: 'application/zip' }))
+    render(<DocumentPreviewModal open fileId={44} onClose={vi.fn()} fileName="source.zip" fileSize={2048} loadBlob={loadBlob} />)
+    expect(await screen.findByText('docs/README.md')).toBeTruthy()
+    expect(office.previewOfficeFile).toHaveBeenCalledWith(expect.any(Blob), 'source.zip', expect.any(AbortSignal))
   })
 
   it('renders fallback card and triggers download for office files', async () => {

@@ -1,13 +1,15 @@
 import { HttpError } from '../../services/http/http-client'
+import { hasMappedHttpErrorCode, humanizeHttpError } from '../../services/http/humanize-http-error'
 import { Pagination } from '../../components/ui/Pagination'
 
 export function appealError(error: unknown): string {
   if (error instanceof HttpError) {
+    const code = error.problem?.code ?? error.problem?.errorCode
+    if (hasMappedHttpErrorCode(code)) return humanizeHttpError(error)
     if (error.status === 401) return 'Phiên đăng nhập cần được xác minh lại.'
     if (error.status === 403 || error.status === 404) return 'Chức năng hoặc dữ liệu này không khả dụng trong phạm vi của bạn.'
     if (error.status === 409) return 'Dữ liệu đã thay đổi. Nội dung nháp vẫn được giữ; hãy đối chiếu dữ liệu mới và xác nhận lại trước khi thao tác.'
-    const errors = error.problem?.errors
-    return [error.problem?.code, error.problem?.detail, ...(errors ? Object.values(errors).flat() : [])].filter(Boolean).join(' · ') || 'Dữ liệu chưa đáp ứng điều kiện của hệ thống.'
+    return humanizeHttpError(error, 'Dữ liệu chưa đáp ứng điều kiện của hệ thống.')
   }
   return 'Chưa đồng bộ được dữ liệu. Hãy thử tải lại.'
 }

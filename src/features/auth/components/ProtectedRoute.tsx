@@ -5,9 +5,9 @@ import { PageLoading } from '../../../components/ui/PageLoading'
 
 export function ProtectedRoute({ children }: { children: ReactNode }) {
   const location = useLocation()
-  const { status, restoreSession } = useAuthSession()
+  const { status, session, restoreSession } = useAuthSession()
 
-  if (status === 'restoring' || status === 'refreshing') {
+  if (status === 'restoring' || (status === 'refreshing' && !session)) {
     return <PageLoading fullPage />
   }
 
@@ -24,7 +24,7 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
     )
   }
 
-  if (status !== 'authenticated') {
+  if (status !== 'authenticated' && !(status === 'refreshing' && session)) {
     const from = `${location.pathname}${location.search}${location.hash}`
     return <Navigate to="/login" replace state={{ from }} />
   }

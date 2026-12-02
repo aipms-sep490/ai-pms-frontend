@@ -30,6 +30,8 @@ export function DepartmentProjectLayout() {
   ] : []
 
   const secondaryLinks: [string, string][] = projectId ? [
+    ['Review Gates (G1–G3)', `/department/projects/${projectId}/review-gates`],
+    ...(env.coldReportEnabled ? [['Chấm nguội (Cold)', `/department/projects/${projectId}/cold-reports`] as [string, string]] : []),
     ['Yêu cầu bàn giao', `/department/projects/${projectId}/final-requirements`],
     ['Hồ sơ bàn giao', `/department/projects/${projectId}/final-submission`],
     ['Kho tệp', `/department/projects/${projectId}/files`],
@@ -86,20 +88,23 @@ export function DepartmentProjectLayout() {
           </label>
 
           <div className="hidden flex-wrap items-center gap-1.5 md:flex">
-            {primaryLinks.map(([title, to]) => (
-              <NavLink
-                key={to}
-                to={to}
-                end
-                className={({ isActive }) =>
-                  `inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg border px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-                    isActive ? 'border-primary/20 bg-primary-subtle text-primary' : 'border-transparent text-ink-soft hover:bg-primary-subtle hover:text-primary'
-                  }`
-                }
-              >
-                {title}
-              </NavLink>
-            ))}
+            {primaryLinks.map(([title, to]) => {
+              const active = currentPath === to
+              return (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end
+                  className={({ isActive }) =>
+                    `inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg border px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                      isActive || active ? 'border-primary/20 bg-primary-subtle text-primary' : 'border-transparent text-ink-soft hover:bg-primary-subtle hover:text-primary'
+                    }`
+                  }
+                >
+                  {title}
+                </NavLink>
+              )
+            })}
 
             {/* Secondary dropdown */}
             <div className="relative shrink-0" ref={dropdownRef} onKeyDown={event => {

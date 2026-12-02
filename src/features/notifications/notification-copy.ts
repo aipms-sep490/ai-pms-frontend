@@ -524,6 +524,91 @@ const copyByType: Record<string, { title: string; content: string; label: string
     label: 'Lộ trình đồ án',
     icon: 'rocket_launch',
   },
+  // E2E-62: 14 missing backend notification copy entries
+  ACCOUNT_LOCKED_WITH_OBLIGATIONS: {
+    title: 'Cảnh báo khóa tài khoản đang có nghĩa vụ học vụ',
+    content: 'Một tài khoản đang tham gia đồ án hoặc hội đồng vừa bị khóa. Cán bộ Khoa cần kiểm tra và phân công thay thế kịp thời.',
+    label: 'Cảnh báo học vụ',
+    icon: 'gpp_maybe',
+  },
+  WORKING_AGREEMENT_PUBLISHED: {
+    title: 'Cam kết làm việc nhóm đã được công bố',
+    content: 'Cam kết làm việc nhóm đã có hiệu lực. Các thành viên vui lòng vào xem và xác nhận để kích hoạt đồ án.',
+    label: 'Cam kết nhóm',
+    icon: 'handshake',
+  },
+  FINAL_SUBMISSION_REOPENED: {
+    title: 'Gói bàn giao cuối kỳ đã được mở lại',
+    content: 'Khoa đã mở lại gói bàn giao cuối kỳ để nhóm cập nhật hồ sơ trước khi gửi duyệt khóa lại.',
+    label: 'Bàn giao cuối kỳ',
+    icon: 'lock_open',
+  },
+  REVIEW_GATE_REOPENED: {
+    title: 'Cổng kiểm duyệt đã được mở lại',
+    content: 'Khoa chủ trì đã mở lại cổng kiểm duyệt để tiếp tục bổ sung minh chứng hoặc thẩm định lại.',
+    label: 'Cổng kiểm duyệt',
+    icon: 'restart_alt',
+  },
+  PROJECT_DEPARTMENT_DECISION_RECORDED: {
+    title: 'Khoa đã ghi nhận quyết định thẩm định đề cương',
+    content: 'Một bộ môn tham gia đã cập nhật kết quả thẩm định cho đề cương đồ án. Vui lòng theo dõi trạng thái hồ sơ.',
+    label: 'Thẩm định đề cương',
+    icon: 'fact_check',
+  },
+  PROJECT_PROPOSAL_LEAD_OVERRIDE: {
+    title: 'Khoa chủ trì đã thực hiện quyết định vượt cấp (Lead Override)',
+    content: 'Sau khi hết hạn SLA phối hợp liên khoa, Khoa chủ trì đã ghi nhận quyết định cuối cùng cho đề cương đồ án.',
+    label: 'Thẩm định liên khoa',
+    icon: 'gavel',
+  },
+  TEAM_LEADER_FORCED: {
+    title: 'Khoa đã chỉ định Trưởng nhóm mới',
+    content: 'Cán bộ bộ môn đã cập nhật vai trò Trưởng nhóm cho nhóm đồ án để bảo đảm điều phối thông suốt.',
+    label: 'Nhóm đồ án',
+    icon: 'manage_accounts',
+  },
+  TEAM_UNLOCKED_BY_DEPARTMENT: {
+    title: 'Khoa đã mở khóa chỉnh sửa nhóm',
+    content: 'Cán bộ bộ môn đã mở khóa tạm thời đội hình nhóm. Hãy kiểm tra và hoàn tất cập nhật thành viên.',
+    label: 'Nhóm đồ án',
+    icon: 'lock_open',
+  },
+  RUBRIC_APPROVAL_REQUESTED: {
+    title: 'Có bộ tiêu chí Rubric chờ phê duyệt',
+    content: 'Một bộ tiêu chí đánh giá (Rubric) vừa được gửi lên để Khoa rà soát và công bố cho học kỳ.',
+    label: 'Bộ tiêu chí Rubric',
+    icon: 'grading',
+  },
+  ACADEMIC_PROFILE_VERIFIED: {
+    title: 'Hồ sơ học vụ đã được xác minh',
+    content: 'Thông tin ngành học và hồ sơ học vụ của bạn đã được Cán bộ Khoa xác minh hợp lệ.',
+    label: 'Hồ sơ học vụ',
+    icon: 'verified',
+  },
+  STUDENT_QUALIFICATION_VERIFIED: {
+    title: 'Điều kiện tham gia đồ án đã được xác nhận',
+    content: 'Khoa đã xác minh điều kiện/chứng chỉ tham gia đồ án của bạn. Bạn có thể tiếp tục bước lập nhóm và đăng ký.',
+    label: 'Điều kiện tham gia',
+    icon: 'verified_user',
+  },
+  STUDENT_ACCOUNTS_IMPORTED_PENDING_VERIFICATION: {
+    title: 'Có danh sách sinh viên mới chờ xác minh hồ sơ',
+    content: 'Hệ thống vừa nhập lô tài khoản sinh viên mới ở trạng thái chờ xác minh hồ sơ học vụ.',
+    label: 'Xác minh hồ sơ',
+    icon: 'how_to_reg',
+  },
+  ACTION_ITEM_ASSIGNED: {
+    title: 'Bạn được giao một đầu việc từ cuộc họp',
+    content: 'Một đầu việc theo dõi từ biên bản cuộc họp đồ án vừa được gán cho bạn. Hãy mở lịch họp để xem chi tiết.',
+    label: 'Đầu việc cuộc họp',
+    icon: 'assignment_ind',
+  },
+  MENTOR_REFERENCE_NOTE_SAVED: {
+    title: 'Mentor chuyên ngành đã gửi nhận xét tham khảo 20%',
+    content: 'Giảng viên hướng dẫn chuyên ngành vừa lưu nhận xét tham khảo cho sinh viên. GVHD chính có thể xem khi chấm 20% quá trình.',
+    label: 'Điểm quá trình 20%',
+    icon: 'rate_review',
+  },
 }
 
 const gateDecisionLabels: Record<string, string> = {
@@ -540,7 +625,7 @@ function isSafeLocalizedBackendText(text: string | null | undefined): text is st
   const trimmed = text.trim()
   if (trimmed.length < 4 || trimmed.length > 800) return false
   if (!/[À-ỹ]/u.test(trimmed)) return false
-  if (/@|\/internal\/|UNTRANSLATED|undefined|Review Gate|Defense Readiness|timeline|#[0-9]+/i.test(trimmed)) return false
+  if (/@|\/internal\/|UNTRANSLATED|undefined|Review Gate|Defense Readiness|timeline/i.test(trimmed)) return false
   if (/^Meeting starts soon:|Your meeting is starting soon|Open AI-PMS\s*>|^Meeting:\s*|^Project:\s*|^Start:\s*|^Location:\s*/im.test(trimmed)) return false
   return true
 }
@@ -622,12 +707,12 @@ export function notificationCopy(item: NotificationItem) {
 
   const type = /^[A-Z][A-Z0-9_]{0,79}$/.test(item.notificationType) ? item.notificationType : 'INVALID_NOTIFICATION_TYPE'
   console.warn('[notifications] Unsupported notification type:', type)
-  return {
+  return enrichCopy({
     title: 'Có cập nhật mới trên hệ thống',
     content: 'Hãy kiểm tra thông tin mới trong phạm vi bạn được cấp quyền.',
     label: 'Thông báo hệ thống',
     icon: 'notifications',
-  }
+  }, item)
 }
 
 export function notificationTime(value: string) {

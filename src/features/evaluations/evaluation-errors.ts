@@ -1,4 +1,5 @@
 import { HttpError } from '../../services/http/http-client'
+import { hasMappedHttpErrorCode, humanizeHttpError } from '../../services/http/humanize-http-error'
 
 export function isAssignmentRevoked(reason: unknown): boolean {
   return reason instanceof HttpError && (reason.problem?.code === 'ASSIGNMENT_REVOKED' || reason.problem?.errorCode === 'ASSIGNMENT_REVOKED')
@@ -35,12 +36,13 @@ export function evaluationError(reason: unknown): string {
     if (code === 'GATE_3_NOT_PASSED') {
       return 'Đồ án chưa vượt qua Gate 3 (GATE_3_NOT_PASSED); chưa thể gửi hoặc khóa gói bàn giao cuối kỳ.'
     }
-    if (reason.problem?.detail) return reason.problem.detail
+    if (hasMappedHttpErrorCode(code)) return humanizeHttpError(reason)
     if (reason.status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
     if (reason.status === 403) return 'Hệ thống không cấp quyền người chấm hoặc phạm vi học thuật cho tài nguyên này.'
     if (reason.status === 404) return 'Không tìm thấy assignment/evaluation trong phạm vi hiện tại.'
     if (reason.status === 409) return 'Evaluation, rubric hoặc final-submission package đã thay đổi. Dữ liệu hệ thống đã được tải lại; hãy kiểm tra trước thao tác mới.'
-    if (reason.status === 400 || reason.status === 422) return 'Dữ liệu điểm chưa hợp lệ hoặc chưa thỏa điều kiện chấm/chốt điểm.'
+    if (reason.status === 400 || reason.status === 422) return humanizeHttpError(reason, 'Dữ liệu điểm chưa hợp lệ hoặc chưa thỏa điều kiện chấm/chốt điểm.')
+    if (reason.problem?.detail) return humanizeHttpError(reason, 'Không thể xác nhận kết quả từ máy chủ. Tải lại dữ liệu trước khi tiếp tục.')
   }
   return 'Không thể xác nhận kết quả từ máy chủ. Tải lại dữ liệu trước khi tiếp tục.'
 }

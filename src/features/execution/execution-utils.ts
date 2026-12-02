@@ -51,6 +51,12 @@ export function dateTimeLabel(value?: string | null) {
 export function localDateTime(value?: string | null): string {
   if (!value) return ''
   const timestamp = utcTimestamp(value)
-  return Number.isFinite(timestamp) ? new Date(timestamp + 7 * 3600000).toISOString().slice(0, 16) : ''
+  if (!Number.isFinite(timestamp)) return ''
+  const date = new Date(timestamp + 7 * 3600000)
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 16)
 }
-export function toUtcDateTime(value: string): string | null { return value ? new Date(`${value}+07:00`).toISOString() : null }
+export function toUtcDateTime(value: string): string | null {
+  if (!value) return null
+  const date = new Date(`${value}+07:00`)
+  return Number.isNaN(date.getTime()) ? null : date.toISOString()
+}

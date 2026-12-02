@@ -1,4 +1,5 @@
 import { HttpError } from '../../services/http/http-client'
+import { hasMappedHttpErrorCode, humanizeHttpError } from '../../services/http/humanize-http-error'
 
 export interface AcademicError {
   message: string
@@ -37,8 +38,10 @@ export function academicError(reason: unknown, context: 'governance' | 'policy')
     if (reason.status === 401) return { message: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.' }
     if (reason.status === 404) return { message: context === 'policy' ? 'Không tìm thấy giai đoạn hoặc chưa có chính sách đang hiệu lực.' : 'Không tìm thấy cấu hình học vụ. Hãy tải lại danh sách để kiểm tra.', action: 'reload' }
     if (reason.status === 409) {
+      const code = reason.problem?.code ?? reason.problem?.errorCode
       // This shared identifier exists in the merged BE WorkflowErrorCodes contract.
-      if (reason.problem?.code === 'STALE_CONCURRENCY_TOKEN') return { message: 'Dữ liệu đã thay đổi. Hãy tải lại rồi chọn bản mới trước khi sửa tiếp.', action: 'reload' }
+      if (code === 'STALE_CONCURRENCY_TOKEN') return { message: 'Dữ liệu đã thay đổi. Hãy tải lại rồi chọn bản mới trước khi sửa tiếp.', action: 'reload' }
+      if (hasMappedHttpErrorCode(code)) return { message: humanizeHttpError(reason), action: 'reload' }
       return context === 'policy'
         ? { message: 'Chưa thể lưu chính sách do xung đột với dữ liệu hiện có. Hãy tải lại, đối chiếu phiên bản và điều kiện áp dụng trước khi sửa tiếp.', action: 'reload' }
         : { message: 'Cấu hình chưa thể lưu do xung đột với dữ liệu hiện có. Hãy kiểm tra mã, khoảng thời gian và trạng thái của các giai đoạn hoặc học kỳ trước khi lưu lại.' }

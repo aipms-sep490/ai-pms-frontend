@@ -124,10 +124,10 @@ describe('AiTelemetryDashboardPage', () => {
     expect(screen.getByText('Semantic ONNX Active')).toBeTruthy()
     expect(screen.getByText('OPENAI_claude-haiku-5-5')).toBeTruthy()
     expect(screen.getByText(/Tỉ lệ công việc quá hạn/)).toBeTruthy()
-    expect(screen.getByText('PASSED')).toBeTruthy()
+    expect(screen.getByText('Đạt')).toBeTruthy()
   })
 
-  it('triggers vector embedding re-indexing and refreshes telemetry', async () => {
+  it('triggers vector embedding re-indexing after confirmation and refreshes telemetry', async () => {
     getAiTelemetrySummaryMock.mockResolvedValue(mockSummary)
     reindexKnowledgeEmbeddingsMock.mockResolvedValue({
       processedDocuments: 9,
@@ -142,6 +142,7 @@ describe('AiTelemetryDashboardPage', () => {
 
     const button = await screen.findByRole('button', { name: 'Re-index Vector RAG' })
     fireEvent.click(button)
+    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận Re-index' }))
 
     await waitFor(() => expect(reindexKnowledgeEmbeddingsMock).toHaveBeenCalledTimes(1))
     expect(await screen.findByText(/Đã cập nhật vector embedding cho 42 đoạn kiến thức/)).toBeTruthy()

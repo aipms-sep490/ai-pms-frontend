@@ -1,6 +1,12 @@
+// @ts-expect-error -- node types are intentionally absent from tsconfig.app.json
+import { existsSync, readFileSync } from 'node:fs'
+// @ts-expect-error -- node types are intentionally absent from tsconfig.app.json
+import { dirname, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { HttpError } from './http-client'
-import { humanizeHttpError } from './humanize-http-error'
+import { ERROR_CODE_MAP, humanizeHttpError } from './humanize-http-error'
+
+const testDir = dirname(decodeURIComponent(new URL(import.meta.url).pathname).replace(/^\/(?=[A-Za-z]:)/, ''))
 
 describe('humanizeHttpError', () => {
   it('translates browser network errors into natural Vietnamese', () => {
@@ -29,5 +35,33 @@ describe('humanizeHttpError', () => {
   it('returns the provided fallback for unknown or empty failures', () => {
     expect(humanizeHttpError(null, 'Thử lại sau.')).toBe('Thử lại sau.')
     expect(humanizeHttpError(new Error('Something went wrong internally'), 'Không thể lưu biểu mẫu.')).toBe('Không thể lưu biểu mẫu.')
+  })
+
+  it('maps 100% of backend WorkflowErrorCodes.cs constants to Vietnamese (MAP-06)', () => {
+    expect(Object.keys(ERROR_CODE_MAP).length).toBeGreaterThanOrEqual(128)
+    for (const critical of [
+      'PROJECT_NOT_ACTIVE',
+      'EVALUATOR_ROLE_CONFLICT',
+      'INCOMPLETE_SCORES',
+      'RESULT_NOT_PUBLISHED',
+      'FILE_QUARANTINED',
+      'REGISTRATION_WINDOW_CLOSED',
+      'STALE_CONCURRENCY_TOKEN',
+      'INVALID_GATE_DEADLINE_ORDER',
+      'RESTRICTED_DELETE',
+      'BLUEPRINT_DUAL_APPROVAL_REQUIRED',
+    ]) {
+      expect(Object.hasOwn(ERROR_CODE_MAP, critical), `Missing critical code ${critical}`).toBe(true)
+    }
+    expect(ERROR_CODE_MAP.PROJECT_NOT_ACTIVE).not.toContain('khung kế hoạch')
+
+    const csPath = resolve(testDir, '../../../../ai-pms-backend/src/AIPMS.Application/Common/Exceptions/WorkflowErrorCodes.cs')
+    if (existsSync(csPath)) {
+      const source: string = readFileSync(csPath, 'utf8')
+      const codes = Array.from(source.matchAll(/public const string \w+\s*=\s*"([A-Z0-9_]+)"/g), (m: RegExpExecArray) => m[1])
+      expect(codes.length).toBeGreaterThanOrEqual(120)
+      const missing = codes.filter(code => !Object.hasOwn(ERROR_CODE_MAP, code))
+      expect(missing).toEqual([])
+    }
   })
 })

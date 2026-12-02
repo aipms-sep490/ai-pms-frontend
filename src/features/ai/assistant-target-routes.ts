@@ -40,7 +40,7 @@ export function resolveAssistantTargetPath(
   }
 
   if (routeBase.startsWith('/department/projects/')) {
-    const allowed = new Set(['files', 'final-submission', 'evidence', 'result', 'contributions', 'governance', 'committee', ...(env.defenseScheduleEnabled ? ['defense'] : [])])
+    const allowed = new Set(['files', 'final-submission', 'result', 'contributions', 'governance', 'committee', ...(env.defenseScheduleEnabled ? ['defense'] : [])])
     if (!allowed.has(target)) return null
     return `${routeBase}/${target}`
   }

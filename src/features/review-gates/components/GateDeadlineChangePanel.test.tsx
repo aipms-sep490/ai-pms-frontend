@@ -119,6 +119,8 @@ describe('Q-X-18 GateDeadlineChangePanel & DepartmentDeadlineRequestsPanel', () 
 
     fireEvent.change(screen.getByLabelText('Ghi chú xử lý đơn #88'), { target: { value: 'Đồng ý dời hạn 5 ngày' } })
     fireEvent.click(screen.getByRole('button', { name: 'Phê duyệt' }))
+    const confirmApprove = await screen.findByRole('button', { name: 'Xác nhận phê duyệt' })
+    fireEvent.click(confirmApprove)
 
     await waitFor(() => {
       expect(api.reviewGateDeadlineChangeRequest).toHaveBeenCalledWith(42, 88, {
@@ -128,5 +130,48 @@ describe('Q-X-18 GateDeadlineChangePanel & DepartmentDeadlineRequestsPanel', () 
       })
     })
     expect(onReload).toHaveBeenCalled()
+  })
+
+  it('preserves error banner when cancelling a pending request fails and staggers identical legacy gate deadlines (STG-11 / STG-22)', async () => {
+    vi.mocked(api.listGateDeadlineChangeRequests).mockResolvedValue([
+      {
+        id: 79,
+        projectId: 10,
+        gateInstanceId: 202,
+        gateCode: 'G2',
+        requestedSubmissionDueAt: '2026-12-15T10:00:00Z',
+        requestedReviewEndAt: '2026-12-17T10:00:00Z',
+        requestedRevisionDueAt: '2026-12-20T10:00:00Z',
+        reason: 'Lý do test',
+        status: 'PENDING',
+        requestedBy: 31,
+        createdAt: '2026-12-01T08:00:00Z',
+        concurrencyToken: 'tok-79',
+      },
+    ])
+    vi.mocked(api.cancelGateDeadlineChangeRequest).mockRejectedValue(new Error('Không thể hủy đơn lúc này'))
+
+    render(
+      <GateDeadlineChangePanel
+        projectId={10}
+        canRequest
+        gates={[
+          { code: 'G2', title: 'Cổng 2', status: 'PLANNED', windowEnd: '2026-12-10T10:00:00Z' },
+          { code: 'G3', title: 'Cổng 3', status: 'LOCKED', windowEnd: '2026-12-22T10:00:00Z' },
+        ]}
+      />,
+    )
+
+    await screen.findByText('Lý do test')
+
+    // Opening form on G3 with single windowEnd auto-staggers so no immediate red error appears
+    fireEvent.click(screen.getByRole('button', { name: 'Đề nghị dời hạn Gate' }))
+    expect(screen.queryByText(/Thứ tự mốc hạn chưa hợp lệ/i)).toBeNull()
+
+    // Failing cancel keeps the error visible even after reload
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy đề nghị' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận hủy' }))
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.getByText(/Không thể hủy đơn lúc này/i)).toBeTruthy()
   })
 })

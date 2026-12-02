@@ -27,6 +27,7 @@ import { AssistantStructuredReportView } from './AssistantStructuredReport'
 import { AssistantComposer } from './AssistantComposer'
 import { AssistantSourceInspector, type InspectedSource } from './AssistantSourceInspector'
 import { HttpError } from '../../../services/http/http-client'
+import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { Modal } from '../../../components/ui/Modal'
 
 type QuickCard = { icon: string; title: string; detail: string; query: string; mode?: AssistantToolMode }
@@ -130,6 +131,7 @@ export function AcademicAssistantPanel({
   onUseDraft,
   onOpenEvidence,
   onOpenTarget,
+  canOpenTarget,
   onOpenRubrics,
 }: {
   projectId?: number
@@ -148,6 +150,7 @@ export function AcademicAssistantPanel({
   onUseDraft?: (draft: AssistantDraft) => void
   onOpenEvidence?: (evidence: EvidenceReference) => void
   onOpenTarget?: (target: string, resourceId?: number | null) => void
+  canOpenTarget?: (target: string, resourceId?: number | null) => boolean
   onOpenRubrics?: () => void
 }) {
   const effectiveLayout = layout ?? (dock ? 'dock' : 'embedded')
@@ -494,9 +497,20 @@ export function AcademicAssistantPanel({
       }
     } catch (err) {
       if (!controller.signal.aborted) {
-        const message = err instanceof HttpError && [400, 409, 413].includes(err.status)
-          ? err.message
-          : 'Chưa nhận được phản hồi đầy đủ. Mở lại lịch sử để kiểm tra trước khi gửi lại.'
+        let message = 'Chưa nhận được phản hồi đầy đủ. Mở lại lịch sử để kiểm tra trước khi gửi lại.'
+        if (err instanceof HttpError) {
+          if (err.status === 401) {
+            message = 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để tiếp tục hỏi trợ lý AI.'
+          } else if (err.status === 403) {
+            message = humanizeHttpError(err, 'Bạn không có quyền truy cập trợ lý AI trong phạm vi này.')
+          } else if (err.status === 429) {
+            message = humanizeHttpError(err, 'Bạn đã vượt giới hạn tần suất hỏi trợ lý AI. Vui lòng chờ ít phút rồi thử lại.')
+          } else if (err.status === 503 || err.problem?.code === 'AI_FEATURE_DISABLED') {
+            message = humanizeHttpError(err, 'Trợ lý AI hiện đang tạm tắt hoặc gián đoạn trên môi trường này. Vui lòng thử lại sau.')
+          } else if ([400, 409, 413, 422].includes(err.status)) {
+            message = humanizeHttpError(err, err.message)
+          }
+        }
         setError(message)
         if (useStreamingConversation) {
           setTurns(current => current.map(turn => turn.id === turnId ? { ...turn, error: message } : turn))
@@ -647,7 +661,7 @@ export function AcademicAssistantPanel({
         />
 
         {item.structuredReport && item.structuredReport.items.length > 0 && (
-          <AssistantStructuredReportView report={item.structuredReport} onOpenTarget={onOpenTarget} />
+          <AssistantStructuredReportView report={item.structuredReport} onOpenTarget={onOpenTarget} canOpenTarget={canOpenTarget} />
         )}
 
         {item.insufficientEvidence && (

@@ -11,6 +11,8 @@ import { useClientPagination } from '../../../components/ui/useClientPagination'
 import { useCallback, useContext, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
 import { AcademicWorkflowContext } from '../../../app/context/academic-workflow-context'
+import { AuthSessionContext } from '../../auth/context/auth-session-context'
+import { getProjectPeriods } from '../api/governance-api'
 import { HttpError } from '../../../services/http/http-client'
 import { academicError, type AcademicError } from '../academic-error'
 import { AcademicField } from '../components/AcademicField'
@@ -61,12 +63,36 @@ async function readPolicies(id: number) {
 
 export function PeriodPolicyManagementPage() {
   const academicContext = useContext(AcademicWorkflowContext)
+  const authContext = useContext(AuthSessionContext)
+  const session = authContext?.session ?? null
   const { requestConfirmation, confirmationDialog } = useActionConfirmation()
   const periodId = Number(useParams().periodId)
   const validPeriodId = Number.isInteger(periodId) && periodId >= 1
-  const periodMeta = validPeriodId
+  const contextPeriodMeta = validPeriodId
     ? academicContext?.academic?.periods.find(item => item.id === periodId) ?? null
     : null
+  const [fallbackPeriodMeta, setFallbackPeriodMeta] = useState<{
+    id: number; code: string; name: string; periodType: string; status: string; startAt: string; endAt: string
+  } | null>(null)
+  useEffect(() => {
+    if (!validPeriodId || contextPeriodMeta || !session?.accessToken) {
+      setFallbackPeriodMeta(null)
+      return
+    }
+    const controller = new AbortController()
+    void getProjectPeriods(session.accessToken, { search: '' }, controller.signal, 1, 100)
+      .then(res => {
+        if (controller.signal.aborted) return
+        const found = res.items.find(p => p.id === periodId)
+        setFallbackPeriodMeta(found ? {
+          id: found.id, code: found.code, name: found.name, periodType: found.periodType,
+          status: found.status, startAt: found.startAt, endAt: found.endAt,
+        } : null)
+      })
+      .catch(() => { if (!controller.signal.aborted) setFallbackPeriodMeta(null) })
+    return () => controller.abort()
+  }, [validPeriodId, contextPeriodMeta, periodId, session?.accessToken])
+  const periodMeta = contextPeriodMeta ?? fallbackPeriodMeta
   const errorSummary = useRef<HTMLDivElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
   const [resolved, setResolved] = useState<{

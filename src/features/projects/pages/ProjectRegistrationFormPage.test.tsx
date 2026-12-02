@@ -42,7 +42,7 @@ vi.mock('../../../services/service-gateway', () => ({
 }))
 
 vi.mock('../../../app/config/env', () => ({
-  env: { isMockMode: false },
+  env: { isMockMode: false, aiSuiteEnabled: true },
 }))
 
 const baseTeam = {

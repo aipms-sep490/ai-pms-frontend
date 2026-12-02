@@ -52,7 +52,7 @@ describe('SupervisorExecutionRoute', () => {
   it('allows an assigned supervisor into an ACTIVE project execution route', async () => {
     auth.useAuthSession.mockReturnValue({ session: { user: { id: 5 } } }); api.getProject.mockResolvedValue({ id: 9, status: 'ACTIVE' }); api.getOwnAssignments.mockResolvedValue({ items: [{ id: 3, projectId: 9, isPrimary: true, endedAt: null }] })
     renderRoute()
-    expect(await screen.findByText('Supervisor tasks allowed · false · readOnly false')).toBeTruthy()
+    expect(await screen.findByText('Supervisor tasks allowed · true · readOnly false')).toBeTruthy()
     expect(api.getOwnAssignments).toHaveBeenCalledWith({ status: 'ACTIVE', page: 1, pageSize: 100 })
   })
   it.each(['FINAL_SUBMISSION', 'COMPLETED', 'ARCHIVED'])('opens a %s project in read-only mode for an assigned supervisor', async (status) => {
@@ -103,7 +103,7 @@ describe('SupervisorExecutionRoute', () => {
     api.getOwnAssignments.mockResolvedValueOnce({ items: [], totalPages: 2 })
       .mockResolvedValueOnce({ items: [{ id: 3, projectId: 9, isPrimary: true, endedAt: null }], totalPages: 2 })
     renderRoute()
-    expect(await screen.findByText('Supervisor tasks allowed · false · readOnly false')).toBeTruthy()
+    expect(await screen.findByText('Supervisor tasks allowed · true · readOnly false')).toBeTruthy()
     expect(api.getOwnAssignments).toHaveBeenNthCalledWith(2, { status: 'ACTIVE', page: 2, pageSize: 100 })
   })
 })
