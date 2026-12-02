@@ -12,9 +12,16 @@ import { displayLabel } from '../../../components/ui/display-label'
 import { dateTimeLabel } from '../../execution/execution-utils'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 
+function formatWindowMoment(raw?: string | null): string {
+  const trimmed = raw?.trim()
+  if (!trimmed) return ''
+  if (/^\d{4}-\d{2}-\d{2}T/.test(trimmed)) return dateTimeLabel(trimmed)
+  return trimmed
+}
+
 function formatGateWindow(start?: string | null, end?: string | null): string {
-  const s = start?.trim()
-  const e = end?.trim()
+  const s = formatWindowMoment(start)
+  const e = formatWindowMoment(end)
   if (s && e) return `${s} → ${e}`
   if (e) return `Hạn nộp: ${e}`
   if (s) return `Từ ${s}`
@@ -170,8 +177,41 @@ export function StudentReviewTimeline({
   const isDefenseReady = readiness?.isReady ?? timeline.isDefenseReady
   const isGateLocked = selectedGate?.status === 'PASSED' || selectedGate?.status === 'FAILED'
   const isCurrentGate = Boolean(selectedGate && selectedGate.code === timeline.currentGateCode)
+  const isGateFrozenInReview = Boolean(
+    selectedGate?.status === 'IN_REVIEW' && (
+      Boolean(selectedGate.latestPackageId)
+      || (selectedGate.latestRoundNumber ?? 0) > 0
+      || !timeline.capabilities.canSubmitPackage
+    ),
+  )
+  const submittedRound = selectedGate?.latestRoundNumber ?? (selectedGate?.latestPackageId ? 1 : null)
+  const mandatoryReqs = (selectedGate?.requirements ?? []).filter(req => req.isMandatory)
+  const acceptedMandatoryCount = mandatoryReqs.filter(req => req.verificationStatus === 'ACCEPTED').length
+  const visibleBlockingReasons = useMemo(() => {
+    if (!selectedGate) return []
+    const statusByCode = new Map<string, string>()
+    for (const req of selectedGate.requirements) {
+      statusByCode.set(req.code, req.verificationStatus)
+    }
+    return selectedGate.blockingReasons.filter((br) => {
+      if (
+        selectedGate.status === 'IN_REVIEW'
+        && br.code === 'EVIDENCE_REQUIRED'
+        && br.requirementCode
+        && statusByCode.get(br.requirementCode) === 'SUBMITTED'
+      ) {
+        return false
+      }
+      return true
+    })
+  }, [selectedGate])
+  const isOnlyMissingDraftChecklist = Boolean(
+    selectedGate?.status === 'PLANNED'
+    && visibleBlockingReasons.length > 0
+    && visibleBlockingReasons.every((br) => br.code === 'EVIDENCE_MISSING'),
+  )
   const canSubmitSelectedGate = Boolean(isAuthenticated && isLeader && selectedGate
-    && isCurrentGate && selectedGate.status !== 'LOCKED' && !isGateLocked
+    && isCurrentGate && selectedGate.status !== 'LOCKED' && !isGateLocked && !isGateFrozenInReview
     && (selectedGate.status === 'REVISION_REQUIRED' ? timeline.capabilities.canSubmitRevision : timeline.capabilities.canSubmitPackage))
 
   const getStatusBadge = (status: GateStatus) => {
@@ -191,13 +231,18 @@ export function StudentReviewTimeline({
     }
   }
 
-  const getVerificationBadge = (status: string) => {
+  const getVerificationBadge = (status: string, gateStatus?: GateStatus) => {
     switch (status) {
       case 'ACCEPTED':
         return <span className="inline-flex items-center whitespace-nowrap rounded-md bg-status-success-bg px-2 py-0.5 text-xs font-semibold text-status-success-text border border-status-success-border">✓ Chấp thuận</span>
       case 'REJECTED':
         return <span className="inline-flex items-center whitespace-nowrap rounded-md bg-status-error-bg px-2 py-0.5 text-xs font-semibold text-status-error-text border border-status-error-border">✕ Cần nộp lại</span>
+      case 'QUARANTINED':
+        return <span className="inline-flex items-center whitespace-nowrap rounded-md bg-status-error-bg px-2 py-0.5 text-xs font-semibold text-status-error-text border border-status-error-border">✕ Cách ly bảo mật</span>
       case 'SUBMITTED':
+        if (gateStatus === 'PLANNED') {
+          return <span className="inline-flex items-center whitespace-nowrap rounded-md bg-status-warning-bg px-2 py-0.5 text-xs font-semibold text-status-warning-text border border-status-warning-border">◷ Bản nháp (chưa gửi)</span>
+        }
         return <span className="inline-flex items-center whitespace-nowrap rounded-md bg-primary-subtle px-2 py-0.5 text-xs font-semibold text-primary border border-primary/20">◷ Đã nộp (chờ duyệt)</span>
       default:
         return <span className="inline-flex items-center whitespace-nowrap rounded-md bg-canvas px-2 py-0.5 text-xs font-medium text-ink-muted border border-hairline">Chưa nộp</span>
@@ -326,7 +371,7 @@ export function StudentReviewTimeline({
           <div className="mt-2.5 space-y-1 text-xs text-ink-soft">
             <div className="flex items-center justify-between gap-2">
               <span className="text-ink-muted">Hạn chót:</span>
-              <span className="shrink-0 whitespace-nowrap font-semibold text-ink">{selectedGate?.windowEnd || 'Theo kỳ'}</span>
+              <span className="shrink-0 whitespace-nowrap font-semibold text-ink">{formatWindowMoment(selectedGate?.submissionDueAt ?? selectedGate?.windowEnd) || 'Theo kỳ'}</span>
             </div>
             <div className="flex items-center justify-between gap-2">
               <span className="text-ink-muted">Trạng thái:</span>
@@ -485,7 +530,7 @@ export function StudentReviewTimeline({
                 Điều kiện tham gia:{' '}
                 <strong
                   className={
-                    selectedGate.status === 'PASSED'
+                    selectedGate.status === 'PASSED' || isGateFrozenInReview
                       ? 'text-status-success-text'
                       : selectedGate.status === 'REVISION_REQUIRED' && canSubmitSelectedGate
                       ? 'text-status-warning-text'
@@ -496,6 +541,8 @@ export function StudentReviewTimeline({
                 >
                   {selectedGate.status === 'PASSED'
                     ? 'Đã hoàn tất'
+                    : isGateFrozenInReview
+                    ? 'Đã nộp · Chờ thẩm định'
                     : selectedGate.status === 'REVISION_REQUIRED' && canSubmitSelectedGate
                     ? 'Được nộp bản sửa'
                     : selectedGate.reviewEligibility === 'BLOCKED'
@@ -506,12 +553,68 @@ export function StudentReviewTimeline({
             </div>
           </div>
 
-          {/* Blocker alert if any */}
-          {selectedGate.blockingReasons.length > 0 && (
-            <div className="rounded-lg border border-status-error-border bg-status-error-bg p-3.5 text-xs text-status-error-text">
-              <h4 className="font-bold">Lý do bị chặn / Yêu cầu khắc phục:</h4>
+          {/* Green confirmation banner once package is submitted and waiting for reviewers */}
+          {selectedGate.status === 'IN_REVIEW' && (
+            <div
+              role="status"
+              className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-status-success-border bg-status-success-bg p-3.5 text-xs text-status-success-text"
+            >
+              <div className="flex items-start gap-2.5">
+                <span className="material-symbols-outlined mt-0.5 shrink-0 text-[18px]" aria-hidden="true">task_alt</span>
+                <div>
+                  <p className="font-bold">
+                    Đã gửi gói hồ sơ thẩm định{submittedRound ? ` Vòng ${submittedRound}` : ''} — đang chờ Hội đồng Phản biện duyệt
+                  </p>
+                  <p className="mt-0.5">
+                    Hồ sơ đã được đóng băng để phản biện thẩm định. Chỉ cần chỉnh sửa và nộp vòng mới nếu Hội đồng chuyển cổng sang trạng thái Cần chỉnh sửa.
+                  </p>
+                </div>
+              </div>
+              {mandatoryReqs.length > 0 && (
+                <span className="inline-flex shrink-0 items-center rounded-full border border-status-success-border bg-card px-2.5 py-1 text-xs font-bold text-status-success-text">
+                  {acceptedMandatoryCount}/{mandatoryReqs.length} minh chứng bắt buộc đã duyệt
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* Readiness hint in PLANNED once all mandatory drafts are uploaded */}
+          {selectedGate.status === 'PLANNED'
+            && visibleBlockingReasons.length === 0
+            && mandatoryReqs.length > 0
+            && mandatoryReqs.every(req => Boolean(req.latestArtifact)) && (
+            <div
+              role="status"
+              className="flex items-start gap-2.5 rounded-lg border border-primary/25 bg-primary-subtle/70 p-3.5 text-xs text-ink"
+            >
+              <span className="material-symbols-outlined mt-0.5 shrink-0 text-[18px] text-primary" aria-hidden="true">info</span>
+              <div>
+                <p className="font-bold text-primary">
+                  Đã tải đủ {mandatoryReqs.length}/{mandatoryReqs.length} minh chứng bắt buộc ở dạng bản nháp — chưa gửi thẩm định
+                </p>
+                <p className="mt-0.5 text-ink-soft">
+                  Giảng viên phản biện chưa nhìn thấy tệp bản nháp cho đến khi Trưởng nhóm bấm <strong>Gửi hồ sơ thẩm định</strong> ở cuối bảng để chính thức chốt hồ sơ.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Blocker / missing-draft checklist if any */}
+          {visibleBlockingReasons.length > 0 && (
+            <div
+              className={
+                isOnlyMissingDraftChecklist
+                  ? 'rounded-lg border border-status-warning-border bg-status-warning-bg p-3.5 text-xs text-status-warning-text'
+                  : 'rounded-lg border border-status-error-border bg-status-error-bg p-3.5 text-xs text-status-error-text'
+              }
+            >
+              <h4 className="font-bold">
+                {isOnlyMissingDraftChecklist
+                  ? 'Minh chứng bắt buộc cần tải lên trước khi gửi thẩm định:'
+                  : 'Lý do bị chặn / Yêu cầu khắc phục:'}
+              </h4>
               <ul className="mt-1.5 list-disc pl-5 space-y-1">
-                {selectedGate.blockingReasons.map((br, idx) => (
+                {visibleBlockingReasons.map((br, idx) => (
                   <li key={idx}>
                     {br.requirementCode && <strong>[{br.requirementCode}]: </strong>}
                     {br.message}
@@ -712,13 +815,13 @@ export function StudentReviewTimeline({
                               </span>
                             ) : requiredCount > 1 && req.verificationStatus === 'REJECTED' ? (
                               <div className="space-y-1">
-                                {getVerificationBadge(req.verificationStatus)}
+                                {getVerificationBadge(req.verificationStatus, selectedGate.status)}
                                 <span className="block text-xs text-ink-muted">
                                   {acceptedCount} chấp thuận · {rejectedCount} yêu cầu sửa
                                 </span>
                               </div>
                             ) : (
-                              getVerificationBadge(req.verificationStatus)
+                              getVerificationBadge(req.verificationStatus, selectedGate.status)
                             )}
                           </td>
                           <td className="max-w-[320px] px-3.5 py-3 align-top">
@@ -749,11 +852,15 @@ export function StudentReviewTimeline({
                                 gateStatus: selectedGate.status,
                                 isCurrentGate,
                               })
-                              const capabilityAllowed = req.scope === 'COMMON'
+                              const capabilityAllowed = isGateFrozenInReview
+                                ? false
+                                : req.scope === 'COMMON'
                                 ? canSubmitSelectedGate
                                 : uploadCheck.allowed && !isGateLocked && selectedGate.status !== 'LOCKED'
                               const canUploadThis = uploadCheck.allowed && capabilityAllowed
-                              const reasonLabel = uploadCheck.reason || timeline.capabilities?.blockingReasons?.[0]
+                              const reasonLabel = isGateFrozenInReview
+                                ? `Đã đóng băng Vòng ${submittedRound ?? 1} — chờ Phản biện duyệt`
+                                : (uploadCheck.reason || timeline.capabilities?.blockingReasons?.[0])
 
                               if (!canUploadThis) {
                                 return (
@@ -801,17 +908,38 @@ export function StudentReviewTimeline({
 
               {onSubmitForReview && !isGateLocked && (
                 <div className="space-y-2 border-t border-hairline pt-3">
-                  <button type="button" disabled={!canSubmitSelectedGate || submittingGate || selectedGate.requirements.some(req => req.isMandatory && !req.latestArtifact)}
-                    className="min-h-10 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-hover disabled:bg-hairline disabled:text-ink-muted cursor-pointer"
-                    onClick={async () => {
-                      setSubmittingGate(true); setSubmitError(null)
-                      try { await onSubmitForReview(selectedGate.code) }
-                      catch (err) { setSubmitError(humanizeHttpError(err, 'Không thể gửi hồ sơ thẩm định.')) }
-                      finally { setSubmittingGate(false) }
-                    }}>
-                    {submittingGate ? 'Đang gửi...' : 'Gửi hồ sơ thẩm định'}
-                  </button>
-                  {submitError && <p role="alert" className="text-xs text-status-error-text">{submitError}</p>}
+                  {isGateFrozenInReview ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-status-success-border bg-status-success-bg px-3.5 py-2.5 text-xs text-status-success-text">
+                      <span className="inline-flex items-center gap-2 font-bold">
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">lock</span>
+                        Đã gửi gói hồ sơ thẩm định{submittedRound ? ` Vòng ${submittedRound}` : ''} — đang chờ Phản biện duyệt
+                      </span>
+                      <span className="font-medium">
+                        Nút gửi sẽ tự mở lại nếu Hội đồng yêu cầu chỉnh sửa.
+                      </span>
+                    </div>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        disabled={!canSubmitSelectedGate || submittingGate || selectedGate.requirements.some(req => req.isMandatory && !req.latestArtifact)}
+                        className="min-h-10 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-hover disabled:bg-hairline disabled:text-ink-muted cursor-pointer disabled:cursor-not-allowed"
+                        onClick={async () => {
+                          setSubmittingGate(true); setSubmitError(null)
+                          try { await onSubmitForReview(selectedGate.code) }
+                          catch (err) { setSubmitError(humanizeHttpError(err, 'Không thể gửi hồ sơ thẩm định.')) }
+                          finally { setSubmittingGate(false) }
+                        }}
+                      >
+                        {submittingGate
+                          ? 'Đang gửi...'
+                          : selectedGate.status === 'REVISION_REQUIRED'
+                          ? `Gửi lại hồ sơ thẩm định (Vòng ${(selectedGate.latestRoundNumber ?? 1) + 1})`
+                          : 'Gửi hồ sơ thẩm định'}
+                      </button>
+                      {submitError && <p role="alert" className="text-xs text-status-error-text">{submitError}</p>}
+                    </>
+                  )}
                 </div>
               )}
             </div>

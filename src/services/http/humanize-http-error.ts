@@ -11,6 +11,8 @@ const ERROR_CODE_MAP: Record<string, string> = {
   ADMIN_NOT_ACADEMIC_AUTHORITY: 'Tài khoản quản trị hệ thống (chưa có vai trò Cán bộ Khoa) không thể thực hiện thao tác học vụ này.',
   PROJECT_NOT_ACTIVE: 'Đồ án chưa chuyển sang trạng thái Đang thực hiện (ACTIVE) nên chưa thể áp dụng khung kế hoạch.',
   STALE_CONCURRENCY_TOKEN: 'Dữ liệu vừa được cập nhật bởi người khác. Vui lòng tải lại trang để lấy bản mới nhất rồi thử lại.',
+  GATE_ALREADY_SUBMITTED: 'Hồ sơ cổng này đã được gửi và đóng băng để Phản biện thẩm định. Chỉ có thể nộp vòng mới khi cổng chuyển sang trạng thái Cần chỉnh sửa.',
+  GATE_ALREADY_IN_REVIEW: 'Hồ sơ cổng này đã được gửi thẩm định và đang đóng băng chờ hội đồng đánh giá. Chỉ có thể nộp lại khi có yêu cầu chỉnh sửa.',
 }
 
 const EXACT_PHRASE_MAP: Array<[RegExp, string]> = [
