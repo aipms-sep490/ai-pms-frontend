@@ -150,6 +150,8 @@ export const ERROR_CODE_MAP: Record<string, string> = {
   DEFENSE_SCORE_REQUIRED: 'Vui lòng nhập đầy đủ điểm thành phần bảo vệ cần phục hồi trước khi chấp thuận khiếu nại vắng mặt.',
   RESULT_NOT_PUBLISHED: 'Kết quả đánh giá chưa được Khoa công bố chính thức nên chưa thể xem.',
   AI_HISTORY_SCOPE_CHANGED: 'Phạm vi truy cập đã thay đổi nên minh chứng của lần phân tích AI này không còn hiển thị.',
+  GATE_ALREADY_SUBMITTED: 'Hồ sơ cổng này đã được gửi và đóng băng để Phản biện thẩm định. Chỉ có thể nộp vòng mới khi cổng chuyển sang trạng thái Cần chỉnh sửa.',
+  GATE_ALREADY_IN_REVIEW: 'Hồ sơ cổng này đã được gửi thẩm định và đang đóng băng chờ hội đồng đánh giá. Chỉ có thể nộp lại khi có yêu cầu chỉnh sửa.',
 }
 
 export function hasMappedHttpErrorCode(code: string | null | undefined): boolean {

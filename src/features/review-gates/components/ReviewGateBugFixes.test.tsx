@@ -223,4 +223,120 @@ describe('Review Gate fixes regression (Bugs 1-5)', () => {
     const notesBox = screen.getByDisplayValue('Biên bản chấm G1 đã thông qua đầy đủ tiêu chí.')
     expect(notesBox).toBeTruthy()
   })
+
+  it('Bug 6 & 7: StudentReviewTimeline locks submit button with green submitted banner in IN_REVIEW, hides misleading EVIDENCE_REQUIRED blockers, and unlocks on REVISION_REQUIRED', () => {
+    const baseTimeline: StudentReviewTimelineDto = {
+      projectId: '20',
+      projectCode: 'PRJ-020',
+      projectName: 'Đồ án kiểm thử nộp G2',
+      projectMode: 'INTERDISCIPLINARY',
+      major: 'SE + MKT',
+      effectivePolicyVersion: '1',
+      currentGateCode: 'G2',
+      gates: [
+        {
+          gateInstanceId: '202',
+          code: 'G2',
+          title: 'Review Gate 2',
+          objective: 'MVP',
+          status: 'IN_REVIEW',
+          reviewEligibility: 'READY',
+          isRequired: true,
+          windowStart: null,
+          windowEnd: null,
+          latestPackageId: 8,
+          latestRoundNumber: 1,
+          blockingReasons: [
+            // Defensive check: even if stale/cached EVIDENCE_REQUIRED arrives for SUBMITTED item in IN_REVIEW, hide red box
+            { code: 'EVIDENCE_REQUIRED', requirementCode: 'MAJOR_SE', message: 'Minh chứng bắt buộc chưa được chấp thuận.' },
+          ],
+          requirements: [
+            {
+              id: '701',
+              code: 'MAJOR_SE',
+              title: 'Báo cáo SE',
+              type: 'FILE',
+              scope: 'COMMON',
+              isMandatory: true,
+              verificationStatus: 'SUBMITTED',
+              latestArtifact: {
+                version: 1,
+                filename: 'se-v1.pdf',
+                submittedAt: '2026-12-02T06:00:00Z',
+                submittedBy: 'Trần Minh Quân',
+              },
+            },
+          ],
+        },
+      ],
+      capabilities: {
+        canSubmitPackage: false,
+        canSubmitRevision: false,
+        blockingReasons: ['Đã gửi gói hồ sơ thẩm định Vòng 1 — đang chờ Hội đồng Phản biện duyệt.'],
+        isTeamLeader: true,
+      },
+    }
+
+    const onSubmitForReview = vi.fn().mockResolvedValue(undefined)
+    const { rerender } = render(
+      <StudentReviewTimeline
+        timeline={baseTimeline}
+        isLeader
+        onSubmitRevision={vi.fn()}
+        onSubmitForReview={onSubmitForReview}
+      />,
+    )
+
+    // Green confirmation banner shown with round number and progress chip
+    expect(screen.getByRole('status')).toBeTruthy()
+    expect(screen.getByText(/Đã gửi gói hồ sơ thẩm định Vòng 1 — đang chờ Hội đồng Phản biện duyệt/)).toBeTruthy()
+    expect(screen.getByText('0/1 minh chứng bắt buộc đã duyệt')).toBeTruthy()
+
+    // Submit button is locked/replaced so student cannot spam Round 2/3
+    expect(screen.queryByRole('button', { name: /Gửi hồ sơ thẩm định/ })).toBeNull()
+
+    // Misleading red blocker heading is NOT rendered for SUBMITTED items in IN_REVIEW
+    expect(screen.queryByText('Lý do bị chặn / Yêu cầu khắc phục:')).toBeNull()
+
+    // When Reviewer switches gate to REVISION_REQUIRED -> red blocker shows feedback & submit button unlocks for Round 2
+    const revisionTimeline: StudentReviewTimelineDto = {
+      ...baseTimeline,
+      gates: [
+        {
+          ...baseTimeline.gates[0],
+          status: 'REVISION_REQUIRED',
+          blockingReasons: [
+            { code: 'REVISION_REQUIRED', requirementCode: 'MAJOR_SE', message: 'Bổ sung sơ đồ kiến trúc.' },
+          ],
+          requirements: [
+            {
+              ...baseTimeline.gates[0].requirements[0],
+              verificationStatus: 'REJECTED',
+              reviewerFeedback: 'Bổ sung sơ đồ kiến trúc.',
+            },
+          ],
+        },
+      ],
+      capabilities: {
+        canSubmitPackage: true,
+        canSubmitRevision: true,
+        blockingReasons: [],
+        isTeamLeader: true,
+      },
+    }
+
+    rerender(
+      <StudentReviewTimeline
+        timeline={revisionTimeline}
+        isLeader
+        onSubmitRevision={vi.fn()}
+        onSubmitForReview={onSubmitForReview}
+      />,
+    )
+
+    expect(screen.getByText('Lý do bị chặn / Yêu cầu khắc phục:')).toBeTruthy()
+    expect(screen.getAllByText(/Bổ sung sơ đồ kiến trúc\./).length).toBeGreaterThanOrEqual(1)
+    const resubmitBtn = screen.getByRole('button', { name: 'Gửi lại hồ sơ thẩm định (Vòng 2)' }) as HTMLButtonElement
+    expect(resubmitBtn.disabled).toBe(false)
+  })
 })

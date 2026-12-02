@@ -477,6 +477,8 @@ export function AssignedReviewQueue({
                       ? 'neutral'
                       : req.verificationStatus === 'ACCEPTED'
                       ? 'success'
+                      : !req.latestArtifact
+                      ? 'neutral'
                       : isPartialApproval || isMyAccepted
                       ? 'info'
                       : 'warning'
@@ -490,6 +492,8 @@ export function AssignedReviewQueue({
                       ? (requiredCount > 1 ? `Đã duyệt (${acceptedCount}/${requiredCount})` : 'Đã duyệt')
                       : req.verificationStatus === 'REJECTED'
                       ? 'Yêu cầu nộp lại'
+                      : !req.latestArtifact
+                      ? (isAwaitingStudentPackage ? 'Chưa gửi thẩm định' : 'Chưa nộp')
                       : isPartialApproval
                       ? `${acceptedCount}/${requiredCount} phản biện đã chấp thuận · Chờ phản biện còn lại`
                       : isMyAccepted
@@ -657,9 +661,15 @@ export function AssignedReviewQueue({
                   <textarea
                     rows={3}
                     value={reviewNotes}
-                    disabled={isDecided}
+                    disabled={isDecided || isAwaitingStudentPackage}
                     onChange={(e) => setReviewNotes(e.target.value)}
-                    placeholder={isDecided ? 'Đợt thẩm định đã hoàn tất quyết định.' : 'Nhập chi tiết đánh giá, căn cứ quyết định, các điểm cần nhóm lưu ý...'}
+                    placeholder={
+                      isDecided
+                        ? 'Đợt thẩm định đã hoàn tất quyết định.'
+                        : isAwaitingStudentPackage
+                        ? 'Nhóm sinh viên chưa bấm Gửi hồ sơ thẩm định nên chưa thể nhập kết luận.'
+                        : 'Nhập chi tiết đánh giá, căn cứ quyết định, các điểm cần nhóm lưu ý...'
+                    }
                     className="mt-1 w-full rounded-lg border border-hairline bg-card p-2.5 text-xs text-ink focus:border-primary focus:outline-hidden disabled:bg-canvas disabled:text-ink-muted"
                   />
                 </div>

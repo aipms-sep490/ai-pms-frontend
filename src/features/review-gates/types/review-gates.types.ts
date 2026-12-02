@@ -198,6 +198,7 @@ export interface StudentReviewTimelineDto {
     canSubmitPackage: boolean
     canSubmitRevision: boolean
     blockingReasons: string[]
+    isTeamLeader?: boolean | null
   }
 }
 

@@ -67,7 +67,7 @@ export function StudentReviewTimelinePage() {
 
   // Leader state relies on real team/project capabilities (deny-by-default if session absent)
   const isLeader = !isLecturer && !isStaff && Boolean(auth?.session) && Boolean(
-    timeline?.capabilities.canSubmitPackage || timeline?.capabilities.canSubmitRevision,
+    timeline?.capabilities.isTeamLeader ?? (timeline?.capabilities.canSubmitPackage || timeline?.capabilities.canSubmitRevision),
   )
 
   const loadTimeline = useCallback(async (silent = false) => {
