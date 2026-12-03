@@ -298,7 +298,18 @@ select:disabled {
   width: 248px;
 }
 
-/* Optional Cobalt Academic Theme (opt-in via document.documentElement.dataset.theme = 'cobalt') */
+/* Explicit FAMS Orange Theme (default via VITE_UI_THEME=fams) */
+:root[data-theme="fams"] {
+  --color-primary: #C2410C;
+  --color-primary-hover: #9A3412;
+  --color-primary-subtle: #FFF3EB;
+  --color-table-header-bg: #FFF8F4;
+  --color-attention-bg: #FFF4EA;
+  --color-attention-border: #F37021;
+  --color-brand-teal: #39C58F;
+}
+
+/* Optional Cobalt Academic Theme (opt-in via VITE_UI_THEME=cobalt or document.documentElement.dataset.theme = 'cobalt') */
 :root[data-theme="cobalt"] {
   --color-primary: #1D4ED8;
   --color-primary-hover: #1E40AF;
@@ -306,6 +317,7 @@ select:disabled {
   --color-table-header-bg: #F8FAFC;
   --color-attention-bg: #EFF6FF;
   --color-attention-border: #2563EB;
+  --color-brand-teal: #0F766E;
 }
 
 @media (max-width: 1023px) {

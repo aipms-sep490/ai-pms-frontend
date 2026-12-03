@@ -8,7 +8,8 @@ export interface RoomDto {
   capacity: number
   status: string
   concurrencyToken: string
-  roomClusterType?: 'IT' | 'MKT' | 'INTERDISCIPLINARY' | string | null
+  roomClusterType?: 'IT' | 'MKT' | 'INTERDISCIPLINARY' | 'GENERAL' | string | null
+  equipmentTags?: string[] | null
   equipmentTagsJson?: string | null
 }
 

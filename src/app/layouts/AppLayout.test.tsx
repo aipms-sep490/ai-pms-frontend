@@ -113,10 +113,10 @@ describe('AppLayout & Navigation Shell', () => {
     const search = screen.getByRole('textbox', { name: 'Tên chức năng' })
     expect(document.activeElement).toBe(search)
     fireEvent.change(search, { target: { value: 'lich hop' } })
-    expect(screen.getByRole('button', { name: 'Lịch họp của đồ án' })).toBeDefined()
-    expect(screen.queryByRole('button', { name: 'Quản trị nền tảng' })).toBeNull()
+    expect(screen.getByRole('button', { name: /Lịch họp của đồ án/ })).toBeDefined()
+    expect(screen.queryByRole('button', { name: /Quản trị nền tảng/ })).toBeNull()
     fireEvent.keyDown(search, { key: 'ArrowDown' })
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Lịch họp của đồ án' }))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /Lịch họp của đồ án/ }))
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
     expect(screen.queryByRole('dialog')).toBeNull()
   })
@@ -133,9 +133,9 @@ describe('AppLayout & Navigation Shell', () => {
     expect(screen.getByRole('link', { name: 'Quản trị nền tảng' })).toBeDefined()
     expect(screen.queryByRole('link', { name: 'Thẩm định đề cương' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Tìm chức năng' }))
-    expect(screen.getByRole('button', { name: 'Phân quyền hệ thống' })).toBeDefined()
-    expect(screen.getByRole('button', { name: 'Thông báo' })).toBeDefined()
-    expect(screen.queryByRole('button', { name: 'Thẩm định đề cương' })).toBeNull()
+    expect(screen.getByRole('button', { name: /Phân quyền hệ thống/ })).toBeDefined()
+    expect(screen.getByRole('button', { name: /Thông báo/ })).toBeDefined()
+    expect(screen.queryByRole('button', { name: /Thẩm định đề cương/ })).toBeNull()
   })
 
   it('shows ACTIVE students the contribution, final-submission, and result routes', () => {
@@ -166,5 +166,44 @@ describe('AppLayout & Navigation Shell', () => {
     fireEvent.keyDown(window, { key: 'b', ctrlKey: true })
     expect(shell?.classList.contains('is-sidebar-collapsed')).toBe(false)
     expect(window.localStorage.getItem('aipms.sidebar.collapsed')).toBe('0')
+  })
+
+  it('dynamically collapses/expands sidebar via matchMedia listener unless user saved a manual preference (CL-18)', async () => {
+    const originalMatchMedia = window.matchMedia
+    let changeHandler: ((event: MediaQueryListEvent) => void) | null = null
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: (_type: string, cb: (event: MediaQueryListEvent) => void) => { changeHandler = cb },
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })) as unknown as typeof window.matchMedia
+
+    try {
+      const { container } = renderAppLayout()
+      const shell = container.querySelector('.collaboration-shell')
+      expect(shell?.classList.contains('is-sidebar-collapsed')).toBe(false)
+      expect(changeHandler).not.toBeNull()
+
+      // Without manual localStorage preference, entering 1024-1366px collapses and leaving expands
+      changeHandler!({ matches: true } as MediaQueryListEvent)
+      await waitFor(() => expect(shell?.classList.contains('is-sidebar-collapsed')).toBe(true))
+
+      changeHandler!({ matches: false } as MediaQueryListEvent)
+      await waitFor(() => expect(shell?.classList.contains('is-sidebar-collapsed')).toBe(false))
+
+      // Manual toggle saves preference -> subsequent matchMedia changes must NOT override it
+      fireEvent.click(screen.getByRole('button', { name: 'Thu gọn thanh điều hướng' }))
+      expect(shell?.classList.contains('is-sidebar-collapsed')).toBe(true)
+      expect(window.localStorage.getItem('aipms.sidebar.collapsed')).toBe('1')
+
+      changeHandler!({ matches: false } as MediaQueryListEvent)
+      expect(shell?.classList.contains('is-sidebar-collapsed')).toBe(true)
+    } finally {
+      window.matchMedia = originalMatchMedia
+    }
   })
 })

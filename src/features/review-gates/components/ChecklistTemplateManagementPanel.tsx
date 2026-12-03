@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '../../../components/ui/Button'
+import { displayLabel } from '../../../components/ui/display-label'
 import { Modal } from '../../../components/ui/Modal'
 import { ImpactDiffSheet } from '../../../components/ui/WorkspacePrimitives'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
@@ -15,6 +16,13 @@ import {
   type MasterChecklistItemDefinition,
   type MasterChecklistTemplateDto,
 } from '../api/project-checklists-api'
+
+const TRACK_SCOPE_LABELS: Record<string, string> = {
+  COMMON: 'Chung cả đồ án',
+  IT: 'Chuyên ngành CNTT',
+  MKT: 'Chuyên ngành Marketing',
+  INTEGRATION: 'Tích hợp liên ngành',
+}
 
 export interface ChecklistMajorOption {
   id: number
@@ -257,11 +265,11 @@ export function ChecklistTemplateManagementPanel({
         academicSemesterId: semesterId,
         trackCode,
         code,
-        name: name.trim() || `Bảng kiểm Master ${gatePrefix} (${trackCode})`,
+        name: name.trim() || `Bảng kiểm Master ${gatePrefix} (${displayLabel(trackCode)})`,
         leadDepartmentId,
         items: validItems,
       })
-      setNotice(`Đã tạo mẫu Bảng kiểm Master "${created.name}" (${created.code}) ở trạng thái DRAFT.`)
+      setNotice(`Đã tạo mẫu Bảng kiểm Master "${created.name}" (${created.code}) ở trạng thái Bản nháp.`)
       await load()
     } catch (reason) {
       setError(humanizeHttpError(reason, 'Không thể tạo mẫu Bảng kiểm Master.'))
@@ -298,7 +306,7 @@ export function ChecklistTemplateManagementPanel({
       const pub = await publishChecklistTemplate(templateId)
       if (editingTemplate?.id === templateId) cancelEdit()
       setPublishTarget(null)
-      setNotice(`Đã phát hành mẫu Bảng kiểm "${pub.name}" (${pub.code}). Dự án ACTIVE mới sẽ tự động khởi tạo từ mẫu này.`)
+      setNotice(`Đã phát hành mẫu Bảng kiểm "${pub.name}" (${pub.code}). Dự án đang hoạt động mới sẽ tự động khởi tạo từ mẫu này.`)
       await load()
     } catch (reason) {
       setPublishTarget(null)
@@ -347,7 +355,7 @@ export function ChecklistTemplateManagementPanel({
           <div>
             <h2 className="font-heading text-base font-bold text-ink">Danh mục Bảng kiểm Master (Lớp 1)</h2>
             <p className="text-xs text-ink-muted">
-              Mẫu ở trạng thái <strong>PUBLISHED</strong> sẽ tự động khởi tạo cho các đồ án khi chuyển sang <code>ACTIVE</code> theo đúng Học kỳ, Track và Cổng (G1/G2/G3).
+              Mẫu ở trạng thái <strong>Đã phát hành</strong> sẽ tự động khởi tạo cho các đồ án khi chuyển sang trạng thái <strong>Đang hoạt động</strong> theo đúng Học kỳ, Lộ trình và Cổng (G1/G2/G3).
             </p>
           </div>
           <Button size="sm" variant="secondary" icon="refresh" disabled={loading || busy} onClick={() => void load()}>
@@ -369,9 +377,9 @@ export function ChecklistTemplateManagementPanel({
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono font-bold text-ink">{tpl.code}</span>
                     <span className="font-semibold text-ink">{tpl.name}</span>
-                    <span className="rounded bg-canvas px-1.5 py-0.5 text-ink-soft">{tpl.trackCode}</span>
+                    <span className="rounded bg-canvas px-1.5 py-0.5 text-ink-soft">{displayLabel(tpl.trackCode)}</span>
                     <span className={`rounded px-1.5 py-0.5 font-semibold ${tpl.status === 'PUBLISHED' ? 'bg-status-success-bg text-status-success-text' : 'bg-status-warning-bg text-status-warning-text'}`}>
-                      {tpl.status} · v{tpl.version}
+                      {tpl.status === 'PUBLISHED' ? 'Đã phát hành' : displayLabel(tpl.status)} · v{tpl.version}
                     </span>
                   </div>
                   <p className="text-ink-muted">{tpl.items.length} tiêu chí đánh giá</p>
@@ -406,7 +414,7 @@ export function ChecklistTemplateManagementPanel({
       {/* Manual initialization for existing ACTIVE projects */}
       {projects.length > 0 && publishedTemplates.length > 0 && (
         <section className="rounded-xl border border-hairline bg-card p-5 space-y-3">
-          <h3 className="text-sm font-bold text-ink">Khởi tạo Bảng kiểm (Lớp 2) cho đồ án đã ACTIVE</h3>
+          <h3 className="text-sm font-bold text-ink">Khởi tạo Bảng kiểm (Lớp 2) cho đồ án đang hoạt động</h3>
           <p className="text-xs text-ink-muted">
             Dùng khi mẫu Master được phát hành sau thời điểm đồ án đã kích hoạt.
           </p>
@@ -441,7 +449,7 @@ export function ChecklistTemplateManagementPanel({
             >
               {publishedTemplates.map(t => (
                 <option key={t.id} value={String(t.id)}>
-                  {t.code} · {t.name} ({t.trackCode})
+                  {t.code} · {t.name} ({displayLabel(t.trackCode)})
                 </option>
               ))}
             </select>
@@ -487,16 +495,16 @@ export function ChecklistTemplateManagementPanel({
             </select>
           </label>
           <label className="text-xs font-semibold text-ink-soft">
-            Track áp dụng
+            Lộ trình áp dụng
             <select
               value={trackCode}
               disabled={busy || Boolean(editingTemplate)}
               onChange={e => setTrackCode(e.target.value as typeof trackCode)}
               className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-canvas px-3 text-xs font-normal text-ink disabled:opacity-60"
             >
-              <option value="IT_ONLY">IT_ONLY</option>
-              <option value="MKT_ONLY">MKT_ONLY</option>
-              <option value="IT_MKT">IT_MKT (Liên ngành)</option>
+              <option value="IT_ONLY">Đơn ngành CNTT</option>
+              <option value="MKT_ONLY">Đơn ngành Marketing</option>
+              <option value="IT_MKT">Liên ngành CNTT × Marketing</option>
             </select>
           </label>
           <label className="text-xs font-semibold text-ink-soft">
@@ -545,10 +553,10 @@ export function ChecklistTemplateManagementPanel({
                       }))
                     }}
                   >
-                    <option value="COMMON">COMMON</option>
-                    <option value="IT">IT</option>
-                    <option value="MKT">MKT</option>
-                    <option value="INTEGRATION">INTEGRATION</option>
+                    <option value="COMMON">Chung cả đồ án</option>
+                    <option value="IT">Chuyên ngành CNTT</option>
+                    <option value="MKT">Chuyên ngành Marketing</option>
+                    <option value="INTEGRATION">Tích hợp liên ngành</option>
                   </select>
                   <select
                     aria-label={`Mức độ ${idx + 1}`}
@@ -556,9 +564,9 @@ export function ChecklistTemplateManagementPanel({
                     value={item.priority}
                     onChange={e => updateItem(item.rowId, r => ({ ...r, priority: e.target.value as MasterChecklistItemDefinition['priority'] }))}
                   >
-                    <option value="Mandatory">Mandatory</option>
-                    <option value="Recommended">Recommended</option>
-                    <option value="Conditional">Conditional</option>
+                    <option value="Mandatory">Bắt buộc</option>
+                    <option value="Recommended">Khuyến nghị</option>
+                    <option value="Conditional">Có điều kiện</option>
                   </select>
                   <input
                     aria-label={`Câu hỏi kiểm tra ${idx + 1}`}
@@ -571,7 +579,7 @@ export function ChecklistTemplateManagementPanel({
                     type="button"
                     aria-label={`Xóa tiêu chí ${idx + 1}`}
                     onClick={() => setItems(prev => prev.filter(r => r.rowId !== item.rowId))}
-                    className="sm:col-span-1 min-h-10 rounded border border-status-error-border bg-card text-xs font-semibold text-status-error-text"
+                    className="sm:col-span-1 min-h-11 rounded border border-status-error-border bg-card text-xs font-semibold text-status-error-text"
                   >
                     Xóa
                   </button>
@@ -580,14 +588,14 @@ export function ChecklistTemplateManagementPanel({
                 <div className="grid gap-2 sm:grid-cols-12">
                   <input
                     aria-label={`Nhóm mục ${idx + 1}`}
-                    placeholder="Phân mục (section)…"
+                    placeholder="Phân mục…"
                     className="sm:col-span-4 min-h-9 rounded border border-hairline bg-card px-2 text-xs text-ink"
                     value={item.section}
                     onChange={e => updateItem(item.rowId, r => ({ ...r, section: e.target.value }))}
                   />
                   <input
                     aria-label={`Điều kiện áp dụng ${idx + 1}`}
-                    placeholder="Condition tag (VD: NONE, HAS_AI)"
+                    placeholder="Thẻ điều kiện (VD: NONE, HAS_AI)"
                     className="sm:col-span-3 min-h-9 rounded border border-hairline bg-card px-2 text-xs font-mono text-ink"
                     value={item.conditionTag}
                     onChange={e => updateItem(item.rowId, r => ({ ...r, conditionTag: e.target.value }))}
@@ -615,7 +623,7 @@ export function ChecklistTemplateManagementPanel({
                         updateItem(item.rowId, r => ({ ...r, majorId: raw ? Number(raw) : null }))
                       }}
                     >
-                      <option value="">Tất cả ngành ({item.trackScope})</option>
+                      <option value="">Tất cả ngành ({TRACK_SCOPE_LABELS[item.trackScope] ?? item.trackScope})</option>
                       {resolvedMajors.map(m => (
                         <option key={m.id} value={String(m.id)}>
                           {m.code ? `${m.code} — ${m.name}` : m.name}
@@ -640,7 +648,7 @@ export function ChecklistTemplateManagementPanel({
               ? 'Đang lưu…'
               : editingTemplate
                 ? 'Cập nhật mẫu nháp'
-                : 'Lưu mẫu Bảng kiểm Master (DRAFT)'}
+                : 'Lưu mẫu Bảng kiểm Master (Bản nháp)'}
           </Button>
         </div>
       </section>
@@ -667,13 +675,13 @@ export function ChecklistTemplateManagementPanel({
       <ImpactDiffSheet
         open={publishTarget !== null}
         title="Xác nhận phát hành mẫu Bảng kiểm Master?"
-        summary="Sau khi phát hành (PUBLISHED), phiên bản mẫu bảng kiểm này sẽ trở thành bất biến (không thể chỉnh sửa hoặc xóa) và được dùng tự động cho các đồ án kích hoạt trong học kỳ."
+        summary="Sau khi phát hành, phiên bản mẫu bảng kiểm này sẽ trở thành bất biến (không thể chỉnh sửa hoặc xóa) và được dùng tự động cho các đồ án kích hoạt trong học kỳ."
         confirmLabel="Xác nhận phát hành mẫu"
         busy={busy}
         rows={publishTarget ? [
           { label: 'Mã & Tên mẫu', before: publishTarget.code, after: publishTarget.name, highlight: 'neutral' },
-          { label: 'Trạng thái phiên bản', before: `DRAFT · v${publishTarget.version}`, after: `PUBLISHED · v${publishTarget.version} (Bất biến)`, highlight: 'warning' },
-          { label: 'Track áp dụng', before: 'Nháp nội bộ', after: publishTarget.trackCode, highlight: 'neutral' },
+          { label: 'Trạng thái phiên bản', before: `Bản nháp · v${publishTarget.version}`, after: `Đã phát hành · v${publishTarget.version} (Bất biến)`, highlight: 'warning' },
+          { label: 'Lộ trình áp dụng', before: 'Nháp nội bộ', after: displayLabel(publishTarget.trackCode), highlight: 'neutral' },
           { label: 'Số lượng tiêu chí', before: 'Chưa hiệu lực', after: `${publishTarget.items.length} tiêu chí đánh giá`, highlight: 'warning' },
         ] : []}
         onClose={() => setPublishTarget(null)}

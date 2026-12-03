@@ -291,4 +291,45 @@ describe('ProjectGovernancePage', () => {
     await screen.findByText('Báo cáo hàng tuần')
     expect(screen.queryByRole('button', { name: /Đồng bộ mục nộp từng sinh viên/ })).toBeNull()
   })
+
+  it('localizes audit timeline action, outcome, entityType, and actor label into Vietnamese (CL-20)', async () => {
+    hubApi.getProjectAuditTimeline.mockResolvedValue([
+      {
+        id: 1,
+        action: 'FORCE_ACTIVATE_PROJECT',
+        outcome: 'SUCCESS',
+        entityType: 'PROJECT',
+        entityId: 9,
+        actorUserId: 7,
+        occurredAt: '2026-12-01T10:00:00Z',
+      },
+      {
+        id: 2,
+        action: 'DELETE',
+        outcome: 'DENIED',
+        entityType: 'RUBRIC',
+        entityId: 12,
+        actorUserId: 8,
+        occurredAt: '2026-12-02T10:00:00Z',
+      },
+    ])
+
+    render(
+      <MemoryRouter initialEntries={['/department/projects/9/governance']}>
+        <Routes>
+          <Route path="/department/projects/:projectId/governance" element={<ProjectGovernancePage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    await screen.findByText('Báo cáo hàng tuần')
+    fireEvent.click(screen.getByRole('tab', { name: /Kiểm toán & Rubric/ }))
+
+    expect(await screen.findByText('Kích hoạt cưỡng chế đồ án')).toBeTruthy()
+    expect(screen.getByText('Thành công')).toBeTruthy()
+    expect(screen.getByText('Bị từ chối')).toBeTruthy()
+    expect(screen.getByText(/Đồ án #9 · Người thực hiện #7/)).toBeTruthy()
+    expect(screen.getByText(/Bộ tiêu chí #12 · Người thực hiện #8/)).toBeTruthy()
+    expect(screen.queryByText(/Actor #/)).toBeNull()
+  })
 })

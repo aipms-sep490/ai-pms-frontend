@@ -21,8 +21,8 @@ describe('ProjectLabelPicker (PR-P1-D)', () => {
       />,
     )
 
-    expect(screen.getByText('Selected')).toBeTruthy()
-    expect(screen.getByText('Labels')).toBeTruthy()
+    expect(screen.getByText('Đã chọn')).toBeTruthy()
+    expect(screen.getByText('Nhãn')).toBeTruthy()
     fireEvent.click(screen.getByLabelText(/Integration/))
     expect(onToggle).toHaveBeenCalledWith('integration')
 
@@ -30,7 +30,7 @@ describe('ProjectLabelPicker (PR-P1-D)', () => {
     expect(screen.queryByText('Bug')).toBeNull()
     expect(screen.getByText('Integration')).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Quản lý nhãn (Edit labels)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Quản lý nhãn' }))
     expect(onEdit).toHaveBeenCalledTimes(1)
   })
 })

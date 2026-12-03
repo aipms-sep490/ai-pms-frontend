@@ -1,6 +1,5 @@
 import { useContext, useMemo, useRef, useState } from 'react'
 import { AcademicWorkflowContext } from '../../../app/context/academic-workflow-context'
-import { HttpError } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import {
   applyReviewGateAiSetup,
@@ -189,11 +188,7 @@ export function AssistantReviewGateSetupCard({
       setApplied(result)
       onApplied?.(result)
     } catch (reason) {
-      if (reason instanceof HttpError) {
-        setError(humanizeHttpError(reason, 'Chưa lưu được bản nháp khung cổng thẩm định. Kiểm tra quyền Cán bộ bộ môn và cấu trúc cổng.'))
-      } else {
-        setError(reason instanceof Error ? reason.message : 'Chưa lưu được bản nháp khung cổng thẩm định.')
-      }
+      setError(humanizeHttpError(reason, 'Chưa lưu được bản nháp khung cổng thẩm định. Kiểm tra quyền Cán bộ bộ môn và cấu trúc cổng.'))
     } finally {
       setBusy(false)
     }

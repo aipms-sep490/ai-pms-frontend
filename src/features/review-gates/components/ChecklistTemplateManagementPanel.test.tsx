@@ -65,7 +65,7 @@ describe('ChecklistTemplateManagementPanel (CL-01)', () => {
     fireEvent.change(screen.getByLabelText('Cổng áp dụng'), { target: { value: 'G1' } })
     expect(nameInput.value).toBe('Mẫu tùy chỉnh Khoa CNTT')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu mẫu Bảng kiểm Master (DRAFT)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu mẫu Bảng kiểm Master (Bản nháp)' }))
     await waitFor(() => {
       expect(checklistApi.createChecklistTemplate).toHaveBeenCalledWith(
         expect.objectContaining({

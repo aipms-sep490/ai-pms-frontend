@@ -667,7 +667,7 @@ function DeliverablesView() {
       </section>
 
       {selected && (
-        <Modal open drawer busy={busy} title="Lịch sử phiên bản" description={selected.title} onClose={closeHistory}>
+        <Modal open={!previewTarget && !reviewVersionTarget} drawer busy={busy} title="Lịch sử phiên bản" description={selected.title} onClose={closeHistory}>
           <div className="deliverable-history-detail">
             {error && (
               <div role="alert" className="ex-notice ex-notice-error">

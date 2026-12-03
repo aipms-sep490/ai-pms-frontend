@@ -355,15 +355,15 @@ describe('Evaluator Workspace Phase 5', () => {
     vi.stubGlobal('URL', { ...URL, createObjectURL: () => 'blob:report', revokeObjectURL: () => {} })
     api.getEvaluationAssignmentEvidence.mockResolvedValue({ assignmentId: 41, projectId: 9, scope: 'MAJOR_SPECIFIC', majorId: 8, studentId: null, finalSubmissionId: 15, submittedAt: '2026-10-02T00:00:00Z', itemCount: 2, isReadOnly: true, items: [
       { id: 101, fileId: 1, fileName: 'srs.pdf', contentType: 'application/pdf', fileSizeBytes: 2048, title: 'Software Requirement', deliverableVersionId: 51, versionNumber: 2 },
-      { id: 102, fileId: 2, fileName: 'guide.zip', contentType: 'application/zip', fileSizeBytes: 4096, title: 'User Guide', deliverableVersionId: 52, versionNumber: 3 },
+      { id: 102, fileId: 2, fileName: 'binary-dump.bin', contentType: 'application/octet-stream', fileSizeBytes: 4096, title: 'Binary Artifact', deliverableVersionId: 52, versionNumber: 3 },
     ] })
     api.downloadEvaluationEvidenceFile.mockResolvedValue(new Blob(['x'], { type: 'application/pdf' }))
     page()
     // The PDF report renders inline next to the rubric (scoring input still present).
     expect(await screen.findByTitle('Báo cáo Software Requirement')).toBeTruthy()
     expect(screen.getByLabelText('Điểm Phân tích')).toBeTruthy()
-    // The non-previewable ZIP report is offered as a download, never faked as a preview.
-    fireEvent.click(screen.getByRole('tab', { name: 'User Guide' }))
+    // A genuinely non-previewable binary report is offered as a download, never faked as a preview.
+    fireEvent.click(screen.getByRole('tab', { name: 'Binary Artifact' }))
     expect(await screen.findByText(/không xem trực tiếp trên trình duyệt được/)).toBeTruthy()
     vi.unstubAllGlobals()
   })

@@ -910,7 +910,7 @@ function ColdItemRow({ item, editorOpen, onSetEditorOpen, onChanged, onConflict 
 
     {canEditDraft && latest && editorOpen && (
       <Modal
-        open
+        open={!previewFile}
         drawer
         className="cold-drawer"
         busy={busy}

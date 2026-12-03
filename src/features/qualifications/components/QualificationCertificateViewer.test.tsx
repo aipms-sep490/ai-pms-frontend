@@ -17,3 +17,30 @@ it('rejects a changed certificate reference before downloading', async () => {
   api.getQualificationCertificate.mockResolvedValue({ ...metadata, fileId: 6 }); fireEvent.click(screen.getByRole('button', { name: 'Tải chứng chỉ' }))
   await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('đã thay đổi')); expect(api.downloadQualificationCertificate).not.toHaveBeenCalled()
 })
+it('suspends the parent certificate Modal while DocumentPreviewModal is open so two dialogs never stack (CL-19)', async () => {
+  vi.stubGlobal('URL', { ...URL, createObjectURL: vi.fn(() => 'blob:cert'), revokeObjectURL: vi.fn() })
+  Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+    configurable: true,
+    value: vi.fn(function (this: HTMLDialogElement) { this.setAttribute('open', '') }),
+  })
+  Object.defineProperty(HTMLDialogElement.prototype, 'close', {
+    configurable: true,
+    value: vi.fn(function (this: HTMLDialogElement) { this.removeAttribute('open') }),
+  })
+  try {
+    render(<QualificationCertificateViewer qualificationId={12} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Xem chứng chỉ' }))
+    await screen.findByText('Certificate.pdf')
+    expect(document.querySelectorAll('dialog[open]').length).toBe(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xem trước' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Đóng bản xem trước' })).toBeTruthy())
+    expect(document.querySelectorAll('dialog[open]').length).toBe(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng bản xem trước' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Tải chứng chỉ' })).toBeTruthy())
+    expect(document.querySelectorAll('dialog[open]').length).toBe(1)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

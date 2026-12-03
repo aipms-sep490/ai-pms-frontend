@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Modal } from '../../../components/ui/Modal'
 import { Button } from '../../../components/ui/Button'
 import { HttpError } from '../../../services/http/http-client'
+import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import type { StudentGateRequirement } from '../types/review-gates.types'
 import { safeEvidenceLink } from '../utils/evidence-link'
 import { requirementTypeLabel } from '../utils/review-gate-labels'
@@ -395,7 +396,7 @@ function ReviewSubmissionModalBody({
               onClick={async () => {
                 setBusy(true)
                 try { await onReload(); setError(null); setConflict(false) }
-                catch (err) { setError(err instanceof Error ? err.message : 'Không thể tải lại dữ liệu.') }
+                catch (err) { setError(humanizeHttpError(err, 'Không thể tải lại dữ liệu.')) }
                 finally { setBusy(false) }
               }}>Tải lại dữ liệu, giữ tệp và ghi chú</button>}
           </div>

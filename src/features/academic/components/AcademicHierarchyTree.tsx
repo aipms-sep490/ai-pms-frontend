@@ -14,6 +14,8 @@ interface AcademicHierarchyTreeProps {
   hierarchy: AcademicHierarchyOrganization[]
   canManageAcademicStructure: boolean
   canManageOrganizations: boolean
+  actorDepartmentId?: number | null
+  isAdmin?: boolean
   isSubmitting: boolean
   onEdit: (kind: AcademicEntityKind, record: AcademicRecord) => void
   onStatusChange: (kind: AcademicEntityKind, id: number, isActive: boolean) => Promise<void>
@@ -58,12 +60,18 @@ export function AcademicHierarchyTree({
   hierarchy,
   canManageAcademicStructure,
   canManageOrganizations,
+  actorDepartmentId = null,
+  isAdmin,
   isSubmitting,
   onEdit,
   onStatusChange,
   onDelete,
   onCreate,
 }: AcademicHierarchyTreeProps) {
+  const effectiveIsAdmin = isAdmin ?? canManageOrganizations
+  const canManageDepartment = (departmentId: number) =>
+    canManageAcademicStructure && (effectiveIsAdmin || (actorDepartmentId != null && departmentId === actorDepartmentId))
+
   return (
     <div className="academic-tree" aria-label="Cấu trúc học vụ">
       {hierarchy.map(({ organization, departments }) => (
@@ -79,23 +87,26 @@ export function AcademicHierarchyTree({
 
           <div className="academic-children" data-testid={`organization-${organization.id}-departments`}>
             <div className="academic-children-heading"><h3>Bộ môn</h3>{canManageOrganizations && <Button size="sm" variant="secondary" onClick={() => onCreate({ kind: 'department', organizationId: organization.id })}>Thêm bộ môn</Button>}</div>
-            {departments.length === 0 ? <p className="academic-inline-empty">Chưa có bộ môn trong tổ chức này.</p> : departments.map(({ department, majors }) => (
+            {departments.length === 0 ? <p className="academic-inline-empty">Chưa có bộ môn trong tổ chức này.</p> : departments.map(({ department, majors }) => {
+              const departmentWritable = canManageDepartment(department.id)
+              return (
               <article className="academic-node department" key={department.id}>
                 <header className="academic-node-header">
                   <div><span className="academic-node-label">Bộ môn · {department.code}</span><h4>{department.name}</h4>{department.description && <p>{department.description}</p>}</div>
-                  <div className="academic-node-tools"><StatusBadge isActive={department.isActive} /><RecordActions kind="department" record={department} visible={canManageAcademicStructure} isSubmitting={isSubmitting} onEdit={onEdit} onStatusChange={onStatusChange} onDelete={onDelete} /></div>
+                  <div className="academic-node-tools"><StatusBadge isActive={department.isActive} /><RecordActions kind="department" record={department} visible={departmentWritable} isSubmitting={isSubmitting} onEdit={onEdit} onStatusChange={onStatusChange} onDelete={onDelete} /></div>
                 </header>
                 <div className="academic-children major-list" data-testid={`department-${department.id}-majors`}>
-                  <div className="academic-children-heading"><h5>Chuyên ngành</h5>{canManageAcademicStructure && <Button size="sm" variant="secondary" onClick={() => onCreate({ kind: 'major', departmentId: department.id })}>Thêm chuyên ngành</Button>}</div>
+                  <div className="academic-children-heading"><h5>Chuyên ngành</h5>{departmentWritable && <Button size="sm" variant="secondary" onClick={() => onCreate({ kind: 'major', departmentId: department.id })}>Thêm chuyên ngành</Button>}</div>
                   {majors.length === 0 ? <p className="academic-inline-empty">Chưa có chuyên ngành.</p> : majors.map((major) => (
                     <article className="academic-major" key={major.id}>
                       <div><span className="academic-node-label">Chuyên ngành · {major.code}</span><strong>{major.name}</strong>{major.description && <p>{major.description}</p>}</div>
-                      <div className="academic-node-tools"><StatusBadge isActive={major.isActive} /><RecordActions kind="major" record={major} visible={canManageAcademicStructure} isSubmitting={isSubmitting} onEdit={onEdit} onStatusChange={onStatusChange} onDelete={onDelete} /></div>
+                      <div className="academic-node-tools"><StatusBadge isActive={major.isActive} /><RecordActions kind="major" record={major} visible={departmentWritable} isSubmitting={isSubmitting} onEdit={onEdit} onStatusChange={onStatusChange} onDelete={onDelete} /></div>
                     </article>
                   ))}
                 </div>
               </article>
-            ))}
+              )
+            })}
           </div>
         </section>
       ))}

@@ -5,6 +5,7 @@ import { WorkspacePage } from '../../components/ui/WorkspacePage'
 import { ActionVerdict } from '../../components/ui/ActionVerdict'
 import { FilterToolbar, type ActiveFilterChip } from '../../components/ui/FilterToolbar'
 import { Modal } from '../../components/ui/Modal'
+import { ImpactDiffSheet } from '../../components/ui/WorkspacePrimitives'
 import { Pagination } from '../../components/ui/Pagination'
 import { useClientPagination } from '../../components/ui/useClientPagination'
 import { StatusBadge } from '../../components/ui/StatusBadge'
@@ -135,6 +136,20 @@ function findCriterionAtPath(items: KeyedCriterionInput[], path: number[]): Keye
   }
   return current ?? null
 }
+function countCriteriaNodes(items: RubricCriterion[]): { total: number; leaves: number } {
+  let total = 0
+  let leaves = 0
+  const walk = (list: RubricCriterion[]) => {
+    for (const item of list) {
+      total += 1
+      if (item.children.length === 0) leaves += 1
+      else walk(item.children)
+    }
+  }
+  walk(items)
+  return { total, leaves }
+}
+
 export function RubricManagementPage() {
   const { requestConfirmation, confirmationDialog } = useActionConfirmation()
   const { session } = useAuthSession()
@@ -166,6 +181,7 @@ export function RubricManagementPage() {
   const [pageSize, setPageSize] = useState(10)
   const [total, setTotal] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [publishDiffOpen, setPublishDiffOpen] = useState(false)
   const [aiDraftOpen, setAiDraftOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [listFailed, setListFailed] = useState(false)
@@ -284,29 +300,28 @@ export function RubricManagementPage() {
   const act = async (kind: 'publish' | 'submit' | 'approve' | 'reject' | 'retire' | 'clone' | 'delete') => {
     if (!selected) return
     if (dirty && (kind === 'submit' || kind === 'publish')) { setError('Lưu bản nháp trước khi công bố hoặc gửi duyệt để dùng nội dung mới nhất.'); return }
+    if (kind === 'publish') { setPublishDiffOpen(true); return }
     if (kind === 'submit' && !selected.canSubmitForApproval) { setError('Máy chủ chưa cấp khả năng gửi duyệt bộ tiêu chí này.'); return }
     const deptName = departments.find(item => item.id === selected.departmentId)?.name ?? 'chưa xác định'
     const semName = semesters.find(item => item.id === selected.academicSemesterId)?.name ?? 'chưa xác định'
     const versionContext = `${selected.code} v${selected.version}${selected.previousVersion ? ` thay ${selected.previousVersion.code} v${selected.previousVersion.version}` : ''}. Phạm vi: bộ môn ${deptName}, học kỳ ${semName}.`
     const requiresApprovalRef = kind === 'approve' && Boolean(selected.requiresApprovalReferenceForSelfApproval)
     const decision = await requestConfirmation({
-      title: kind === 'publish' ? 'Công bố bộ tiêu chí?' : kind === 'submit' ? 'Gửi duyệt bộ tiêu chí?' : kind === 'approve' ? 'Phê duyệt bộ tiêu chí?' : kind === 'reject' ? 'Từ chối bộ tiêu chí?' : kind === 'retire' ? 'Ngừng sử dụng bộ tiêu chí?' : kind === 'clone' ? 'Tạo phiên bản mới' : 'Xóa bản nháp?',
-      description: kind === 'publish'
-        ? `${versionContext} Máy chủ sẽ kiểm tra bộ tiêu chí và khóa phiên bản để dùng trong phương án đánh giá.`
-        : kind === 'submit'
-          ? 'Sau khi gửi duyệt, bản nháp sẽ chỉ đọc cho đến khi có quyết định.'
-          : kind === 'approve'
-            ? requiresApprovalRef
-              ? `${versionContext} Bộ môn hiện chỉ có 1 Giáo vụ hoạt động: bắt buộc nhập số quyết định/văn bản phê duyệt của Trưởng khoa (tối thiểu 5 ký tự) để lưu kiểm toán.`
-              : `${versionContext} Máy chủ sẽ kiểm tra quyền duyệt và nguyên tắc hai người.`
-            : kind === 'reject'
-              ? 'Nhập lý do để người gửi chỉnh sửa.'
-              : kind === 'retire'
-                ? 'Phiên bản này sẽ không được dùng cho các phân công mới.'
-                : kind === 'clone'
-                  ? 'Nhập mã riêng cho phiên bản mới.'
-                  : 'Chỉ có thể xóa bản nháp chưa được sử dụng.',
-      confirmLabel: kind === 'publish' ? 'Công bố' : kind === 'submit' ? 'Gửi duyệt' : kind === 'approve' ? 'Phê duyệt' : kind === 'reject' ? 'Từ chối' : kind === 'retire' ? 'Ngừng sử dụng' : kind === 'clone' ? 'Tạo phiên bản' : 'Xóa bản nháp',
+      title: kind === 'submit' ? 'Gửi duyệt bộ tiêu chí?' : kind === 'approve' ? 'Phê duyệt bộ tiêu chí?' : kind === 'reject' ? 'Từ chối bộ tiêu chí?' : kind === 'retire' ? 'Ngừng sử dụng bộ tiêu chí?' : kind === 'clone' ? 'Tạo phiên bản mới' : 'Xóa bản nháp?',
+      description: kind === 'submit'
+        ? 'Sau khi gửi duyệt, bản nháp sẽ chỉ đọc cho đến khi có quyết định.'
+        : kind === 'approve'
+          ? requiresApprovalRef
+            ? `${versionContext} Bộ môn hiện chỉ có 1 Giáo vụ hoạt động: bắt buộc nhập số quyết định/văn bản phê duyệt của Trưởng khoa (tối thiểu 5 ký tự) để lưu kiểm toán.`
+            : `${versionContext} Máy chủ sẽ kiểm tra quyền duyệt và nguyên tắc hai người.`
+          : kind === 'reject'
+            ? 'Nhập lý do để người gửi chỉnh sửa.'
+            : kind === 'retire'
+              ? 'Phiên bản này sẽ không được dùng cho các phân công mới.'
+              : kind === 'clone'
+                ? 'Nhập mã riêng cho phiên bản mới.'
+                : 'Chỉ có thể xóa bản nháp chưa được sử dụng.',
+      confirmLabel: kind === 'submit' ? 'Gửi duyệt' : kind === 'approve' ? 'Phê duyệt' : kind === 'reject' ? 'Từ chối' : kind === 'retire' ? 'Ngừng sử dụng' : kind === 'clone' ? 'Tạo phiên bản' : 'Xóa bản nháp',
       reasonSingleLine: kind === 'clone' || kind === 'approve',
       optionalReason: kind === 'approve' && !requiresApprovalRef,
       danger: kind === 'delete' || kind === 'reject',
@@ -322,8 +337,7 @@ export function RubricManagementPage() {
     const cloneCode = kind === 'clone' ? decision : null
     if (kind === 'reject' && !decision.trim()) { setError('Cần nhập lý do từ chối.'); return }
     if (requiresApprovalRef && decision.trim().length < 5) { setError('Bộ môn có 1 giáo vụ bắt buộc nhập số quyết định phê duyệt của Trưởng khoa (tối thiểu 5 ký tự).'); return }
-    const operation = kind === 'publish' ? () => api.publishRubric(selected.id, selected.concurrencyToken)
-      : kind === 'submit' ? () => api.submitRubricForApproval(selected.id, selected.concurrencyToken)
+    const operation = kind === 'submit' ? () => api.submitRubricForApproval(selected.id, selected.concurrencyToken)
       : kind === 'approve' ? () => api.approveRubric(selected.id, selected.concurrencyToken, decision.trim() || null)
       : kind === 'reject' ? () => api.rejectRubric(selected.id, selected.concurrencyToken, decision.trim())
       : kind === 'retire' ? () => api.retireRubric(selected.id, selected.concurrencyToken)
@@ -352,8 +366,32 @@ export function RubricManagementPage() {
   const modalCriterion = modalCriterionPath ? findCriterionAtPath(criteria, modalCriterionPath) : null
   const formDisabled = Boolean(selected && !selected.canEdit) || busy
 
+  const selectedCriteriaCounts = selected ? countCriteriaNodes(selected.criteria) : { total: 0, leaves: 0 }
+  const selectedDeptName = selected ? (departments.find(item => item.id === selected.departmentId)?.name ?? 'chưa xác định') : 'chưa xác định'
+  const selectedSemName = selected ? (semesters.find(item => item.id === selected.academicSemesterId)?.name ?? 'chưa xác định') : 'chưa xác định'
+
   return <WorkspacePage size="wide" className="rubric-page space-y-5" title="Bộ tiêu chí đánh giá" eyebrow="Cấu hình học vụ" description="Quản lý tiêu chí, trọng số và các phiên bản dùng trong từng đợt đánh giá." action={<div className="flex flex-wrap items-center gap-2">{env.academicAiAssistantEnabled && <Button variant="secondary" icon="auto_awesome" disabled={busy || loading || listFailed} onClick={() => setAiDraftOpen(true)}>Soạn nháp bằng AI</Button>}<Button icon="add" disabled={busy || loading || listFailed} onClick={() => void startDraft()}>Tạo bộ tiêu chí</Button></div>}>
     {confirmationDialog}
+    <ImpactDiffSheet
+      open={publishDiffOpen && Boolean(selected)}
+      busy={busy}
+      title="Công bố bộ tiêu chí?"
+      summary={selected
+        ? `${selected.code} v${selected.version}${selected.previousVersion ? ` thay ${selected.previousVersion.code} v${selected.previousVersion.version}` : ''}. Phạm vi: bộ môn ${selectedDeptName}, học kỳ ${selectedSemName}. Sau khi công bố, bộ tiêu chí sẽ bị khóa bất biến (chỉ đọc) để dùng trong phương án đánh giá.`
+        : ''}
+      confirmLabel="Xác nhận công bố"
+      rows={selected ? [
+        { label: 'Bộ tiêu chí', before: rubricStatusLabel(selected.status), after: `${selected.name} (${selected.code} · v${selected.version})`, highlight: 'neutral' },
+        { label: 'Số lượng tiêu chí', before: 'Bản nháp', after: `${selectedCriteriaCounts.total} tiêu chí (${selectedCriteriaCounts.leaves} tiêu chí chấm)`, highlight: 'neutral' },
+        { label: 'Tính bất biến sau công bố', before: 'Có thể chỉnh sửa', after: 'Khóa bất biến — chỉ đọc (cần nhân bản để tạo phiên bản mới)', highlight: 'warning' },
+      ] : []}
+      onClose={() => setPublishDiffOpen(false)}
+      onConfirm={() => {
+        if (!selected) return
+        setPublishDiffOpen(false)
+        void run(() => api.publishRubric(selected.id, selected.concurrencyToken))
+      }}
+    />
     <DepartmentAiDraftBar
       open={aiDraftOpen}
       onClose={() => setAiDraftOpen(false)}

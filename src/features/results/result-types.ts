@@ -78,7 +78,11 @@ export interface ResultPreview {
   breakdown?: ResultBreakdown | null
   outcomeDetail?: string | null
   warnings?: ResultWarning[] | null
+  affectedStudentCount?: number | null
+  students?: Array<{ studentId: number }> | null
 }
+
+export type ProjectResultPreviewDto = ResultPreview
 
 export interface ProjectResult {
   id: number; projectId: number; finalSubmissionId: number; totalScore: number; passThreshold: number; outcome: string; calculationRule: string; publishedBy: number; publishedAt: string; policyConcurrencyToken: string

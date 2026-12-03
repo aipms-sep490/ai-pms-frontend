@@ -1,4 +1,5 @@
 import { httpGet, httpPost, HttpError } from '../../services/http/http-client'
+import { humanizeHttpError } from '../../services/http/humanize-http-error'
 import type {
   AppealAssistDto,
   ContributionFairnessDto,
@@ -101,12 +102,11 @@ export function formatAiSuiteError(error: unknown, fallback = 'Chưa thể chạ
     if (error.problem?.code === 'AI_FEATURE_DISABLED') return 'Tính năng AI này hiện đang tắt theo cấu hình hệ thống.'
     if (error.problem?.code === 'AI_DAILY_QUOTA_EXCEEDED' || error.status === 429) return 'Bạn đã đạt giới hạn lượt sử dụng AI trong ngày. Vui lòng thử lại sau.'
     if (error.status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
-    if (error.status === 403) return error.problem?.detail || 'Bạn không có quyền sử dụng công cụ AI trong phạm vi này.'
-    if (error.status === 404) return error.problem?.detail || 'Không tìm thấy dữ liệu đồ án hoặc mục tiêu cần phân tích.'
-    if (error.status === 503) return error.problem?.detail || 'Dịch vụ AI tạm thời quá tải hoặc chưa sẵn sàng. Hãy thử lại sau ít giây.'
-    return error.problem?.detail || error.message || fallback
+    if (error.status === 403) return humanizeHttpError(error, 'Bạn không có quyền sử dụng công cụ AI trong phạm vi này.')
+    if (error.status === 404) return humanizeHttpError(error, 'Không tìm thấy dữ liệu đồ án hoặc mục tiêu cần phân tích.')
+    if (error.status === 503) return humanizeHttpError(error, 'Dịch vụ AI tạm thời quá tải hoặc chưa sẵn sàng. Hãy thử lại sau ít giây.')
   }
-  return error instanceof Error && error.message ? error.message : fallback
+  return humanizeHttpError(error, fallback)
 }
 
 export function formatVnTime(iso: string): string {

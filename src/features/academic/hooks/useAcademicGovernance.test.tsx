@@ -56,5 +56,25 @@ describe('useAcademicGovernance', () => {
 
     await waitFor(() => expect(result.current.loading).toBe(false))
     expect(result.current.canManage).toBe(false)
+    expect(result.current.canUpdatePeriodDates).toBe(false)
+  })
+
+  it('ties canUpdatePeriodDates strictly to canManageProjectPeriods for DEPARTMENT_STAFF (CL-21)', async () => {
+    auth.useAuthSession.mockReturnValue({ session: { accessToken: 'staff', user: { roles: ['DEPARTMENT_STAFF'] } } })
+    academicApi.getAcademicWorkflowContext.mockResolvedValue({
+      actions: [{ code: 'manage_academic_structure', allowed: false, issues: ['FORBIDDEN'] }],
+    })
+    const { result: denied } = renderHook(() => useAcademicGovernance())
+    await waitFor(() => expect(denied.current.loading).toBe(false))
+    expect(denied.current.canManageProjectPeriods).toBe(false)
+    expect(denied.current.canUpdatePeriodDates).toBe(false)
+
+    academicApi.getAcademicWorkflowContext.mockResolvedValue({
+      actions: [{ code: 'manage_academic_structure', allowed: true, issues: [] }],
+    })
+    const { result: allowed } = renderHook(() => useAcademicGovernance())
+    await waitFor(() => expect(allowed.current.loading).toBe(false))
+    expect(allowed.current.canManageProjectPeriods).toBe(true)
+    expect(allowed.current.canUpdatePeriodDates).toBe(true)
   })
 })

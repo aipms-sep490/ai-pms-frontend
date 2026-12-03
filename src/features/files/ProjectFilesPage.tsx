@@ -16,6 +16,7 @@ import { getMeetings } from '../../services/api/meetings.api'
 import { getDeliverables, getDeliverableVersions } from '../../services/api/deliverables.api'
 import { getProgressReports } from '../../services/api/progress-reports.api'
 import { HttpError } from '../../services/http/http-client'
+import { humanizeHttpError } from '../../services/http/humanize-http-error'
 import { useAuthSession } from '../auth/context/useAuthSession'
 import { getWorkspaceRole } from '../auth/utils/role-access'
 import * as api from './project-files-api'
@@ -291,7 +292,7 @@ export function ProjectFilesPage() {
       if (uploadController.current !== controller) return
       if (controller.signal.aborted) { setNotice('Đã tạm dừng. Chọn lại đúng tệp nếu bạn quay lại trang, rồi bấm Tiếp tục tải.'); return }
       if (reason instanceof HttpError && reason.status === 409) await load()
-      setError(reason instanceof HttpError && reason.status === 409 ? 'Trạng thái hạng mục hoặc phiên tải đã thay đổi. Nội dung đã chọn được giữ lại; hãy kiểm tra rồi tiếp tục.' : reason instanceof HttpError ? fileError(reason, 'tải tệp lên') : reason instanceof Error ? reason.message : fileError(reason, 'tải tệp lên'))
+      setError(reason instanceof HttpError && reason.status === 409 ? 'Trạng thái hạng mục hoặc phiên tải đã thay đổi. Nội dung đã chọn được giữ lại; hãy kiểm tra rồi tiếp tục.' : reason instanceof HttpError ? fileError(reason, 'tải tệp lên') : humanizeHttpError(reason, fileError(reason, 'tải tệp lên')))
     }).finally(() => {
       if (uploadController.current === controller) { uploadController.current = null; setBusy(false); refreshSavedUploads() }
     })

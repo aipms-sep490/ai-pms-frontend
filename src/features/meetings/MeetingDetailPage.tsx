@@ -771,6 +771,7 @@ function MeetingDetailView({ id }: { id: number }) {
                     concurrencyToken={meeting.concurrencyToken}
                     candidates={candidates.data}
                     canManage={manage}
+                    notesLocked={notesLocked}
                     disabled={disabled || dirty}
                     onChanged={reload}
                   />

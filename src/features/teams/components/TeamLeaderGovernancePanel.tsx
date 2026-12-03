@@ -10,10 +10,16 @@ import {
   respondToLeaderChange,
   unlockTeam,
 } from '../../../services/api/teams.api'
-import { HttpError } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { withdrawProjectMember } from '../../review-gates/api/project-checklists-api'
 import type { TeamDto, TeamLeaderChangeRequestDto, TeamMemberDto } from '../../../types/backend'
+
+const LEADER_REQUEST_STATUS_LABELS: Record<string, string> = {
+  PENDING: 'Chờ duyệt',
+  APPROVED: 'Đã phê duyệt',
+  REJECTED: 'Đã từ chối',
+  CANCELLED: 'Đã hủy',
+}
 
 interface TeamLeaderGovernancePanelProps {
   projectId: number
@@ -80,7 +86,7 @@ export function TeamLeaderGovernancePanel({
       await load()
       onChanged?.()
     } catch (err) {
-      setError(err instanceof HttpError ? (err.problem?.detail || err.message) : 'Không thể xử lý yêu cầu đổi Trưởng nhóm.')
+      setError(humanizeHttpError(err, 'Không thể xử lý yêu cầu đổi Trưởng nhóm.'))
     } finally {
       setBusy(false)
     }
@@ -103,7 +109,7 @@ export function TeamLeaderGovernancePanel({
       await load()
       onChanged?.()
     } catch (err) {
-      setError(err instanceof HttpError ? (err.problem?.detail || err.message) : 'Không thể cưỡng chế đổi Trưởng nhóm.')
+      setError(humanizeHttpError(err, 'Không thể cưỡng chế đổi Trưởng nhóm.'))
     } finally {
       setBusy(false)
     }
@@ -125,7 +131,7 @@ export function TeamLeaderGovernancePanel({
       await load()
       onChanged?.()
     } catch (err) {
-      setError(err instanceof HttpError ? (err.problem?.detail || err.message) : 'Không thể mở khóa nhóm.')
+      setError(humanizeHttpError(err, 'Không thể mở khóa nhóm.'))
     } finally {
       setBusy(false)
     }
@@ -349,7 +355,7 @@ export function TeamLeaderGovernancePanel({
                     <strong className="text-sm text-ink">Đề cử: {target?.fullName ?? `SV #${req.newLeaderUserId}`}</strong>
                     <StatusBadge
                       tone={req.status === 'APPROVED' ? 'success' : req.status === 'REJECTED' ? 'danger' : req.status === 'CANCELLED' ? 'neutral' : 'warning'}
-                      label={req.status}
+                      label={LEADER_REQUEST_STATUS_LABELS[req.status] ?? req.status}
                     />
                   </div>
                   <span className="text-ink-muted">

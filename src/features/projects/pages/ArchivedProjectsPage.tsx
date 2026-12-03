@@ -107,7 +107,7 @@ export function ArchivedProjectsPage() {
       eyebrow={scope === 'admin' ? 'Phạm vi quản trị' : 'Phạm vi bộ môn'}
       title="Kho lưu trữ đồ án"
       description="Tra cứu các đồ án đã đưa vào kho. Nội dung chỉ được xem và hiển thị theo quyền của tài khoản hiện tại."
-      backTo={scope === 'admin' ? '/admin/portfolio' : '/department/portfolio'}
+      backTo={scope === 'admin' ? '/admin/access' : '/department/portfolio'}
       backLabel="Quay lại danh mục"
       action={<Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" disabled={loading} onClick={() => void load()} />}
     >

@@ -133,7 +133,7 @@ export function ProjectReviewPage() {
   const [overrideReason, setOverrideReason] = useState('')
   const [overrideError, setOverrideError] = useState<string | null>(null)
 
-  const queueItems = review.queue?.items ?? []
+  const queueItems = useMemo(() => review.queue?.items ?? [], [review.queue?.items])
   const queueMajors = useMemo(() => {
     const map = new Map<string, string>()
     for (const p of queueItems) {
@@ -269,7 +269,7 @@ export function ProjectReviewPage() {
               </div>
               <div className="flex items-center justify-between border-t border-hairline pt-3">
                 <span className="text-xs text-ink-muted">{project.submittedAt ? `Nộp ${dateTimeLabel(project.submittedAt)}` : 'Chờ xử lý'}</span>
-                <Link className="review-page__open-link !mt-0 !min-h-10" to={`/department/projects/review/${project.id}`}>Mở hồ sơ</Link>
+                <Link className="review-page__open-link !mt-0 !min-h-11" to={`/department/projects/review/${project.id}`}>Mở hồ sơ</Link>
               </div>
             </article>
           ))}
@@ -507,7 +507,7 @@ export function ProjectReviewPage() {
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Link
                     to="/department/projects/review"
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:border-primary hover:text-primary"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:border-primary hover:text-primary"
                   >
                     <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
                     Về danh sách chờ duyệt
@@ -515,7 +515,7 @@ export function ProjectReviewPage() {
                   {isPostReviewApproved && (
                     <Link
                       to={`/department/projects/${id}/result`}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover"
                     >
                       Theo dõi đánh giá →
                     </Link>

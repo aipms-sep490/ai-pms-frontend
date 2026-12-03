@@ -51,7 +51,7 @@ function templateError(error: unknown, template: ReviewGateTemplate): string {
       return `Trọng số chưa hợp lệ. Nhập đủ các cổng trong khoảng 0–100%, tổng đúng 100%, hoặc để trống tất cả. Tổng hiện tại: ${gateWeightTotal(template.gates)}%.`
     }
   }
-  return error instanceof Error ? error.message : 'Không thể lưu mẫu tiến trình. Nội dung đang nhập được giữ lại.'
+  return humanizeHttpError(error, 'Không thể lưu mẫu tiến trình. Nội dung đang nhập được giữ lại.')
 }
 
 function cloneDraftTemplate(templateToClone: ReviewGateTemplate, stamp: number): ReviewGateTemplate {
@@ -231,7 +231,7 @@ export function ReviewGateGovernancePage() {
     setDefenseError(null)
     if (selectedProjectId) void getDefenseReadiness(selectedProjectId)
       .then(res => { if (active) setDefenseSummary(res) })
-      .catch(err => { if (active) setDefenseError(err instanceof Error ? err.message : 'Không thể kiểm tra điều kiện bảo vệ.') })
+      .catch(err => { if (active) setDefenseError(humanizeHttpError(err, 'Không thể kiểm tra điều kiện bảo vệ.')) })
     return () => { active = false }
   }, [selectedProjectId, readinessRefresh])
 
@@ -325,7 +325,7 @@ export function ReviewGateGovernancePage() {
       }
       setNotice(`Đã xóa bản nháp tiến trình "${templateToDelete.name}" (${templateToDelete.code}).`)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể xóa bản nháp mẫu tiến trình.')
+      setError(humanizeHttpError(err, 'Không thể xóa bản nháp mẫu tiến trình.'))
     } finally {
       setBusy(false)
     }
@@ -342,7 +342,7 @@ export function ReviewGateGovernancePage() {
       const projectLabel = updated.projectCode || updated.projectName
       setNotice(`Đã ghi nhận kết luận thẩm định cho đồ án ${projectLabel}: ${gateCode} → ${gateDecisionLabels[newStatus]}.`)
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Không thể cập nhật kết luận thẩm định.'
+      const msg = humanizeHttpError(err, 'Không thể cập nhật kết luận thẩm định.')
       setError(msg)
       throw err
     }

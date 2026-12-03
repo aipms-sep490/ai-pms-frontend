@@ -10,7 +10,7 @@ interface Rule {
   entities: readonly string[]
   targets: Partial<Record<RecipientRole, Target>>
   rolePriority?: readonly RecipientRole[]
-  feature?: 'resultCorrectionEnabled' | 'defenseScheduleEnabled'
+  feature?: 'resultCorrectionEnabled' | 'defenseScheduleEnabled' | 'workingAgreementEnabled'
 }
 
 const ownProjects: NotificationLink = { url: '/supervisor/workspace', label: 'Xem đồ án được phân công' }
@@ -177,6 +177,7 @@ const accountLockedWithObligations: Rule = {
 }
 const workingAgreementPublished: Rule = {
   entities: ['PROJECT', 'WORKING_AGREEMENT'],
+  feature: 'workingAgreementEnabled',
   targets: {
     student: { url: '/project/agreement', label: 'Xem cam kết làm việc nhóm' },
     lecturer: ownProjects,

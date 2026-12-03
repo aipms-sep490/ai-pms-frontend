@@ -7,7 +7,6 @@ import { lazy } from 'react'
 // `appRouter` export breaks the react-refresh "only-export-components" Fast Refresh check.
 // RouteFrame holds the single Suspense boundary all of these resolve into.
 export const MilestoneTemplatesPage = lazy(() => import('../../features/milestones/MilestoneTemplatesPage').then(m => ({ default: m.MilestoneTemplatesPage })))
-export const WorkflowPreviewPage = lazy(() => import('../../features/workflow-preview/WorkflowPreviewPage').then(m => ({ default: m.WorkflowPreviewPage })))
 export const ProfileVerificationsPage = lazy(() => import('../../features/academic/pages/ProfileVerificationsPage').then(m => ({ default: m.ProfileVerificationsPage })))
 export const LecturerWorkspacePage = lazy(() => import('../../features/supervisors/pages/LecturerWorkspacePage').then(m => ({ default: m.LecturerWorkspacePage })))
 export const SupervisorProfilePage = lazy(() => import('../../features/supervisors/pages/SupervisorProfilePage').then(m => ({ default: m.SupervisorProfilePage })))

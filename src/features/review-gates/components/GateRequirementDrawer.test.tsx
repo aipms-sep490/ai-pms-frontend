@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as deptDocsApi from '../../department-documents/department-documents-api'
 import { GateRequirementDrawer } from './GateRequirementDrawer'
@@ -119,5 +119,48 @@ describe('GateRequirementDrawer COMMON multi-major template lookup (CL-05)', () 
       const templateSelect = screen.getByLabelText(/Biểu mẫu chuẩn Khoa/) as HTMLSelectElement
       expect(Array.from(templateSelect.options).some(o => o.text.startsWith('[MKT] Báo cáo chiến dịch'))).toBe(true)
     })
+  })
+
+  it('uses modal z-index token, locks/restores body scroll, closes on Escape, and localizes verification modes (CL-20)', () => {
+    vi.mocked(deptDocsApi.listDepartmentDocuments).mockResolvedValue([])
+    document.body.style.overflow = 'scroll'
+    const onClose = vi.fn()
+
+    const { rerender, unmount } = render(
+      <GateRequirementDrawer
+        isOpen
+        requirement={null}
+        majors={[]}
+        onClose={onClose}
+        onSave={vi.fn()}
+      />,
+    )
+
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.className).toContain('z-[var(--z-index-modal)]')
+    expect(dialog.className).not.toContain('z-50')
+    expect(document.body.style.overflow).toBe('hidden')
+
+    const verificationSelect = screen.getByLabelText(/Phương thức xác thực/) as HTMLSelectElement
+    const modeLabels = Array.from(verificationSelect.options).map(o => o.text)
+    expect(modeLabels).toContain('Thẩm định thủ công (Phản biện)')
+    expect(modeLabels).toContain('Kiểm tra tự động bởi hệ thống')
+    expect(modeLabels).toContain('Kết hợp Hệ thống & Phản biện')
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+
+    rerender(
+      <GateRequirementDrawer
+        isOpen={false}
+        requirement={null}
+        majors={[]}
+        onClose={onClose}
+        onSave={vi.fn()}
+      />,
+    )
+    expect(document.body.style.overflow).toBe('scroll')
+    unmount()
+    document.body.style.overflow = ''
   })
 })

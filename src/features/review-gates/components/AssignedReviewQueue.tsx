@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import type { AssignedReviewItem } from '../types/review-gates.types'
 import { Button } from '../../../components/ui/Button'
 import { DocumentPreviewModal } from '../../../components/ui/DocumentPreviewModal'
@@ -73,6 +73,7 @@ export function AssignedReviewQueue({
   onReload,
   loading = false,
 }: AssignedReviewQueueProps) {
+  const reviewNotesId = useId()
   const [selectedId, setSelectedId] = useState(assignments[0]?.id || '')
   const [notesByAssignment, setNotesByAssignment] = useState<Record<string, string>>({})
   const [feedbackInput, setFeedbackInput] = useState<Record<string, string>>({})
@@ -128,7 +129,7 @@ export function AssignedReviewQueue({
       anchor.remove()
       window.setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (err) {
-      setModalDownloadError(err instanceof Error ? err.message : 'Không thể tải tệp minh chứng.')
+      setModalDownloadError(humanizeHttpError(err, 'Không thể tải tệp minh chứng.'))
     } finally {
       setModalDownloading(false)
     }
@@ -649,6 +650,7 @@ export function AssignedReviewQueue({
                         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-hairline/70 pt-2.5">
                           <input
                             type="text"
+                            aria-label={`Nhận xét minh chứng ${req.title}`}
                             disabled={busy || loading || isActionBlocked || isQuarantined || isWaived}
                             placeholder={
                               isDecided || isGateClosed
@@ -711,10 +713,11 @@ export function AssignedReviewQueue({
                 )}
 
                 <div className="mt-3">
-                  <label className="block text-xs font-bold text-ink-soft">
+                  <label htmlFor={reviewNotesId} className="block text-xs font-bold text-ink-soft">
                     Biên bản nhận xét &amp; Đánh giá chung của Hội đồng / Giảng viên thẩm định *
                   </label>
                   <textarea
+                    id={reviewNotesId}
                     rows={3}
                     value={reviewNotes}
                     disabled={isDecided || isAwaitingStudentPackage}
@@ -822,7 +825,7 @@ export function AssignedReviewQueue({
         return (
           <>
             <Modal
-              open
+              open={!previewDocOpen}
               title="Chi tiết thông tin minh chứng"
               description="Xem thông tin chi tiết phiên bản tệp đã nộp"
               onClose={() => { setPreviewingArtifact(null); setPreviewDocOpen(false); setModalDownloadError(null) }}

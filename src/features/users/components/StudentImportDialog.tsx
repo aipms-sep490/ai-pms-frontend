@@ -4,6 +4,7 @@ import { ImportDialog } from '../../../components/ui/ImportDialog'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { TableCell } from '../../../components/ui/Table'
 import { HttpError } from '../../../services/http/http-client'
+import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { AcademicScopeFields } from '../../academic/components/AcademicScopeFields'
 import { useAuthSession } from '../../auth/context/useAuthSession'
 import { getWorkspaceRole } from '../../auth/utils/role-access'
@@ -23,18 +24,18 @@ const errors: Record<string, string> = {
   IMPORT_FORMAT_REQUIRED_XLSX_OR_CSV: 'Chỉ hỗ trợ CSV hoặc XLSX.',
 }
 function errorMessage(reason: unknown, saving: boolean) {
+  const fallback = saving
+    ? 'Chưa xác nhận được kết quả tạo tài khoản. Hãy xem trước lại để đối chiếu dữ liệu trước khi gửi tiếp.'
+    : 'Không đọc được tệp từ máy chủ. Vui lòng thử lại.'
   if (reason instanceof HttpError) {
-    if (reason.status === 409) return 'Một số tài khoản đã được tạo hoặc dữ liệu đã thay đổi. Xem trước lại trước khi xác nhận.'
-    if (reason.status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
-    if (reason.status === 403) return 'Chỉ Admin đang hoạt động được nhập tài khoản sinh viên.'
     if (reason.status === 413) return 'Tệp quá lớn. Giới hạn 5 MB.'
     if (reason.status === 400) {
       const details = (reason.problem as { errors?: unknown } | undefined)?.errors
       const codes = details && typeof details === 'object' ? Object.values(details).flat().filter((code): code is string => typeof code === 'string') : []
-      return codes.map(code => errors[code] ?? code).join(' ') || 'Dữ liệu không hợp lệ. Kiểm tra tệp và chuyên ngành.'
+      if (codes.length > 0) return codes.map(code => errors[code] ?? code).join(' ')
     }
   }
-  return saving ? 'Chưa xác nhận được kết quả tạo tài khoản. Hãy xem trước lại để đối chiếu dữ liệu trước khi gửi tiếp.' : 'Không đọc được tệp từ máy chủ. Vui lòng thử lại.'
+  return humanizeHttpError(reason, fallback)
 }
 
 export function StudentImportDialog({ onClose, onImported }: { onClose: () => void; onImported: () => void }) {
@@ -122,7 +123,7 @@ export function StudentImportDialog({ onClose, onImported }: { onClose: () => vo
             <span>Bắt buộc đăng nhập Google SSO (khóa đăng nhập bằng mật khẩu)</span>
           </label>
           <p className="text-xs text-ink-muted">
-            Tài khoản mới luôn khởi tạo ở trạng thái <strong>Chờ Khoa xác minh (PENDING)</strong> theo quy chế tách quyền Quản trị viên và Khoa (ADMIN_NOT_ACADEMIC_AUTHORITY).
+            Tài khoản mới luôn khởi tạo ở trạng thái <strong>Chờ Khoa xác minh</strong> theo quy chế phân tách quyền giữa Quản trị viên hệ thống và Cán bộ Khoa.
           </p>
         </div>
         {credentials && credentials.length > 0 && (

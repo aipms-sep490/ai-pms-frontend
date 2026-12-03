@@ -366,8 +366,8 @@ export function GateDeadlineChangePanel({
         </p>
       )}
 
-      {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">{error}</div>}
-      {notice && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">{notice}</div>}
+      {error && <div role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg px-3 py-2 text-xs font-medium text-status-error-text">{error}</div>}
+      {notice && <div role="status" className="rounded-lg border border-status-success-border bg-status-success-bg px-3 py-2 text-xs font-medium text-status-success-text">{notice}</div>}
 
       {canRequest && formOpen && eligibleGates.length > 0 && (
         <form onSubmit={e => void handleSubmit(e)} noValidate className="space-y-4 rounded-xl border border-hairline bg-canvas p-4 text-xs">
@@ -433,7 +433,7 @@ export function GateDeadlineChangePanel({
                 value={submissionDue}
                 disabled={busy || validation.gateHasPending}
                 onChange={e => setSubmissionDue(e.target.value)}
-                className={`mt-1 block w-full min-h-10 rounded-lg border bg-card px-2.5 text-sm ${showDatesInlineError ? 'border-rose-400' : 'border-hairline'}`}
+                className={`mt-1 block w-full min-h-10 rounded-lg border bg-card px-2.5 text-sm ${showDatesInlineError ? 'border-status-error-border' : 'border-hairline'}`}
               />
             </label>
             <label>
@@ -445,7 +445,7 @@ export function GateDeadlineChangePanel({
                 value={reviewEnd}
                 disabled={busy || validation.gateHasPending}
                 onChange={e => setReviewEnd(e.target.value)}
-                className={`mt-1 block w-full min-h-10 rounded-lg border bg-card px-2.5 text-sm ${showDatesInlineError ? 'border-rose-400' : 'border-hairline'}`}
+                className={`mt-1 block w-full min-h-10 rounded-lg border bg-card px-2.5 text-sm ${showDatesInlineError ? 'border-status-error-border' : 'border-hairline'}`}
               />
             </label>
             <label>
@@ -457,12 +457,12 @@ export function GateDeadlineChangePanel({
                 value={revisionDue}
                 disabled={busy || validation.gateHasPending}
                 onChange={e => setRevisionDue(e.target.value)}
-                className={`mt-1 block w-full min-h-10 rounded-lg border bg-card px-2.5 text-sm ${showDatesInlineError ? 'border-rose-400' : 'border-hairline'}`}
+                className={`mt-1 block w-full min-h-10 rounded-lg border bg-card px-2.5 text-sm ${showDatesInlineError ? 'border-status-error-border' : 'border-hairline'}`}
               />
             </label>
             <div className="sm:col-span-3">
               {showDatesInlineError ? (
-                <p className="text-xs font-semibold text-rose-700" role="alert">{validation.datesError}</p>
+                <p className="text-xs font-semibold text-status-error-text" role="alert">{validation.datesError}</p>
               ) : (
                 <p className="text-xs text-ink-muted">Quy tắc bắt buộc: Hạn nộp mới &lt; Hạn chấm mới &lt; Hạn sửa mới (hiển thị theo giờ Việt Nam UTC+7).</p>
               )}
@@ -480,10 +480,10 @@ export function GateDeadlineChangePanel({
               disabled={busy || validation.gateHasPending}
               onChange={e => setReason(e.target.value)}
               placeholder="Nêu rõ lý do bất khả kháng cần dời mốc cổng..."
-              className={`mt-1 block w-full rounded-lg border bg-card p-2.5 text-sm ${showReasonInlineError ? 'border-rose-400' : 'border-hairline'}`}
+              className={`mt-1 block w-full rounded-lg border bg-card p-2.5 text-sm ${showReasonInlineError ? 'border-status-error-border' : 'border-hairline'}`}
             />
             {showReasonInlineError && (
-              <p className="mt-1 text-xs font-semibold text-rose-700" role="alert">{validation.reasonError}</p>
+              <p className="mt-1 text-xs font-semibold text-status-error-text" role="alert">{validation.reasonError}</p>
             )}
           </label>
 

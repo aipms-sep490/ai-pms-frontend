@@ -46,12 +46,23 @@ describe('RubricManagementPage deep interactions', () => {
     expect(screen.getByRole('group', { name: 'Tiêu chí 1: Tích hợp' }).className).toContain('border-status-error-border')
   })
 
-  it('keeps the current publish action when BE-08 capability is absent', async () => {
+  it('confirms legacy rubric publish via ImpactDiffSheet showing name, criteria count, and immutability impact', async () => {
     mocks.publishRubric.mockResolvedValue({ ...draft, status: 'PUBLISHED', canEdit: false })
     page(); await screen.findByRole('heading', { name: 'Bộ đã công bố' })
     fireEvent.click(screen.getByRole('button', { name: /DRAFT · v1/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Công bố' }))
-    fireEvent.click(screen.getByRole('dialog').querySelector('button[type="submit"]')!)
+    const dialog = await screen.findByRole('dialog', { name: 'Công bố bộ tiêu chí?' })
+    expect(dialog.textContent).toContain('Bộ nháp')
+    expect(dialog.textContent).toContain('1 tiêu chí (1 tiêu chí chấm)')
+    expect(dialog.textContent).toContain('Khóa bất biến')
+
+    // Cancelling never calls publishRubric
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }))
+    expect(mocks.publishRubric).not.toHaveBeenCalled()
+
+    // Confirming calls publishRubric
+    fireEvent.click(screen.getByRole('button', { name: 'Công bố' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận công bố' }))
     await waitFor(() => expect(mocks.publishRubric).toHaveBeenCalledWith(1, 'token'))
     expect(mocks.submitRubricForApproval).not.toHaveBeenCalled()
   })

@@ -8,6 +8,7 @@ import { StatTileRow } from '../../../components/ui/StatTileRow'
 import type { AssignedReviewItem } from '../types/review-gates.types'
 import { AssignedReviewQueue } from '../components/AssignedReviewQueue'
 import { HttpError } from '../../../services/http/http-client'
+import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { ReviewGatesMockNotice } from '../components/ReviewGatesMockNotice'
 
 export function AssignedGateReviewPage() {
@@ -36,7 +37,7 @@ export function AssignedGateReviewPage() {
       if (currentRequest === requestId.current) {
         setError(err instanceof HttpError && err.problem?.code === 'REVIEW_QUEUE_BUSY'
           ? 'Hàng đợi thẩm định đang bận. Vui lòng thử lại sau ít giây; ghi chú của bạn được giữ nguyên.'
-          : err instanceof Error ? err.message : 'Không thể tải danh sách đồ án được phân công thẩm định.')
+          : humanizeHttpError(err, 'Không thể tải danh sách đồ án được phân công thẩm định.'))
       }
     } finally {
       if (currentRequest === requestId.current) setLoading(false)

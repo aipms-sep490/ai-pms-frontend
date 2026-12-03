@@ -33,3 +33,69 @@ it('preserves the room draft when the backend rejects a stale token', async () =
   expect(await screen.findByText(/Phòng hoặc lịch đã thay đổi/)).toBeTruthy()
   expect((screen.getByLabelText('Sức chứa') as HTMLInputElement).value).toBe('45')
 })
+
+it('supports GENERAL cluster and interactive equipment chip selector synced to equipmentTags and equipmentTagsJson', async () => {
+  const created: api.RoomDto = {
+    id: 9,
+    code: 'B-305',
+    building: 'B',
+    floor: 3,
+    capacity: 35,
+    status: 'ACTIVE',
+    concurrencyToken: 'tok-9',
+    roomClusterType: 'GENERAL',
+    equipmentTags: ['Máy chiếu', 'HDMI', 'Bảng trắng'],
+    equipmentTagsJson: JSON.stringify(['Máy chiếu', 'HDMI', 'Bảng trắng']),
+  }
+  vi.mocked(api.createRoom).mockResolvedValue(created)
+  vi.mocked(api.getRooms).mockResolvedValue([created])
+  const changed = vi.fn()
+  render(<RoomCatalogPanel rooms={[]} onChanged={changed} />)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Quản lý phòng' }))
+  fireEvent.change(screen.getByLabelText('Mã phòng'), { target: { value: 'B-305' } })
+  fireEvent.change(screen.getByLabelText('Tòa nhà'), { target: { value: 'B' } })
+  fireEvent.change(screen.getByLabelText('Tầng'), { target: { value: '3' } })
+  fireEvent.change(screen.getByLabelText('Sức chứa'), { target: { value: '35' } })
+  fireEvent.change(screen.getByLabelText('Cụm chuyên môn phòng (V4)'), { target: { value: 'GENERAL' } })
+
+  fireEvent.click(screen.getByRole('button', { name: '+ Máy chiếu' }))
+  fireEvent.click(screen.getByRole('button', { name: '+ HDMI' }))
+  fireEvent.click(screen.getByRole('button', { name: '+ Loa/Mic' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Xóa thiết bị Loa/Mic' }))
+
+  fireEvent.change(screen.getByLabelText('Thêm thiết bị tùy chỉnh'), { target: { value: 'Bảng trắng' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Thêm thiết bị' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo phòng' }))
+
+  await waitFor(() => expect(api.createRoom).toHaveBeenCalledWith(expect.objectContaining({
+    code: 'B-305',
+    roomClusterType: 'GENERAL',
+    equipmentTags: ['Máy chiếu', 'HDMI', 'Bảng trắng'],
+    equipmentTagsJson: JSON.stringify(['Máy chiếu', 'HDMI', 'Bảng trắng']),
+  })))
+  expect(await screen.findByText(/Đã xác minh phòng B-305/)).toBeTruthy()
+  expect(changed).toHaveBeenCalledOnce()
+})
+
+it('flags uncertain state when post-save readback mismatches roomClusterType or equipmentTags', async () => {
+  const saved: api.RoomDto = {
+    ...room,
+    roomClusterType: 'GENERAL',
+    equipmentTags: ['Máy chiếu'],
+    equipmentTagsJson: JSON.stringify(['Máy chiếu']),
+    concurrencyToken: 'tok-2',
+  }
+  vi.mocked(api.updateRoom).mockResolvedValue(saved)
+  vi.mocked(api.getRooms).mockResolvedValue([{ ...saved, roomClusterType: 'IT' }])
+  render(<RoomCatalogPanel rooms={[room]} onChanged={vi.fn()} />)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Quản lý phòng' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sửa' }))
+  fireEvent.change(screen.getByLabelText('Cụm chuyên môn phòng (V4)'), { target: { value: 'GENERAL' } })
+  fireEvent.click(screen.getByRole('button', { name: '+ Máy chiếu' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu phòng' }))
+
+  expect(await screen.findByText(/chưa xác minh được danh mục/)).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Tải lại danh mục' })).toBeTruthy()
+})

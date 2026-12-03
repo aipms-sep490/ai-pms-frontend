@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   getMeetingDecisions: vi.fn(),
   getMeetingActionItems: vi.fn(),
   createMeetingDecision: vi.fn(),
+  supersedeMeetingDecision: vi.fn(),
   createMeetingActionItem: vi.fn(),
   updateMeetingActionItem: vi.fn(),
 }))
@@ -111,9 +112,19 @@ const sampleMilestones: MilestoneDto[] = [
 function renderPanel({
   canManage = true,
   disabled = false,
+  notesLocked = false,
+  meetingOverride,
   actor = 'supervisor' as const,
   onChanged = vi.fn(),
+}: {
+  canManage?: boolean
+  disabled?: boolean
+  notesLocked?: boolean
+  meetingOverride?: Partial<MeetingDetail>
+  actor?: 'supervisor' | 'student'
+  onChanged?: () => void
 } = {}) {
+  const effectiveMeeting = { ...meeting, ...meetingOverride }
   const access: ExecutionAccess = {
     project: { id: 90005, teamId: 501, title: 'AI Project Management', status: 'ACTIVE' } as ExecutionAccess['project'],
     actor,
@@ -134,10 +145,11 @@ function renderPanel({
     <MemoryRouter>
       <ExecutionAccessProvider value={access}>
         <MeetingGovernancePanel
-          meeting={meeting}
-          concurrencyToken={meeting.concurrencyToken!}
+          meeting={effectiveMeeting}
+          concurrencyToken={effectiveMeeting.concurrencyToken!}
           candidates={candidates}
           canManage={canManage}
+          notesLocked={notesLocked}
           disabled={disabled}
           onChanged={onChanged}
         />
@@ -559,5 +571,95 @@ describe('MeetingGovernancePanel: Task Creation and Linking (ISSUE-01)', () => {
     // Controls for adding action or decisions are not shown
     expect(screen.queryByRole('button', { name: 'Thêm công việc' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Ghi kết luận' })).toBeNull()
+  })
+})
+
+describe('MeetingGovernancePanel: Decision Supersede & notesLocked Guard (CL-17)', () => {
+  const existingDecision = {
+    id: 11,
+    meetingId: 70007,
+    content: 'Chốt kiến trúc monolith ban đầu',
+    decidedBy: 10,
+    decidedByName: 'Trần Văn A',
+    decidedAt: '2026-11-18T10:00:00Z',
+    supersededByDecisionId: null,
+  }
+
+  it('allows superseding an active decision on a COMPLETED unlocked meeting and shows append-only chain', async () => {
+    api.getMeetingDecisions.mockResolvedValue({ items: [existingDecision], page: 1, pageSize: 100, totalCount: 1 })
+    api.supersedeMeetingDecision.mockResolvedValue({
+      id: 12,
+      meetingId: 70007,
+      content: 'Chuyển sang kiến trúc modular monolith',
+      decidedBy: 10,
+      decidedByName: 'Trần Văn A',
+      decidedAt: '2026-11-18T10:15:00Z',
+      supersededByDecisionId: null,
+    })
+
+    const onChanged = vi.fn()
+    renderPanel({ meetingOverride: { status: 'COMPLETED' }, notesLocked: false, onChanged })
+
+    expect(await screen.findByText('Chốt kiến trúc monolith ban đầu')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Ghi kết luận' })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thay thế quyết định' }))
+    fireEvent.change(screen.getByLabelText(/Nội dung quyết định mới thay thế cho #11/), {
+      target: { value: 'Chuyển sang kiến trúc modular monolith' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận thay thế' }))
+
+    await waitFor(() => expect(api.supersedeMeetingDecision).toHaveBeenCalledWith(
+      70007,
+      11,
+      'Chuyển sang kiến trúc modular monolith',
+      'token-meet-70007',
+    ))
+    expect(await screen.findByText('Đã được thay thế bởi #12')).toBeTruthy()
+    expect(screen.getByText('Thay thế cho #11')).toBeTruthy()
+    expect(onChanged).toHaveBeenCalledOnce()
+  })
+
+  it('blocks recording and superseding decisions when notesLocked is true', async () => {
+    api.getMeetingDecisions.mockResolvedValue({ items: [existingDecision], page: 1, pageSize: 100, totalCount: 1 })
+    renderPanel({ meetingOverride: { status: 'COMPLETED' }, notesLocked: true })
+
+    expect(await screen.findByText('Chốt kiến trúc monolith ban đầu')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Ghi kết luận' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Thay thế quyết định' })).toBeNull()
+    expect(screen.getByText(/Biên bản đã khóa/)).toBeTruthy()
+    expect(api.createMeetingDecision).not.toHaveBeenCalled()
+    expect(api.supersedeMeetingDecision).not.toHaveBeenCalled()
+  })
+
+  it('falls back to /project routeBase instead of /projects/:id when ExecutionAccessContext is absent', async () => {
+    governanceApi.getProjectActionItems.mockResolvedValue({
+      items: [{
+        id: 505, projectId: 90005, sourceType: 'MEETING', meetingId: 70007, title: 'Đầu việc có task',
+        description: null, ownerId: 10, taskId: 77, milestoneId: 301, dueAt: null, status: 'TODO',
+        concurrencyToken: 'tok-505', createdBy: 10, createdAt: '2026-11-18T08:00:00Z', updatedAt: '2026-11-18T08:00:00Z',
+      }],
+      page: 1, pageSize: 100, totalCount: 1,
+    })
+    tasksApi.getTask.mockResolvedValue({
+      id: 77, milestoneId: 301, title: 'Đầu việc có task', status: 'TODO', assignees: [],
+      createdBy: 10, createdByFullName: 'A', dependencies: [], createdAt: '', updatedAt: '',
+    })
+
+    render(
+      <MemoryRouter>
+        <MeetingGovernancePanel
+          meeting={meeting}
+          concurrencyToken="token-meet-70007"
+          candidates={candidates}
+          canManage={false}
+          disabled={false}
+          onChanged={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
+
+    const link = await screen.findByRole('link', { name: 'Mở công việc' })
+    expect(link.getAttribute('href')).toBe('/project/tasks/77')
   })
 })

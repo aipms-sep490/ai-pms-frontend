@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { RoomPlannerPage } from './RoomPlannerPage'
 import * as api from './room-planner-api'
+import * as v4Api from './defense-v4-api'
 
 vi.mock('./room-planner-api', () => ({
   getPlannerRooms: vi.fn(),
@@ -14,6 +15,13 @@ vi.mock('./room-planner-api', () => ({
   getPeriodDefenseSessions: vi.fn(),
   formatScheduleConflictReason: vi.fn((reason: string) => `Formatted: ${reason}`),
 }))
+vi.mock('./defense-v4-api', () => ({
+  listStandbyPool: vi.fn(),
+  addStandbyPoolMember: vi.fn(),
+  listTechChecks: vi.fn(),
+  recordTechCheck: vi.fn(),
+  standbySwapEvaluator: vi.fn(),
+}))
 vi.mock('./DefenseChangeRequestsPanel', () => ({ DefenseChangeRequestsPanel: () => null }))
 vi.mock('./RoomCatalogPanel', () => ({ RoomCatalogPanel: () => null }))
 vi.mock('./PeriodCalendarPanel', () => ({ PeriodCalendarPanel: () => null }))
@@ -23,6 +31,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-15T05:00:00.000Z') })
   vi.mocked(api.getGate3Schedules).mockResolvedValue([])
   vi.mocked(api.getPeriodDefenseSessions).mockResolvedValue([])
+  vi.mocked(v4Api.listStandbyPool).mockResolvedValue([])
+  vi.mocked(v4Api.listTechChecks).mockResolvedValue([])
 })
 
 describe('RoomPlannerPage', () => {
@@ -187,5 +197,48 @@ describe('RoomPlannerPage', () => {
     fireEvent.click(apply)
     expect(await screen.findByText(/1 nhóm chưa được xếp lịch/)).toBeTruthy()
     expect(api.applyDefenseSchedule).toHaveBeenCalledOnce()
+  })
+
+  it('renders localized Tech-Check badge on published session rows and renders all tech checks without slicing at 10', async () => {
+    vi.mocked(api.getPlannerRooms).mockResolvedValue([
+      { id: 7, code: 'A-201', building: 'Alpha', floor: 2, capacity: 40, status: 'ACTIVE', concurrencyToken: 'room' },
+    ])
+    vi.mocked(api.getPeriodDefenseSessions).mockResolvedValue([
+      {
+        id: 40, projectId: 12, projectCode: 'P-12', projectTitle: 'Hệ thống AI', committeeId: 5,
+        committeeName: 'HĐ 1', roomId: 7, roomCode: 'A-201', slotNumber: 1,
+        startAt: '2026-12-01T08:00:00+07:00', endAt: '2026-12-01T09:00:00+07:00',
+        status: 'SCHEDULED', concurrencyToken: 's1', canCancel: true,
+      },
+      {
+        id: 41, projectId: 13, projectCode: 'P-13', projectTitle: 'Chiến dịch MKT', committeeId: 6,
+        committeeName: 'HĐ 2', roomId: 7, roomCode: 'A-201', slotNumber: 2,
+        startAt: '2026-12-01T09:15:00+07:00', endAt: '2026-12-01T10:15:00+07:00',
+        status: 'SCHEDULED', concurrencyToken: 's2', canCancel: true,
+      },
+    ])
+    vi.mocked(v4Api.listTechChecks).mockResolvedValue(
+      Array.from({ length: 12 }, (_, idx) => ({
+        id: idx + 1,
+        projectId: idx === 0 ? 12 : 100 + idx,
+        roomId: 7,
+        checkedBy: 1,
+        status: idx === 0 ? 'PASSED' : idx === 1 ? 'FAILED' : 'PENDING',
+        notes: `Ghi chú kiểm tra #${idx + 1}`,
+        checkedAt: '2026-11-30T10:00:00Z',
+      })),
+    )
+
+    render(<MemoryRouter initialEntries={['/academic/project-periods/5/room-planner']}><Routes>
+      <Route path="/academic/project-periods/:periodId/room-planner" element={<RoomPlannerPage />} />
+    </Routes></MemoryRouter>)
+
+    await screen.findByRole('button', { name: /Phòng A-201/ })
+    fireEvent.click(screen.getByRole('tab', { name: /Lịch đã công bố/ }))
+
+    expect(await screen.findByText('Ghi chú kiểm tra #12', { exact: false })).toBeTruthy()
+    expect(screen.getAllByText('Đạt kiểm tra kỹ thuật').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText('Chưa kiểm tra')).toBeTruthy()
+    expect(screen.queryByText(/\(PASSED\)|\(FAILED\)|\(PENDING\)/)).toBeNull()
   })
 })

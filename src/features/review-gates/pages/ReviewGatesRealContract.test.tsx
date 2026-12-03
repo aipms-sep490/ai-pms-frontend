@@ -50,6 +50,7 @@ describe('Review Gates UI using real contract (controlled HTTP responses)', () =
     const pending = new Promise<Response>(resolve => { finish = resolve })
     fetchMock.mockImplementation(async (url, init) => {
       if (init?.method === 'POST') return pending
+      if (String(url).includes('/checklist')) return Response.json({ detail: 'Not found' }, { status: 404 })
       if (String(url).endsWith('/defense-readiness')) return Response.json({ isReady: false, conditions: [] })
       if (String(url).includes('/projects/2/')) return Response.json({ ...timeline, projectId: '2', projectName: 'Second route project' })
       return Response.json(timeline)
@@ -75,6 +76,7 @@ describe('Review Gates UI using real contract (controlled HTTP responses)', () =
     let saved = false
     fetchMock.mockImplementation(async (url, init) => {
       if (init?.method === 'POST') { saved = true; return Response.json({}) }
+      if (String(url).includes('/checklist')) return Response.json({ detail: 'Not found' }, { status: 404 })
       if (String(url).endsWith('/defense-readiness')) return Response.json({ isReady: false, conditions: [] })
       return saved ? pendingRefresh : Response.json(timeline)
     })

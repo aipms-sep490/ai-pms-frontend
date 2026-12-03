@@ -55,6 +55,7 @@ export function TaskDetailModal({
   const [mentorDisciplineItems, setMentorDisciplineItems] = useState<disciplineApi.TaskDiscipline[]>([])
   const [editing, setEditing] = useState<'content' | 'assignees' | 'dependency' | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [childModalOpen, setChildModalOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<'evidence' | 'history' | 'discipline'>('evidence')
 
   const reload = () => {
@@ -143,7 +144,7 @@ export function TaskDetailModal({
 
   return (
     <Modal
-      open
+      open={!childModalOpen}
       title={titleText}
       description={milestone ? `Mốc: ${milestone.title}` : undefined}
       busy={mutation.busy}
@@ -481,6 +482,7 @@ export function TaskDetailModal({
                     majors={project.majors ?? []}
                     mentorMajorId={access.actor === 'mentor' ? access.supervisor?.majorId ?? null : null}
                     canAddEvidence={canAddEvidence}
+                    onSuspendParentModal={setChildModalOpen}
                   />
                 )}
 

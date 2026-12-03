@@ -55,7 +55,7 @@ export function useAcademicGovernance(filters: GovernanceFilters = initial) {
     () => canManage || (!!session?.user?.roles.includes('DEPARTMENT_STAFF') && canPerformBackendAction(context?.actions ?? [], 'manage_academic_structure')),
     [canManage, context, session],
   )
-  const canUpdatePeriodDates = useMemo(() => canManageProjectPeriods || !!session?.user?.roles.includes('DEPARTMENT_STAFF'), [canManageProjectPeriods, session])
+  const canUpdatePeriodDates = canManageProjectPeriods
 
   return {
     semesters,

@@ -310,21 +310,21 @@ export function BlueprintDraftModal({
     <Modal
       open
       className="max-w-3xl"
-      title={isEdit ? `Chỉnh sửa Khung kế hoạch ${editing?.code} v${editing?.version}` : 'Tạo bản nháp Khung kế hoạch học vụ (AcademicBlueprint)'}
+      title={isEdit ? `Chỉnh sửa Khung kế hoạch ${editing?.code} v${editing?.version}` : 'Tạo bản nháp Khung kế hoạch học vụ'}
       description="Thiết lập khung lộ trình 4 tháng chuẩn hóa cho từng loại đồ án. Sau khi công bố, hệ thống sẽ gửi thông báo cho sinh viên và tự động sinh lịch kiểm tra, đợt Sprint và công việc lõi ngay khi đồ án bắt đầu chạy."
       busy={busy}
       onClose={onClose}
     >
       <form onSubmit={e => void handleSubmit(e)} className="space-y-4 text-sm">
         {error && (
-          <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+          <div role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg px-3 py-2 text-xs text-status-error-text">
             {error}
           </div>
         )}
 
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1">
-            <span className="font-medium text-ink">Đường chạy học vụ (Track)</span>
+            <span className="font-medium text-ink">Đường chạy học vụ</span>
             <select
               value={trackCode}
               disabled={isEdit || busy}
@@ -335,9 +335,9 @@ export function BlueprintDraftModal({
               }}
               className="w-full min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
             >
-              <option value="IT_ONLY">Đơn ngành CNTT (IT_ONLY)</option>
-              <option value="MKT_ONLY">Đơn ngành Marketing (MKT_ONLY)</option>
-              <option value="IT_MKT">Liên ngành IT × MKT (IT_MKT)</option>
+              <option value="IT_ONLY">Đơn ngành CNTT</option>
+              <option value="MKT_ONLY">Đơn ngành Marketing</option>
+              <option value="IT_MKT">Liên ngành CNTT × Marketing</option>
             </select>
             <span className="block text-xs text-ink-muted">
               Chọn <strong>Liên ngành IT × MKT</strong> sẽ yêu cầu Khoa phối hợp cùng ký duyệt và khai báo sản phẩm tích hợp <code>INT-*</code>.
@@ -372,7 +372,7 @@ export function BlueprintDraftModal({
 
           {trackCode === 'IT_MKT' && (
             <label className="space-y-1 sm:col-span-2">
-              <span className="font-medium text-ink">Khoa phối hợp (Participating Department)</span>
+              <span className="font-medium text-ink">Khoa phối hợp</span>
               {partnerDepartments.length > 0 ? (
                 <select
                   value={participatingDepartmentId}
@@ -669,7 +669,7 @@ export function BlueprintDraftModal({
                     disabled={busy || sprints.length <= 1}
                     onClick={() => removeSprint(idx)}
                     aria-label={`Xóa Sprint mẫu ${idx + 1}`}
-                    className="rounded border border-hairline px-2 py-1 text-xs text-rose-700 hover:bg-rose-50 disabled:opacity-40"
+                    className="min-h-10 rounded border border-status-error-border px-2.5 py-1 text-xs text-status-error-text hover:bg-status-error-bg disabled:opacity-40"
                   >
                     Xóa
                   </button>

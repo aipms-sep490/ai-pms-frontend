@@ -8,8 +8,7 @@ import { Button } from '../../components/ui/Button'
 import { ActionVerdict } from '../../components/ui/ActionVerdict'
 import { InlineAlert } from '../../components/ui/InlineAlert'
 import { StatTileRow } from '../../components/ui/StatTileRow'
-import { ImpactDiffSheet } from '../../components/ui/WorkspacePrimitives'
-import { useActionConfirmation } from '../../components/ui/useActionConfirmation'
+import { ImpactDiffSheet, type ImpactDiffRow } from '../../components/ui/WorkspacePrimitives'
 import * as results from '../../services/api/project-results.api'
 import { HttpError } from '../../services/http/http-client'
 import { departmentError } from '../department/hooks/useDepartmentSection'
@@ -92,7 +91,6 @@ export function ResultPublicationPage() {
   const [studentPanelRevision, setStudentPanelRevision] = useState(0)
   const [error, setError] = useState<string | null>(null), [notice, setNotice] = useState<string | null>(null), [successNotice, setSuccessNotice] = useState<string | null>(null)
   const version = useRef(0), lock = useRef(false), errorSummary = useRef<HTMLDivElement>(null)
-  const { requestConfirmation, confirmationDialog } = useActionConfirmation()
   const validId = Number.isSafeInteger(projectId) && projectId > 0
   useEffect(() => { if (error) errorSummary.current?.focus() }, [error])
 
@@ -160,13 +158,35 @@ export function ResultPublicationPage() {
     && capabilities.data.managedDepartmentIds.includes(capabilities.data.leadDepartmentId),
   )
 
-  async function publish() {
+  const [singleDiffOpen, setSingleDiffOpen] = useState(false)
+  const [batchDiffOpen, setBatchDiffOpen] = useState(false)
+  const [remainingDiffOpen, setRemainingDiffOpen] = useState(false)
+  const pendingPublishAuthority = useRef<{ version: number; token: string; confirmedData: ProjectCapabilities | null } | null>(null)
+
+  function publish() {
     if (lock.current || !canPublish || !preview?.canPublish || !confirmed || confirmed !== capabilities.data) return
+    pendingPublishAuthority.current = { version: version.current, token: preview.confirmationToken, confirmedData: confirmed }
+    setSingleDiffOpen(true)
+  }
+
+  async function executePublish() {
+    const pending = pendingPublishAuthority.current
+    setSingleDiffOpen(false)
+    pendingPublishAuthority.current = null
+    if (
+      lock.current
+      || !pending
+      || pending.version !== version.current
+      || !publicationAuthority.current.allowed
+      || publicationAuthority.current.projectId !== projectId
+      || publicationAuthority.current.data !== pending.confirmedData
+      || !confirmed
+      || confirmed !== capabilities.data
+    ) return
     lock.current = true; setBusy(true); setSuccessNotice(null)
-    const current = version.current, token = preview.confirmationToken
+    const current = pending.version
     try {
-      if (await requestConfirmation({ title: 'Công bố kết quả đồ án?', description: 'Điểm và kết luận của 1 đồ án sẽ được lưu theo bản xem trước vừa kiểm tra. Công bố không thể hoàn tác trực tiếp; chỉ có thể đính chính bằng quy trình riêng. Lưu ý: thao tác này chỉ chốt điểm cấp đồ án — sinh viên chỉ thấy điểm sau khi công bố thêm điểm cá nhân từng sinh viên.', confirmLabel: 'Xác nhận công bố', danger: true }) === null || current !== version.current || !publicationAuthority.current.allowed || publicationAuthority.current.projectId !== projectId || publicationAuthority.current.data !== confirmed) return
-      await results.publishProjectResult(projectId, token)
+      await results.publishProjectResult(projectId, pending.token)
       capabilities.retry()
       if (current === version.current) { setStudentPanelRevision(v => v + 1); await load() }
     } catch (reason) {
@@ -179,9 +199,6 @@ export function ResultPublicationPage() {
       setConfirmed(null); setPreview(null); setError(msg + ' Hãy tải lại và kiểm tra bản xem trước mới.')
     } finally { lock.current = false; setBusy(false) }
   }
-
-  const [batchDiffOpen, setBatchDiffOpen] = useState(false)
-  const [remainingDiffOpen, setRemainingDiffOpen] = useState(false)
 
   async function executePublishBatch() {
     if (lock.current || !canPublish || !preview?.canPublish || !confirmed || confirmed !== capabilities.data) return
@@ -272,8 +289,38 @@ export function ResultPublicationPage() {
         ? `${publishedStudentsCount}/${totalStudentsCount} sinh viên · ${publishedDateLabel}`
         : publishedDateLabel
 
+  const affectedStudentCount = preview?.affectedStudentCount
+    ?? (preview?.students && preview.students.length > 0 ? preview.students.length : null)
+    ?? (totalStudentsCount > 0 ? totalStudentsCount : null)
+  const previewWarningRows: ImpactDiffRow[] = (preview?.warnings ?? []).map((warning, idx) => ({
+    label: `Cảnh báo chất lượng #${idx + 1}`,
+    before: warning.code || 'QD-05',
+    after: warning.message,
+    highlight: 'warning',
+  }))
+
   return <WorkspacePage size="wide" className="academic-capability-page" title={canPublish ? 'Công bố kết quả đồ án' : 'Theo dõi kết quả đồ án'} eyebrow={labels.project || 'Kết quả đồ án'} backTo={paths.admin ? '/admin/access' : '/department/portfolio'} backLabel={paths.admin ? 'Quản trị hệ thống' : 'Danh mục đồ án'} description={canPublish ? 'Kiểm tra phương án đánh giá, hồ sơ bàn giao và kết quả trước khi công bố.' : 'Xem phương án đánh giá, hồ sơ bàn giao và kết quả trong chế độ theo dõi.'}>
-    {confirmationDialog}
+    <ImpactDiffSheet
+      open={singleDiffOpen}
+      danger
+      busy={busy}
+      title="Công bố kết quả đồ án?"
+      summary="Điểm và kết luận của 1 đồ án sẽ được lưu theo bản xem trước vừa kiểm tra. Công bố không thể hoàn tác trực tiếp; chỉ có thể đính chính bằng quy trình riêng. Lưu ý: thao tác này chỉ chốt điểm cấp đồ án — sinh viên chỉ thấy điểm sau khi công bố thêm điểm cá nhân từng sinh viên."
+      confirmLabel="Xác nhận công bố"
+      rows={[
+        {
+          label: 'Sinh viên bị ảnh hưởng',
+          before: 'Chưa công bố',
+          after: affectedStudentCount != null ? `${affectedStudentCount} sinh viên thuộc đồ án` : 'Toàn bộ sinh viên thuộc đồ án',
+          highlight: 'danger',
+        },
+        { label: 'Điểm xem trước', before: 'Bản xem trước', after: `${preview?.totalScore ?? '—'} / Ngưỡng ${preview?.passThreshold ?? '—'}`, highlight: 'neutral' },
+        { label: 'Kết luận', before: 'Chờ xác nhận', after: outcome(preview?.outcomeDetail ?? preview?.outcome ?? null), highlight: 'warning' },
+        ...previewWarningRows,
+      ]}
+      onClose={() => { pendingPublishAuthority.current = null; setSingleDiffOpen(false) }}
+      onConfirm={() => void executePublish()}
+    />
     <ImpactDiffSheet
       open={batchDiffOpen}
       danger
@@ -282,9 +329,15 @@ export function ResultPublicationPage() {
       summary="Ghi đồng thời kết quả đồ án và toàn bộ sinh viên trong 1 giao dịch nguyên tử (điểm + nhận xét). Sinh viên sẽ thấy điểm ngay sau khi xác nhận. Không thể hoàn tác trực tiếp."
       confirmLabel="Công bố toàn nhóm"
       rows={[
-        { label: 'Phạm vi công bố', before: 'Chưa công bố', after: totalStudentsCount > 0 ? `Kết quả đồ án + ${totalStudentsCount} sinh viên` : 'Kết quả đồ án + toàn bộ sinh viên', highlight: 'danger' },
+        {
+          label: 'Sinh viên bị ảnh hưởng',
+          before: 'Chưa công bố',
+          after: affectedStudentCount != null ? `Kết quả đồ án + ${affectedStudentCount} sinh viên` : 'Kết quả đồ án + toàn bộ sinh viên',
+          highlight: 'danger',
+        },
         { label: 'Điểm xem trước', before: 'Bản xem trước', after: `${preview?.totalScore ?? '—'} / Ngưỡng ${preview?.passThreshold ?? '—'}`, highlight: 'neutral' },
         { label: 'Kết luận', before: 'Chờ xác nhận', after: outcome(preview?.outcomeDetail ?? preview?.outcome ?? null), highlight: 'warning' },
+        ...previewWarningRows,
       ]}
       onClose={() => setBatchDiffOpen(false)}
       onConfirm={() => void executePublishBatch()}

@@ -76,7 +76,7 @@ export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLo
     if (decision === 'LOCK') {
       const confirmed = await requestConfirmation({
         title: 'Ký khóa đồng thời Final & Cold?',
-        description: 'Thao tác này sẽ đóng băng toàn bộ tệp gói nộp cuối (Final Submission) và hồ sơ chấm nguội (Cold Package) trong 1 giao dịch nguyên tử, chuyển đồ án sang trạng thái FINAL_SUBMISSION.',
+        description: 'Thao tác này sẽ đóng băng toàn bộ tệp gói nộp cuối và hồ sơ chấm nguội trong một giao dịch duy nhất, chuyển đồ án sang trạng thái Bàn giao cuối kỳ.',
         confirmLabel: 'Xác nhận ký khóa',
       })
       if (confirmed === null) return
@@ -91,8 +91,8 @@ export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLo
       setStatus(updated)
       setNotes('')
       setNotice(decision === 'LOCK'
-        ? 'Đã ký khóa thành công gói Final & Cold. Đồ án đã chuyển sang trạng thái FINAL_SUBMISSION.'
-        : 'Đã trả hồ sơ bàn giao về trạng thái OPEN kèm ghi chú cho nhóm chỉnh sửa.')
+        ? 'Đã ký khóa thành công gói Final & Cold. Đồ án đã chuyển sang trạng thái Bàn giao cuối kỳ.'
+        : 'Đã trả hồ sơ bàn giao về trạng thái Đang soạn nháp kèm ghi chú cho nhóm chỉnh sửa.')
       onChanged?.()
     } catch (err) {
       if (err instanceof HttpError && err.status === 409) await load()
@@ -140,7 +140,7 @@ export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLo
     }
     const confirmed = await requestConfirmation({
       title: 'Mở lại hồ sơ bàn giao (Reopen)?',
-      description: 'Chỉ thực hiện được khi chưa phát sinh bất kỳ phân công chấm hoặc phiếu chấm nào. Đồ án sẽ quay về trạng thái ACTIVE và bản nháp về OPEN.',
+      description: 'Chỉ thực hiện được khi chưa phát sinh bất kỳ phân công chấm hoặc phiếu chấm nào. Đồ án sẽ quay về trạng thái Đang thực hiện và bản nháp được mở lại để chỉnh sửa.',
       confirmLabel: 'Xác nhận mở lại',
       danger: true,
     })
@@ -153,7 +153,7 @@ export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLo
       })
       setStatus(updated)
       setReason('')
-      setNotice('Đã mở lại hồ sơ bàn giao (ACTIVE / OPEN) và gửi thông báo cho nhóm & GVHD.')
+      setNotice('Đã mở lại hồ sơ bàn giao để chỉnh sửa và gửi thông báo cho nhóm cùng GVHD.')
       onChanged?.()
     } catch (err) {
       if (err instanceof HttpError && err.status === 409) await load()
@@ -163,8 +163,25 @@ export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLo
     }
   }
 
-  if (loading || !status) return null
+  if (loading) return null
+  if (!status) {
+    if (!error) return null
+    return (
+      <InlineAlert
+        tone="error"
+        action={
+          <Button variant="secondary" size="sm" className="min-h-11" onClick={() => void load()}>
+            Thử lại
+          </Button>
+        }
+      >
+        {error}
+      </InlineAlert>
+    )
+  }
   const badge = statusMeta[status.lockWorkflowStatus] ?? statusMeta.OPEN
+  const draftFileCount = (status.draftItems ?? []).reduce((sum, item) => sum + (item.files?.length ?? 0), 0)
+  const shaFileCount = status.manifestFileCount ?? draftFileCount
 
   return (
     <div className="space-y-4">
@@ -177,8 +194,19 @@ export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLo
         summary="Chỉ dùng khi quá hạn hoặc GVHD vắng mặt. Hệ thống sẽ đóng băng Final + Cold, ghi nhận người khóa cưỡng chế và lưu vết Audit Log."
         confirmLabel="Xác nhận Force-Lock"
         rows={[
-          { label: 'Trạng thái hồ sơ', before: badge.label, after: 'LOCKED (Khóa cưỡng chế)', highlight: 'danger' },
-          { label: 'Gói Final & Cold', before: 'Có thể chỉnh sửa', after: 'Đóng băng bất biến (SHA-256)', highlight: 'warning' },
+          { label: 'Trạng thái hồ sơ', before: badge.label, after: 'Đã khóa (Khóa cưỡng chế)', highlight: 'danger' },
+          {
+            label: 'Thành viên chịu ảnh hưởng',
+            before: 'Đang mở chỉnh sửa',
+            after: status.activeMemberCount != null ? `${status.activeMemberCount} sinh viên hoạt động` : 'Toàn bộ thành viên hoạt động của nhóm',
+            highlight: 'warning',
+          },
+          {
+            label: 'Gói Final & Cold (SHA-256)',
+            before: 'Có thể chỉnh sửa',
+            after: `Đóng băng bất biến ${shaFileCount} tệp (SHA-256)`,
+            highlight: 'warning',
+          },
           { label: 'Lý do kiểm toán', before: '', after: reason.trim() || '—', highlight: 'neutral' },
         ]}
         onClose={() => setForceLockDiffOpen(false)}
@@ -198,7 +226,7 @@ export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLo
             {env.coldReportEnabled && inRouter && (
               <Link
                 to={`/${mode === 'department' ? 'department' : 'supervisor'}/projects/${projectId}/cold-reports`}
-                className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-hairline bg-canvas px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary-subtle"
+                className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-hairline bg-canvas px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary-subtle"
               >
                 <span className="material-symbols-outlined text-[15px]" aria-hidden="true">fact_check</span>
                 {status.coldPackageId ? 'Xem hồ sơ Chấm nguội (Cold)' : 'Hồ sơ Chấm nguội (Chưa áp dụng)'}
@@ -239,10 +267,10 @@ export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLo
               />
             </label>
             <div className="flex flex-wrap gap-2">
-              <Button disabled={busy} onClick={() => void handleSupervisorDecision('LOCK')}>
+              <Button className="min-h-11" disabled={busy} onClick={() => void handleSupervisorDecision('LOCK')}>
                 {busy ? 'Đang xử lý…' : 'Ký khóa Final & Cold'}
               </Button>
-              <Button variant="secondary" disabled={busy} onClick={() => void handleSupervisorDecision('RETURN_TO_OPEN')}>
+              <Button className="min-h-11" variant="secondary" disabled={busy} onClick={() => void handleSupervisorDecision('RETURN_TO_OPEN')}>
                 Trả về nhóm chỉnh sửa
               </Button>
             </div>
@@ -272,11 +300,11 @@ export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLo
             </label>
             <div className="flex flex-wrap gap-2">
               {status.lockWorkflowStatus !== 'LOCKED' ? (
-                <Button variant="danger" disabled={busy} onClick={() => void handleForceLock()}>
+                <Button className="min-h-11" variant="danger" disabled={busy} onClick={() => void handleForceLock()}>
                   {busy ? 'Đang khóa…' : 'Khóa cưỡng chế (Force-Lock)'}
                 </Button>
               ) : (
-                <Button variant="secondary" disabled={busy} onClick={() => void handleReopen()}>
+                <Button className="min-h-11" variant="secondary" disabled={busy} onClick={() => void handleReopen()}>
                   {busy ? 'Đang mở lại…' : 'Mở lại hồ sơ (Reopen)'}
                 </Button>
               )}

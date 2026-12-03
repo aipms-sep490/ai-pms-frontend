@@ -69,7 +69,7 @@ describe('ProjectHubContainer (CL-02 Fault Isolation, Retry & Decoupled Chat)', 
 
     const retryAllBtn = await screen.findByRole('button', { name: 'Thử lại toàn bộ' })
     expect(retryAllBtn).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Thử lại Health Pulse' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Thử lại chỉ số sức khỏe đồ án' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Thử lại kênh trao đổi' })).toBeTruthy()
 
     fireEvent.click(retryAllBtn)

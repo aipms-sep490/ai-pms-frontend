@@ -4,8 +4,9 @@ import { Modal } from '../../../components/ui/Modal'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { FilterToolbar, type ActiveFilterChip } from '../../../components/ui/FilterToolbar'
 import { useActionConfirmation } from '../../../components/ui/useActionConfirmation'
-import { useEffect, useMemo, useState } from 'react'
+import { useContext, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { AcademicWorkflowContext } from '../../../app/context/academic-workflow-context'
 import { Button } from '../../../components/ui/Button'
 import { HttpError } from '../../../services/http/http-client'
 import { AcademicHierarchyTree } from '../components/AcademicHierarchyTree'
@@ -51,6 +52,12 @@ export function AcademicStructurePage({ platformAdminOnly = false }: { platformA
   const [operationError, setOperationError] = useState<string | null>(null)
   const [operationSuccess, setOperationSuccess] = useState<string | null>(null)
   const academic = useAcademicStructure(filters)
+  const workflowContext = useContext(AcademicWorkflowContext)
+  const isAdmin = academic.isAdmin ?? academic.context?.user?.effectiveRoles?.includes('ADMIN') ?? academic.canManageOrganizations
+  const actorDepartmentId = academic.actorDepartmentId
+    ?? academic.context?.academic?.department?.id
+    ?? workflowContext?.academic?.departments?.[0]?.id
+    ?? null
   const { requestConfirmation, confirmationDialog } = useActionConfirmation()
 
   // Preserve previously seen organizations so selecting one organization in the scope filter
@@ -236,6 +243,8 @@ export function AcademicStructurePage({ platformAdminOnly = false }: { platformA
               hierarchy={academic.hierarchy}
               canManageAcademicStructure={academic.canManageAcademicStructure}
               canManageOrganizations={academic.canManageOrganizations}
+              actorDepartmentId={actorDepartmentId}
+              isAdmin={isAdmin}
               isSubmitting={academic.isSubmitting}
               onEdit={openEditor}
               onCreate={({ kind, organizationId, departmentId }) => openEditor(kind, undefined, { organizationId, departmentId })}

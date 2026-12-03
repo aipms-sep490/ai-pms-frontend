@@ -128,7 +128,7 @@ describe('NextActionBanner', () => {
     expect(screen.getByText('Thẩm định Kiến trúc & Thiết kế kỹ thuật')).toBeTruthy()
     expect(screen.getByText('YÊU CẦU CHỈNH SỬA MINH CHỨNG')).toBeTruthy()
     expect(screen.getByText(/Sơ đồ CSDL cần bổ sung bảng Audit Log và phân quyền RBAC/)).toBeTruthy()
-    expect(screen.getByText(/Trưởng nhóm sinh viên \(Leader\) nộp lại minh chứng bổ sung/)).toBeTruthy()
+    expect(screen.getByText(/Trưởng nhóm sinh viên nộp lại minh chứng bổ sung/)).toBeTruthy()
     expect(screen.getByText(/Sơ đồ ERD thiếu quan hệ phân quyền đa vai trò/)).toBeTruthy()
 
     // Leader sees submission action buttons
@@ -154,7 +154,7 @@ describe('NextActionBanner', () => {
 
     expect(screen.queryByRole('button', { name: /Nộp bản sửa đổi v2/ })).toBeNull()
     expect(screen.getByText('Trưởng nhóm nộp bản sửa đổi')).toBeTruthy()
-    expect(screen.getByText(/Bạn đang ở vai trò Thành viên \(Member\)/)).toBeTruthy()
+    expect(screen.getByText(/Bạn đang ở vai trò Thành viên\./)).toBeTruthy()
   })
 
   it('renders IN_REVIEW state correctly', () => {
@@ -197,5 +197,21 @@ describe('NextActionBanner', () => {
 
     expect(screen.getByText('ĐÃ ĐẠT CỔNG THẨM ĐỊNH')).toBeTruthy()
     expect(screen.getByText(/Hệ thống \/ Bộ môn sẽ kích hoạt đợt thẩm định tiếp theo/)).toBeTruthy()
+  })
+
+  it('formats activeGate.windowEnd with dateLabel in PLANNED state instead of raw ISO string', () => {
+    const plannedGate: StudentGateInstance = {
+      ...mockActiveGateRevision,
+      status: 'PLANNED',
+      windowEnd: '2026-10-25T17:00:00Z',
+      blockingReasons: [],
+    }
+    render(
+      <MemoryRouter>
+        <NextActionBanner timeline={mockTimeline} activeGate={plannedGate} isLeader={true} />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByText(/2026-10-25T17:00:00Z/)).toBeNull()
+    expect(screen.getByText(/trước ngày 26\/10/)).toBeTruthy()
   })
 })

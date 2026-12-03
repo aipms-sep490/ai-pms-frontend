@@ -25,7 +25,6 @@ function isWorkspaceSubrouteActive(itemPath: string, pathname: string): boolean 
   if (itemPath === '/supervisor/workspace') return pathname.startsWith('/supervisor/projects/')
   if (itemPath === '/mentor/workspace') return pathname.startsWith('/mentor/projects/')
   if (itemPath === '/evaluator/workspace') return pathname.startsWith('/evaluator/')
-  if (itemPath === '/admin/portfolio') return pathname.startsWith('/admin/projects/')
   if (itemPath === '/department/portfolio') return /^\/department\/projects\/(?!review|archived|progress-matrix)/.test(pathname)
   return false
 }
@@ -253,7 +252,7 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
                 onClick={onToggleCollapse}
                 title="Mở rộng thanh điều hướng (Ctrl+B)"
                 aria-label="Mở rộng menu AIPMS"
-                className="sidebar-brand-mini h-10 w-10 items-center justify-center rounded-xl bg-primary text-xs font-extrabold tracking-tight text-white shadow-xs transition-transform hover:scale-105"
+                className="sidebar-brand-mini min-h-11 min-w-11 h-11 w-11 items-center justify-center rounded-xl bg-primary text-xs font-extrabold tracking-tight text-white shadow-xs transition-transform hover:scale-105"
               >
                 AI
               </button>

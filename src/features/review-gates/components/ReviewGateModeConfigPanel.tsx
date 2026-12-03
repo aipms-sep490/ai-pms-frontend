@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { HttpError } from '../../../services/http/http-client'
+import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { getGateSessionScript, getStudentReviewTimeline, saveGateSessionScript } from '../api/review-gates-api'
 import type { GateDeliveryMode, GateSessionScript } from '../types/gate-session-script.types'
 import { GateSessionScriptModal } from './GateSessionScriptModal'
@@ -208,7 +209,7 @@ export const ReviewGateModeConfigPanel: React.FC<ReviewGateModeConfigPanelProps>
                 setNotice(`Đã lưu biên bản phiên ${saved.gateCode}.`)
                 setError(null)
               } catch (err) {
-                const msg = err instanceof Error ? err.message : 'Không thể lưu biên bản phiên lên máy chủ.'
+                const msg = humanizeHttpError(err, 'Không thể lưu biên bản phiên lên máy chủ.')
                 setError(msg)
                 throw err instanceof Error ? err : new Error(msg)
               }

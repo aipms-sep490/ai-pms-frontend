@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { DocumentPreviewModal } from '../../../components/ui/DocumentPreviewModal'
+import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { downloadReviewGateEvidence, fetchEvidenceViaPreviewToken, getEvidenceSafePreview } from '../api/review-gates-api'
 import type { StudentGateRequirement } from '../types/review-gates.types'
 import { evidenceLinkLabel, isLinkArtifact, safeEvidenceLink } from '../utils/evidence-link'
@@ -43,7 +44,7 @@ export function EvidenceDownloadButton({ projectId, gateCode, requirement }: {
       anchor.remove()
       window.setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể tải phiên bản minh chứng này.')
+      setError(humanizeHttpError(err, 'Không thể tải phiên bản minh chứng này.'))
     } finally {
       setBusy(false)
     }

@@ -41,26 +41,26 @@ export function ProjectLabelPicker({
   const availableList = filtered.filter(l => !selectedSet.has(l.slug))
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm space-y-2.5 w-72" aria-label="Chọn nhãn dự án">
+    <div className="w-full max-w-72 rounded-xl border border-hairline bg-card p-3 shadow-sm space-y-2.5" aria-label="Chọn nhãn dự án">
       <input
         type="search"
         aria-label="Lọc nhãn"
         value={query}
         onChange={e => setQuery(e.target.value)}
-        placeholder="Filter labels..."
-        className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900"
+        placeholder="Tìm nhãn..."
+        className="min-h-11 w-full rounded-md border border-line-strong bg-card px-2.5 py-1.5 text-xs text-ink focus:border-primary focus:outline-hidden"
       />
 
       {selectedList.length > 0 && (
         <div className="space-y-1">
-          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Selected</div>
+          <div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Đã chọn</div>
           {selectedList.map(label => (
-            <label key={label.slug} className="flex items-start gap-2 rounded p-1 hover:bg-slate-50 cursor-pointer text-xs">
-              <input type="checkbox" checked onChange={() => onToggle(label.slug)} className="mt-0.5" />
-              <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: label.colorHex }} />
+            <label key={label.slug} className="flex min-h-11 items-center gap-2 rounded p-1.5 hover:bg-canvas cursor-pointer text-xs">
+              <input type="checkbox" checked onChange={() => onToggle(label.slug)} className="accent-primary" />
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: label.colorHex }} />
               <span className="min-w-0">
-                <span className="block font-medium text-slate-900">{label.name}</span>
-                {label.description && <span className="block text-xs text-slate-500 truncate">{label.description}</span>}
+                <span className="block font-medium text-ink">{label.name}</span>
+                {label.description && <span className="block text-xs text-ink-muted truncate">{label.description}</span>}
               </span>
             </label>
           ))}
@@ -68,23 +68,23 @@ export function ProjectLabelPicker({
       )}
 
       <div className="space-y-1">
-        <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Labels</div>
+        <div className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Nhãn</div>
         {availableList.map(label => (
-          <label key={label.slug} className="flex items-start gap-2 rounded p-1 hover:bg-slate-50 cursor-pointer text-xs">
-            <input type="checkbox" checked={false} onChange={() => onToggle(label.slug)} className="mt-0.5" />
-            <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: label.colorHex }} />
+          <label key={label.slug} className="flex min-h-11 items-center gap-2 rounded p-1.5 hover:bg-canvas cursor-pointer text-xs">
+            <input type="checkbox" checked={false} onChange={() => onToggle(label.slug)} className="accent-primary" />
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: label.colorHex }} />
             <span className="min-w-0">
-              <span className="block font-medium text-slate-900">{label.name}</span>
-              {label.description && <span className="block text-xs text-slate-500 truncate">{label.description}</span>}
+              <span className="block font-medium text-ink">{label.name}</span>
+              {label.description && <span className="block text-xs text-ink-muted truncate">{label.description}</span>}
             </span>
           </label>
         ))}
       </div>
 
       {canEditCatalog && onEditCatalog && (
-        <div className="border-t border-slate-100 pt-2">
-          <button type="button" onClick={onEditCatalog} className="text-xs font-medium text-blue-700 hover:underline">
-            Quản lý nhãn (Edit labels)
+        <div className="border-t border-hairline pt-2">
+          <button type="button" onClick={onEditCatalog} className="min-h-11 w-full rounded-md px-2 text-left text-xs font-medium text-primary hover:bg-primary-subtle">
+            Quản lý nhãn
           </button>
         </div>
       )}
