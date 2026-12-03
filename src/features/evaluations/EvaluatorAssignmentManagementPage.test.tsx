@@ -277,4 +277,30 @@ describe('EvaluatorAssignmentManagementPage', () => {
     expect(api.assignEvaluator).toHaveBeenNthCalledWith(1, 2, { evaluatorId: 6, projectPeriodId: 7, evaluationType: 'LECTURER', componentId: 42, scope: 'COMMON', majorId: null, studentId: null })
     expect(api.assignEvaluator).toHaveBeenNthCalledWith(2, 2, { evaluatorId: 7, projectPeriodId: 7, evaluationType: 'LECTURER', componentId: 42, scope: 'COMMON', majorId: null, studentId: null })
   })
+
+  it('prominently surfaces publish result CTAs in header, ready banner, sticky sidebar, and footer once all evaluators finalize scores', async () => {
+    api.getProjectPeriods.mockResolvedValue({ items: [{ id: 7, name: 'Đợt bảo vệ', semesterName: 'Fall 2026', periodType: 'EVALUATION', status: 'ACTIVE', rubricId: 4 }], page: 1, pageSize: 100, totalCount: 1 })
+    api.getEvaluationSchemes.mockResolvedValue([{
+      id: 31, rootId: 31, version: 1, projectId: 2, projectPeriodId: 7, name: 'Scheme Fall', status: 'PUBLISHED', passThreshold: 5, concurrencyToken: 'scheme-token', policyVersionId: 6, calculationRule: 'RULE', students: [],
+      components: [{ id: 42, name: 'Chung — Cold', scope: 'COMMON', stage: 'COLD', majorId: null, rubricId: 4, projectWeightPercent: 100, studentWeightPercent: 100, requiredEvaluators: 2 }],
+    }])
+    api.getProjectEvaluationAssignments.mockResolvedValue({
+      items: [
+        { id: 8, projectId: 2, evaluatorId: 6, rubricId: 4, projectPeriodId: 7, departmentId: 1, evaluationType: 'LECTURER', status: 'ACTIVE', assignedBy: 3, assignedAt: '2026-12-03T08:00:00Z', revokedAt: null, concurrencyToken: 't1', scope: 'COMMON', majorId: null, studentId: null, componentId: 42, policyVersionId: 6, hasFinalizedEvaluation: true },
+        { id: 9, projectId: 2, evaluatorId: 7, rubricId: 4, projectPeriodId: 7, departmentId: 2, evaluationType: 'LECTURER', status: 'ACTIVE', assignedBy: 3, assignedAt: '2026-12-03T08:01:00Z', revokedAt: null, concurrencyToken: 't2', scope: 'COMMON', majorId: null, studentId: null, componentId: 42, policyVersionId: 6, hasFinalizedEvaluation: true },
+      ],
+      page: 1, pageSize: 100, totalCount: 2,
+    })
+
+    renderPage()
+
+    expect(await screen.findByText('Đã chốt điểm xong — Sẵn sàng công bố kết quả')).toBeTruthy()
+    expect(screen.getByText('2/2 phiếu đã chốt')).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Đi tới Công bố kết quả/ }).getAttribute('href')).toBe('/department/projects/2/result')
+    expect(screen.getByRole('link', { name: /Công bố kết quả ngay/ }).getAttribute('href')).toBe('/department/projects/2/result')
+    // Idle assignment form collapses cleanly while all scores are finalized, and can still be toggled open if needed
+    expect(screen.queryByRole('heading', { name: 'Phân công mới' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Mở biểu mẫu phân công mới/ }))
+    expect(screen.getByRole('heading', { name: 'Phân công mới' })).toBeTruthy()
+  })
 })

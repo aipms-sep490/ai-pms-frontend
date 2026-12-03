@@ -157,6 +157,7 @@ export function EvaluatorAssignmentManagementPage() {
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [showFormWhenDone, setShowFormWhenDone] = useState(false)
 
   useEffect(() => { if (error) errorSummary.current?.focus() }, [error])
 
@@ -205,7 +206,17 @@ export function EvaluatorAssignmentManagementPage() {
       getColdProgress(projectId, controller.signal),
     ]).then(([committeeResult, coldResult]) => {
       if (controller.signal.aborted) return
-      setCommittees(committeeResult.status === 'fulfilled' ? committeeResult.value.items : null)
+      const loadedCommittees = committeeResult.status === 'fulfilled' ? committeeResult.value.items : null
+      setCommittees(loadedCommittees)
+      if (loadedCommittees && loadedCommittees.length > 0) {
+        const committeeEntries = loadedCommittees
+          .flatMap(c => c.members)
+          .filter((m): m is typeof m & { fullName: string } => Boolean(m.fullName && m.fullName.trim()))
+          .map(m => [m.userId, m.fullName.trim()] as const)
+        if (committeeEntries.length > 0) {
+          setEvaluatorNames(current => ({ ...Object.fromEntries(committeeEntries), ...current }))
+        }
+      }
       setColdProgress(coldResult.status === 'fulfilled' ? coldResult.value : null)
     })
     return () => controller.abort()
@@ -433,6 +444,15 @@ export function EvaluatorAssignmentManagementPage() {
   const coverageGaps = assignmentStatus === 'REVOKED' ? [] : coverageRows.filter((row) => !row.complete)
   const totalRequiredSlots = coverageRows.reduce((sum, r) => sum + r.required, 0)
   const totalAssignedSlots = coverageRows.reduce((sum, r) => sum + Math.min(r.assigned, r.required), 0)
+  const canPublishResult = capabilities.can('publish_project_result')
+  const finalizedAssignmentsCount = useMemo(
+    () => activeAssignments.filter((item) => Boolean(item.hasFinalizedEvaluation)).length,
+    [activeAssignments],
+  )
+  const allRequiredAssigned = totalRequiredSlots > 0 && coverageGaps.length === 0
+  const allActiveFinalized = activeAssignments.length > 0 && finalizedAssignmentsCount === activeAssignments.length
+  const allScoringDone = allRequiredAssigned && allActiveFinalized
+  const showPublishCallout = canPublishResult || (!readOnly && allScoringDone)
   const activeSchemeMeta = publishedComponents[0]?.scheme ?? null
   const hasColdComponent = publishedComponents.some(c => c.component.stage === 'COLD')
   const hasDefenseOrColdComponent = publishedComponents.some(c => c.component.stage === 'COLD' || c.component.stage === 'DEFENSE')
@@ -575,7 +595,14 @@ export function EvaluatorAssignmentManagementPage() {
               Hồ sơ COLD
             </ButtonLink>
           )}
-          <ButtonLink to={paths.scheme} icon="schema">Phương án đánh giá</ButtonLink>
+          <ButtonLink to={paths.scheme} variant={showPublishCallout ? 'secondary' : 'primary'} icon="schema">
+            Phương án đánh giá
+          </ButtonLink>
+          {showPublishCallout && (
+            <ButtonLink to={paths.result} variant="primary" icon="verified">
+              {canPublishResult ? 'Công bố kết quả' : 'Kiểm tra & Công bố kết quả'}
+            </ButtonLink>
+          )}
         </div>
       }
     >
@@ -641,6 +668,49 @@ export function EvaluatorAssignmentManagementPage() {
               },
             ]}
           />
+        )}
+
+        {showPublishCallout && (
+          <section
+            aria-label="Sẵn sàng công bố kết quả đánh giá"
+            className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-status-success-border bg-status-success-bg p-5 shadow-xs"
+          >
+            <div className="flex min-w-0 flex-1 items-start gap-3">
+              <span
+                className="material-symbols-outlined mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-status-success-border bg-card text-[22px] text-status-success-text"
+                aria-hidden="true"
+              >
+                verified
+              </span>
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-heading text-base font-bold text-status-success-text">
+                    {canPublishResult
+                      ? 'Đã chốt điểm xong — Sẵn sàng công bố kết quả'
+                      : `Đã chốt điểm ${finalizedAssignmentsCount}/${activeAssignments.length} phiếu giám khảo`}
+                  </h2>
+                  {activeAssignments.length > 0 && (
+                    <span className="inline-flex items-center rounded-full border border-status-success-border bg-card px-2.5 py-0.5 font-mono text-xs font-bold text-status-success-text">
+                      {finalizedAssignmentsCount}/{activeAssignments.length} phiếu đã chốt
+                    </span>
+                  )}
+                </div>
+                <p className="text-sm text-status-success-text">
+                  {canPublishResult
+                    ? 'Toàn bộ phiếu đánh giá đã hoàn tất chốt điểm. Mở trang Kết quả để rà soát bảng điểm tổng hợp và bấm Công bố chính thức cho sinh viên.'
+                    : capabilities.reasonLabel('publish_project_result') || 'Toàn bộ giám khảo đã chốt phiếu chấm. Mở trang Kết quả để kiểm tra điều kiện cuối trước khi công bố.'}
+                </p>
+              </div>
+            </div>
+            <Link
+              to={paths.result}
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">publish</span>
+              <span>{canPublishResult ? 'Đi tới Công bố kết quả' : 'Rà soát & Công bố kết quả'}</span>
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+            </Link>
+          </section>
         )}
 
         {showReadinessStrip && (
@@ -946,11 +1016,47 @@ export function EvaluatorAssignmentManagementPage() {
           </div>
 
           {canManage && (
-            <section
-              ref={formPanelRef}
-              aria-labelledby="new-assignment-title"
-              className="rounded-xl border border-hairline bg-card p-5 shadow-xs xl:sticky xl:top-6"
-            >
+            <div className="space-y-4 xl:sticky xl:top-6">
+              {showPublishCallout && allScoringDone && (
+                <section
+                  aria-label="Bước tiếp theo: Công bố kết quả"
+                  className="rounded-xl border border-status-success-border bg-card p-5 shadow-xs space-y-3 border-t-4 border-t-status-success-text"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <span className="material-symbols-outlined mt-0.5 text-[22px] text-status-success-text" aria-hidden="true">
+                      task_alt
+                    </span>
+                    <div>
+                      <h2 className="font-heading text-sm font-bold text-ink">Bước tiếp theo: Công bố kết quả</h2>
+                      <p className="mt-1 text-xs leading-relaxed text-ink-soft">
+                        Toàn bộ <strong className="text-ink">{finalizedAssignmentsCount}/{activeAssignments.length}</strong> lượt chấm đã chốt điểm. Bạn có thể chuyển sang trang Kết quả để công bố ngay.
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    to={paths.result}
+                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white shadow-xs transition-colors hover:bg-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">publish</span>
+                    <span>{canPublishResult ? 'Công bố kết quả ngay' : 'Kiểm tra & Công bố ngay'}</span>
+                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setShowFormWhenDone(v => !v)}
+                    className="w-full pt-1 text-center text-xs font-semibold text-ink-muted hover:text-ink underline-offset-4 hover:underline"
+                  >
+                    {showFormWhenDone ? 'Ẩn biểu mẫu phân công mới' : 'Mở biểu mẫu phân công mới (nếu cần)'}
+                  </button>
+                </section>
+              )}
+
+              {(!allScoringDone || showFormWhenDone) && (
+              <section
+                ref={formPanelRef}
+                aria-labelledby="new-assignment-title"
+                className="rounded-xl border border-hairline bg-card p-5 shadow-xs"
+              >
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h2 id="new-assignment-title" className="font-heading font-semibold text-ink">Phân công mới</h2>
@@ -1311,6 +1417,8 @@ export function EvaluatorAssignmentManagementPage() {
                 </div>
               )}
             </section>
+              )}
+            </div>
           )}
         </div>
       </>
@@ -1421,12 +1529,39 @@ export function EvaluatorAssignmentManagementPage() {
       </Modal>
     )}
 
-    <div>
+    <div
+      className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 shadow-xs ${
+        showPublishCallout
+          ? 'border-status-success-border bg-status-success-bg'
+          : 'border-hairline bg-card'
+      }`}
+    >
+      <div className="min-w-0 text-sm">
+        <p className={`font-semibold ${showPublishCallout ? 'text-status-success-text' : 'text-ink'}`}>
+          {canPublishResult
+            ? 'Đồ án đã sẵn sàng công bố kết quả chính thức'
+            : allScoringDone
+              ? `Đã chốt điểm ${finalizedAssignmentsCount}/${activeAssignments.length} lượt chấm giám khảo`
+              : activeAssignments.length > 0
+                ? `Tiến độ chốt điểm giám khảo: ${finalizedAssignmentsCount}/${activeAssignments.length} lượt đã chốt`
+                : 'Kết quả đánh giá đồ án'}
+        </p>
+        <p className={`mt-0.5 text-xs ${showPublishCallout ? 'text-status-success-text' : 'text-ink-muted'}`}>
+          {canPublishResult
+            ? 'Mở trang Kết quả để xem bảng điểm tổng hợp từng sinh viên và bấm Công bố chính thức.'
+            : 'Chuyển sang trang Kết quả để theo dõi tổng điểm và điều kiện công bố.'}
+        </p>
+      </div>
       <Link
         to={paths.result}
-        className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-hairline bg-card px-4 py-2.5 text-sm font-semibold text-ink-soft transition-all hover:bg-canvas"
+        className={
+          showPublishCallout
+            ? 'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-xs transition-all hover:bg-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+            : 'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-hairline bg-card px-4 py-2.5 text-sm font-semibold text-ink-soft transition-all hover:bg-canvas'
+        }
       >
-        <span>{capabilities.can('publish_project_result') ? 'Công bố kết quả' : 'Xem kết quả'}</span>
+        {showPublishCallout && <span className="material-symbols-outlined text-[18px]" aria-hidden="true">publish</span>}
+        <span>{canPublishResult ? 'Công bố kết quả' : showPublishCallout ? 'Kiểm tra & Công bố kết quả' : 'Xem kết quả'}</span>
         <span className="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
       </Link>
     </div>
