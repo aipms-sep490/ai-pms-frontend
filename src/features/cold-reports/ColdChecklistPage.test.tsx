@@ -160,4 +160,25 @@ describe('COLD checklist page', () => {
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.getByRole('link', { name: 'Quay lại Gói bàn giao cuối' }).getAttribute('href')).toBe('/supervisor/projects/9/final-submission')
   })
+
+  it('shows human-readable report names without LEADER_REQUIRED alarm for department monitoring view', async () => {
+    const item = { id: 6, templateId: 5, templateVersion: 1, reportType: 'TONG_QUAN_DE_TAI', name: 'Tổng quan đề tài', required: true, scope: 'COMMON', majorId: null, studentId: null, latest: null, canWrite: false }
+    mount(checklistWith([item], ['LEADER_REQUIRED', 'COLD_REPORT_REQUIRED:6']), { actor: 'department', canManageStructure: false, routeBase: '/department/projects/9' })
+    expect(await screen.findByText(/Hồ sơ Chấm nguội đang mở — chờ nhóm sinh viên nộp và khóa gói/)).toBeTruthy()
+    expect(screen.getByText(/Còn thiếu báo cáo bắt buộc: Tổng quan đề tài \(TONG_QUAN_DE_TAI\)/)).toBeTruthy()
+    expect(screen.queryByText(/Chỉ trưởng nhóm hiện tại/)).toBeNull()
+  })
+
+  it('lets the active student leader lock a ready COLD package directly when project is FINAL_SUBMISSION', async () => {
+    const readyChecklist: ColdChecklist = {
+      ...checklistWith([{ id: 1, templateId: 5, templateVersion: 1, reportType: 'TONG_QUAN', name: 'Tổng quan', required: true, scope: 'COMMON', majorId: null, studentId: null, latest: { ...draftSubmission, status: 'SUBMITTED' }, canWrite: true }], []),
+      canLock: true,
+    }
+    api.lockColdChecklist.mockResolvedValue({ ...readyChecklist, status: 'LOCKED', canLock: false, lockedAt: '2026-12-03T08:00:00Z' })
+    mount(readyChecklist, { project: { id: 9, title: 'Quản lý đồ án', status: 'FINAL_SUBMISSION' } as ExecutionAccess['project'] })
+    fireEvent.click(await screen.findByRole('button', { name: 'Khóa gói chấm nguội' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận khóa gói' }))
+    await waitFor(() => expect(api.lockColdChecklist).toHaveBeenCalledWith(9, 'pkg-token'))
+    expect(await screen.findByText(/Đã khóa gói hồ sơ Chấm nguội/)).toBeTruthy()
+  })
 })

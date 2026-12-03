@@ -289,6 +289,7 @@ export function getBreadcrumbForPath(pathname: string): string {
   if (/^\/(?:department|admin)\/projects\/\d+\/(?:evaluations|evaluators)(?:\/|$)/.test(pathname)) return 'Phân công người chấm'
   if (/^\/department\/projects\/\d+\/final-requirements(?:\/|$)/.test(pathname)) return 'Yêu cầu bàn giao'
   if (pathname === '/project/final-submission' || /^\/(?:department|admin|supervisor|evaluator)\/projects\/\d+\/final-submission(?:\/|$)/.test(pathname)) return 'Gói bàn giao cuối'
+  if (pathname === '/project/cold-reports' || /^\/(?:department|supervisor)\/projects\/\d+\/cold-reports(?:\/|$)/.test(pathname) || /^\/mentor\/projects\/\d+\/majors\/\d+\/cold-reports(?:\/|$)/.test(pathname)) return 'Hồ sơ Chấm nguội (COLD)'
   if (/^\/department\/projects\/\d+\/contributions(?:\/|$)/.test(pathname)) return 'Đóng góp thành viên'
   if (/^\/supervisor\/projects\/\d+\/contributions(?:\/|$)/.test(pathname)) return 'Đóng góp thành viên'
   if (pathname === '/department/portfolio') return 'Danh mục đồ án'

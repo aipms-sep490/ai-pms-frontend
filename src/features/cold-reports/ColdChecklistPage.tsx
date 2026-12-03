@@ -11,6 +11,7 @@ import { Button } from '../../components/ui/Button'
 import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal'
 import { ActionVerdict } from '../../components/ui/ActionVerdict'
 import { FilterToolbar } from '../../components/ui/FilterToolbar'
+import { InlineAlert } from '../../components/ui/InlineAlert'
 import { Modal } from '../../components/ui/Modal'
 import { ScanStatusBadge } from '../../components/ui/ScanStatusBadge'
 import { StatTileRow } from '../../components/ui/StatTileRow'
@@ -21,6 +22,20 @@ import { SubmissionPreflightPanel } from '../ai-suite/SubmissionPreflightPanel'
 type StatusFilter = 'ALL' | 'MISSING' | 'DRAFT' | 'SUBMITTED' | 'LOCKED'
 type RequiredFilter = 'ALL' | 'REQUIRED' | 'OPTIONAL'
 
+function formatColdBlocker(code: string, items: ColdChecklistItem[]): string {
+  const reqMatch = /^COLD_REPORT_REQUIRED:(\d+)$/i.exec(code)
+  if (reqMatch) {
+    const item = items.find((entry) => String(entry.id) === reqMatch[1])
+    if (item) return `Còn thiếu báo cáo bắt buộc: ${item.name} (${item.reportType})`
+  }
+  const notSubMatch = /^COLD_REPORT_NOT_SUBMITTED:(\d+)$/i.exec(code)
+  if (notSubMatch) {
+    const item = items.find((entry) => String(entry.id) === notSubMatch[1])
+    if (item) return `Báo cáo bắt buộc chưa bấm nộp: ${item.name} (${item.reportType})`
+  }
+  return code
+}
+
 export function ColdChecklistPage() {
   const { project, actor, routeBase, canManageStructure } = useExecutionAccess()
   return (
@@ -29,6 +44,7 @@ export function ColdChecklistPage() {
       projectId={project.id}
       projectCode={project.code}
       projectTitle={project.title}
+      projectStatus={project.status}
       actor={actor}
       routeBase={routeBase}
       canManageStructure={canManageStructure}
@@ -55,14 +71,17 @@ export function DepartmentColdChecklistPage() {
   )
 }
 
-function ColdChecklistBody({ projectId, projectCode, projectTitle, actor, routeBase, canManageStructure }: {
-  projectId: number; projectCode?: string; projectTitle: string; actor: string; routeBase: string; canManageStructure: boolean
+function ColdChecklistBody({ projectId, projectCode, projectTitle, projectStatus, actor, routeBase, canManageStructure }: {
+  projectId: number; projectCode?: string; projectTitle: string; projectStatus?: string; actor: string; routeBase: string; canManageStructure: boolean
 }) {
   const [checklist, setChecklist] = useState<ColdChecklist | null>(null)
   const [progress, setProgress] = useState<api.ColdProgress | null>(null)
   const [loading, setLoading] = useState(true)
   const [notApplied, setNotApplied] = useState(false)
   const [error, setError] = useState('')
+  const [lockNotice, setLockNotice] = useState('')
+  const [lockConfirmOpen, setLockConfirmOpen] = useState(false)
+  const [locking, setLocking] = useState(false)
   const [revision, setRevision] = useState(0)
 
   const [search, setSearch] = useState('')
@@ -106,10 +125,34 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, actor, routeB
     reload()
   }
 
-  const lockBlockers = Array.from(new Set(checklist?.blockers ?? []))
-  const showLockVerdict = Boolean(checklist && (canManageStructure || checklist.canLock || actor !== 'student'))
-
   const items = checklist?.items ?? []
+  const rawLockBlockers = Array.from(new Set(checklist?.blockers ?? []))
+  const formattedLockBlockers = rawLockBlockers.map((code) => formatColdBlocker(code, items))
+  const monitoringBlockers = rawLockBlockers
+    .filter((code) => code !== 'LEADER_REQUIRED' && code !== 'COLD_PACKAGE_LOCKED')
+    .map((code) => formatColdBlocker(code, items))
+  const isMonitoringActor = actor !== 'student'
+  const showStudentLockVerdict = Boolean(checklist && !isMonitoringActor && (canManageStructure || checklist.canLock))
+
+  async function confirmLockPackage() {
+    if (!checklist || locking) return
+    setLocking(true)
+    setError('')
+    setLockNotice('')
+    try {
+      const updated = await api.lockColdChecklist(projectId, checklist.concurrencyToken)
+      setChecklist(updated)
+      setLockConfirmOpen(false)
+      setLockNotice('Đã khóa gói hồ sơ Chấm nguội (LOCKED). Khoa có thể tiến hành phân công người chấm thành phần COLD.')
+      reload()
+    } catch (reason) {
+      setError(coldError(reason))
+      setLockConfirmOpen(false)
+      if (coldNeedsAuthoritativeRefresh(reason)) reload()
+    } finally {
+      setLocking(false)
+    }
+  }
   const statusCounts = useMemo(() => {
     const counts = { ALL: items.length, MISSING: 0, DRAFT: 0, SUBMITTED: 0, LOCKED: 0 }
     for (const item of items) {
@@ -203,14 +246,52 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, actor, routeB
       />
     ) : error && !checklist ? <ColdError message={error} retry={reload} /> : !checklist ? <WorkspaceEmptyState title="Chưa có checklist báo cáo" message="Hệ thống chưa trả về checklist chấm nguội cho đồ án này." /> : <>
       {error && <ColdError message={error} retry={reload} />}
-      {showLockVerdict && (
+      {lockNotice && (
+        <InlineAlert tone="success">
+          <p className="font-semibold">{lockNotice}</p>
+        </InlineAlert>
+      )}
+      {showStudentLockVerdict && (
         <ActionVerdict
-          actions={[{ code: 'LOCK_COLD_PACKAGE', allowed: checklist.canLock, reasons: lockBlockers }]}
+          actions={[{ code: 'LOCK_COLD_PACKAGE', allowed: checklist.canLock, reasons: formattedLockBlockers }]}
           actionCode="LOCK_COLD_PACKAGE"
           status="ready"
           okLabel="Đủ điều kiện khóa gói"
           blockedLabel="Chưa đủ điều kiện khóa gói"
         />
+      )}
+      {isMonitoringActor && checklist && (
+        <InlineAlert tone={checklist.status === 'LOCKED' ? 'success' : 'info'}>
+          <div className="space-y-2">
+            <p className="font-semibold">
+              {checklist.status === 'LOCKED'
+                ? 'Gói hồ sơ Chấm nguội (COLD) đã khóa (LOCKED)'
+                : 'Hồ sơ Chấm nguội đang mở — chờ nhóm sinh viên nộp và khóa gói'}
+            </p>
+            <p className="text-xs leading-relaxed">
+              {checklist.status === 'LOCKED'
+                ? 'Toàn bộ minh chứng Chấm nguội đã được chốt bất biến. Bộ môn có thể quay lại màn hình Phân công người chấm để gán giám khảo cho thành phần COLD.'
+                : 'Sinh viên cần tải tệp và bấm nộp đủ các báo cáo bắt buộc bên dưới, sau đó Trưởng nhóm sinh viên bấm Khóa gói chấm nguội (LOCK). Sau khi gói chuyển sang Đã khóa, Khoa mới có thể phân công người chấm thành phần COLD.'}
+            </p>
+            {checklist.status !== 'LOCKED' && monitoringBlockers.length > 0 && (
+              <ul className="list-disc space-y-1 pl-4 text-xs">
+                {monitoringBlockers.map((reason, idx) => (
+                  <li key={`${reason}-${idx}`}>{reason}</li>
+                ))}
+              </ul>
+            )}
+            {actor === 'department' && (
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <Link
+                  to={`${routeBase}/evaluators`}
+                  className="inline-flex min-h-9 items-center rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover"
+                >
+                  {checklist.status === 'LOCKED' ? 'Phân công người chấm ngay →' : 'Quay lại Phân công người chấm'}
+                </Link>
+              </div>
+            )}
+          </div>
+        </InlineAlert>
       )}
       {progress && (
         <div className="mb-5 space-y-2">
@@ -233,13 +314,26 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, actor, routeB
             {checklist.lockedAt && <span className="cold-locked-meta">• Đã khóa: {formatColdDateTime(checklist.lockedAt)}</span>}
           </div>
           {checklist.canLock && checklist.status !== 'LOCKED' && (
-            <Link
-              className="cold-button"
-              to={actor === 'student' ? '/project/final-submission' : `${routeBase}/final-submission`}
-              title="Sử dụng luồng khóa hồ sơ cuối kỳ 2 bước có xác nhận của GVHD"
-            >
-              Chuyển sang Khóa hồ sơ cuối kỳ (2 bước) →
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                icon="lock"
+                disabled={locking}
+                onClick={() => setLockConfirmOpen(true)}
+              >
+                {locking ? 'Đang khóa gói…' : 'Khóa gói chấm nguội'}
+              </Button>
+              {projectStatus !== 'FINAL_SUBMISSION' && (
+                <Link
+                  className="cold-button"
+                  to={actor === 'student' ? '/project/final-submission' : `${routeBase}/final-submission`}
+                  title="Sử dụng luồng khóa hồ sơ cuối kỳ 2 bước có xác nhận của GVHD"
+                >
+                  Chuyển sang Khóa hồ sơ cuối kỳ (2 bước) →
+                </Link>
+              )}
+            </div>
           )}
         </div>
 
@@ -302,6 +396,29 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, actor, routeB
       <div className="mt-4">
         <SubmissionPreflightPanel projectId={projectId} target="COLD" />
       </div>
+      {lockConfirmOpen && (
+        <Modal
+          open
+          title="Xác nhận khóa gói hồ sơ Chấm nguội (LOCK)"
+          busy={locking}
+          onClose={() => setLockConfirmOpen(false)}
+        >
+          <div className="space-y-4 text-sm text-ink-soft">
+            <p>
+              Sau khi khóa gói Chấm nguội, toàn bộ các báo cáo đã nộp sẽ chuyển sang trạng thái bất biến (<strong className="text-ink">LOCKED</strong>) để Khoa phân công hội đồng chấm nguội.
+            </p>
+            <p className="rounded-lg border border-status-warning-border bg-status-warning-bg p-3 text-xs text-status-warning-text">
+              Thao tác này không thể tự mở lại từ giao diện sinh viên. Hãy chắc chắn tất cả tệp báo cáo đã đầy đủ và chính xác.
+            </p>
+            <div className="flex flex-wrap justify-end gap-2 border-t border-hairline pt-3">
+              <Button type="button" variant="secondary" disabled={locking} onClick={() => setLockConfirmOpen(false)}>Hủy</Button>
+              <Button type="button" disabled={locking} onClick={() => void confirmLockPackage()}>
+                {locking ? 'Đang khóa…' : 'Xác nhận khóa gói'}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </>}
   </ColdShell>
 }
