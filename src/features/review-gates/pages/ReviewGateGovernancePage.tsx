@@ -29,6 +29,7 @@ import { GateWorkbookPanel } from '../components/GateWorkbookPanel'
 import { ProjectProgressMatrix } from '../components/ProjectProgressMatrix'
 import { DepartmentDeadlineRequestsPanel } from '../components/DepartmentDeadlineRequestsPanel'
 import { ChecklistTemplateManagementPanel } from '../components/ChecklistTemplateManagementPanel'
+import { ProjectChecklistPanel } from '../components/ProjectChecklistPanel'
 import { InterdisciplinaryGatePanel } from '../components/InterdisciplinaryGatePanel'
 import { DefenseReadinessChecker } from '../components/DefenseReadinessChecker'
 import { listDepartmentGateDeadlineChangeRequests, type GateDeadlineChangeRequestDto } from '../../academic/api/academic-blueprints-api'
@@ -104,6 +105,7 @@ export function ReviewGateGovernancePage() {
   const { requestConfirmation, confirmationDialog } = useActionConfirmation()
   const [dirtyTemplateIds, setDirtyTemplateIds] = useState<Set<string>>(() => new Set())
   const [selectedProjectId, setSelectedProjectId] = useState<string>('')
+  const [checklistGateCode, setChecklistGateCode] = useState<'G1' | 'G2' | 'G3'>('G3')
   const [matrixProjects, setMatrixProjects] = useState<ProjectReviewMatrixRow[]>([])
   const [deadlineRequests, setDeadlineRequests] = useState<GateDeadlineChangeRequestDto[]>([])
   const [deadlinesLoading, setDeadlinesLoading] = useState(false)
@@ -867,15 +869,85 @@ export function ReviewGateGovernancePage() {
       )}
 
       {activeTab === 'checklists' && (
-        <ChecklistTemplateManagementPanel
-          semesterId={academicContext?.academic?.selectedSemester?.id ?? academicContext?.academic?.currentSemesters?.[0]?.id ?? null}
-          leadDepartmentId={academicContext?.academic?.departments?.[0]?.id ?? null}
-          projects={matrixProjects.map(p => ({
-            projectId: p.projectId,
-            projectCode: p.projectCode ?? undefined,
-            projectName: p.projectName,
-          }))}
-        />
+        <div className="space-y-6">
+          <ChecklistTemplateManagementPanel
+            semesterId={academicContext?.academic?.selectedSemester?.id ?? academicContext?.academic?.currentSemesters?.[0]?.id ?? null}
+            leadDepartmentId={academicContext?.academic?.departments?.[0]?.id ?? null}
+            availableMajors={availableMajors}
+            projects={matrixProjects.map(p => ({
+              projectId: p.projectId,
+              projectCode: p.projectCode ?? undefined,
+              projectName: p.projectName,
+            }))}
+          />
+
+          <section className="rounded-xl border border-hairline bg-card p-5 space-y-4" aria-label="Tùy chỉnh Bảng kiểm theo Đồ án (Lớp 2)">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-heading text-base font-bold text-ink">Tùy chỉnh &amp; Phát hành Bảng kiểm theo Đồ án (Lớp 2)</h2>
+                <p className="text-xs text-ink-muted">
+                  Chọn đồ án và cổng kiểm duyệt (G1, G2, G3) để cá nhân hóa tiêu chí (Tailor), xem Diff và phát hành cho GVHD, Phản biện và Sinh viên.
+                </p>
+              </div>
+              <div className="inline-flex rounded-lg border border-hairline bg-canvas p-0.5 text-xs" role="group" aria-label="Chọn cổng Bảng kiểm đồ án">
+                {(['G1', 'G2', 'G3'] as const).map(code => (
+                  <button
+                    key={code}
+                    type="button"
+                    aria-pressed={checklistGateCode === code}
+                    onClick={() => setChecklistGateCode(code)}
+                    className={`min-h-9 rounded-md px-3 font-semibold ${checklistGateCode === code ? 'bg-primary text-white' : 'text-ink-soft hover:text-ink'}`}
+                  >
+                    {code}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {matrixProjects.length > 0 ? (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label htmlFor="checklist-tailor-project-select" className="text-xs font-semibold text-ink-soft">
+                    Đồ án:
+                  </label>
+                  <select
+                    id="checklist-tailor-project-select"
+                    value={selectedProjectId || matrixProjects[0]?.projectId || ''}
+                    onChange={e => setSelectedProjectId(e.target.value)}
+                    className="min-h-10 min-w-0 max-w-full flex-1 rounded-lg border border-hairline bg-canvas px-3 text-xs font-medium text-ink"
+                  >
+                    {matrixProjects.map(p => (
+                      <option key={p.projectId} value={p.projectId}>
+                        {p.projectCode ?? p.projectId} — {p.projectName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {(() => {
+                  const numericProjectId = Number(selectedProjectId || matrixProjects[0]?.projectId)
+                  if (!Number.isInteger(numericProjectId) || numericProjectId <= 0) {
+                    return (
+                      <p className="rounded-lg border border-hairline bg-canvas p-3 text-xs text-ink-muted">
+                        Chọn một đồ án có mã định danh hợp lệ để tùy chỉnh Bảng kiểm cổng {checklistGateCode}.
+                      </p>
+                    )
+                  }
+                  return (
+                    <ProjectChecklistPanel
+                      projectId={numericProjectId}
+                      gateCode={checklistGateCode}
+                      canTailor
+                    />
+                  )
+                })()}
+              </>
+            ) : (
+              <p className="rounded-lg border border-hairline bg-canvas p-4 text-xs text-ink-muted">
+                Chưa có đồ án nào trong danh sách giám sát để tùy chỉnh Bảng kiểm.
+              </p>
+            )}
+          </section>
+        </div>
       )}
 
       <DepartmentAiDraftBar

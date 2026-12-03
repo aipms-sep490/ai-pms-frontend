@@ -138,6 +138,12 @@ export interface GateDeadlineChangeRequestDto {
   canReview?: boolean | null
 }
 
+export interface SemesterReadinessBlockerDto {
+  code: string
+  message: string
+  target?: string | null
+}
+
 export interface SemesterReadinessDto {
   academicSemesterId: number
   isReadyForRegistration: boolean
@@ -146,6 +152,7 @@ export interface SemesterReadinessDto {
   publishedTracks: string[]
   missingOrUnpublishedTracks: string[]
   blockingIssues: string[]
+  blockingRequirements?: SemesterReadinessBlockerDto[]
 }
 
 export interface CreateAcademicBlueprintRequest {

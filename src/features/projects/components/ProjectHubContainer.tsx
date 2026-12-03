@@ -23,10 +23,13 @@ import {
 } from '../api/project-hub-api'
 import { ProjectHubPanel } from './ProjectHubPanel'
 
+type WidgetStatus = 'loading' | 'ready' | 'error'
+
 export function ProjectHubContainer({
   projectId,
   gateCode = 'G1',
   canPin = false,
+  canChat = canPin,
   canResolve = false,
   canCreateComment = false,
   isStudent = false,
@@ -35,6 +38,7 @@ export function ProjectHubContainer({
   projectId: number
   gateCode?: string
   canPin?: boolean
+  canChat?: boolean
   canResolve?: boolean
   canCreateComment?: boolean
   isStudent?: boolean
@@ -50,76 +54,127 @@ export function ProjectHubContainer({
   const [pinnedError, setPinnedError] = useState<string | null>(null)
   const [commentsError, setCommentsError] = useState<string | null>(null)
   const [heatmapError, setHeatmapError] = useState<string | null>(null)
+  const [pulseError, setPulseError] = useState<string | null>(null)
   const [channelError, setChannelError] = useState<string | null>(null)
-  const [hasAnyReady, setHasAnyReady] = useState(false)
+  const [pinnedStatus, setPinnedStatus] = useState<WidgetStatus>('loading')
+  const [commentsStatus, setCommentsStatus] = useState<WidgetStatus>('loading')
+  const [heatmapStatus, setHeatmapStatus] = useState<WidgetStatus>('loading')
+  const [pulseStatus, setPulseStatus] = useState<WidgetStatus | 'skipped'>(isStudent ? 'skipped' : 'loading')
+  const [channelStatus, setChannelStatus] = useState<WidgetStatus>('loading')
 
   useEffect(() => {
     setSelectedGate(gateCode)
   }, [gateCode])
 
+  // Reset all widget states cleanly whenever projectId changes so stale data from Project A never leaks into Project B
+  useEffect(() => {
+    setPinnedResources([])
+    setAnchoredComments([])
+    setHeatmap(null)
+    setHealthPulse(null)
+    setChannelData(null)
+    setChannelScope('GENERAL')
+    setPinnedError(null)
+    setCommentsError(null)
+    setHeatmapError(null)
+    setPulseError(null)
+    setChannelError(null)
+    setPinnedStatus('loading')
+    setCommentsStatus('loading')
+    setHeatmapStatus('loading')
+    setPulseStatus(isStudent ? 'skipped' : 'loading')
+    setChannelStatus('loading')
+  }, [projectId, isStudent])
+
   const loadPinned = useCallback(async (signal?: AbortSignal) => {
+    setPinnedStatus('loading')
+    setPinnedError(null)
     try {
       const pins = await listPinnedResources(projectId, signal)
       if (signal?.aborted) return
       setPinnedResources(pins)
       setPinnedError(null)
-      setHasAnyReady(true)
+      setPinnedStatus('ready')
     } catch (reason) {
       if (signal?.aborted) return
+      setPinnedResources([])
       setPinnedError(humanizeHttpError(reason, 'Chưa tải được tài nguyên ghim.'))
+      setPinnedStatus('error')
     }
   }, [projectId])
 
   const loadComments = useCallback(async (gate: string, signal?: AbortSignal) => {
+    setCommentsStatus('loading')
+    setCommentsError(null)
     try {
       const comments = await listAnchoredComments(projectId, gate, signal)
       if (signal?.aborted) return
       setAnchoredComments(comments)
       setCommentsError(null)
-      setHasAnyReady(true)
+      setCommentsStatus('ready')
     } catch (reason) {
       if (signal?.aborted) return
       if (reason instanceof HttpError && reason.status === 404) {
         setAnchoredComments([])
         setCommentsError(null)
+        setCommentsStatus('ready')
         return
       }
+      setAnchoredComments([])
       setCommentsError(humanizeHttpError(reason, 'Chưa tải được góp ý neo minh chứng.'))
+      setCommentsStatus('error')
     }
   }, [projectId])
 
   const loadHeatmap = useCallback(async (signal?: AbortSignal) => {
+    setHeatmapStatus('loading')
+    setHeatmapError(null)
     try {
       const map = await getInternalHeatmap(projectId, 4, signal)
       if (signal?.aborted) return
       setHeatmap(map)
       setHeatmapError(null)
-      setHasAnyReady(true)
+      setHeatmapStatus('ready')
     } catch (reason) {
       if (signal?.aborted) return
+      setHeatmap(null)
       setHeatmapError(humanizeHttpError(reason, 'Chưa tải được bản đồ hoạt động nội bộ.'))
+      setHeatmapStatus('error')
     }
   }, [projectId])
 
   const loadPulse = useCallback(async (signal?: AbortSignal) => {
-    if (isStudent) return // BE restricts /hub/health-pulse to Staff/Supervisor/Mentor (403 for Student)
+    if (isStudent) {
+      setHealthPulse(null)
+      setPulseError(null)
+      setPulseStatus('skipped')
+      return
+    }
+    setPulseStatus('loading')
+    setPulseError(null)
     try {
       const pulse = await getProjectHealthPulse(projectId, signal)
       if (signal?.aborted) return
       setHealthPulse(pulse)
-      setHasAnyReady(true)
-    } catch {
-      // Optional signal
+      setPulseError(null)
+      setPulseStatus('ready')
+    } catch (reason) {
+      if (signal?.aborted) return
+      setHealthPulse(null)
+      setPulseError(humanizeHttpError(reason, 'Chưa tải được tín hiệu sức khỏe đồ án (Health Pulse).'))
+      setPulseStatus('error')
     }
   }, [projectId, isStudent])
 
   const loadChannel = useCallback(async (scope: HubChannelScope, signal?: AbortSignal) => {
+    setChannelStatus('loading')
+    setChannelError(null)
     try {
       const data = await getHubChannel(projectId, scope, signal)
       if (signal?.aborted) return
       setChannelData(data)
       setChannelError(null)
-      setHasAnyReady(true)
+      setChannelStatus('ready')
     } catch (reason) {
       if (signal?.aborted) return
       setChannelData(null)
@@ -128,6 +183,7 @@ export function ProjectHubContainer({
           ? `Bạn không thuộc phạm vi chuyên môn để truy cập kênh ${scope}.`
           : humanizeHttpError(reason, 'Chưa tải được kênh trao đổi.'),
       )
+      setChannelStatus('error')
     }
   }, [projectId])
 
@@ -153,8 +209,36 @@ export function ProjectHubContainer({
     return () => { controller.abort() }
   }, [loadChannel, channelScope])
 
-  // Fault-isolated render: render Hub as long as ANY section loaded (never vanish completely just because heatmap failed!)
-  if (!hasAnyReady) return null
+  const retryAll = useCallback(() => {
+    void loadPinned()
+    void loadComments(selectedGate)
+    void loadHeatmap()
+    void loadPulse()
+    void loadChannel(channelScope)
+  }, [loadPinned, loadComments, selectedGate, loadHeatmap, loadPulse, loadChannel, channelScope])
+
+  const activeStatuses: Array<WidgetStatus | 'skipped'> = isStudent
+    ? [pinnedStatus, commentsStatus, heatmapStatus, channelStatus]
+    : [pinnedStatus, commentsStatus, heatmapStatus, pulseStatus, channelStatus]
+  const isInitialLoading = activeStatuses.every(s => s === 'loading')
+  const allWidgetsFailed = activeStatuses.every(s => s === 'error')
+
+  if (isInitialLoading) {
+    return (
+      <section
+        aria-label="Đang tải All-in-One Project Hub"
+        aria-busy="true"
+        className="space-y-3 rounded-xl border border-hairline bg-card p-4"
+      >
+        <div className="h-4 w-48 animate-pulse rounded bg-canvas" />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="h-20 animate-pulse rounded-lg border border-hairline bg-canvas" />
+          <div className="h-20 animate-pulse rounded-lg border border-hairline bg-canvas" />
+        </div>
+        <div className="h-24 animate-pulse rounded-lg border border-hairline bg-canvas" />
+      </section>
+    )
+  }
 
   return (
     <ProjectHubPanel
@@ -169,9 +253,14 @@ export function ProjectHubContainer({
       pinnedError={pinnedError}
       commentsError={commentsError}
       heatmapError={heatmapError}
+      pulseError={pulseError}
       onRetryPinned={() => void loadPinned()}
       onRetryComments={() => void loadComments(selectedGate)}
       onRetryHeatmap={() => void loadHeatmap()}
+      onRetryPulse={() => void loadPulse()}
+      onRetryChannel={() => void loadChannel(channelScope)}
+      allWidgetsFailed={allWidgetsFailed}
+      onRetryAll={retryAll}
       onAddPinnedResource={canPin ? async (input) => {
         const added = await addPinnedResource(projectId, input)
         setPinnedResources((prev) => [added, ...prev])
@@ -192,17 +281,17 @@ export function ProjectHubContainer({
       channelData={channelData}
       channelError={channelError}
       onSelectChannelScope={setChannelScope}
-      onPostChannelMessage={canPin ? async (body) => {
+      onPostChannelMessage={canChat ? async (body) => {
         const created = await postHubChannelMessage(projectId, channelScope, { body })
         setChannelData(prev => prev ? { ...prev, messages: [...prev.messages, created] } : prev)
       } : undefined}
-      onPromoteMessageToTask={canPin ? async (messageId, body) => {
+      onPromoteMessageToTask={canChat ? async (messageId, body) => {
         const res = await convertHubMessageToTask(projectId, messageId, { title: body.slice(0, 120) })
         return res.alreadyExisted
           ? `Tin nhắn đã được liên kết với công việc #${res.taskId}.`
           : `Đã tạo công việc #${res.taskId} ("${res.title}") từ tin nhắn.`
       } : undefined}
-      onPromoteMessageToDecision={canPin ? async (messageId, body) => {
+      onPromoteMessageToDecision={canChat ? async (messageId, body) => {
         const res = await convertHubMessageToDecision(projectId, messageId, { content: body })
         return res.alreadyExisted
           ? `Tin nhắn đã được ghi nhận ở quyết định #${res.decisionId}.`

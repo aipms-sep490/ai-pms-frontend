@@ -223,7 +223,32 @@ export function AcademicGovernancePage({ platformAdminOnly = false }: { platform
           : <><strong>Chế độ chỉ xem:</strong> Cấu trúc học kỳ và kỳ đồ án do quản trị viên cấu hình. Bộ môn có thể xem và mở chính sách của kỳ thuộc phạm vi được cấp.</>}
       </p>
     )}
-    {operationError && !editor ? <div className="governance-error col-span-full" role="alert">{operationError.message}{operationError.action && <Button onClick={governance.retry}>Tải lại dữ liệu</Button>}</div> : null}
+    {operationError && !editor ? (
+      <div className="governance-error col-span-full space-y-2" role="alert">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span>{operationError.message}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            {operationError.setupAction && showStaffAcademicLinks && (
+              <Link
+                to={operationError.setupAction.to}
+                className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover"
+              >
+                <span>{operationError.setupAction.label}</span>
+                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
+              </Link>
+            )}
+            {operationError.action && <Button onClick={governance.retry}>Tải lại dữ liệu</Button>}
+          </div>
+        </div>
+        {operationError.blockingItems && operationError.blockingItems.length > 0 && (
+          <ul className="list-disc space-y-1 pl-5 text-xs">
+            {operationError.blockingItems.map((item, idx) => (
+              <li key={`${item}-${idx}`}>{item}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+    ) : null}
     {operationSuccess ? <p className="governance-message" role="status">{operationSuccess}</p> : null}
     <section aria-labelledby="governance-semesters-title">
       <div className="governance-section-title"><h2 id="governance-semesters-title">Học kỳ</h2><span>{filteredSemesters.length} học kỳ</span></div>

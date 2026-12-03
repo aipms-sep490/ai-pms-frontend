@@ -15,6 +15,13 @@ export interface SplitViewTarget {
   contentType?: string
 }
 
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return ''
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${Math.ceil(bytes / 1024)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
 export function InlineEvidenceSplitViewer({
   target,
   onClose,
@@ -28,6 +35,7 @@ export function InlineEvidenceSplitViewer({
   const [textContent, setTextContent] = useState<string | null>(null)
   const [officePreview, setOfficePreview] = useState<OfficePreview | null>(null)
   const [downloading, setDownloading] = useState(false)
+  const [reloadSeq, setReloadSeq] = useState(0)
   const urlRef = useRef<string | null>(null)
   const category = getFileCategory(target.filename, target.contentType)
 
@@ -46,7 +54,7 @@ export function InlineEvidenceSplitViewer({
 
     const load = async () => {
       try {
-        if (category === 'office') {
+        if (category === 'office' || category === 'archive') {
           const preview = await getEvidenceSafePreview(
             target.projectId, target.gateCode, target.requirementId, target.version, controller.signal,
           )
@@ -86,7 +94,7 @@ export function InlineEvidenceSplitViewer({
         urlRef.current = null
       }
     }
-  }, [target.projectId, target.gateCode, target.requirementId, target.version, target.filename, target.contentType, category])
+  }, [target.projectId, target.gateCode, target.requirementId, target.version, target.filename, target.contentType, category, reloadSeq])
 
   const handleDownload = async () => {
     setDownloading(true)
@@ -141,8 +149,15 @@ export function InlineEvidenceSplitViewer({
         {loading ? (
           <p className="py-12 text-center text-xs text-ink-muted">Đang nạp tài liệu qua Preview Token bảo mật…</p>
         ) : error ? (
-          <div role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg p-3 text-xs text-status-error-text">
-            {error}
+          <div role="alert" className="space-y-2 rounded-lg border border-status-error-border bg-status-error-bg p-3 text-xs text-status-error-text">
+            <p>{error}</p>
+            <button
+              type="button"
+              onClick={() => setReloadSeq(seq => seq + 1)}
+              className="inline-flex min-h-8 items-center gap-1 rounded-md border border-status-error-border bg-card px-2.5 py-1 text-xs font-semibold text-status-error-text hover:bg-canvas"
+            >
+              Thử lại
+            </button>
           </div>
         ) : category === 'pdf' && blobUrl ? (
           <iframe title={target.filename} src={blobUrl} className="h-[68vh] w-full rounded-lg border border-hairline bg-card" />
@@ -152,6 +167,38 @@ export function InlineEvidenceSplitViewer({
           <pre className="max-h-[68vh] overflow-auto rounded-lg border border-hairline bg-card p-3 font-mono text-xs text-ink whitespace-pre-wrap">{textContent}</pre>
         ) : officePreview ? (
           <div className="space-y-3 rounded-lg border border-hairline bg-card p-4 text-xs text-ink">
+            {officePreview.kind === 'ZIP_TREE' && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-ink-soft">
+                  Cấu trúc tệp nén ({officePreview.zipEntries?.length ?? 0} mục):
+                </p>
+                {officePreview.zipEntries && officePreview.zipEntries.length > 0 ? (
+                  <ul className="divide-y divide-hairline rounded-lg border border-hairline bg-canvas/40 text-xs">
+                    {officePreview.zipEntries.map((entry, idx) => (
+                      <li key={`${entry.path}-${idx}`} className="flex items-center justify-between gap-3 px-3 py-1.5">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="truncate font-mono text-ink" title={entry.path}>
+                            {entry.path}
+                          </span>
+                          {entry.isDirectory && (
+                            <span className="shrink-0 rounded border border-hairline bg-card px-1.5 py-0.5 text-xs font-medium text-ink-soft">
+                              Thư mục
+                            </span>
+                          )}
+                        </div>
+                        {!entry.isDirectory && (
+                          <span className="shrink-0 font-mono tabular-nums text-ink-muted">
+                            {formatBytes(entry.sizeBytes)}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-xs text-ink-muted">Tệp nén không có mục nào.</p>
+                )}
+              </div>
+            )}
             {officePreview.paragraphs?.length > 0 && (
               <div className="space-y-2">
                 {officePreview.paragraphs.map((p, i) => <p key={i} className="leading-relaxed">{p}</p>)}
@@ -173,6 +220,11 @@ export function InlineEvidenceSplitViewer({
                     ))}
                   </TableBody>
                 </Table>
+                {sheet.rows.length > 50 && (
+                  <p role="status" className="text-xs text-ink-muted">
+                    Đang hiển thị 50 / {sheet.rows.length} dòng đầu tiên. Tải xuống để xem đầy đủ.
+                  </p>
+                )}
               </div>
             ))}
             {officePreview.truncated && (

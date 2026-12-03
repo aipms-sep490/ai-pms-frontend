@@ -57,4 +57,29 @@ it('offers an explicit retry only after a temporary failure', async () => {
   expect(await within(dialog).findByRole('button', { name: 'Thử lại' })).toBeTruthy()
   expect(data.saveProjectPeriod).toHaveBeenCalledTimes(1)
 })
+
+it('renders structured Vietnamese blockers and 1-click calendar setup link when period activation returns 409 PERIOD_CALENDAR_NOT_CONFIGURED (CL-10)', async () => {
+  const data = state()
+  data.periods = [{ ...data.periods[0], status: 'UPCOMING' }]
+  data.setStatus.mockRejectedValue(new HttpError('Calendar required', 409, {
+    code: 'PERIOD_CALENDAR_NOT_CONFIGURED',
+    blockingRequirements: [
+      { code: 'PERIOD_CALENDAR_NOT_CONFIGURED', message: 'Calendar missing for REGISTRATION', target: 'REGISTRATION' },
+    ],
+  }))
+  governanceHook.useAcademicGovernance.mockReturnValue(data)
+
+  render(<AcademicGovernancePage />, { wrapper: MemoryRouter })
+  fireEvent.change(screen.getByLabelText('Thay đổi trạng thái giai đoạn Registration'), {
+    target: { value: 'ACTIVE' },
+  })
+  const confirmDialog = await screen.findByRole('dialog')
+  fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Xác nhận thay đổi' }))
+
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toContain('PeriodCalendar')
+  expect(alert.textContent).toContain('Đăng ký (REGISTRATION)')
+  const setupLink = within(alert).getByRole('link', { name: /Cấu hình Lịch làm việc & Ngày nghỉ lễ/ })
+  expect(setupLink.getAttribute('href')).toBe('/department/blueprints?tab=calendar&periodType=REGISTRATION')
+})
 describe('AcademicGovernancePage',()=>{it('renders semester ownership and the period policy entry',()=>{render(<AcademicGovernancePage/>,{wrapper:MemoryRouter});expect(screen.getByText('Fall 2026')).toBeDefined();expect(screen.getByText('Registration')).toBeDefined();expect(screen.getByText('Số thành viên')).toBeDefined();expect(screen.getByText('Đồ án tối đa mỗi GVHD')).toBeDefined();expect(screen.getByRole('link',{name:'Các phiên bản chính sách'})).toBeDefined();expect(screen.getByText(/Điều kiện về thành viên và ngành tham gia/)).toBeDefined()});it('exposes structure editing separately from semester editing while the backend permits mutation',()=>{render(<AcademicGovernancePage/>,{wrapper:MemoryRouter});expect(screen.getAllByRole('button',{name:'Chỉnh sửa'})).toHaveLength(1);expect(screen.getByRole('button',{name:'Chỉnh sửa cấu trúc'})).toBeDefined()});it('does not present an unavailable transition for archived records',()=>{governanceHook.useAcademicGovernance.mockReturnValue({...state(),semesters:[{...state().semesters[0],status:'ARCHIVED'}],periods:[]});render(<AcademicGovernancePage/>,{wrapper:MemoryRouter});expect(screen.queryByRole('button',{name:'Chỉnh sửa'})).toBeNull();expect(screen.queryByRole('button',{name:'Sắp diễn ra'})).toBeNull()});it('keeps unauthorized access on the existing login path',()=>{governanceHook.useAcademicGovernance.mockReturnValue({...state(),isUnauthorized:true});render(<AcademicGovernancePage/>,{wrapper:MemoryRouter});expect(screen.getByRole('link',{name:'Đăng nhập'})).toBeDefined()})})

@@ -100,8 +100,14 @@ function ProjectProposalDetails({ review }: { review: ReturnType<typeof useProje
         trackCode={project.academicScope?.trackCode ?? review.detail?.latestSubmission?.evidence?.scope?.trackCode}
         projectMode={project.academicScope?.projectMode ?? review.detail?.latestSubmission?.evidence?.scope?.projectMode}
         majors={project.majors}
-        integrationDeliverableSummary={project.integrationDeliverableSummary}
-        mktAttributionLimits={project.mktAttributionLimits}
+        integrationDeliverableSummary={
+          project.integrationDeliverableSummary
+          ?? review.detail?.latestSubmission?.evidence?.proposal?.integrationDeliverableSummary
+        }
+        mktAttributionLimits={
+          project.mktAttributionLimits
+          ?? review.detail?.latestSubmission?.evidence?.proposal?.mktAttributionLimits
+        }
         teamAttributionLimitsNote={review.detail?.latestSubmission?.evidence?.scope?.mktAttributionLimitsNote}
       />
     </section>

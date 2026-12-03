@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect } from 'react'
 
 interface ContextualBlockerBannerProps {
   code?: string | null
@@ -141,83 +141,6 @@ export function ImpactDiffSheet({
           </button>
         </div>
       </aside>
-    </div>
-  )
-}
-
-export interface CommandPaletteItem {
-  id: string
-  label: string
-  category: string
-  targetPath: string
-  meta?: string
-}
-
-interface CommandPaletteProps {
-  items: CommandPaletteItem[]
-  onSelect: (item: CommandPaletteItem) => void
-}
-
-export function CommandPalette({ items, onSelect }: CommandPaletteProps) {
-  const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState('')
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        setOpen(prev => !prev)
-      } else if (e.key === 'Escape') {
-        setOpen(false)
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
-
-  const matches = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return items.slice(0, 12)
-    return items.filter(i =>
-      i.label.toLowerCase().includes(q)
-      || i.category.toLowerCase().includes(q)
-      || (i.meta?.toLowerCase().includes(q) ?? false),
-    )
-  }, [items, query])
-
-  if (!open) return null
-
-  return (
-    <div role="dialog" aria-label="Chuyển nhanh Command Palette" className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/40 pt-24 px-4">
-      <div className="w-full max-w-lg rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden">
-        <input
-          type="search"
-          autoFocus
-          aria-label="Tìm nhanh đồ án hoặc phiếu chấm"
-          value={query}
-          onChange={e => setQuery(e.target.value)}
-          placeholder="Tìm nhanh đồ án, Gate Review, phiếu chấm (Ctrl/Cmd+K)..."
-          className="w-full border-b border-slate-200 px-4 py-3 text-sm text-slate-900 focus:outline-none"
-        />
-        <ul className="max-h-72 overflow-y-auto divide-y divide-slate-100 text-xs">
-          {matches.map(item => (
-            <li key={item.id}>
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(false)
-                  onSelect(item)
-                }}
-                className="w-full px-4 py-2.5 text-left hover:bg-slate-50 flex items-center justify-between gap-2"
-              >
-                <span className="font-medium text-slate-900">{item.label}</span>
-                <span className="text-slate-500">{item.category}{item.meta ? ` · ${item.meta}` : ''}</span>
-              </button>
-            </li>
-          ))}
-          {matches.length === 0 && <li className="px-4 py-6 text-center text-slate-500">Không tìm thấy mục phù hợp.</li>}
-        </ul>
-      </div>
     </div>
   )
 }

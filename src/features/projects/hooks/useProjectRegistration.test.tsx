@@ -100,4 +100,70 @@ describe('useProjectRegistration', () => {
       message: expect.stringContaining('INT-'),
     })
   })
+
+  it('blocks submit & resubmit for IT_MKT when POL-04/POL-05 fields are missing while keeping saveDraft friendly (CL-09)', async () => {
+    const itMktProject = {
+      ...project('Draft'),
+      majors: [
+        { id: 1, majorId: 7, majorCode: 'SE', majorName: 'Kỹ thuật phần mềm' },
+        { id: 2, majorId: 8, majorCode: 'DM', majorName: 'Truyền thông số' },
+      ],
+      academicScope: {
+        projectMode: 'INTERDISCIPLINARY',
+        trackCode: 'IT_MKT',
+        primaryMajorId: null,
+        leadDepartmentId: 2,
+        concurrencyToken: 'scope',
+        requirements: [
+          { majorId: 7, minMembers: 2, maxMembers: 3, responsibility: 'Tech' },
+          { majorId: 8, minMembers: 1, maxMembers: 2, responsibility: 'Marketing' },
+        ],
+      },
+    }
+    const state = setup(itMktProject as any)
+    api.updateDraft.mockResolvedValue(itMktProject)
+    const { result } = renderHook(() => useProjectRegistration(state))
+
+    // Early draft saveDraft stays friendly even without POL-04/POL-05
+    await act(async () => { await result.current.saveDraft() })
+    expect(api.updateDraft).toHaveBeenCalledTimes(1)
+
+    // Submit blocks when both POL-04 & POL-05 are missing
+    await act(async () => { await result.current.submit() })
+    expect(api.submitProject).not.toHaveBeenCalled()
+    expect(result.current.error?.kind).toBe('validation')
+    expect(result.current.error?.fields?.mktAttributionLimits).toContain('POL-04')
+    expect(result.current.error?.fields?.integrationDeliverableSummary).toContain('POL-05')
+
+    // Positive: filling INT-* in expectedOutput + attribution limits allows submit
+    api.submitProject.mockResolvedValue({ ...itMktProject, status: 'Submitted' })
+    await act(async () => {
+      result.current.setField('expectedOutput', 'INT-01: Landing page + GA4 funnel')
+      result.current.setField('mktAttributionLimits', 'Chỉ dùng dữ liệu sandbox & khảo sát, không chạy ads trả phí.')
+    })
+    await act(async () => { await result.current.submit() })
+    expect(api.submitProject).toHaveBeenCalledTimes(1)
+  })
+
+  it('requires mktAttributionLimits on submit for MKT_ONLY / DM / Truyền thông majors (CL-09)', async () => {
+    const mktProject = {
+      ...project('RevisionRequired'),
+      majors: [{ id: 2, majorId: 8, majorCode: 'MARCOM', majorName: 'Truyền thông đa phương tiện' }],
+      academicScope: {
+        projectMode: 'SINGLE_MAJOR',
+        trackCode: 'MKT_ONLY',
+        primaryMajorId: 8,
+        leadDepartmentId: 3,
+        concurrencyToken: 'scope',
+        requirements: [{ majorId: 8, minMembers: 3, maxMembers: 5, responsibility: 'Marketing' }],
+      },
+    }
+    const state = setup(mktProject as any, ['edit_project_draft', 'resubmit_project'])
+    const { result } = renderHook(() => useProjectRegistration(state))
+
+    await act(async () => { await result.current.resubmit() })
+    expect(api.resubmitProject).not.toHaveBeenCalled()
+    expect(result.current.error?.fields?.mktAttributionLimits).toContain('POL-04')
+    expect(result.current.error?.fields?.integrationDeliverableSummary).toBeUndefined()
+  })
 })

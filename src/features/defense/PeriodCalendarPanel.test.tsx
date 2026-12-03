@@ -36,3 +36,14 @@ it('preserves edits on a stale calendar conflict and blocks baseline loading', a
   expect(await screen.findByText(/Lịch kỳ đã được người khác sửa/)).toBeTruthy()
   expect((screen.getByLabelText('Thứ 7') as HTMLInputElement).checked).toBe(true)
 })
+
+it('opens expanded immediately when defaultOpen is true and syncs when toggled from false to true (CL-10)', async () => {
+  vi.mocked(api.getPeriodCalendar).mockResolvedValue(calendar)
+  const { rerender } = render(<PeriodCalendarPanel periodId={5} onChanged={vi.fn()} defaultOpen={false} />)
+  await waitFor(() => expect(api.getPeriodCalendar).toHaveBeenCalledTimes(1))
+  expect(screen.queryByLabelText('Thứ 7')).toBeNull()
+
+  rerender(<PeriodCalendarPanel periodId={5} onChanged={vi.fn()} defaultOpen={true} />)
+  expect(await screen.findByLabelText('Thứ 7')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Thu gọn' })).toBeTruthy()
+})

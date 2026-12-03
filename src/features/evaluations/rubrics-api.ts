@@ -91,9 +91,23 @@ export const previewRubricWorkbook = (id: number, file: File) => {
 export const cloneRubricCriterion = (id: number, criterionId: number, concurrencyToken: string) =>
   httpPost<Rubric>(`/v1/rubrics/${id}/criteria/${criterionId}/clone`, { concurrencyToken })
 
-export const listRubrics = (page = 1, status?: string, pageSize = 10) => {
+export interface ListRubricsFilters {
+  academicSemesterId?: number
+  departmentId?: number
+  projectMode?: string
+}
+
+export const listRubrics = (
+  page = 1,
+  status?: string,
+  pageSize = 10,
+  filters?: ListRubricsFilters,
+) => {
   const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
   if (status) query.set('status', status)
+  if (filters?.academicSemesterId != null) query.set('academicSemesterId', String(filters.academicSemesterId))
+  if (filters?.departmentId != null) query.set('departmentId', String(filters.departmentId))
+  if (filters?.projectMode) query.set('projectMode', filters.projectMode)
   return httpGet<PagedResult<Rubric>>(`/v1/rubrics?${query}`)
 }
 export const getRubric = (id: number) => httpGet<Rubric>(`/v1/rubrics/${id}`)

@@ -1,6 +1,7 @@
 import { Avatar } from '../../components/ui/Avatar'
 import { Modal } from '../../components/ui/Modal'
-import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal'
+import { DocumentPreviewModal, getFileCategory } from '../../components/ui/DocumentPreviewModal'
+import { getFileSafePreview } from '../../services/api/office-preview.api'
 import { Pagination } from '../../components/ui/Pagination'
 import { ScanStatusBadge } from '../../components/ui/ScanStatusBadge'
 import { StatTileRow } from '../../components/ui/StatTileRow'
@@ -618,7 +619,26 @@ export function ProjectFilesPage() {
         </Modal>
       )}
       {previewTarget && (
-        <DocumentPreviewModal key={previewTarget.id} fileId={previewTarget.id} open fileName={previewTarget.fileName} fileSize={previewTarget.sizeBytes} contentType={previewTarget.contentType} loadBlob={signal => api.downloadProjectFile(previewTarget.id, signal)} onDownload={() => download(previewTarget)} onClose={() => setPreviewTarget(null)} />
+        <DocumentPreviewModal
+          key={previewTarget.id}
+          fileId={previewTarget.id}
+          open
+          fileName={previewTarget.fileName}
+          fileSize={previewTarget.sizeBytes}
+          contentType={previewTarget.contentType}
+          loadBlob={signal => {
+            const isPdfOrVideo =
+              getFileCategory(previewTarget.fileName, previewTarget.contentType) === 'pdf'
+              || (previewTarget.contentType?.toLowerCase().startsWith('video/') ?? false)
+              || /\.(mp4|webm|mov|mkv)$/i.test(previewTarget.fileName)
+            return isPdfOrVideo
+              ? api.fetchFileViaPreviewToken(previewTarget.id, signal)
+              : api.downloadProjectFile(previewTarget.id, signal)
+          }}
+          loadSafePreview={signal => getFileSafePreview(previewTarget.id, signal)}
+          onDownload={() => download(previewTarget)}
+          onClose={() => setPreviewTarget(null)}
+        />
       )}
     </WorkspacePage>
   )

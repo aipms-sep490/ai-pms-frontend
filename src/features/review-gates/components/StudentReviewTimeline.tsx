@@ -5,6 +5,7 @@ import type { DefenseReadinessSummary, GateStatus, StudentGateRequirement, Stude
 import { ReviewSubmissionModal, type ReviewSubmissionPayload } from './ReviewSubmissionModal'
 import { EvidenceDownloadButton } from './EvidenceDownloadButton'
 import { DefenseReadinessChecker } from './DefenseReadinessChecker'
+import { ProjectChecklistPanel } from './ProjectChecklistPanel'
 import { Modal } from '../../../components/ui/Modal'
 import { evidenceArtifactLabel } from '../utils/evidence-link'
 import { gateStatusLabels, requirementTypeLabel } from '../utils/review-gate-labels'
@@ -1226,6 +1227,16 @@ export function StudentReviewTimeline({
                 </div>
               )}
             </div>
+          )}
+
+          {Number.isInteger(Number(timeline.projectId)) && Number(timeline.projectId) > 0 && (
+            <ProjectChecklistPanel
+              key={`${timeline.projectId}-${selectedGate.code}`}
+              projectId={Number(timeline.projectId)}
+              gateCode={selectedGate.code}
+              isStudent={viewerRole === 'student'}
+              hideOnNotFound
+            />
           )}
         </div>
       )}

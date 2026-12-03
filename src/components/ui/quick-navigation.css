@@ -12,6 +12,9 @@
 .quick-navigation-results button:hover, .quick-navigation-results button:focus-visible { background:var(--color-primary-subtle); color:var(--color-primary); }
 .quick-navigation-results button[aria-current=page] { background:var(--color-primary-subtle); font-weight:600; color:var(--color-primary); }
 .quick-navigation-results .material-symbols-outlined { font-size:20px; }
-.quick-navigation-arrow { margin-left:auto; opacity:.45; }
+.quick-navigation-title { min-width:0; }
+.quick-navigation-meta { margin-left:auto; font-size:12px; color:var(--color-ink-muted); white-space:nowrap; }
+.quick-navigation-arrow { opacity:.45; flex-shrink:0; }
+.quick-navigation-title:last-of-type { margin-right:auto; }
 .quick-navigation-help, .quick-navigation-empty { margin:16px 0 0; color:var(--color-ink-muted); font-size:12px; line-height:1.6; }
 @media(max-width:700px) { .quick-navigation-label, .quick-navigation-trigger kbd { display:none; } .quick-navigation-trigger { min-width:40px; min-height:40px; justify-content:center; padding:8px; background:transparent; } }

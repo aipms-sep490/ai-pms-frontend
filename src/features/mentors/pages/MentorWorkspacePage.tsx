@@ -24,6 +24,8 @@ import { AuthSessionContext } from '../../auth/context/auth-session-context'
 import { getAcademicHierarchy } from '../../academic/api/academic-api'
 import type { AcademicHierarchyOrganization } from '../../academic/types/academic.types'
 import { createAcademicNameResolver } from '../../projects/components/academic-name-resolver'
+import { ProjectHubContainer } from '../../projects/components/ProjectHubContainer'
+import { ProjectChecklistPanel } from '../../review-gates/components/ProjectChecklistPanel'
 
 type AssignmentProject = { assignment: SupervisorAssignmentDto; project: ProjectDto | null; error: string | null }
 type MentorStatusFilter = 'ALL' | 'ACTIVE' | 'READONLY' | 'OTHER'
@@ -302,6 +304,7 @@ export function MentorWorkspacePage() {
 export function MentorProjectWorkspacePage() {
   const access = useExecutionAccess()
   const progress = useSupervisorProgressReview(access.project.id)
+  const [activeGateCode, setActiveGateCode] = useState<'G1' | 'G2' | 'G3'>('G1')
 
   const mentorMajorName = access.supervisor?.majorId
     ? access.project.majors?.find(m => m.majorId === access.supervisor?.majorId)?.majorName ?? 'Hướng dẫn chuyên ngành'
@@ -433,6 +436,49 @@ export function MentorProjectWorkspacePage() {
           </SpotlightLink>
         ))}
       </nav>
+
+      <section className="space-y-3 rounded-xl border border-hairline bg-card p-5 shadow-xs" aria-labelledby="mentor-checklist-heading">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="mentor-checklist-heading" className="font-heading text-base font-bold text-ink">
+              Bảng kiểm Cổng thẩm định ({mentorMajorName})
+            </h2>
+            <p className="mt-0.5 text-xs text-ink-muted">
+              Theo dõi và gửi góp ý tư vấn chuyên ngành cho từng tiêu chí ở G1, G2, G3.
+            </p>
+          </div>
+          <div className="inline-flex rounded-lg border border-hairline bg-canvas p-0.5 text-xs" role="group" aria-label="Chọn cổng Bảng kiểm chuyên ngành">
+            {(['G1', 'G2', 'G3'] as const).map(code => (
+              <button
+                key={code}
+                type="button"
+                aria-pressed={activeGateCode === code}
+                onClick={() => setActiveGateCode(code)}
+                className={`min-h-9 rounded-md px-3 font-semibold ${activeGateCode === code ? 'bg-primary text-white' : 'text-ink-soft hover:text-ink'}`}
+              >
+                {code}
+              </button>
+            ))}
+          </div>
+        </div>
+        <ProjectChecklistPanel
+          projectId={access.project.id}
+          gateCode={activeGateCode}
+          canAdvise={!access.readOnly}
+          isPrimarySupervisor={false}
+        />
+      </section>
+
+      <ProjectHubContainer
+        projectId={access.project.id}
+        gateCode={activeGateCode}
+        canChat={!access.readOnly}
+        canPin={!access.readOnly}
+        canCreateComment={!access.readOnly}
+        canResolve={!access.readOnly}
+        isStudent={false}
+        currentUserId={access.currentUserId ?? null}
+      />
     </WorkspacePage>
   )
 }

@@ -9,6 +9,7 @@ import { coldError, coldNeedsAuthoritativeRefresh } from './cold-errors'
 import { ColdBadge, ColdError, ColdLoading, ColdShell } from './cold-ui'
 import { Button } from '../../components/ui/Button'
 import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal'
+import { getColdSubmissionFileSafePreview } from '../../services/api/office-preview.api'
 import { ActionVerdict } from '../../components/ui/ActionVerdict'
 import { FilterToolbar } from '../../components/ui/FilterToolbar'
 import { InlineAlert } from '../../components/ui/InlineAlert'
@@ -1063,6 +1064,18 @@ function ColdItemRow({ item, editorOpen, onSetEditorOpen, onChanged, onConflict 
       </Modal>
     )}
 
-    {previewFile && <DocumentPreviewModal open fileName={previewFile.fileName} fileSize={previewFile.sizeBytes} contentType={previewFile.contentType} loadBlob={signal => api.downloadColdSubmissionFile(previewFile.submissionId, previewFile.id, signal)} onDownload={() => downloadFile(previewFile.submissionId, previewFile.id, previewFile.fileName)} onClose={() => setPreviewFile(null)} />}
+    {previewFile && (
+      <DocumentPreviewModal
+        open
+        fileId={previewFile.id}
+        fileName={previewFile.fileName}
+        fileSize={previewFile.sizeBytes}
+        contentType={previewFile.contentType}
+        loadBlob={signal => api.downloadColdSubmissionFile(previewFile.submissionId, previewFile.id, signal)}
+        loadSafePreview={signal => getColdSubmissionFileSafePreview(previewFile.submissionId, previewFile.id, signal)}
+        onDownload={() => downloadFile(previewFile.submissionId, previewFile.id, previewFile.fileName)}
+        onClose={() => setPreviewFile(null)}
+      />
+    )}
   </li>
 }

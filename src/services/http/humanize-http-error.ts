@@ -157,6 +157,10 @@ export const ERROR_CODE_MAP: Record<string, string> = {
   AI_HISTORY_SCOPE_CHANGED: 'Phạm vi truy cập đã thay đổi nên minh chứng của lần phân tích AI này không còn hiển thị.',
   GATE_ALREADY_SUBMITTED: 'Hồ sơ cổng này đã được gửi và đóng băng để Phản biện thẩm định. Chỉ có thể nộp vòng mới khi cổng chuyển sang trạng thái Cần chỉnh sửa.',
   GATE_ALREADY_IN_REVIEW: 'Hồ sơ cổng này đã được gửi thẩm định và đang đóng băng chờ hội đồng đánh giá. Chỉ có thể nộp lại khi có yêu cầu chỉnh sửa.',
+  TEMPLATE_IN_USE: 'Mẫu bảng kiểm đang được sử dụng bởi một hoặc nhiều đồ án nên không thể xóa.',
+  INVALID_TEMPLATE_DOCUMENT: 'Tài liệu mẫu không hợp lệ hoặc không đúng cấu trúc theo quy định của Khoa.',
+  INVALID_RUBRIC_CRITERION: 'Tiêu chí Rubric đã chọn không hợp lệ hoặc không thuộc bộ Rubric áp dụng cho đồ án.',
+  OFFICIAL_ROSTER_REFERENCE_REQUIRED: 'Cần có mã tham chiếu danh sách sinh viên chính thức (Official Roster) trước khi thực hiện thao tác này.',
 }
 
 export function hasMappedHttpErrorCode(code: string | null | undefined): boolean {

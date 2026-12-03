@@ -3,7 +3,7 @@ import { Modal } from '../../../components/ui/Modal'
 import { Table, TableBody, TableCell, TableRow } from '../../../components/ui/Table'
 import { downloadEvaluationEvidenceFile, type EvidenceFile } from '../../../services/api/evaluations.api'
 import { fileLabel, formatBytes, previewKind } from '../report-preview'
-import { previewOfficeAsPdf, previewOfficeFile, type OfficePreview } from '../../../services/api/office-preview.api'
+import { getEvaluationEvidenceFileSafePreview, type OfficePreview } from '../../../services/api/office-preview.api'
 
 const fileKey = (file: EvidenceFile) => String(file.evidenceItemId ?? file.id) + ':' + String(file.deliverableVersionId ?? '') + ':' + String(file.coldSubmissionId ?? '')
 
@@ -146,51 +146,45 @@ function PreviewStage({
   isFullscreen?: boolean
 }) {
   const kind = previewKind(file)
+  const isZip = /\.zip$/i.test(file.fileName || '') || (file.contentType || '').toLowerCase() === 'application/zip'
+  const isSafePreviewable = kind === 'office' || isZip
   const [url, setUrl] = useState<string | null>(null)
   const [office, setOffice] = useState<OfficePreview | null>(null)
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(kind === 'other' ? 'ready' : 'loading')
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(kind === 'other' && !isZip ? 'ready' : 'loading')
   const objectUrl = useRef<string | null>(null)
 
   useEffect(() => {
-    if (kind === 'other') return
+    if (kind === 'other' && !isZip) return
     const abort = new AbortController()
     let alive = true
+    if (isSafePreviewable) {
+      getEvaluationEvidenceFileSafePreview(assignmentId, file.id, abort.signal)
+        .then((result) => {
+          if (alive) {
+            setOffice(result)
+            setStatus('ready')
+          }
+        })
+        .catch(() => {
+          if (alive && !abort.signal.aborted) setStatus('error')
+        })
+      return () => { alive = false; abort.abort() }
+    }
     downloadEvaluationEvidenceFile(assignmentId, file.id, abort.signal)
-      .then(async blob => {
+      .then((blob) => {
         if (!alive) return
-        if (kind === 'office') {
-          try {
-            const pdfBlob = await previewOfficeAsPdf(blob, file.fileName, abort.signal)
-            if (alive) {
-              const next = URL.createObjectURL(pdfBlob)
-              objectUrl.current = next
-              setUrl(next)
-              setStatus('ready')
-            }
-            return
-          } catch {
-            if (!alive || abort.signal.aborted) return
-          }
-          if (/\.(docx|xlsx|pptx)$/i.test(file.fileName)) {
-            const result = await previewOfficeFile(blob, file.fileName, abort.signal)
-            if (alive) { setOffice(result); setStatus('ready') }
-            return
-          }
-          if (alive) setStatus('error')
-          return
-        }
         const displayBlob = kind === 'pdf' && blob.type !== 'application/pdf'
           ? new Blob([blob], { type: 'application/pdf' })
           : blob
         const next = URL.createObjectURL(displayBlob); objectUrl.current = next; setUrl(next); setStatus('ready')
       })
-      .catch(() => { if (alive) setStatus('error') })
+      .catch(() => { if (alive && !abort.signal.aborted) setStatus('error') })
     return () => { alive = false; abort.abort(); if (objectUrl.current) { URL.revokeObjectURL(objectUrl.current); objectUrl.current = null } }
-  }, [assignmentId, file.fileName, file.id, kind])
+  }, [assignmentId, file.id, isSafePreviewable, isZip, kind])
 
   return (
     <div className={`report-preview-stage ${isFullscreen ? 'h-full m-0 border-0 rounded-none' : ''}`}>
-      {status === 'loading' && kind !== 'other' ? (
+      {status === 'loading' && (kind !== 'other' || isZip) ? (
         <div className="flex flex-col items-center justify-center p-8 text-center text-ink-muted">
           <div className="mb-3 h-8 w-8 rounded-full border-2 border-primary border-t-transparent motion-safe:animate-spin" />
           <p role="status" className="report-preview-note">Đang tải và chuẩn bị tài liệu xem trước…</p>
@@ -214,7 +208,7 @@ function PreviewStage({
         </div>
       ) : null}
 
-      {status === 'ready' && (kind === 'pdf' || kind === 'office') && url ? (
+      {status === 'ready' && kind === 'pdf' && url ? (
         <iframe
           title={`Báo cáo ${fileLabel(file)}`}
           src={url}
@@ -232,7 +226,7 @@ function PreviewStage({
         </div>
       ) : null}
 
-      {status === 'ready' && kind === 'office' && office ? (
+      {status === 'ready' && isSafePreviewable && office ? (
         <div className="max-h-[520px] overflow-auto p-4 text-sm text-ink">
           <p className="mb-3 text-xs text-ink-muted">Bản xem nhanh chỉ đọc; bố cục và công thức có thể khác bản gốc.</p>
           {office.truncated && <p role="status" className="mb-3 text-xs text-ink-muted">Chỉ hiển thị phần đầu tài liệu.</p>}
@@ -242,6 +236,30 @@ function PreviewStage({
           {office.kind === 'PPTX_SLIDES' && <div className="space-y-2 whitespace-pre-wrap">
             {office.paragraphs.length ? office.paragraphs.map((slide, index) => <p key={index}>{slide}</p>) : <p>Không có trang trình chiếu để hiển thị.</p>}
           </div>}
+          {office.kind === 'ZIP_TREE' && (
+            <div className="space-y-2 text-xs">
+              <p className="font-semibold text-ink-soft">Cấu trúc tệp nén ({office.zipEntries?.length ?? 0} mục):</p>
+              {office.zipEntries && office.zipEntries.length > 0 ? (
+                <ul className="divide-y divide-hairline rounded-lg border border-hairline bg-canvas/40">
+                  {office.zipEntries.map((entry, idx) => (
+                    <li key={`${entry.path}-${idx}`} className="flex items-center justify-between gap-3 px-3 py-1.5">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="truncate font-mono text-ink" title={entry.path}>{entry.path}</span>
+                        {entry.isDirectory && (
+                          <span className="shrink-0 rounded border border-hairline bg-card px-1.5 py-0.5 text-xs font-medium text-ink-soft">
+                            Thư mục
+                          </span>
+                        )}
+                      </div>
+                      {!entry.isDirectory && (
+                        <span className="shrink-0 font-mono tabular-nums text-ink-muted">{formatBytes(entry.sizeBytes)}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="text-ink-muted">Tệp nén không có mục nào.</p>}
+            </div>
+          )}
           {office.kind === 'XLSX_GRID' && office.sheets.map((sheet, index) => <section key={`${sheet.name}-${index}`} className="mb-4">
             <h3 className="mb-2 font-semibold">{sheet.name}</h3>
             <div className="overflow-x-auto rounded-lg border border-hairline"><Table aria-label={`Bảng tính ${sheet.name}`} className="text-xs"><TableBody>
@@ -251,7 +269,7 @@ function PreviewStage({
         </div>
       ) : null}
 
-      {kind === 'other' ? (
+      {kind === 'other' && !isZip ? (
         <div className="m-3 rounded-lg border border-hairline bg-canvas p-8 text-center text-ink-soft">
           <span className="material-symbols-outlined mb-2 text-[36px] text-ink-muted" aria-hidden="true">
             folder_zip

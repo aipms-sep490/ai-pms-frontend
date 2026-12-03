@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { displayLabel } from '../../components/ui/display-label'
 import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal'
+import { getFileSafePreview } from '../../services/api/office-preview.api'
 import { FilterToolbar } from '../../components/ui/FilterToolbar'
 import { InlineAlert } from '../../components/ui/InlineAlert'
 import type { FilterChipItem } from '../../components/ui/FilterChips'
@@ -272,15 +273,21 @@ function EvidenceList({ items, majorMap, routeBase, actor, onReviewed }: { items
         </li>
       )
     })}</ul>
-    {previewTarget && (
-      <DocumentPreviewModal
-        open
-        fileName={previewTarget.fileName}
-        loadBlob={(signal) => httpGetBlob(previewTarget.apiPath.startsWith('/api/v1/') ? previewTarget.apiPath.slice('/api/v1'.length) : previewTarget.apiPath, { signal })}
-        onDownload={() => void downloadApiPath(previewTarget.apiPath, previewTarget.fileName)}
-        onClose={() => setPreviewTarget(null)}
-      />
-    )}
+    {previewTarget && (() => {
+      const fileMatch = /\/api\/v1\/files\/(\d+)\/download/i.exec(previewTarget.apiPath)
+      const matchedFileId = fileMatch ? Number(fileMatch[1]) : null
+      return (
+        <DocumentPreviewModal
+          open
+          fileId={matchedFileId ?? undefined}
+          fileName={previewTarget.fileName}
+          loadBlob={(signal) => httpGetBlob(previewTarget.apiPath.startsWith('/api/v1/') ? previewTarget.apiPath.slice('/api/v1'.length) : previewTarget.apiPath, { signal })}
+          loadSafePreview={matchedFileId != null ? (signal) => getFileSafePreview(matchedFileId, signal) : undefined}
+          onDownload={() => void downloadApiPath(previewTarget.apiPath, previewTarget.fileName)}
+          onClose={() => setPreviewTarget(null)}
+        />
+      )
+    })()}
   </div>
 }
 

@@ -4,6 +4,7 @@ import { HttpError } from '../../../services/http/http-client'
 import * as api from '../task-evidence-api'
 import type { TaskComment, TaskFile } from '../task-evidence-api'
 import { DocumentPreviewModal, getFileCategory } from '../../../components/ui/DocumentPreviewModal'
+import { getFileSafePreview } from '../../../services/api/office-preview.api'
 import { getUploadPolicy, uploadPolicyLabel, validateUploadFile, type UploadPolicy } from '../../../services/api/upload-policies.api'
 import { getInitials } from '../../../components/ui/initials'
 import { Modal } from '../../../components/ui/Modal'
@@ -179,7 +180,20 @@ export function TaskEvidenceAndComments({ taskId, canAddEvidence }: { taskId: nu
         </div>
       </li>
     ))}</ul>{commentTotal > 20 && <Pager page={commentPage} total={commentTotal} onChange={setCommentPage} />}</div>
-    {preview && <DocumentPreviewModal key={preview.kind === 'stored' ? preview.file.id : preview.file.name} open fileName={preview.kind === 'local' ? preview.file.name : preview.file.fileName} fileSize={preview.kind === 'local' ? preview.file.size : preview.file.sizeBytes} contentType={preview.kind === 'local' ? preview.file.type : preview.file.contentType} loadBlob={signal => preview.kind === 'local' ? Promise.resolve(preview.file) : api.downloadTaskEvidence(preview.file.id, signal)} onDownload={preview.kind === 'stored' ? () => download(preview.file) : undefined} onClose={() => setPreview(null)} />}
+    {preview && (
+      <DocumentPreviewModal
+        key={preview.kind === 'stored' ? preview.file.id : preview.file.name}
+        fileId={preview.kind === 'stored' ? preview.file.id : undefined}
+        open
+        fileName={preview.kind === 'local' ? preview.file.name : preview.file.fileName}
+        fileSize={preview.kind === 'local' ? preview.file.size : preview.file.sizeBytes}
+        contentType={preview.kind === 'local' ? preview.file.type : preview.file.contentType}
+        loadBlob={signal => preview.kind === 'local' ? Promise.resolve(preview.file) : api.downloadTaskEvidence(preview.file.id, signal)}
+        loadSafePreview={preview.kind === 'stored' ? signal => getFileSafePreview(preview.file.id, signal) : undefined}
+        onDownload={preview.kind === 'stored' ? () => download(preview.file) : undefined}
+        onClose={() => setPreview(null)}
+      />
+    )}
     {deleteTarget && <Modal open title="Xóa tệp minh chứng" busy={deleteBusy} initialFocusRef={cancelDelete} onClose={() => { setDeleteTarget(null); setDeleteError(null) }}>
       <p className="text-sm leading-6">Xóa tệp <strong>{deleteTarget.fileName}</strong> khỏi công việc? Tệp sẽ không còn xem hoặc tải xuống được. Thao tác xóa được lưu trong lịch sử hệ thống.</p>
       {deleteError && <p role="alert" className="mt-3 text-sm text-status-error-text">{deleteError}</p>}

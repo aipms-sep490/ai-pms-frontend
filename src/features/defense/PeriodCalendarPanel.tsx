@@ -21,8 +21,16 @@ function message(reason: unknown): string {
   return 'Chưa tải hoặc lưu được lịch kỳ. Hãy kiểm tra kết nối và thử lại.'
 }
 
-export function PeriodCalendarPanel({ periodId, onChanged }: { periodId: number; onChanged: () => void }) {
-  const [open, setOpen] = useState(false)
+export function PeriodCalendarPanel({
+  periodId,
+  onChanged,
+  defaultOpen = false,
+}: {
+  periodId: number
+  onChanged: () => void
+  defaultOpen?: boolean
+}) {
+  const [open, setOpen] = useState(defaultOpen)
   const [calendar, setCalendar] = useState<PeriodCalendar | null>(null)
   const [mask, setMask] = useState(62)
   const [holidays, setHolidays] = useState<HolidayItem[]>([])
@@ -36,6 +44,10 @@ export function PeriodCalendarPanel({ periodId, onChanged }: { periodId: number;
   const [newDate, setNewDate] = useState('')
   const [newName, setNewName] = useState('')
   const [newRecurring, setNewRecurring] = useState(false)
+
+  useEffect(() => {
+    if (defaultOpen) setOpen(true)
+  }, [defaultOpen])
 
   useEffect(() => {
     const controller = new AbortController()

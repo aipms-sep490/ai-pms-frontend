@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { deleteProjectFile, downloadProjectFile, getProjectFiles, saveProjectFile, uploadProjectFile } from './project-files-api'
+import { deleteProjectFile, downloadProjectFile, fetchFileViaPreviewToken, getProjectFiles, saveProjectFile, uploadProjectFile } from './project-files-api'
 import { clearUploadPolicyCache } from '../../services/api/upload-policies.api'
 
 afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); clearUploadPolicyCache() })
@@ -57,5 +57,56 @@ describe('project file repository contract', () => {
     expect(fetch.mock.calls[2][0]).toBe('/api/v1/files/11/download')
     expect(fetch.mock.calls[3][0]).toBe('/api/v1/files/11')
     expect(fetch.mock.calls[3][1].method).toBe('DELETE')
+  })
+
+  it('fetches blob via POST /files/{id}/preview-token then GET /files/{id}/stream?token=... (CL-08)', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          token: 'signed-tok',
+          expiresAtUtc: '2026-12-03T10:00:00Z',
+          streamUrl: '/api/v1/files/15/stream?token=signed-tok',
+          safePreviewUrl: '/api/v1/files/15/safe-preview',
+          contentType: 'application/pdf',
+          fileName: 'spec.pdf',
+          scanStatus: 'READY',
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        blob: async () => new Blob(['%PDF-1.7'], { type: 'application/pdf' }),
+      })
+    vi.stubGlobal('fetch', fetch)
+
+    const blob = await fetchFileViaPreviewToken(15)
+    expect(blob.size).toBeGreaterThan(0)
+    expect(fetch.mock.calls[0][0]).toBe('/api/v1/files/15/preview-token')
+    expect(fetch.mock.calls[0][1].method).toBe('POST')
+    expect(fetch.mock.calls[1][0]).toBe('/api/v1/files/15/stream?token=signed-tok')
+    expect(fetch.mock.calls[1][1].method).toBe('GET')
+  })
+
+  it('falls back to /download only when preview-token returns 404/501 and rethrows 403/409 (CL-08)', async () => {
+    const fetch404 = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 404, statusText: 'Not Found', json: async () => ({ status: 404 }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, blob: async () => new Blob(['fallback']) })
+    vi.stubGlobal('fetch', fetch404)
+    const fallbackBlob = await fetchFileViaPreviewToken(21)
+    expect(fallbackBlob.size).toBeGreaterThan(0)
+    expect(fetch404.mock.calls[1][0]).toBe('/api/v1/files/21/download')
+
+    const fetch409 = vi.fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        statusText: 'Conflict',
+        json: async () => ({ status: 409, code: 'FILE_QUARANTINED', detail: 'Quarantined' }),
+      })
+    vi.stubGlobal('fetch', fetch409)
+    await expect(fetchFileViaPreviewToken(22)).rejects.toThrow()
+    expect(fetch409).toHaveBeenCalledTimes(1)
   })
 })

@@ -27,6 +27,7 @@ export interface ReviewDetail {
       windowEndAt: string
       members: { userId: number; fullName: string; majorId: number; isLeader: boolean }[]
       departmentIds: number[]
+      proposal?: { integrationDeliverableSummary?: string | null; mktAttributionLimits?: string | null }
     }
     decisions: DepartmentDecision[]
   }
@@ -46,6 +47,7 @@ export interface ReviewSnapshotEvidence {
   windowEndAt: string
   members: { userId: number; fullName: string; majorId: number; isLeader: boolean }[]
   departmentIds: number[]
+  proposal?: { integrationDeliverableSummary?: string | null; mktAttributionLimits?: string | null }
 }
 export interface ProjectReviewSnapshot {
   id: number

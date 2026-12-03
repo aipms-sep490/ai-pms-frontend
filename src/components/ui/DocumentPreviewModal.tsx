@@ -143,41 +143,31 @@ export function DocumentPreviewModal({
       officePdfUrlRef.current = null
     }
 
-    const isZipPreviewable = category === 'archive' && /\.zip$/i.test(fileName) && (fileSize == null || fileSize <= 5 * 1024 * 1024)
+    const isZipPreviewable = category === 'archive' && /\.zip$/i.test(fileName) && (fileSize == null || fileSize <= 20 * 1024 * 1024)
     if ((category === 'archive' && !isZipPreviewable) || (fileSize != null && fileSize > 20 * 1024 * 1024)) {
       setLoading(false)
-      setError(category === 'archive' ? 'Tệp nén không hỗ trợ xem trước (hoặc vượt quá 5 MiB). Hãy tải bản gốc về máy.' : category === 'office' ? 'Tệp Office lớn hơn 20 MiB. Hãy tải bản gốc về máy để xem.' : 'Tệp lớn hơn 20 MiB. Hãy tải bản gốc về máy để xem, tránh làm trình duyệt quá tải.')
+      setError(category === 'archive' ? 'Tệp nén không hỗ trợ xem trước (hoặc vượt quá 20 MiB). Hãy tải bản gốc về máy.' : category === 'office' ? 'Tệp Office lớn hơn 20 MiB. Hãy tải bản gốc về máy để xem.' : 'Tệp lớn hơn 20 MiB. Hãy tải bản gốc về máy để xem, tránh làm trình duyệt quá tải.')
       return
     }
 
-    // When a server-cached safe-preview endpoint is supplied for Office documents (e.g. Gate Evidence),
-    // fetch it directly without downloading and re-uploading the Office file!
-    if (category === 'office' && loadSafePreviewRef.current) {
+    // When a server-cached safe-preview endpoint is supplied for Office or ZIP files,
+    // fetch it directly without downloading and re-uploading via POST /files/office-preview!
+    if ((category === 'office' || isZipPreviewable) && loadSafePreviewRef.current) {
       loadSafePreviewRef.current(controller.signal)
         .then((preview) => {
           if (!active) return
           setOfficePreview(preview)
         })
-        .catch(async () => {
+        .catch((err) => {
           if (!active || controller.signal.aborted) return
-          try {
-            const resultBlob = await loadBlobRef.current(controller.signal)
-            if (!active) return
-            setBlob(resultBlob)
-            const objectUrl = URL.createObjectURL(resultBlob)
-            objectUrlRef.current = objectUrl
-            setUrl(objectUrl)
-            if (OFFICE_PDF_PREVIEW_EXTENSIONS.test(fileName)) {
-              const pdfBlob = await previewOfficeAsPdf(resultBlob, fileName, controller.signal)
-              if (!active) return
-              const pdfUrl = URL.createObjectURL(pdfBlob)
-              officePdfUrlRef.current = pdfUrl
-              setOfficePdfUrl(pdfUrl)
-            }
-          } catch (err) {
-            if (!active || controller.signal.aborted) return
-            setError(humanizeHttpError(err, 'Không thể tải bản xem trước của tài liệu.'))
-          }
+          setError(
+            humanizeHttpError(
+              err,
+              category === 'archive'
+                ? 'Không thể tải cấu trúc tệp nén. Hãy tải bản gốc về máy.'
+                : 'Không thể tải bản xem trước an toàn của tài liệu. Hãy tải bản gốc về máy.',
+            ),
+          )
         })
         .finally(() => {
           if (active) setLoading(false)
@@ -209,7 +199,7 @@ export function DocumentPreviewModal({
             if (active) setTextContent('Không thể giải mã văn bản dưới dạng UTF-8.')
           }
         }
-        if (isZipPreviewable && resultBlob.size <= 5 * 1024 * 1024) {
+        if (isZipPreviewable && resultBlob.size <= 20 * 1024 * 1024) {
           try {
             const preview = await previewOfficeFile(resultBlob, fileName, controller.signal)
             if (active) setOfficePreview(preview)

@@ -33,7 +33,30 @@ export type ProjectRegistrationErrorKind =
   | 'validation'
   | 'system'
 
-export type ProjectRegistrationField = 'title' | 'domain' | 'technologies' | 'keywords'
+export type ProjectRegistrationField =
+  | 'title'
+  | 'domain'
+  | 'technologies'
+  | 'keywords'
+  | 'integrationDeliverableSummary'
+  | 'mktAttributionLimits'
+
+export function normalizeMajorText(value?: string | null): string {
+  return (value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toUpperCase()
+}
+
+export function isMarketingMajor(major?: { majorCode?: string | null; majorName?: string | null } | null): boolean {
+  if (!major) return false
+  const code = normalizeMajorText(major.majorCode)
+  const name = normalizeMajorText(major.majorName)
+  return /\b(MKT|DM\d*|MARCOM|BRAND)\b/.test(code)
+    || /(MKT|MARCOM|BRAND|TRUYEN\s*THONG|MARKETING|COMMUNICATION)/.test(`${code} ${name}`)
+}
 
 export interface ProjectRegistrationError {
   kind: ProjectRegistrationErrorKind
@@ -179,6 +202,16 @@ export function useProjectRegistration({
   const canContinueToSupervisor = Boolean(project) && !env.isMockMode
     && isActionAllowed(projectActions?.actions ?? [], 'send_supervisor_request')
   const academicScope = project?.academicScope ?? team?.academicScope ?? null
+  const normalizedTrackCode = (academicScope?.trackCode ?? '').trim().toUpperCase()
+  const isInterdisciplinaryScope =
+    normalizedTrackCode === 'IT_MKT'
+    || (academicScope?.projectMode ?? '').trim().toUpperCase() === 'INTERDISCIPLINARY'
+  const isMarketingScope = Boolean(
+    isInterdisciplinaryScope
+    || normalizedTrackCode === 'MKT_ONLY'
+    || normalizedTrackCode === 'IT_MKT'
+    || project?.majors?.some((major) => isMarketingMajor(major)),
+  )
   const requiredMajorIds = useMemo(() => academicScope?.requirements.map((item) => item.majorId)
     ?? project?.majors.map((item) => item.majorId)
     ?? [], [academicScope, project?.majors])
@@ -214,6 +247,57 @@ export function useProjectRegistration({
     validateTags(form.keywords, 'keywords', 'Từ khóa')
     return fields
   }, [form.domain, form.keywords, form.technologies, form.title])
+
+  const validateSubmitCompliance = useCallback((overrideProject?: ProjectDto | null): Partial<Record<ProjectRegistrationField, string>> => {
+    const fields: Partial<Record<ProjectRegistrationField, string>> = {}
+    const targetScope = overrideProject?.academicScope ?? academicScope
+    const targetTrack = (targetScope?.trackCode ?? '').trim().toUpperCase()
+    const targetInterdisciplinary =
+      targetTrack === 'IT_MKT'
+      || (targetScope?.projectMode ?? '').trim().toUpperCase() === 'INTERDISCIPLINARY'
+    const targetMarketing = Boolean(
+      targetInterdisciplinary
+      || targetTrack === 'MKT_ONLY'
+      || targetTrack === 'IT_MKT'
+      || (overrideProject?.majors ?? project?.majors)?.some((major) => isMarketingMajor(major)),
+    )
+
+    if (targetMarketing) {
+      const hasAttribution = Boolean(
+        form.mktAttributionLimits.trim()
+        || (overrideProject ? overrideProject.mktAttributionLimits?.trim() : '')
+        || targetScope?.mktAttributionLimitsNote?.trim(),
+      )
+      if (!hasAttribution) {
+        fields.mktAttributionLimits = 'Đồ án có chuyên ngành Marketing (POL-04) bắt buộc khai báo giới hạn ghi nhận dữ liệu và phạm vi đo lường trước khi nộp.'
+      }
+    }
+
+    if (targetInterdisciplinary) {
+      const hasSummary = Boolean(
+        form.integrationDeliverableSummary.trim()
+        || (overrideProject ? overrideProject.integrationDeliverableSummary?.trim() : ''),
+      )
+      const hasIntMarker = /INT-[A-Za-z0-9_-]+/i.test(
+        `${form.expectedOutput} ${form.keywords} ${overrideProject?.expectedOutput ?? ''}`,
+      )
+      const hasScopeFlag = Boolean(targetScope?.hasIntegrationDeliverable)
+      if (!hasSummary && !hasIntMarker && !hasScopeFlag) {
+        fields.integrationDeliverableSummary = 'Đồ án liên ngành CNTT × Marketing (POL-05) bắt buộc khai báo ít nhất 1 hạng mục tích hợp dùng chung (INT-*) trước khi nộp.'
+      }
+    }
+
+    return fields
+  }, [academicScope, form.expectedOutput, form.integrationDeliverableSummary, form.keywords, form.mktAttributionLimits, project?.majors])
+
+  const validateBeforeSubmit = useCallback((overrideProject?: ProjectDto | null): boolean => {
+    const fields = { ...validate(), ...validateSubmitCompliance(overrideProject) }
+    if (Object.keys(fields).length > 0) {
+      setError({ kind: 'validation', message: 'Hãy hoàn thiện các yêu cầu bắt buộc trước khi nộp đề cương.', fields })
+      return false
+    }
+    return true
+  }, [validate, validateSubmitCompliance])
 
   const payload = useCallback(() => {
     const rawIntegration = form.integrationDeliverableSummary.trim()
@@ -281,6 +365,15 @@ export function useProjectRegistration({
     if (!targetProject) { setError({ kind: 'validation', message: 'Hãy lưu bản nháp thành công trước khi nộp.' }); return null }
     const permitted = allowFreshlySaved || (kind === 'submit' ? canSubmit : canResubmit)
     if (!permitted) { setError({ kind: 'forbidden', message: 'Bạn chưa thể chuyển hồ sơ sang bước tiếp theo.' }); return null }
+    const complianceFields = validateSubmitCompliance(overrideProject)
+    if (Object.keys(complianceFields).length > 0) {
+      setError({
+        kind: 'validation',
+        message: 'Hãy hoàn thiện đầy đủ khai báo tuân thủ POL-04 / POL-05 trước khi nộp đề cương.',
+        fields: complianceFields,
+      })
+      return null
+    }
     setError(null)
     if (kind === 'submit') setSubmitting(true)
     else setResubmitting(true)
@@ -295,12 +388,13 @@ export function useProjectRegistration({
       if (kind === 'submit') setSubmitting(false)
       else setResubmitting(false)
     }
-  }, [canResubmit, canSubmit, handleFailure, project, refetchAuthoritative])
+  }, [canResubmit, canSubmit, handleFailure, project, refetchAuthoritative, validateSubmitCompliance])
 
   return {
-    form, setField, status, academicScope, requiredMajorIds, latestRevision, history, historyLoading,
+    form, setField, status, academicScope, isInterdisciplinaryScope, isMarketingScope, requiredMajorIds, latestRevision, history, historyLoading,
     canRegister, canCreate, canEdit, canSubmit, canResubmit, canContinueToSupervisor, isLeader, submitReasons,
     creating, saving, submitting, resubmitting, error, clearError: () => setError(null),
+    validateBeforeSubmit,
     saveDraft,
     submit: (overrideProject?: ProjectDto | null, allowFreshlySaved = false) => transition('submit', overrideProject, allowFreshlySaved),
     resubmit: (overrideProject?: ProjectDto | null, allowFreshlySaved = false) => transition('resubmit', overrideProject, allowFreshlySaved),

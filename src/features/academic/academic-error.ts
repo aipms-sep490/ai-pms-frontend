@@ -1,10 +1,106 @@
 import { HttpError } from '../../services/http/http-client'
-import { hasMappedHttpErrorCode, humanizeHttpError } from '../../services/http/humanize-http-error'
+import { ERROR_CODE_MAP, hasMappedHttpErrorCode, humanizeHttpError } from '../../services/http/humanize-http-error'
+import type { ApiProblemBlocker } from '../../types/api.types'
+
+export interface AcademicErrorSetupAction {
+  label: string
+  to: string
+}
 
 export interface AcademicError {
   message: string
   action?: 'retry' | 'reload'
   fields?: Record<string, string>
+  code?: string
+  blockingItems?: string[]
+  setupAction?: AcademicErrorSetupAction
+}
+
+const TRACK_LABELS: Record<string, string> = {
+  IT_ONLY: 'Đơn ngành CNTT',
+  MKT_ONLY: 'Đơn ngành Marketing',
+  IT_MKT: 'Liên ngành CNTT × Marketing',
+}
+
+const PERIOD_LABELS: Record<string, string> = {
+  REGISTRATION: 'Đăng ký',
+  PROJECT_REVIEW: 'Thẩm định',
+  SUPERVISOR_SELECTION: 'Phân công hướng dẫn',
+  EXECUTION: 'Thực hiện',
+  FINAL_SUBMISSION: 'Bàn giao cuối kỳ',
+  EVALUATION: 'Đánh giá',
+}
+
+function hasVietnamese(value: string): boolean {
+  return /[àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ]/i.test(value)
+}
+
+function localizeBlocker(blocker: ApiProblemBlocker): string {
+  const code = (blocker.code ?? '').trim().toUpperCase()
+  const combined = `${blocker.target ?? ''} ${blocker.message ?? ''}`
+
+  if (code === 'PERIOD_CALENDAR_NOT_CONFIGURED') {
+    const hasReg = /\bREGISTRATION\b/i.test(combined)
+    const hasExec = /\bEXECUTION\b/i.test(combined)
+    if (hasReg && hasExec) return 'Chưa cấu hình Lịch làm việc & Ngày nghỉ lễ (PeriodCalendar) cho giai đoạn Đăng ký và Thực hiện.'
+    if (hasReg) return 'Chưa cấu hình Lịch làm việc & Ngày nghỉ lễ (PeriodCalendar) cho giai đoạn Đăng ký (REGISTRATION).'
+    if (hasExec) return 'Chưa cấu hình Lịch làm việc & Ngày nghỉ lễ (PeriodCalendar) cho giai đoạn Thực hiện (EXECUTION).'
+    return ERROR_CODE_MAP.PERIOD_CALENDAR_NOT_CONFIGURED
+  }
+
+  if (code === 'BLUEPRINT_NOT_PUBLISHED' || code === 'TRACK_BLUEPRINT_MISSING') {
+    const tracks = combined.match(/\b(IT_ONLY|MKT_ONLY|IT_MKT)\b/g)
+    if (tracks?.length) {
+      const translated = Array.from(new Set(tracks)).map(t => TRACK_LABELS[t] ?? t).join(', ')
+      return `Chưa công bố Khung kế hoạch học vụ (Blueprint) cho: ${translated}.`
+    }
+    return ERROR_CODE_MAP.BLUEPRINT_NOT_PUBLISHED
+  }
+
+  if (code === 'REQUIRED_PERIOD_MISSING' || code === 'MISSING_REQUIRED_PERIOD' || code === 'EXECUTION_WINDOW_REQUIRED') {
+    const periods = combined.match(/\b(REGISTRATION|PROJECT_REVIEW|SUPERVISOR_SELECTION|EXECUTION|FINAL_SUBMISSION|EVALUATION)\b/g)
+    if (periods?.length) {
+      const translated = Array.from(new Set(periods)).map(p => PERIOD_LABELS[p] ?? p).join(', ')
+      return `Học kỳ chưa tạo đủ giai đoạn bắt buộc: ${translated}.`
+    }
+    return ERROR_CODE_MAP.EXECUTION_WINDOW_REQUIRED
+  }
+
+  if (code && Object.hasOwn(ERROR_CODE_MAP, code)) {
+    return ERROR_CODE_MAP[code]
+  }
+
+  if (blocker.message && hasVietnamese(blocker.message)) {
+    return blocker.message
+  }
+
+  return 'Còn điều kiện tiên quyết học vụ chưa hoàn tất trước khi kích hoạt giai đoạn.'
+}
+
+function resolveSetupAction(code: string, blockers: ApiProblemBlocker[]): AcademicErrorSetupAction | undefined {
+  const codes = new Set([code, ...blockers.map(b => (b.code ?? '').trim().toUpperCase())].filter(Boolean))
+  if (codes.has('PERIOD_CALENDAR_NOT_CONFIGURED')) {
+    const calTarget = blockers
+      .filter(b => (b.code ?? '').trim().toUpperCase() === 'PERIOD_CALENDAR_NOT_CONFIGURED')
+      .map(b => `${b.target ?? ''} ${b.message ?? ''}`)
+      .join(' ')
+    const periodParam = /\bREGISTRATION\b/i.test(calTarget) && !/\bEXECUTION\b/i.test(calTarget)
+      ? '&periodType=REGISTRATION'
+      : /\bEXECUTION\b/i.test(calTarget)
+        ? '&periodType=EXECUTION'
+        : ''
+    return {
+      label: 'Cấu hình Lịch làm việc & Ngày nghỉ lễ',
+      to: `/department/blueprints?tab=calendar${periodParam}`,
+    }
+  }
+  if (codes.has('BLUEPRINT_NOT_PUBLISHED') || codes.has('TRACK_BLUEPRINT_MISSING')) {
+    return {
+      label: 'Mở cấu hình AcademicBlueprint',
+      to: '/department/blueprints',
+    }
+  }
+  return undefined
 }
 
 // Field names are contract data; backend prose, details and trace IDs are never display text.
@@ -38,10 +134,23 @@ export function academicError(reason: unknown, context: 'governance' | 'policy')
     if (reason.status === 401) return { message: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.' }
     if (reason.status === 404) return { message: context === 'policy' ? 'Không tìm thấy giai đoạn hoặc chưa có chính sách đang hiệu lực.' : 'Không tìm thấy cấu hình học vụ. Hãy tải lại danh sách để kiểm tra.', action: 'reload' }
     if (reason.status === 409) {
-      const code = reason.problem?.code ?? reason.problem?.errorCode
+      const code = (reason.problem?.code ?? reason.problem?.errorCode ?? '').trim().toUpperCase()
+      const blockers = Array.isArray(reason.problem?.blockingRequirements) ? reason.problem.blockingRequirements : []
       // This shared identifier exists in the merged BE WorkflowErrorCodes contract.
       if (code === 'STALE_CONCURRENCY_TOKEN') return { message: 'Dữ liệu đã thay đổi. Hãy tải lại rồi chọn bản mới trước khi sửa tiếp.', action: 'reload' }
-      if (hasMappedHttpErrorCode(code)) return { message: humanizeHttpError(reason), action: 'reload' }
+      const blockingItems = Array.from(new Set(blockers.map(localizeBlocker)))
+      const setupAction = resolveSetupAction(code, blockers)
+      if (hasMappedHttpErrorCode(code) || blockingItems.length > 0) {
+        return {
+          message: hasMappedHttpErrorCode(code)
+            ? humanizeHttpError(reason)
+            : 'Chưa thể kích hoạt giai đoạn do còn điều kiện tiên quyết chưa hoàn tất:',
+          action: 'reload',
+          ...(code ? { code } : {}),
+          ...(blockingItems.length > 0 ? { blockingItems } : {}),
+          ...(setupAction ? { setupAction } : {}),
+        }
+      }
       return context === 'policy'
         ? { message: 'Chưa thể lưu chính sách do xung đột với dữ liệu hiện có. Hãy tải lại, đối chiếu phiên bản và điều kiện áp dụng trước khi sửa tiếp.', action: 'reload' }
         : { message: 'Cấu hình chưa thể lưu do xung đột với dữ liệu hiện có. Hãy kiểm tra mã, khoảng thời gian và trạng thái của các giai đoạn hoặc học kỳ trước khi lưu lại.' }

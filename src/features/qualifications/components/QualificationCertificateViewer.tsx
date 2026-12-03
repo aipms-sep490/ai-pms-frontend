@@ -65,7 +65,7 @@ export function QualificationCertificateViewer({ qualificationId }: { qualificat
         fileName={data.fileName}
         fileSize={data.sizeBytes}
         contentType={data.contentType}
-        loadBlob={() => api.downloadQualificationCertificate(qualificationId)}
+        loadBlob={(signal) => api.downloadQualificationCertificate(qualificationId, signal)}
         onDownload={() => void download()}
         onClose={() => setPreviewOpen(false)}
       />

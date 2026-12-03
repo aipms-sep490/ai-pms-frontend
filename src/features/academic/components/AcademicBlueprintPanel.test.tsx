@@ -202,4 +202,63 @@ describe('AcademicBlueprintPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: '+ Thêm Sprint mẫu' }))
     expect(screen.getByDisplayValue('Sprint 3')).toBeTruthy()
   })
+
+  it('shows accurate calendar badge, localizes structured blockingRequirements, and triggers 1-click onOpenCalendar (CL-10)', async () => {
+    const onOpenCalendar = vi.fn()
+    vi.mocked(api.listAcademicBlueprints).mockResolvedValue([])
+    vi.mocked(api.getSemesterBlueprintReadiness).mockResolvedValue({
+      academicSemesterId: 1,
+      isReadyForRegistration: false,
+      presentPeriodTypes: ['REGISTRATION', 'EXECUTION'],
+      missingPeriodTypes: [],
+      publishedTracks: ['IT_ONLY', 'MKT_ONLY', 'IT_MKT'],
+      missingOrUnpublishedTracks: [],
+      blockingIssues: ['PeriodCalendar is not configured for EXECUTION period.'],
+      blockingRequirements: [
+        {
+          code: 'PERIOD_CALENDAR_NOT_CONFIGURED',
+          message: 'PeriodCalendar is not configured for EXECUTION period.',
+          target: 'EXECUTION',
+        },
+      ],
+    })
+
+    render(
+      <AcademicBlueprintPanel
+        semesterId={1}
+        actorDepartmentId={1}
+        onOpenCalendar={onOpenCalendar}
+      />,
+    )
+
+    expect(await screen.findByText('Chưa cấu hình Lịch làm việc')).toBeTruthy()
+    expect(screen.queryByText('Chưa đủ Blueprint PUBLISHED')).toBeNull()
+    expect(screen.getByText(/Chưa cấu hình Lịch làm việc & Ngày nghỉ lễ \(PeriodCalendar\) cho giai đoạn Thực hiện/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /Cấu hình Lịch làm việc & Nạp ngày nghỉ lễ VN/ }))
+    expect(onOpenCalendar).toHaveBeenCalledWith('EXECUTION')
+  })
+
+  it('shows combined badge when both Blueprint and PeriodCalendar blockers are present (CL-10)', async () => {
+    vi.mocked(api.listAcademicBlueprints).mockResolvedValue([])
+    vi.mocked(api.getSemesterBlueprintReadiness).mockResolvedValue({
+      academicSemesterId: 1,
+      isReadyForRegistration: false,
+      presentPeriodTypes: ['REGISTRATION', 'EXECUTION'],
+      missingPeriodTypes: [],
+      publishedTracks: [],
+      missingOrUnpublishedTracks: ['IT_MKT'],
+      blockingIssues: [],
+      blockingRequirements: [
+        { code: 'BLUEPRINT_NOT_PUBLISHED', message: 'Missing blueprint for IT_MKT', target: 'IT_MKT' },
+        { code: 'PERIOD_CALENDAR_NOT_CONFIGURED', message: 'Missing calendar for REGISTRATION', target: 'REGISTRATION' },
+      ],
+    })
+
+    render(<AcademicBlueprintPanel semesterId={1} actorDepartmentId={1} />)
+
+    expect(await screen.findByText('Thiếu Blueprint & Lịch làm việc')).toBeTruthy()
+    expect(screen.getByText(/Liên ngành CNTT × Marketing/)).toBeTruthy()
+    expect(screen.getByText(/giai đoạn Đăng ký \(REGISTRATION\)/)).toBeTruthy()
+  })
 })

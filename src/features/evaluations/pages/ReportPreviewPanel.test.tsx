@@ -4,36 +4,64 @@ import { ReportPreviewPanel } from './ReportPreviewPanel'
 import { downloadEvaluationEvidenceFile } from '../../../services/api/evaluations.api'
 
 vi.mock('../../../services/api/evaluations.api', () => ({ downloadEvaluationEvidenceFile: vi.fn() }))
-const office = vi.hoisted(() => ({ previewOfficeFile: vi.fn(), previewOfficeAsPdf: vi.fn() }))
+const office = vi.hoisted(() => ({
+  getEvaluationEvidenceFileSafePreview: vi.fn(),
+  previewOfficeFile: vi.fn(),
+  previewOfficeAsPdf: vi.fn(),
+}))
 vi.mock('../../../services/api/office-preview.api', () => office)
 
 afterEach(() => { cleanup(); vi.resetAllMocks() })
 
-it('shows assignment-authorized DOCX content beside the scoring form', async () => {
-  vi.mocked(downloadEvaluationEvidenceFile).mockResolvedValue(new Blob(['office']))
-  office.previewOfficeAsPdf.mockRejectedValue(new Error('pdf unavailable'))
-  office.previewOfficeFile.mockResolvedValue({ kind: 'DOCX_TEXT', paragraphs: ['Yêu cầu Gate 1'], sheets: [], truncated: false })
+it('loads assignment-authorized DOCX via server safe-preview with 0 blob downloads or office-preview uploads (CL-08)', async () => {
+  office.getEvaluationEvidenceFileSafePreview.mockResolvedValue({
+    kind: 'DOCX_TEXT',
+    paragraphs: ['Yêu cầu Gate 1'],
+    sheets: [],
+    truncated: false,
+  })
   render(<ReportPreviewPanel assignmentId={41} files={[
     { id: 8, fileName: 'Bao-cao.docx', contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', sizeBytes: 500 },
   ]} />)
   expect(await screen.findByText('Yêu cầu Gate 1')).toBeTruthy()
-  expect(downloadEvaluationEvidenceFile).toHaveBeenCalledWith(41, 8, expect.any(AbortSignal))
-  expect(office.previewOfficeFile).toHaveBeenCalledWith(expect.any(Blob), 'Bao-cao.docx', expect.any(AbortSignal))
+  expect(office.getEvaluationEvidenceFileSafePreview).toHaveBeenCalledWith(41, 8, expect.any(AbortSignal))
+  expect(downloadEvaluationEvidenceFile).not.toHaveBeenCalled()
+  expect(office.previewOfficeFile).not.toHaveBeenCalled()
 })
 
-it('renders faithful PDF iframe when Gotenberg office PDF preview succeeds', async () => {
-  const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-office-pdf')
+it('renders ZIP archive tree via assignment-scoped safe-preview endpoint (CL-08)', async () => {
+  office.getEvaluationEvidenceFileSafePreview.mockResolvedValue({
+    kind: 'ZIP_TREE',
+    paragraphs: [],
+    sheets: [],
+    zipEntries: [
+      { path: 'docs/', sizeBytes: 0, compressedBytes: 0, isDirectory: true },
+      { path: 'docs/report.md', sizeBytes: 2048, compressedBytes: 512, isDirectory: false },
+    ],
+    truncated: true,
+  })
+  render(<ReportPreviewPanel assignmentId={41} files={[
+    { id: 12, fileName: 'source-code.zip', contentType: 'application/zip', sizeBytes: 8 * 1024 * 1024 },
+  ]} />)
+  expect(await screen.findByText('docs/report.md')).toBeTruthy()
+  expect(screen.getByText('Thư mục')).toBeTruthy()
+  expect(screen.getByText(/Chỉ hiển thị phần đầu tài liệu/)).toBeTruthy()
+  expect(office.getEvaluationEvidenceFileSafePreview).toHaveBeenCalledWith(41, 12, expect.any(AbortSignal))
+  expect(downloadEvaluationEvidenceFile).not.toHaveBeenCalled()
+})
+
+it('renders PDF files inline via assignment-scoped download endpoint', async () => {
+  const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-pdf')
   const revokeUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
   try {
-    vi.mocked(downloadEvaluationEvidenceFile).mockResolvedValue(new Blob(['office']))
-    office.previewOfficeAsPdf.mockResolvedValue(new Blob(['%PDF-1.7'], { type: 'application/pdf' }))
+    vi.mocked(downloadEvaluationEvidenceFile).mockResolvedValue(new Blob(['%PDF-1.7'], { type: 'application/pdf' }))
     render(<ReportPreviewPanel assignmentId={41} files={[
-      { id: 8, fileName: 'Bao-cao.docx', contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', sizeBytes: 500 },
+      { id: 7, fileName: 'Bao-cao.pdf', contentType: 'application/pdf', sizeBytes: 500 },
     ]} />)
-    const frame = await screen.findByTitle('Báo cáo Bao-cao.docx')
+    const frame = await screen.findByTitle('Báo cáo Bao-cao.pdf')
     expect(frame.tagName).toBe('IFRAME')
-    expect(frame.getAttribute('src')).toBe('blob:mock-office-pdf')
-    expect(office.previewOfficeFile).not.toHaveBeenCalled()
+    expect(frame.getAttribute('src')).toBe('blob:mock-pdf')
+    expect(office.getEvaluationEvidenceFileSafePreview).not.toHaveBeenCalled()
   } finally {
     createUrl.mockRestore()
     revokeUrl.mockRestore()
@@ -41,9 +69,12 @@ it('renders faithful PDF iframe when Gotenberg office PDF preview succeeds', asy
 })
 
 it('uses a native modal for fullscreen viewing and restores focus when cancelled', () => {
-  vi.mocked(downloadEvaluationEvidenceFile).mockResolvedValue(new Blob(['office']))
-  office.previewOfficeAsPdf.mockRejectedValue(new Error('pdf unavailable'))
-  office.previewOfficeFile.mockResolvedValue({ kind: 'DOCX_TEXT', paragraphs: ['Report'], sheets: [], truncated: false })
+  office.getEvaluationEvidenceFileSafePreview.mockResolvedValue({
+    kind: 'DOCX_TEXT',
+    paragraphs: ['Report'],
+    sheets: [],
+    truncated: false,
+  })
   render(<ReportPreviewPanel assignmentId={41} files={[
     { id: 8, fileName: 'Bao-cao.docx', contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', sizeBytes: 500 },
   ]} />)
@@ -61,6 +92,7 @@ it('uses a native modal for fullscreen viewing and restores focus when cancelled
 })
 
 it('keeps the fullscreen download failure visible inside the active dialog', async () => {
+  office.getEvaluationEvidenceFileSafePreview.mockRejectedValue(new Error('Forbidden'))
   vi.mocked(downloadEvaluationEvidenceFile).mockRejectedValue(new Error('Forbidden'))
   render(<ReportPreviewPanel assignmentId={41} files={[
     { id: 8, fileName: 'Bao-cao.docx', contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', sizeBytes: 500 },
@@ -74,10 +106,10 @@ it('keeps the fullscreen download failure visible inside the active dialog', asy
   expect(downloadEvaluationEvidenceFile).toHaveBeenCalledWith(41, 8)
 })
 
-it('renders PPTX slide fallback extract when Gotenberg PDF fails and offers offline download when both fail', async () => {
-  vi.mocked(downloadEvaluationEvidenceFile).mockResolvedValue(new Blob(['pptx']))
-  office.previewOfficeAsPdf.mockRejectedValueOnce(new Error('gotenberg down')).mockRejectedValueOnce(new Error('gotenberg down'))
-  office.previewOfficeFile.mockResolvedValueOnce({ kind: 'PPTX_SLIDES', paragraphs: ['Slide 1: Kiến trúc hệ thống'], sheets: [], truncated: false }).mockRejectedValueOnce(new Error('parse failed'))
+it('renders PPTX slide safe-preview and offers offline download when safe-preview fails', async () => {
+  office.getEvaluationEvidenceFileSafePreview
+    .mockResolvedValueOnce({ kind: 'PPTX_SLIDES', paragraphs: ['Slide 1: Kiến trúc hệ thống'], sheets: [], truncated: false })
+    .mockRejectedValueOnce(new Error('parse failed'))
 
   const { rerender } = render(<ReportPreviewPanel assignmentId={41} files={[
     { id: 9, fileName: 'Thuyet-trinh.pptx', contentType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', sizeBytes: 1024 },

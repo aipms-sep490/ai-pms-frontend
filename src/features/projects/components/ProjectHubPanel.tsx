@@ -34,9 +34,14 @@ export function ProjectHubPanel({
   pinnedError,
   commentsError,
   heatmapError,
+  pulseError,
   onRetryPinned,
   onRetryComments,
   onRetryHeatmap,
+  onRetryPulse,
+  onRetryChannel,
+  allWidgetsFailed = false,
+  onRetryAll,
   onAddPinnedResource,
   onDeletePinnedResource,
   onCreateAnchoredComment,
@@ -60,9 +65,14 @@ export function ProjectHubPanel({
   pinnedError?: string | null
   commentsError?: string | null
   heatmapError?: string | null
+  pulseError?: string | null
   onRetryPinned?: () => void
   onRetryComments?: () => void
   onRetryHeatmap?: () => void
+  onRetryPulse?: () => void
+  onRetryChannel?: () => void
+  allWidgetsFailed?: boolean
+  onRetryAll?: () => void
   onAddPinnedResource?: (input: { resourceType: string; title: string; url: string }) => Promise<void>
   onDeletePinnedResource?: (resourceId: number) => Promise<void>
   onCreateAnchoredComment?: (input: { anchorRef: string; severity: 'INFO' | 'WARNING' | 'CRITICAL'; content: string }) => Promise<void>
@@ -164,7 +174,20 @@ export function ProjectHubPanel({
         </p>
       )}
 
-      {healthPulse && pulseStyle && (
+      {allWidgetsFailed && onRetryAll && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-status-error-border bg-status-error-bg px-3 py-2.5 text-xs text-status-error-text">
+          <span className="font-semibold">Không thể tải dữ liệu Project Hub. Vui lòng thử lại.</span>
+          <button
+            type="button"
+            onClick={onRetryAll}
+            className="min-h-9 rounded-md border border-status-error-border bg-card px-3 py-1 font-semibold text-status-error-text hover:bg-canvas"
+          >
+            Thử lại toàn bộ
+          </button>
+        </div>
+      )}
+
+      {healthPulse && pulseStyle ? (
         <div className={`rounded-lg border p-3 ${pulseStyle.cls}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <strong className="inline-flex items-center gap-2 text-sm">
@@ -177,7 +200,16 @@ export function ProjectHubPanel({
           </div>
           <p className="mt-1 text-xs">{healthPulse.summary}</p>
         </div>
-      )}
+      ) : !isStudent && pulseError ? (
+        <div className="flex items-center justify-between gap-2 rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs text-status-warning-text">
+          <span>{pulseError}</span>
+          {onRetryPulse && (
+            <button type="button" onClick={onRetryPulse} aria-label="Thử lại Health Pulse" className="font-semibold underline">
+              Thử lại
+            </button>
+          )}
+        </div>
+      ) : null}
 
       {/* 1. Pinned Resources (Spec Vault) */}
       <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
@@ -340,9 +372,14 @@ export function ProjectHubPanel({
             </div>
           </div>
           {channelError ? (
-            <p className="rounded border border-status-warning-border bg-status-warning-bg px-2.5 py-1.5 text-xs text-status-warning-text">
-              {channelError}
-            </p>
+            <div className="flex items-center justify-between gap-2 rounded border border-status-warning-border bg-status-warning-bg px-2.5 py-2 text-xs text-status-warning-text">
+              <span>{channelError}</span>
+              {onRetryChannel && (
+                <button type="button" onClick={onRetryChannel} aria-label="Thử lại kênh trao đổi" className="font-semibold underline">
+                  Thử lại
+                </button>
+              )}
+            </div>
           ) : (
             <>
               <ul className="max-h-44 space-y-1.5 overflow-y-auto text-xs">

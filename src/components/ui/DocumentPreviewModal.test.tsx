@@ -86,7 +86,7 @@ describe('DocumentPreviewModal', () => {
     expect(download).toHaveBeenCalledTimes(1)
   })
 
-  it.each([['archive.rar', 1024], ['huge.zip', 6 * 1024 * 1024], ['report.docx', 21 * 1024 * 1024]])('does not prefetch unsupported or oversized %s previews', async (fileName, fileSize) => {
+  it.each([['archive.rar', 1024], ['huge.zip', 21 * 1024 * 1024], ['report.docx', 21 * 1024 * 1024]])('does not prefetch unsupported or oversized %s previews', async (fileName, fileSize) => {
     const loadBlob = vi.fn().mockResolvedValue(new Blob(['content']))
     render(<DocumentPreviewModal open onClose={vi.fn()} fileName={String(fileName)} fileSize={Number(fileSize)} loadBlob={loadBlob} />)
     await screen.findByRole('alert')
@@ -210,5 +210,86 @@ describe('DocumentPreviewModal', () => {
     })
     expect(URL.revokeObjectURL).toHaveBeenCalled()
     expect(URL.createObjectURL).toHaveBeenCalledWith(blob2)
+  })
+
+  it('uses loadSafePreview for Office documents with 0 calls to loadBlob or POST /files/office-preview (CL-08)', async () => {
+    const loadBlob = vi.fn()
+    const loadSafePreview = vi.fn().mockResolvedValue({
+      kind: 'DOCX_TEXT',
+      paragraphs: ['Nội dung Safe Preview từ server'],
+      sheets: [],
+      truncated: false,
+    })
+
+    render(
+      <DocumentPreviewModal
+        open
+        fileId={301}
+        onClose={vi.fn()}
+        fileName="srs-final.docx"
+        fileSize={2 * 1024 * 1024}
+        loadBlob={loadBlob}
+        loadSafePreview={loadSafePreview}
+      />,
+    )
+
+    expect(await screen.findByText('Nội dung Safe Preview từ server')).toBeTruthy()
+    expect(loadSafePreview).toHaveBeenCalledWith(expect.any(AbortSignal))
+    expect(loadBlob).not.toHaveBeenCalled()
+    expect(office.previewOfficeFile).not.toHaveBeenCalled()
+    expect(office.previewOfficeAsPdf).not.toHaveBeenCalled()
+  })
+
+  it('uses loadSafePreview for an 8 MiB .zip archive up to 20 MiB with 0 calls to POST /files/office-preview (CL-08)', async () => {
+    const loadBlob = vi.fn()
+    const loadSafePreview = vi.fn().mockResolvedValue({
+      kind: 'ZIP_TREE',
+      paragraphs: [],
+      sheets: [],
+      zipEntries: [
+        { path: 'src/', sizeBytes: 0, compressedBytes: 0, isDirectory: true },
+        { path: 'src/index.ts', sizeBytes: 4096, compressedBytes: 1200, isDirectory: false },
+      ],
+      truncated: false,
+    })
+
+    render(
+      <DocumentPreviewModal
+        open
+        fileId={302}
+        onClose={vi.fn()}
+        fileName="release-bundle.zip"
+        fileSize={8 * 1024 * 1024}
+        contentType="application/zip"
+        loadBlob={loadBlob}
+        loadSafePreview={loadSafePreview}
+      />,
+    )
+
+    expect(await screen.findByText('src/index.ts')).toBeTruthy()
+    expect(loadSafePreview).toHaveBeenCalledWith(expect.any(AbortSignal))
+    expect(loadBlob).not.toHaveBeenCalled()
+    expect(office.previewOfficeFile).not.toHaveBeenCalled()
+  })
+
+  it('surfaces a clean error when loadSafePreview fails without falling back to POST /files/office-preview (CL-08 negative)', async () => {
+    const loadBlob = vi.fn()
+    const loadSafePreview = vi.fn().mockRejectedValue(new Error('Quarantined'))
+
+    render(
+      <DocumentPreviewModal
+        open
+        fileId={303}
+        onClose={vi.fn()}
+        fileName="suspicious.zip"
+        fileSize={1024 * 1024}
+        loadBlob={loadBlob}
+        loadSafePreview={loadSafePreview}
+      />,
+    )
+
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(loadBlob).not.toHaveBeenCalled()
+    expect(office.previewOfficeFile).not.toHaveBeenCalled()
   })
 })

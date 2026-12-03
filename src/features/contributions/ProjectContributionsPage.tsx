@@ -16,6 +16,7 @@ import { useAuthSession } from '../auth/context/useAuthSession'
 import { getWorkspaceRole } from '../auth/utils/role-access'
 import { HttpError } from '../../services/http/http-client'
 import { downloadProjectFile } from '../files/project-files-api'
+import { getFileSafePreview } from '../../services/api/office-preview.api'
 import * as api from './contributions-api'
 import type { ContributionEvidence, ContributionSummary } from './contributions-api'
 import { ContributionFairnessPanel } from '../ai-suite/ContributionFairnessPanel'
@@ -478,6 +479,7 @@ export function ProjectContributionsPage() {
               fileId={previewEvidenceFile.id}
               fileName={previewEvidenceFile.fileName}
               loadBlob={(signal) => downloadProjectFile(previewEvidenceFile.id, signal)}
+              loadSafePreview={(signal) => getFileSafePreview(previewEvidenceFile.id, signal)}
               onDownload={() => void downloadEvidenceFile(previewEvidenceFile.id, previewEvidenceFile.fileName)}
               onClose={() => setPreviewEvidenceFile(null)}
             />

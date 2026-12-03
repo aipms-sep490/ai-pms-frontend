@@ -103,7 +103,7 @@ export function GateRequirementDrawer({
   )
   const [studentOptions, setStudentOptions] = useState<Array<{ userId: number; studentCode?: string | null; fullName: string }>>([])
   const [templateDocumentId, setTemplateDocumentId] = useState<string>(String(requirement?.templateDocumentId ?? ''))
-  const [deptDocs, setDeptDocs] = useState<DepartmentDocument[]>([])
+  const [deptDocs, setDeptDocs] = useState<Array<{ doc: DepartmentDocument; majorCode: string | null }>>([])
 
   useEffect(() => {
     if (!isOpen || scope !== 'INDIVIDUAL' || targetCardinality === 'EACH_STUDENT' || studentOptions.length > 0) return
@@ -125,19 +125,48 @@ export function GateRequirementDrawer({
     return { relevantMajors: relevant, otherMajors: other, orderedMajors: [...relevant, ...other] }
   }, [majors, templateMajor])
 
-  const docLookupMajorId = /^\d+$/.test(majorId) ? Number(majorId) : (orderedMajors[0]?.id ?? null)
+  const orderedMajorsJson = JSON.stringify(orderedMajors.map(m => ({ id: m.id, code: m.code ?? null, name: m.name })))
   useEffect(() => {
-    if (!isOpen || !docLookupMajorId) return
+    if (!isOpen) return
     const controller = new AbortController()
-    void listDepartmentDocuments(docLookupMajorId, undefined, controller.signal)
-      .then(docs => {
-        if (!controller.signal.aborted && Array.isArray(docs)) {
-          setDeptDocs(docs.filter(d => d.status === 'PUBLISHED'))
+    const parsedMajors = JSON.parse(orderedMajorsJson) as Array<{ id: number; code: string | null; name: string }>
+    const explicitMajorId = scope !== 'COMMON' && /^\d+$/.test(majorId) ? Number(majorId) : null
+    const targets: Array<{ id: number; code?: string | null; name: string }> = explicitMajorId != null
+      ? [parsedMajors.find(m => m.id === explicitMajorId) ?? { id: explicitMajorId, code: null, name: '' }]
+      : parsedMajors
+
+    if (targets.length === 0) {
+      setDeptDocs([])
+      return () => controller.abort()
+    }
+
+    void Promise.allSettled(
+      targets.map(major =>
+        listDepartmentDocuments(major.id, undefined, controller.signal)
+          .then(docs => ({ major, docs })),
+      ),
+    )
+      .then(results => {
+        if (controller.signal.aborted) return
+        const merged: Array<{ doc: DepartmentDocument; majorCode: string | null }> = []
+        const seen = new Set<number>()
+        for (const settled of results) {
+          if (settled.status !== 'fulfilled') continue
+          const { major, docs } = settled.value
+          if (!Array.isArray(docs)) continue
+          const resolvedCode = major.code?.trim() || major.name.trim() || null
+          for (const doc of docs) {
+            if (doc.status !== 'PUBLISHED' || seen.has(doc.id)) continue
+            seen.add(doc.id)
+            merged.push({ doc, majorCode: resolvedCode })
+          }
         }
+        setDeptDocs(merged)
       })
       .catch(() => { if (!controller.signal.aborted) setDeptDocs([]) })
+
     return () => controller.abort()
-  }, [isOpen, docLookupMajorId])
+  }, [isOpen, scope, majorId, orderedMajorsJson])
 
   if (!isOpen) return null
 
@@ -431,9 +460,9 @@ export function GateRequirementDrawer({
                   className="mt-1.5 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 py-2.5 text-sm text-ink focus:border-primary focus:outline-none"
                 >
                   <option value="">— Không đính kèm biểu mẫu chuẩn —</option>
-                  {deptDocs.map(doc => (
+                  {deptDocs.map(({ doc, majorCode }) => (
                     <option key={doc.id} value={String(doc.id)}>
-                      {doc.code} v{doc.version} · {doc.title} ({doc.fileName})
+                      {majorCode ? `[${majorCode}] ` : ''}{doc.title} · {doc.code} v{doc.version} ({doc.fileName})
                     </option>
                   ))}
                 </select>

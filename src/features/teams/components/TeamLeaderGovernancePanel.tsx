@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Button } from '../../../components/ui/Button'
 import { Modal } from '../../../components/ui/Modal'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
+import { ImpactDiffSheet } from '../../../components/ui/WorkspacePrimitives'
 import {
   forceTeamLeader,
   getLeaderChangeRequests,
@@ -10,7 +11,9 @@ import {
   unlockTeam,
 } from '../../../services/api/teams.api'
 import { HttpError } from '../../../services/http/http-client'
-import type { TeamDto, TeamLeaderChangeRequestDto } from '../../../types/backend'
+import { humanizeHttpError } from '../../../services/http/humanize-http-error'
+import { withdrawProjectMember } from '../../review-gates/api/project-checklists-api'
+import type { TeamDto, TeamLeaderChangeRequestDto, TeamMemberDto } from '../../../types/backend'
 
 interface TeamLeaderGovernancePanelProps {
   projectId: number
@@ -39,6 +42,10 @@ export function TeamLeaderGovernancePanel({
   const [forceReason, setForceReason] = useState('')
   const [unlockModalOpen, setUnlockModalOpen] = useState(false)
   const [unlockReason, setUnlockReason] = useState('')
+  const [withdrawingMember, setWithdrawingMember] = useState<TeamMemberDto | null>(null)
+  const [withdrawReason, setWithdrawReason] = useState('')
+  const [withdrawReasonError, setWithdrawReasonError] = useState<string | null>(null)
+  const [withdrawConfirmOpen, setWithdrawConfirmOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -124,10 +131,71 @@ export function TeamLeaderGovernancePanel({
     }
   }
 
+  const handleStartWithdraw = (member: TeamMemberDto) => {
+    setWithdrawingMember(member)
+    setWithdrawReason('')
+    setWithdrawReasonError(null)
+    setWithdrawConfirmOpen(false)
+    setError(null)
+    setNotice(null)
+  }
+
+  const handleOpenWithdrawConfirm = () => {
+    if (!withdrawingMember) return
+    if (withdrawReason.trim().length < 10) {
+      setWithdrawReasonError('Lý do rút học giữa kỳ cần tối thiểu 10 ký tự.')
+      return
+    }
+    setWithdrawReasonError(null)
+    setWithdrawConfirmOpen(true)
+  }
+
+  const handleConfirmWithdraw = async () => {
+    if (!withdrawingMember) return
+    const trimmedReason = withdrawReason.trim()
+    if (trimmedReason.length < 10) {
+      setWithdrawReasonError('Lý do rút học giữa kỳ cần tối thiểu 10 ký tự.')
+      setWithdrawConfirmOpen(false)
+      return
+    }
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const result = await withdrawProjectMember(projectId, {
+        studentUserId: withdrawingMember.userId,
+        reason: trimmedReason,
+      })
+      const withdrawnName = withdrawingMember.fullName
+      setWithdrawConfirmOpen(false)
+      setWithdrawingMember(null)
+      setWithdrawReason('')
+      setWithdrawReasonError(null)
+      setNotice(
+        `Đã đánh dấu rút học cho ${withdrawnName} (WAIVED_WITHDRAWN): miễn trừ ${result.waivedGateRequirements} mục Review Gate và ${result.waivedColdChecklistItems} mục Cold Checklist.`,
+      )
+      await load()
+      onChanged?.()
+    } catch (err) {
+      setWithdrawConfirmOpen(false)
+      setError(humanizeHttpError(err, 'Không thể đánh dấu rút học giữa kỳ cho thành viên này.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const canForceLeader = Boolean(
     canManage
     && team
     && team.members.length > 1
+    && team.status !== 'DISBANDED'
+    && projectStatus !== 'COMPLETED'
+    && projectStatus !== 'ARCHIVED',
+  )
+  const canWithdrawMembers = Boolean(
+    canManage
+    && team
+    && team.members.length > 0
     && team.status !== 'DISBANDED'
     && projectStatus !== 'COMPLETED'
     && projectStatus !== 'ARCHIVED',
@@ -164,8 +232,109 @@ export function TeamLeaderGovernancePanel({
         </div>
       </div>
 
-      {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">{error}</div>}
-      {notice && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">{notice}</div>}
+      {error && <div role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg px-3 py-2 text-xs text-status-error-text">{error}</div>}
+      {notice && <div role="status" className="rounded-lg border border-status-success-border bg-status-success-bg px-3 py-2 text-xs text-status-success-text">{notice}</div>}
+
+      {canWithdrawMembers && team && (
+        <div className="rounded-lg border border-hairline bg-canvas p-3.5 space-y-3" aria-label="Quản lý thành viên rút học giữa kỳ">
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-soft">
+              Thành viên nhóm đang hoạt động ({team.members.length})
+            </h3>
+            <p className="mt-0.5 text-xs text-ink-muted">
+              Khi sinh viên nghỉ/bảo lưu giữa kỳ, Khoa chủ trì đánh dấu rút học để ghi nhận LeftAt và tự động miễn trừ (WAIVED_WITHDRAWN) các yêu cầu cá nhân chưa đạt trên Review Gate &amp; Cold Checklist.
+            </p>
+          </div>
+          <ul className="divide-y divide-hairline rounded-lg border border-hairline bg-card text-xs">
+            {team.members.map(member => (
+              <li key={member.userId} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <strong className="text-sm text-ink">{member.fullName}</strong>
+                  {member.isLeader && <StatusBadge tone="info" label="Trưởng nhóm" />}
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={busy}
+                  aria-label={`Đánh dấu rút học (Miễn trừ Gate/Cold) cho ${member.fullName}`}
+                  onClick={() => handleStartWithdraw(member)}
+                >
+                  Đánh dấu rút học (Miễn trừ Gate/Cold)
+                </Button>
+              </li>
+            ))}
+          </ul>
+
+          {withdrawingMember && (
+            <div className="rounded-lg border border-status-warning-border bg-status-warning-bg p-3.5 space-y-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <strong className="text-status-warning-text">
+                  Đánh dấu rút học giữa kỳ: {withdrawingMember.fullName}
+                </strong>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setWithdrawingMember(null)
+                    setWithdrawReason('')
+                    setWithdrawReasonError(null)
+                  }}
+                  className="font-semibold text-ink-soft underline"
+                >
+                  Hủy
+                </button>
+              </div>
+              <label className="block space-y-1">
+                <span className="font-semibold text-ink">Lý do rút học giữa kỳ (tối thiểu 10 ký tự) *</span>
+                <textarea
+                  rows={2}
+                  aria-label="Lý do rút học giữa kỳ"
+                  value={withdrawReason}
+                  disabled={busy}
+                  onChange={e => {
+                    setWithdrawReason(e.target.value)
+                    if (withdrawReasonError && e.target.value.trim().length >= 10) {
+                      setWithdrawReasonError(null)
+                    }
+                  }}
+                  placeholder="VD: Sinh viên có quyết định bảo lưu học kỳ của Phòng Đào tạo (QĐ-2026-112)."
+                  className="w-full rounded-lg border border-hairline bg-card p-2 text-xs text-ink"
+                />
+              </label>
+              {withdrawReasonError && (
+                <p role="alert" className="font-semibold text-status-error-text">
+                  {withdrawReasonError}
+                </p>
+              )}
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    setWithdrawingMember(null)
+                    setWithdrawReason('')
+                    setWithdrawReasonError(null)
+                  }}
+                >
+                  Hủy bỏ
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="danger"
+                  disabled={busy}
+                  onClick={handleOpenWithdrawConfirm}
+                >
+                  Tiếp tục xác nhận rút học
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {requests.length === 0 ? (
         <p className="text-xs text-ink-muted">Chưa có yêu cầu đổi Trưởng nhóm nào cho đồ án này.</p>
@@ -268,6 +437,23 @@ export function TeamLeaderGovernancePanel({
           </div>
         </Modal>
       )}
+
+      <ImpactDiffSheet
+        open={withdrawConfirmOpen && Boolean(withdrawingMember)}
+        title="Xác nhận đánh dấu rút học giữa kỳ?"
+        summary="Hệ thống sẽ ghi nhận thời điểm rời nhóm (LeftAt) và tự động miễn trừ (WAIVED_WITHDRAWN) các mục nộp cá nhân chưa chấp nhận trên Review Gate và Cold Checklist của sinh viên này."
+        confirmLabel="Xác nhận đánh dấu rút học"
+        danger
+        busy={busy}
+        rows={withdrawingMember ? [
+          { label: 'Sinh viên rút học', before: 'Đang hoạt động', after: withdrawingMember.fullName, highlight: 'warning' },
+          { label: 'Trạng thái thành viên', before: 'Đội hình chính thức', after: 'Ghi nhận rời nhóm (LeftAt)', highlight: 'danger' },
+          { label: 'Yêu cầu cá nhân Gate & Cold', before: 'Chờ nộp / Chưa chấp nhận', after: 'Miễn trừ (WAIVED_WITHDRAWN)', highlight: 'warning' },
+          { label: 'Lý do ghi nhận kiểm toán', before: '', after: withdrawReason.trim(), highlight: 'neutral' },
+        ] : []}
+        onClose={() => setWithdrawConfirmOpen(false)}
+        onConfirm={handleConfirmWithdraw}
+      />
     </section>
   )
 }

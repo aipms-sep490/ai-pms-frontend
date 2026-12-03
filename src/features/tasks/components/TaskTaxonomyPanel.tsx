@@ -1,17 +1,29 @@
 import { useEffect, useState } from 'react'
 import {
   createProjectLabel,
+  deleteProjectLabel,
   HANDOFF_FLAG_OPTIONS,
   handoffFlagShortLabel,
   listProjectLabels,
   TASK_CATEGORY_GROUPS,
   TASK_SUB_STATUS_GROUPS,
+  updateProjectLabel,
   updateTaskTaxonomy,
   type ProjectLabelDto,
 } from '../../../services/api/project-labels.api'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import type { TaskDto } from '../../../types/backend'
 import { ProjectLabelPicker } from './ProjectLabelPicker'
+
+function toLabelSlug(rawName: string): string {
+  return rawName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+}
 
 export function TaskTaxonomyPanel({
   projectId,
@@ -31,6 +43,9 @@ export function TaskTaxonomyPanel({
   const [showCreateLabel, setShowCreateLabel] = useState(false)
   const [newLabelName, setNewLabelName] = useState('')
   const [newLabelColor, setNewLabelColor] = useState('#2563EB')
+  const [editingLabelId, setEditingLabelId] = useState<number | null>(null)
+  const [editLabelName, setEditLabelName] = useState('')
+  const [editLabelColor, setEditLabelColor] = useState('#2563EB')
 
   const [taskCategory, setTaskCategory] = useState(task.taskCategory ?? '')
   const [disciplineSubStatus, setDisciplineSubStatus] = useState(task.disciplineSubStatus ?? '')
@@ -83,16 +98,18 @@ export function TaskTaxonomyPanel({
 
   const handleCreateLabel = async () => {
     const trimmed = newLabelName.trim()
-    if (!trimmed) return
-    const slug = trimmed
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '')
-    if (!slug) return
+    if (!trimmed) {
+      setError('Vui lòng nhập tên nhãn trước khi thêm.')
+      return
+    }
+    const slug = toLabelSlug(trimmed)
+    if (!slug) {
+      setError('Tên nhãn không hợp lệ — cần chứa ít nhất một chữ cái hoặc chữ số để tạo mã định danh (slug).')
+      return
+    }
     setBusy(true)
     setError(null)
+    setNotice(null)
     try {
       const created = await createProjectLabel(projectId, {
         slug,
@@ -102,10 +119,68 @@ export function TaskTaxonomyPanel({
       setCatalog(prev => [...prev.filter(x => x.id !== created.id), created])
       setSelectedLabels(prev => (prev.includes(created.slug) ? prev : [...prev, created.slug]))
       setNewLabelName('')
-      setShowCreateLabel(false)
       setNotice(`Đã tạo nhãn "${created.name}". Nhấn "Lưu phân loại" để gắn vào công việc.`)
     } catch (reason) {
       setError(humanizeHttpError(reason, 'Không thể tạo nhãn mới.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const startEditLabel = (label: ProjectLabelDto) => {
+    setError(null)
+    setNotice(null)
+    setEditingLabelId(label.id)
+    setEditLabelName(label.name)
+    setEditLabelColor(label.colorHex || '#2563EB')
+  }
+
+  const handleUpdateLabel = async (label: ProjectLabelDto) => {
+    const trimmed = editLabelName.trim()
+    if (!trimmed) {
+      setError('Tên nhãn không được để trống.')
+      return
+    }
+    const slug = toLabelSlug(trimmed)
+    if (!slug) {
+      setError('Tên nhãn không hợp lệ — cần chứa ít nhất một chữ cái hoặc chữ số để tạo mã định danh (slug).')
+      return
+    }
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const updated = await updateProjectLabel(projectId, label.id, {
+        slug,
+        name: trimmed,
+        colorHex: editLabelColor,
+        description: label.description ?? null,
+      })
+      setCatalog(prev => prev.map(item => (item.id === label.id ? updated : item)))
+      if (label.slug !== updated.slug) {
+        setSelectedLabels(prev => prev.map(s => (s === label.slug ? updated.slug : s)))
+      }
+      setEditingLabelId(null)
+      setNotice(`Đã cập nhật nhãn "${updated.name}".`)
+    } catch (reason) {
+      setError(humanizeHttpError(reason, 'Không thể cập nhật nhãn dự án.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleDeleteLabel = async (label: ProjectLabelDto) => {
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      await deleteProjectLabel(projectId, label.id)
+      setCatalog(prev => prev.filter(item => item.id !== label.id))
+      setSelectedLabels(prev => prev.filter(s => s !== label.slug))
+      if (editingLabelId === label.id) setEditingLabelId(null)
+      setNotice(`Đã xóa nhãn "${label.name}".`)
+    } catch (reason) {
+      setError(humanizeHttpError(reason, 'Không thể xóa nhãn dự án.'))
     } finally {
       setBusy(false)
     }
@@ -183,14 +258,26 @@ export function TaskTaxonomyPanel({
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-semibold text-ink-soft">Nhãn dự án ({selectedLabels.length})</span>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => setShowPicker(v => !v)}
-                className="text-xs font-semibold text-primary hover:underline"
-              >
-                {showPicker ? 'Ẩn bộ chọn nhãn' : 'Chọn nhãn'}
-              </button>
+              <div className="flex items-center gap-3">
+                {canEditCatalog && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setShowCreateLabel(v => !v)}
+                    className="text-xs font-semibold text-ink-soft hover:text-primary hover:underline"
+                  >
+                    {showCreateLabel ? 'Đóng quản lý nhãn' : 'Quản lý nhãn'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setShowPicker(v => !v)}
+                  className="text-xs font-semibold text-primary hover:underline"
+                >
+                  {showPicker ? 'Ẩn bộ chọn nhãn' : 'Chọn nhãn'}
+                </button>
+              </div>
             </div>
             {selectedLabels.length > 0 ? (
               <div className="flex flex-wrap gap-1.5">
@@ -232,30 +319,108 @@ export function TaskTaxonomyPanel({
             )}
 
             {showCreateLabel && canEditCatalog && (
-              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-hairline bg-canvas p-2.5">
-                <input
-                  type="text"
-                  aria-label="Tên nhãn mới"
-                  value={newLabelName}
-                  onChange={e => setNewLabelName(e.target.value)}
-                  placeholder="Ví dụ: hotfix-g2"
-                  className="min-h-8 flex-1 rounded-md border border-hairline bg-card px-2 text-xs text-ink"
-                />
-                <input
-                  type="color"
-                  aria-label="Màu nhãn mới"
-                  value={newLabelColor}
-                  onChange={e => setNewLabelColor(e.target.value)}
-                  className="h-8 w-10 cursor-pointer rounded border border-hairline bg-card"
-                />
-                <button
-                  type="button"
-                  disabled={busy || !newLabelName.trim()}
-                  onClick={() => void handleCreateLabel()}
-                  className="ex-button ex-button-primary !min-h-8 !py-1 !px-2.5 !text-xs"
-                >
-                  Thêm nhãn
-                </button>
+              <div className="space-y-2.5 rounded-lg border border-hairline bg-canvas p-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    aria-label="Tên nhãn mới"
+                    value={newLabelName}
+                    onChange={e => { setError(null); setNewLabelName(e.target.value) }}
+                    placeholder="Ví dụ: hotfix-g2"
+                    className="min-h-8 flex-1 rounded-md border border-hairline bg-card px-2 text-xs text-ink"
+                  />
+                  <input
+                    type="color"
+                    aria-label="Màu nhãn mới"
+                    value={newLabelColor}
+                    onChange={e => setNewLabelColor(e.target.value)}
+                    className="h-8 w-10 cursor-pointer rounded border border-hairline bg-card"
+                  />
+                  <button
+                    type="button"
+                    disabled={busy || !newLabelName.trim()}
+                    onClick={() => void handleCreateLabel()}
+                    className="ex-button ex-button-primary !min-h-8 !py-1 !px-2.5 !text-xs"
+                  >
+                    Thêm nhãn
+                  </button>
+                </div>
+
+                {catalog.length > 0 && (
+                  <ul className="divide-y divide-hairline border-t border-hairline pt-2 text-xs" aria-label="Danh sách nhãn dự án">
+                    {catalog.map(label => (
+                      <li key={label.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+                        {editingLabelId === label.id ? (
+                          <div className="flex flex-1 flex-wrap items-center gap-1.5">
+                            <input
+                              type="text"
+                              aria-label={`Đổi tên nhãn ${label.name}`}
+                              value={editLabelName}
+                              onChange={e => { setError(null); setEditLabelName(e.target.value) }}
+                              className="min-h-8 flex-1 rounded border border-hairline bg-card px-2 text-xs text-ink"
+                            />
+                            <input
+                              type="color"
+                              aria-label={`Đổi màu nhãn ${label.name}`}
+                              value={editLabelColor}
+                              onChange={e => setEditLabelColor(e.target.value)}
+                              className="h-8 w-9 cursor-pointer rounded border border-hairline bg-card"
+                            />
+                            <button
+                              type="button"
+                              disabled={busy || !editLabelName.trim()}
+                              onClick={() => void handleUpdateLabel(label)}
+                              className="min-h-8 rounded border border-primary bg-primary px-2.5 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
+                            >
+                              Lưu
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => setEditingLabelId(null)}
+                              className="min-h-8 rounded border border-hairline bg-card px-2 text-xs font-medium text-ink-soft hover:bg-canvas"
+                            >
+                              Hủy
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+                              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: label.colorHex }} />
+                              <span>{label.name}</span>
+                              <span className="font-mono text-ink-muted">({label.slug})</span>
+                              {label.isSystem && (
+                                <span className="rounded bg-card px-1.5 py-0.5 text-xs text-ink-muted">Hệ thống</span>
+                              )}
+                            </span>
+                            {!label.isSystem && (
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  aria-label={`Sửa nhãn ${label.name}`}
+                                  onClick={() => startEditLabel(label)}
+                                  className="text-xs font-semibold text-primary hover:underline disabled:opacity-50"
+                                >
+                                  Sửa
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  aria-label={`Xóa nhãn ${label.name}`}
+                                  onClick={() => void handleDeleteLabel(label)}
+                                  className="text-xs font-semibold text-status-error-text hover:underline disabled:opacity-50"
+                                >
+                                  Xóa
+                                </button>
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             )}
           </div>

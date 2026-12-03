@@ -12,6 +12,7 @@ import { useExecutionAccess } from '../../execution/context/ExecutionAccessConte
 import { formatMeetingTime } from '../../meetings/meeting-utils'
 import { projectStatusLabel } from '../../projects/utils/project-status'
 import { getPreDefenseLockStatus } from '../../review-gates/api/project-checklists-api'
+import { ProjectChecklistPanel } from '../../review-gates/components/ProjectChecklistPanel'
 import { getProjectHealthPulse, type ProjectHealthPulse } from '../../projects/api/project-hub-api'
 import { ProjectHubContainer } from '../../projects/components/ProjectHubContainer'
 import { useSupervisorOperationalSummary, type SupervisorOperationalResource } from '../hooks/useSupervisorOperationalSummary'
@@ -40,6 +41,7 @@ export function SupervisorProjectWorkspacePage() {
   const progress = useSupervisorProgressReview(access.project.id)
   const [pendingFinalLock, setPendingFinalLock] = useState(false)
   const [healthPulse, setHealthPulse] = useState<ProjectHealthPulse | null>(null)
+  const [checklistGateCode, setChecklistGateCode] = useState<'G1' | 'G2' | 'G3'>('G1')
 
   useEffect(() => {
     let active = true
@@ -216,9 +218,43 @@ export function SupervisorProjectWorkspacePage() {
           />
         </div>
 
+        <section className="space-y-3 rounded-xl border border-hairline bg-card p-5 shadow-xs" aria-labelledby="supervision-checklist-heading">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 id="supervision-checklist-heading" className="font-heading text-base font-bold text-ink">
+                Bảng kiểm Cổng thẩm định (G1–G3)
+              </h2>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                Tư vấn trạng thái tiêu chí cho từng cổng kiểm duyệt và xác nhận khuyến nghị tiền bảo vệ ở cổng G3.
+              </p>
+            </div>
+            <div className="inline-flex rounded-lg border border-hairline bg-canvas p-0.5 text-xs" role="group" aria-label="Chọn cổng Bảng kiểm">
+              {(['G1', 'G2', 'G3'] as const).map(code => (
+                <button
+                  key={code}
+                  type="button"
+                  aria-pressed={checklistGateCode === code}
+                  onClick={() => setChecklistGateCode(code)}
+                  className={`min-h-9 rounded-md px-3 font-semibold ${checklistGateCode === code ? 'bg-primary text-white' : 'text-ink-soft hover:text-ink'}`}
+                >
+                  {code}
+                </button>
+              ))}
+            </div>
+          </div>
+          <ProjectChecklistPanel
+            projectId={access.project.id}
+            gateCode={checklistGateCode}
+            canAdvise={!access.readOnly}
+            isPrimarySupervisor
+          />
+        </section>
+
         <ProjectHubContainer
           projectId={access.project.id}
+          gateCode={checklistGateCode}
           canPin={!access.readOnly}
+          canChat={!access.readOnly}
           canCreateComment={!access.readOnly}
           canResolve={!access.readOnly}
           isStudent={false}

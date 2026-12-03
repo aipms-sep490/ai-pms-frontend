@@ -1,7 +1,8 @@
-import { httpDelete, httpGet, httpGetBlob, httpGetStream, httpPostForm } from '../../services/http/http-client'
+import { httpDelete, httpGet, httpGetBlob, httpGetStream, httpPost, httpPostForm, HttpError } from '../../services/http/http-client'
 import type { PagedResult } from '../../types/backend'
 import { getUploadPolicy, validateUploadFile } from '../../services/api/upload-policies.api'
 import { uploadProjectFileInChunks, type ProjectFileUploadOptions } from './project-file-uploads'
+export { getFileSafePreview } from '../../services/api/office-preview.api'
 
 export type FileParentType = 'TASK' | 'REPORT' | 'MEETING'
 
@@ -42,9 +43,41 @@ function queryOf(filters: ProjectFileFilters) {
 export const getProjectFiles = (projectId: number, filters: ProjectFileFilters = {}, signal?: AbortSignal) =>
   httpGet<PagedResult<ProjectFile>>(`/projects/${projectId}/files?${queryOf(filters)}`, signal)
 
+export interface SignedFilePreviewTokenDto {
+  token: string
+  expiresAtUtc: string
+  streamUrl: string
+  safePreviewUrl: string
+  contentType: string
+  fileName: string
+  scanStatus: string
+}
+
+function normalizeFileStreamSubpath(rawUrl: string): string {
+  const trimmed = rawUrl.trim()
+  if (trimmed.startsWith('/api/v1/')) return trimmed.slice('/api/v1'.length)
+  if (trimmed.startsWith('api/v1/')) return trimmed.slice('api/v1'.length)
+  return trimmed.startsWith('/') ? trimmed : `/${trimmed}`
+}
+
 export const getProjectFile = (fileId: number, signal?: AbortSignal) => httpGet<ProjectFile>(`/files/${fileId}`, signal)
 export const downloadProjectFile = (fileId: number, signal?: AbortSignal) => httpGetBlob(`/files/${fileId}/download`, { signal })
 export const deleteProjectFile = (fileId: number) => httpDelete(`/files/${fileId}`)
+
+export async function fetchFileViaPreviewToken(fileId: number, signal?: AbortSignal): Promise<Blob> {
+  try {
+    const tokenRes = await httpPost<SignedFilePreviewTokenDto>(`/files/${fileId}/preview-token`, {}, signal)
+    const streamPath = tokenRes?.streamUrl
+      ? normalizeFileStreamSubpath(tokenRes.streamUrl)
+      : `/files/${fileId}/stream?token=${encodeURIComponent(tokenRes.token)}`
+    return await httpGetBlob(streamPath, { signal })
+  } catch (reason) {
+    if (reason instanceof HttpError && (reason.status === 404 || reason.status === 501)) {
+      return downloadProjectFile(fileId, signal)
+    }
+    throw reason
+  }
+}
 
 export async function uploadProjectFile(parentType: FileParentType, parentId: number, file: File, options: ProjectFileUploadOptions = {}) {
   if (options.useSession || file.size > 20 * 1024 * 1024) {

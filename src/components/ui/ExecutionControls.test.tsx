@@ -1,30 +1,35 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
-import { KanbanBlockerPopover, UndoableToast } from './ExecutionControls'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { UndoableToast } from './ExecutionControls'
 
-describe('ExecutionControls (PR-P1-C)', () => {
-  it('enforces >= 15 character blocker reason before enabling confirm', () => {
-    const onConfirm = vi.fn()
-    render(<KanbanBlockerPopover taskTitle="API Auth" onConfirm={onConfirm} onCancel={vi.fn()} />)
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
-    const confirmBtn = screen.getByRole('button', { name: 'Xác nhận BLOCKED' }) as HTMLButtonElement
-    expect(confirmBtn.disabled).toBe(true)
-
-    fireEvent.change(screen.getByLabelText('Lý do bị chặn'), { target: { value: 'Quá ngắn' } })
-    expect(confirmBtn.disabled).toBe(true)
-
-    fireEvent.change(screen.getByLabelText('Lý do bị chặn'), { target: { value: 'Đang chờ Mentor duyệt schema OAuth2 mới' } })
-    expect(confirmBtn.disabled).toBe(false)
-
-    fireEvent.click(confirmBtn)
-    expect(onConfirm).toHaveBeenCalledWith('Đang chờ Mentor duyệt schema OAuth2 mới')
-  })
-
-  it('triggers Undo callback within 5s toast window', () => {
+describe('ExecutionControls (UndoableToast)', () => {
+  it('triggers Undo callback within 5s toast window and hides the toast', () => {
     const onUndo = vi.fn()
     render(<UndoableToast message="Đã xóa công việc tạm." onUndo={onUndo} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Hoàn tác (5s)' }))
     expect(onUndo).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('auto-expires after durationMs and invokes onExpire without triggering Undo', () => {
+    vi.useFakeTimers()
+    const onUndo = vi.fn()
+    const onExpire = vi.fn()
+    render(<UndoableToast message="Đã xóa công việc tạm." durationMs={3000} onUndo={onUndo} onExpire={onExpire} />)
+
+    expect(screen.getByRole('status')).toBeTruthy()
+    act(() => {
+      vi.advanceTimersByTime(3000)
+    })
+
+    expect(onExpire).toHaveBeenCalledTimes(1)
+    expect(onUndo).not.toHaveBeenCalled()
+    expect(screen.queryByRole('status')).toBeNull()
   })
 })

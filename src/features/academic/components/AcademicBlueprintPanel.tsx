@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ImpactDiffSheet } from '../../../components/ui/WorkspacePrimitives'
 import * as api from '../api/academic-blueprints-api'
-import { humanizeHttpError } from '../../../services/http/humanize-http-error'
+import { ERROR_CODE_MAP, humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { BlueprintDraftModal } from './BlueprintDraftModal'
 
 interface AcademicBlueprintPanelProps {
@@ -10,12 +10,92 @@ interface AcademicBlueprintPanelProps {
   actorDepartmentId?: number
   departments?: ReadonlyArray<{ id: number; code: string; name: string }>
   onApplied?: () => void
+  onOpenCalendar?: (periodType?: 'REGISTRATION' | 'EXECUTION') => void
 }
 
 const TRACK_LABELS: Record<api.AcademicTrackCode, string> = {
   IT_ONLY: 'Đơn ngành CNTT',
   MKT_ONLY: 'Đơn ngành Marketing',
-  IT_MKT: 'Liên ngành IT × MKT',
+  IT_MKT: 'Liên ngành CNTT × Marketing',
+}
+
+const PERIOD_TYPE_LABELS: Record<string, string> = {
+  REGISTRATION: 'Đăng ký',
+  PROJECT_REVIEW: 'Thẩm định',
+  SUPERVISOR_SELECTION: 'Phân công hướng dẫn',
+  EXECUTION: 'Thực hiện',
+  FINAL_SUBMISSION: 'Bàn giao cuối kỳ',
+  EVALUATION: 'Đánh giá',
+}
+
+function translateTracks(raw: string): string {
+  const matches = raw.match(/\b(IT_ONLY|MKT_ONLY|IT_MKT)\b/g)
+  if (!matches?.length) return raw.trim()
+  return Array.from(new Set(matches)).map(code => TRACK_LABELS[code as api.AcademicTrackCode] ?? code).join(', ')
+}
+
+function translatePeriodTypes(raw: string): string {
+  const matches = raw.match(/\b(REGISTRATION|PROJECT_REVIEW|SUPERVISOR_SELECTION|EXECUTION|FINAL_SUBMISSION|EVALUATION)\b/g)
+  if (!matches?.length) return raw.trim()
+  return Array.from(new Set(matches)).map(code => PERIOD_TYPE_LABELS[code] ?? code).join(', ')
+}
+
+function hasVietnameseChars(text: string): boolean {
+  return /[àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ]/i.test(text)
+}
+
+function localizeReadinessBlocker(blocker: { code?: string | null; message: string; target?: string | null }): string {
+  const code = (blocker.code ?? '').trim().toUpperCase()
+  const combined = `${blocker.target ?? ''} ${blocker.message}`
+
+  if (code === 'PERIOD_CALENDAR_NOT_CONFIGURED' || /periodcalendar|working[- ]day calendar|calendar/i.test(blocker.message)) {
+    const hasReg = /\bREGISTRATION\b/i.test(combined)
+    const hasExec = /\bEXECUTION\b/i.test(combined)
+    if (hasReg && hasExec) {
+      return 'Chưa cấu hình Lịch làm việc & Ngày nghỉ lễ (PeriodCalendar) cho giai đoạn Đăng ký và Thực hiện.'
+    }
+    if (hasReg) {
+      return 'Chưa cấu hình Lịch làm việc & Ngày nghỉ lễ (PeriodCalendar) cho giai đoạn Đăng ký (REGISTRATION).'
+    }
+    if (hasExec) {
+      return 'Chưa cấu hình Lịch làm việc & Ngày nghỉ lễ (PeriodCalendar) cho giai đoạn Thực hiện (EXECUTION).'
+    }
+    return 'Chưa cấu hình Lịch làm việc & Ngày nghỉ lễ (PeriodCalendar) cho giai đoạn Đăng ký / Thực hiện.'
+  }
+
+  if (
+    code === 'BLUEPRINT_NOT_PUBLISHED'
+    || code === 'TRACK_BLUEPRINT_MISSING'
+    || /without a published academicblueprint/i.test(blocker.message)
+  ) {
+    const tracks = translateTracks(combined)
+    if (/\b(IT_ONLY|MKT_ONLY|IT_MKT)\b/.test(combined)) {
+      return `Chưa có Khung kế hoạch học vụ (Blueprint) ở trạng thái Đã công bố cho: ${tracks}.`
+    }
+    return ERROR_CODE_MAP.BLUEPRINT_NOT_PUBLISHED
+  }
+
+  if (
+    code === 'REQUIRED_PERIOD_MISSING'
+    || code === 'MISSING_REQUIRED_PERIOD'
+    || /missing required project\s*periods?/i.test(blocker.message)
+  ) {
+    const periods = translatePeriodTypes(combined)
+    if (/\b(REGISTRATION|PROJECT_REVIEW|SUPERVISOR_SELECTION|EXECUTION|FINAL_SUBMISSION|EVALUATION)\b/.test(combined)) {
+      return `Học kỳ chưa tạo đủ các giai đoạn bắt buộc: ${periods}.`
+    }
+    return 'Học kỳ chưa tạo đủ các giai đoạn bắt buộc (Đăng ký, Thực hiện).'
+  }
+
+  if (code && Object.hasOwn(ERROR_CODE_MAP, code)) {
+    return ERROR_CODE_MAP[code]
+  }
+
+  if (hasVietnameseChars(blocker.message)) {
+    return blocker.message
+  }
+
+  return 'Còn điều kiện tiên quyết học vụ chưa hoàn tất trước khi mở đợt Đăng ký.'
 }
 
 const STATUS_META: Record<api.AcademicBlueprintDto['status'], { label: string; className: string }> = {
@@ -37,6 +117,7 @@ export function AcademicBlueprintPanel({
   actorDepartmentId,
   departments = [],
   onApplied,
+  onOpenCalendar,
 }: AcademicBlueprintPanelProps) {
   const [blueprints, setBlueprints] = useState<api.AcademicBlueprintDto[]>([])
   const [readiness, setReadiness] = useState<api.SemesterReadinessDto | null>(null)
@@ -120,6 +201,69 @@ export function AcademicBlueprintPanel({
     }
   }
 
+  const readinessSummary = useMemo(() => {
+    if (!readiness) return null
+    const structured = readiness.blockingRequirements ?? []
+    const items = structured.length > 0
+      ? structured.map(req => localizeReadinessBlocker(req))
+      : readiness.blockingIssues.map(issue => localizeReadinessBlocker({ message: issue }))
+    const dedupedItems = Array.from(new Set(items))
+
+    const hasCalendarBlocker =
+      structured.some(r => r.code.toUpperCase() === 'PERIOD_CALENDAR_NOT_CONFIGURED')
+      || readiness.blockingIssues.some(issue => /periodcalendar|working[- ]day calendar|calendar|lịch làm việc/i.test(issue))
+    const hasBlueprintBlocker =
+      readiness.missingOrUnpublishedTracks.length > 0
+      || structured.some(r => {
+        const c = r.code.toUpperCase()
+        return c === 'BLUEPRINT_NOT_PUBLISHED' || c === 'TRACK_BLUEPRINT_MISSING'
+      })
+      || readiness.blockingIssues.some(issue => /blueprint|published/i.test(issue))
+    const hasPeriodBlocker =
+      readiness.missingPeriodTypes.length > 0
+      || structured.some(r => {
+        const c = r.code.toUpperCase()
+        return c === 'REQUIRED_PERIOD_MISSING' || c === 'MISSING_REQUIRED_PERIOD' || c === 'EXECUTION_WINDOW_REQUIRED'
+      })
+
+    const calendarTargets = [
+      ...structured
+        .filter(r => r.code.toUpperCase() === 'PERIOD_CALENDAR_NOT_CONFIGURED')
+        .map(r => `${r.target ?? ''} ${r.message}`),
+      ...readiness.blockingIssues.filter(issue => /calendar|periodcalendar/i.test(issue)),
+    ].join(' ')
+    const preferredCalendarPeriodType: 'REGISTRATION' | 'EXECUTION' | undefined =
+      /\bREGISTRATION\b/i.test(calendarTargets) && !/\bEXECUTION\b/i.test(calendarTargets)
+        ? 'REGISTRATION'
+        : /\bEXECUTION\b/i.test(calendarTargets)
+          ? 'EXECUTION'
+          : /\bREGISTRATION\b/i.test(calendarTargets)
+            ? 'REGISTRATION'
+            : undefined
+
+    let badgeLabel = 'Sẵn sàng mở Đăng ký'
+    if (!readiness.isReadyForRegistration) {
+      if (hasCalendarBlocker && !hasBlueprintBlocker && !hasPeriodBlocker) {
+        badgeLabel = 'Chưa cấu hình Lịch làm việc'
+      } else if (hasCalendarBlocker && hasBlueprintBlocker) {
+        badgeLabel = 'Thiếu Blueprint & Lịch làm việc'
+      } else if (hasPeriodBlocker && !hasBlueprintBlocker && !hasCalendarBlocker) {
+        badgeLabel = 'Thiếu giai đoạn học kỳ'
+      } else if (hasBlueprintBlocker) {
+        badgeLabel = 'Chưa đủ Blueprint đã công bố'
+      } else {
+        badgeLabel = 'Chưa sẵn sàng mở Đăng ký'
+      }
+    }
+
+    return {
+      items: dedupedItems,
+      hasCalendarBlocker,
+      preferredCalendarPeriodType,
+      badgeLabel,
+    }
+  }, [readiness])
+
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-4" aria-label="Academic Blueprint & Readiness">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -151,15 +295,15 @@ export function AcademicBlueprintPanel({
               Tạo Blueprint
             </button>
           )}
-          {readiness && (
+          {readiness && readinessSummary && (
             <span
               className={`rounded-full px-3 py-1 text-xs font-medium ${
                 readiness.isReadyForRegistration
-                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                  : 'bg-amber-50 text-amber-800 border border-amber-200'
+                  ? 'border border-status-success-border bg-status-success-bg text-status-success-text'
+                  : 'border border-status-warning-border bg-status-warning-bg text-status-warning-text'
               }`}
             >
-              {readiness.isReadyForRegistration ? 'Sẵn sàng mở Đăng ký' : 'Chưa đủ Blueprint PUBLISHED'}
+              {readinessSummary.badgeLabel}
             </span>
           )}
         </div>
@@ -182,11 +326,22 @@ export function AcademicBlueprintPanel({
         </div>
       )}
 
-      {readiness && readiness.blockingIssues.length > 0 && (
-        <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          <div className="font-semibold mb-1">Các hạng mục cần hoàn tất trước khi mở đợt Đăng ký:</div>
+      {readiness && readinessSummary && readinessSummary.items.length > 0 && (
+        <div role="alert" className="rounded-lg border border-status-warning-border bg-status-warning-bg px-3.5 py-3 text-xs text-status-warning-text space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-semibold">Các hạng mục cần hoàn tất trước khi mở đợt Đăng ký:</div>
+            {readinessSummary.hasCalendarBlocker && onOpenCalendar && (
+              <button
+                type="button"
+                onClick={() => onOpenCalendar(readinessSummary.preferredCalendarPeriodType)}
+                className="inline-flex min-h-9 items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover"
+              >
+                Cấu hình Lịch làm việc &amp; Nạp ngày nghỉ lễ VN
+              </button>
+            )}
+          </div>
           <ul className="list-disc pl-4 space-y-0.5">
-            {readiness.blockingIssues.map(issue => <li key={issue}>{issue}</li>)}
+            {readinessSummary.items.map(issue => <li key={issue}>{issue}</li>)}
           </ul>
         </div>
       )}

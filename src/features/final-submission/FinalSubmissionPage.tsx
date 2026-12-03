@@ -8,6 +8,7 @@ import { HttpError } from '../../services/http/http-client'
 import { hasMappedHttpErrorCode, humanizeHttpError } from '../../services/http/humanize-http-error'
 import { Button } from '../../components/ui/Button'
 import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal'
+import { getFileSafePreview } from '../../services/api/office-preview.api'
 import { InlineAlert } from '../../components/ui/InlineAlert'
 import { ActionVerdict } from '../../components/ui/ActionVerdict'
 import { ListLoading } from '../../components/ui/ListLoading'
@@ -437,6 +438,7 @@ export function LockedPackageView({ projectId, packageData, lockStatus }: { proj
           fileSize={previewFile.sizeBytes}
           contentType={previewFile.contentType}
           loadBlob={() => api.downloadLockedFile(projectId, previewFile.id)}
+          loadSafePreview={signal => getFileSafePreview(previewFile.id, signal)}
           onDownload={() => void download(previewFile.id, previewFile.fileName)}
           onClose={() => setPreviewFile(null)}
         />
@@ -563,6 +565,7 @@ function PendingDraftPackageView({ lockStatus }: { lockStatus: PreDefenseLockSta
           fileSize={previewFile.sizeBytes}
           contentType={previewFile.contentType}
           loadBlob={signal => downloadDeliverableFile(previewFile.id, signal)}
+          loadSafePreview={signal => getFileSafePreview(previewFile.id, signal)}
           onDownload={() => void download(previewFile.id, previewFile.fileName)}
           onClose={() => setPreviewFile(null)}
         />

@@ -309,4 +309,58 @@ describe('ProjectRegistrationFormPage', () => {
       expect(document.activeElement).toBe(summary)
     })
   })
+
+  describe('POL-04 & POL-05 client submit validation (CL-09)', () => {
+    it('flags missing integration deliverable & marketing attribution limits inline and in ValidationSummary on submit', async () => {
+      const itMktProject = {
+        ...makeProject('DRAFT'),
+        tags: [{ id: 1, name: 'Martech', tagType: 'DOMAIN' }],
+        majors: [
+          { id: 1, majorId: 3, majorCode: 'SE', majorName: 'Software Engineering' },
+          { id: 2, majorId: 4, majorCode: 'DM', majorName: 'Truyền thông đa phương tiện' },
+        ],
+        academicScope: {
+          projectMode: 'INTERDISCIPLINARY',
+          trackCode: 'IT_MKT',
+          primaryMajorId: null,
+          leadDepartmentId: 1,
+          concurrencyToken: 'scope',
+          requirements: [],
+        },
+      }
+      mocks.useStudentJourney.mockReturnValue({
+        project: itMktProject,
+        team: baseTeam,
+        profile: { id: 10, fullName: 'Le Van A', majorId: 3 },
+        teamActions: null,
+        projectActions: {
+          asOfUtc: '2026-09-15T00:00:00Z',
+          projectId: 5,
+          status: 'DRAFT',
+          concurrencyToken: 'tok',
+          actions: [
+            { code: 'edit_project_draft', allowed: true, issues: [] },
+            { code: 'submit_project', allowed: true, issues: [] },
+          ],
+        },
+        isLoading: false,
+        error: null,
+        refreshAll: vi.fn(),
+      })
+      mocks.getHistory.mockResolvedValue([])
+
+      render(<MemoryRouter initialEntries={['/project/edit']}><ProjectRegistrationFormPage /></MemoryRouter>)
+      await screen.findByDisplayValue('Prefilled Project Title')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Nộp đề cương' }))
+
+      const summary = await screen.findByRole('alert')
+      expect(summary.textContent).toContain('Hạng mục tích hợp liên ngành IT × Marketing (POL-05)')
+      expect(summary.textContent).toContain('Giới hạn ghi nhận dữ liệu Marketing (POL-04)')
+      const intField = document.getElementById('project-integration-deliverable') as HTMLTextAreaElement
+      const mktField = document.getElementById('project-mkt-attribution') as HTMLTextAreaElement
+      expect(intField.getAttribute('aria-invalid')).toBe('true')
+      expect(mktField.getAttribute('aria-invalid')).toBe('true')
+    })
+  })
 })

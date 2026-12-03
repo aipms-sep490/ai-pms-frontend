@@ -1,4 +1,4 @@
-import { httpGet, httpPost, httpPut } from '../../../services/http/http-client'
+import { httpDelete, httpGet, httpPost, httpPut } from '../../../services/http/http-client'
 
 export interface MasterChecklistItemDefinition {
   itemCode: string
@@ -9,6 +9,34 @@ export interface MasterChecklistItemDefinition {
   coreQuestion: string
   priority: 'Mandatory' | 'Recommended' | 'Conditional'
   weight: number
+}
+
+export type MasterChecklistItemInput = MasterChecklistItemDefinition
+
+export interface UpdateMasterChecklistTemplateRequest {
+  name: string
+  concurrencyToken: string
+  items: MasterChecklistItemInput[]
+}
+
+export interface WithdrawRosterMemberRequest {
+  studentUserId: number
+  reason: string
+}
+
+export interface WithdrawRosterMemberResultDto {
+  projectId: number
+  studentUserId: number
+  waivedGateRequirements: number
+  waivedColdChecklistItems: number
+  withdrawnAt: string
+}
+
+export interface ExpandStudentRequirementsResultDto {
+  projectId: number
+  gateCode: string
+  createdRequirementCount: number
+  activeStudentCount: number
 }
 
 export interface MasterChecklistTemplateDto {
@@ -173,8 +201,23 @@ export const listChecklistTemplates = (params?: { semesterId?: number; trackCode
 export const createChecklistTemplate = (body: CreateMasterChecklistTemplateRequest) =>
   httpPost<MasterChecklistTemplateDto>('/checklist-templates', body)
 
+export const updateChecklistTemplate = (templateId: number, body: UpdateMasterChecklistTemplateRequest) =>
+  httpPut<MasterChecklistTemplateDto>(`/checklist-templates/${templateId}`, body)
+
+export const deleteChecklistTemplate = (templateId: number) =>
+  httpDelete<void>(`/checklist-templates/${templateId}`)
+
 export const publishChecklistTemplate = (templateId: number) =>
   httpPost<MasterChecklistTemplateDto>(`/checklist-templates/${templateId}/publish`, {})
+
+export const withdrawProjectMember = (projectId: number, body: WithdrawRosterMemberRequest) =>
+  httpPost<WithdrawRosterMemberResultDto>(`/projects/${projectId}/roster/withdraw-member`, body)
+
+export const expandEachStudentRequirements = (projectId: number, gateCode: string) =>
+  httpPost<ExpandStudentRequirementsResultDto>(
+    `/projects/${projectId}/review-gates/${encodeURIComponent(gateCode)}/expand-student-requirements`,
+    {},
+  )
 
 export const createProjectChecklistFromTemplate = (projectId: number, gateCode: string, templateId: number) =>
   httpPost<ProjectGateChecklistDto>(

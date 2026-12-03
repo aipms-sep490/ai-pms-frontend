@@ -14,14 +14,17 @@ import { TeamLeaderGovernancePanel } from '../../teams/components/TeamLeaderGove
 import { ProjectBlueprintSummaryCard } from '../../academic/components/ProjectBlueprintSummaryCard'
 import { forceActivateProject } from '../../working-agreement/working-agreement-api'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '../../../components/ui/Button'
 import { useParams } from 'react-router-dom'
+import { AcademicWorkflowContext } from '../../../app/context/academic-workflow-context'
+import { listRubrics, type Rubric, type RubricCriterion } from '../../evaluations/rubrics-api'
 import { getMeetings } from '../../../services/api/meetings.api'
 import { getProgressReports } from '../../../services/api/progress-reports.api'
 import { getProject } from '../../../services/api/projects.api'
 import { getProjectIndividualProcessScores } from '../../../services/api/evaluations.api'
 import { getStudentReviewTimeline } from '../../review-gates/api/review-gates-api'
+import { expandEachStudentRequirements } from '../../review-gates/api/project-checklists-api'
 import { readAllPages } from '../../../services/api/paged-read'
 import { HttpError } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
@@ -60,12 +63,49 @@ function actionTone(status: string): BadgeTone {
 
 type GovTab = 'cycles' | 'actions' | 'evidence' | 'audit'
 
+interface RubricCriterionOption {
+  id: number
+  code: string
+  title: string
+  weightPercent: number
+}
+
+function flattenRubricCriteria(rubrics: Rubric[]): RubricCriterionOption[] {
+  const result: RubricCriterionOption[] = []
+  const seen = new Set<number>()
+  const walk = (nodes: RubricCriterion[] | undefined, rubricCode: string) => {
+    if (!Array.isArray(nodes)) return
+    for (const node of nodes) {
+      const cid = node.id ?? node.criterionId
+      if (typeof cid === 'number' && Number.isInteger(cid) && cid > 0 && !seen.has(cid)) {
+        seen.add(cid)
+        const code = node.criterionCode?.trim() || `${rubricCode}#${cid}`
+        result.push({
+          id: cid,
+          code,
+          title: node.name,
+          weightPercent: node.weightPercent,
+        })
+      }
+      if (Array.isArray(node.children) && node.children.length > 0) {
+        walk(node.children, rubricCode)
+      }
+    }
+  }
+  for (const rubric of rubrics) {
+    walk(rubric.criteria, rubric.code)
+  }
+  return result
+}
+
 export function ProjectGovernancePage() {
   const projectId = Number(useParams().projectId)
+  const academicContext = useContext(AcademicWorkflowContext)
   const errorSummary = useRef<HTMLDivElement>(null)
   const [activeTab, setActiveTab] = useState<GovTab>('cycles')
   const [auditTimeline, setAuditTimeline] = useState<ProjectAuditTimelineEntry[]>([])
   const [rubricLinks, setRubricLinks] = useState<EvidenceRubricLinkDto[]>([])
+  const [rubricCriteriaOptions, setRubricCriteriaOptions] = useState<RubricCriterionOption[]>([])
   const [auditLoading, setAuditLoading] = useState(false)
   const [auditError, setAuditError] = useState<string | null>(null)
   const [linkEvidenceId, setLinkEvidenceId] = useState('')
@@ -91,6 +131,8 @@ export function ProjectGovernancePage() {
   const [editingAction, setEditingAction] = useState<api.ProjectActionItem | null>(null)
   const [forceActivateOpen, setForceActivateOpen] = useState(false)
   const [forceActivateReason, setForceActivateReason] = useState('')
+  const [expandGateCode, setExpandGateCode] = useState<'G1' | 'G2' | 'G3'>('G1')
+  const [expandBusy, setExpandBusy] = useState(false)
 
   const [data, setData] = useState<Awaited<ReturnType<typeof loadData>> | null>(null)
   const [loading, setLoading] = useState(true)
@@ -133,25 +175,44 @@ export function ProjectGovernancePage() {
     return () => { requestVersion.current++ }
   }, [load])
 
+  const rubricAcademicSemesterId = (data?.project as { academicSemesterId?: number | null } | undefined)?.academicSemesterId
+    ?? academicContext?.academic?.selectedSemester?.id
+    ?? undefined
+  const rubricDepartmentId = data?.project.academicScope?.leadDepartmentId
+    ?? data?.governance.leadDepartment?.departmentId
+    ?? undefined
+  const rubricProjectMode = data?.project.academicScope?.projectMode
+    ?? data?.gateTimeline?.projectMode
+    ?? undefined
+
   const loadAuditAndLinks = useCallback(async (signal?: AbortSignal) => {
     if (!Number.isInteger(projectId) || projectId < 1) return
     setAuditLoading(true)
     setAuditError(null)
     try {
-      const [timelineRes, linksRes] = await Promise.allSettled([
+      const [timelineRes, linksRes, rubricsRes] = await Promise.allSettled([
         getProjectAuditTimeline(projectId, 50, signal),
         listEvidenceRubricLinks(projectId, signal),
+        listRubrics(1, 'PUBLISHED', 50, {
+          academicSemesterId: rubricAcademicSemesterId,
+          departmentId: rubricDepartmentId,
+          projectMode: rubricProjectMode,
+        }),
       ])
       if (signal?.aborted) return
       if (timelineRes.status === 'fulfilled') setAuditTimeline(timelineRes.value)
       if (linksRes.status === 'fulfilled') setRubricLinks(linksRes.value)
+      if (rubricsRes.status === 'fulfilled') {
+        const items = Array.isArray(rubricsRes.value?.items) ? rubricsRes.value.items : []
+        setRubricCriteriaOptions(flattenRubricCriteria(items))
+      }
       if (timelineRes.status === 'rejected' && linksRes.status === 'rejected') {
         setAuditError(humanizeHttpError(timelineRes.reason, 'Không thể tải nhật ký kiểm toán và liên kết rubric.'))
       }
     } finally {
       if (!signal?.aborted) setAuditLoading(false)
     }
-  }, [projectId])
+  }, [projectId, rubricAcademicSemesterId, rubricDepartmentId, rubricProjectMode])
 
   useEffect(() => {
     if (activeTab !== 'audit') return
@@ -160,12 +221,34 @@ export function ProjectGovernancePage() {
     return () => controller.abort()
   }, [activeTab, loadAuditAndLinks])
 
+  const gateEvidenceOptions = useMemo(() => {
+    const gates = data?.gateTimeline?.gates ?? []
+    const options: Array<{ evidenceId: number; label: string }> = []
+    const seen = new Set<number>()
+    for (const gate of gates) {
+      const gateCode = gate.code || (gate as { gateCode?: string }).gateCode || ''
+      for (const req of gate.requirements ?? []) {
+        const artifact = req.latestArtifact
+        const evId = artifact?.evidenceId
+        if (evId != null && Number.isInteger(evId) && evId > 0 && !seen.has(evId)) {
+          seen.add(evId)
+          const fileName = artifact?.filename || (artifact as { fileName?: string } | undefined)?.fileName || req.title
+          options.push({
+            evidenceId: evId,
+            label: `[${gateCode}] ${req.code} · ${fileName} (v${artifact?.version ?? 1})`,
+          })
+        }
+      }
+    }
+    return options
+  }, [data?.gateTimeline])
+
   const handleCreateRubricLink = async (event: React.FormEvent) => {
     event.preventDefault()
     const evId = Number(linkEvidenceId)
     const crId = Number(linkCriterionId)
     if (!Number.isInteger(evId) || evId < 1 || !Number.isInteger(crId) || crId < 1) {
-      setAuditError('Vui lòng chọn minh chứng và nhập mã tiêu chí Rubric hợp lệ.')
+      setAuditError('Vui lòng chọn minh chứng cổng kiểm duyệt và tiêu chí Rubric hợp lệ.')
       return
     }
     setLinkBusy(true)
@@ -200,6 +283,24 @@ export function ProjectGovernancePage() {
     } finally {
       mutationLock.current = false
       setBusy(false)
+    }
+  }
+
+  const handleExpandStudentRequirements = async () => {
+    if (!Number.isInteger(projectId) || projectId < 1 || expandBusy) return
+    setExpandBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const result = await expandEachStudentRequirements(projectId, expandGateCode)
+      await load()
+      setNotice(
+        `Đã đồng bộ mục nộp từng sinh viên (EACH_STUDENT) cho cổng ${result.gateCode}: tạo mới ${result.createdRequirementCount} mục trên tổng ${result.activeStudentCount} sinh viên đang hoạt động.`,
+      )
+    } catch (reason) {
+      setError(humanizeHttpError(reason, 'Không thể đồng bộ mục nộp từng sinh viên (EACH_STUDENT).'))
+    } finally {
+      setExpandBusy(false)
     }
   }
 
@@ -602,29 +703,41 @@ export function ProjectGovernancePage() {
                       <h4 className="text-xs font-bold uppercase tracking-wider text-ink-soft">Ánh xạ Minh chứng ↔ Tiêu chí Rubric ({rubricLinks.length})</h4>
                     </div>
                     {canManage && (
-                      <form onSubmit={(e) => void handleCreateRubricLink(e)} className="grid gap-2 sm:grid-cols-[1fr_180px_auto]">
+                      <form onSubmit={(e) => void handleCreateRubricLink(e)} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
                         <select
                           aria-label="Chọn minh chứng"
                           value={linkEvidenceId}
                           onChange={(e) => setLinkEvidenceId(e.target.value)}
                           className="min-h-10 rounded-lg border border-hairline bg-card px-2.5 text-xs text-ink"
                         >
-                          <option value="">-- Chọn minh chứng trong đồ án --</option>
-                          {data.evidence.map(ev => (
-                            <option key={ev.id} value={ev.id}>
-                              #{ev.id} · {displayLabel(ev.sourceType)} ({displayLabel(ev.classification)})
+                          <option value="">
+                            {gateEvidenceOptions.length > 0
+                              ? '-- Chọn minh chứng cổng kiểm duyệt --'
+                              : '-- Chưa có minh chứng cổng kiểm duyệt --'}
+                          </option>
+                          {gateEvidenceOptions.map(ev => (
+                            <option key={ev.evidenceId} value={String(ev.evidenceId)}>
+                              {ev.label}
                             </option>
                           ))}
                         </select>
-                        <input
-                          type="number"
-                          min={1}
-                          aria-label="Mã tiêu chí Rubric"
+                        <select
+                          aria-label="Chọn tiêu chí Rubric"
                           value={linkCriterionId}
                           onChange={(e) => setLinkCriterionId(e.target.value)}
-                          placeholder="ID tiêu chí Rubric…"
                           className="min-h-10 rounded-lg border border-hairline bg-card px-2.5 text-xs text-ink"
-                        />
+                        >
+                          <option value="">
+                            {rubricCriteriaOptions.length > 0
+                              ? '-- Chọn tiêu chí Rubric --'
+                              : '-- Chưa có tiêu chí Rubric đã công bố --'}
+                          </option>
+                          {rubricCriteriaOptions.map(cr => (
+                            <option key={cr.id} value={String(cr.id)}>
+                              [{cr.code}] {cr.title} ({cr.weightPercent}%)
+                            </option>
+                          ))}
+                        </select>
                         <Button type="submit" size="sm" disabled={linkBusy || !linkEvidenceId || !linkCriterionId}>
                           {linkBusy ? 'Đang gắn…' : 'Gắn liên kết'}
                         </Button>
@@ -634,12 +747,17 @@ export function ProjectGovernancePage() {
                       <p className="text-xs text-ink-muted">Chưa có liên kết minh chứng ↔ tiêu chí rubric nào.</p>
                     ) : (
                       <ul className="divide-y divide-hairline text-xs">
-                        {rubricLinks.map(link => (
-                          <li key={link.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                            <span className="font-medium text-ink">Minh chứng #{link.evidenceId} ↔ Tiêu chí Rubric #{link.rubricCriterionId}</span>
-                            <span className="text-ink-muted">Người gắn #{link.createdBy} · {date(link.createdAt)}</span>
-                          </li>
-                        ))}
+                        {rubricLinks.map(link => {
+                          const evLabel = gateEvidenceOptions.find(e => e.evidenceId === link.evidenceId)?.label ?? `Minh chứng #${link.evidenceId}`
+                          const cr = rubricCriteriaOptions.find(c => c.id === link.rubricCriterionId)
+                          const crLabel = cr ? `[${cr.code}] ${cr.title} (${cr.weightPercent}%)` : `Tiêu chí Rubric #${link.rubricCriterionId}`
+                          return (
+                            <li key={link.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                              <span className="font-medium text-ink">{evLabel} ↔ {crLabel}</span>
+                              <span className="text-ink-muted">Người gắn #{link.createdBy} · {date(link.createdAt)}</span>
+                            </li>
+                          )
+                        })}
                       </ul>
                     )}
                   </div>
@@ -692,6 +810,48 @@ export function ProjectGovernancePage() {
             projectStatus={data.governance.projectStatus}
             onApplied={() => void load()}
           />
+          {canManage && (
+            <section
+              aria-label="Đồng bộ mục nộp từng sinh viên"
+              className="rounded-xl border border-hairline bg-card p-5 shadow-xs space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <h2 className="text-base font-semibold text-ink">
+                    Đồng bộ mục nộp từng sinh viên (EACH_STUDENT)
+                  </h2>
+                  <p className="text-xs text-ink-muted">
+                    Khởi tạo bổ sung các yêu cầu minh chứng cá nhân (EACH_STUDENT) theo danh sách thành viên đang hoạt động tại cổng kiểm duyệt G1, G2 hoặc G3.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="text-xs font-medium text-ink-soft">
+                    <span className="sr-only">Chọn cổng đồng bộ EACH_STUDENT</span>
+                    <select
+                      aria-label="Chọn cổng đồng bộ EACH_STUDENT"
+                      value={expandGateCode}
+                      disabled={busy || expandBusy}
+                      onChange={event => setExpandGateCode(event.target.value as 'G1' | 'G2' | 'G3')}
+                      className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-xs font-semibold text-ink"
+                    >
+                      <option value="G1">Cổng G1</option>
+                      <option value="G2">Cổng G2</option>
+                      <option value="G3">Cổng G3</option>
+                    </select>
+                  </label>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={busy || expandBusy}
+                    onClick={() => void handleExpandStudentRequirements()}
+                  >
+                    {expandBusy ? 'Đang đồng bộ…' : 'Đồng bộ mục nộp từng sinh viên (EACH_STUDENT)'}
+                  </Button>
+                </div>
+              </div>
+            </section>
+          )}
           <GateDeadlineChangePanel
             projectId={projectId}
             canRequest={false}

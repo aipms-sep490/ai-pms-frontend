@@ -4,7 +4,7 @@ import { useStudentJourney } from '../../../app/context'
 import { RegistrationAcademicScope } from '../components/RegistrationAcademicScope'
 import { RegistrationReadinessChecklist } from '../components/RegistrationReadinessChecklist'
 import { RevisionAlert } from '../components/RevisionAlert'
-import { normalizeProjectStatus, splitProjectTags, toProjectForm, useProjectRegistration, type ProjectRegistrationField } from '../hooks/useProjectRegistration'
+import { isMarketingMajor, normalizeProjectStatus, splitProjectTags, toProjectForm, useProjectRegistration, type ProjectRegistrationField } from '../hooks/useProjectRegistration'
 import { useRegistrationAutosave } from '../hooks/useRegistrationAutosave'
 import { projectStatusLabel } from '../utils/project-status'
 import { PageLoading } from '../../../components/ui/PageLoading'
@@ -38,14 +38,14 @@ export function ProjectRegistrationFormPage() {
   const [deselectError, setDeselectError] = useState<string | null>(null)
   const isPublishedTopic = registrationProject?.proposalSource === 'PUBLISHED_TOPIC'
   const isInterdisciplinaryScope =
-    registration.academicScope?.projectMode === 'INTERDISCIPLINARY'
-    || registration.academicScope?.trackCode === 'IT_MKT'
+    registration.isInterdisciplinaryScope
+    || registrationProject?.academicScope?.trackCode === 'IT_MKT'
   const hasMarketingScope = Boolean(
     isInterdisciplinaryScope
-    || registration.academicScope?.trackCode === 'MKT_ONLY'
+    || registration.isMarketingScope
     || registrationProject?.academicScope?.trackCode === 'MKT_ONLY'
     || registrationProject?.academicScope?.trackCode === 'IT_MKT'
-    || registrationProject?.majors?.some((m) => m.majorCode.toUpperCase().includes('MKT') || m.majorName.toLowerCase().includes('marketing')),
+    || registrationProject?.majors?.some((m) => isMarketingMajor(m)),
   )
   // A result only applies to the title it was computed for — once the title changes again,
   // it's stale and hidden without needing a separate effect to clear it out.
@@ -123,6 +123,7 @@ export function ProjectRegistrationFormPage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (!registration.validateBeforeSubmit()) return
     let latestProject = registrationProject
     let freshlySaved = false
     if (isDirty) {
@@ -368,7 +369,9 @@ export function ProjectRegistrationFormPage() {
                 label="Hạng mục tích hợp liên ngành IT × Marketing (bắt buộc)"
                 placeholder="VD: INT-01: Website thương mại điện tử tích hợp GA4/A-B Testing để nhóm Marketing chạy chiến dịch và đo lường chuyển đổi..."
                 value={registration.form.integrationDeliverableSummary}
+                required
                 disabled={!editable}
+                error={registration.error?.fields?.integrationDeliverableSummary}
                 onChange={(value) => registration.setField('integrationDeliverableSummary', value)}
               />
             )}
@@ -378,7 +381,9 @@ export function ProjectRegistrationFormPage() {
                 label="Giới hạn ghi nhận dữ liệu Marketing — POL-04 (bắt buộc)"
                 placeholder="VD: Đánh giá hiệu quả qua khảo sát người dùng, thử nghiệm A/B trên môi trường sandbox và dữ liệu traffic thực nghiệm (không cam kết doanh thu thật)."
                 value={registration.form.mktAttributionLimits}
+                required
                 disabled={!editable}
+                error={registration.error?.fields?.mktAttributionLimits}
                 onChange={(value) => registration.setField('mktAttributionLimits', value)}
               />
             )}
@@ -619,15 +624,53 @@ function SimilarityResult({ result }: { result: TopicSimilarityResultDto | null 
 }
 
 function TextField({ id, label, placeholder, hint, value, required, disabled, error, onChange }: { id: string; label: string; placeholder?: string; hint?: string; value: string; required?: boolean; disabled: boolean; error?: string; onChange: (value: string) => void }) { const helpId = `${id}-help`; return <label htmlFor={id} className="block text-xs font-bold uppercase tracking-wider text-ink-soft">{label}{required ? <span className="text-status-error-text" aria-hidden="true"> *</span> : ''}<input id={id} placeholder={placeholder} value={value} disabled={disabled} aria-invalid={Boolean(error)} aria-describedby={hint || error ? helpId : undefined} onChange={(event) => onChange(event.target.value)} className={`mt-1.5 min-h-11 w-full rounded-lg border bg-card px-3.5 py-2.5 text-sm font-normal text-ink normal-case tracking-normal placeholder:text-ink-muted focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20 disabled:bg-canvas disabled:text-ink-muted ${error ? 'border-status-error-border' : 'border-line-strong'}`} />{error ? <span id={helpId} className="mt-1 block text-xs font-medium normal-case tracking-normal text-status-error-text">{error}</span> : hint ? <span id={helpId} className="mt-1 block text-xs font-normal normal-case tracking-normal text-ink-muted">{hint}</span> : null}</label> }
-function TextArea({ id, label, placeholder, value, disabled, onChange }: { id: string; label: string; placeholder?: string; value: string; disabled: boolean; onChange: (value: string) => void }) { return <label htmlFor={id} className="block text-xs font-bold uppercase tracking-wider text-ink-soft">{label}<textarea id={id} placeholder={placeholder} value={value} disabled={disabled} rows={3} onChange={(event) => onChange(event.target.value)} className="mt-1.5 w-full rounded-lg border border-line-strong bg-card px-3.5 py-2.5 text-sm font-normal text-ink normal-case tracking-normal placeholder:text-ink-muted focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20 disabled:bg-canvas disabled:text-ink-muted" /></label> }
+function TextArea({ id, label, placeholder, hint, value, required, disabled, error, onChange }: { id: string; label: string; placeholder?: string; hint?: string; value: string; required?: boolean; disabled: boolean; error?: string; onChange: (value: string) => void }) {
+  const helpId = `${id}-help`
+  return (
+    <label htmlFor={id} className="block text-xs font-bold uppercase tracking-wider text-ink-soft">
+      {label}
+      {required ? <span className="text-status-error-text" aria-hidden="true"> *</span> : ''}
+      <textarea
+        id={id}
+        placeholder={placeholder}
+        value={value}
+        disabled={disabled}
+        rows={3}
+        aria-required={required || undefined}
+        aria-invalid={Boolean(error)}
+        aria-describedby={hint || error ? helpId : undefined}
+        onChange={(event) => onChange(event.target.value)}
+        className={`mt-1.5 w-full rounded-lg border bg-card px-3.5 py-2.5 text-sm font-normal text-ink normal-case tracking-normal placeholder:text-ink-muted focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20 disabled:bg-canvas disabled:text-ink-muted ${error ? 'border-status-error-border' : 'border-line-strong'}`}
+      />
+      {error ? (
+        <span id={helpId} className="mt-1 block text-xs font-medium normal-case tracking-normal text-status-error-text">{error}</span>
+      ) : hint ? (
+        <span id={helpId} className="mt-1 block text-xs font-normal normal-case tracking-normal text-ink-muted">{hint}</span>
+      ) : null}
+    </label>
+  )
+}
 function ValidationSummary({ fields = {}, message, summaryRef }: { fields?: Partial<Record<ProjectRegistrationField, string>>; message: string; summaryRef: RefObject<HTMLDivElement | null> }) {
   const labels: Record<ProjectRegistrationField, string> = {
-    title: 'Tên đề tài', domain: 'Lĩnh vực', technologies: 'Công nghệ', keywords: 'Từ khóa',
+    title: 'Tên đề tài',
+    domain: 'Lĩnh vực',
+    technologies: 'Công nghệ',
+    keywords: 'Từ khóa',
+    integrationDeliverableSummary: 'Hạng mục tích hợp liên ngành IT × Marketing (POL-05)',
+    mktAttributionLimits: 'Giới hạn ghi nhận dữ liệu Marketing (POL-04)',
+  }
+  const anchors: Record<ProjectRegistrationField, string> = {
+    title: 'project-title',
+    domain: 'project-domain',
+    technologies: 'project-technologies',
+    keywords: 'project-keywords',
+    integrationDeliverableSummary: 'project-integration-deliverable',
+    mktAttributionLimits: 'project-mkt-attribution',
   }
   return <div ref={summaryRef} role="alert" tabIndex={-1} className="rounded-md border border-status-error-border bg-status-error-bg p-4 text-sm text-status-error-text">
     <p className="font-bold">{message}</p>
     <ul className="mt-2 list-disc space-y-1 pl-5 text-xs">
-      {Object.entries(fields).map(([field, detail]) => <li key={field}><a className="underline underline-offset-2" href={`#project-${field}`}>{labels[field as ProjectRegistrationField]}: {detail}</a></li>)}
+      {Object.entries(fields).map(([field, detail]) => <li key={field}><a className="underline underline-offset-2" href={`#${anchors[field as ProjectRegistrationField] ?? `project-${field}`}`}>{labels[field as ProjectRegistrationField]}: {detail}</a></li>)}
     </ul>
   </div>
 }

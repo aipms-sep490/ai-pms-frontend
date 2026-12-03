@@ -256,4 +256,45 @@ describe('ProjectReviewPage', () => {
     expect(screen.queryByPlaceholderText(/lý do/i)).toBeNull()
     expect(screen.queryByText('Chưa thể phê duyệt đề cương')).toBeNull()
   })
+
+  it('falls back to latestSubmission.evidence.proposal for POL-04 and POL-05 when null on project (CL-09)', () => {
+    hook.useProjectReview.mockReturnValue(reviewState({
+      project: {
+        code: 'P-99',
+        title: 'Martech Platform',
+        teamName: 'Team Martech',
+        status: 'UNDER_REVIEW',
+        description: 'Desc',
+        proposalSource: 'STUDENT_PROPOSAL',
+        integrationDeliverableSummary: null,
+        mktAttributionLimits: null,
+        majors: [
+          { majorId: 7, majorCode: 'SE', majorName: 'Kỹ thuật phần mềm' },
+          { majorId: 8, majorCode: 'DM', majorName: 'Truyền thông số' },
+        ],
+      },
+      detail: {
+        academicScope: { projectMode: 'INTERDISCIPLINARY', trackCode: 'IT_MKT', leadDepartmentId: 5, primaryMajorId: null, requirements: [] },
+        latestSubmission: {
+          id: 8,
+          evidence: {
+            scope: { projectMode: 'INTERDISCIPLINARY', trackCode: 'IT_MKT', leadDepartmentId: 5, primaryMajorId: null, requirements: [] },
+            policy: { minMembers: 3, maxMembers: 5, minDistinctMajors: 2 },
+            members: [{ userId: 9, fullName: 'Student One', majorId: 7, isLeader: true }],
+            departmentIds: [5, 6],
+            proposal: {
+              integrationDeliverableSummary: 'INT-01: Cổng tracking GA4 tích hợp từ snapshot',
+              mktAttributionLimits: 'Đo lường thử nghiệm sandbox, không chạy quảng cáo trả phí.',
+            },
+          },
+          decisions: [{ departmentId: 5, decision: 'PENDING', reason: null }],
+        },
+      },
+    }))
+
+    detailPage()
+    expect(screen.getByText('INT-01: Cổng tracking GA4 tích hợp từ snapshot')).toBeTruthy()
+    expect(screen.getByText('Đo lường thử nghiệm sandbox, không chạy quảng cáo trả phí.')).toBeTruthy()
+    expect(screen.getByText(/Liên ngành CNTT × Marketing/)).toBeTruthy()
+  })
 })

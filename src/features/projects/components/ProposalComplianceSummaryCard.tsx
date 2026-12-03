@@ -1,3 +1,5 @@
+import { isMarketingMajor } from '../hooks/useProjectRegistration'
+
 interface ProposalComplianceSummaryCardProps {
   trackCode?: string | null
   projectMode?: string | null
@@ -6,6 +8,12 @@ interface ProposalComplianceSummaryCardProps {
   mktAttributionLimits?: string | null
   teamAttributionLimitsNote?: string | null
   compact?: boolean
+}
+
+function localizedTrackLabel(normalizedTrack: string, isInterdisciplinary: boolean, hasMarketing: boolean): string {
+  if (normalizedTrack === 'IT_MKT' || isInterdisciplinary) return 'Liên ngành CNTT × Marketing'
+  if (normalizedTrack === 'MKT_ONLY' || hasMarketing) return 'Đơn ngành Marketing'
+  return 'Đơn ngành CNTT'
 }
 
 export function ProposalComplianceSummaryCard({
@@ -24,13 +32,7 @@ export function ProposalComplianceSummaryCard({
   const hasMarketing =
     normalizedTrack === 'MKT_ONLY'
     || isInterdisciplinary
-    || Boolean(
-      majors?.some((m) => {
-        const code = (m.majorCode ?? '').toUpperCase()
-        const name = (m.majorName ?? '').toLowerCase()
-        return code.includes('MKT') || name.includes('marketing')
-      }),
-    )
+    || Boolean(majors?.some((m) => isMarketingMajor(m)))
 
   const integrationText = integrationDeliverableSummary?.trim() || ''
   const attributionText = (mktAttributionLimits?.trim() || teamAttributionLimitsNote?.trim() || '')
@@ -46,7 +48,7 @@ export function ProposalComplianceSummaryCard({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-xs font-bold uppercase tracking-wider text-ink-soft">
-          Tuyên bố tuân thủ theo Track ({normalizedTrack || (isInterdisciplinary ? 'IT_MKT' : 'MKT_ONLY')})
+          Tuyên bố tuân thủ theo Track ({localizedTrackLabel(normalizedTrack, isInterdisciplinary, hasMarketing)})
         </h3>
         <span className="text-xs font-medium text-ink-muted">POL-04 · POL-05</span>
       </div>

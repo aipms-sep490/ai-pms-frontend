@@ -5,7 +5,9 @@ import { Modal } from '../../components/ui/Modal'
 import { ScanStatusBadge } from '../../components/ui/ScanStatusBadge'
 import { StatTileRow } from '../../components/ui/StatTileRow'
 import { utcTimestamp } from '../projects/utils/collaboration-workspace'
-import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal'
+import { DocumentPreviewModal, getFileCategory } from '../../components/ui/DocumentPreviewModal'
+import { getFileSafePreview } from '../../services/api/office-preview.api'
+import { fetchFileViaPreviewToken } from '../files/project-files-api'
 import { displayLabel } from '../../components/ui/display-label'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -839,7 +841,27 @@ function DeliverablesView() {
         </Modal>
       )}
       {reviewVersionTarget && <DeliverableAiReviewModal projectId={project.id} versionId={reviewVersionTarget.id} versionNumber={reviewVersionTarget.versionNumber} onClose={() => setReviewVersionTarget(null)} />}
-      {previewTarget && <DocumentPreviewModal open fileName={previewTarget.fileName} fileSize={previewTarget.sizeBytes} contentType={previewTarget.contentType} loadBlob={signal => api.downloadDeliverableFile(previewTarget.id, signal)} onDownload={() => download(previewTarget)} onClose={() => setPreviewTarget(null)} />}
+      {previewTarget && (
+        <DocumentPreviewModal
+          open
+          fileId={previewTarget.id}
+          fileName={previewTarget.fileName}
+          fileSize={previewTarget.sizeBytes}
+          contentType={previewTarget.contentType}
+          loadBlob={signal => {
+            const isPdfOrVideo =
+              getFileCategory(previewTarget.fileName, previewTarget.contentType) === 'pdf'
+              || (previewTarget.contentType?.toLowerCase().startsWith('video/') ?? false)
+              || /\.(mp4|webm|mov|mkv)$/i.test(previewTarget.fileName)
+            return isPdfOrVideo
+              ? fetchFileViaPreviewToken(previewTarget.id, signal)
+              : api.downloadDeliverableFile(previewTarget.id, signal)
+          }}
+          loadSafePreview={signal => getFileSafePreview(previewTarget.id, signal)}
+          onDownload={() => download(previewTarget)}
+          onClose={() => setPreviewTarget(null)}
+        />
+      )}
     </ExecutionPage>
   )
 }
