@@ -132,7 +132,8 @@ export function EvaluatorAssignmentManagementPage() {
   const [listSearch, setListSearch] = useState('')
   const [stageFilter, setStageFilter] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
-  const [evaluatorId, setEvaluatorId] = useState('')
+  const [selectedEvaluatorIds, setSelectedEvaluatorIds] = useState<number[]>([])
+  const [assignProgress, setAssignProgress] = useState<{ done: number; total: number } | null>(null)
   const [evaluatorFilter, setEvaluatorFilter] = useState('')
   const [eligibleEvaluators, setEligibleEvaluators] = useState<EligibleEvaluator[]>([])
   const [candidatesLoading, setCandidatesLoading] = useState(false)
@@ -229,11 +230,11 @@ export function EvaluatorAssignmentManagementPage() {
     const period = Number(periodId)
     if (!canManage || !periods.some(item => item.id === period && item.status === 'ACTIVE') || !selectedComponent || !targetReady) {
       setEligibleEvaluators([])
-      setEvaluatorId(''); setCandidatesLoading(false); setCandidateBlocker(null)
+      setSelectedEvaluatorIds([]); setCandidatesLoading(false); setCandidateBlocker(null)
       return
     }
     const controller = new AbortController()
-    setCandidatesLoading(true); setEligibleEvaluators([]); setEvaluatorId(''); setCandidateBlocker(null)
+    setCandidatesLoading(true); setEligibleEvaluators([]); setSelectedEvaluatorIds([]); setCandidateBlocker(null)
     Promise.all((selectedComponent.scope === 'INDIVIDUAL' ? selectedStudentIds : [null]).map(target => readAllPages(page => getEligibleEvaluators(projectId, period, { componentId: selectedComponent.id, scope: selectedComponent.scope, majorId: selectedComponent.majorId, studentId: target }, page, 100, controller.signal)))).then(groups => ({ items: (groups[0] ?? []).filter(candidate => groups.every(group => group.some(other => other.userId === candidate.userId && candidate.evaluationTypes.every(type => other.evaluationTypes.includes(type))))) }))
       .then(page => {
         if (!controller.signal.aborted) {
@@ -318,32 +319,61 @@ export function EvaluatorAssignmentManagementPage() {
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!canManage || candidatesLoading || loading || !loaded || (selectedComponent?.scope === 'INDIVIDUAL' && identities.loading)) return
-    const evaluator = Number(evaluatorId), period = Number(periodId)
+    const period = Number(periodId)
     const errors: AssignmentFormErrors = {}
-    const selectedCandidate = eligibleEvaluators.find(item => item.userId === evaluator)
-    if (!selectedCandidate) errors.evaluatorId = 'Chọn người chấm từ danh sách đủ điều kiện do hệ thống trả về.'
-    else if (!selectedCandidate.evaluationTypes.includes(evaluationType)) errors.evaluatorId = 'Vai trò đánh giá đã chọn không còn hợp lệ với người chấm này.'
+    if (selectedCandidates.length === 0) {
+      errors.evaluatorId = 'Chọn ít nhất 1 người chấm từ danh sách đủ điều kiện do hệ thống trả về.'
+    } else if (remainingSlots > 0 && selectedCandidates.length > remainingSlots) {
+      errors.evaluatorId = `Thành phần này chỉ còn cần tối đa ${remainingSlots} người chấm.`
+    } else if (selectedCandidates.some(candidate => !candidate.evaluationTypes.includes(evaluationType))) {
+      errors.evaluatorId = 'Vai trò đánh giá đã chọn không còn hợp lệ với người chấm đã chọn.'
+    }
     if (!periods.some(item => item.id === period && item.status === 'ACTIVE')) errors.periodId = 'Chọn một đợt đánh giá đang diễn ra.'
     if (!selectedComponent || selectedScheme?.status !== 'PUBLISHED' || selectedScheme.projectPeriodId !== period) errors.componentId = 'Chọn thành phần thuộc phương án đánh giá đã công bố của đúng đợt.'
     if (selectedComponent?.scope === 'INDIVIDUAL' && !selectedStudentId) errors.studentId = 'Chọn sinh viên thuộc danh sách thành viên đã chốt của thành phần này.'
     setFieldErrors(errors)
     if (Object.keys(errors).length > 0) { setError('Kiểm tra các trường được đánh dấu trước khi phân công.'); return }
     if (!selectedComponent) return
-    void run(async () => {
-      const targets = selectedComponent.scope === 'INDIVIDUAL' ? selectedStudentIds : [null]
-      let completed = 0
+    const targets = selectedComponent.scope === 'INDIVIDUAL' ? selectedStudentIds : [null]
+    const pairs: Array<{ evaluator: EligibleEvaluator; target: number | null }> = []
+    for (const evaluator of selectedCandidates) {
       for (const target of targets) {
-        try {
-          await assignEvaluator(projectId, { evaluatorId: evaluator, projectPeriodId: period, evaluationType, componentId: selectedComponent.id, scope: selectedComponent.scope, majorId: selectedComponent.majorId, studentId: target })
-          completed++
-        } catch (reason) {
-          if (completed === 0) throw reason
-          await load()
-          throw new Error('Đã lưu ' + completed + '/' + targets.length + ' phân công. Đã dừng ở mục lỗi; hãy kiểm tra danh sách trước khi thử lại.')
-        }
+        pairs.push({ evaluator, target })
       }
-      setStudentId('')
-    }, 'Không thể lưu phân công.', 'Đã lưu các phân công đã chọn. Danh sách đã được cập nhật.')
+    }
+    const componentName = selectedComponent.name
+    const successMessage = pairs.length > 1
+      ? `Đã phân công ${pairs.length} lượt chấm cho thành phần "${componentName}". Danh sách đã được cập nhật.`
+      : `Đã phân công ${selectedCandidates[0].displayName} cho thành phần "${componentName}". Danh sách đã được cập nhật.`
+    void run(async () => {
+      let completed = 0
+      setAssignProgress({ done: 0, total: pairs.length })
+      try {
+        for (const { evaluator, target } of pairs) {
+          try {
+            await assignEvaluator(projectId, {
+              evaluatorId: evaluator.userId,
+              projectPeriodId: period,
+              evaluationType,
+              componentId: selectedComponent.id,
+              scope: selectedComponent.scope,
+              majorId: selectedComponent.majorId,
+              studentId: target,
+            })
+            completed++
+            setAssignProgress({ done: completed, total: pairs.length })
+          } catch (reason) {
+            if (completed === 0) throw reason
+            await load()
+            throw new Error(`Đã lưu ${completed}/${pairs.length} phân công. Đã dừng ở mục lỗi; hãy kiểm tra danh sách trước khi thử lại.`)
+          }
+        }
+        setSelectedEvaluatorIds([])
+        setStudentId('')
+      } finally {
+        setAssignProgress(null)
+      }
+    }, 'Không thể lưu phân công.', successMessage)
   }
 
   const submitRevoke = (event: FormEvent<HTMLFormElement>) => {
@@ -414,13 +444,74 @@ export function EvaluatorAssignmentManagementPage() {
   )
 
   const selectedCoverage = coverageRows.find(r => r.component.id === selectedComponent?.id) ?? null
-  const selectedCandidateObj = eligibleEvaluators.find(item => item.userId === Number(evaluatorId)) ?? null
-  const roleOptions = selectedCandidateObj?.evaluationTypes ?? ['LECTURER', 'SUPERVISOR']
+  const nextGapComponent = useMemo(
+    () => coverageGaps.find(row => row.component.id !== selectedComponent?.id) ?? null,
+    [coverageGaps, selectedComponent?.id],
+  )
+  const remainingSlots = useMemo(() => {
+    if (!selectedComponent) return 0
+    if (selectedComponent.scope === 'INDIVIDUAL') {
+      if (selectedStudentIds.length === 0) return selectedComponent.requiredEvaluators
+      return Math.min(
+        ...selectedStudentIds.map(sid => {
+          const currentCount = activeAssignments.filter(item => item.componentId === selectedComponent.id && item.studentId === sid).length
+          return Math.max(0, selectedComponent.requiredEvaluators - currentCount)
+        }),
+      )
+    }
+    const assignedCount = selectedCoverage?.assigned ?? 0
+    const requiredCount = selectedCoverage?.required ?? selectedComponent.requiredEvaluators
+    return Math.max(0, requiredCount - assignedCount)
+  }, [selectedComponent, selectedStudentIds, activeAssignments, selectedCoverage])
+
+  const selectedCandidates = useMemo(
+    () => eligibleEvaluators.filter(item => selectedEvaluatorIds.includes(item.userId)),
+    [eligibleEvaluators, selectedEvaluatorIds],
+  )
+  const roleOptions = useMemo<EvaluatorRole[]>(() => {
+    if (selectedCandidates.length === 0) return ['LECTURER']
+    const common = selectedCandidates[0].evaluationTypes.filter(type =>
+      selectedCandidates.every(cand => cand.evaluationTypes.includes(type)),
+    )
+    return common.length > 0 ? common : ['LECTURER']
+  }, [selectedCandidates])
   const filteredEvaluators = eligibleEvaluators.filter(item =>
     !evaluatorFilter.trim() ||
     item.displayName.toLowerCase().includes(evaluatorFilter.toLowerCase()) ||
     item.departmentName.toLowerCase().includes(evaluatorFilter.toLowerCase())
   )
+
+  const toggleEvaluator = (candidate: EligibleEvaluator) => {
+    setFieldErrors(current => ({ ...current, evaluatorId: undefined }))
+    setSelectedEvaluatorIds(current => {
+      if (current.includes(candidate.userId)) {
+        return current.filter(id => id !== candidate.userId)
+      }
+      if (remainingSlots <= 1) {
+        if (!candidate.evaluationTypes.includes(evaluationType)) {
+          setEvaluationType(candidate.evaluationTypes[0] ?? 'LECTURER')
+        }
+        return [candidate.userId]
+      }
+      if (current.length >= remainingSlots) return current
+      if (!candidate.evaluationTypes.includes(evaluationType)) {
+        setEvaluationType(candidate.evaluationTypes[0] ?? 'LECTURER')
+      }
+      return [...current, candidate.userId]
+    })
+  }
+
+  const selectQuickRemaining = () => {
+    const pickCount = Math.min(remainingSlots, filteredEvaluators.length)
+    if (pickCount <= 0) return
+    const picked = filteredEvaluators.slice(0, pickCount)
+    setSelectedEvaluatorIds(picked.map(item => item.userId))
+    const common = picked[0].evaluationTypes.filter(type => picked.every(cand => cand.evaluationTypes.includes(type)))
+    if (common.length > 0 && !common.includes(evaluationType)) {
+      setEvaluationType(common[0])
+    }
+    setFieldErrors(current => ({ ...current, evaluatorId: undefined }))
+  }
 
   const componentById = useMemo(
     () => new Map(schemes.flatMap(s => s.components).map(c => [c.id, c])),
@@ -454,7 +545,7 @@ export function EvaluatorAssignmentManagementPage() {
   const handleSelectComponentCard = (nextComponentId: number) => {
     setComponentId(String(nextComponentId))
     setStudentId('')
-    setEvaluatorId('')
+    setSelectedEvaluatorIds([])
     setEvaluatorFilter('')
     setFieldErrors(current => ({ ...current, componentId: undefined, studentId: undefined, evaluatorId: undefined }))
     formPanelRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
@@ -463,7 +554,7 @@ export function EvaluatorAssignmentManagementPage() {
   return (
     <WorkspacePage
       size="wide"
-      className="space-y-6 pb-24 academic-capability-page"
+      className="space-y-6 pb-32 academic-capability-page"
       title={readOnly ? 'Xem phân công người chấm' : 'Phân công người chấm'}
       eyebrow="Đánh giá đồ án"
       backTo={paths.admin ? '/admin/access' : '/department/portfolio'}
@@ -491,9 +582,21 @@ export function EvaluatorAssignmentManagementPage() {
     {error && <div ref={errorSummary} tabIndex={-1} role="alert" aria-labelledby="assignment-error-title" className="rounded-xl border border-status-error-border bg-status-error-bg p-4 text-sm text-status-error-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"><p id="assignment-error-title" className="font-semibold">Chưa thể hoàn tất thao tác</p><p className="mt-1">{error}</p><button type="button" className="mt-2 min-h-11 font-semibold underline underline-offset-4" onClick={() => void load()}>Tải lại dữ liệu</button></div>}
 
     {notice && (
-      <div role="status" className="flex items-center gap-2.5 rounded-xl border border-hairline border-l-4 border-l-status-success-text bg-card p-4 text-sm text-ink shadow-xs">
-        <span className="material-symbols-outlined text-[18px] text-status-success-text" aria-hidden="true">check_circle</span>
-        <span>{notice}</span>
+      <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline border-l-4 border-l-status-success-text bg-card p-4 text-sm text-ink shadow-xs">
+        <div className="flex items-center gap-2.5">
+          <span className="material-symbols-outlined text-[18px] text-status-success-text" aria-hidden="true">check_circle</span>
+          <span>{notice}</span>
+        </div>
+        {canManage && nextGapComponent && (
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={() => handleSelectComponentCard(nextGapComponent.component.id)}
+          >
+            Phân công tiếp: {nextGapComponent.component.name} →
+          </Button>
+        )}
       </div>
     )}
 
@@ -603,7 +706,7 @@ export function EvaluatorAssignmentManagementPage() {
           </section>
         )}
 
-        <div className={canManage ? 'grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_410px]' : 'space-y-6'}>
+        <div className={canManage ? 'grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_395px] xl:pr-14' : 'space-y-6'}>
           <div className="min-w-0 space-y-5">
             {periodId && coverageRows.length > 0 && (
               <section
@@ -876,7 +979,7 @@ export function EvaluatorAssignmentManagementPage() {
                       setPeriodId(event.target.value)
                       setComponentId('')
                       setStudentId('')
-                      setEvaluatorId('')
+                      setSelectedEvaluatorIds([])
                       setEvaluatorFilter('')
                       setCandidateBlocker(null)
                       setFieldErrors(current => ({ ...current, periodId: undefined, componentId: undefined, studentId: undefined, evaluatorId: undefined }))
@@ -905,7 +1008,7 @@ export function EvaluatorAssignmentManagementPage() {
                     onChange={event => {
                       setComponentId(event.target.value)
                       setStudentId('')
-                      setEvaluatorId('')
+                      setSelectedEvaluatorIds([])
                       setEvaluatorFilter('')
                       setCandidateBlocker(null)
                       setFieldErrors(current => ({ ...current, componentId: undefined, studentId: undefined, evaluatorId: undefined }))
@@ -962,7 +1065,7 @@ export function EvaluatorAssignmentManagementPage() {
                                   ? selectedStudentIds.filter(id => id !== student.studentId)
                                   : [...selectedStudentIds, student.studentId]
                                 setStudentId(next.join(','))
-                                setEvaluatorId('')
+                                setSelectedEvaluatorIds([])
                                 setFieldErrors(current => ({ ...current, studentId: undefined, evaluatorId: undefined }))
                               }}
                             />
@@ -1016,19 +1119,57 @@ export function EvaluatorAssignmentManagementPage() {
                   </InlineAlert>
                 )}
 
-                <div className="flex flex-col">
-                  <div className="flex items-center justify-between gap-2">
-                    <label className="text-sm font-medium text-ink-soft" htmlFor="evaluator-id">Người chấm</label>
+                <fieldset
+                  className="min-w-0 space-y-2"
+                  disabled={busy || candidatesLoading || !periodId || Boolean(candidateBlocker)}
+                  aria-invalid={Boolean(fieldErrors.evaluatorId)}
+                  aria-describedby={fieldErrors.evaluatorId ? 'evaluator-id-error' : undefined}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <legend className="text-sm font-medium text-ink-soft">
+                      Người chấm
+                      {targetReady && !candidateBlocker && remainingSlots > 0 && (
+                        <span className="ml-1.5 rounded-full bg-primary-subtle px-2 py-0.5 font-mono text-xs font-semibold text-primary">
+                          Đã chọn {selectedEvaluatorIds.length}/{remainingSlots}
+                        </span>
+                      )}
+                    </legend>
                     {targetReady && !candidateBlocker && (
                       <span className="text-xs text-ink-muted">
                         {candidatesLoading ? 'Đang tải…' : `${eligibleEvaluators.length} ứng viên hợp lệ`}
                       </span>
                     )}
                   </div>
-                  {eligibleEvaluators.length > 5 && (
+
+                  {targetReady && !candidateBlocker && !candidatesLoading && remainingSlots > 1 && filteredEvaluators.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-canvas px-2.5 py-1.5 text-xs">
+                      <span className="text-ink-muted">Chọn tối đa {remainingSlots} người cùng lúc</span>
+                      {selectedEvaluatorIds.length > 0 ? (
+                        <button
+                          type="button"
+                          className="font-semibold text-primary hover:underline"
+                          disabled={busy}
+                          onClick={() => setSelectedEvaluatorIds([])}
+                        >
+                          Bỏ chọn ({selectedEvaluatorIds.length})
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="font-semibold text-primary hover:underline"
+                          disabled={busy}
+                          onClick={selectQuickRemaining}
+                        >
+                          Chọn nhanh {Math.min(remainingSlots, filteredEvaluators.length)} người
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {eligibleEvaluators.length > 5 && !candidateBlocker && remainingSlots > 0 && (
                     <input
                       type="search"
-                      className="mt-1.5 mb-1 min-h-10 w-full rounded-lg border border-hairline bg-card px-3 text-xs text-ink placeholder:text-ink-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      className="min-h-10 w-full rounded-lg border border-hairline bg-card px-3 text-xs text-ink placeholder:text-ink-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                       placeholder="Lọc nhanh theo tên hoặc bộ môn…"
                       value={evaluatorFilter}
                       onChange={e => setEvaluatorFilter(e.target.value)}
@@ -1036,67 +1177,112 @@ export function EvaluatorAssignmentManagementPage() {
                       disabled={busy || candidatesLoading || !periodId}
                     />
                   )}
-                  <select
-                    id="evaluator-id"
-                    aria-invalid={Boolean(fieldErrors.evaluatorId)}
-                    aria-describedby={fieldErrors.evaluatorId ? 'evaluator-id-error' : undefined}
-                    required
-                    className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 text-sm font-normal text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                    value={evaluatorId}
-                    onChange={event => {
-                      const selected = eligibleEvaluators.find(item => item.userId === Number(event.target.value))
-                      setEvaluatorId(event.target.value)
-                      if (selected && !selected.evaluationTypes.includes(evaluationType)) setEvaluationType(selected.evaluationTypes[0] ?? 'LECTURER')
-                      setFieldErrors(current => ({ ...current, evaluatorId: undefined }))
-                    }}
-                    disabled={busy || candidatesLoading || !periodId || Boolean(candidateBlocker)}
-                  >
-                    <option value="">
-                      {candidatesLoading
-                        ? 'Đang tải người chấm…'
-                        : candidateBlocker
-                          ? 'Hoàn tất điều kiện trên để tải ứng viên'
-                          : 'Chọn người chấm'}
-                    </option>
-                    {filteredEvaluators.map(item => (
-                      <option key={item.userId} value={item.userId}>
-                        {item.displayName} · {item.departmentName} · {item.evaluationTypes.map(displayLabel).join(' / ')}
-                      </option>
-                    ))}
-                  </select>
-                  {fieldErrors.evaluatorId && <span id="evaluator-id-error" className="mt-1 block text-xs text-status-error-text">{fieldErrors.evaluatorId}</span>}
-                </div>
 
-                {selectedCandidateObj && (
-                  <div className="flex items-center gap-3 rounded-lg border border-primary/30 bg-primary-subtle/30 px-3 py-2.5 text-xs">
-                    <Avatar name={selectedCandidateObj.displayName} size="sm" />
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold text-ink">{selectedCandidateObj.displayName}</p>
-                      <p className="truncate text-ink-muted">{selectedCandidateObj.departmentName}</p>
+                  {!targetReady ? (
+                    <p className="rounded-lg border border-dashed border-hairline bg-canvas/50 px-3 py-3 text-xs text-ink-muted">
+                      Chọn đợt và thành phần đánh giá phía trên để tải danh sách ứng viên hợp lệ.
+                    </p>
+                  ) : candidateBlocker ? (
+                    <p className="rounded-lg border border-dashed border-hairline bg-canvas/50 px-3 py-3 text-xs text-ink-muted">
+                      Hoàn tất điều kiện trên rồi bấm làm mới để nạp danh sách ứng viên.
+                    </p>
+                  ) : candidatesLoading ? (
+                    <p role="status" className="rounded-lg border border-hairline bg-canvas/50 px-3 py-3 text-xs text-ink-muted">
+                      Đang tải danh sách ứng viên hợp lệ…
+                    </p>
+                  ) : selectedCoverage?.complete && remainingSlots === 0 ? (
+                    <div className="space-y-2.5 rounded-lg border border-status-success-border bg-status-success-bg p-3 text-xs text-status-success-text">
+                      <p className="font-semibold">
+                        Thành phần này đã đủ người chấm ({selectedCoverage.assigned}/{selectedCoverage.required}).
+                      </p>
+                      <p>Dùng nút <strong>Thay thế</strong> hoặc <strong>Thu hồi</strong> ở danh sách bên trái nếu cần đổi giám khảo.</p>
+                      {nextGapComponent && (
+                        <button
+                          type="button"
+                          className="inline-flex min-h-9 items-center rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover"
+                          onClick={() => handleSelectComponentCard(nextGapComponent.component.id)}
+                        >
+                          Chuyển sang: {nextGapComponent.component.name} →
+                        </button>
+                      )}
                     </div>
+                  ) : filteredEvaluators.length > 0 ? (
+                    <div className="max-h-64 space-y-2 overflow-y-auto pr-0.5">
+                      {filteredEvaluators.map(item => {
+                        const checked = selectedEvaluatorIds.includes(item.userId)
+                        const capReached = !checked && remainingSlots > 1 && selectedEvaluatorIds.length >= remainingSlots
+                        return (
+                          <label
+                            key={item.userId}
+                            title={capReached ? `Đã chọn đủ ${remainingSlots} người chấm cho thành phần này` : undefined}
+                            className={`flex items-center gap-2.5 rounded-xl border p-2.5 text-xs transition-all ${
+                              checked
+                                ? 'border-primary bg-primary-subtle/40 ring-1 ring-primary/25 cursor-pointer'
+                                : capReached
+                                  ? 'border-hairline bg-canvas/40 opacity-55 cursor-not-allowed'
+                                  : 'border-hairline bg-card hover:border-primary/40 hover:bg-canvas/50 cursor-pointer'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              disabled={busy || capReached}
+                              onChange={() => toggleEvaluator(item)}
+                              aria-label={`${item.displayName} · ${item.departmentName}`}
+                              className="h-4 w-4 shrink-0 rounded border-line-strong text-primary accent-[var(--color-primary)]"
+                            />
+                            <Avatar name={item.displayName} size="sm" />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-semibold text-ink">{item.displayName}</p>
+                              <p className="truncate text-xs text-ink-muted">{item.departmentName}</p>
+                            </div>
+                            <span className="shrink-0 rounded-md border border-hairline bg-canvas px-2 py-0.5 text-xs font-medium text-ink-soft">
+                              {item.evaluationTypes.map(displayLabel).join(' / ')}
+                            </span>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  ) : eligibleEvaluators.length > 0 ? (
+                    <p className="rounded-lg border border-dashed border-hairline bg-canvas/50 px-3 py-3 text-xs text-ink-muted">
+                      Không có ứng viên nào khớp từ khóa &ldquo;{evaluatorFilter}&rdquo;.
+                    </p>
+                  ) : null}
+
+                  {fieldErrors.evaluatorId && <span id="evaluator-id-error" className="block text-xs text-status-error-text">{fieldErrors.evaluatorId}</span>}
+                </fieldset>
+
+                {roleOptions.length > 1 ? (
+                  <label className="text-sm font-medium text-ink-soft" htmlFor="evaluation-type">
+                    Vai trò đánh giá
+                    <select
+                      id="evaluation-type"
+                      className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 text-sm font-normal text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      value={evaluationType}
+                      onChange={event => setEvaluationType(event.target.value as EvaluatorRole)}
+                      disabled={busy || selectedEvaluatorIds.length === 0}
+                    >
+                      {roleOptions.map(type => <option key={type} value={type}>{displayLabel(type)}</option>)}
+                    </select>
+                  </label>
+                ) : (
+                  <div className="flex items-center justify-between rounded-lg border border-hairline bg-canvas/60 px-3 py-2 text-xs">
+                    <span className="font-medium text-ink-muted">Vai trò đánh giá</span>
+                    <span className="font-semibold text-ink">{displayLabel(roleOptions[0] ?? evaluationType)}</span>
                   </div>
                 )}
-
-                <label className="text-sm font-medium text-ink-soft" htmlFor="evaluation-type">
-                  Vai trò đánh giá
-                  <select
-                    id="evaluation-type"
-                    className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 text-sm font-normal text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                    value={evaluationType}
-                    onChange={event => setEvaluationType(event.target.value as EvaluatorRole)}
-                    disabled={busy || !evaluatorId}
-                  >
-                    {roleOptions.map(type => <option key={type} value={type}>{displayLabel(type)}</option>)}
-                  </select>
-                </label>
 
                 <div className="pt-1">
                   <Button
                     type="submit"
                     className="w-full justify-center"
-                    disabled={busy || candidatesLoading || eligiblePeriods.length === 0 || !evaluatorId || !targetReady || Boolean(candidateBlocker) || (selectedComponent?.scope === 'INDIVIDUAL' && identities.loading)}
+                    disabled={busy || candidatesLoading || eligiblePeriods.length === 0 || selectedEvaluatorIds.length === 0 || remainingSlots === 0 || !targetReady || Boolean(candidateBlocker) || (selectedComponent?.scope === 'INDIVIDUAL' && identities.loading)}
                   >
-                    {busy ? 'Đang lưu…' : 'Phân công người chấm'}
+                    {busy
+                      ? (assignProgress && assignProgress.total > 1 ? `Đang phân công (${assignProgress.done}/${assignProgress.total})…` : 'Đang lưu…')
+                      : selectedEvaluatorIds.length > 1
+                        ? `Phân công ${selectedEvaluatorIds.length} người chấm`
+                        : 'Phân công người chấm'}
                   </Button>
                 </div>
               </form>
@@ -1104,21 +1290,15 @@ export function EvaluatorAssignmentManagementPage() {
               {periods.length === 0 && <p className="mt-3 text-sm text-status-warning-text">Chưa có đợt đánh giá thuộc phạm vi quản lý của bạn.</p>}
               {periods.length > 0 && eligiblePeriods.length === 0 && <p className="mt-3 text-sm text-status-warning-text">Chưa có đợt đánh giá đang diễn ra để phân công.</p>}
               {periodId && publishedComponents.length === 0 && <p className="mt-3 text-sm text-status-warning-text">Đợt đã chọn chưa có phương án đánh giá được công bố.</p>}
-              {targetReady && !candidatesLoading && !candidateBlocker && eligibleEvaluators.length === 0 && (
-                selectedCoverage?.complete ? (
-                  <p className="mt-3 rounded-lg border border-status-success-border bg-status-success-bg p-3 text-xs text-status-success-text">
-                    Thành phần này đã đủ số người chấm theo yêu cầu ({selectedCoverage.assigned}/{selectedCoverage.required}). Dùng nút <strong>Thay thế</strong> hoặc <strong>Thu hồi</strong> ở danh sách bên trái nếu cần đổi giám khảo.
-                  </p>
-                ) : (
-                  <div className="mt-3 space-y-2 rounded-lg border border-status-warning-border bg-status-warning-bg p-3 text-xs text-status-warning-text">
-                    <p>Hệ thống chưa tìm thấy người chấm hợp lệ cho thành phần và đối tượng đã chọn. Các thành viên Hội đồng phù hợp có thể đã được phân công hoặc vướng xung đột lợi ích (GVHD/Mentor của đồ án).</p>
-                    {!paths.admin && (
-                      <Link to={`/department/projects/${projectId}/defense`} className="inline-flex font-semibold underline underline-offset-4">
-                        Kiểm tra & bổ sung thành viên Hội đồng →
-                      </Link>
-                    )}
-                  </div>
-                )
+              {targetReady && !candidatesLoading && !candidateBlocker && !selectedCoverage?.complete && eligibleEvaluators.length === 0 && (
+                <div className="mt-3 space-y-2 rounded-lg border border-status-warning-border bg-status-warning-bg p-3 text-xs text-status-warning-text">
+                  <p>Hệ thống chưa tìm thấy người chấm hợp lệ cho thành phần và đối tượng đã chọn. Các thành viên Hội đồng phù hợp có thể đã được phân công hoặc vướng xung đột lợi ích (GVHD/Mentor của đồ án).</p>
+                  {!paths.admin && (
+                    <Link to={`/department/projects/${projectId}/defense`} className="inline-flex font-semibold underline underline-offset-4">
+                      Kiểm tra & bổ sung thành viên Hội đồng →
+                    </Link>
+                  )}
+                </div>
               )}
             </section>
           )}

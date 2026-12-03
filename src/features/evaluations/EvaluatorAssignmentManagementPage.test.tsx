@@ -173,7 +173,7 @@ describe('EvaluatorAssignmentManagementPage', () => {
     fireEvent.change(await screen.findByLabelText('Đợt đánh giá'), { target: { value: '7' } })
     fireEvent.change(screen.getByLabelText('Thành phần đánh giá'), { target: { value: '42' } })
     await waitFor(() => expect(api.getEligibleEvaluators).toHaveBeenCalledWith(2, 7, { componentId: 42, scope: 'COMMON', majorId: null, studentId: null }, 1, 100, expect.any(AbortSignal)))
-    fireEvent.change(screen.getByLabelText('Người chấm'), { target: { value: '6' } })
+    fireEvent.click(await screen.findByRole('checkbox', { name: /GV Trần/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Phân công người chấm' }))
     await waitFor(() => expect(api.assignEvaluator).toHaveBeenCalledWith(2, { evaluatorId: 6, projectPeriodId: 7, evaluationType: 'LECTURER', componentId: 42, scope: 'COMMON', majorId: null, studentId: null }))
   })
@@ -206,8 +206,7 @@ describe('EvaluatorAssignmentManagementPage', () => {
     expect(searchInput).toBeDefined()
 
     fireEvent.change(searchInput, { target: { value: 'Phần mềm' } })
-    const select = screen.getByLabelText('Người chấm') as HTMLSelectElement
-    expect(select.querySelectorAll('option')).toHaveLength(4)
+    expect(screen.getAllByRole('checkbox')).toHaveLength(3)
   })
 
   it('displays D17 EVALUATOR_ROLE_CONFLICT explicitly when supervisor COI occurs on assign', async () => {
@@ -222,8 +221,7 @@ describe('EvaluatorAssignmentManagementPage', () => {
     renderPage()
     fireEvent.change(await screen.findByLabelText('Đợt đánh giá'), { target: { value: '7' } })
     fireEvent.change(screen.getByLabelText('Thành phần đánh giá'), { target: { value: '42' } })
-    await screen.findByRole('option', { name: /GV Trần/ })
-    fireEvent.change(screen.getByLabelText('Người chấm'), { target: { value: '6' } })
+    fireEvent.click(await screen.findByRole('checkbox', { name: /GV Trần/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Phân công người chấm' }))
     expect(await screen.findByText(/Xung đột lợi ích giữa hướng dẫn và đánh giá/)).toBeTruthy()
   })
@@ -247,5 +245,36 @@ describe('EvaluatorAssignmentManagementPage', () => {
     expect(await screen.findByText('Chưa thể nạp danh sách người chấm')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Mở Hội đồng bảo vệ →' }).getAttribute('href')).toBe('/department/projects/2/defense')
     expect(screen.getByRole('link', { name: 'Mở Hồ sơ COLD →' }).getAttribute('href')).toBe('/department/projects/2/cold-reports')
+  })
+
+  it('assigns multiple selected evaluators in one batch and caps selection to remaining required slots', async () => {
+    api.getProjectPeriods.mockResolvedValue({ items: [{ id: 7, name: 'Đợt bảo vệ', semesterName: 'Fall 2026', periodType: 'EVALUATION', status: 'ACTIVE', rubricId: 4 }], page: 1, pageSize: 100, totalCount: 1 })
+    api.getEvaluationSchemes.mockResolvedValue([{
+      id: 31, rootId: 31, version: 1, projectId: 2, projectPeriodId: 7, name: 'Scheme Fall', status: 'PUBLISHED', passThreshold: 5, concurrencyToken: 'scheme-token', policyVersionId: 6, calculationRule: 'RULE', students: [],
+      components: [{ id: 42, name: 'Chung — Cold', scope: 'COMMON', stage: 'COLD', majorId: null, rubricId: 4, projectWeightPercent: 12, studentWeightPercent: 12, requiredEvaluators: 2 }],
+    }])
+    api.getEligibleEvaluators.mockResolvedValue({
+      items: [
+        { userId: 6, displayName: 'GV Một', departmentId: 1, departmentName: 'SE', evaluationTypes: ['LECTURER'] },
+        { userId: 7, displayName: 'GV Hai', departmentId: 2, departmentName: 'MKT', evaluationTypes: ['LECTURER'] },
+        { userId: 8, displayName: 'GV Ba', departmentId: 1, departmentName: 'SE', evaluationTypes: ['LECTURER'] },
+      ],
+      page: 1, pageSize: 100, totalCount: 3,
+    })
+    api.assignEvaluator.mockResolvedValue({ id: 99 })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: /Chung — Cold/ }))
+    const cb1 = await screen.findByRole('checkbox', { name: /GV Một/ }) as HTMLInputElement
+    const cb2 = screen.getByRole('checkbox', { name: /GV Hai/ }) as HTMLInputElement
+    const cb3 = screen.getByRole('checkbox', { name: /GV Ba/ }) as HTMLInputElement
+
+    fireEvent.click(cb1)
+    fireEvent.click(cb2)
+    expect(cb3.disabled).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Phân công 2 người chấm' }))
+    await waitFor(() => expect(api.assignEvaluator).toHaveBeenCalledTimes(2))
+    expect(api.assignEvaluator).toHaveBeenNthCalledWith(1, 2, { evaluatorId: 6, projectPeriodId: 7, evaluationType: 'LECTURER', componentId: 42, scope: 'COMMON', majorId: null, studentId: null })
+    expect(api.assignEvaluator).toHaveBeenNthCalledWith(2, 2, { evaluatorId: 7, projectPeriodId: 7, evaluationType: 'LECTURER', componentId: 42, scope: 'COMMON', majorId: null, studentId: null })
   })
 })
