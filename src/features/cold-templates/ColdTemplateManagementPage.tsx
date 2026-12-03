@@ -13,6 +13,7 @@ import { Pagination } from '../../components/ui/Pagination'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { useClientPagination } from '../../components/ui/useClientPagination'
 import { HttpError } from '../../services/http/http-client'
+import { humanizeHttpError } from '../../services/http/humanize-http-error'
 import { createColdTemplate, getColdTemplateItExample, getColdTemplates } from '../../services/api/cold-templates.api'
 import type { ColdReportInput, ColdTemplate } from '../../services/api/cold-templates.api'
 import { applyColdChecklist } from '../../services/api/cold.api'
@@ -42,6 +43,7 @@ function errorMessage(reason: unknown): string {
   if (reason instanceof HttpError) {
     if (reason.status === 403) return 'Bạn chỉ được tạo template cho ngành/khoa của mình (yêu cầu đúng ngành của Khoa và kỳ Đánh giá hoặc Bàn giao cuối kỳ).'
     if (reason.status === 400 || reason.status === 422) return 'Dữ liệu chưa hợp lệ. Cần ít nhất 1 đầu mục báo cáo, mã phải viết HOA không dấu (A-Z, 0-9, _) tối đa 30 ký tự.'
+    return humanizeHttpError(reason, 'Không thể xử lý yêu cầu lúc này. Vui lòng thử lại.')
   }
   return 'Không thể kết nối. Hãy thử lại.'
 }
