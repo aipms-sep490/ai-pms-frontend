@@ -548,8 +548,8 @@ export function EvaluatorAssignmentManagementPage() {
             </div>
             <div className="grid gap-3 md:grid-cols-2">
               {committees !== null && (
-                <div className="flex items-center justify-between gap-3 rounded-lg border border-hairline bg-card p-3">
-                  <div className="min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-card p-3">
+                  <div className="min-w-[200px] flex-1">
                     <div className="flex items-center gap-1.5">
                       <span className={`material-symbols-outlined text-[18px] ${confirmedCommittee ? 'text-status-success-text' : 'text-status-warning-text'}`} aria-hidden="true">
                         {confirmedCommittee ? 'check_circle' : 'error'}
@@ -573,8 +573,8 @@ export function EvaluatorAssignmentManagementPage() {
                 </div>
               )}
               {hasColdComponent && coldProgress !== null && (
-                <div className="flex items-center justify-between gap-3 rounded-lg border border-hairline bg-card p-3">
-                  <div className="min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-card p-3">
+                  <div className="min-w-[200px] flex-1">
                     <div className="flex items-center gap-1.5">
                       <span className={`material-symbols-outlined text-[18px] ${coldLocked ? 'text-status-success-text' : 'text-status-warning-text'}`} aria-hidden="true">
                         {coldLocked ? 'check_circle' : 'error'}
@@ -976,18 +976,32 @@ export function EvaluatorAssignmentManagementPage() {
                 )}
 
                 {candidateBlocker && (
-                  <InlineAlert
-                    tone="warning"
-                    action={
-                      !paths.admin ? (
-                        <div className="flex flex-wrap items-center gap-2">
+                  <InlineAlert tone="warning">
+                    <div className="space-y-2.5">
+                      <p className="font-semibold">Chưa thể nạp danh sách người chấm</p>
+                      {candidateBlocker.codes.length > 1 ? (
+                        <ul className="list-disc space-y-1 pl-4 text-xs leading-relaxed">
+                          {candidateBlocker.codes.map(code => (
+                            <li key={code}>{blockerDescription(code) || candidateBlocker.message}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-xs leading-relaxed">{candidateBlocker.message}</p>
+                      )}
+                      {!paths.admin && (
+                        candidateBlocker.codes.includes('DEFENSE_COMMITTEE_REQUIRED') ||
+                        candidateBlocker.codes.includes('COLD_PACKAGE_REQUIRED') ||
+                        candidateBlocker.codes.includes('COLD_PACKAGE_INCOMPLETE') ||
+                        candidateBlocker.codes.includes('FINAL_PACKAGE_REQUIRED')
+                      ) && (
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
                           {candidateBlocker.codes.includes('DEFENSE_COMMITTEE_REQUIRED') && (
                             <Link to={`/department/projects/${projectId}/defense`} className="inline-flex min-h-9 items-center rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover">
                               Mở Hội đồng bảo vệ →
                             </Link>
                           )}
                           {(candidateBlocker.codes.includes('COLD_PACKAGE_REQUIRED') || candidateBlocker.codes.includes('COLD_PACKAGE_INCOMPLETE')) && (
-                            <Link to={`/department/projects/${projectId}/cold-reports`} className="inline-flex min-h-9 items-center rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover">
+                            <Link to={`/department/projects/${projectId}/cold-reports`} className="inline-flex min-h-9 items-center rounded-lg border border-primary bg-card px-3 text-xs font-semibold text-primary hover:bg-primary-subtle">
                               Mở Hồ sơ COLD →
                             </Link>
                           )}
@@ -997,19 +1011,8 @@ export function EvaluatorAssignmentManagementPage() {
                             </Link>
                           )}
                         </div>
-                      ) : undefined
-                    }
-                  >
-                    <p className="font-semibold">Chưa thể nạp danh sách người chấm</p>
-                    {candidateBlocker.codes.length > 1 ? (
-                      <ul className="mt-1 list-disc space-y-1 pl-4 text-xs">
-                        {candidateBlocker.codes.map(code => (
-                          <li key={code}>{blockerDescription(code) || candidateBlocker.message}</li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="mt-1 text-xs">{candidateBlocker.message}</p>
-                    )}
+                      )}
+                    </div>
                   </InlineAlert>
                 )}
 
