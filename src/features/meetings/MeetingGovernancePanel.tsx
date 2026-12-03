@@ -88,6 +88,8 @@ export function MeetingGovernancePanel({ meeting, concurrencyToken, candidates, 
   const [linkPrimaryMajorId, setLinkPrimaryMajorId] = useState(defaultMajorId)
   const [decisionOpen, setDecisionOpen] = useState(false)
   const [actionOpen, setActionOpen] = useState(false)
+  const [supersedingDecisionId, setSupersedingDecisionId] = useState<number | null>(null)
+  const [supersedeContent, setSupersedeContent] = useState('')
 
   const [currentMinDueAt] = useState(() => toMeetingInput(new Date().toISOString()))
 
@@ -163,6 +165,21 @@ export function MeetingGovernancePanel({ meeting, concurrencyToken, candidates, 
       setDecisions(current => [created, ...current])
       setDecision('')
     }, 'Đã ghi nhận kết luận. Dữ liệu cuộc họp đang được tải lại.')
+  }
+
+  function submitSupersedeDecision(event: FormEvent<HTMLFormElement>, originalId: number) {
+    event.preventDefault()
+    const content = supersedeContent.trim()
+    if (!content) return
+    void run(async () => {
+      const replacement = await api.supersedeMeetingDecision(meeting.id, originalId, content, concurrencyToken)
+      setDecisions(current => [
+        replacement,
+        ...current.map(d => (d.id === originalId ? { ...d, supersededByDecisionId: replacement.id } : d)),
+      ])
+      setSupersedingDecisionId(null)
+      setSupersedeContent('')
+    }, `Đã ghi nhận quyết định thay thế #${originalId} (giữ nguyên chuỗi lịch sử append-only).`)
   }
 
   function handleDueAtChange(val: string) {
@@ -333,12 +350,77 @@ export function MeetingGovernancePanel({ meeting, concurrencyToken, candidates, 
             </div>
             {decisions.length ? (
               <ol className="mtg-feedback-list">
-                {decisions.map(item => (
-                  <li key={item.id}>
-                    <time dateTime={item.decidedAt}>{formatMeetingTime(item.decidedAt)}{item.decidedByName ? ` · ${item.decidedByName}` : ''}</time>
-                    <p className="mtg-prose">{item.content}</p>
-                  </li>
-                ))}
+                {decisions.map(item => {
+                  const isSuperseded = Boolean(item.supersededByDecisionId)
+                  const supersedes = decisions.find(d => d.supersededByDecisionId === item.id)
+                  return (
+                    <li key={item.id}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs font-semibold text-ink-muted">#{item.id}</span>
+                          <time dateTime={item.decidedAt}>{formatMeetingTime(item.decidedAt)}{item.decidedByName ? ` · ${item.decidedByName}` : ''}</time>
+                          {isSuperseded && (
+                            <span className="rounded-full border border-status-warning-border bg-status-warning-bg px-2 py-0.5 text-xs font-semibold text-status-warning-text">
+                              Đã được thay thế bởi #{item.supersededByDecisionId}
+                            </span>
+                          )}
+                          {supersedes && (
+                            <span className="rounded-full border border-primary/30 bg-primary-subtle px-2 py-0.5 text-xs font-semibold text-primary">
+                              Thay thế cho #{supersedes.id}
+                            </span>
+                          )}
+                        </div>
+                        {mayRecordDecision && !isSuperseded && (
+                          <button
+                            type="button"
+                            className="mtg-text-button text-xs"
+                            disabled={controlsDisabled}
+                            onClick={() => {
+                              setSupersedingDecisionId(supersedingDecisionId === item.id ? null : item.id)
+                              setSupersedeContent('')
+                            }}
+                          >
+                            {supersedingDecisionId === item.id ? 'Đóng thay thế' : 'Thay thế quyết định'}
+                          </button>
+                        )}
+                      </div>
+                      <p className={`mtg-prose ${isSuperseded ? 'line-through text-ink-muted' : ''}`}>{item.content}</p>
+                      {mayRecordDecision && supersedingDecisionId === item.id && !isSuperseded && (
+                        <form className="mtg-form mt-2" onSubmit={e => submitSupersedeDecision(e, item.id)}>
+                          <label>
+                            Nội dung quyết định mới thay thế cho #{item.id}
+                            <textarea
+                              rows={2}
+                              maxLength={4000}
+                              required
+                              value={supersedeContent}
+                              disabled={controlsDisabled}
+                              onChange={e => setSupersedeContent(e.target.value)}
+                              placeholder="Nhập nội dung kết luận mới (bản cũ vẫn lưu nguyên lịch sử)…"
+                            />
+                          </label>
+                          <div className="flex items-center gap-2">
+                            <button
+                              className="mtg-button mtg-button--secondary"
+                              disabled={controlsDisabled || !supersedeContent.trim()}
+                              type="submit"
+                            >
+                              {busy ? 'Đang lưu…' : 'Xác nhận thay thế'}
+                            </button>
+                            <button
+                              type="button"
+                              className="mtg-text-button"
+                              disabled={controlsDisabled}
+                              onClick={() => { setSupersedingDecisionId(null); setSupersedeContent('') }}
+                            >
+                              Hủy
+                            </button>
+                          </div>
+                        </form>
+                      )}
+                    </li>
+                  )
+                })}
               </ol>
             ) : (
               <p className="mtg-help">Chưa có kết luận được ghi nhận.</p>

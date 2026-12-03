@@ -23,6 +23,8 @@ export const addMeetingFeedback = (id: number, feedbackText: string, concurrency
 export const getMeetingDecisions = (id: number, signal?: AbortSignal) => httpGet<PagedResult<MeetingDecision>>(`/meetings/${id}/decisions?page=1&pageSize=100`, signal)
 export const getMeetingActionItems = (id: number, signal?: AbortSignal) => httpGet<PagedResult<MeetingActionItem>>(`/meetings/${id}/action-items?page=1&pageSize=100`, signal)
 export const createMeetingDecision = (id: number, content: string, concurrencyToken: string) => httpPost<MeetingDecision>(`/meetings/${id}/decisions`, { content, concurrencyToken })
+export const supersedeMeetingDecision = (meetingId: number, decisionId: number, content: string, concurrencyToken: string) =>
+  httpPost<MeetingDecision>(`/meetings/${meetingId}/decisions/${decisionId}/supersede`, { content, concurrencyToken })
 export const createMeetingActionItem = (id: number, body: SaveMeetingActionItem) => httpPost<MeetingActionItem>(`/meetings/${id}/action-items`, body)
 export const updateMeetingActionItem = (meetingId: number, actionId: number, body: SaveMeetingActionItem) => httpPut<MeetingActionItem>(`/meetings/${meetingId}/action-items/${actionId}`, body)
 

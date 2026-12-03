@@ -8,6 +8,7 @@ import { Button } from '../../components/ui/Button'
 import { ActionVerdict } from '../../components/ui/ActionVerdict'
 import { InlineAlert } from '../../components/ui/InlineAlert'
 import { StatTileRow } from '../../components/ui/StatTileRow'
+import { ImpactDiffSheet } from '../../components/ui/WorkspacePrimitives'
 import { useActionConfirmation } from '../../components/ui/useActionConfirmation'
 import * as results from '../../services/api/project-results.api'
 import { HttpError } from '../../services/http/http-client'
@@ -116,16 +117,20 @@ export function ResultPublicationPage() {
     } finally { lock.current = false; setBusy(false) }
   }
 
-  async function publishBatch() {
+  const [batchDiffOpen, setBatchDiffOpen] = useState(false)
+
+  async function executePublishBatch() {
     if (lock.current || !canPublish || !preview?.canPublish || !confirmed || confirmed !== capabilities.data) return
     lock.current = true; setBusy(true)
     const current = version.current, token = preview.confirmationToken
     try {
-      if (await requestConfirmation({ title: 'Công bố hàng loạt toàn nhóm?', description: 'Ghi đồng thời kết quả đồ án và toàn bộ sinh viên trong 1 giao dịch nguyên tử (điểm + nhận xét). Không thể hoàn tác trực tiếp.', confirmLabel: 'Công bố toàn nhóm', danger: true }) === null || current !== version.current || !publicationAuthority.current.allowed || publicationAuthority.current.projectId !== projectId || publicationAuthority.current.data !== confirmed) return
+      if (current !== version.current || !publicationAuthority.current.allowed || publicationAuthority.current.projectId !== projectId || publicationAuthority.current.data !== confirmed) return
       await results.publishBatchResults(projectId, token)
+      setBatchDiffOpen(false)
       capabilities.retry()
       if (current === version.current) { setStudentPanelRevision(v => v + 1); await load() }
     } catch (reason) {
+      setBatchDiffOpen(false)
       capabilities.retry()
       if (current !== version.current) return
       if (reason instanceof HttpError && reason.status === 409) await load()
@@ -136,8 +141,28 @@ export function ResultPublicationPage() {
     } finally { lock.current = false; setBusy(false) }
   }
 
+  function publishBatch() {
+    if (lock.current || !canPublish || !preview?.canPublish || !confirmed || confirmed !== capabilities.data) return
+    setBatchDiffOpen(true)
+  }
+
   return <WorkspacePage size="wide" className="academic-capability-page" title={canPublish ? 'Công bố kết quả đồ án' : 'Theo dõi kết quả đồ án'} eyebrow={labels.project || 'Kết quả đồ án'} backTo={paths.admin ? '/admin/access' : '/department/portfolio'} backLabel={paths.admin ? 'Quản trị hệ thống' : 'Danh mục đồ án'} description={canPublish ? 'Kiểm tra phương án đánh giá, hồ sơ bàn giao và kết quả trước khi công bố.' : 'Xem phương án đánh giá, hồ sơ bàn giao và kết quả trong chế độ theo dõi.'}>
     {confirmationDialog}
+    <ImpactDiffSheet
+      open={batchDiffOpen}
+      danger
+      busy={busy}
+      title="Công bố hàng loạt toàn nhóm?"
+      summary="Ghi đồng thời kết quả đồ án và toàn bộ sinh viên trong 1 giao dịch nguyên tử (điểm + nhận xét). Không thể hoàn tác trực tiếp."
+      confirmLabel="Công bố toàn nhóm"
+      rows={[
+        { label: 'Trạng thái công bố', before: 'Chưa công bố', after: 'Đã công bố chính thức toàn nhóm', highlight: 'danger' },
+        { label: 'Điểm xem trước', before: 'Bản xem trước', after: `${preview?.totalScore ?? '—'} / Ngưỡng ${preview?.passThreshold ?? '—'}`, highlight: 'neutral' },
+        { label: 'Kết luận', before: 'Chờ xác nhận', after: outcome(preview?.outcomeDetail ?? preview?.outcome ?? null), highlight: 'warning' },
+      ]}
+      onClose={() => setBatchDiffOpen(false)}
+      onConfirm={() => void executePublishBatch()}
+    />
     {!published && <ResourcePermissionNotice loading={capabilities.loading} error={capabilities.error} allowed={canPublish} reason={capabilities.reasonLabel('publish_project_result')} onRetry={capabilities.retry} />}
     <section className="workspace-surface space-y-3 p-4 sm:p-5"><h2 className="font-heading font-semibold">{canPublish ? 'Bước 1 · Đã chốt điểm và điều kiện' : 'Thông tin đánh giá và kết quả'}</h2><p className="text-sm text-ink-muted">Trình tự kiểm tra: hồ sơ bàn giao → phương án đánh giá đã công bố → phân công và điểm của người chấm → bản xem trước → xác nhận công bố. Điểm đồ án và từng sinh viên do hệ thống tính; chính sách cũ chỉ để tra cứu lịch sử.</p>{validId && <div className="flex flex-wrap gap-3"><Link className="inline-flex min-h-11 items-center font-semibold text-primary underline" to={paths.submission}>Kiểm tra hồ sơ bàn giao</Link><Link className="inline-flex min-h-11 items-center font-semibold text-primary underline" to={paths.scheme}>{capabilities.can('manage_evaluation_scheme') ? 'Quản lý phương án đánh giá' : 'Xem phương án đánh giá'}</Link><Link className="inline-flex min-h-11 items-center font-semibold text-primary underline" to={paths.evaluators}>{capabilities.can('manage_evaluators') ? 'Phân công người chấm' : 'Xem phân công người chấm'}</Link></div>}</section>
     {error && <div ref={errorSummary} tabIndex={-1} role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg p-4 text-sm text-status-error-text">{error}</div>}

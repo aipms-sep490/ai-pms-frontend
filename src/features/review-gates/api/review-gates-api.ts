@@ -1,4 +1,5 @@
 import { httpDelete, httpGet, httpGetBlob, httpPost, httpPostForm, httpPut } from '../../../services/http/http-client'
+import type { OfficePreview } from '../../../services/api/office-preview.api'
 import type { PagedResult } from '../../../types/backend/common.backend.types'
 import { requireGateToken, toTemplateRequest } from './review-gates-contract'
 import { safeEvidenceLink } from '../utils/evidence-link'
@@ -159,6 +160,42 @@ export interface SignedPreviewToken {
 
 export async function issueEvidencePreviewToken(projectId: string, gateCode: string, requirementId: string, version: number): Promise<SignedPreviewToken> {
   return httpPost<SignedPreviewToken>(`/projects/${encodeURIComponent(projectId)}/review-gates/${encodeURIComponent(gateCode)}/requirements/${encodeURIComponent(requirementId)}/evidence/${version}/preview-token`, {})
+}
+
+function normalizeApiSubpath(rawUrl: string): string {
+  const trimmed = rawUrl.trim()
+  if (trimmed.startsWith('/api/v1/')) return trimmed.slice('/api/v1'.length)
+  if (trimmed.startsWith('api/v1/')) return trimmed.slice('api/v1'.length)
+  return trimmed.startsWith('/') ? trimmed : `/${trimmed}`
+}
+
+/**
+ * Fetches gate evidence using the short-lived signed preview token + authenticated stream URL
+ * (avoiding 401 on unauthenticated iframe tags and preventing replay by outsiders).
+ */
+export async function fetchEvidenceViaPreviewToken(
+  projectId: string,
+  gateCode: string,
+  requirementId: string,
+  version: number,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const tokenRes = await issueEvidencePreviewToken(projectId, gateCode, requirementId, version)
+  const streamPath = normalizeApiSubpath(tokenRes.streamUrl)
+  return httpGetBlob(streamPath, { signal })
+}
+
+export async function getEvidenceSafePreview(
+  projectId: string,
+  gateCode: string,
+  requirementId: string,
+  version: number,
+  signal?: AbortSignal,
+): Promise<OfficePreview> {
+  return httpGet<OfficePreview>(
+    `/projects/${encodeURIComponent(projectId)}/review-gates/${encodeURIComponent(gateCode)}/requirements/${encodeURIComponent(requirementId)}/evidence/${version}/safe-preview`,
+    signal,
+  )
 }
 
 export async function submitSupervisorFeedback(

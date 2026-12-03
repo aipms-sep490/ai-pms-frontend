@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { env } from '../../../app/config/env'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Modal } from '../../../components/ui/Modal'
 import { StatTileRow } from '../../../components/ui'
+import { ContextualBlockerBanner } from '../../../components/ui/WorkspacePrimitives'
 import type { ProjectDto, SupervisorAssignmentDto, TeamDto } from '../../../types/backend'
 import { useCollaborationWorkspace, type Resource } from '../hooks/useCollaborationWorkspace'
 import { dateLabel, isOpenTask, isOverdue, summarizeMembers, taskStatusLabel, utcTimestamp } from '../utils/collaboration-workspace'
@@ -20,6 +21,7 @@ import type { ReviewSubmissionPayload } from '../../review-gates/components/Revi
 export function CollaborationWorkspace({ project, team, supervisor, currentUserId, executionCapabilities }: {
   project: ProjectDto; team?: TeamDto | null; supervisor?: SupervisorAssignmentDto | null; currentUserId?: number; executionCapabilities?: ProjectExecutionCapabilities
 }) {
+  const navigate = useNavigate()
   const data = useCollaborationWorkspace(project.id)
   const [selectedMember, setSelectedMember] = useState<number | null>(null)
   const [taskQuickFilter, setTaskQuickFilter] = useState<'all' | 'blocked' | 'overdue'>('all')
@@ -98,8 +100,38 @@ export function CollaborationWorkspace({ project, team, supervisor, currentUserI
     setReviewTimeline(updated)
   }
 
+  const normalizedProjectStatus = project.status.replaceAll('_', '').toUpperCase()
+  const activationBlocker = normalizedProjectStatus === 'SUPERVISORPENDING'
+    ? {
+        code: 'D18_ACTIVATION_LOCK',
+        title: 'Đồ án đang chờ kích hoạt (SUPERVISOR_PENDING)',
+        detail: 'Nhóm cần đủ GVHD/Mentor và toàn bộ thành viên ký Cam kết nhóm (Working Agreement) để mở khóa thao tác thực thi.',
+        actionLabel: 'Mở Cam kết nhóm',
+        actionPath: '/project/agreement',
+      }
+    : !['ACTIVE', 'FINALSUBMISSION', 'COMPLETED'].includes(normalizedProjectStatus)
+      ? {
+          code: project.status,
+          title: 'Đồ án chưa bước vào giai đoạn thực thi',
+          detail: 'Một số thao tác công việc và nộp minh chứng đang bị khóa cho đến khi đề cương được Bộ môn phê duyệt và kích hoạt.',
+          actionLabel: 'Xem trạng thái đề cương',
+          actionPath: '/project/status',
+        }
+      : null
+
   return <div className="collaboration-workspace">
     <ReviewGatesMockNotice />
+    {activationBlocker && (
+      <div className="mb-4">
+        <ContextualBlockerBanner
+          code={activationBlocker.code}
+          title={activationBlocker.title}
+          detail={activationBlocker.detail}
+          actionLabel={activationBlocker.actionLabel}
+          onAction={() => navigate(activationBlocker.actionPath)}
+        />
+      </div>
+    )}
     <header className="workspace-heading cw-page-heading">
       <div className="workspace-heading-copy"><span className="workspace-kicker cw-eyebrow">{team?.name || project.teamName || 'Nhóm đồ án'} <span> / </span> {project.code}</span>
         <h1>{isTeamLeader ? 'Điều phối đồ án' : 'Công việc của tôi'}</h1><p className="cw-page-description">{isTeamLeader ? 'Theo dõi tiến độ, phân công công việc và hỗ trợ nhóm xử lý vướng mắc.' : 'Ưu tiên việc được giao, hạn gần, vướng mắc và các mốc cần phối hợp.'}</p>
@@ -417,7 +449,10 @@ export function CollaborationWorkspace({ project, team, supervisor, currentUserI
         projectId={project.id}
         gateCode={activeGate?.code ?? 'G1'}
         canPin={project.status === 'ACTIVE'}
+        canCreateComment={project.status === 'ACTIVE'}
         canResolve={isTeamLeader && project.status === 'ACTIVE'}
+        isStudent
+        currentUserId={currentUserId}
       />
     </div>
     <footer className="cw-page-footer"><span>{data.updatedAt ? `Cập nhật lúc ${data.updatedAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' })}` : 'Đang tải thông tin nhóm…'}</span><span>{project.code} · {team?.code || project.teamName}</span></footer>

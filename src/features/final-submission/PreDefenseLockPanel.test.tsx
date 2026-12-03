@@ -11,6 +11,8 @@ vi.mock('../review-gates/api/project-checklists-api', () => ({
   reopenFinalLock: vi.fn(),
   getProjectGateChecklist: vi.fn().mockRejectedValue(new HttpError('not found', 404)),
   updateProjectChecklistItem: vi.fn(),
+  listChecklistTemplates: vi.fn().mockResolvedValue([]),
+  createProjectChecklistFromTemplate: vi.fn(),
 }))
 
 const mockedApi = vi.mocked(checklistApi)

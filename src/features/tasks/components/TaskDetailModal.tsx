@@ -14,6 +14,7 @@ import { TaskDisciplinePanel } from './TaskDisciplinePanel'
 import { TaskLifecycleStepper } from './TaskLifecycleStepper'
 import { TaskReviewCallout } from './TaskReviewCallout'
 import { TaskDependencyImpactPanel } from './TaskDependencyImpactPanel'
+import { TaskTaxonomyPanel } from './TaskTaxonomyPanel'
 import { useTaskExecutionCapabilities } from '../../execution/hooks/useTaskExecutionCapabilities'
 import { canUseTaskExecutionAction } from '../../execution/execution-authority'
 import * as disciplineApi from '../../projects/api/discipline-governance-api'
@@ -30,10 +31,12 @@ export function TaskDetailModal({
   taskId,
   onClose,
   onTaskUpdated,
+  onTaskDeleted,
 }: {
   taskId: number
   onClose: () => void
   onTaskUpdated?: () => void
+  onTaskDeleted?: (deleted: { id: number; title: string }) => void
 }) {
   const access = useExecutionAccess()
   const { project, routeBase, team, teamLoadError, retryTeam } = access
@@ -380,6 +383,16 @@ export function TaskDetailModal({
                   )}
                 </section>
 
+                {contextValid && (
+                  <TaskTaxonomyPanel
+                    projectId={project.id}
+                    task={task}
+                    canEdit={canUpdate}
+                    canEditCatalog={access.canManageStructure}
+                    onUpdated={reload}
+                  />
+                )}
+
                 {/* Deletion if eligible */}
                 {mayDelete && (
                   <div className="pt-2">
@@ -398,10 +411,12 @@ export function TaskDetailModal({
                         onCancel={() => setDeleting(false)}
                         onConfirm={() => {
                           if (!task.concurrencyToken) return
+                          const deletedInfo = { id: task.id, title: task.title }
                           void mutation.run(
                             () => services.task.deleteTask(task.id, task.concurrencyToken!),
                             () => {
                               onClose()
+                              onTaskDeleted?.(deletedInfo)
                               onTaskUpdated?.()
                             },
                             'Đã xóa công việc.'

@@ -13,6 +13,7 @@ import { TaskLifecycleStepper } from '../components/TaskLifecycleStepper'
 import { TaskReviewCallout } from '../components/TaskReviewCallout'
 import { TaskDependencyImpactPanel } from '../components/TaskDependencyImpactPanel'
 import { TaskCriteriaPanel } from '../components/TaskCriteriaPanel'
+import { TaskTaxonomyPanel } from '../components/TaskTaxonomyPanel'
 import { TaskBreakdownAiPanel } from '../../ai-suite/TaskSprintAiPanels'
 import { useTaskExecutionCapabilities } from '../../execution/hooks/useTaskExecutionCapabilities'
 import { canUseTaskExecutionAction } from '../../execution/execution-authority'
@@ -162,7 +163,7 @@ function TaskDetail({ id }: { id: number }) {
       <section className="ex-panel"><div className="ex-panel-heading"><h2>Lịch sử cập nhật</h2></div><div className="ex-padding">{historyLoading ? <ExState loading /> : historyError ? <ExState message={historyError} retry={reload} /> : history.length ? <ol className="ex-history">{[...history].sort((a,b) => utcTimestamp(b.changedAt) - utcTimestamp(a.changedAt) || b.id - a.id).map(item => <li key={item.id}><strong>{item.oldStatus ? taskStatusLabel(item.oldStatus) : 'Tạo công việc'} → {taskStatusLabel(item.newStatus)}</strong><time>{dateTimeLabel(item.changedAt)} · {item.changedByFullName}</time>{item.reason && <p>{item.reason}</p>}</li>)}</ol> : <p className="ex-muted">Chưa có thay đổi trạng thái.</p>}</div></section>
       <TaskEvidenceAndComments taskId={task.id} projectId={project.id} majors={project.majors ?? []} mentorMajorId={access.actor === 'mentor' ? access.supervisor?.majorId ?? null : null} canAddEvidence={canAddEvidence} />
       <TaskDisciplinePanel taskId={task.id} majors={project.majors} canManage={canManageDisciplines} />
-      {mayDelete && <><button className="ex-text-button ex-danger-text" onClick={() => setDeleting(true)}>Xóa công việc</button>{deleting && <ExConfirm title="Xóa công việc này?" description="Chỉ công việc chưa có phân công, liên kết hoặc lịch sử mới được xóa. Các công việc đã thực hiện nên chuyển sang trạng thái Đã hủy." busy={mutation.busy} onCancel={() => setDeleting(false)} onConfirm={() => { if (task.concurrencyToken) void mutation.run(() => services.task.deleteTask(task.id, task.concurrencyToken!), () => navigate(`${routeBase}/tasks`, { replace: true }), 'Đã xóa công việc.') }} />}</>}
+      {mayDelete && <><button className="ex-text-button ex-danger-text" onClick={() => setDeleting(true)}>Xóa công việc</button>{deleting && <ExConfirm title="Xóa công việc này?" description="Chỉ công việc chưa có phân công, liên kết hoặc lịch sử mới được xóa. Các công việc đã thực hiện nên chuyển sang trạng thái Đã hủy." busy={mutation.busy} onCancel={() => setDeleting(false)} onConfirm={() => { if (task.concurrencyToken) { const deletedInfo = { id: task.id, title: task.title }; void mutation.run(() => services.task.deleteTask(task.id, task.concurrencyToken!), () => navigate(`${routeBase}/tasks`, { replace: true, state: { deletedTask: deletedInfo } }), 'Đã xóa công việc.') } }} />}</>}
     </div><aside className="xl:col-span-4 space-y-5 min-w-0">
       <section className="ex-panel"><div className="ex-panel-heading"><h2>Cập nhật tiến độ</h2></div><div className="ex-padding">{canUpdateStatus ? <StatusEditor key={task.status} task={task} busy={mutation.busy} onSubmit={(newStatus, reason) => task.concurrencyToken ? mutation.run(() => services.task.updateTaskStatus(task.id, { newStatus, reason: reason.trim() || null, concurrencyToken: task.concurrencyToken! }), reload, 'Đã cập nhật trạng thái.') : Promise.resolve(false)} />
         : <p className="ex-muted">Người phụ trách, trưởng nhóm và giảng viên hướng dẫn có thể cập nhật trạng thái công việc.</p>}</div></section>
@@ -171,6 +172,15 @@ function TaskDetail({ id }: { id: number }) {
           : task.assignees.length > 0 ? <ul className="space-y-2">{task.assignees.map(person => <li key={person.userId} className="flex items-center gap-2.5 text-sm font-medium text-ink"><Avatar name={person.userFullName} size="sm" shape="circle" /><span className="truncate">{person.userFullName}</span></li>)}</ul> : <p className="ex-muted">Chưa phân công người phụ trách.</p>}{!team && editing === 'assignees' && <ExState message={teamLoadError ?? 'Chưa tải được danh sách thành viên nhóm. Bạn vẫn xem được công việc nhưng chưa giao được người phụ trách.'} retry={retryTeam} />}</div>
         {taskResultLocked && <p className="ex-padding ex-muted">Phân công đã khóa khi chờ nghiệm thu hoặc hoàn thành. Nếu cần chỉnh sửa, trưởng nhóm hoặc GVHD phải mở lại công việc và ghi lý do.</p>}
       </section>
+      {contextValid && (
+        <TaskTaxonomyPanel
+          projectId={project.id}
+          task={task}
+          canEdit={canUpdate}
+          canEditCatalog={access.canManageStructure}
+          onUpdated={reload}
+        />
+      )}
     </aside></div>
   </ExecutionPage>
 }

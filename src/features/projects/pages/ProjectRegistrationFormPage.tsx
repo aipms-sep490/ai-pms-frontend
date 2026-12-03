@@ -5,6 +5,7 @@ import { RegistrationAcademicScope } from '../components/RegistrationAcademicSco
 import { RegistrationReadinessChecklist } from '../components/RegistrationReadinessChecklist'
 import { RevisionAlert } from '../components/RevisionAlert'
 import { normalizeProjectStatus, splitProjectTags, toProjectForm, useProjectRegistration, type ProjectRegistrationField } from '../hooks/useProjectRegistration'
+import { useRegistrationAutosave } from '../hooks/useRegistrationAutosave'
 import { projectStatusLabel } from '../utils/project-status'
 import { PageLoading } from '../../../components/ui/PageLoading'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
@@ -36,9 +37,14 @@ export function ProjectRegistrationFormPage() {
   const [deselectingTopic, setDeselectingTopic] = useState(false)
   const [deselectError, setDeselectError] = useState<string | null>(null)
   const isPublishedTopic = registrationProject?.proposalSource === 'PUBLISHED_TOPIC'
-  const isInterdisciplinaryScope = registration.academicScope?.projectMode === 'INTERDISCIPLINARY'
+  const isInterdisciplinaryScope =
+    registration.academicScope?.projectMode === 'INTERDISCIPLINARY'
+    || registration.academicScope?.trackCode === 'IT_MKT'
   const hasMarketingScope = Boolean(
     isInterdisciplinaryScope
+    || registration.academicScope?.trackCode === 'MKT_ONLY'
+    || registrationProject?.academicScope?.trackCode === 'MKT_ONLY'
+    || registrationProject?.academicScope?.trackCode === 'IT_MKT'
     || registrationProject?.majors?.some((m) => m.majorCode.toUpperCase().includes('MKT') || m.majorName.toLowerCase().includes('marketing')),
   )
   // A result only applies to the title it was computed for — once the title changes again,
@@ -64,6 +70,20 @@ export function ProjectRegistrationFormPage() {
     () => editable && JSON.stringify(registration.form) !== JSON.stringify(baselineForm),
     [baselineForm, editable, registration.form],
   )
+
+  const autosave = useRegistrationAutosave(
+    registration.form,
+    async () => {
+      const saved = await registration.saveDraft()
+      if (!saved) throw new Error('Chưa thể tự động lưu nháp lúc này.')
+    },
+    15000,
+    hasProject && editable && isDirty && !registration.saving && !registration.creating && !submitting,
+  )
+
+  const autosaveTimeText = autosave.lastSavedAt
+    ? new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(autosave.lastSavedAt)
+    : null
 
   useEffect(() => {
     if (!isDirty && !registration.saving && !registration.creating && !submitting) return
@@ -167,6 +187,10 @@ export function ProjectRegistrationFormPage() {
       backTo="/project/overview"
       action={
         <div className="flex flex-wrap items-center gap-2">
+          {autosave.status === 'saving' && <StatusBadge tone="info" label="Đang tự lưu nháp…" />}
+          {autosave.status === 'saved' && autosaveTimeText && !isDirty && (
+            <StatusBadge tone="success" label={`Đã lưu nháp lúc ${autosaveTimeText}`} />
+          )}
           {isDirty && <StatusBadge tone="warning" label="Có thay đổi chưa lưu" />}
           {editable && (
             <button type="button" onClick={() => navigate('/topics')} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-primary/40 bg-primary-subtle px-3.5 py-2 text-xs font-bold text-primary transition-colors hover:bg-primary hover:text-white">
@@ -351,7 +375,7 @@ export function ProjectRegistrationFormPage() {
             {hasMarketingScope && (
               <TextArea
                 id="project-mkt-attribution"
-                label="Giới hạn ghi nhận dữ liệu Marketing (Attribution Limits)"
+                label="Giới hạn ghi nhận dữ liệu Marketing — POL-04 (bắt buộc)"
                 placeholder="VD: Đánh giá hiệu quả qua khảo sát người dùng, thử nghiệm A/B trên môi trường sandbox và dữ liệu traffic thực nghiệm (không cam kết doanh thu thật)."
                 value={registration.form.mktAttributionLimits}
                 disabled={!editable}

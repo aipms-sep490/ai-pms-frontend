@@ -16,6 +16,8 @@ import { canUseProjectExecutionAction } from '../../execution/execution-authorit
 import { env } from '../../../app/config/env'
 import { SprintBacklogPanel } from '../components/SprintBacklogPanel'
 import { TaskDetailModal } from '../components/TaskDetailModal'
+import { UndoableToast } from '../../../components/ui/ExecutionControls'
+import { handoffFlagShortLabel } from '../../../services/api/project-labels.api'
 import type { AssistantDraft } from '../../ai/academic-ai-api'
 import { readActionDraft } from '../../ai/assistant-action-draft'
 import './task-board.css'
@@ -112,11 +114,18 @@ export function TaskBoardPage() {
   }
 
   const [creating, setCreating] = useState(false)
+  const [undoDeletedTask, setUndoDeletedTask] = useState<{ id: number; title: string } | null>(null)
   useEffect(() => {
     const incoming = readActionDraft(location.state?.assistantDraft, project.id, 'TASK')
     if (canCreate && incoming) {
       setAssistantDraft({ ...incoming, draftKey: location.key, projectId: project.id })
       setCreating(true)
+      navigate(location.pathname + location.search, { replace: true, state: null })
+      return
+    }
+    const deleted = (location.state as { deletedTask?: { id?: number; title?: string } } | null)?.deletedTask
+    if (deleted && typeof deleted.id === 'number' && typeof deleted.title === 'string') {
+      setUndoDeletedTask({ id: deleted.id, title: deleted.title })
       navigate(location.pathname + location.search, { replace: true, state: null })
     }
   }, [location, navigate, project.id, canCreate])
@@ -905,8 +914,14 @@ export function TaskBoardPage() {
                                         </p>
                                       )}
 
-                                      {(task.storyPoints != null || (task.labels?.length ?? 0) > 0) && (
+                                      {(task.storyPoints != null || (task.labels?.length ?? 0) > 0 || handoffFlagShortLabel(task.handoffFlag) || task.taskCategory) && (
                                         <span className="task-card-chips">
+                                          {handoffFlagShortLabel(task.handoffFlag) && (
+                                            <span className="inline-flex items-center rounded-full border border-status-warning-border bg-status-warning-bg px-2 py-0.5 text-xs font-bold text-status-warning-text">
+                                              {handoffFlagShortLabel(task.handoffFlag)}
+                                            </span>
+                                          )}
+                                          {task.taskCategory && <span className="sprint-label-chip">{task.taskCategory}</span>}
                                           {task.storyPoints != null && <span className="sprint-point-badge" aria-label={`${task.storyPoints} điểm`}>{task.storyPoints}</span>}
                                           {(task.labels ?? []).map(label => <span key={label} className="sprint-label-chip">{label}</span>)}
                                         </span>
@@ -1001,12 +1016,33 @@ export function TaskBoardPage() {
         </div>
       )}
 
+      {undoDeletedTask && (
+        <UndoableToast
+          key={`undo-${undoDeletedTask.id}`}
+          message={`Đã xóa "${undoDeletedTask.title}".`}
+          durationMs={5000}
+          onExpire={() => setUndoDeletedTask(null)}
+          onUndo={async () => {
+            const target = undoDeletedTask
+            setUndoDeletedTask(null)
+            try {
+              await services.task.restoreTask(target.id)
+              refresh()
+              showToast({ message: `Đã khôi phục công việc "${target.title}".`, tone: 'success' }, 3500)
+            } catch (err) {
+              showToast({ message: executionError(err, 'khôi phục công việc'), tone: 'error' }, 5000)
+            }
+          }}
+        />
+      )}
+
       {modalTaskId && (
         <TaskDetailModal
           key={`${project.id}:${modalTaskId}`}
           taskId={modalTaskId}
           onClose={closeTaskDetail}
           onTaskUpdated={refresh}
+          onTaskDeleted={(deleted) => setUndoDeletedTask(deleted)}
         />
       )}
       {pendingTransition && (

@@ -10,13 +10,17 @@ import { useClientPagination } from '../../../components/ui/useClientPagination'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { HttpError } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
-import { downloadReviewGateEvidence } from '../api/review-gates-api'
+import { downloadReviewGateEvidence, fetchEvidenceViaPreviewToken, getEvidenceSafePreview } from '../api/review-gates-api'
 import { EvidenceDownloadButton } from './EvidenceDownloadButton'
+import { InlineEvidenceSplitViewer, type SplitViewTarget } from './InlineEvidenceSplitViewer'
+import { downloadDepartmentDocument } from '../../department-documents/department-documents-api'
 import { evidenceArtifactLabel, isLinkArtifact, safeEvidenceLink } from '../utils/evidence-link'
 import { requirementTypeLabel } from '../utils/review-gate-labels'
 import { displayLabel } from '../../../components/ui/display-label'
 import { dateTimeLabel } from '../../execution/execution-utils'
 import { GateScriptAiPanel } from '../../ai-suite/DefenseMockPanel'
+import { ProjectChecklistPanel } from './ProjectChecklistPanel'
+import { GateAnchoredCommentsCard } from '../../projects/components/ProjectHubContainer'
 
 function formatSubmitter(name?: string | null, fallback?: string | number | null): string {
   const named = String(name ?? '').trim()
@@ -100,6 +104,7 @@ export function AssignedReviewQueue({
     contentType?: string
   } | null>(null)
   const [previewDocOpen, setPreviewDocOpen] = useState(false)
+  const [splitTarget, setSplitTarget] = useState<SplitViewTarget | null>(null)
   const [modalDownloading, setModalDownloading] = useState(false)
   const [modalDownloadError, setModalDownloadError] = useState<string | null>(null)
 
@@ -330,8 +335,13 @@ export function AssignedReviewQueue({
           <Button variant="secondary" className="mt-3" onClick={clearFilters}>Xóa bộ lọc</Button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          {/* Left Column: Assigned Queue */}
+        <div className={splitTarget ? 'grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.63fr)_minmax(0,1fr)]' : 'grid grid-cols-1 items-start gap-6 lg:grid-cols-12'}>
+          {splitTarget ? (
+            <div className="min-w-0">
+              <InlineEvidenceSplitViewer target={splitTarget} onClose={() => setSplitTarget(null)} />
+            </div>
+          ) : (
+          /* Left Column: Assigned Queue */
           <div className="space-y-3 lg:sticky lg:top-6 lg:col-span-4">
             <div className="rounded-xl border border-hairline bg-card p-4 shadow-xs">
               <h3 className="border-b border-hairline pb-2.5 text-sm font-bold text-ink">
@@ -346,6 +356,7 @@ export function AssignedReviewQueue({
                       type="button"
                       onClick={() => {
                         setSelectedId(item.id)
+                        setSplitTarget(null)
                         setActionError(null)
                         setSuccessMsg(null)
                       }}
@@ -388,9 +399,10 @@ export function AssignedReviewQueue({
               )}
             </div>
           </div>
+          )}
 
           {/* Right Column: Review Details & Decision */}
-          <div className="space-y-4 lg:col-span-8">
+          <div className={splitTarget ? 'min-w-0 space-y-4' : 'space-y-4 lg:col-span-8'}>
             <div className="rounded-xl border border-hairline bg-card p-5 shadow-xs space-y-5">
               {/* Header */}
               <EntityIdentityStrip chips={[
@@ -562,7 +574,51 @@ export function AssignedReviewQueue({
                         ) : (
                           <div className="mt-2 text-ink-muted italic">Sinh viên chưa nộp minh chứng cho yêu cầu này.</div>
                         )}
-                        <EvidenceDownloadButton projectId={selectedItem.projectId} gateCode={selectedItem.gateCode} requirement={req} />
+                        <div className="flex flex-wrap items-center gap-2">
+                          <EvidenceDownloadButton projectId={selectedItem.projectId} gateCode={selectedItem.gateCode} requirement={req} />
+                          {req.latestArtifact && !isLinkArtifact(req.latestArtifact) && req.type !== 'LINK' && req.type !== 'EXTERNAL_LINK' && Boolean(req.latestArtifact.downloadUrl) && !isQuarantined && (
+                            <button
+                              type="button"
+                              onClick={() => setSplitTarget({
+                                projectId: selectedItem.projectId,
+                                gateCode: selectedItem.gateCode,
+                                requirementId: req.id,
+                                requirementTitle: req.title,
+                                filename: req.latestArtifact!.filename,
+                                version: req.latestArtifact!.version,
+                                contentType: req.latestArtifact!.contentType,
+                              })}
+                              className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-primary/30 bg-card px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary-subtle transition-colors"
+                            >
+                              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">vertical_split</span>
+                              <span>Split-View 62/38</span>
+                            </button>
+                          )}
+                          {req.templateDocumentId && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  const blob = await downloadDepartmentDocument(req.templateDocumentId!)
+                                  const url = URL.createObjectURL(blob)
+                                  const a = document.createElement('a')
+                                  a.href = url
+                                  a.download = req.templateDocumentFileName || `bieu-mau-${req.templateDocumentId}`
+                                  document.body.appendChild(a)
+                                  a.click()
+                                  a.remove()
+                                  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+                                } catch (err) {
+                                  setActionError(humanizeHttpError(err, 'Không thể tải biểu mẫu chuẩn của Khoa.'))
+                                }
+                              }}
+                              className="mt-2 inline-flex min-h-9 items-center gap-1 rounded-lg border border-hairline bg-canvas px-2.5 py-1 text-xs font-semibold text-ink-soft hover:border-primary hover:text-primary"
+                            >
+                              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">description</span>
+                              <span>Tải biểu mẫu chuẩn</span>
+                            </button>
+                          )}
+                        </div>
 
                         {/* Per-Reviewer Verifications History (non-overwriting) */}
                         {verifications.length > 0 && (
@@ -730,6 +786,24 @@ export function AssignedReviewQueue({
                   </div>
                 </div>
               </div>
+              {Number.isInteger(Number(selectedItem.projectId)) && Number(selectedItem.projectId) > 0 && (
+                <div className="mt-4 space-y-4">
+                  <ProjectChecklistPanel
+                    key={`${selectedItem.projectId}-${selectedItem.gateCode}`}
+                    projectId={Number(selectedItem.projectId)}
+                    gateCode={selectedItem.gateCode}
+                    canScore={!isDecided && !isGateClosed}
+                    hideOnNotFound
+                  />
+                  <GateAnchoredCommentsCard
+                    key={`comments-${selectedItem.projectId}-${selectedItem.gateCode}`}
+                    projectId={Number(selectedItem.projectId)}
+                    gateCode={selectedItem.gateCode}
+                    canCreate={!isDecided && !isGateClosed}
+                    canResolve={!isDecided && !isGateClosed}
+                  />
+                </div>
+              )}
               {Number.isInteger(Number(selectedItem.gateInstanceId)) && Number(selectedItem.gateInstanceId) > 0 && (
                 <div className="mt-4">
                   <GateScriptAiPanel key={selectedItem.gateInstanceId} gateInstanceId={Number(selectedItem.gateInstanceId)} />
@@ -848,11 +922,19 @@ export function AssignedReviewQueue({
                 fileName={previewingArtifact.filename}
                 fileSize={previewingArtifact.sizeBytes}
                 contentType={previewingArtifact.contentType}
-                loadBlob={() => downloadReviewGateEvidence(
+                loadBlob={(signal) => fetchEvidenceViaPreviewToken(
                   previewingArtifact.projectId,
                   previewingArtifact.gateCode,
                   previewingArtifact.requirementId,
                   previewingArtifact.version,
+                  signal,
+                )}
+                loadSafePreview={(signal) => getEvidenceSafePreview(
+                  previewingArtifact.projectId,
+                  previewingArtifact.gateCode,
+                  previewingArtifact.requirementId,
+                  previewingArtifact.version,
+                  signal,
                 )}
                 onDownload={() => void downloadPreviewingArtifact()}
                 onClose={() => setPreviewDocOpen(false)}

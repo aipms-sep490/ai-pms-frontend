@@ -28,6 +28,7 @@ import { ReviewGateBuilder } from '../components/ReviewGateBuilder'
 import { GateWorkbookPanel } from '../components/GateWorkbookPanel'
 import { ProjectProgressMatrix } from '../components/ProjectProgressMatrix'
 import { DepartmentDeadlineRequestsPanel } from '../components/DepartmentDeadlineRequestsPanel'
+import { ChecklistTemplateManagementPanel } from '../components/ChecklistTemplateManagementPanel'
 import { InterdisciplinaryGatePanel } from '../components/InterdisciplinaryGatePanel'
 import { DefenseReadinessChecker } from '../components/DefenseReadinessChecker'
 import { listDepartmentGateDeadlineChangeRequests, type GateDeadlineChangeRequestDto } from '../../academic/api/academic-blueprints-api'
@@ -79,12 +80,13 @@ const gateDecisionLabels: Record<'PASSED' | 'REVISION_REQUIRED' | 'IN_REVIEW', s
   IN_REVIEW: 'Đang thẩm định',
 }
 
-type GovernanceTab = 'overview' | 'builder' | 'matrix' | 'deadlines' | 'hybrid' | 'defense'
+type GovernanceTab = 'overview' | 'builder' | 'matrix' | 'deadlines' | 'hybrid' | 'defense' | 'checklists'
 
 function defaultTabForLocation(pathname: string, search: string): GovernanceTab {
   const tabParam = new URLSearchParams(search).get('tab')?.toLowerCase()
   if (tabParam === 'deadlines') return 'deadlines'
   if (tabParam === 'matrix') return 'matrix'
+  if (tabParam === 'checklists') return 'checklists'
   return pathname.replace(/\/+$/, '').endsWith('/progress-matrix') ? 'matrix' : 'overview'
 }
 
@@ -467,6 +469,10 @@ export function ReviewGateGovernancePage() {
         <button type="button" aria-pressed={activeTab === 'builder'} onClick={() => setActiveTab('builder')} className={`ui-workspace-tab ${activeTab === 'builder' ? 'is-active' : ''}`}>
           <span className="material-symbols-outlined ui-workspace-tab-icon" aria-hidden="true">tune</span>
           <span>Thiết kế cổng kiểm duyệt</span>
+        </button>
+        <button type="button" aria-pressed={activeTab === 'checklists'} onClick={() => setActiveTab('checklists')} className={`ui-workspace-tab ${activeTab === 'checklists' ? 'is-active' : ''}`}>
+          <span className="material-symbols-outlined ui-workspace-tab-icon" aria-hidden="true">checklist</span>
+          <span>Bảng kiểm Master</span>
         </button>
         <button type="button" aria-pressed={activeTab === 'matrix'} onClick={() => { setReviewerGaps(null); setActiveTab('matrix') }} className={`ui-workspace-tab ${activeTab === 'matrix' ? 'is-active' : ''}`}>
           <span className="material-symbols-outlined ui-workspace-tab-icon" aria-hidden="true">grid_view</span>
@@ -858,6 +864,18 @@ export function ReviewGateGovernancePage() {
             </div>
           )}
         </>
+      )}
+
+      {activeTab === 'checklists' && (
+        <ChecklistTemplateManagementPanel
+          semesterId={academicContext?.academic?.selectedSemester?.id ?? academicContext?.academic?.currentSemesters?.[0]?.id ?? null}
+          leadDepartmentId={academicContext?.academic?.departments?.[0]?.id ?? null}
+          projects={matrixProjects.map(p => ({
+            projectId: p.projectId,
+            projectCode: p.projectCode ?? undefined,
+            projectName: p.projectName,
+          }))}
+        />
       )}
 
       <DepartmentAiDraftBar

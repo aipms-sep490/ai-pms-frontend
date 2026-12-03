@@ -19,6 +19,7 @@ import { DepartmentDecisionHistory } from '../components/DepartmentDecisionHisto
 import { MajorRequirementEditor, type MajorOption } from '../components/MajorRequirementEditor'
 import { ParticipatingDepartmentPanel } from '../components/ParticipatingDepartmentPanel'
 import { ProjectAcademicScopePanel } from '../components/ProjectAcademicScopePanel'
+import { ProposalComplianceSummaryCard } from '../components/ProposalComplianceSummaryCard'
 import { summarizeParticipatingDecisions } from '../components/participating-decision-summary'
 import { useProjectReview } from '../hooks/useProjectReview'
 import './project-review.css'
@@ -95,6 +96,14 @@ function ProjectProposalDetails({ review }: { review: ReturnType<typeof useProje
         <div><h3 className="text-xs font-bold uppercase tracking-wider text-ink-soft">Mục tiêu</h3><p className="mt-1 whitespace-pre-line text-ink-muted">{project.objectives || 'Chưa có mục tiêu.'}</p></div>
         <div><h3 className="text-xs font-bold uppercase tracking-wider text-ink-soft">Sản phẩm kỳ vọng</h3><p className="mt-1 whitespace-pre-line text-ink-muted">{project.expectedOutput || 'Chưa có sản phẩm kỳ vọng.'}</p></div>
       </div>
+      <ProposalComplianceSummaryCard
+        trackCode={project.academicScope?.trackCode ?? review.detail?.latestSubmission?.evidence?.scope?.trackCode}
+        projectMode={project.academicScope?.projectMode ?? review.detail?.latestSubmission?.evidence?.scope?.projectMode}
+        majors={project.majors}
+        integrationDeliverableSummary={project.integrationDeliverableSummary}
+        mktAttributionLimits={project.mktAttributionLimits}
+        teamAttributionLimitsNote={review.detail?.latestSubmission?.evidence?.scope?.mktAttributionLimitsNote}
+      />
     </section>
   )
 }

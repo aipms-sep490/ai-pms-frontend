@@ -4,7 +4,7 @@ import type { MajorRequirementDto, ProjectDto, ProjectWorkflowActionsDto } from 
 export interface ReviewQueuePage<T> { items: T[]; page: number; pageSize: number; totalCount: number; totalPages?: number }
 export interface ReviewProjectSummary { id: number; teamId: number; teamName: string; code: string; title: string; status: string; createdAt: string; submittedAt: string | null; majors: { majorCode: string; majorName: string }[] }
 export interface ReviewHistory { oldStatus: string | null; newStatus: string; changedByName: string; reason: string | null; changedAt: string }
-export interface ReviewScope { projectMode: string; primaryMajorId: number | null; leadDepartmentId: number; requirements: MajorRequirementDto[] }
+export interface ReviewScope { projectMode: string; primaryMajorId: number | null; leadDepartmentId: number; requirements: MajorRequirementDto[]; trackCode?: string | null; mktAttributionLimitsNote?: string | null }
 export interface DepartmentDecision { departmentId: number; decision: 'PENDING' | 'APPROVED' | 'REVISION_REQUIRED' | 'REJECTED' | string; decidedBy: number | null; decidedByName?: string | null; decidedAt: string | null; reason: string | null }
 export interface ReviewDetail {
   concurrencyToken: string

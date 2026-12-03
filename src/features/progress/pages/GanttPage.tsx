@@ -16,6 +16,7 @@ import { WorkspaceTaskForm } from '../../projects/components/WorkspaceTaskForm'
 import { TaskDetailModal } from '../../tasks/components/TaskDetailModal'
 import { MilestoneScheduleDrawer } from '../components/MilestoneScheduleDrawer'
 import { calendarDay, dayLabel, scheduleInterval, scheduleRange, scheduleTicks, weekendSpans, type ScheduleScale } from '../utils/schedule'
+import { computeCriticalPath } from '../mappers/gantt.mapper'
 import { getStudentReviewTimeline } from '../../review-gates/api/review-gates-api'
 import type { StudentReviewTimelineDto } from '../../review-gates/types/review-gates.types'
 import { displayLabel } from '../../../components/ui/display-label'
@@ -157,6 +158,11 @@ export function GanttPage() {
 
   const editableMilestones = useMemo(
     () => (timeline?.milestones ?? []).filter(ms => ms.status !== 'COMPLETED' && ms.status !== 'CANCELLED'),
+    [timeline],
+  )
+
+  const cpm = useMemo(
+    () => computeCriticalPath((timeline?.milestones ?? []).flatMap(ms => ms.tasks ?? [])),
     [timeline],
   )
 
@@ -376,6 +382,12 @@ export function GanttPage() {
           </div>
 
           <div className="gantt-toolbar__right">
+            {cpm.criticalPathDays > 0 && (
+              <span className="gantt-range-pill" title="Độ dài chuỗi công việc phụ thuộc dài nhất (CPM)">
+                <ExIcon name="timeline" />
+                Đường găng: {cpm.criticalPathDays} ngày ({cpm.criticalTaskIds.size} việc)
+              </span>
+            )}
             <span className="gantt-range-pill">
               <ExIcon name="date_range" />
               {range ? compactRangeLabel(range.start, range.end) : 'Chưa có thời gian dự kiến'}
@@ -570,6 +582,7 @@ export function GanttPage() {
                                 </Link>
                                 <span className={`gantt-label-sub ${late ? 'is-overdue' : ''}`}>
                                   {taskStatusLabel(task.status)}
+                                  {cpm.criticalTaskIds.has(task.id) ? ' · Đường găng (CPM)' : ''}
                                   {late ? ` · Quá hạn ${overdueDays} ngày` : ''}
                                   {depCount > 0 ? ` · Phụ thuộc ${depCount}` : ''}
                                 </span>

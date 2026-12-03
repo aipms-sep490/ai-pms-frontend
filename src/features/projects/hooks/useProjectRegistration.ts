@@ -97,7 +97,7 @@ export function classifyProjectError(reason: unknown): ProjectRegistrationError 
       if (code === 'ATTRIBUTION_LIMITS_REQUIRED') {
         return {
           kind: 'validation',
-          message: 'Đồ án có ngành Marketing cần nêu rõ giới hạn ghi nhận dữ liệu (Attribution Limits) trong ô Mục tiêu đề tài trước khi nộp.',
+          message: 'Đồ án có chuyên ngành Marketing (MKT_ONLY hoặc IT_MKT) bắt buộc khai báo trong ô "Giới hạn ghi nhận dữ liệu Marketing — POL-04" rồi bấm Lưu thay đổi trước khi nộp.',
         }
       }
       if (code === 'SUPERVISOR_NOT_CONFIRMED') {
@@ -227,8 +227,8 @@ export function useProjectRegistration({
       objectives: form.objectives.trim() || null,
       problemStatement: form.problemStatement.trim() || null,
       expectedOutput: form.expectedOutput.trim() || null,
-      ...(normalizedIntegration !== null ? { integrationDeliverableSummary: normalizedIntegration } : {}),
-      ...(normalizedAttribution !== null ? { mktAttributionLimits: normalizedAttribution } : {}),
+      integrationDeliverableSummary: normalizedIntegration ?? '',
+      mktAttributionLimits: normalizedAttribution ?? '',
       requiredMajorIds,
       domain: form.domain.trim(),
       technologies: splitProjectTags(form.technologies),

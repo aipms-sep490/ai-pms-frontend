@@ -11,6 +11,7 @@ import { useProjectRegistration } from '../hooks/useProjectRegistration'
 import { PageLoading } from '../../../components/ui/PageLoading'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { TeamReflectionPanel } from '../../student-collaboration/TeamReflectionPanel'
+import { ProposalComplianceSummaryCard } from '../components/ProposalComplianceSummaryCard'
 
 const statusCopy: Record<string, { title: string; detail: string; surface: 'error' | 'warning' | 'success' | 'neutral' }> = {
   DRAFT: { title: 'Bản nháp', detail: 'Rà soát đề cương và nộp để bộ môn xét duyệt khi đủ điều kiện.', surface: 'neutral' },
@@ -116,6 +117,15 @@ export function ProjectReviewStatusPage() {
           />
         )}
         {registration.error && <StatusError message={registration.error.kind === 'system' ? 'Không thể tải lịch sử đồ án. Hãy thử lại.' : registration.error.message} onRetry={() => void registration.loadHistory()} />}
+        <ProposalComplianceSummaryCard
+          compact
+          trackCode={project.academicScope?.trackCode ?? registration.academicScope?.trackCode}
+          projectMode={project.academicScope?.projectMode ?? registration.academicScope?.projectMode}
+          majors={project.majors}
+          integrationDeliverableSummary={project.integrationDeliverableSummary}
+          mktAttributionLimits={project.mktAttributionLimits}
+          teamAttributionLimitsNote={registration.academicScope?.mktAttributionLimitsNote}
+        />
         <section className="rounded-2xl border border-hairline bg-card p-5 shadow-xs"><h2 className="font-heading text-base font-bold text-ink">Lịch sử thay đổi trạng thái</h2>{registration.historyLoading ? <p className="mt-3 text-sm text-ink-muted">Đang tải lịch sử…</p> : registration.error && !registration.history.length ? <p className="mt-3 text-sm text-ink-muted">Lịch sử chưa tải được.</p> : <HistoryTimeline items={registration.history.map(item => ({ at: item.changedAt, actor: item.changedByName || 'Hệ thống', action: `${item.oldStatus ? projectStatusLabel(item.oldStatus) : 'Khởi tạo'} → ${projectStatusLabel(item.newStatus)}`, note: item.reason }))} emptyLabel="Chưa có lịch sử thay đổi trạng thái." />}</section>
         <TeamReflectionPanel projectId={project.id} audience="preactivation" />
       </div>

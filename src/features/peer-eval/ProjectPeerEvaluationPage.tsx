@@ -5,6 +5,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge'
 import { WorkspacePage } from '../../components/ui/WorkspacePage'
 import { useStudentJourney } from '../../app/context'
 import { HttpError } from '../../services/http/http-client'
+import { humanizeHttpError } from '../../services/http/humanize-http-error'
 import { getMyPeerEvaluation, getPeerRounds, savePeerEvaluationDraft, submitPeerEvaluation } from './peer-eval-api'
 import type { MyPeerEvaluation, PeerRosterMember, PeerRound } from './peer-eval-types'
 
@@ -42,6 +43,7 @@ export function ProjectPeerEvaluationPage() {
   const [savingDraft, setSavingDraft] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+  const [invalidCommentIds, setInvalidCommentIds] = useState<number[]>([])
 
   const [selectedRound, setSelectedRound] = useState<PeerRound | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -114,13 +116,27 @@ export function ProjectPeerEvaluationPage() {
     return false
   }
 
+  const MIN_LOW_RATING_COMMENT = 30
+  const findLowRatingShortComments = (onlyRated: boolean) => roster.filter(mate => {
+    const entry = form[mate.userId]
+    if (!entry || (onlyRated && !entry.rating)) return false
+    return entry.rating > 0 && entry.rating <= 2 && entry.comment.trim().length < MIN_LOW_RATING_COMMENT
+  })
+
   const saveDraft = () => {
     if (!projectId || !round?.canSubmit || recovery || mutation.current) return
+    const invalidMates = findLowRatingShortComments(true)
+    if (invalidMates.length > 0) {
+      setInvalidCommentIds(invalidMates.map(m => m.userId))
+      setFormError(`Đánh giá mức 1–2 cho ${invalidMates.map(m => m.fullName).join(', ')} bắt buộc nhập lý do khách quan tối thiểu ${MIN_LOW_RATING_COMMENT} ký tự.`)
+      return
+    }
+    setInvalidCommentIds([])
     mutation.current = true
     setSavingDraft(true); setFormError(null)
     void savePeerEvaluationDraft(projectId, round.id, buildItems(true), currentToken)
       .then(() => setRevision(value => value + 1))
-      .catch(reason => { if (!handleStaleOrReload(reason)) setFormError('Chưa lưu được bản nháp. Hãy thử lại.') })
+      .catch(reason => { if (!handleStaleOrReload(reason)) setFormError(humanizeHttpError(reason, 'Chưa lưu được bản nháp. Hãy thử lại.')) })
       .finally(() => { mutation.current = false; setSavingDraft(false) })
   }
 
@@ -128,12 +144,19 @@ export function ProjectPeerEvaluationPage() {
     if (!projectId || !round?.canSubmit || recovery || mutation.current) return
     const missing = roster.some(mate => !form[mate.userId]?.rating)
     if (missing) { setFormError('Hãy đánh giá tất cả thành viên trước khi gửi.'); return }
+    const invalidMates = findLowRatingShortComments(false)
+    if (invalidMates.length > 0) {
+      setInvalidCommentIds(invalidMates.map(m => m.userId))
+      setFormError(`Đánh giá mức 1–2 cho ${invalidMates.map(m => m.fullName).join(', ')} bắt buộc nhập lý do khách quan tối thiểu ${MIN_LOW_RATING_COMMENT} ký tự.`)
+      return
+    }
+    setInvalidCommentIds([])
     mutation.current = true
     setSubmitting(true); setFormError(null)
     void savePeerEvaluationDraft(projectId, round.id, buildItems(false), currentToken)
       .then(saved => { setMyEval({ roundId: round.id, status: 'DRAFT', submission: saved }); return submitPeerEvaluation(projectId, round.id, saved.concurrencyToken) })
       .then(() => setRevision(value => value + 1))
-      .catch(reason => { if (!handleStaleOrReload(reason)) setFormError('Chưa gửi được đánh giá. Hãy thử lại.') })
+      .catch(reason => { if (!handleStaleOrReload(reason)) setFormError(humanizeHttpError(reason, 'Chưa gửi được đánh giá. Hãy thử lại.')) })
       .finally(() => { mutation.current = false; setSubmitting(false) })
   }
 
@@ -237,23 +260,62 @@ export function ProjectPeerEvaluationPage() {
         />
       )}
       <ul className="space-y-3">
-        {roster.map(mate => <li key={mate.userId} className="space-y-3 rounded-xl border border-hairline bg-card p-5 shadow-xs">
-          <div className="flex items-center gap-3">
-            <Avatar name={mate.fullName} size="sm" />
-            <h2 className="text-base font-bold text-ink">{mate.fullName}</h2>
-          </div>
-          <fieldset className="flex flex-wrap gap-2" disabled={!round.canSubmit || savingDraft || submitting || !!recovery}><legend className="sr-only">Mức đóng góp của {mate.fullName}</legend>
-            {ratings.map(value => {
-              const active = form[mate.userId]?.rating === value
-              return <button key={value} type="button" aria-pressed={active} onClick={() => setRating(mate.userId, value)}
-                className={`min-h-11 rounded-lg border px-3 text-sm font-semibold transition-colors ${active ? 'border-primary bg-primary text-white' : 'border-hairline bg-card text-ink-soft hover:border-primary hover:bg-primary-subtle hover:text-primary'}`}>{value} · {ratingLabels[value]}</button>
-            })}
-          </fieldset>
-          <label className="block text-sm text-ink-soft">Nhận xét (tùy chọn)
-            <textarea rows={2} value={form[mate.userId]?.comment ?? ''} onChange={event => setComment(mate.userId, event.target.value)} maxLength={2000} disabled={!round.canSubmit || savingDraft || submitting || !!recovery}
-              className="mt-1 w-full rounded-lg border border-hairline bg-card p-2.5 text-ink focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20 disabled:bg-canvas disabled:text-ink-muted" placeholder="Ví dụ: chủ động nhận việc khó, bàn giao đúng hạn…" />
-          </label>
-        </li>)}
+        {roster.map(mate => {
+          const entry = form[mate.userId]
+          const requiresReason = Boolean(entry && entry.rating > 0 && entry.rating <= 2)
+          const trimmedLen = (entry?.comment ?? '').trim().length
+          const isShort = requiresReason && trimmedLen < MIN_LOW_RATING_COMMENT
+          const highlighted = invalidCommentIds.includes(mate.userId) && isShort
+          return (
+            <li
+              key={mate.userId}
+              className={`space-y-3 rounded-xl border bg-card p-5 shadow-xs ${highlighted ? 'border-status-error-border ring-1 ring-status-error-border' : 'border-hairline'}`}
+            >
+              <div className="flex items-center gap-3">
+                <Avatar name={mate.fullName} size="sm" />
+                <h2 className="text-base font-bold text-ink">{mate.fullName}</h2>
+              </div>
+              <fieldset className="flex flex-wrap gap-2" disabled={!round.canSubmit || savingDraft || submitting || !!recovery}><legend className="sr-only">Mức đóng góp của {mate.fullName}</legend>
+                {ratings.map(value => {
+                  const active = entry?.rating === value
+                  return <button key={value} type="button" aria-pressed={active} onClick={() => setRating(mate.userId, value)}
+                    className={`min-h-11 rounded-lg border px-3 text-sm font-semibold transition-colors ${active ? 'border-primary bg-primary text-white' : 'border-hairline bg-card text-ink-soft hover:border-primary hover:bg-primary-subtle hover:text-primary'}`}>{value} · {ratingLabels[value]}</button>
+                })}
+              </fieldset>
+              <label className="block text-sm text-ink-soft">
+                <span className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    {requiresReason ? (
+                      <strong className="text-status-warning-text">Lý do khách quan (bắt buộc tối thiểu {MIN_LOW_RATING_COMMENT} ký tự) *</strong>
+                    ) : (
+                      'Nhận xét (tùy chọn)'
+                    )}
+                  </span>
+                  {requiresReason && (
+                    <span className={`text-xs font-semibold tabular-nums ${isShort ? 'text-status-error-text' : 'text-status-success-text'}`}>
+                      {trimmedLen} / {MIN_LOW_RATING_COMMENT} ký tự
+                    </span>
+                  )}
+                </span>
+                <textarea
+                  rows={2}
+                  value={entry?.comment ?? ''}
+                  onChange={event => {
+                    setComment(mate.userId, event.target.value)
+                    if (invalidCommentIds.includes(mate.userId) && event.target.value.trim().length >= MIN_LOW_RATING_COMMENT) {
+                      setInvalidCommentIds(prev => prev.filter(id => id !== mate.userId))
+                    }
+                  }}
+                  maxLength={2000}
+                  disabled={!round.canSubmit || savingDraft || submitting || !!recovery}
+                  aria-invalid={highlighted || undefined}
+                  className={`mt-1 w-full rounded-lg border bg-card p-2.5 text-ink focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20 disabled:bg-canvas disabled:text-ink-muted ${highlighted ? 'border-status-error-border' : 'border-hairline'}`}
+                  placeholder={requiresReason ? 'Mô tả cụ thể lý do đánh giá mức thấp (tối thiểu 30 ký tự, nêu rõ đầu việc/mốc trễ)…' : 'Ví dụ: chủ động nhận việc khó, bàn giao đúng hạn…'}
+                />
+              </label>
+            </li>
+          )
+        })}
       </ul>
       {formError && <div role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg p-3 text-sm text-status-error-text">{formError}</div>}
       {round.canSubmit && <div className="flex flex-wrap gap-3">

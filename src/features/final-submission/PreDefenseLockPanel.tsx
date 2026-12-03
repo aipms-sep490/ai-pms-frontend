@@ -4,6 +4,7 @@ import { env } from '../../app/config/env'
 import { Button } from '../../components/ui/Button'
 import { InlineAlert } from '../../components/ui/InlineAlert'
 import { StatusBadge } from '../../components/ui/StatusBadge'
+import { ImpactDiffSheet } from '../../components/ui/WorkspacePrimitives'
 import { useActionConfirmation } from '../../components/ui/useActionConfirmation'
 import { HttpError } from '../../services/http/http-client'
 import { humanizeHttpError } from '../../services/http/humanize-http-error'
@@ -101,27 +102,29 @@ export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLo
     }
   }
 
-  const handleForceLock = async () => {
+  const [forceLockDiffOpen, setForceLockDiffOpen] = useState(false)
+
+  const handleForceLock = () => {
     if (!status) return
     if (!reason.trim()) {
       setError('Vui lòng nhập lý do bắt buộc trước khi thực hiện Khóa cưỡng chế (Force-Lock).')
       return
     }
-    const confirmed = await requestConfirmation({
-      title: 'Khóa cưỡng chế hồ sơ (Force-Lock)?',
-      description: 'Chỉ dùng khi quá hạn hoặc GVHD vắng mặt. Hệ thống sẽ đóng băng Final + Cold, ghi nhận người khóa cưỡng chế và lưu vết Audit Log.',
-      confirmLabel: 'Xác nhận Force-Lock',
-      danger: true,
-    })
-    if (confirmed === null) return
+    setForceLockDiffOpen(true)
+  }
+
+  const executeForceLock = async () => {
+    if (!status || !reason.trim()) return
     setBusy(true); setError(null); setNotice(null)
     try {
       const updated = await checklistApi.forceLockFinal(projectId, reason.trim(), status.draftConcurrencyToken ?? undefined)
+      setForceLockDiffOpen(false)
       setStatus(updated)
       setReason('')
       setNotice('Đã thực hiện Khóa cưỡng chế (Force-Lock) thành công cho gói Final & Cold.')
       onChanged?.()
     } catch (err) {
+      setForceLockDiffOpen(false)
       if (err instanceof HttpError && err.status === 409) await load()
       setError(formatLockError(err, 'Không thể thực hiện Force-Lock.'))
     } finally {
@@ -166,6 +169,21 @@ export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLo
   return (
     <div className="space-y-4">
       {confirmationDialog}
+      <ImpactDiffSheet
+        open={forceLockDiffOpen}
+        danger
+        busy={busy}
+        title="Khóa cưỡng chế hồ sơ (Force-Lock)?"
+        summary="Chỉ dùng khi quá hạn hoặc GVHD vắng mặt. Hệ thống sẽ đóng băng Final + Cold, ghi nhận người khóa cưỡng chế và lưu vết Audit Log."
+        confirmLabel="Xác nhận Force-Lock"
+        rows={[
+          { label: 'Trạng thái hồ sơ', before: badge.label, after: 'LOCKED (Khóa cưỡng chế)', highlight: 'danger' },
+          { label: 'Gói Final & Cold', before: 'Có thể chỉnh sửa', after: 'Đóng băng bất biến (SHA-256)', highlight: 'warning' },
+          { label: 'Lý do kiểm toán', before: '', after: reason.trim() || '—', highlight: 'neutral' },
+        ]}
+        onClose={() => setForceLockDiffOpen(false)}
+        onConfirm={() => void executeForceLock()}
+      />
       <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs space-y-4" aria-label="Quy trình khóa hồ sơ Tiền-Defense 2 bước">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -268,7 +286,10 @@ export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLo
       </section>
 
       {mode === 'supervisor' && status.hasG3Checklist && (
-        <ProjectChecklistPanel projectId={projectId} gateCode="G3" canTailor canAdvise hideOnNotFound />
+        <ProjectChecklistPanel projectId={projectId} gateCode="G3" canAdvise hideOnNotFound />
+      )}
+      {mode === 'department' && (
+        <ProjectChecklistPanel projectId={projectId} gateCode="G3" canTailor hideOnNotFound />
       )}
     </div>
   )

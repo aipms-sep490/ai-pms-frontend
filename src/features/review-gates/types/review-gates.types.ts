@@ -31,6 +31,9 @@ export interface GateRequirement {
   required: boolean
   minCount?: number
   evidenceType?: string
+  templateDocumentId?: number | null
+  templateDocumentTitle?: string | null
+  templateDocumentFileName?: string | null
 }
 
 export interface ReviewGate {
@@ -125,6 +128,9 @@ export interface StudentGateRequirement {
   targetStudentId?: number | null
   verifications?: GateEvidenceVerificationSummary[] | null
   requiredReviewerCount?: number
+  templateDocumentId?: number | null
+  templateDocumentTitle?: string | null
+  templateDocumentFileName?: string | null
   latestArtifact?: {
     evidenceId?: number | null
     version: number

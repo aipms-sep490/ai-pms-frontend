@@ -1,0 +1,188 @@
+import { useEffect, useRef, useState } from 'react'
+import { getFileCategory } from '../../../components/ui/DocumentPreviewModal'
+import { Table, TableBody, TableCell, TableRow } from '../../../components/ui/Table'
+import type { OfficePreview } from '../../../services/api/office-preview.api'
+import { humanizeHttpError } from '../../../services/http/humanize-http-error'
+import { downloadReviewGateEvidence, fetchEvidenceViaPreviewToken, getEvidenceSafePreview } from '../api/review-gates-api'
+
+export interface SplitViewTarget {
+  projectId: string
+  gateCode: string
+  requirementId: string
+  requirementTitle: string
+  filename: string
+  version: number
+  contentType?: string
+}
+
+export function InlineEvidenceSplitViewer({
+  target,
+  onClose,
+}: {
+  target: SplitViewTarget
+  onClose: () => void
+}) {
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [blobUrl, setBlobUrl] = useState<string | null>(null)
+  const [textContent, setTextContent] = useState<string | null>(null)
+  const [officePreview, setOfficePreview] = useState<OfficePreview | null>(null)
+  const [downloading, setDownloading] = useState(false)
+  const urlRef = useRef<string | null>(null)
+  const category = getFileCategory(target.filename, target.contentType)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let active = true
+    setLoading(true)
+    setError(null)
+    setBlobUrl(null)
+    setTextContent(null)
+    setOfficePreview(null)
+    if (urlRef.current) {
+      URL.revokeObjectURL(urlRef.current)
+      urlRef.current = null
+    }
+
+    const load = async () => {
+      try {
+        if (category === 'office') {
+          const preview = await getEvidenceSafePreview(
+            target.projectId, target.gateCode, target.requirementId, target.version, controller.signal,
+          )
+          if (active) setOfficePreview(preview)
+          return
+        }
+        const blob = await fetchEvidenceViaPreviewToken(
+          target.projectId, target.gateCode, target.requirementId, target.version, controller.signal,
+        )
+        if (!active) return
+        if (category === 'code') {
+          const txt = await blob.text()
+          if (active) setTextContent(txt)
+          return
+        }
+        const displayBlob = category === 'pdf' && blob.type !== 'application/pdf'
+          ? new Blob([blob], { type: 'application/pdf' })
+          : blob
+        const nextUrl = URL.createObjectURL(displayBlob)
+        urlRef.current = nextUrl
+        setBlobUrl(nextUrl)
+      } catch (reason) {
+        if (active && !controller.signal.aborted) {
+          setError(humanizeHttpError(reason, 'Không thể tải tài liệu xem cạnh nhau. Hãy thử tải tệp gốc.'))
+        }
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+
+    void load()
+    return () => {
+      active = false
+      controller.abort()
+      if (urlRef.current) {
+        URL.revokeObjectURL(urlRef.current)
+        urlRef.current = null
+      }
+    }
+  }, [target.projectId, target.gateCode, target.requirementId, target.version, target.filename, target.contentType, category])
+
+  const handleDownload = async () => {
+    setDownloading(true)
+    try {
+      const blob = await downloadReviewGateEvidence(target.projectId, target.gateCode, target.requirementId, target.version)
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = target.filename
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (reason) {
+      setError(humanizeHttpError(reason, 'Không thể tải xuống tệp minh chứng.'))
+    } finally {
+      setDownloading(false)
+    }
+  }
+
+  return (
+    <section
+      aria-label="Trình xem tài liệu Split-View"
+      className="flex flex-col overflow-hidden rounded-xl border border-hairline bg-card shadow-xs xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)]"
+    >
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-canvas/70 px-4 py-3">
+        <div className="min-w-0">
+          <p className="truncate text-xs font-bold text-ink">{target.requirementTitle}</p>
+          <p className="truncate text-xs text-ink-muted">{target.filename} · v{target.version}</p>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            disabled={downloading}
+            onClick={() => void handleDownload()}
+            className="inline-flex min-h-8 items-center gap-1 rounded-md border border-hairline bg-card px-2.5 text-xs font-semibold text-primary hover:bg-primary-subtle disabled:opacity-50"
+          >
+            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">download</span>
+            <span>{downloading ? 'Đang tải…' : 'Tải gốc'}</span>
+          </button>
+          <button
+            type="button"
+            aria-label="Đóng Split-View"
+            onClick={onClose}
+            className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-md border border-hairline bg-card text-xs text-ink-muted hover:text-ink"
+          >
+            ✕
+          </button>
+        </div>
+      </header>
+      <div className="flex-1 overflow-auto bg-canvas/30 p-3 min-h-[420px]">
+        {loading ? (
+          <p className="py-12 text-center text-xs text-ink-muted">Đang nạp tài liệu qua Preview Token bảo mật…</p>
+        ) : error ? (
+          <div role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg p-3 text-xs text-status-error-text">
+            {error}
+          </div>
+        ) : category === 'pdf' && blobUrl ? (
+          <iframe title={target.filename} src={blobUrl} className="h-[68vh] w-full rounded-lg border border-hairline bg-card" />
+        ) : category === 'image' && blobUrl ? (
+          <img src={blobUrl} alt={target.filename} className="mx-auto max-h-[68vh] rounded-lg border border-hairline object-contain" />
+        ) : textContent !== null ? (
+          <pre className="max-h-[68vh] overflow-auto rounded-lg border border-hairline bg-card p-3 font-mono text-xs text-ink whitespace-pre-wrap">{textContent}</pre>
+        ) : officePreview ? (
+          <div className="space-y-3 rounded-lg border border-hairline bg-card p-4 text-xs text-ink">
+            {officePreview.paragraphs?.length > 0 && (
+              <div className="space-y-2">
+                {officePreview.paragraphs.map((p, i) => <p key={i} className="leading-relaxed">{p}</p>)}
+              </div>
+            )}
+            {officePreview.sheets?.map((sheet) => (
+              <div key={sheet.name} className="space-y-1.5">
+                <h5 className="font-bold text-primary">{sheet.name}</h5>
+                <Table className="text-xs">
+                  <TableBody>
+                    {sheet.rows.slice(0, 50).map((row, ri) => (
+                      <TableRow key={ri}>
+                        {row.map((cell, ci) => (
+                          <TableCell key={ci} className="border-r border-hairline px-2 py-1 text-xs">
+                            {cell}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            ))}
+            {officePreview.truncated && (
+              <p className="text-xs italic text-ink-muted">Bản xem trước an toàn đã được rút gọn. Nhấn “Tải gốc” để xem toàn bộ tệp.</p>
+            )}
+          </div>
+        ) : (
+          <p className="py-10 text-center text-xs text-ink-muted">Định dạng tệp này không hỗ trợ xem trực tiếp. Vui lòng dùng nút “Tải gốc”.</p>
+        )}
+      </div>
+    </section>
+  )
+}

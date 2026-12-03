@@ -11,6 +11,7 @@ export interface DocumentPreviewModalProps {
   fileSize?: number
   contentType?: string
   loadBlob: (signal?: AbortSignal) => Promise<Blob>
+  loadSafePreview?: (signal?: AbortSignal) => Promise<OfficePreview>
   onDownload?: () => Promise<void> | void
 }
 
@@ -57,6 +58,7 @@ export function DocumentPreviewModal({
   fileSize,
   contentType,
   loadBlob,
+  loadSafePreview,
   onDownload,
 }: DocumentPreviewModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -78,6 +80,8 @@ export function DocumentPreviewModal({
   // on the file identity (fileName/contentType) instead, which still re-fetches when the file changes.
   const loadBlobRef = useRef(loadBlob)
   loadBlobRef.current = loadBlob
+  const loadSafePreviewRef = useRef(loadSafePreview)
+  loadSafePreviewRef.current = loadSafePreview
 
   const category = getFileCategory(fileName, contentType)
 
@@ -144,6 +148,46 @@ export function DocumentPreviewModal({
       setLoading(false)
       setError(category === 'archive' ? 'Tệp nén không hỗ trợ xem trước (hoặc vượt quá 5 MiB). Hãy tải bản gốc về máy.' : category === 'office' ? 'Tệp Office lớn hơn 20 MiB. Hãy tải bản gốc về máy để xem.' : 'Tệp lớn hơn 20 MiB. Hãy tải bản gốc về máy để xem, tránh làm trình duyệt quá tải.')
       return
+    }
+
+    // When a server-cached safe-preview endpoint is supplied for Office documents (e.g. Gate Evidence),
+    // fetch it directly without downloading and re-uploading the Office file!
+    if (category === 'office' && loadSafePreviewRef.current) {
+      loadSafePreviewRef.current(controller.signal)
+        .then((preview) => {
+          if (!active) return
+          setOfficePreview(preview)
+        })
+        .catch(async () => {
+          if (!active || controller.signal.aborted) return
+          try {
+            const resultBlob = await loadBlobRef.current(controller.signal)
+            if (!active) return
+            setBlob(resultBlob)
+            const objectUrl = URL.createObjectURL(resultBlob)
+            objectUrlRef.current = objectUrl
+            setUrl(objectUrl)
+            if (OFFICE_PDF_PREVIEW_EXTENSIONS.test(fileName)) {
+              const pdfBlob = await previewOfficeAsPdf(resultBlob, fileName, controller.signal)
+              if (!active) return
+              const pdfUrl = URL.createObjectURL(pdfBlob)
+              officePdfUrlRef.current = pdfUrl
+              setOfficePdfUrl(pdfUrl)
+            }
+          } catch (err) {
+            if (!active || controller.signal.aborted) return
+            setError(humanizeHttpError(err, 'Không thể tải bản xem trước của tài liệu.'))
+          }
+        })
+        .finally(() => {
+          if (active) setLoading(false)
+        })
+      return () => {
+        active = false
+        controller.abort()
+        if (objectUrlRef.current) { URL.revokeObjectURL(objectUrlRef.current); objectUrlRef.current = null }
+        if (officePdfUrlRef.current) { URL.revokeObjectURL(officePdfUrlRef.current); officePdfUrlRef.current = null }
+      }
     }
 
     loadBlobRef.current(controller.signal)

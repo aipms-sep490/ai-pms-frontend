@@ -48,7 +48,6 @@ export function StudentImportDialog({ onClose, onImported }: { onClose: () => vo
   const [error, setError] = useState<string | null>(null)
   const [created, setCreated] = useState<number | null>(null)
   const [requireGoogleSso, setRequireGoogleSso] = useState(false)
-  const [markProfilesVerified, setMarkProfilesVerified] = useState(false)
   const [credentials, setCredentials] = useState<StudentImportedCredential[] | null>(null)
   const request = useRef<AbortController | null>(null)
   useEffect(() => () => { request.current?.abort() }, [])
@@ -92,7 +91,7 @@ export function StudentImportDialog({ onClose, onImported }: { onClose: () => vo
           preview!.rows.map(row => row.account),
           session.accessToken,
           controller.signal,
-          { requireGoogleSso, markProfilesVerified },
+          { requireGoogleSso, markProfilesVerified: false },
         )
         if (!controller.signal.aborted) {
           setPreview(null)
@@ -122,10 +121,9 @@ export function StudentImportDialog({ onClose, onImported }: { onClose: () => vo
             <input type="checkbox" checked={requireGoogleSso} disabled={!!pending} onChange={e => setRequireGoogleSso(e.target.checked)} />
             <span>Bắt buộc đăng nhập Google SSO (khóa đăng nhập bằng mật khẩu)</span>
           </label>
-          <label className="flex items-start gap-2 text-ink">
-            <input type="checkbox" checked={markProfilesVerified} disabled={!!pending} onChange={e => setMarkProfilesVerified(e.target.checked)} />
-            <span>Xác minh hồ sơ học vụ (VERIFIED) ngay sau khi nhập (dùng cho danh sách chính thức từ Phòng Đào tạo)</span>
-          </label>
+          <p className="text-xs text-ink-muted">
+            Tài khoản mới luôn khởi tạo ở trạng thái <strong>Chờ Khoa xác minh (PENDING)</strong> theo quy chế tách quyền Quản trị viên và Khoa (ADMIN_NOT_ACADEMIC_AUTHORITY).
+          </p>
         </div>
         {credentials && credentials.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-status-success-border bg-status-success-bg p-3 text-sm">
@@ -146,8 +144,8 @@ export function StudentImportDialog({ onClose, onImported }: { onClose: () => vo
     previewButtonLabel="Xem trước danh sách" previewDisabled={!file || !scope.majorId}
     onPreview={() => void run('preview')} error={error}
     success={created === null ? null : requireGoogleSso
-      ? `Đã tạo ${created} tài khoản sinh viên (chế độ Google SSO${markProfilesVerified ? ', hồ sơ đã xác minh VERIFIED' : ''}).`
-      : `Đã tạo ${created} tài khoản sinh viên (chế độ Mật khẩu ban đầu${markProfilesVerified ? ', hồ sơ đã xác minh VERIFIED' : ', chờ Khoa xác minh'}). Hãy tải file CSV mật khẩu ban đầu trước khi đóng hộp thoại.`}
+      ? `Đã tạo ${created} tài khoản sinh viên (chế độ Google SSO, chờ Khoa xác minh).`
+      : `Đã tạo ${created} tài khoản sinh viên (chế độ Mật khẩu ban đầu, chờ Khoa xác minh). Hãy tải file CSV mật khẩu ban đầu trước khi đóng hộp thoại.`}
     preview={preview && { rows: preview.rows, label: 'Danh sách tài khoản sẽ tạo', regionLabel: 'Chi tiết sinh viên nhập',
       columns: ['Dòng / MSSV', 'Họ tên / Email', 'SĐT / Khung / Lớp', 'Kết quả'],
       getKey: row => row.account.rowNumber, getStatus: row => row.errors.length ? 'error' : 'valid',
@@ -157,7 +155,7 @@ export function StudentImportDialog({ onClose, onImported }: { onClose: () => vo
         <TableCell label="SĐT / Khung / Lớp">{account.phone || '—'}<br />{account.curriculumCode || '—'}{account.classCode ? ` · Lớp ${account.classCode}` : ''}{account.specializationCode ? ` · ${account.specializationCode}` : ''}</TableCell>
         <TableCell label="Kết quả">{rowErrors.length ? rowErrors.map((code, index) => <p key={index} className="text-status-error-text">{errors[code] ?? code}</p>) : <StatusBadge tone="success" label="Sẽ tạo mới" />}</TableCell>
       </>, validLabel: 'sẽ tạo mới', warningLabel: 'sẽ cập nhật', canCommit, commitCount: preview.rows.length,
-      confirmationLabel: `Tôi đã kiểm tra và xác nhận tạo ${preview.rows.length} tài khoản sinh viên (${requireGoogleSso ? 'Google SSO' : 'Mật khẩu ban đầu'}${markProfilesVerified ? ', VERIFIED ngay' : ''}).`,
+      confirmationLabel: `Tôi đã kiểm tra và xác nhận tạo ${preview.rows.length} tài khoản sinh viên (${requireGoogleSso ? 'Google SSO' : 'Mật khẩu ban đầu'}, chờ Khoa xác minh).`,
       invalidMessage: 'Chưa thể tạo tài khoản. Sửa các dòng lỗi rồi chọn lại file; tài khoản đã tồn tại sẽ không bị ghi đè.',
       extra: <p><strong>{preview.departmentName} · {preview.majorName}</strong></p> }}
     confirmed={confirmed} onConfirmedChange={setConfirmed} onCommit={() => void run('commit')}

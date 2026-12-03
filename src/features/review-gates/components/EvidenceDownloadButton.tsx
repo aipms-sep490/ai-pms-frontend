@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { DocumentPreviewModal } from '../../../components/ui/DocumentPreviewModal'
-import { downloadReviewGateEvidence } from '../api/review-gates-api'
+import { downloadReviewGateEvidence, fetchEvidenceViaPreviewToken, getEvidenceSafePreview } from '../api/review-gates-api'
 import type { StudentGateRequirement } from '../types/review-gates.types'
 import { evidenceLinkLabel, isLinkArtifact, safeEvidenceLink } from '../utils/evidence-link'
 import { displayLabel } from '../../../components/ui/display-label'
@@ -93,7 +93,8 @@ export function EvidenceDownloadButton({ projectId, gateCode, requirement }: {
         fileName={artifact.filename}
         fileSize={artifact.sizeBytes}
         contentType={artifact.contentType}
-        loadBlob={() => downloadReviewGateEvidence(projectId, gateCode, requirement.id, artifact.version)}
+        loadBlob={(signal) => fetchEvidenceViaPreviewToken(projectId, gateCode, requirement.id, artifact.version, signal)}
+        loadSafePreview={(signal) => getEvidenceSafePreview(projectId, gateCode, requirement.id, artifact.version, signal)}
         onDownload={() => void download()}
         onClose={() => setPreviewOpen(false)}
       />

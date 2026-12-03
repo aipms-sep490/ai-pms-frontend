@@ -244,6 +244,7 @@ export function EvaluatorAssignmentDetailPage() {
   }
 
   const editable = draft?.status === 'DRAFT'
+  const [mobilePane, setMobilePane] = useState<'docs' | 'scoring'>('scoring')
   const previewFiles = api.evaluationEvidenceFiles(evidence)
   const hasPreview = evidenceState === 'ready' && previewFiles.length > 0
   const rubricSummary = useMemo(() => draft ? `${draft.rubricName} · phiên bản ${draft.rubricVersion}` : `${assignment.rubricName ?? 'Chưa tải được tên bộ tiêu chí'} · phiên bản chưa tải`, [assignment.rubricName, draft])
@@ -309,7 +310,29 @@ export function EvaluatorAssignmentDetailPage() {
     ) : null}
     {errorMessage ? <section role="alert" className="rounded-xl border border-status-warning-border bg-status-warning-bg p-4 text-sm text-status-warning-text">{errorMessage}</section> : null}
     {conflicted && <section role="alert" className="workspace-surface p-4"><p>Điểm nháp được giữ để đối chiếu. Hãy kiểm tra dữ liệu máy chủ vừa tải trước khi lưu/chốt lại.</p><button type="button" disabled={busy || state !== 'ready'} className="min-h-11 text-primary underline" onClick={() => setConflicted(false)}>Tôi đã đối chiếu bản điểm mới</button></section>}
-    <div className="evaluator-cold-layout">
+    {hasPreview && (
+      <div className="evaluator-mobile-tabs" role="tablist" aria-label="Chuyển đổi khung xem tài liệu và bảng chấm điểm">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobilePane === 'docs'}
+          onClick={() => setMobilePane('docs')}
+          className={`min-h-10 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${mobilePane === 'docs' ? 'bg-primary text-white shadow-xs' : 'bg-canvas text-ink-soft hover:text-ink'}`}
+        >
+          Tài liệu &amp; Minh chứng ({previewFiles.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobilePane === 'scoring'}
+          onClick={() => setMobilePane('scoring')}
+          className={`min-h-10 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${mobilePane === 'scoring' ? 'bg-primary text-white shadow-xs' : 'bg-canvas text-ink-soft hover:text-ink'}`}
+        >
+          Bảng chấm điểm {liveProgress.totalCount > 0 ? `(${liveProgress.scoredCount}/${liveProgress.totalCount})` : ''}
+        </button>
+      </div>
+    )}
+    <div className="evaluator-cold-layout" data-mobile-pane={hasPreview ? mobilePane : undefined}>
       {hasPreview ? <aside className="evaluator-cold-aside"><ReportPreviewPanel assignmentId={assignment.id} files={previewFiles} /></aside> : null}
       <div className="evaluator-cold-main">
         <section className="rounded-xl border border-hairline bg-card p-5"><h2 className="font-semibold text-ink">Tóm tắt gói bàn giao</h2>{evidenceState === 'loading' ? <p role="status" className="mt-1 text-sm leading-6 text-ink-muted">Đang tải thông tin gói bàn giao theo phân công…</p> : null}{evidenceState === 'unavailable' ? <p role="alert" className="mt-1 text-sm leading-6 text-status-warning-text">Chưa tải được thông tin gói bàn giao theo phân công. Các phần chấm điểm khác vẫn giữ nguyên.</p> : null}{evidenceState === 'ready' && evidence ? <div className="mt-2 grid gap-x-6 gap-y-1 text-sm leading-6 text-ink-muted sm:grid-cols-2"><p>Giai đoạn: {evaluationStageLabel(evidence.stage)}</p>{evidence.stage === 'COLD' ? <p>Gói báo cáo: {evidence.coldPackageId ? 'Đã khóa' : 'Chưa có'}</p> : null}<p>Gói bàn giao: {evidence.finalSubmissionId ? 'Bản nộp đã khóa của đồ án' : 'Chưa có'}</p><p>Thời điểm nộp: {evidence.submittedAt ? dateTimeLabel(evidence.submittedAt) : 'Chưa có'}</p><p>Số hạng mục bàn giao: {evidence.itemCount}</p>{evidence.itemCount === 0 ? <p role="status" className="sm:col-span-2 text-status-warning-text">Không có tài liệu trong gói đã khóa khớp phạm vi bài chấm này. Minh chứng ngành/cá nhân phải được khai báo đúng ngành và sinh viên trước khi khóa gói. Liên hệ khoa để kiểm tra bộ bàn giao; tài liệu chung không tự trở thành minh chứng cá nhân.</p> : <p className="sm:col-span-2 text-xs">Tài liệu được hiển thị tại mục Báo cáo của sinh viên, có thể xem trước hoặc tải xuống.</p>}</div> : null}<p className="mt-2 text-xs text-ink-muted">Chỉ xem và tải các tệp trong phạm vi phân công này.</p></section>

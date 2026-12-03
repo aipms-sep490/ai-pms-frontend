@@ -16,7 +16,26 @@ export function QuickNavigation({ access }: { access:WorkspaceAccess }) {
   const searchRef = useRef<HTMLInputElement>(null)
   const enabled = access.identityRole !== 'unknown'
   const baseRoutes = getWorkspaceNavigation(access)
-  const routes=[...contextualNavigation(location.pathname,access.identityRole),...baseRoutes,
+  const roleQuickActions = access.identityRole === 'student'
+    ? [
+        { id: 'quick-student-tasks', path: '/project/tasks', title: 'Bảng công việc Kanban & 5 trục', icon: 'view_kanban' },
+        { id: 'quick-student-timeline', path: '/project/timeline', title: 'Tiến trình Cổng kiểm duyệt (G1–G3)', icon: 'flag' },
+        { id: 'quick-student-agreement', path: '/project/agreement', title: 'Cam kết nhóm (Working Agreement)', icon: 'handshake' },
+        { id: 'quick-student-peer', path: '/project/peer-evaluation', title: 'Đánh giá chéo thành viên (Peer Eval)', icon: 'groups' },
+      ]
+    : access.identityRole === 'department'
+      ? [
+          { id: 'quick-dept-gates', path: '/department/review-gates', title: 'Cổng kiểm duyệt & Bảng kiểm Master', icon: 'fact_check' },
+          { id: 'quick-dept-matrix', path: '/department/projects/progress-matrix', title: 'Ma trận tiến độ & Phân công phản biện', icon: 'grid_view' },
+        ]
+      : access.identityRole === 'admin'
+        ? [
+            { id: 'quick-admin-org', path: '/admin/organization', title: 'Cấu trúc Tổ chức & Khoa/Ngành', icon: 'apartment' },
+            { id: 'quick-admin-semesters', path: '/admin/semesters', title: 'Quản lý Học kỳ & Đợt đồ án', icon: 'calendar_month' },
+          ]
+        : []
+  const seenPaths = new Set<string>()
+  const routes=[...contextualNavigation(location.pathname,access.identityRole),...baseRoutes,...roleQuickActions,
     ...(baseRoutes.some(item=>item.id==='account-profile')?[
       {id:'quick-notifications',path:'/notifications',title:'Thông báo',icon:'notifications'},
       {id:'quick-security',path:'/profile/security',title:'Bảo mật tài khoản',icon:'lock'},
@@ -24,7 +43,11 @@ export function QuickNavigation({ access }: { access:WorkspaceAccess }) {
     ...(baseRoutes.some(item=>item.id==='administration-access')?[
       {id:'quick-rbac',path:'/admin/access/rbac',title:'Phân quyền hệ thống',icon:'admin_panel_settings'},
     ]:[]),
-  ]
+  ].filter(item => {
+    if (seenPaths.has(item.path)) return false
+    seenPaths.add(item.path)
+    return true
+  })
   const normalized=normalizeNavigationQuery(query)
   const results=routes.filter(item=>normalizeNavigationQuery(item.title).includes(normalized))
   useEffect(()=>{setOpen(false);setQuery('')},[location.pathname])

@@ -14,7 +14,8 @@ import { normalizeMajorType } from '../../projects/mappers/project-dossier.mappe
 import { inferTaskProgress } from '../../milestones/mappers/milestone-kanban.mapper'
 
 const DEFAULT_SEMESTER_START = '2026-08-15'
-const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000
+const MS_PER_DAY = 24 * 60 * 60 * 1000
+const MS_PER_WEEK = 7 * MS_PER_DAY
 
 export function parseDateSafe(input?: string | Date | null): Date | null {
   if (!input) return null
@@ -54,14 +55,120 @@ export function calculateDurationWeeks(
   return Math.max(weeks, 1)
 }
 
+export function calculateDurationDays(
+  startInput?: string | Date | null,
+  dueInput?: string | Date | null,
+): number {
+  const start = parseDateSafe(startInput)
+  const due = parseDateSafe(dueInput)
+  if (!start || !due) return 1
+  const diffMs = due.getTime() - start.getTime()
+  if (diffMs <= 0) return 1
+  return Math.max(1, Math.round(diffMs / MS_PER_DAY))
+}
+
+export interface CriticalPathResult {
+  criticalPathDays: number
+  criticalTaskIds: Set<number>
+  orderedPathIds: number[]
+}
+
+/**
+ * Deterministic DAG Critical Path Method (CPM) via Kahn topological sort + longest-path DP in O(V + E).
+ * Ignores CANCELLED tasks and broken external edges; degrades gracefully if a cycle exists.
+ */
+export function computeCriticalPath(tasks: readonly TimelineTaskDto[]): CriticalPathResult {
+  const active = tasks.filter(t => t.status !== 'CANCELLED')
+  if (active.length === 0) {
+    return { criticalPathDays: 0, criticalTaskIds: new Set(), orderedPathIds: [] }
+  }
+
+  const durationById = new Map<number, number>()
+  const dependents = new Map<number, number[]>()
+  const inDegree = new Map<number, number>()
+
+  for (const task of active) {
+    durationById.set(task.id, calculateDurationDays(task.startAt, task.dueAt))
+    dependents.set(task.id, [])
+    inDegree.set(task.id, 0)
+  }
+
+  for (const task of active) {
+    const seenPreds = new Set<number>()
+    for (const dep of task.dependencies ?? []) {
+      const predId = dep.dependsOnTaskId
+      if (predId === task.id || !durationById.has(predId) || seenPreds.has(predId)) continue
+      seenPreds.add(predId)
+      dependents.get(predId)!.push(task.id)
+      inDegree.set(task.id, (inDegree.get(task.id) ?? 0) + 1)
+    }
+  }
+
+  const queue: number[] = []
+  for (const [id, deg] of inDegree.entries()) {
+    if (deg === 0) queue.push(id)
+  }
+  queue.sort((a, b) => a - b)
+
+  const earliestFinish = new Map<number, number>()
+  const bestPredecessor = new Map<number, number | null>()
+  for (const [id, dur] of durationById.entries()) {
+    earliestFinish.set(id, dur)
+    bestPredecessor.set(id, null)
+  }
+
+  const visited = new Set<number>()
+  let head = 0
+  while (head < queue.length) {
+    const u = queue[head++]
+    visited.add(u)
+    const finishU = earliestFinish.get(u) ?? 0
+    for (const v of dependents.get(u) ?? []) {
+      const candidate = finishU + (durationById.get(v) ?? 1)
+      if (candidate > (earliestFinish.get(v) ?? 0)) {
+        earliestFinish.set(v, candidate)
+        bestPredecessor.set(v, u)
+      }
+      const nextDeg = (inDegree.get(v) ?? 1) - 1
+      inDegree.set(v, nextDeg)
+      if (nextDeg === 0) queue.push(v)
+    }
+  }
+
+  // Find sink node with maximum earliest finish (tie-break deterministically by smaller id)
+  let bestEndId: number | null = null
+  let maxDays = 0
+  for (const [id, finish] of earliestFinish.entries()) {
+    if (finish > maxDays || (finish === maxDays && (bestEndId === null || id < bestEndId))) {
+      maxDays = finish
+      bestEndId = id
+    }
+  }
+
+  const orderedPathIds: number[] = []
+  const criticalTaskIds = new Set<number>()
+  let cursor = bestEndId
+  while (cursor !== null && !criticalTaskIds.has(cursor)) {
+    criticalTaskIds.add(cursor)
+    orderedPathIds.push(cursor)
+    cursor = bestPredecessor.get(cursor) ?? null
+  }
+  orderedPathIds.reverse()
+
+  return { criticalPathDays: maxDays, criticalTaskIds, orderedPathIds }
+}
+
 export function mapTimelineTaskToGantt(
   task: TimelineTaskDto,
   taskIndex: number,
   milestoneSortOrder: number,
   milestoneKey: string,
   semesterStartDate: Date,
+  criticalTaskIds?: ReadonlySet<number>,
 ): GanttTask {
-  const isCritical = task.priority?.toUpperCase() === 'CRITICAL'
+  const isCritical = criticalTaskIds
+    ? criticalTaskIds.has(task.id)
+    : false
   const startWeek = calculateSemesterWeek(task.startAt, semesterStartDate)
   const durationWeeks = calculateDurationWeeks(task.startAt, task.dueAt)
   const primaryAssignee = task.assignees?.[0]
@@ -90,6 +197,7 @@ export function mapTimelineMilestoneToWbs(
   milestone: TimelineMilestoneDto,
   milestoneIndex: number,
   semesterStartDate: Date,
+  criticalTaskIds?: ReadonlySet<number>,
 ): WbsGroup {
   const sortOrder = milestone.sortOrder || milestoneIndex + 1
   const milestoneKey = `M${sortOrder}`
@@ -98,7 +206,7 @@ export function mapTimelineMilestoneToWbs(
   const durationWeeks = calculateDurationWeeks(milestone.startDate, milestone.dueDate)
 
   const tasks: GanttTask[] = (milestone.tasks ?? []).map((t, taskIndex) =>
-    mapTimelineTaskToGantt(t, taskIndex, sortOrder, milestoneKey, semesterStartDate),
+    mapTimelineTaskToGantt(t, taskIndex, sortOrder, milestoneKey, semesterStartDate, criticalTaskIds),
   )
 
   const isCritical = tasks.some((t) => t.isCritical)
@@ -122,6 +230,7 @@ export function mapGanttTelemetry(
   overdueBlocked?: OverdueBlockedTasksDto | null,
   semesterStartDate?: Date,
   currentDate?: Date,
+  criticalPathDaysOverride?: number,
 ): GanttTelemetry {
   const startDate = semesterStartDate ?? new Date(DEFAULT_SEMESTER_START)
   const now = currentDate ?? new Date()
@@ -164,6 +273,10 @@ export function mapGanttTelemetry(
     bottleneckWarning = `Phát hiện ${bottleneckChain.length} nhiệm vụ có nguy cơ tắc nghẽn hoặc quá hạn (${bottleneckChain.slice(0, 3).join(', ')}), cần can thiệp để tránh lùi hạn nộp.`
   }
 
+  const criticalPathDays = criticalPathDaysOverride !== undefined
+    ? criticalPathDaysOverride
+    : (allTasks.length === 0 ? 0 : allTasks.filter(t => t.isCritical).reduce((sum, t) => sum + t.durationWeeks * 7, 0))
+
   return {
     currentWeek,
     totalTasks,
@@ -171,7 +284,7 @@ export function mapGanttTelemetry(
     inProgressTasksCount: Math.max(0, inProgressTasksCount),
     upcomingTasksCount: Math.max(0, upcomingTasksCount),
     criticalTasksCount,
-    criticalPathDays: 28, // Domain CPM reference days
+    criticalPathDays,
     overallProgress: Math.round(overallProgress),
     bottleneckChain,
     bottleneckWarning,
@@ -197,8 +310,11 @@ export function mapGanttTimeline(
     (a, b) => a.sortOrder - b.sortOrder,
   )
 
+  const allRawTasks = sortedMilestones.flatMap((m) => m.tasks ?? [])
+  const cpm = computeCriticalPath(allRawTasks)
+
   const wbsGroups = sortedMilestones.map((m, index) =>
-    mapTimelineMilestoneToWbs(m, index, semesterStartDate),
+    mapTimelineMilestoneToWbs(m, index, semesterStartDate, cpm.criticalTaskIds),
   )
 
   const allTasks = wbsGroups.flatMap((g) => g.tasks)
@@ -209,6 +325,7 @@ export function mapGanttTimeline(
     overdueBlocked,
     semesterStartDate,
     options?.currentDate,
+    cpm.criticalPathDays,
   )
 
   return {

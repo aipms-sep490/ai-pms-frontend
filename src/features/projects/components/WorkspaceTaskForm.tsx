@@ -1,5 +1,12 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { services } from '../../../services/service-gateway'
+import {
+  HANDOFF_FLAG_OPTIONS,
+  listProjectLabels,
+  TASK_CATEGORY_GROUPS,
+  TASK_SUB_STATUS_GROUPS,
+  type ProjectLabelDto,
+} from '../../../services/api/project-labels.api'
 import { executionError } from '../../execution/execution-utils'
 import type { TeamMemberDto, MilestoneDto, ProjectDto } from '../../../types/backend'
 import { useProjectDisciplineScope } from '../hooks/useProjectDisciplineScope'
@@ -37,6 +44,19 @@ export function WorkspaceTaskForm({ project, milestones, members, lockedMajorId 
   const [priorityChoice, setPriorityChoice] = useState<string | null>(null)
   const [assigneeChoice, setAssigneeChoice] = useState<number[] | null>(null)
   const [dueAtInput, setDueAtInput] = useState(() => toMeetingInput(initialDraft?.task?.dueAt ?? null))
+  const [taskCategory, setTaskCategory] = useState('')
+  const [disciplineSubStatus, setDisciplineSubStatus] = useState('')
+  const [handoffFlag, setHandoffFlag] = useState<'NONE' | 'WAITING_FOR_IT' | 'WAITING_FOR_MKT'>('NONE')
+  const [projectLabels, setProjectLabels] = useState<ProjectLabelDto[]>([])
+  const [selectedLabels, setSelectedLabels] = useState<string[]>([])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void listProjectLabels(project.id, controller.signal)
+      .then(items => { if (!controller.signal.aborted && Array.isArray(items)) setProjectLabels(items) })
+      .catch(() => { /* Optional label catalog */ })
+    return () => controller.abort()
+  }, [project.id])
   function setQuickDue(daysFromNow: number) {
     const target = new Date(Date.now() + daysFromNow * 86400_000)
     const vnDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(target)
@@ -92,6 +112,10 @@ export function WorkspaceTaskForm({ project, milestones, members, lockedMajorId 
         dueAt: dueAt ? new Date(`${dueAt}+07:00`).toISOString() : null,
         assigneeUserIds: selectedAssigneeIds.filter(id => members.some(m => m.userId === id)),
         disciplines: [...(primary ? [{ majorId: primaryId, role: 'PRIMARY' as const }] : []), ...supporting.map(majorId => ({ majorId, role: 'SUPPORTING' as const }))],
+        ...(taskCategory ? { taskCategory } : {}),
+        ...(disciplineSubStatus ? { disciplineSubStatus } : {}),
+        ...(handoffFlag !== 'NONE' ? { handoffFlag } : {}),
+        ...(selectedLabels.length > 0 ? { labels: selectedLabels } : {}),
       })
       onCreated()
     } catch (reason) {
@@ -132,6 +156,50 @@ export function WorkspaceTaskForm({ project, milestones, members, lockedMajorId 
           </span>
         </div>
         <label>Mức ưu tiên<select name="priority" value={priority} onChange={event => setPriorityChoice(event.target.value)}><option value="LOW">Thấp</option><option value="MEDIUM">Bình thường</option><option value="HIGH">Cao</option><option value="CRITICAL">Khẩn cấp</option></select></label>
+        <label><span>Nhóm hạng mục <span className="cw-optional">(không bắt buộc)</span></span>
+          <select name="taskCategory" value={taskCategory} onChange={event => setTaskCategory(event.target.value)}>
+            <option value="">— Chưa phân loại —</option>
+            {TASK_CATEGORY_GROUPS.map(group => (
+              <optgroup key={group.group} label={group.group}>
+                {group.options.map(option => <option key={option} value={option}>{option}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+        <label><span>Trạng thái chuyên môn <span className="cw-optional">(không bắt buộc)</span></span>
+          <select name="disciplineSubStatus" value={disciplineSubStatus} onChange={event => setDisciplineSubStatus(event.target.value)}>
+            <option value="">— Mặc định —</option>
+            {TASK_SUB_STATUS_GROUPS.map(group => (
+              <optgroup key={group.group} label={group.group}>
+                {group.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+        <label><span>Cờ chuyển giao liên ngành <span className="cw-optional">(Handoff)</span></span>
+          <select name="handoffFlag" value={handoffFlag} onChange={event => setHandoffFlag(event.target.value as 'NONE' | 'WAITING_FOR_IT' | 'WAITING_FOR_MKT')}>
+            {HANDOFF_FLAG_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </label>
+        {projectLabels.length > 0 && (
+          <fieldset className="cw-full-width cw-assignees">
+            <legend>Nhãn dự án <span className="cw-optional">(không bắt buộc)</span></legend>
+            <div>
+              {projectLabels.map(label => (
+                <label key={label.slug}>
+                  <input
+                    type="checkbox"
+                    name="label"
+                    value={label.slug}
+                    checked={selectedLabels.includes(label.slug)}
+                    onChange={() => setSelectedLabels(prev => prev.includes(label.slug) ? prev.filter(x => x !== label.slug) : [...prev, label.slug])}
+                  />
+                  {label.name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
         {showDisciplineFields && <>
           <label>Ngành chính<select name="primaryMajor" value={primary} required={scope.interdisciplinary} disabled={isMajorLocked} onChange={event => setPrimary(event.target.value)}><option value="">{scope.interdisciplinary ? 'Chọn ngành chính' : 'Chưa phân loại'}</option>{scope.majors.map(item => <option key={item.majorId} value={item.majorId}>{item.majorName}</option>)}</select>{isMajorLocked && <span className="cw-field-hint">Tự khóa theo chuyên ngành của thành viên.</span>}</label>
           {!isMajorLocked && <fieldset className="cw-full-width cw-assignees"><legend>Ngành hỗ trợ</legend><p className="cw-field-hint">Công việc liên ngành cần đúng một ngành chính. Chỉ chọn ngành thuộc phạm vi đồ án.</p><div>{scope.majors.filter(item => String(item.majorId) !== primary).map(item => <label key={item.majorId}><input type="checkbox" name="supportingMajor" value={item.majorId} />{item.majorName}</label>)}</div></fieldset>}

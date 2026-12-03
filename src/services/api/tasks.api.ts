@@ -35,6 +35,10 @@ export interface CreateTaskPayload {
   sprintId?: number | null
   storyPoints?: number | null
   labels?: string[]
+  /** V4 5-axis taxonomy fields (accepted atomically on POST /tasks). */
+  taskCategory?: string | null
+  disciplineSubStatus?: string | null
+  handoffFlag?: string | null
 }
 
 export interface SaveSprintPayload { name: string; startAt: string; endAt: string; concurrencyToken?: string }
@@ -77,6 +81,7 @@ export const createTask = (payload: CreateTaskPayload) => httpPost<TaskDto, Crea
 export const updateTask = (id: number, payload: UpdateTaskPayload) => httpPut<TaskDto, UpdateTaskPayload>(`/tasks/${id}`, payload)
 const tokenQuery = (concurrencyToken: string) => `?${new URLSearchParams({ concurrencyToken })}`
 export const deleteTask = async (id: number, concurrencyToken: string) => { await httpDelete(`/tasks/${id}${tokenQuery(concurrencyToken)}`) }
+export const restoreTask = (id: number) => httpPost<TaskDto, Record<string, never>>(`/tasks/${id}/restore`, {})
 export const setTaskAssignees = (id: number, assigneeUserIds: number[], concurrencyToken: string) => httpPost<TaskDto, number[]>(`/tasks/${id}/assignees${tokenQuery(concurrencyToken)}`, assigneeUserIds)
 export const addTaskDependency = (payload: AddTaskDependencyPayload) => httpPost<TaskDto, AddTaskDependencyPayload>('/tasks/dependency', payload)
 export const removeTaskDependency = (id: number, dependsOnTaskId: number, concurrencyToken: string) => httpDelete<TaskDto>(`/tasks/${id}/dependency/${dependsOnTaskId}${tokenQuery(concurrencyToken)}`)

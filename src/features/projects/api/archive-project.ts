@@ -121,6 +121,8 @@ export interface ProjectArchiveDossier {
   finalSubmission: ArchiveDossierFinalSubmission | null
   appeals: ArchiveDossierAppealsSummary
   statusHistory: ProjectStatusHistoryDto[]
+  integrationDeliverableSummary?: string | null
+  mktAttributionLimits?: string | null
 }
 
 /** The dashboard summary has no concurrency token. Read the current Project before archive. */

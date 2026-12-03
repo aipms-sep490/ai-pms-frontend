@@ -10,6 +10,7 @@ import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../../components/ui/Table'
+import { ProposalComplianceSummaryCard } from '../components/ProposalComplianceSummaryCard'
 
 function fmtDate(value: string | null | undefined): string {
   if (!value) return 'Chưa ghi nhận'
@@ -206,6 +207,13 @@ export function ProjectArchiveViewPage() {
               <div><dt className="font-semibold text-ink-soft">Hoàn thành lúc</dt><dd>{fmtDate(dossier.completedAt)}</dd></div>
               <div><dt className="font-semibold text-ink-soft">Đóng lưu trữ lúc</dt><dd>{fmtDate(dossier.archivedAt)}</dd></div>
             </dl>
+            <ProposalComplianceSummaryCard
+              compact
+              trackCode={dossier.trackCode}
+              majors={dossier.majors}
+              integrationDeliverableSummary={dossier.integrationDeliverableSummary}
+              mktAttributionLimits={dossier.mktAttributionLimits}
+            />
           </section>
 
           <StatTileRow

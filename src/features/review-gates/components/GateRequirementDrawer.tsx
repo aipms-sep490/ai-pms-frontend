@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { displayLabel } from '../../../components/ui/display-label'
 import { httpGet } from '../../../services/http/http-client'
+import { listDepartmentDocuments, type DepartmentDocument } from '../../department-documents/department-documents-api'
 import type { PagedResult } from '../../../types/backend'
 import type {
   GateRequirement,
@@ -101,6 +102,8 @@ export function GateRequirementDrawer({
     requirement?.verification || 'HUMAN',
   )
   const [studentOptions, setStudentOptions] = useState<Array<{ userId: number; studentCode?: string | null; fullName: string }>>([])
+  const [templateDocumentId, setTemplateDocumentId] = useState<string>(String(requirement?.templateDocumentId ?? ''))
+  const [deptDocs, setDeptDocs] = useState<DepartmentDocument[]>([])
 
   useEffect(() => {
     if (!isOpen || scope !== 'INDIVIDUAL' || targetCardinality === 'EACH_STUDENT' || studentOptions.length > 0) return
@@ -121,6 +124,20 @@ export function GateRequirementDrawer({
     }
     return { relevantMajors: relevant, otherMajors: other, orderedMajors: [...relevant, ...other] }
   }, [majors, templateMajor])
+
+  const docLookupMajorId = /^\d+$/.test(majorId) ? Number(majorId) : (orderedMajors[0]?.id ?? null)
+  useEffect(() => {
+    if (!isOpen || !docLookupMajorId) return
+    const controller = new AbortController()
+    void listDepartmentDocuments(docLookupMajorId, undefined, controller.signal)
+      .then(docs => {
+        if (!controller.signal.aborted && Array.isArray(docs)) {
+          setDeptDocs(docs.filter(d => d.status === 'PUBLISHED'))
+        }
+      })
+      .catch(() => { if (!controller.signal.aborted) setDeptDocs([]) })
+    return () => controller.abort()
+  }, [isOpen, docLookupMajorId])
 
   if (!isOpen) return null
 
@@ -172,6 +189,7 @@ export function GateRequirementDrawer({
       majorId: needsMajor ? Number(majorId) || null : (isIndividualEachStudent && isValidId(majorId) ? Number(majorId) : null),
       targetStudentId: needsStudent ? Number(studentId) || null : null,
       targetCardinality: scope === 'INDIVIDUAL' ? targetCardinality : 'PROJECT',
+      templateDocumentId: /^\d+$/.test(templateDocumentId) && Number(templateDocumentId) > 0 ? Number(templateDocumentId) : null,
     })
     onClose()
   }
@@ -400,6 +418,30 @@ export function GateRequirementDrawer({
                 HUMAN: Phải do Reviewer được phân công xác nhận; SYSTEM: Kiểm tra tự động từ hệ thống.
               </p>
             </div>
+
+            {deptDocs.length > 0 && (
+              <div>
+                <label htmlFor="req-template-doc" className="block text-xs font-semibold text-ink-soft">
+                  Biểu mẫu chuẩn Khoa (không bắt buộc)
+                </label>
+                <select
+                  id="req-template-doc"
+                  value={templateDocumentId}
+                  onChange={e => setTemplateDocumentId(e.target.value)}
+                  className="mt-1.5 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 py-2.5 text-sm text-ink focus:border-primary focus:outline-none"
+                >
+                  <option value="">— Không đính kèm biểu mẫu chuẩn —</option>
+                  {deptDocs.map(doc => (
+                    <option key={doc.id} value={String(doc.id)}>
+                      {doc.code} v{doc.version} · {doc.title} ({doc.fileName})
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-ink-muted">
+                  Sinh viên và Phản biện sẽ thấy nút “Tải biểu mẫu chuẩn” ngay tại dòng yêu cầu minh chứng này.
+                </p>
+              </div>
+            )}
 
             <div className="rounded-lg border border-hairline bg-canvas p-3.5">
               <label className="flex items-center gap-2.5 text-sm font-medium text-ink-soft cursor-pointer">

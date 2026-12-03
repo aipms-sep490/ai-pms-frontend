@@ -1,5 +1,56 @@
 import { httpGet, httpPost, httpPut } from '../../../services/http/http-client'
 
+export interface MasterChecklistItemDefinition {
+  itemCode: string
+  section: string
+  trackScope: 'COMMON' | 'IT' | 'MKT' | 'INTEGRATION'
+  majorId?: number | null
+  conditionTag: string
+  coreQuestion: string
+  priority: 'Mandatory' | 'Recommended' | 'Conditional'
+  weight: number
+}
+
+export interface MasterChecklistTemplateDto {
+  id: number
+  academicSemesterId: number
+  trackCode: 'IT_ONLY' | 'MKT_ONLY' | 'IT_MKT'
+  code: string
+  name: string
+  version: number
+  status: 'DRAFT' | 'PUBLISHED' | 'RETIRED'
+  leadDepartmentId: number
+  items: MasterChecklistItemDefinition[]
+  concurrencyToken: string
+  createdAt: string
+  publishedAt?: string | null
+}
+
+export interface CreateMasterChecklistTemplateRequest {
+  academicSemesterId: number
+  trackCode: 'IT_ONLY' | 'MKT_ONLY' | 'IT_MKT'
+  code: string
+  name: string
+  leadDepartmentId: number
+  items: MasterChecklistItemDefinition[]
+}
+
+export interface ChecklistItemReviewerEvaluationDto {
+  reviewerUserId: number
+  reviewerName?: string | null
+  score: number
+  notes?: string | null
+  evaluatedAt: string
+  updatedAt: string
+}
+
+export interface ChecklistReviewerDecisionDto {
+  reviewerUserId: number
+  reviewerName?: string | null
+  recommendation: 'PENDING' | 'RECOMMEND_DEFENSE' | 'NOT_RECOMMENDED'
+  updatedAt: string
+}
+
 export interface ProjectChecklistItemDto {
   id: number
   itemCode: string
@@ -20,6 +71,8 @@ export interface ProjectChecklistItemDto {
   advisoryNotes?: string | null
   reviewerScore?: number | null
   reviewerNotes?: string | null
+  reviewerBy?: number | null
+  reviewerEvaluations?: ChecklistItemReviewerEvaluationDto[] | null
 }
 
 export interface ChecklistNormalizedScoreDto {
@@ -46,6 +99,7 @@ export interface ProjectGateChecklistDto {
   concurrencyToken: string
   scoreSummary?: ChecklistNormalizedScoreDto | null
   items: ProjectChecklistItemDto[]
+  reviewerDecisions?: ChecklistReviewerDecisionDto[] | null
 }
 
 export interface ChecklistDiffPreviewDto {
@@ -107,6 +161,26 @@ export interface PreDefenseLockStatusDto {
   draftNotes?: string | null
   draftItems?: PreDefenseDraftItemDto[] | null
 }
+
+export const listChecklistTemplates = (params?: { semesterId?: number; trackCode?: string }) => {
+  const qs = new URLSearchParams()
+  if (params?.semesterId) qs.set('semesterId', String(params.semesterId))
+  if (params?.trackCode) qs.set('trackCode', params.trackCode)
+  const suffix = qs.toString() ? `?${qs.toString()}` : ''
+  return httpGet<MasterChecklistTemplateDto[]>(`/checklist-templates${suffix}`)
+}
+
+export const createChecklistTemplate = (body: CreateMasterChecklistTemplateRequest) =>
+  httpPost<MasterChecklistTemplateDto>('/checklist-templates', body)
+
+export const publishChecklistTemplate = (templateId: number) =>
+  httpPost<MasterChecklistTemplateDto>(`/checklist-templates/${templateId}/publish`, {})
+
+export const createProjectChecklistFromTemplate = (projectId: number, gateCode: string, templateId: number) =>
+  httpPost<ProjectGateChecklistDto>(
+    `/projects/${projectId}/review-gates/${encodeURIComponent(gateCode)}/checklist?templateId=${templateId}`,
+    {},
+  )
 
 export const getProjectGateChecklist = (projectId: number, gateCode: string) =>
   httpGet<ProjectGateChecklistDto>(`/projects/${projectId}/review-gates/${encodeURIComponent(gateCode)}/checklist`)

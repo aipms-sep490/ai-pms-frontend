@@ -15,7 +15,16 @@ import { DefenseChangeRequestsPanel } from './DefenseChangeRequestsPanel'
 import { Gate3ScheduleChangePanel } from './Gate3ScheduleChangePanel'
 import { RoomCatalogPanel } from './RoomCatalogPanel'
 import { PeriodCalendarPanel } from './PeriodCalendarPanel'
-import { addStandbyPoolMember, listStandbyPool, standbySwapEvaluator, type StandbyPoolMember } from './defense-v4-api'
+import {
+  addStandbyPoolMember,
+  listStandbyPool,
+  listTechChecks,
+  recordTechCheck,
+  standbySwapEvaluator,
+  type DefenseTechCheck,
+  type StandbyPoolMember,
+} from './defense-v4-api'
+import { humanizeHttpError } from '../../services/http/humanize-http-error'
 import { displayLabel } from '../../components/ui/display-label'
 import { HttpError, httpGet } from '../../services/http/http-client'
 import type { PagedResult } from '../../types/backend'
@@ -207,6 +216,14 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
   const [swapBusy, setSwapBusy] = useState(false)
   const [swapNotice, setSwapNotice] = useState('')
   const [swapError, setSwapError] = useState('')
+  const [techChecks, setTechChecks] = useState<DefenseTechCheck[]>([])
+  const [tcProjectId, setTcProjectId] = useState('')
+  const [tcRoomId, setTcRoomId] = useState('')
+  const [tcStatus, setTcStatus] = useState<'PASSED' | 'FAILED' | 'PENDING'>('PASSED')
+  const [tcNotes, setTcNotes] = useState('')
+  const [tcBusy, setTcBusy] = useState(false)
+  const [tcNotice, setTcNotice] = useState('')
+  const [tcError, setTcError] = useState('')
 
   useEffect(() => {
     if (!Number.isSafeInteger(periodId) || periodId < 1 || targetGate !== 'R4') return
@@ -214,6 +231,9 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
     void listStandbyPool(periodId)
       .then(list => { if (active) setStandbyPool(list) })
       .catch(() => { if (active) setStandbyPool([]) })
+    void listTechChecks(periodId)
+      .then(list => { if (active && Array.isArray(list)) setTechChecks(list) })
+      .catch(() => { if (active) setTechChecks([]) })
     void httpGet<PagedResult<{ userId: number; fullName: string; departmentId: number }>>('/supervisors?page=1&pageSize=100')
       .then(res => { if (active) setStandbyLecturers(res.items ?? []) })
       .catch(() => { if (active) setStandbyLecturers([]) })
@@ -222,6 +242,26 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
       .catch(() => { if (active) setStandbyMajors([]) })
     return () => { active = false }
   }, [periodId, targetGate])
+
+  const handleRecordTechCheck = async () => {
+    const pid = Number(tcProjectId)
+    const rid = Number(tcRoomId)
+    if (!pid || !rid) {
+      setTcError('Vui lòng chọn đồ án và phòng bảo vệ để ghi nhận Tech-Check.')
+      return
+    }
+    setTcBusy(true); setTcError(''); setTcNotice('')
+    try {
+      const created = await recordTechCheck({ projectId: pid, roomId: rid, status: tcStatus, notes: tcNotes.trim() || null })
+      setTechChecks(prev => [created, ...prev])
+      setTcNotes('')
+      setTcNotice(`Đã ghi nhận kết quả Tech-Check (${created.status}) cho đồ án #${created.projectId}.`)
+    } catch (reason) {
+      setTcError(humanizeHttpError(reason, 'Không thể ghi nhận kết quả Tech-Check.'))
+    } finally {
+      setTcBusy(false)
+    }
+  }
 
   const selectedSwapSession = useMemo(
     () => published.find(s => s.sessionId != null && String(s.sessionId) === swapSessionId) ?? null,
@@ -802,6 +842,90 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
                 <Button size="sm" variant="secondary" disabled={swapBusy} onClick={() => void handleStandbySwap()}>
                   {swapBusy ? 'Đang hoán đổi…' : 'Hoán đổi giám khảo dự bị'}
                 </Button>
+              </section>
+            )}
+            {targetGate === 'R4' && (
+              <section className="rounded-2xl border border-hairline bg-card p-4 shadow-xs space-y-4" aria-label="Kiểm tra kỹ thuật phòng bảo vệ (Tech-Check V4)">
+                <div>
+                  <h2 className="text-base font-bold text-ink">Kiểm tra kỹ thuật thiết bị (Tech-Check V4)</h2>
+                  <p className="text-xs text-ink-muted">
+                    Ghi nhận kết quả kiểm tra máy chiếu, mạng, demo kỹ thuật trước phiên bảo vệ cho từng nhóm và phòng.
+                  </p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <select
+                    aria-label="Chọn đồ án Tech-Check"
+                    className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
+                    value={tcProjectId}
+                    onChange={e => {
+                      setTcProjectId(e.target.value)
+                      const matched = published.find(s => String(s.projectId) === e.target.value)
+                      if (matched?.roomId) setTcRoomId(String(matched.roomId))
+                    }}
+                  >
+                    <option value="">Chọn đồ án đã xếp lịch…</option>
+                    {published.map(s => (
+                      <option key={`tc-p-${s.key}`} value={s.projectId}>
+                        {projectDisplay(s.projectId, s.projectCode, s.projectTitle)}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Chọn phòng Tech-Check"
+                    className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
+                    value={tcRoomId}
+                    onChange={e => setTcRoomId(e.target.value)}
+                  >
+                    <option value="">Chọn phòng bảo vệ…</option>
+                    {activeRooms.map(r => (
+                      <option key={`tc-r-${r.id}`} value={r.id}>
+                        {r.code} ({r.building} · tầng {r.floor})
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Trạng thái Tech-Check"
+                    className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
+                    value={tcStatus}
+                    onChange={e => setTcStatus(e.target.value as 'PASSED' | 'FAILED' | 'PENDING')}
+                  >
+                    <option value="PASSED">Đạt (PASSED)</option>
+                    <option value="FAILED">Chưa đạt / Lỗi (FAILED)</option>
+                    <option value="PENDING">Đang chờ (PENDING)</option>
+                  </select>
+                  <input
+                    aria-label="Ghi chú Tech-Check"
+                    className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
+                    placeholder="Ghi chú kiểm tra (HDMI, mic, wifi…)"
+                    value={tcNotes}
+                    onChange={e => setTcNotes(e.target.value)}
+                  />
+                </div>
+                {tcError && <p role="alert" className="text-xs text-status-error-text">{tcError}</p>}
+                {tcNotice && <p role="status" className="text-xs text-status-success-text">{tcNotice}</p>}
+                <Button size="sm" variant="secondary" disabled={tcBusy || !tcProjectId || !tcRoomId} onClick={() => void handleRecordTechCheck()}>
+                  {tcBusy ? 'Đang lưu…' : 'Ghi nhận kết quả Tech-Check'}
+                </Button>
+                {techChecks.length > 0 && (
+                  <ul className="divide-y divide-hairline rounded-xl border border-hairline bg-canvas text-xs">
+                    {techChecks.slice(0, 10).map(item => {
+                      const roomCode = rooms.find(r => r.id === item.roomId)?.code ?? `Phòng #${item.roomId}`
+                      const proj = published.find(p => p.projectId === item.projectId)
+                      return (
+                        <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                          <span>
+                            <strong>{projectDisplay(item.projectId, proj?.projectCode, proj?.projectTitle)}</strong> · {roomCode}
+                            {item.notes ? ` — ${item.notes}` : ''}
+                          </span>
+                          <StatusBadge
+                            tone={item.status === 'PASSED' ? 'success' : item.status === 'FAILED' ? 'danger' : 'warning'}
+                            label={item.status === 'PASSED' ? 'Đạt Tech-Check' : item.status === 'FAILED' ? 'Lỗi thiết bị' : 'Đang chờ'}
+                          />
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
               </section>
             )}
             {targetGate === 'R4' && <DefenseChangeRequestsPanel periodId={periodId} rooms={rooms} onScheduleChanged={refreshPublished} />}

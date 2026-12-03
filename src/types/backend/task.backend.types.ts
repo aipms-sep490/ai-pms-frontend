@@ -64,6 +64,11 @@ export interface TaskDto {
   blockedSinceAt?: string | null
   isCoreGateTask?: boolean
   gateRequirementId?: number | null
+  /** V4 5-axis task taxonomy & cross-discipline handoff fields. */
+  taskCategory?: string | null
+  disciplineSubStatus?: string | null
+  handoffFlag?: string | null
+  handoffFlaggedAt?: string | null
 }
 
 export type SprintStatus = 'PLANNED' | 'ACTIVE' | 'COMPLETED'

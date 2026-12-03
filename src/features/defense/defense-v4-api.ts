@@ -45,6 +45,26 @@ export const addStandbyPoolMember = (body: {
   isAvailable?: boolean
 }) => httpPost<StandbyPoolMember>('/defense-scheduling/v4/standby-pool', body)
 
+export interface DefenseTechCheck {
+  id: number
+  projectId: number
+  roomId: number
+  checkedBy: number
+  status: 'PENDING' | 'PASSED' | 'FAILED' | string
+  notes: string | null
+  checkedAt: string
+}
+
+export const listTechChecks = (periodId: number) =>
+  httpGet<DefenseTechCheck[]>(`/defense-scheduling/v4/tech-checks?periodId=${periodId}`)
+
+export const recordTechCheck = (body: {
+  projectId: number
+  roomId: number
+  status: 'PENDING' | 'PASSED' | 'FAILED'
+  notes?: string | null
+}) => httpPost<DefenseTechCheck>('/defense-scheduling/v4/tech-checks', body)
+
 export const standbySwapEvaluator = (
   sessionId: number,
   body: { replacedUserId: number; replacementUserId: number; reason: string },

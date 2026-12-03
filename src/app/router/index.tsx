@@ -253,6 +253,8 @@ export const appRouter = createBrowserRouter([{ element: <RouteFrame />, errorEl
         element: <RoleRoute allowed={['admin']} />,
         children: [
           { path: 'admin/access', element: <AdminWorkspacePage /> },
+          { path: 'admin/organization', element: <AcademicStructurePage platformAdminOnly /> },
+          { path: 'admin/semesters', element: <AcademicGovernancePage platformAdminOnly /> },
           { path: 'admin/portfolio', element: <Navigate to="/admin/access" replace /> },
           { path: 'admin/projects/*', element: <Navigate to="/admin/access" replace /> },
           { path: 'admin/access/rbac', element: <AdminRbacPage /> },

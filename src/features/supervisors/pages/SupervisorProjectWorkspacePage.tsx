@@ -13,6 +13,7 @@ import { formatMeetingTime } from '../../meetings/meeting-utils'
 import { projectStatusLabel } from '../../projects/utils/project-status'
 import { getPreDefenseLockStatus } from '../../review-gates/api/project-checklists-api'
 import { getProjectHealthPulse, type ProjectHealthPulse } from '../../projects/api/project-hub-api'
+import { ProjectHubContainer } from '../../projects/components/ProjectHubContainer'
 import { useSupervisorOperationalSummary, type SupervisorOperationalResource } from '../hooks/useSupervisorOperationalSummary'
 import { useSupervisorProgressReview } from '../hooks/useSupervisorProgressReview'
 
@@ -214,6 +215,15 @@ export function SupervisorProjectWorkspacePage() {
             canManagePeer={access.supervisor?.assignmentType === 'PRIMARY' && access.supervisor.isPrimary && !access.supervisor.endedAt && ['ACTIVE', 'FINALSUBMISSION'].includes(normalizedStatus)}
           />
         </div>
+
+        <ProjectHubContainer
+          projectId={access.project.id}
+          canPin={!access.readOnly}
+          canCreateComment={!access.readOnly}
+          canResolve={!access.readOnly}
+          isStudent={false}
+          currentUserId={access.currentUserId ?? null}
+        />
       </div>
     </WorkspacePage>
   )

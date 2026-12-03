@@ -60,6 +60,7 @@ export function toTemplateRequest(template: ReviewGateTemplate) {
           type: requirement.type, scope: requirement.scope,
           majorId: requirement.majorId ?? null, targetStudentId: requirement.targetStudentId ?? null,
           targetCardinality: requirement.targetCardinality ?? null,
+          templateDocumentId: requirement.templateDocumentId ?? null,
           verification: requirement.verification, required: requirement.required,
         }
       }),

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ImpactDiffSheet } from '../../../components/ui/WorkspacePrimitives'
 import * as api from '../api/academic-blueprints-api'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { BlueprintDraftModal } from './BlueprintDraftModal'
@@ -47,6 +48,7 @@ export function AcademicBlueprintPanel({
   const [editingBlueprint, setEditingBlueprint] = useState<api.AcademicBlueprintDto | null>(null)
   const [rejectingId, setRejectingId] = useState<number | null>(null)
   const [rejectNotes, setRejectNotes] = useState('')
+  const [publishConfirmTarget, setPublishConfirmTarget] = useState<api.AcademicBlueprintDto | null>(null)
   const [showGuide, setShowGuide] = useState(false)
 
   const deptNameById = useMemo(
@@ -318,12 +320,8 @@ export function AcademicBlueprintPanel({
                       <button
                         type="button"
                         disabled={busyId === bp.id}
-                        onClick={() => void handleAction(
-                          bp.id,
-                          () => api.publishAcademicBlueprint(bp.id),
-                          'Đã công bố Khung kế hoạch học vụ và gửi thông báo lộ trình tới sinh viên thuộc phạm vi Khoa.',
-                        )}
-                        className="rounded-md bg-blue-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-800"
+                        onClick={() => setPublishConfirmTarget(bp)}
+                        className="rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-white hover:bg-primary-hover"
                       >
                         Công bố
                       </button>
@@ -437,6 +435,30 @@ export function AcademicBlueprintPanel({
           }}
         />
       )}
+      <ImpactDiffSheet
+        open={publishConfirmTarget !== null}
+        title="Xác nhận công bố Khung kế hoạch học vụ (Blueprint)?"
+        summary="Sau khi công bố (PUBLISHED), Blueprint trở thành bất biến và sẽ tự động áp dụng lộ trình Sprint, Cổng kiểm duyệt và Bảng kiểm cho mọi đồ án kích hoạt trong đường chạy này."
+        confirmLabel="Xác nhận công bố Blueprint"
+        busy={publishConfirmTarget !== null && busyId === publishConfirmTarget.id}
+        rows={publishConfirmTarget ? [
+          { label: 'Khung kế hoạch', before: `v${publishConfirmTarget.version}`, after: publishConfirmTarget.name, highlight: 'neutral' },
+          { label: 'Trạng thái', before: publishConfirmTarget.status, after: 'PUBLISHED (Bất biến)', highlight: 'warning' },
+          { label: 'Đường chạy áp dụng', before: 'Nháp nội bộ', after: publishConfirmTarget.trackCode, highlight: 'neutral' },
+          { label: 'Tác động học vụ', before: 'Chưa mở khóa Đăng ký', after: 'Mở điều kiện sẵn sàng & phát thông báo', highlight: 'warning' },
+        ] : []}
+        onClose={() => setPublishConfirmTarget(null)}
+        onConfirm={async () => {
+          const target = publishConfirmTarget
+          if (!target) return
+          setPublishConfirmTarget(null)
+          await handleAction(
+            target.id,
+            () => api.publishAcademicBlueprint(target.id),
+            'Đã công bố Khung kế hoạch học vụ và gửi thông báo lộ trình tới sinh viên thuộc phạm vi Khoa.',
+          )
+        }}
+      />
     </section>
   )
 }

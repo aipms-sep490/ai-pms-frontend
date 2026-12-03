@@ -295,7 +295,17 @@ select:disabled {
 
 /* Responsive Sidebar Rail & Drawer */
 .sidebar-rail {
-  width: 276px;
+  width: 248px;
+}
+
+/* Optional Cobalt Academic Theme (opt-in via document.documentElement.dataset.theme = 'cobalt') */
+:root[data-theme="cobalt"] {
+  --color-primary: #1D4ED8;
+  --color-primary-hover: #1E40AF;
+  --color-primary-subtle: #EFF6FF;
+  --color-table-header-bg: #F8FAFC;
+  --color-attention-bg: #EFF6FF;
+  --color-attention-border: #2563EB;
 }
 
 @media (max-width: 1023px) {

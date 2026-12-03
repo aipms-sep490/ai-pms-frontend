@@ -20,6 +20,8 @@ import type { Deliverable, DeliverableEvidenceScope, DeliverableFeedback, Delive
 import './deliverables.css'
 import { DeliverableAiReviewModal } from './DeliverableAiReviewModal'
 import { env } from '../../app/config/env'
+import { compareSpecVersions, createSpecVersion, type SpecVersionCompareDto } from '../projects/api/project-hub-api'
+import { humanizeHttpError } from '../../services/http/humanize-http-error'
 
 const statusLabel: Record<DeliverableStatus, string> = {
   DRAFT: 'Bản nháp', OPEN: 'Đang mở', SUBMITTED: 'Chờ duyệt', ACCEPTED: 'Đã chấp nhận', REJECTED: 'Cần chỉnh sửa', CLOSED: 'Đã khóa',
@@ -88,6 +90,15 @@ function DeliverablesView() {
   const [deleteTarget, setDeleteTarget] = useState<Deliverable | null>(null)
   const [previewTarget, setPreviewTarget] = useState<DeliverableVersion['files'][number] | null>(null)
   const [reviewVersionTarget, setReviewVersionTarget] = useState<DeliverableVersion | null>(null)
+  const [specChangelog, setSpecChangelog] = useState('')
+  const [specNote, setSpecNote] = useState('')
+  const [specBusy, setSpecBusy] = useState(false)
+  const [specError, setSpecError] = useState<string | null>(null)
+  const [specNotice, setSpecNotice] = useState<string | null>(null)
+  const [compareFrom, setCompareFrom] = useState('')
+  const [compareTo, setCompareTo] = useState('')
+  const [compareResult, setCompareResult] = useState<SpecVersionCompareDto | null>(null)
+  const [compareBusy, setCompareBusy] = useState(false)
   const mutationLock = useRef(false)
   const detailRequest = useRef(0)
 
@@ -292,7 +303,72 @@ function DeliverablesView() {
     finally { mutationLock.current = false; setBusy(false) }
   }
 
-  const closeHistory = () => { ++detailRequest.current; setSelected(null); setVersions(null); setSelectedVersion(null); setFeedback(null); setDetailLoading(false) }
+  const closeHistory = () => {
+    ++detailRequest.current
+    setSelected(null)
+    setVersions(null)
+    setSelectedVersion(null)
+    setFeedback(null)
+    setDetailLoading(false)
+    setSpecChangelog('')
+    setSpecNote('')
+    setSpecError(null)
+    setSpecNotice(null)
+    setCompareFrom('')
+    setCompareTo('')
+    setCompareResult(null)
+  }
+
+  async function handleCreateSpecVersion(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selected) return
+    const nextVersionNumber = (selected.latestVersion ?? 0) + 1
+    const trimmedChangelog = specChangelog.trim()
+    if (nextVersionNumber >= 2 && trimmedChangelog.length < 10) {
+      setSpecError('Phiên bản từ V2 trở đi bắt buộc nhập nhật ký thay đổi (changelog) tối thiểu 10 ký tự.')
+      return
+    }
+    setSpecBusy(true)
+    setSpecError(null)
+    setSpecNotice(null)
+    try {
+      const created = await createSpecVersion(project.id, selected.id, {
+        submissionNote: specNote.trim() || null,
+        changelog: trimmedChangelog || null,
+      })
+      setSpecChangelog('')
+      setSpecNote('')
+      setSpecNotice(`Đã ghi nhận phiên bản Spec Vault V${created.versionNumber}.`)
+      const refreshed = await load()
+      const current = refreshed?.items.find((item) => item.id === selected.id) ?? selected
+      await loadVersions(current)
+    } catch (reason) {
+      setSpecError(humanizeHttpError(reason, 'Không thể tạo phiên bản Spec Vault.'))
+    } finally {
+      setSpecBusy(false)
+    }
+  }
+
+  async function handleCompareSpecVersions() {
+    if (!selected) return
+    const fromV = Number(compareFrom)
+    const toV = Number(compareTo)
+    if (!Number.isInteger(fromV) || !Number.isInteger(toV) || fromV < 1 || toV < 1 || fromV === toV) {
+      setSpecError('Hãy chọn 2 số phiên bản khác nhau để so sánh thay đổi tệp (SHA-256).')
+      return
+    }
+    setCompareBusy(true)
+    setSpecError(null)
+    try {
+      const diff = await compareSpecVersions(project.id, selected.id, fromV, toV)
+      setCompareResult(diff)
+    } catch (reason) {
+      setCompareResult(null)
+      setSpecError(humanizeHttpError(reason, 'Không thể so sánh 2 phiên bản đã chọn.'))
+    } finally {
+      setCompareBusy(false)
+    }
+  }
 
   const typeOptions = useMemo(() => {
     const set = new Set([...knownTypes, ...defaultTypeOptions])
@@ -648,6 +724,94 @@ function DeliverablesView() {
                 <ExPagination page={versions.page} pages={versions.totalPages} total={versions.totalCount} busy={detailLoading} onPage={(next) => void loadVersions(selected, next)} />
               </>
             )}
+            <section className="rounded-lg border border-hairline bg-canvas/60 p-4 space-y-3" aria-label="Spec Vault phiên bản và so sánh">
+              <div>
+                <h3 className="text-sm font-bold text-ink">Spec Vault · Ghi nhận &amp; So sánh phiên bản (SHA-256)</h3>
+                <p className="text-xs text-ink-muted">Lưu mốc thay đổi có changelog bắt buộc (từ V2 tối thiểu 10 ký tự) và đối chiếu tệp thêm/xóa giữa các phiên bản.</p>
+              </div>
+              {specError && <p role="alert" className="rounded-md border border-status-error-border bg-status-error-bg px-3 py-2 text-xs text-status-error-text">{specError}</p>}
+              {specNotice && <p role="status" className="rounded-md border border-status-success-border bg-status-success-bg px-3 py-2 text-xs text-status-success-text">{specNotice}</p>}
+
+              {!readOnly && actor === 'student' && !['ACCEPTED', 'CLOSED'].includes(selected.status) && (
+                <form onSubmit={(e) => void handleCreateSpecVersion(e)} className="space-y-2 rounded-lg border border-hairline bg-card p-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <strong className="text-ink">Tạo mốc Spec V{(selected.latestVersion ?? 0) + 1}</strong>
+                    {(selected.latestVersion ?? 0) >= 1 && (
+                      <span className={specChangelog.trim().length >= 10 ? 'text-status-success-text font-medium' : 'text-status-warning-text font-medium'}>
+                        Changelog: {specChangelog.trim().length} / 10 ký tự
+                      </span>
+                    )}
+                  </div>
+                  <input
+                    type="text"
+                    aria-label="Ghi chú ngắn phiên bản Spec"
+                    value={specNote}
+                    onChange={(e) => setSpecNote(e.target.value)}
+                    placeholder="Ghi chú nộp (tùy chọn)…"
+                    className="w-full min-h-9 rounded-md border border-hairline bg-canvas px-2.5 text-xs text-ink"
+                  />
+                  <textarea
+                    rows={2}
+                    aria-label="Nhật ký thay đổi (Changelog)"
+                    value={specChangelog}
+                    onChange={(e) => setSpecChangelog(e.target.value)}
+                    placeholder={(selected.latestVersion ?? 0) >= 1 ? 'Bắt buộc mô tả thay đổi so với phiên bản trước (tối thiểu 10 ký tự)…' : 'Mô tả nội dung bản đặc tả đầu tiên…'}
+                    className="w-full rounded-md border border-hairline bg-canvas px-2.5 py-1.5 text-xs text-ink"
+                  />
+                  <div className="flex justify-end">
+                    <button type="submit" className="ex-button ex-button-primary !min-h-9 !py-1.5 !px-3 !text-xs" disabled={specBusy}>
+                      {specBusy ? 'Đang ghi nhận…' : `Ghi nhận Spec V${(selected.latestVersion ?? 0) + 1}`}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {versions && versions.items.length >= 2 && (
+                <div className="space-y-2 rounded-lg border border-hairline bg-card p-3">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <strong className="text-ink">So sánh SHA-256 giữa 2 phiên bản:</strong>
+                    <select
+                      aria-label="Phiên bản gốc"
+                      value={compareFrom}
+                      onChange={(e) => setCompareFrom(e.target.value)}
+                      className="min-h-8 rounded-md border border-hairline bg-canvas px-2 text-xs text-ink"
+                    >
+                      <option value="">Chọn từ phiên bản</option>
+                      {versions.items.map(v => <option key={`from-${v.id}`} value={v.versionNumber}>V{v.versionNumber}</option>)}
+                    </select>
+                    <span className="text-ink-muted">→</span>
+                    <select
+                      aria-label="Phiên bản đích"
+                      value={compareTo}
+                      onChange={(e) => setCompareTo(e.target.value)}
+                      className="min-h-8 rounded-md border border-hairline bg-canvas px-2 text-xs text-ink"
+                    >
+                      <option value="">Chọn tới phiên bản</option>
+                      {versions.items.map(v => <option key={`to-${v.id}`} value={v.versionNumber}>V{v.versionNumber}</option>)}
+                    </select>
+                    <button type="button" className="ex-button !min-h-8 !py-1 !px-3 !text-xs" disabled={compareBusy || !compareFrom || !compareTo} onClick={() => void handleCompareSpecVersions()}>
+                      {compareBusy ? 'Đang so sánh…' : 'So sánh tệp'}
+                    </button>
+                  </div>
+                  {compareResult && (
+                    <div className="space-y-1.5 rounded-md border border-hairline bg-canvas p-2.5 text-xs">
+                      <p className="font-semibold text-ink">
+                        Đối chiếu V{compareResult.fromVersion.versionNumber} → V{compareResult.toVersion.versionNumber}
+                      </p>
+                      <p className="text-status-success-text">
+                        + Thêm mới ({compareResult.addedFiles.length}): {compareResult.addedFiles.length ? compareResult.addedFiles.join(', ') : 'Không có'}
+                      </p>
+                      <p className="text-status-error-text">
+                        − Đã gỡ ({compareResult.removedFiles.length}): {compareResult.removedFiles.length ? compareResult.removedFiles.join(', ') : 'Không có'}
+                      </p>
+                      <p className="text-ink-muted">
+                        = Không đổi ({compareResult.unchangedFiles.length}): {compareResult.unchangedFiles.length ? compareResult.unchangedFiles.join(', ') : 'Không có'}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
             {selectedVersion && (
               <section className="ex-panel" aria-labelledby="version-feedback-title">
                 <div className="ex-panel-heading">

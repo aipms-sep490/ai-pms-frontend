@@ -23,7 +23,17 @@ export function AppLayout() {
   const entrance = useEntranceMotion<HTMLElement>(location.pathname)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
-    try { return window.localStorage.getItem('aipms.sidebar.collapsed') === '1' } catch { return false }
+    try {
+      const saved = window.localStorage.getItem('aipms.sidebar.collapsed')
+      if (saved === '1') return true
+      if (saved === '0') return false
+      // Smart compact-laptop auto-collapse (1024px–1366px) only when user has no saved preference
+      // and matchMedia is available (preserving JSDOM test behavior where matchMedia is undefined).
+      if (typeof window.matchMedia === 'function') {
+        return window.matchMedia('(min-width: 1024px) and (max-width: 1366px)').matches
+      }
+      return false
+    } catch { return false }
   })
   const hamburgerTriggerRef = useRef<HTMLButtonElement | null>(null)
 

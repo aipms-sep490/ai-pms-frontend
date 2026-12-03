@@ -189,8 +189,9 @@ describe('AcademicBlueprintPanel', () => {
 
     await waitFor(() => expect(screen.getByText('Khung IT×MKT Chờ Duyệt')).toBeTruthy())
 
-    // Negative test: Publish blocked before dual approval -> humanized Vietnamese alert
+    // Negative test: Publish opens ImpactDiffSheet confirmation -> confirming triggers BE 422 -> humanized Vietnamese alert
     fireEvent.click(screen.getByRole('button', { name: 'Công bố' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận công bố Blueprint' }))
     await waitFor(() => expect(screen.getByText(/bắt buộc phải có cả Khoa chủ trì và Khoa phối hợp/)).toBeTruthy())
 
     // Positive test: Create modal loads named dropdowns for Gate Template & Rubric and supports adding Sprints

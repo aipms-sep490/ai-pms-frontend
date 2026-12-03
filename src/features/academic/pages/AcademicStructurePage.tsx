@@ -44,7 +44,7 @@ function getErrorMessage(error: Error): string {
   return 'Không thể tải cấu trúc học vụ. Kiểm tra kết nối rồi thử lại.'
 }
 
-export function AcademicStructurePage() {
+export function AcademicStructurePage({ platformAdminOnly = false }: { platformAdminOnly?: boolean } = {}) {
   const [filters, setFilters] = useState(initialFilters)
   const [cachedOrganizations, setCachedOrganizations] = useState<Organization[]>([])
   const [editor, setEditor] = useState<EditorState | null>(null)
@@ -142,9 +142,11 @@ export function AcademicStructurePage() {
     <WorkspacePage
       size="wide"
       className="academic-page"
-      title="Cấu trúc đào tạo"
-      eyebrow="Quản lý học vụ"
-      description="Sắp xếp tổ chức, bộ môn và chuyên ngành; quản lý thông tin và trạng thái hoạt động."
+      title={platformAdminOnly ? 'Tổ chức & Bộ môn' : 'Cấu trúc đào tạo'}
+      eyebrow={platformAdminOnly ? 'Quản trị nền tảng' : 'Quản lý học vụ'}
+      description={platformAdminOnly
+        ? 'Quản trị danh mục tổ chức đào tạo và khởi tạo các bộ môn/khoa cấp nền tảng (tách biệt với vận hành học vụ của Khoa).'
+        : 'Sắp xếp tổ chức, bộ môn và chuyên ngành; quản lý thông tin và trạng thái hoạt động.'}
       action={!hasStateBlock && !academic.isLoading ? (
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" onClick={academic.retry} />

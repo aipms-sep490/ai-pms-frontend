@@ -43,6 +43,7 @@ interface ImpactDiffSheetProps {
   summary: string
   rows: ImpactDiffRow[]
   confirmLabel?: string
+  danger?: boolean
   busy?: boolean
   onConfirm: () => Promise<void> | void
   onClose: () => void
@@ -54,55 +55,93 @@ export function ImpactDiffSheet({
   summary,
   rows,
   confirmLabel = 'Xác nhận áp dụng',
+  danger = false,
   busy = false,
   onConfirm,
   onClose,
 }: ImpactDiffSheetProps) {
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !busy) {
+        event.preventDefault()
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [open, busy, onClose])
+
   if (!open) return null
   return (
-    <aside
-      role="dialog"
-      aria-label={title}
-      className="fixed inset-y-0 right-0 z-50 w-full max-w-lg bg-white border-l border-slate-200 shadow-2xl p-6 flex flex-col justify-between gap-4 overflow-y-auto"
-    >
-      <div className="space-y-4">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">{title}</h2>
-            <p className="text-xs text-slate-600 mt-1">{summary}</p>
-          </div>
-          <button type="button" onClick={onClose} className="rounded px-2 py-1 text-xs text-slate-600 hover:bg-slate-100">Đóng</button>
-        </div>
-
-        <div className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-xs">
-          {rows.map(row => (
-            <div key={row.label} className="p-3 flex items-center justify-between gap-3">
-              <span className="font-medium text-slate-800">{row.label}</span>
-              <span className="text-slate-600">
-                <span className="line-through text-slate-400 mr-2">{row.before}</span>
-                <strong className={row.highlight === 'danger' ? 'text-rose-700' : row.highlight === 'warning' ? 'text-amber-700' : 'text-emerald-700'}>
-                  {row.after}
-                </strong>
-              </span>
+    <div className="fixed inset-0 z-50 flex justify-end">
+      <div
+        role="presentation"
+        aria-hidden="true"
+        onClick={() => { if (!busy) onClose() }}
+        className="fixed inset-0 bg-brand-navy/45 backdrop-blur-xs"
+      />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="relative z-10 w-full max-w-lg bg-card border-l border-hairline shadow-2xl p-6 flex flex-col justify-between gap-4 overflow-y-auto"
+      >
+        <div className="space-y-4">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-ink">{title}</h2>
+              <p className="text-xs text-ink-muted mt-1">{summary}</p>
             </div>
-          ))}
-        </div>
-      </div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onClose}
+              className="rounded px-2 py-1 text-xs text-ink-muted hover:bg-canvas hover:text-ink disabled:opacity-50"
+            >
+              Đóng
+            </button>
+          </div>
 
-      <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
-        <button type="button" onClick={onClose} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700">
-          Hủy
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void onConfirm()}
-          className="rounded-md bg-blue-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-50"
-        >
-          {confirmLabel}
-        </button>
-      </div>
-    </aside>
+          <div className="divide-y divide-hairline rounded-lg border border-hairline bg-canvas/40 text-xs">
+            {rows.map(row => (
+              <div key={row.label} className="p-3 flex flex-wrap items-center justify-between gap-3">
+                <span className="font-medium text-ink">{row.label}</span>
+                <span className="text-ink-soft text-right">
+                  {row.before && <span className="line-through text-ink-muted mr-2">{row.before}</span>}
+                  <strong className={row.highlight === 'danger' ? 'text-status-error-text' : row.highlight === 'warning' ? 'text-status-warning-text' : 'text-status-success-text'}>
+                    {row.after}
+                  </strong>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-2 border-t border-hairline pt-4">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+            className="min-h-10 rounded-lg border border-hairline bg-card px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-canvas disabled:opacity-50"
+          >
+            Hủy
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void onConfirm()}
+            className={
+              danger
+                ? 'app-modal__button app-modal__button--danger min-h-10 rounded-lg bg-danger-strong px-4 py-1.5 text-xs font-semibold text-white hover:bg-danger-strong-hover disabled:opacity-50'
+                : 'min-h-10 rounded-lg bg-primary px-4 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50'
+            }
+          >
+            {busy ? 'Đang xử lý…' : confirmLabel}
+          </button>
+        </div>
+      </aside>
+    </div>
   )
 }
 

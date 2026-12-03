@@ -4,11 +4,43 @@ import { hasMappedHttpErrorCode, humanizeHttpError } from '../../services/http/h
 import { createRoom, deactivateRoom, getRooms, updateRoom } from './defense-api'
 import type { RoomDto, SaveRoomRequest } from './defense-api'
 
-type Draft = { code: string; building: string; floor: string; capacity: string; status: string }
-const blank: Draft = { code: '', building: '', floor: '2', capacity: '30', status: 'ACTIVE' }
+type Draft = {
+  code: string
+  building: string
+  floor: string
+  capacity: string
+  status: string
+  roomClusterType: string
+  equipmentTags: string
+}
+const blank: Draft = { code: '', building: '', floor: '2', capacity: '30', status: 'ACTIVE', roomClusterType: '', equipmentTags: '' }
 const statusLabel: Record<string, string> = { ACTIVE: 'Hoạt động', MAINTENANCE: 'Bảo trì', INACTIVE: 'Ngừng dùng' }
-const fromRoom = (room: RoomDto): Draft => ({ code: room.code, building: room.building,
-  floor: String(room.floor), capacity: String(room.capacity), status: room.status })
+const clusterLabel: Record<string, string> = { IT: 'Cụm IT', MKT: 'Cụm MKT', INTERDISCIPLINARY: 'Liên ngành' }
+
+function parseEquipmentTags(raw?: string | null): string[] {
+  if (!raw?.trim()) return []
+  try {
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string' && x.trim().length > 0) : []
+  } catch {
+    return []
+  }
+}
+
+function serializeEquipmentTags(input: string): string | null {
+  const tags = input.split(',').map(t => t.trim()).filter(Boolean)
+  return tags.length > 0 ? JSON.stringify(tags) : null
+}
+
+const fromRoom = (room: RoomDto): Draft => ({
+  code: room.code,
+  building: room.building,
+  floor: String(room.floor),
+  capacity: String(room.capacity),
+  status: room.status,
+  roomClusterType: room.roomClusterType ?? '',
+  equipmentTags: parseEquipmentTags(room.equipmentTagsJson).join(', '),
+})
 
 function errorText(reason: unknown): string {
   if (reason instanceof HttpError) {
@@ -44,9 +76,16 @@ export function RoomCatalogPanel({ rooms, onChanged }: { rooms: RoomDto[]; onCha
     setBusy(true); setError(''); setSuccess('')
     let sent = false
     try {
-      const input: SaveRoomRequest = { code: draft.code.trim(), building: draft.building.trim(),
-        floor: Number(draft.floor), capacity: Number(draft.capacity), status: draft.status,
-        concurrencyToken: editing?.concurrencyToken }
+      const input: SaveRoomRequest = {
+        code: draft.code.trim(),
+        building: draft.building.trim(),
+        floor: Number(draft.floor),
+        capacity: Number(draft.capacity),
+        status: draft.status,
+        concurrencyToken: editing?.concurrencyToken,
+        roomClusterType: draft.roomClusterType || null,
+        equipmentTagsJson: serializeEquipmentTags(draft.equipmentTags),
+      }
       const result = editing ? await updateRoom(editing.id, input) : await createRoom(input)
       sent = true
       const persisted = (await getRooms()).find(room => room.id === result.id)
@@ -87,16 +126,31 @@ export function RoomCatalogPanel({ rooms, onChanged }: { rooms: RoomDto[]; onCha
     {uncertain && <button type="button" onClick={() => { onChanged(); setUncertain(false); setConfirmId(null); choose(null) }} className="mt-2 min-h-11 font-semibold text-primary underline">Tải lại danh mục</button>}
     {open && <div className="mt-4 space-y-4">
       <div className="max-h-56 overflow-auto rounded-xl border border-hairline">
-        {rooms.length === 0 ? <p className="p-3 text-sm text-ink-muted">Chưa có phòng.</p> : rooms.map(room => <div key={room.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline p-3 text-sm last:border-b-0">
-          <span><strong>{room.code}</strong> · {room.building} · tầng {room.floor} · {room.capacity} chỗ · {statusLabel[room.status] ?? room.status}</span>
-          <span className="flex flex-wrap gap-2">
-            <button type="button" disabled={busy || uncertain} onClick={() => choose(room)} className="min-h-11 font-semibold text-primary underline">Sửa</button>
-            {room.status !== 'INACTIVE' && (confirmId === room.id
-              ? <><button type="button" disabled={busy || uncertain} onClick={() => void deactivate(room)} className="min-h-11 font-semibold text-status-error-text underline">Xác nhận ngừng dùng</button>
-                <button type="button" onClick={() => setConfirmId(null)} className="min-h-11 underline">Hủy</button></>
-              : <button type="button" disabled={busy || uncertain} onClick={() => setConfirmId(room.id)} className="min-h-11 font-semibold text-status-error-text underline">Ngừng dùng</button>)}
-          </span>
-        </div>)}
+        {rooms.length === 0 ? <p className="p-3 text-sm text-ink-muted">Chưa có phòng.</p> : rooms.map(room => {
+          const tags = parseEquipmentTags(room.equipmentTagsJson)
+          return <div key={room.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline p-3 text-sm last:border-b-0">
+            <span className="flex flex-wrap items-center gap-1.5">
+              <span><strong>{room.code}</strong> · {room.building} · tầng {room.floor} · {room.capacity} chỗ · {statusLabel[room.status] ?? room.status}</span>
+              {room.roomClusterType && (
+                <span className="rounded-full border border-primary/25 bg-primary-subtle px-2 py-0.5 text-xs font-semibold text-primary">
+                  {clusterLabel[room.roomClusterType] ?? room.roomClusterType}
+                </span>
+              )}
+              {tags.map(tag => (
+                <span key={tag} className="rounded-full border border-hairline bg-canvas px-2 py-0.5 text-xs text-ink-soft">
+                  {tag}
+                </span>
+              ))}
+            </span>
+            <span className="flex flex-wrap gap-2">
+              <button type="button" disabled={busy || uncertain} onClick={() => choose(room)} className="min-h-11 font-semibold text-primary underline">Sửa</button>
+              {room.status !== 'INACTIVE' && (confirmId === room.id
+                ? <><button type="button" disabled={busy || uncertain} onClick={() => void deactivate(room)} className="min-h-11 font-semibold text-status-error-text underline">Xác nhận ngừng dùng</button>
+                  <button type="button" onClick={() => setConfirmId(null)} className="min-h-11 underline">Hủy</button></>
+                : <button type="button" disabled={busy || uncertain} onClick={() => setConfirmId(room.id)} className="min-h-11 font-semibold text-status-error-text underline">Ngừng dùng</button>)}
+            </span>
+          </div>
+        })}
       </div>
       <div className="rounded-xl border border-hairline bg-canvas p-3">
         <div className="flex items-center justify-between"><h3 className="font-semibold">{editing ? `Sửa phòng ${editing.code}` : 'Tạo phòng'}</h3>
@@ -113,6 +167,20 @@ export function RoomCatalogPanel({ rooms, onChanged }: { rooms: RoomDto[]; onCha
               className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink">
               <option value="ACTIVE">Hoạt động</option><option value="MAINTENANCE">Bảo trì</option><option value="INACTIVE">Ngừng dùng</option>
             </select>
+          </label>
+          <label className="text-sm font-semibold sm:col-span-2">Cụm chuyên môn phòng (V4)
+            <select value={draft.roomClusterType} disabled={busy || uncertain} onChange={event => setDraft(current => ({ ...current, roomClusterType: event.target.value }))}
+              className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink">
+              <option value="">— Không giới hạn cụm —</option>
+              <option value="IT">Cụm IT (Lab / Demo kỹ thuật)</option>
+              <option value="MKT">Cụm MKT (Trình chiếu / Truyền thông)</option>
+              <option value="INTERDISCIPLINARY">Liên ngành IT–MKT</option>
+            </select>
+          </label>
+          <label className="text-sm font-semibold sm:col-span-3">Thiết bị phòng (phân cách bằng dấu phẩy)
+            <input type="text" value={draft.equipmentTags} disabled={busy || uncertain} placeholder="VD: Projector 4K, HDMI, Loa hội trường, Wifi 6"
+              onChange={event => setDraft(current => ({ ...current, equipmentTags: event.target.value }))}
+              className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink" />
           </label>
         </div>
         <button type="button" onClick={() => void save()} disabled={busy || uncertain || !valid}

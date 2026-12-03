@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { InlineAlert } from '../../../components/ui/InlineAlert'
+import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { localDateTime, toUtcDateTime } from '../../execution/execution-utils'
 import type { PeriodDefenseRoomSchedulingConfig, StandbyPoolMember } from '../defense-v4-api'
 
@@ -33,11 +35,12 @@ export function DefenseRoomSchedulerV4Panel({
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
+  const [error, setError] = useState('')
 
   const slots = mode === 'INTERDISCIPLINARY' ? INTER_SLOTS : SINGLE_SLOTS
 
   async function handleSave() {
-    setBusy(true); setStatus('')
+    setBusy(true); setStatus(''); setError('')
     try {
       await onSaveConfig({
         enableDefenseRoomScheduling: enabled,
@@ -45,12 +48,14 @@ export function DefenseRoomSchedulerV4Panel({
         defenseBufferHours: bufferHours,
       })
       setStatus('Đã cập nhật cấu hình chia phòng bảo vệ (tùy chọn).')
+    } catch (reason) {
+      setError(humanizeHttpError(reason, 'Không thể lưu cấu hình chia phòng bảo vệ.'))
     } finally { setBusy(false) }
   }
 
   async function handleSwap() {
     if (!onStandbySwap || !replacedId || !replacementId || reason.trim().length < 5) return
-    setBusy(true); setStatus('')
+    setBusy(true); setStatus(''); setError('')
     try {
       await onStandbySwap({
         replacedUserId: Number(replacedId),
@@ -59,6 +64,8 @@ export function DefenseRoomSchedulerV4Panel({
       })
       setStatus('Đã thay thế giám khảo từ Standby Pool và thu hồi quyền chấm cũ.')
       setReason('')
+    } catch (reasonErr) {
+      setError(humanizeHttpError(reasonErr, 'Không thể hoán đổi giám khảo từ Standby Pool.'))
     } finally { setBusy(false) }
   }
 
@@ -199,6 +206,7 @@ export function DefenseRoomSchedulerV4Panel({
         </div>
       )}
 
+      {error && <InlineAlert tone="error">{error}</InlineAlert>}
       {status && <p role="status" className="text-xs font-medium text-status-success-text">{status}</p>}
     </section>
   )

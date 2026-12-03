@@ -3,6 +3,7 @@ import {
   mapGanttTimeline,
   calculateSemesterWeek,
   calculateDurationWeeks,
+  computeCriticalPath,
 } from '../gantt.mapper'
 import type {
   ProjectTimelineDataDto,
@@ -133,8 +134,27 @@ describe('gantt.mapper', () => {
       expect(telemetry.totalTasks).toBe(2)
       expect(telemetry.completedTasksCount).toBe(1)
       expect(telemetry.overallProgress).toBe(67)
-      expect(telemetry.criticalTasksCount).toBe(1)
+      // Real CPM: 101 (5d) -> 108 (13d) = 18d critical chain (both tasks on critical path)
+      expect(telemetry.criticalTasksCount).toBe(2)
+      expect(telemetry.criticalPathDays).toBe(18)
       expect(telemetry.bottleneckWarning).toContain('bám sát kế hoạch')
+    })
+
+    it('computes real DAG critical path across parallel branches and returns 0 when empty', () => {
+      expect(computeCriticalPath([])).toEqual({
+        criticalPathDays: 0,
+        criticalTaskIds: new Set(),
+        orderedPathIds: [],
+      })
+
+      const parallelResult = computeCriticalPath([
+        { id: 1, title: 'Design', status: 'DONE', startAt: '2026-08-01T00:00:00Z', dueAt: '2026-08-06T00:00:00Z', assignees: [], dependencies: [] }, // 5d
+        { id: 2, title: 'Backend', status: 'IN_PROGRESS', startAt: '2026-08-06T00:00:00Z', dueAt: '2026-08-20T00:00:00Z', assignees: [], dependencies: [{ dependsOnTaskId: 1, dependencyType: 'FINISH_TO_START' }] }, // 14d
+        { id: 3, title: 'Copywriting', status: 'TODO', priority: 'CRITICAL', startAt: '2026-08-01T00:00:00Z', dueAt: '2026-08-05T00:00:00Z', assignees: [], dependencies: [] }, // 4d (not on longest path despite CRITICAL priority!)
+      ])
+      expect(parallelResult.criticalPathDays).toBe(19)
+      expect(parallelResult.orderedPathIds).toEqual([1, 2])
+      expect(parallelResult.criticalTaskIds.has(3)).toBe(false)
     })
 
     it('generates dynamic bottleneck warning when overdue or blocked tasks exist', () => {

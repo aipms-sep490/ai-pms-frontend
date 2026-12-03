@@ -11,6 +11,7 @@ import { gateStatusLabels, requirementTypeLabel } from '../utils/review-gate-lab
 import { displayLabel } from '../../../components/ui/display-label'
 import { dateTimeLabel } from '../../execution/execution-utils'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
+import { downloadDepartmentDocument } from '../../department-documents/department-documents-api'
 
 function formatWindowMoment(raw?: string | null): string {
   const trimmed = raw?.trim()
@@ -136,6 +137,28 @@ export function StudentReviewTimeline({
   const [activeTab, setActiveTab] = useState<'requirements' | 'feedback' | 'revisions'>('requirements')
   const [reqSearch, setReqSearch] = useState('')
   const [reqFilter, setReqFilter] = useState<'ALL' | 'MANDATORY' | 'ACTION_NEEDED' | 'ACCEPTED'>('ALL')
+  const [downloadingTemplateId, setDownloadingTemplateId] = useState<number | null>(null)
+  const [templateDownloadError, setTemplateDownloadError] = useState<string | null>(null)
+
+  const handleDownloadTemplateDoc = async (docId: number, fallbackFileName?: string | null) => {
+    setDownloadingTemplateId(docId)
+    setTemplateDownloadError(null)
+    try {
+      const blob = await downloadDepartmentDocument(docId)
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = fallbackFileName || `bieu-mau-${docId}`
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (reason) {
+      setTemplateDownloadError(humanizeHttpError(reason, 'Không thể tải biểu mẫu chuẩn của Khoa.'))
+    } finally {
+      setDownloadingTemplateId(null)
+    }
+  }
 
   const selectedGate = timeline.gates.find((g) => g.code === selectedGateCode) || timeline.gates[0]
   const filteredRequirements = useMemo(() => {
@@ -823,6 +846,26 @@ export function StudentReviewTimeline({
                           <td className="max-w-[340px] px-3.5 py-3 align-top">
                             <strong className="block font-semibold text-ink">{req.title}</strong>
                             <span className="text-ink-muted">{formatRequirementCode(req.code)}</span>
+                            {req.templateDocumentId && (
+                              <div className="mt-1.5">
+                                <button
+                                  type="button"
+                                  disabled={downloadingTemplateId === req.templateDocumentId}
+                                  onClick={() => void handleDownloadTemplateDoc(req.templateDocumentId!, req.templateDocumentFileName)}
+                                  className="inline-flex min-h-8 items-center gap-1 rounded-md border border-primary/30 bg-primary-subtle px-2 py-0.5 text-xs font-semibold text-primary hover:bg-primary hover:text-white transition-colors disabled:opacity-50"
+                                >
+                                  <span className="material-symbols-outlined text-[14px]" aria-hidden="true">description</span>
+                                  <span>
+                                    {downloadingTemplateId === req.templateDocumentId
+                                      ? 'Đang tải biểu mẫu…'
+                                      : `Tải biểu mẫu chuẩn${req.templateDocumentTitle ? `: ${req.templateDocumentTitle}` : ''}`}
+                                  </span>
+                                </button>
+                              </div>
+                            )}
+                            {templateDownloadError && downloadingTemplateId === null && req.templateDocumentId && (
+                              <p role="alert" className="mt-1 text-xs text-status-error-text">{templateDownloadError}</p>
+                            )}
                             {verifications.length > 0 ? (
                               <ul className="mt-2 space-y-1.5" aria-label="Nhận xét của từng phản biện">
                                 {verifications.map((ver) => {

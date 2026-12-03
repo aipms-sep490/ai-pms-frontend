@@ -30,9 +30,13 @@ type GovernanceSort = 'newest' | 'start_asc' | 'name_asc'
 function toDate(value: string) { return value.slice(0, 10) }
 function formatDate(value: string) { return toDate(value).split('-').reverse().join('/') }
 
-export function AcademicGovernancePage() {
+export function AcademicGovernancePage({ platformAdminOnly = false }: { platformAdminOnly?: boolean } = {}) {
   const auth = useContext(AuthSessionContext)
-  const isDepartmentStaff = (auth?.session?.user.roles ?? []).some(role => role.toUpperCase() === 'DEPARTMENT_STAFF')
+  const roles = auth?.session?.user.roles ?? []
+  const hasSession = roles.length > 0
+  const isDepartmentStaff = roles.some(role => role.toUpperCase() === 'DEPARTMENT_STAFF')
+  const isAdminOnly = hasSession && roles.some(role => role.toUpperCase() === 'ADMIN') && !isDepartmentStaff
+  const showStaffAcademicLinks = !platformAdminOnly && !isAdminOnly
   const { requestConfirmation, confirmationDialog } = useActionConfirmation()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'ALL' | GovernanceStatus>('ALL')
@@ -132,7 +136,7 @@ export function AcademicGovernancePage() {
     periodPager.setPage(1)
   }
 
-  return <WorkspacePage size="wide" className="governance-page" title="Học kỳ và kỳ đồ án" eyebrow="Quản lý học vụ" description="Thiết lập thời gian đăng ký, thực hiện và đánh giá cho từng học kỳ. Điều kiện về thành viên và ngành tham gia được quản lý trong chính sách của từng giai đoạn." action={<div className="governance-actions"><Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" onClick={governance.retry} />{governance.canManage && <><Button icon="add" onClick={() => openEditor({ kind: 'semester' })}>Thêm học kỳ</Button><Button variant="secondary" icon="event_note" onClick={() => openEditor({ kind: 'period' })}>Thêm giai đoạn</Button></>}</div>}>
+  return <WorkspacePage size="wide" className="governance-page" title={platformAdminOnly ? 'Học kỳ & Cờ Defense' : 'Học kỳ và kỳ đồ án'} eyebrow={platformAdminOnly ? 'Quản trị nền tảng' : 'Quản lý học vụ'} description={platformAdminOnly ? 'Quản trị khung học kỳ, giai đoạn đồ án và công tắc hạ tầng chia phòng bảo vệ (POL-06). Tách biệt hoàn toàn với cấu hình nghiệp vụ học vụ của Khoa.' : 'Thiết lập thời gian đăng ký, thực hiện và đánh giá cho từng học kỳ. Điều kiện về thành viên và ngành tham gia được quản lý trong chính sách của từng giai đoạn.'} action={<div className="governance-actions"><Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" onClick={governance.retry} />{governance.canManage && <Button icon="add" onClick={() => openEditor({ kind: 'semester' })}>Thêm học kỳ</Button>}{(governance.canManageProjectPeriods ?? governance.canManage) && <Button variant="secondary" icon="event_note" onClick={() => openEditor({ kind: 'period' })}>Thêm giai đoạn</Button>}</div>}>
     <div className="mb-5">
       <StatTileRow
         tiles={[
@@ -252,9 +256,9 @@ export function AcademicGovernancePage() {
         <dl className="governance-dates"><div><dt>Bắt đầu (giờ Việt Nam)</dt><dd>{dateTimeLabel(period.startAt)}</dd></div><div><dt>Kết thúc (giờ Việt Nam)</dt><dd>{dateTimeLabel(period.endAt)}</dd></div></dl>
         <dl className="governance-period-facts"><div><dt>Số thành viên</dt><dd>{period.minTeamSize}–{period.maxTeamSize}</dd></div><div><dt>Số ngành tối thiểu</dt><dd>{period.minDistinctMajors}</dd></div><div><dt>Đồ án tối đa mỗi GVHD</dt><dd>{period.maxProjectsPerSupervisor}</dd></div></dl>
         <div className="governance-record-footer"><div className="governance-record-actions">
-          <Link to={`/academic/project-periods/${period.id}/policy`} className="workspace-action-link">Các phiên bản chính sách<span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span></Link>
-          {isDepartmentStaff && <Link to={`/academic/project-periods/${period.id}/review-gates`} className="workspace-action-link">Cấu hình cổng kiểm duyệt<span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span></Link>}
-          {env.roomPlannerEnabled && <Link to={`/academic/project-periods/${period.id}/room-planner`} className="workspace-action-link">Phòng & lịch bảo vệ<span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span></Link>}
+          {showStaffAcademicLinks && <Link to={`/academic/project-periods/${period.id}/policy`} className="workspace-action-link">Các phiên bản chính sách<span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span></Link>}
+          {showStaffAcademicLinks && <Link to={`/academic/project-periods/${period.id}/review-gates`} className="workspace-action-link">Cấu hình cổng kiểm duyệt<span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span></Link>}
+          {showStaffAcademicLinks && env.roomPlannerEnabled && <Link to={`/academic/project-periods/${period.id}/room-planner`} className="workspace-action-link">Phòng & lịch bảo vệ<span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span></Link>}
           {period.periodType === 'EVALUATION' && governance.canManage && (
             <Button size="sm" variant="secondary" onClick={() => void openDefenseSchedulingModal(period)}>
               Chia phòng Defense (Tùy chọn)
@@ -262,15 +266,15 @@ export function AcademicGovernancePage() {
           )}
           {(governance.canUpdatePeriodDates ?? governance.canManage) && !['CLOSED', 'ARCHIVED'].includes(period.status) && (
             <Button size="sm" variant="secondary" onClick={() => openEditor({ kind: 'period', record: period })}>
-              {governance.canManage ? 'Chỉnh sửa cấu trúc' : 'Điều chỉnh ngày đợt'}
+              {governance.canManageProjectPeriods ?? governance.canManage ? 'Chỉnh sửa cấu trúc' : 'Điều chỉnh ngày đợt'}
             </Button>
           )}
-          {period.periodType === 'EXECUTION' && (governance.canUpdatePeriodDates ?? governance.canManage) && !['CLOSED', 'ARCHIVED'].includes(period.status) && (
+          {isDepartmentStaff && !platformAdminOnly && period.periodType === 'EXECUTION' && !['CLOSED', 'ARCHIVED'].includes(period.status) && (
             <Button size="sm" variant="secondary" onClick={() => setBulkCyclePeriod(period)}>
               Sinh chu kỳ báo cáo
             </Button>
           )}
-        </div><Status label={`giai đoạn ${period.name}`} status={period.status} busy={governance.submitting} canManage={governance.canManage} onChange={status => changeStatus('period', period.id, status, period.status)} /></div>
+        </div><Status label={`giai đoạn ${period.name}`} status={period.status} busy={governance.submitting} canManage={Boolean(governance.canManageProjectPeriods ?? governance.canManage)} onChange={status => changeStatus('period', period.id, status, period.status)} /></div>
 
       </article>)}</div>
       {periodPager.showPagination && (

@@ -1,4 +1,5 @@
 import { DepartmentGovernanceOverview } from '../components/DepartmentGovernanceOverview'
+import { ProposalComplianceSummaryCard } from '../components/ProposalComplianceSummaryCard'
 import { displayLabel } from '../../../components/ui/display-label'
 import { FilterToolbar, type ActiveFilterChip } from '../../../components/ui/FilterToolbar'
 import { ListLoading } from '../../../components/ui/ListLoading'
@@ -23,7 +24,15 @@ import { getProjectIndividualProcessScores } from '../../../services/api/evaluat
 import { getStudentReviewTimeline } from '../../review-gates/api/review-gates-api'
 import { readAllPages } from '../../../services/api/paged-read'
 import { HttpError } from '../../../services/http/http-client'
+import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import * as api from '../api/project-governance-api'
+import {
+  getProjectAuditTimeline,
+  linkEvidenceToRubric,
+  listEvidenceRubricLinks,
+  type EvidenceRubricLinkDto,
+  type ProjectAuditTimelineEntry,
+} from '../api/project-hub-api'
 import { localDateTime, toUtcDateTime } from '../../execution/execution-utils'
 
 const date = (value: string | null) =>
@@ -49,12 +58,19 @@ function actionTone(status: string): BadgeTone {
   return 'warning'
 }
 
-type GovTab = 'cycles' | 'actions' | 'evidence'
+type GovTab = 'cycles' | 'actions' | 'evidence' | 'audit'
 
 export function ProjectGovernancePage() {
   const projectId = Number(useParams().projectId)
   const errorSummary = useRef<HTMLDivElement>(null)
   const [activeTab, setActiveTab] = useState<GovTab>('cycles')
+  const [auditTimeline, setAuditTimeline] = useState<ProjectAuditTimelineEntry[]>([])
+  const [rubricLinks, setRubricLinks] = useState<EvidenceRubricLinkDto[]>([])
+  const [auditLoading, setAuditLoading] = useState(false)
+  const [auditError, setAuditError] = useState<string | null>(null)
+  const [linkEvidenceId, setLinkEvidenceId] = useState('')
+  const [linkCriterionId, setLinkCriterionId] = useState('')
+  const [linkBusy, setLinkBusy] = useState(false)
 
   // Independent pagination state per list so paging one list never blanks out the others.
   const [cyclePage, setCyclePage] = useState(1)
@@ -116,6 +132,56 @@ export function ProjectGovernancePage() {
     void load()
     return () => { requestVersion.current++ }
   }, [load])
+
+  const loadAuditAndLinks = useCallback(async (signal?: AbortSignal) => {
+    if (!Number.isInteger(projectId) || projectId < 1) return
+    setAuditLoading(true)
+    setAuditError(null)
+    try {
+      const [timelineRes, linksRes] = await Promise.allSettled([
+        getProjectAuditTimeline(projectId, 50, signal),
+        listEvidenceRubricLinks(projectId, signal),
+      ])
+      if (signal?.aborted) return
+      if (timelineRes.status === 'fulfilled') setAuditTimeline(timelineRes.value)
+      if (linksRes.status === 'fulfilled') setRubricLinks(linksRes.value)
+      if (timelineRes.status === 'rejected' && linksRes.status === 'rejected') {
+        setAuditError(humanizeHttpError(timelineRes.reason, 'Không thể tải nhật ký kiểm toán và liên kết rubric.'))
+      }
+    } finally {
+      if (!signal?.aborted) setAuditLoading(false)
+    }
+  }, [projectId])
+
+  useEffect(() => {
+    if (activeTab !== 'audit') return
+    const controller = new AbortController()
+    void loadAuditAndLinks(controller.signal)
+    return () => controller.abort()
+  }, [activeTab, loadAuditAndLinks])
+
+  const handleCreateRubricLink = async (event: React.FormEvent) => {
+    event.preventDefault()
+    const evId = Number(linkEvidenceId)
+    const crId = Number(linkCriterionId)
+    if (!Number.isInteger(evId) || evId < 1 || !Number.isInteger(crId) || crId < 1) {
+      setAuditError('Vui lòng chọn minh chứng và nhập mã tiêu chí Rubric hợp lệ.')
+      return
+    }
+    setLinkBusy(true)
+    setAuditError(null)
+    try {
+      const created = await linkEvidenceToRubric(projectId, { evidenceId: evId, rubricCriterionId: crId })
+      setRubricLinks((prev) => [created, ...prev.filter(x => x.id !== created.id)])
+      setLinkEvidenceId('')
+      setLinkCriterionId('')
+      setNotice('Đã liên kết minh chứng với tiêu chí Rubric.')
+    } catch (reason) {
+      setAuditError(humanizeHttpError(reason, 'Không thể liên kết minh chứng với tiêu chí Rubric.'))
+    } finally {
+      setLinkBusy(false)
+    }
+  }
 
   const mutationLock = useRef(false)
   const run = async (operation: () => Promise<unknown>, success: string) => {
@@ -255,6 +321,14 @@ export function ProjectGovernancePage() {
             gateTimeline={data.gateTimeline}
             processScores={data.processScores}
           />
+          <ProposalComplianceSummaryCard
+            compact
+            trackCode={data.project.academicScope?.trackCode}
+            projectMode={data.project.academicScope?.projectMode}
+            majors={data.project.majors}
+            integrationDeliverableSummary={data.project.integrationDeliverableSummary}
+            mktAttributionLimits={data.project.mktAttributionLimits}
+          />
           {canManage && data.governance.projectStatus === 'SUPERVISOR_PENDING' && (
             <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-status-warning-border bg-status-warning-bg p-4 text-sm text-status-warning-text">
               <div className="space-y-1">
@@ -283,6 +357,7 @@ export function ProjectGovernancePage() {
               { id: 'cycles' as const, label: 'Lịch báo cáo', icon: 'event_repeat', count: data.totals.cycles },
               { id: 'actions' as const, label: 'Công việc sau trao đổi', icon: 'add_task', count: data.totals.actions },
               { id: 'evidence' as const, label: 'Sổ minh chứng đồ án', icon: 'fact_check', count: data.totals.evidence },
+              { id: 'audit' as const, label: 'Kiểm toán & Rubric', icon: 'policy', count: auditTimeline.length || undefined },
             ]}
           />
           <section className="rounded-xl border border-hairline bg-card shadow-xs overflow-hidden">
@@ -503,6 +578,102 @@ export function ProjectGovernancePage() {
                     </nav>
                   )}
                 </>
+              )}
+
+              {activeTab === 'audit' && (
+                <div className="space-y-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-ink">Liên kết Minh chứng ↔ Tiêu chí Rubric &amp; Nhật ký Kiểm toán</h3>
+                      <p className="text-xs text-ink-muted">Truy vết thao tác học thuật (chỉ hiển thị cho Khoa / Giảng viên) và đối chiếu minh chứng theo tiêu chí Rubric.</p>
+                    </div>
+                    <Button size="sm" variant="secondary" icon="refresh" disabled={auditLoading} onClick={() => void loadAuditAndLinks()}>
+                      Làm mới
+                    </Button>
+                  </div>
+                  {auditError && (
+                    <div role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg px-3.5 py-2.5 text-xs text-status-error-text">
+                      {auditError}
+                    </div>
+                  )}
+
+                  <div className="rounded-lg border border-hairline bg-canvas/50 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-ink-soft">Ánh xạ Minh chứng ↔ Tiêu chí Rubric ({rubricLinks.length})</h4>
+                    </div>
+                    {canManage && (
+                      <form onSubmit={(e) => void handleCreateRubricLink(e)} className="grid gap-2 sm:grid-cols-[1fr_180px_auto]">
+                        <select
+                          aria-label="Chọn minh chứng"
+                          value={linkEvidenceId}
+                          onChange={(e) => setLinkEvidenceId(e.target.value)}
+                          className="min-h-10 rounded-lg border border-hairline bg-card px-2.5 text-xs text-ink"
+                        >
+                          <option value="">-- Chọn minh chứng trong đồ án --</option>
+                          {data.evidence.map(ev => (
+                            <option key={ev.id} value={ev.id}>
+                              #{ev.id} · {displayLabel(ev.sourceType)} ({displayLabel(ev.classification)})
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="number"
+                          min={1}
+                          aria-label="Mã tiêu chí Rubric"
+                          value={linkCriterionId}
+                          onChange={(e) => setLinkCriterionId(e.target.value)}
+                          placeholder="ID tiêu chí Rubric…"
+                          className="min-h-10 rounded-lg border border-hairline bg-card px-2.5 text-xs text-ink"
+                        />
+                        <Button type="submit" size="sm" disabled={linkBusy || !linkEvidenceId || !linkCriterionId}>
+                          {linkBusy ? 'Đang gắn…' : 'Gắn liên kết'}
+                        </Button>
+                      </form>
+                    )}
+                    {rubricLinks.length === 0 ? (
+                      <p className="text-xs text-ink-muted">Chưa có liên kết minh chứng ↔ tiêu chí rubric nào.</p>
+                    ) : (
+                      <ul className="divide-y divide-hairline text-xs">
+                        {rubricLinks.map(link => (
+                          <li key={link.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                            <span className="font-medium text-ink">Minh chứng #{link.evidenceId} ↔ Tiêu chí Rubric #{link.rubricCriterionId}</span>
+                            <span className="text-ink-muted">Người gắn #{link.createdBy} · {date(link.createdAt)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-ink-soft">Nhật ký kiểm toán đồ án ({auditTimeline.length})</h4>
+                    {auditLoading && auditTimeline.length === 0 ? (
+                      <p className="text-xs text-ink-muted">Đang tải nhật ký kiểm toán…</p>
+                    ) : auditTimeline.length === 0 ? (
+                      <p className="py-4 text-center text-xs text-ink-muted">Chưa có sự kiện kiểm toán gần đây.</p>
+                    ) : (
+                      <ol className="divide-y divide-hairline rounded-lg border border-hairline bg-card text-xs">
+                        {auditTimeline.map(entry => (
+                          <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-mono font-semibold text-ink">{entry.action}</span>
+                                <StatusBadge
+                                  tone={entry.outcome === 'SUCCESS' || entry.outcome === 'ALLOWED' ? 'success' : entry.outcome === 'DENIED' ? 'danger' : 'neutral'}
+                                  label={entry.outcome}
+                                />
+                              </div>
+                              <p className="text-ink-muted">
+                                {entry.entityType}{entry.entityId ? ` #${entry.entityId}` : ''}
+                                {entry.actorUserId ? ` · Actor #${entry.actorUserId}` : ''}
+                              </p>
+                            </div>
+                            <time className="text-xs text-ink-muted" dateTime={entry.occurredAt}>{date(entry.occurredAt)}</time>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </div>
+                </div>
               )}
             </div>
           </section>
