@@ -76,11 +76,11 @@ describe('COLD checklist page', () => {
     expect(screen.getByText(/Hạn nộp/)).toBeTruthy()
   })
 
-  it('lets a writable student with no prior version create the first draft', async () => {
+  it('lets a writable student with no prior version create the first draft and open the upload drawer', async () => {
     api.saveColdDraft.mockResolvedValue(draftSubmission)
     mount(checklistWith([{ id: 1, templateId: 5, templateVersion: 1, reportType: 'SOFTWARE_REQUIREMENT', name: 'Software Requirement', required: true, scope: 'MAJOR_SPECIFIC', majorId: 12, studentId: null, latest: null, canWrite: true }]))
     await screen.findByText('Chưa có bản nào')
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo bản nháp' }))
+    fireEvent.click(screen.getByRole('button', { name: /Tải tệp & nộp/ }))
     await waitFor(() => expect(api.saveColdDraft).toHaveBeenCalledWith(1, { expectedLatestVersion: 0 }))
     expect(await screen.findByText('Bản nháp', { selector: '.cold-badge' })).toBeTruthy()
   })
@@ -184,5 +184,34 @@ describe('COLD checklist page', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận khóa gói' }))
     await waitFor(() => expect(api.lockColdChecklist).toHaveBeenCalledWith(9, 'pkg-token'))
     expect(await screen.findByText(/Đã khóa gói hồ sơ Chấm nguội/)).toBeTruthy()
+  })
+
+  it('auto-saves an edited note before submitting from the upload drawer', async () => {
+    const draftWithFile: ColdSubmission = {
+      ...draftSubmission,
+      files: [{ id: 10, fileName: 'report.pdf', contentType: 'application/pdf', sizeBytes: 2048, sha256: 'xyz', downloadUrl: '' }],
+    }
+    const savedDraft: ColdSubmission = { ...draftWithFile, note: 'Đã bổ sung phụ lục', concurrencyToken: 'sub-token-2' }
+    const submitted: ColdSubmission = { ...savedDraft, status: 'SUBMITTED', submittedAt: '2026-12-03T09:00:00Z' }
+    api.saveColdDraft.mockResolvedValue(savedDraft)
+    api.submitColdSubmission.mockResolvedValue(submitted)
+    mount(checklistWith([{ id: 1, templateId: 5, templateVersion: 1, reportType: 'SOFTWARE_REQUIREMENT', name: 'Software Requirement', required: true, scope: 'MAJOR_SPECIFIC', majorId: 12, studentId: null, latest: draftWithFile, canWrite: true }]))
+    fireEvent.click(await screen.findByRole('button', { name: /Chỉnh sửa & nộp/ }))
+    const note = await screen.findByLabelText('Ghi chú')
+    fireEvent.change(note, { target: { value: 'Đã bổ sung phụ lục' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Nộp báo cáo' }))
+    await waitFor(() => expect(api.saveColdDraft).toHaveBeenCalledWith(1, { expectedLatestVersion: 1, note: 'Đã bổ sung phụ lục', concurrencyToken: 'sub-token-1' }))
+    await waitFor(() => expect(api.submitColdSubmission).toHaveBeenCalledWith(501, 'sub-token-2'))
+  })
+
+  it('opens the next pending required item directly from the progress card shortcut', async () => {
+    api.saveColdDraft.mockResolvedValue(draftSubmission)
+    mount(checklistWith([
+      { id: 2, templateId: 5, templateVersion: 1, reportType: 'DONE_DOC', name: 'Đã nộp xong', required: true, scope: 'COMMON', majorId: null, studentId: null, latest: { ...draftSubmission, id: 500, checklistItemId: 2, status: 'SUBMITTED' }, canWrite: true },
+      { id: 1, templateId: 5, templateVersion: 1, reportType: 'SOFTWARE_REQUIREMENT', name: 'Báo cáo tiếp theo', required: true, scope: 'MAJOR_SPECIFIC', majorId: 12, studentId: null, latest: null, canWrite: true },
+    ]))
+    fireEvent.click(await screen.findByRole('button', { name: /Nộp báo cáo tiếp theo/ }))
+    await waitFor(() => expect(api.saveColdDraft).toHaveBeenCalledWith(1, { expectedLatestVersion: 0 }))
+    expect(await screen.findByText(/Kéo thả tệp vào đây hoặc nhấn để chọn tệp/)).toBeTruthy()
   })
 })

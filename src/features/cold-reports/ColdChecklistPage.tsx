@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
+import { useEffect, useId, useMemo, useState, type ChangeEvent, type DragEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useExecutionAccess } from '../execution/context/ExecutionAccessContext'
 import * as api from '../../services/api/cold.api'
 import type { ColdChecklist, ColdChecklistItem, ColdSubmission } from '../../services/api/cold.api'
 import { HttpError } from '../../services/http/http-client'
-import { coldScopeLabel, formatColdDateTime, formatFileSize } from './cold-types'
+import { coldPackageStatusLabel, coldScopeLabel, formatColdDateTime, formatFileSize } from './cold-types'
 import { coldError, coldNeedsAuthoritativeRefresh } from './cold-errors'
 import { ColdBadge, ColdError, ColdLoading, ColdShell } from './cold-ui'
 import { Button } from '../../components/ui/Button'
@@ -14,13 +14,14 @@ import { FilterToolbar } from '../../components/ui/FilterToolbar'
 import { InlineAlert } from '../../components/ui/InlineAlert'
 import { Modal } from '../../components/ui/Modal'
 import { ScanStatusBadge } from '../../components/ui/ScanStatusBadge'
-import { StatTileRow } from '../../components/ui/StatTileRow'
 import { WorkspaceEmptyState } from '../../components/ui/WorkspaceState'
 import { displayLabel } from '../../components/ui/display-label'
 import { SubmissionPreflightPanel } from '../ai-suite/SubmissionPreflightPanel'
 
 type StatusFilter = 'ALL' | 'MISSING' | 'DRAFT' | 'SUBMITTED' | 'LOCKED'
 type RequiredFilter = 'ALL' | 'REQUIRED' | 'OPTIONAL'
+
+const ACCEPTED_FILE_EXTENSIONS = '.pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.zip,.mp4'
 
 function formatColdBlocker(code: string, items: ColdChecklistItem[]): string {
   const reqMatch = /^COLD_REPORT_REQUIRED:(\d+)$/i.exec(code)
@@ -34,6 +35,32 @@ function formatColdBlocker(code: string, items: ColdChecklistItem[]): string {
     if (item) return `Báo cáo bắt buộc chưa bấm nộp: ${item.name} (${item.reportType})`
   }
   return code
+}
+
+function fileIconName(fileName: string): string {
+  const lower = fileName.toLowerCase()
+  if (lower.endsWith('.pdf')) return 'picture_as_pdf'
+  if (lower.endsWith('.doc') || lower.endsWith('.docx')) return 'description'
+  if (lower.endsWith('.xls') || lower.endsWith('.xlsx') || lower.endsWith('.csv')) return 'table_chart'
+  if (lower.endsWith('.ppt') || lower.endsWith('.pptx')) return 'slideshow'
+  if (lower.endsWith('.zip') || lower.endsWith('.rar') || lower.endsWith('.7z')) return 'folder_zip'
+  if (/\.(png|jpe?g|webp|gif)$/.test(lower)) return 'image'
+  if (/\.(mp4|mov|webm|mkv)$/.test(lower)) return 'movie'
+  return 'draft'
+}
+
+function itemStateKey(latest: ColdSubmission | null): 'missing' | 'draft' | 'submitted' | 'locked' {
+  if (!latest) return 'missing'
+  if (latest.status === 'DRAFT') return 'draft'
+  if (latest.status === 'SUBMITTED') return 'submitted'
+  return 'locked'
+}
+
+function itemStateIcon(state: 'missing' | 'draft' | 'submitted' | 'locked'): string {
+  if (state === 'locked') return 'lock'
+  if (state === 'submitted') return 'check_circle'
+  if (state === 'draft') return 'edit_note'
+  return 'radio_button_unchecked'
 }
 
 export function ColdChecklistPage() {
@@ -79,9 +106,11 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, projectStatus
   const [loading, setLoading] = useState(true)
   const [notApplied, setNotApplied] = useState(false)
   const [error, setError] = useState('')
-  const [lockNotice, setLockNotice] = useState('')
+  const [notice, setNotice] = useState('')
   const [lockConfirmOpen, setLockConfirmOpen] = useState(false)
   const [locking, setLocking] = useState(false)
+  const [openingNext, setOpeningNext] = useState(false)
+  const [openItemId, setOpenItemId] = useState<number | null>(null)
   const [revision, setRevision] = useState(0)
 
   const [search, setSearch] = useState('')
@@ -117,11 +146,12 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, projectStatus
 
   function reload() { setRevision((value) => value + 1) }
 
-  function replaceItem(updated: ColdSubmission) {
+  function replaceItem(updated: ColdSubmission, successMessage?: string) {
     setChecklist((current) => current && {
       ...current,
       items: current.items.map((item) => item.id === updated.checklistItemId ? { ...item, latest: updated } : item),
     })
+    if (successMessage) setNotice(successMessage)
     reload()
   }
 
@@ -134,25 +164,6 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, projectStatus
   const isMonitoringActor = actor !== 'student'
   const showStudentLockVerdict = Boolean(checklist && !isMonitoringActor && (canManageStructure || checklist.canLock))
 
-  async function confirmLockPackage() {
-    if (!checklist || locking) return
-    setLocking(true)
-    setError('')
-    setLockNotice('')
-    try {
-      const updated = await api.lockColdChecklist(projectId, checklist.concurrencyToken)
-      setChecklist(updated)
-      setLockConfirmOpen(false)
-      setLockNotice('Đã khóa gói hồ sơ Chấm nguội (LOCKED). Khoa có thể tiến hành phân công người chấm thành phần COLD.')
-      reload()
-    } catch (reason) {
-      setError(coldError(reason))
-      setLockConfirmOpen(false)
-      if (coldNeedsAuthoritativeRefresh(reason)) reload()
-    } finally {
-      setLocking(false)
-    }
-  }
   const statusCounts = useMemo(() => {
     const counts = { ALL: items.length, MISSING: 0, DRAFT: 0, SUBMITTED: 0, LOCKED: 0 }
     for (const item of items) {
@@ -163,6 +174,63 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, projectStatus
     }
     return counts
   }, [items])
+
+  const requiredStats = useMemo(() => {
+    const req = items.filter((item) => item.required)
+    const done = req.filter((item) => item.latest && item.latest.status !== 'DRAFT').length
+    const totalSubmittedOrLocked = statusCounts.SUBMITTED + statusCounts.LOCKED
+    const numerator = req.length > 0 ? done : totalSubmittedOrLocked
+    const denominator = req.length > 0 ? req.length : items.length
+    const pct = denominator > 0 ? Math.min(100, Math.round((numerator / denominator) * 100)) : (checklist?.status === 'LOCKED' ? 100 : 0)
+    return { total: req.length, done, pct }
+  }, [items, statusCounts.SUBMITTED, statusCounts.LOCKED, checklist?.status])
+
+  const nextPendingItem = useMemo(() => {
+    const isPending = (item: ColdChecklistItem) => item.canWrite && (!item.latest || item.latest.status === 'DRAFT')
+    return items.find((item) => item.required && isPending(item)) ?? items.find(isPending) ?? null
+  }, [items])
+
+  async function openItemForSubmission(target: ColdChecklistItem) {
+    if (openingNext) return
+    setError('')
+    if (target.latest?.status === 'DRAFT') {
+      setOpenItemId(target.id)
+      return
+    }
+    if (!target.latest && target.canWrite) {
+      setOpeningNext(true)
+      try {
+        const draft = await api.saveColdDraft(target.id, { expectedLatestVersion: 0 })
+        replaceItem(draft)
+        setOpenItemId(target.id)
+      } catch (reason) {
+        setError(coldError(reason))
+        if (coldNeedsAuthoritativeRefresh(reason)) reload()
+      } finally {
+        setOpeningNext(false)
+      }
+    }
+  }
+
+  async function confirmLockPackage() {
+    if (!checklist || locking) return
+    setLocking(true)
+    setError('')
+    setNotice('')
+    try {
+      const updated = await api.lockColdChecklist(projectId, checklist.concurrencyToken)
+      setChecklist(updated)
+      setLockConfirmOpen(false)
+      setNotice('Đã khóa gói hồ sơ Chấm nguội (LOCKED). Khoa có thể tiến hành phân công người chấm thành phần COLD.')
+      reload()
+    } catch (reason) {
+      setError(coldError(reason))
+      setLockConfirmOpen(false)
+      if (coldNeedsAuthoritativeRefresh(reason)) reload()
+    } finally {
+      setLocking(false)
+    }
+  }
 
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -209,12 +277,23 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, projectStatus
     setRequiredFilter('ALL')
   }
 
+  const isLocked = checklist?.status === 'LOCKED'
+  const summaryTitle = isLocked
+    ? 'Gói hồ sơ Chấm nguội đã khóa — sẵn sàng chuyển hội đồng chấm'
+    : requiredStats.total > 0
+      ? requiredStats.done >= requiredStats.total
+        ? `Đã hoàn tất ${requiredStats.done}/${requiredStats.total} báo cáo bắt buộc`
+        : `Tiến độ nộp: ${requiredStats.done}/${requiredStats.total} báo cáo bắt buộc`
+      : `Tiến độ nộp: ${statusCounts.SUBMITTED + statusCounts.LOCKED}/${items.length} báo cáo`
+
+  const readyForGrading = Boolean(progress?.ready || isLocked)
+
   return <ColdShell
     title="Chấm nguội theo ngành"
     projectTitle={projectTitle}
     eyebrow={projectCode ? `Chấm nguội · ${projectCode}` : `Chấm nguội · ${projectTitle}`}
     backTo={actor === 'student' ? undefined : actor === 'department' ? `${routeBase}/final-submission` : `${routeBase}/workspace`}
-    description={actor === 'student' ? 'Nộp từng báo cáo theo ngành hoặc cá nhân được giao trước hạn. Hội đồng sẽ chấm sau khi khóa gói.' : 'Theo dõi báo cáo chấm nguội của nhóm theo từng ngành và cá nhân.'}
+    description={actor === 'student' ? 'Tải tệp và nộp đủ các báo cáo bắt buộc trước hạn, sau đó Trưởng nhóm khóa gói để hội đồng chấm.' : 'Theo dõi tiến độ nộp báo cáo chấm nguội của nhóm theo từng ngành và cá nhân.'}
     action={
       <Button variant="secondary" size="sm" icon="refresh" aria-label="Làm mới" onClick={reload} disabled={loading} />
     }
@@ -246,99 +325,165 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, projectStatus
       />
     ) : error && !checklist ? <ColdError message={error} retry={reload} /> : !checklist ? <WorkspaceEmptyState title="Chưa có checklist báo cáo" message="Hệ thống chưa trả về checklist chấm nguội cho đồ án này." /> : <>
       {error && <ColdError message={error} retry={reload} />}
-      {lockNotice && (
-        <InlineAlert tone="success">
-          <p className="font-semibold">{lockNotice}</p>
-        </InlineAlert>
+      {notice && (
+        <div className="mb-3">
+          <InlineAlert tone="success">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-semibold">{notice}</p>
+              {!isMonitoringActor && !isLocked && nextPendingItem && (
+                <button
+                  type="button"
+                  className="cold-button cold-button--compact"
+                  disabled={openingNext}
+                  onClick={() => void openItemForSubmission(nextPendingItem)}
+                >
+                  Nộp tiếp: {nextPendingItem.name} →
+                </button>
+              )}
+            </div>
+          </InlineAlert>
+        </div>
       )}
-      {showStudentLockVerdict && (
-        <ActionVerdict
-          actions={[{ code: 'LOCK_COLD_PACKAGE', allowed: checklist.canLock, reasons: formattedLockBlockers }]}
-          actionCode="LOCK_COLD_PACKAGE"
-          status="ready"
-          okLabel="Đủ điều kiện khóa gói"
-          blockedLabel="Chưa đủ điều kiện khóa gói"
-        />
-      )}
-      {isMonitoringActor && checklist && (
-        <InlineAlert tone={checklist.status === 'LOCKED' ? 'success' : 'info'}>
-          <div className="space-y-2">
-            <p className="font-semibold">
-              {checklist.status === 'LOCKED'
-                ? 'Gói hồ sơ Chấm nguội (COLD) đã khóa (LOCKED)'
-                : 'Hồ sơ Chấm nguội đang mở — chờ nhóm sinh viên nộp và khóa gói'}
-            </p>
-            <p className="text-xs leading-relaxed">
-              {checklist.status === 'LOCKED'
-                ? 'Toàn bộ minh chứng Chấm nguội đã được chốt bất biến. Bộ môn có thể quay lại màn hình Phân công người chấm để gán giám khảo cho thành phần COLD.'
-                : 'Sinh viên cần tải tệp và bấm nộp đủ các báo cáo bắt buộc bên dưới, sau đó Trưởng nhóm sinh viên bấm Khóa gói chấm nguội (LOCK). Sau khi gói chuyển sang Đã khóa, Khoa mới có thể phân công người chấm thành phần COLD.'}
-            </p>
-            {checklist.status !== 'LOCKED' && monitoringBlockers.length > 0 && (
-              <ul className="list-disc space-y-1 pl-4 text-xs">
-                {monitoringBlockers.map((reason, idx) => (
-                  <li key={`${reason}-${idx}`}>{reason}</li>
-                ))}
-              </ul>
+
+      {/* Compact Readiness & Progress Hero Card */}
+      <section className="cold-summary-card" aria-label="Tiến độ hồ sơ chấm nguội">
+        <div className="cold-summary-top">
+          <div className="cold-summary-lead">
+            <div className="cold-summary-eyebrow">
+              <span className={`cold-badge ${isLocked ? 'cold-badge--locked' : 'cold-badge--draft'}`}>
+                {coldPackageStatusLabel(progress?.packageStatus ?? checklist.status)}
+              </span>
+              <span className="cold-deadline-pill">
+                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">schedule</span>
+                Hạn nộp: {formatColdDateTime(checklist.deadline)}
+              </span>
+              {checklist.lockedAt && (
+                <span className="cold-deadline-pill cold-deadline-pill--locked">
+                  <span className="material-symbols-outlined text-[15px]" aria-hidden="true">verified</span>
+                  Đã khóa: {formatColdDateTime(checklist.lockedAt)}
+                </span>
+              )}
+            </div>
+            <h2 className="cold-summary-title">{summaryTitle}</h2>
+          </div>
+
+          <div className="cold-summary-actions">
+            {checklist.canLock && !isLocked && (
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  icon="lock"
+                  disabled={locking}
+                  onClick={() => setLockConfirmOpen(true)}
+                >
+                  {locking ? 'Đang khóa gói…' : 'Khóa gói chấm nguội'}
+                </Button>
+                {projectStatus !== 'FINAL_SUBMISSION' && (
+                  <Link
+                    className="cold-button cold-button--secondary"
+                    to={actor === 'student' ? '/project/final-submission' : `${routeBase}/final-submission`}
+                    title="Sử dụng luồng khóa hồ sơ cuối kỳ 2 bước có xác nhận của GVHD"
+                  >
+                    Khóa 2 bước (GVHD) →
+                  </Link>
+                )}
+              </>
+            )}
+            {!isMonitoringActor && !isLocked && !checklist.canLock && nextPendingItem && (
+              <Button
+                type="button"
+                size="sm"
+                icon="upload_file"
+                disabled={openingNext}
+                onClick={() => void openItemForSubmission(nextPendingItem)}
+              >
+                {openingNext ? 'Đang mở…' : 'Nộp báo cáo tiếp theo →'}
+              </Button>
             )}
             {actor === 'department' && (
-              <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                <Link
-                  to={`${routeBase}/evaluators`}
-                  className="inline-flex min-h-9 items-center rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover"
-                >
-                  {checklist.status === 'LOCKED' ? 'Phân công người chấm ngay →' : 'Quay lại Phân công người chấm'}
-                </Link>
-              </div>
+              <Link
+                to={`${routeBase}/evaluators`}
+                className={isLocked ? 'cold-button' : 'cold-button cold-button--secondary'}
+              >
+                {isLocked ? 'Phân công người chấm ngay →' : 'Quay lại Phân công người chấm'}
+              </Link>
             )}
           </div>
-        </InlineAlert>
-      )}
-      {progress && (
-        <div className="mb-5 space-y-2">
-          <StatTileRow
-            tiles={[
-              { icon: 'inventory', label: 'Báo cáo hiển thị', value: progress.visibleReports, hero: true, caption: `Trạng thái gói: ${displayLabel(progress.packageStatus)}` },
-              { icon: 'upload_file', label: 'Đã nộp', value: progress.submittedReports, tone: 'info', caption: 'Báo cáo đã gửi vào hệ thống.' },
-              { icon: 'lock', label: 'Đã khóa', value: progress.lockedReports, tone: 'success', caption: 'Sẵn sàng chuyển hội đồng chấm.' },
-              { icon: 'verified', label: 'Sẵn sàng chấm', value: progress.ready ? 'Đạt' : 'Chưa đạt', tone: progress.ready ? 'success' : 'warning', caption: actor === 'student' ? 'Điểm chấm nguội được ẩn tới khi công bố chính thức.' : 'Kiểm tra đủ điều kiện trước khi chấm.' },
-            ]}
+        </div>
+
+        <div className="cold-progress-row">
+          <div className="cold-progress-bar" role="progressbar" aria-valuenow={requiredStats.pct} aria-valuemin={0} aria-valuemax={100} aria-label="Tỷ lệ hoàn thành báo cáo bắt buộc">
+            <span className={requiredStats.pct >= 100 || isLocked ? 'is-complete' : ''} style={{ width: `${requiredStats.pct}%` }} />
+          </div>
+          <span className="cold-progress-pct">{requiredStats.pct}%</span>
+        </div>
+
+        <div className="cold-summary-metrics">
+          <span className="cold-metric-item">Hiển thị: <strong>{progress?.visibleReports ?? items.length}</strong></span>
+          <span className="cold-metric-item">Bắt buộc: <strong>{requiredStats.done}/{requiredStats.total}</strong></span>
+          <span className="cold-metric-item">Đã nộp: <strong>{progress?.submittedReports ?? (statusCounts.SUBMITTED + statusCounts.LOCKED)}</strong></span>
+          <span className="cold-metric-item">Đã khóa: <strong>{progress?.lockedReports ?? statusCounts.LOCKED}</strong></span>
+          <span className={`cold-metric-pill ${readyForGrading ? 'cold-metric-pill--ready' : 'cold-metric-pill--pending'}`}>
+            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">{readyForGrading ? 'verified' : 'pending'}</span>
+            Sẵn sàng chấm: {readyForGrading ? 'Đạt' : 'Chưa đạt'}
+          </span>
+        </div>
+      </section>
+
+      {showStudentLockVerdict && !isLocked && (
+        <div className="mb-4">
+          <ActionVerdict
+            actions={[{ code: 'LOCK_COLD_PACKAGE', allowed: checklist.canLock, reasons: formattedLockBlockers }]}
+            actionCode="LOCK_COLD_PACKAGE"
+            status="ready"
+            okLabel="Đủ điều kiện khóa gói"
+            blockedLabel="Chưa đủ điều kiện khóa gói"
           />
+        </div>
+      )}
+
+      {isMonitoringActor && checklist && (
+        <div className="mb-4">
+          <InlineAlert tone={isLocked ? 'success' : 'info'}>
+            <div className="space-y-2">
+              <p className="font-semibold">
+                {isLocked
+                  ? 'Gói hồ sơ Chấm nguội (COLD) đã khóa (LOCKED)'
+                  : 'Hồ sơ Chấm nguội đang mở — chờ nhóm sinh viên nộp và khóa gói'}
+              </p>
+              <p className="text-xs leading-relaxed">
+                {isLocked
+                  ? 'Toàn bộ minh chứng Chấm nguội đã được chốt bất biến. Bộ môn có thể quay lại màn hình Phân công người chấm để gán giám khảo cho thành phần COLD.'
+                  : 'Sinh viên cần tải tệp và bấm nộp đủ các báo cáo bắt buộc bên dưới, sau đó Trưởng nhóm sinh viên bấm Khóa gói chấm nguội (LOCK). Sau khi gói chuyển sang Đã khóa, Khoa mới có thể phân công người chấm thành phần COLD.'}
+              </p>
+              {!isLocked && monitoringBlockers.length > 0 && (
+                <ul className="list-disc space-y-1 pl-4 text-xs">
+                  {monitoringBlockers.map((reason, idx) => (
+                    <li key={`${reason}-${idx}`}>{reason}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </InlineAlert>
         </div>
       )}
 
       <div className="cold-panel">
         <div className="cold-panel-heading">
-          <div>
+          <div className="cold-panel-heading-left">
             <h2>Danh sách báo cáo</h2>
-            <span>Hạn nộp: {formatColdDateTime(checklist.deadline)}</span>
-            {checklist.lockedAt && <span className="cold-locked-meta">• Đã khóa: {formatColdDateTime(checklist.lockedAt)}</span>}
+            <span className="cold-count-chip">{items.length} đầu mục</span>
           </div>
-          {checklist.canLock && checklist.status !== 'LOCKED' && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                size="sm"
-                icon="lock"
-                disabled={locking}
-                onClick={() => setLockConfirmOpen(true)}
-              >
-                {locking ? 'Đang khóa gói…' : 'Khóa gói chấm nguội'}
-              </Button>
-              {projectStatus !== 'FINAL_SUBMISSION' && (
-                <Link
-                  className="cold-button"
-                  to={actor === 'student' ? '/project/final-submission' : `${routeBase}/final-submission`}
-                  title="Sử dụng luồng khóa hồ sơ cuối kỳ 2 bước có xác nhận của GVHD"
-                >
-                  Chuyển sang Khóa hồ sơ cuối kỳ (2 bước) →
-                </Link>
-              )}
-            </div>
+          {checklist.items.length > 0 && (
+            <span className="cold-panel-deadline">
+              {statusCounts.SUBMITTED + statusCounts.LOCKED}/{items.length} đã nộp
+            </span>
           )}
         </div>
 
         {checklist.items.length > 0 && (
-          <div className="border-b border-hairline px-5 py-3.5">
+          <div className="border-b border-hairline px-5 py-3">
             <FilterToolbar
               embedded
               search={search}
@@ -389,13 +534,24 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, projectStatus
           />
         ) : (
           <ul className="cold-list">
-            {filteredItems.map((item) => <ColdItemRow key={item.id} item={item} onChanged={replaceItem} onConflict={reload} />)}
+            {filteredItems.map((item) => (
+              <ColdItemRow
+                key={item.id}
+                item={item}
+                editorOpen={openItemId === item.id}
+                onSetEditorOpen={(open) => setOpenItemId(open ? item.id : null)}
+                onChanged={replaceItem}
+                onConflict={reload}
+              />
+            ))}
           </ul>
         )}
       </div>
+
       <div className="mt-4">
         <SubmissionPreflightPanel projectId={projectId} target="COLD" />
       </div>
+
       {lockConfirmOpen && (
         <Modal
           open
@@ -423,22 +579,28 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, projectStatus
   </ColdShell>
 }
 
-function ColdItemRow({ item, onChanged, onConflict }: {
-  item: ColdChecklistItem; onChanged: (submission: ColdSubmission) => void; onConflict: () => void
+function ColdItemRow({ item, editorOpen, onSetEditorOpen, onChanged, onConflict }: {
+  item: ColdChecklistItem
+  editorOpen: boolean
+  onSetEditorOpen: (open: boolean) => void
+  onChanged: (submission: ColdSubmission, successMessage?: string) => void
+  onConflict: () => void
 }) {
+  const noteInputId = useId()
   const [note, setNote] = useState(item.latest?.note ?? '')
   const [busy, setBusy] = useState(false)
+  const [uploadingLabel, setUploadingLabel] = useState('')
+  const [dragging, setDragging] = useState(false)
   const [rowError, setRowError] = useState('')
-  const [editorOpen, setEditorOpen] = useState(false)
   const latest = item.latest
 
   useEffect(() => { setNote(latest?.note ?? '') }, [latest?.id, latest?.note])
 
-  async function run(action: () => Promise<ColdSubmission>, onSuccess?: (result: ColdSubmission) => void) {
+  async function run(action: () => Promise<ColdSubmission>, onSuccess?: (result: ColdSubmission) => void, successMessage?: string) {
     setBusy(true); setRowError('')
     try {
       const result = await action()
-      onChanged(result)
+      onChanged(result, successMessage)
       onSuccess?.(result)
     } catch (reason) {
       setRowError(coldError(reason))
@@ -449,30 +611,90 @@ function ColdItemRow({ item, onChanged, onConflict }: {
   }
 
   function createDraft() {
-    void run(() => api.saveColdDraft(item.id, { expectedLatestVersion: 0 }), () => setEditorOpen(true))
+    void run(() => api.saveColdDraft(item.id, { expectedLatestVersion: 0 }), () => onSetEditorOpen(true))
   }
   function resubmitNewVersion() {
     if (!latest) return
-    void run(() => api.saveColdDraft(item.id, { expectedLatestVersion: latest.version }), () => setEditorOpen(true))
+    void run(() => api.saveColdDraft(item.id, { expectedLatestVersion: latest.version }), () => onSetEditorOpen(true))
   }
   function saveNote() {
     if (!latest) return
     void run(() => api.saveColdDraft(item.id, { expectedLatestVersion: latest.version, note, concurrencyToken: latest.concurrencyToken }))
   }
-  function uploadFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file || !latest) return
-    void run(() => api.uploadColdSubmissionFile(latest.id, file, latest.concurrencyToken))
+
+  async function uploadFiles(fileList: FileList | File[]) {
+    const files = Array.from(fileList)
+    if (files.length === 0 || !latest) return
+    setBusy(true)
+    setRowError('')
+    let current = latest
+    try {
+      for (let i = 0; i < files.length; i += 1) {
+        const file = files[i]
+        setUploadingLabel(files.length > 1 ? `Đang tải lên "${file.name}" (${i + 1}/${files.length})…` : `Đang tải lên "${file.name}"…`)
+        current = await api.uploadColdSubmissionFile(current.id, file, current.concurrencyToken)
+      }
+      onChanged(current)
+    } catch (reason) {
+      setRowError(coldError(reason))
+      if (coldNeedsAuthoritativeRefresh(reason)) onConflict()
+    } finally {
+      setUploadingLabel('')
+      setBusy(false)
+    }
   }
+
+  function uploadFile(event: ChangeEvent<HTMLInputElement>) {
+    const files = event.target.files ? Array.from(event.target.files) : []
+    event.target.value = ''
+    if (files.length === 0) return
+    void uploadFiles(files)
+  }
+
+  function handleDragOver(event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault()
+    event.stopPropagation()
+    if (!busy) setDragging(true)
+  }
+
+  function handleDragLeave(event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault()
+    event.stopPropagation()
+    setDragging(false)
+  }
+
+  function handleDrop(event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault()
+    event.stopPropagation()
+    setDragging(false)
+    if (busy) return
+    const dropped = event.dataTransfer?.files
+    if (dropped && dropped.length > 0) {
+      void uploadFiles(dropped)
+    }
+  }
+
   function removeFile(fileId: number) {
     if (!latest) return
     void run(() => api.removeColdSubmissionFile(latest.id, fileId, latest.concurrencyToken))
   }
-  function submit() {
-    if (!latest) return
-    void run(() => api.submitColdSubmission(latest.id, latest.concurrencyToken), () => setEditorOpen(false))
+
+  async function submit() {
+    if (!latest || latest.files.length === 0) return
+    const noteChanged = note !== (latest.note ?? '')
+    await run(async () => {
+      let current = latest
+      if (noteChanged) {
+        current = await api.saveColdDraft(item.id, {
+          expectedLatestVersion: current.version,
+          note,
+          concurrencyToken: current.concurrencyToken,
+        })
+      }
+      return api.submitColdSubmission(current.id, current.concurrencyToken)
+    }, () => onSetEditorOpen(false), `Đã nộp báo cáo "${item.name}" thành công.`)
   }
+
   async function downloadFile(submissionId: number, fileId: number, fileName: string) {
     try {
       const blob = await api.downloadColdSubmissionFile(submissionId, fileId)
@@ -515,187 +737,327 @@ function ColdItemRow({ item, onChanged, onConflict }: {
     }
   }
 
+  const state = itemStateKey(latest)
   const isDraft = latest?.status === 'DRAFT'
   const canEditDraft = item.canWrite && isDraft
   const canResubmit = item.canWrite && latest?.status === 'SUBMITTED'
   const localizedReportType = displayLabel(item.reportType)
+  const noteDirty = Boolean(latest && note !== (latest.note ?? ''))
 
-  return <li className="cold-row">
+  return <li className={`cold-row cold-row--${state}`}>
     <div className="cold-row-head">
-      <div>
-        <div className="cold-row-meta">
-          <span>{localizedReportType}</span>
-          <span>{coldScopeLabel(item.scope)}{item.required ? ' • Bắt buộc' : ' • Tùy chọn'}</span>
+      <div className="cold-row-identity">
+        <span className={`cold-row-icon cold-row-icon--${state}`} aria-hidden="true">
+          <span className="material-symbols-outlined text-[18px]">{itemStateIcon(state)}</span>
+        </span>
+        <div className="cold-row-title-wrap">
+          <div className="cold-row-title-line">
+            <h3>{item.name}</h3>
+            <span className={`cold-req-pill ${item.required ? 'cold-req-pill--required' : 'cold-req-pill--optional'}`}>
+              {item.required ? 'Bắt buộc' : 'Tùy chọn'}
+            </span>
+          </div>
+          <div className="cold-row-meta">
+            <span className="cold-code-tag">{localizedReportType}</span>
+            <span>{coldScopeLabel(item.scope)}</span>
+            {latest && <span className="cold-version-chip">· v{latest.version}</span>}
+            {latest?.submittedAt && <span>· Đã nộp: {formatColdDateTime(latest.submittedAt)}</span>}
+          </div>
         </div>
-        <h3>{item.name}</h3>
       </div>
+
       <div className="cold-row-state">
-        {latest ? <ColdBadge status={latest.status} /> : <span className="cold-readonly">Chưa có bản nào</span>}
-        {latest && <small className="cold-readonly">Phiên bản {latest.version}</small>}
+        {latest ? <ColdBadge status={latest.status} /> : <span className="cold-badge cold-badge--missing">Chưa có bản nào</span>}
       </div>
     </div>
 
-    {rowError && !editorOpen && <div className="mt-3"><ColdError message={rowError} /></div>}
+    <div className="cold-row-body">
+      {rowError && !editorOpen && <ColdError message={rowError} />}
 
-    {latest && (
-      <div className="cold-readonly">
-        {latest.note && <p className="mb-2 text-ink-soft">{latest.note}</p>}
-        {latest.files.length > 0 ? (
-          <ul className="cold-file-list">
-            {latest.files.map((file) => <li key={file.id}>
-              <span className="flex flex-wrap items-center gap-1.5">
-                <span>{file.fileName} <small>({formatFileSize(file.sizeBytes)})</small></span>
-                <ScanStatusBadge scanStatus={file.scanStatus} scanDetails={file.scanDetails} />
-              </span>
-              <div className="cold-inline-actions">
-                <button className="cold-button cold-button--secondary cold-button--compact" type="button" onClick={() => setPreviewFile({ id: file.id, fileName: file.fileName, sizeBytes: file.sizeBytes, contentType: file.contentType, submissionId: latest.id })}>Xem trước</button>
-                <button className="cold-button cold-button--secondary cold-button--compact" type="button" onClick={() => void downloadFile(latest.id, file.id, file.fileName)}>Tải xuống</button>
-              </div>
-            </li>)}
-          </ul>
-        ) : isDraft ? (
-          <p className="text-xs text-ink-muted">Chưa đính kèm tệp nào. Mở hộp thoại chỉnh sửa để tải tệp lên và nộp báo cáo.</p>
-        ) : null}
-        {latest.submittedAt && <small className="mt-2 block">Đã nộp: {formatColdDateTime(latest.submittedAt)}</small>}
-      </div>
-    )}
+      {latest?.note && (
+        <p className="cold-note-preview">
+          <span className="material-symbols-outlined text-[16px] text-ink-muted" aria-hidden="true">notes</span>
+          <span>{latest.note}</span>
+        </p>
+      )}
 
-    <div className="cold-editor-actions cold-editor-actions--spaced">
-      <div className="cold-inline-actions">
+      {latest && latest.files.length > 0 && (
+        <ul className="cold-file-list">
+          {latest.files.map((file) => <li key={file.id}>
+            <span className="cold-file-info">
+              <span className="material-symbols-outlined cold-file-icon" aria-hidden="true">{fileIconName(file.fileName)}</span>
+              <button
+                type="button"
+                className="cold-file-name-btn"
+                onClick={() => setPreviewFile({ id: file.id, fileName: file.fileName, sizeBytes: file.sizeBytes, contentType: file.contentType, submissionId: latest.id })}
+              >
+                {file.fileName}
+              </button>
+              <small>({formatFileSize(file.sizeBytes)})</small>
+              <ScanStatusBadge scanStatus={file.scanStatus} scanDetails={file.scanDetails} />
+            </span>
+            <div className="cold-inline-actions">
+              <button className="cold-button cold-button--secondary cold-button--compact" type="button" onClick={() => setPreviewFile({ id: file.id, fileName: file.fileName, sizeBytes: file.sizeBytes, contentType: file.contentType, submissionId: latest.id })}>
+                Xem trước
+              </button>
+              <button className="cold-button cold-button--secondary cold-button--compact" type="button" onClick={() => void downloadFile(latest.id, file.id, file.fileName)}>
+                Tải xuống
+              </button>
+            </div>
+          </li>)}
+        </ul>
+      )}
+
+      {isDraft && latest && latest.files.length === 0 && (
+        <p className="cold-draft-hint">
+          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">info</span>
+          Chưa đính kèm tệp nào — bấm &ldquo;Chỉnh sửa &amp; nộp&rdquo; để kéo thả tệp và gửi báo cáo.
+        </p>
+      )}
+
+      <div className="cold-row-actions">
         {!latest && item.canWrite && (
-          <button className="cold-button" type="button" disabled={busy} onClick={createDraft}>Tạo bản nháp</button>
-        )}
-        {canEditDraft && (
-          <button className="cold-button" type="button" disabled={busy} onClick={() => { setRowError(''); setEditorOpen(true) }}>
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">edit_document</span>
-            Chỉnh sửa &amp; nộp
+          <button className="cold-button" type="button" disabled={busy} onClick={createDraft}>
+            <span className="material-symbols-outlined text-[17px]" aria-hidden="true">upload_file</span>
+            {busy ? 'Đang khởi tạo…' : 'Tải tệp & nộp'}
           </button>
         )}
+        {canEditDraft && (
+          <>
+            <button className="cold-button" type="button" disabled={busy} onClick={() => { setRowError(''); onSetEditorOpen(true) }}>
+              <span className="material-symbols-outlined text-[17px]" aria-hidden="true">edit_document</span>
+              Chỉnh sửa &amp; nộp
+            </button>
+            {latest && latest.files.length > 0 && (
+              <button className="cold-button cold-button--secondary" type="button" disabled={busy} onClick={() => void submit()}>
+                <span className="material-symbols-outlined text-[17px]" aria-hidden="true">send</span>
+                Nộp ngay
+              </button>
+            )}
+          </>
+        )}
         {canResubmit && (
-          <button className="cold-button cold-button--secondary" type="button" disabled={busy} onClick={resubmitNewVersion}>Nộp lại (tạo phiên bản mới)</button>
+          <button className="cold-button cold-button--secondary" type="button" disabled={busy} onClick={resubmitNewVersion}>
+            <span className="material-symbols-outlined text-[17px]" aria-hidden="true">upload</span>
+            Nộp lại (tạo phiên bản mới)
+          </button>
         )}
+        <button
+          type="button"
+          className="cold-button cold-button--ghost cold-button--compact"
+          onClick={() => void toggleHistory()}
+        >
+          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">history</span>
+          {showHistory ? 'Ẩn lịch sử nộp' : 'Xem lịch sử nộp'}
+        </button>
       </div>
-      <button
-        type="button"
-        className="cold-button cold-button--secondary cold-button--compact"
-        onClick={() => void toggleHistory()}
-      >
-        {showHistory ? 'Ẩn lịch sử nộp' : 'Xem lịch sử nộp'}
-      </button>
-    </div>
 
-    {showHistory && (
-      <div className="cold-history-details">
-        <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-ink-muted">Lịch sử các phiên bản</h4>
-        {loadingHistory && <p className="text-xs text-ink-muted">Đang tải lịch sử…</p>}
-        {historyError && <ColdError message={historyError} retry={() => void loadHistory()} />}
-        {!historyError && history && history.length === 0 && <p className="text-xs text-ink-muted">Chưa có bản ghi lịch sử nào.</p>}
-        {!historyError && history && history.length > 0 && (
-          <ul className="cold-history-list">
-            {history.map((sub) => (
-              <li key={sub.id} className="cold-history-item">
-                <div className="cold-history-head">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-ink">Phiên bản v{sub.version}</span>
-                    <ColdBadge status={sub.status} />
+      {showHistory && (
+        <div className="cold-history-details">
+          <h4 className="mb-1 text-xs font-bold uppercase tracking-wider text-ink-muted">Lịch sử các phiên bản</h4>
+          {loadingHistory && <p className="text-xs text-ink-muted">Đang tải lịch sử…</p>}
+          {historyError && <ColdError message={historyError} retry={() => void loadHistory()} />}
+          {!historyError && history && history.length === 0 && <p className="text-xs text-ink-muted">Chưa có bản ghi lịch sử nào.</p>}
+          {!historyError && history && history.length > 0 && (
+            <ul className="cold-history-list">
+              {history.map((sub) => (
+                <li key={sub.id} className="cold-history-item">
+                  <div className="cold-history-head">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-ink">Phiên bản v{sub.version}</span>
+                      <ColdBadge status={sub.status} />
+                    </div>
+                    <span className="text-xs text-ink-muted">{sub.submittedAt ? formatColdDateTime(sub.submittedAt) : formatColdDateTime(sub.createdAt)}</span>
                   </div>
-                  <span className="text-xs text-ink-muted">{sub.submittedAt ? formatColdDateTime(sub.submittedAt) : formatColdDateTime(sub.createdAt)}</span>
-                </div>
-                {sub.note && <p className="text-xs text-ink-soft">Ghi chú: {sub.note}</p>}
-                {sub.files.length > 0 && (
-                  <ul className="cold-file-list">
-                    {sub.files.map((file) => (
-                      <li key={file.id}>
-                        <span>{file.fileName} <small>({formatFileSize(file.sizeBytes)})</small></span>
-                        <div className="cold-inline-actions">
-                          <button
-                            type="button"
-                            className="cold-button cold-button--secondary cold-button--compact"
-                            onClick={() => setPreviewFile({ id: file.id, fileName: file.fileName, sizeBytes: file.sizeBytes, contentType: file.contentType, submissionId: sub.id })}
-                          >
-                            Xem trước
-                          </button>
-                          <button
-                            type="button"
-                            className="cold-button cold-button--secondary cold-button--compact"
-                            onClick={() => void downloadFile(sub.id, file.id, file.fileName)}
-                          >
-                            Tải bản này
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    )}
+                  {sub.note && <p className="text-xs text-ink-soft">Ghi chú: {sub.note}</p>}
+                  {sub.files.length > 0 && (
+                    <ul className="cold-file-list">
+                      {sub.files.map((file) => (
+                        <li key={file.id}>
+                          <span className="cold-file-info">
+                            <span className="material-symbols-outlined cold-file-icon" aria-hidden="true">{fileIconName(file.fileName)}</span>
+                            <span className="font-medium text-ink">{file.fileName}</span>
+                            <small>({formatFileSize(file.sizeBytes)})</small>
+                          </span>
+                          <div className="cold-inline-actions">
+                            <button
+                              type="button"
+                              className="cold-button cold-button--secondary cold-button--compact"
+                              onClick={() => setPreviewFile({ id: file.id, fileName: file.fileName, sizeBytes: file.sizeBytes, contentType: file.contentType, submissionId: sub.id })}
+                            >
+                              Xem trước
+                            </button>
+                            <button
+                              type="button"
+                              className="cold-button cold-button--secondary cold-button--compact"
+                              onClick={() => void downloadFile(sub.id, file.id, file.fileName)}
+                            >
+                              Tải bản này
+                            </button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
 
     {canEditDraft && latest && editorOpen && (
       <Modal
         open
         drawer
+        className="cold-drawer"
         busy={busy}
         title={item.name}
         description={`${localizedReportType} · ${coldScopeLabel(item.scope)} · Phiên bản ${latest.version}`}
-        onClose={() => setEditorOpen(false)}
+        onClose={() => onSetEditorOpen(false)}
       >
-        <div className="flex flex-col gap-4">
+        <div className="cold-drawer-steps">
+          <div className="cold-step-track" aria-label="Các bước nộp báo cáo">
+            <span className={`cold-step-pill ${latest.files.length > 0 ? 'cold-step-pill--done' : 'cold-step-pill--active'}`}>
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">{latest.files.length > 0 ? 'check_circle' : 'looks_one'}</span>
+              Đính kèm tệp
+            </span>
+            <span className="material-symbols-outlined text-[16px] text-ink-muted" aria-hidden="true">chevron_right</span>
+            <span className={`cold-step-pill ${latest.files.length > 0 ? 'cold-step-pill--active' : ''}`}>
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">looks_two</span>
+              Nộp báo cáo
+            </span>
+          </div>
+          <span className={`cold-req-pill ${item.required ? 'cold-req-pill--required' : 'cold-req-pill--optional'}`}>
+            {item.required ? 'Bắt buộc' : 'Tùy chọn'}
+          </span>
+        </div>
+
+        <div className="cold-drawer-scroll">
           {rowError && <ColdError message={rowError} />}
-          <label className="flex flex-col gap-1.5 text-xs font-bold uppercase tracking-wider text-ink-soft">
-            Ghi chú
+
+          {/* Section 1: Drag & Drop File Upload (Primary Action) */}
+          <div className="cold-drawer-section">
+            <div className="cold-drawer-section-head">
+              <p className="cold-drawer-label">Tệp báo cáo đính kèm ({latest.files.length})</p>
+              <span className="cold-drawer-hint">Tối thiểu 1 tệp để nộp</span>
+            </div>
+
+            <label
+              className={`cold-dropzone ${dragging ? 'cold-dropzone--dragging' : ''} ${busy ? 'cold-dropzone--busy' : ''}`}
+              onDragEnter={handleDragOver}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+            >
+              <span className="cold-dropzone-icon" aria-hidden="true">
+                <span className="material-symbols-outlined text-[24px]">
+                  {uploadingLabel ? 'hourglass_top' : dragging ? 'file_download' : 'cloud_upload'}
+                </span>
+              </span>
+              <span className="cold-dropzone-title">
+                {uploadingLabel || (dragging ? 'Thả tệp vào đây để tải lên ngay' : 'Kéo thả tệp vào đây hoặc nhấn để chọn tệp')}
+              </span>
+              <span className="cold-dropzone-sub">
+                Có thể chọn nhiều tệp cùng lúc. Hệ thống tự động kiểm tra an toàn tệp sau khi tải lên.
+              </span>
+              <div className="cold-format-pills" aria-hidden="true">
+                <span>PDF</span><span>DOCX</span><span>XLSX</span><span>PPTX</span><span>Ảnh</span><span>ZIP</span><span>MP4</span>
+              </div>
+              <input
+                type="file"
+                multiple
+                accept={ACCEPTED_FILE_EXTENSIONS}
+                disabled={busy}
+                onChange={uploadFile}
+              />
+            </label>
+
+            {latest.files.length > 0 && (
+              <ul className="cold-file-list">
+                {latest.files.map((file) => <li key={file.id}>
+                  <span className="cold-file-info">
+                    <span className="material-symbols-outlined cold-file-icon" aria-hidden="true">{fileIconName(file.fileName)}</span>
+                    <button
+                      type="button"
+                      className="cold-file-name-btn"
+                      onClick={() => setPreviewFile({ id: file.id, fileName: file.fileName, sizeBytes: file.sizeBytes, contentType: file.contentType, submissionId: latest.id })}
+                    >
+                      {file.fileName}
+                    </button>
+                    <small>({formatFileSize(file.sizeBytes)})</small>
+                    <ScanStatusBadge scanStatus={file.scanStatus} scanDetails={file.scanDetails} />
+                  </span>
+                  <div className="cold-inline-actions">
+                    <button
+                      className="cold-button cold-button--secondary cold-button--compact"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setPreviewFile({ id: file.id, fileName: file.fileName, sizeBytes: file.sizeBytes, contentType: file.contentType, submissionId: latest.id })}
+                    >
+                      Xem trước
+                    </button>
+                    <button
+                      className="cold-button cold-button--danger-ghost cold-button--compact"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => removeFile(file.id)}
+                    >
+                      Xóa
+                    </button>
+                  </div>
+                </li>)}
+              </ul>
+            )}
+          </div>
+
+          {/* Section 2: Optional Note */}
+          <div className="cold-drawer-section">
+            <div className="cold-drawer-section-head">
+              <label htmlFor={noteInputId} className="cold-drawer-label">Ghi chú</label>
+              <span className="cold-drawer-hint">
+                {noteDirty ? 'Có thay đổi chưa lưu · tự lưu khi bấm Nộp' : 'Tùy chọn · gửi kèm cho hội đồng'}
+              </span>
+            </div>
             <textarea
+              id={noteInputId}
               value={note}
               onChange={(event) => setNote(event.target.value)}
               disabled={busy}
-              rows={4}
-              placeholder="Ghi chú phạm vi báo cáo, liên kết hoặc lưu ý cho hội đồng…"
-              className="w-full rounded-lg border border-line-strong bg-card px-3.5 py-2.5 text-sm font-normal normal-case tracking-normal text-ink focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
+              rows={3}
+              placeholder="Ghi chú phạm vi báo cáo, đường dẫn minh chứng hoặc lưu ý cho hội đồng…"
+              className="cold-drawer-textarea"
             />
-          </label>
+          </div>
+        </div>
 
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">Tệp đính kèm ({latest.files.length})</span>
-              <label className="cold-file-picker">
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">upload_file</span>
-                <span>Chọn tệp đính kèm (.pdf, .docx, .xlsx, .pptx, ảnh, .zip, .mp4)</span>
-                <input type="file" accept=".pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.zip,.mp4" disabled={busy} onChange={uploadFile} />
-              </label>
-            </div>
-            <ul className="cold-file-list">
-              {latest.files.map((file) => <li key={file.id}>
-                <span className="min-w-0 truncate">{file.fileName} <small>({formatFileSize(file.sizeBytes)})</small></span>
-                <div className="cold-inline-actions">
-                  <button
-                    className="cold-button cold-button--secondary cold-button--compact"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => setPreviewFile({ id: file.id, fileName: file.fileName, sizeBytes: file.sizeBytes, contentType: file.contentType, submissionId: latest.id })}
-                  >
-                    Xem trước
-                  </button>
-                  <button
-                    className="cold-button cold-button--secondary cold-button--compact"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => removeFile(file.id)}
-                  >
-                    Xóa
-                  </button>
-                </div>
-              </li>)}
-              {latest.files.length === 0 && <li><small>Chưa có tệp nào. Cần đính kèm ít nhất 1 tệp trước khi nộp báo cáo.</small></li>}
-            </ul>
+        {/* Sticky Anchored Footer */}
+        <div className="cold-drawer-footer">
+          <div className={`cold-drawer-readiness ${latest.files.length > 0 ? 'cold-drawer-readiness--ready' : 'cold-drawer-readiness--warning'}`}>
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+              {latest.files.length > 0 ? 'check_circle' : 'info'}
+            </span>
+            <span>
+              {latest.files.length > 0
+                ? `Đã đính kèm ${latest.files.length} tệp — sẵn sàng nộp báo cáo.`
+                : 'Cần đính kèm ít nhất 1 tệp trước khi nộp báo cáo.'}
+            </span>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-hairline pt-4">
-            <button className="cold-button cold-button--secondary" type="button" disabled={busy} onClick={() => setEditorOpen(false)}>Đóng</button>
-            <button className="cold-button cold-button--secondary" type="button" disabled={busy} onClick={saveNote}>Lưu ghi chú</button>
-            <button className="cold-button" type="button" disabled={busy || latest.files.length === 0} onClick={submit}>Nộp báo cáo</button>
+          <div className="cold-drawer-footer-actions">
+            <button className="cold-button cold-button--ghost" type="button" disabled={busy} onClick={() => onSetEditorOpen(false)}>
+              Đóng
+            </button>
+            <div className="cold-drawer-footer-right">
+              <button className="cold-button cold-button--secondary" type="button" disabled={busy} onClick={saveNote}>
+                Lưu ghi chú
+              </button>
+              <button className="cold-button" type="button" disabled={busy || latest.files.length === 0} onClick={() => void submit()}>
+                <span className="material-symbols-outlined text-[17px]" aria-hidden="true">send</span>
+                {busy && !uploadingLabel ? 'Đang nộp…' : 'Nộp báo cáo'}
+              </button>
+            </div>
           </div>
         </div>
       </Modal>
