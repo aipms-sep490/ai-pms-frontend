@@ -129,6 +129,7 @@ export const ERROR_CODE_MAP: Record<string, string> = {
   LEGACY_ONE_STEP_FINAL_LOCK_DISABLED: 'Hệ thống áp dụng quy trình Khóa tiền bảo vệ 2 bước (Sinh viên gửi duyệt → GVHD chính xác nhận khóa).',
   FINAL_LOCK_PENDING: 'Gói bàn giao cuối kỳ đang chờ Giảng viên hướng dẫn chính xác nhận khóa (Bước 2).',
   EVALUATION_ALREADY_STARTED: 'Đồ án đã phát sinh phiếu chấm điểm nên không thể mở lại gói bàn giao hoặc sửa phương án đánh giá.',
+  COLD_PACKAGE_REQUIRED: 'Cần tạo và khóa gói hồ sơ Chấm nguội (COLD) trước khi phân công người chấm cho thành phần Chấm nguội.',
   COLD_PACKAGE_INCOMPLETE: 'Hồ sơ Chấm nguội (Cold) chưa hoàn tất đầy đủ các mục bắt buộc theo chuyên ngành.',
   DEFENSE_COMMITTEE_REQUIRED: 'Cần thành lập Hội đồng bảo vệ trước khi phân công chấm hoặc xếp lịch bảo vệ.',
   DEFENSE_ROOM_SCHEDULING_DISABLED: 'Phân hệ xếp phòng bảo vệ tùy chọn đang tắt trên môi trường này (quy trình chấm và công bố điểm vẫn hoạt động bình thường).',

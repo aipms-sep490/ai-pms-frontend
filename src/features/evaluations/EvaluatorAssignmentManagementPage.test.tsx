@@ -227,4 +227,25 @@ describe('EvaluatorAssignmentManagementPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Phân công người chấm' }))
     expect(await screen.findByText(/Xung đột lợi ích giữa hướng dẫn và đánh giá/)).toBeTruthy()
   })
+
+  it('shows actionable COLD and Defense Committee prerequisite links when candidate loading returns structured 409 blockers', async () => {
+    api.getProjectPeriods.mockResolvedValue({ items: [{ id: 7, name: 'Đợt bảo vệ', semesterName: 'Fall 2026', periodType: 'EVALUATION', status: 'ACTIVE', rubricId: 4 }], page: 1, pageSize: 100, totalCount: 1 })
+    api.getEvaluationSchemes.mockResolvedValue([{
+      id: 31, rootId: 31, version: 1, projectId: 2, projectPeriodId: 7, name: 'Scheme Fall', status: 'PUBLISHED', passThreshold: 5, concurrencyToken: 'scheme-token', policyVersionId: 6, calculationRule: 'RULE', students: [],
+      components: [{ id: 42, name: 'Chung — Cold', scope: 'COMMON', stage: 'COLD', majorId: null, rubricId: 4, projectWeightPercent: 12, studentWeightPercent: 12, requiredEvaluators: 2 }],
+    }])
+    api.getEligibleEvaluators.mockRejectedValue(new HttpError('Conflict', 409, {
+      status: 409,
+      code: 'DEFENSE_COMMITTEE_REQUIRED',
+      blockingRequirements: [
+        { code: 'DEFENSE_COMMITTEE_REQUIRED', message: 'Confirm the defense committee before assigning evaluators.' },
+        { code: 'COLD_PACKAGE_REQUIRED', message: 'A locked COLD package is required.' },
+      ],
+    }))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: /Chung — Cold/ }))
+    expect(await screen.findByText('Chưa thể nạp danh sách người chấm')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Mở Hội đồng bảo vệ →' }).getAttribute('href')).toBe('/department/projects/2/defense')
+    expect(screen.getByRole('link', { name: 'Mở Hồ sơ COLD →' }).getAttribute('href')).toBe('/department/projects/2/cold-reports')
+  })
 })
