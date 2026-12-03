@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '../../components/ui/Button'
+import { StatusBadge } from '../../components/ui/StatusBadge'
 import { displayLabel } from '../../components/ui/display-label'
 import { useAuthSession } from '../auth/context/useAuthSession'
 import { getStudentResult } from '../../services/api/project-results.api'
@@ -109,122 +110,188 @@ export function StudentAppealPanel({ projectId, studentId, onResultChanged }: { 
   }
 
   return (
-    <section className="space-y-4" aria-label="Phúc khảo cá nhân">
-      <div className="workspace-surface space-y-4 p-5">
-        <h2 className="font-semibold">Phúc khảo / đính chính kết quả</h2>
-        <p className="text-sm text-ink-muted">
-          Yêu cầu gắn với đúng sinh viên, thành phần và phiên bản đã công bố. Điểm 80% do người thẩm định độc lập rà soát; điểm quá trình 20% chỉ tiếp nhận đính chính sai sót nhập liệu cùng GVHD Chính.
-        </p>
-        {error && <p role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg p-3 text-sm text-status-error-text">{error}</p>}
-        {loading && <p role="status" className="text-sm text-ink-muted">Đang tải phúc khảo…</p>}
-        <Button variant="secondary" disabled={busy || loading} onClick={() => { setError(''); setRevision(value => value + 1) }}>Tải lại phúc khảo</Button>
-        {stale && <Button disabled={loading || busy || !requests} onClick={() => { setStale(false); setError('') }}>Tôi đã đối chiếu dữ liệu mới</Button>}
-        {!loading && requests && (
-          <>
-            <form onSubmit={event => { event.preventDefault(); void submit() }} className="space-y-3">
-              <fieldset disabled={busy || stale} className="space-y-3">
-                <label className="block text-sm">
-                  Đợt phúc khảo
-                  <select required value={windowId} onChange={event => setWindowId(event.target.value)} className={appealInputClass}>
-                    <option value="">Chọn đợt đúng phiên bản</option>
-                    {available.map((item, idx) => (
-                      <option key={item.id} value={item.id}>
-                        Đợt phúc khảo {idx + 1} · đến {new Date(item.closesAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+    <section className="space-y-5" aria-label="Phúc khảo cá nhân">
+      <div className="overflow-hidden rounded-2xl border border-hairline bg-card shadow-xs">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline p-5 sm:p-6">
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="font-heading text-base font-bold text-ink">Phúc khảo / đính chính kết quả</h2>
+              {!loading && requests && (
+                <StatusBadge
+                  tone={available.length > 0 ? 'success' : 'neutral'}
+                  label={available.length > 0 ? `Đang mở ${available.length} đợt phúc khảo` : 'Chưa mở đợt phúc khảo'}
+                />
+              )}
+            </div>
+            <p className="text-sm leading-relaxed text-ink-muted">
+              Yêu cầu gắn với đúng sinh viên, thành phần và phiên bản đã công bố. Điểm 80% do người thẩm định độc lập rà soát; điểm quá trình 20% chỉ tiếp nhận đính chính sai sót nhập liệu cùng GVHD Chính.
+            </p>
+          </div>
+          <Button variant="secondary" size="sm" className="min-h-10 shrink-0" disabled={busy || loading} onClick={() => { setError(''); setRevision(value => value + 1) }}>
+            Tải lại phúc khảo
+          </Button>
+        </div>
 
-                {(hasProcess20 || hasDefenseAbsence) && (
-                  <label className="block text-sm">
-                    Phạm vi yêu cầu
-                    <select
-                      value={appealKind}
-                      onChange={event => {
-                        setAppealKind(event.target.value as api.AppealKind)
-                        setComponentId('')
-                        setExtraComponentIds([])
-                      }}
-                      className={appealInputClass}
-                    >
-                      <option value="INDEPENDENT_80">Phúc khảo điểm 80% (Cold / Defense)</option>
-                      {hasProcess20 && <option value="PROCESS_20_ERRATA">Đính chính sai sót điểm Quá trình 20% (GVHD Chính)</option>}
-                      {hasDefenseAbsence && <option value="DEFENSE_ABSENT_CONTEST">Khiếu nại trạng thái Vắng bảo vệ</option>}
-                    </select>
-                  </label>
-                )}
+        <div className="space-y-5 p-5 sm:p-6">
+          {error && <p role="alert" className="rounded-xl border border-status-error-border bg-status-error-bg p-3.5 text-sm text-status-error-text">{error}</p>}
+          {loading && <p role="status" className="rounded-xl border border-hairline bg-canvas p-4 text-sm text-ink-muted">Đang tải phúc khảo…</p>}
+          {stale && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-status-warning-border bg-status-warning-bg p-4 text-sm text-status-warning-text">
+              <span>Dữ liệu kết quả hoặc đợt phúc khảo vừa thay đổi. Hãy xác nhận đã đối chiếu trước khi gửi lại.</span>
+              <Button size="sm" disabled={loading || busy || !requests} onClick={() => { setStale(false); setError('') }}>Tôi đã đối chiếu dữ liệu mới</Button>
+            </div>
+          )}
 
-                <label className="block text-sm">
-                  Thành phần kết quả
-                  <select
-                    required
-                    value={componentId}
-                    onChange={event => {
-                      const nextId = event.target.value
-                      setComponentId(nextId)
-                      setExtraComponentIds(prev => prev.filter(id => String(id) !== nextId))
-                    }}
-                    className={appealInputClass}
-                  >
-                    <option value="">Chọn thành phần</option>
-                    {components.map(item => (
-                      <option key={item.componentId} value={item.componentId}>
-                        {item.name} · {displayLabel(item.scope)} · {item.stage ? displayLabel(item.stage) : 'Chưa có giai đoạn'}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+          {!loading && requests && (
+            <>
+              {available.length === 0 && (
+                <div className="flex items-start gap-2.5 rounded-xl border border-hairline bg-canvas p-3.5 text-sm text-ink-soft">
+                  <span className="material-symbols-outlined mt-0.5 text-lg text-ink-muted shrink-0" aria-hidden="true">event_busy</span>
+                  <p>Chưa có đợt phúc khảo đang mở cho phiên bản kết quả của bạn.</p>
+                </div>
+              )}
+              {components.length === 0 && (
+                <div className="flex items-start gap-2.5 rounded-xl border border-hairline bg-canvas p-3.5 text-sm text-ink-soft">
+                  <span className="material-symbols-outlined mt-0.5 text-lg text-ink-muted shrink-0" aria-hidden="true">info</span>
+                  <p>Chưa có thành phần kết quả được hệ thống cung cấp để chọn.</p>
+                </div>
+              )}
 
-                {combinableExtras.length > 0 && component && (
-                  <fieldset className="rounded-lg border border-hairline bg-canvas p-3">
-                    <legend className="px-1 text-xs font-semibold text-ink-soft">Gộp thêm thành phần 80% trong cùng đơn (tùy chọn)</legend>
-                    <div className="mt-1 flex flex-wrap gap-3">
-                      {combinableExtras.map(item => {
-                        const checked = extraComponentIds.includes(item.componentId)
-                        return (
-                          <label key={item.componentId} className="inline-flex min-h-9 items-center gap-2 text-xs text-ink">
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={event => setExtraComponentIds(prev =>
-                                event.target.checked ? [...prev, item.componentId] : prev.filter(id => id !== item.componentId))}
-                            />
-                            <span>{item.name} ({item.stage ?? item.scope})</span>
-                          </label>
-                        )
-                      })}
+              <form onSubmit={event => { event.preventDefault(); void submit() }} className="rounded-xl border border-hairline bg-canvas p-4 sm:p-5">
+                <fieldset disabled={busy || stale} className="space-y-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="block text-sm font-medium text-ink">
+                      Đợt phúc khảo
+                      <select required value={windowId} onChange={event => setWindowId(event.target.value)} className={appealInputClass}>
+                        <option value="">Chọn đợt đúng phiên bản</option>
+                        {available.map((item, idx) => (
+                          <option key={item.id} value={item.id}>
+                            Đợt phúc khảo {idx + 1} · đến {new Date(item.closesAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    {(hasProcess20 || hasDefenseAbsence) && (
+                      <label className="block text-sm font-medium text-ink">
+                        Phạm vi yêu cầu
+                        <select
+                          value={appealKind}
+                          onChange={event => {
+                            setAppealKind(event.target.value as api.AppealKind)
+                            setComponentId('')
+                            setExtraComponentIds([])
+                          }}
+                          className={appealInputClass}
+                        >
+                          <option value="INDEPENDENT_80">Phúc khảo điểm 80% (Cold / Defense)</option>
+                          {hasProcess20 && <option value="PROCESS_20_ERRATA">Đính chính sai sót điểm Quá trình 20% (GVHD Chính)</option>}
+                          {hasDefenseAbsence && <option value="DEFENSE_ABSENT_CONTEST">Khiếu nại trạng thái Vắng bảo vệ</option>}
+                        </select>
+                      </label>
+                    )}
+
+                    <label className={`block text-sm font-medium text-ink ${(hasProcess20 || hasDefenseAbsence) ? 'sm:col-span-2' : ''}`}>
+                      Thành phần kết quả
+                      <select
+                        required
+                        value={componentId}
+                        onChange={event => {
+                          const nextId = event.target.value
+                          setComponentId(nextId)
+                          setExtraComponentIds(prev => prev.filter(id => String(id) !== nextId))
+                        }}
+                        className={appealInputClass}
+                      >
+                        <option value="">Chọn thành phần</option>
+                        {components.map(item => (
+                          <option key={item.componentId} value={item.componentId}>
+                            {item.name} · {displayLabel(item.scope)} · {item.stage ? displayLabel(item.stage) : 'Chưa có giai đoạn'}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+
+                  {combinableExtras.length > 0 && component && (
+                    <fieldset className="rounded-xl border border-hairline bg-card p-3.5">
+                      <legend className="px-1 text-xs font-semibold text-ink-soft">Gộp thêm thành phần 80% trong cùng đơn (tùy chọn)</legend>
+                      <div className="mt-1.5 flex flex-wrap gap-2.5">
+                        {combinableExtras.map(item => {
+                          const checked = extraComponentIds.includes(item.componentId)
+                          return (
+                            <label key={item.componentId} className={`inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${checked ? 'border-primary bg-primary-subtle text-ink' : 'border-hairline bg-canvas text-ink'}`}>
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={event => setExtraComponentIds(prev =>
+                                  event.target.checked ? [...prev, item.componentId] : prev.filter(id => id !== item.componentId))}
+                              />
+                              <span>{item.name} ({item.stage ?? item.scope})</span>
+                            </label>
+                          )
+                        })}
+                      </div>
+                    </fieldset>
+                  )}
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <label htmlFor={`appeal-reason-${projectId}-${studentId}`} className="text-sm font-medium text-ink">
+                        Lý do phúc khảo
+                      </label>
+                      <span className="text-xs font-normal tabular-nums text-ink-muted">{reason.length}/2000</span>
                     </div>
-                  </fieldset>
-                )}
+                    <textarea
+                      id={`appeal-reason-${projectId}-${studentId}`}
+                      required
+                      rows={3}
+                      maxLength={2000}
+                      placeholder="Nêu rõ tiêu chí, minh chứng đã khóa hoặc sai sót cần rà soát…"
+                      value={reason}
+                      onChange={event => setReason(event.target.value)}
+                      className={appealInputClass}
+                    />
+                  </div>
 
-                <label className="block text-sm">
-                  Lý do phúc khảo
-                  <textarea required maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} className={appealInputClass} />
-                </label>
-                <Button type="submit" disabled={!window || !component || !reason.trim()}>Gửi yêu cầu phúc khảo</Button>
-              </fieldset>
-            </form>
-            {available.length === 0 && <p className="text-sm">Chưa có đợt phúc khảo đang mở cho phiên bản kết quả của bạn.</p>}
-            {components.length === 0 && <p className="text-sm">Chưa có thành phần kết quả được hệ thống cung cấp để chọn.</p>}
-            <h3 className="font-medium">Yêu cầu của bạn</h3>
-            {requests.items.length === 0 && <p>Chưa có yêu cầu phúc khảo.</p>}
-            <ul>
-              {requests.items.map(item => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    className="min-h-11 text-left font-medium text-primary underline"
-                    onClick={() => setSelectedId(item.id)}
-                  >
-                    {displayLabel(item.status)} · v{item.resultVersion} · {item.componentNames?.length ? item.componentNames.join(', ') : (item.componentName ?? 'Thành phần kết quả')}
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <AppealPaging page={page} totalCount={requests.totalCount} busy={busy || loading} onChange={setPage} />
-          </>
-        )}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <span className="text-xs text-ink-muted">Đơn phúc khảo sau khi gửi sẽ được chuyển tới bộ môn và hội đồng thẩm định độc lập.</span>
+                    <Button type="submit" className="min-h-11" disabled={!window || !component || !reason.trim()}>Gửi yêu cầu phúc khảo</Button>
+                  </div>
+                </fieldset>
+              </form>
+
+              <div className="space-y-3 border-t border-hairline pt-5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-heading text-sm font-bold text-ink">Yêu cầu của bạn</h3>
+                  <span className="text-xs font-medium text-ink-muted">{requests.totalCount} yêu cầu</span>
+                </div>
+                {requests.items.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-hairline bg-canvas p-4 text-center text-sm text-ink-muted">Chưa có yêu cầu phúc khảo.</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {requests.items.map(item => (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className="flex min-h-12 w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-canvas px-4 py-2.5 text-left text-sm font-medium text-ink transition hover:border-primary hover:bg-primary-subtle"
+                          onClick={() => setSelectedId(item.id)}
+                        >
+                          <span className="text-primary underline">
+                            {displayLabel(item.status)} · v{item.resultVersion} · {item.componentNames?.length ? item.componentNames.join(', ') : (item.componentName ?? 'Thành phần kết quả')}
+                          </span>
+                          <span className="text-xs font-semibold text-ink-soft">Xem chi tiết →</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <AppealPaging page={page} totalCount={requests.totalCount} busy={busy || loading} onChange={setPage} />
+              </div>
+            </>
+          )}
+        </div>
       </div>
       {selectedId != null && <AppealRequestDetail key={selectedId} projectId={projectId} requestId={selectedId} onChanged={() => { setRevision(value => value + 1); onResultChanged?.() }} />}
       <ResultHistoryPanel key={revision} projectId={projectId} studentId={studentId} />
