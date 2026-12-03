@@ -41,20 +41,45 @@ function emptyTargetRow(template?: ColdTemplate): TargetRow {
 
 function errorMessage(reason: unknown): string {
   if (reason instanceof HttpError) {
-    if (reason.status === 403) return 'Bạn chỉ được tạo template cho ngành/khoa của mình (yêu cầu đúng ngành của Khoa và kỳ Đánh giá hoặc Bàn giao cuối kỳ).'
+    if (reason.status === 403) return 'Bạn chỉ được tạo template cho ngành/khoa của mình (yêu cầu đúng ngành của Khoa và giai đoạn Đánh giá hoặc Bàn giao cuối kỳ).'
     if (reason.status === 400 || reason.status === 422) return 'Dữ liệu chưa hợp lệ. Cần ít nhất 1 đầu mục báo cáo, mã phải viết HOA không dấu (A-Z, 0-9, _) tối đa 30 ký tự.'
     return humanizeHttpError(reason, 'Không thể xử lý yêu cầu lúc này. Vui lòng thử lại.')
   }
   return 'Không thể kết nối. Hãy thử lại.'
 }
 
+type ColdPeriodOption = {
+  id: number
+  name: string
+  code: string
+  periodType: string
+  academicSemesterId?: number
+  semesterCode?: string
+  status?: string
+}
+
+const PERIOD_STATUS_LABEL: Record<string, string> = {
+  ACTIVE: 'Đang mở',
+  UPCOMING: 'Sắp mở',
+  DRAFT: 'Nháp',
+  CLOSED: 'Đã đóng',
+  ARCHIVED: 'Lưu trữ',
+}
+
+function formatPeriodOption(p: ColdPeriodOption): string {
+  const sem = p.semesterCode ? `[${p.semesterCode}] ` : ''
+  const st = p.status && PERIOD_STATUS_LABEL[p.status] ? ` · ${PERIOD_STATUS_LABEL[p.status]}` : ''
+  return `${sem}${p.name} (${p.code})${st}`
+}
+
 export function ColdTemplateManagementPage() {
   const academicContext = useContext(AcademicWorkflowContext)
   const currentDepartment = academicContext?.academic?.departments?.[0]
+  const selectedSemester = academicContext?.academic?.selectedSemester ?? academicContext?.academic?.currentSemesters?.[0] ?? null
   const { session } = useAuthSession()
   const [availableMajors, setMajors] = useState<Array<{ id: number; name: string; code: string }>>([])
   const [allOrgMajors, setAllOrgMajors] = useState<Array<{ id: number; name: string; code: string }>>([])
-  const [availablePeriods, setPeriods] = useState<Array<{ id: number; name: string; code: string; periodType: string }>>([])
+  const [availablePeriods, setPeriods] = useState<ColdPeriodOption[]>([])
   const [availableProjects, setProjects] = useState<Array<{ id: number; title: string; code: string; majors?: Array<{ majorId: number; majorCode?: string; majorName?: string }> }>>([])
   const [catalogError, setCatalogError] = useState('')
   useEffect(() => {
@@ -67,9 +92,36 @@ export function ColdTemplateManagementPage() {
       setMajors(allDepts.filter(d => !currentDepartment || d.department.id === currentDepartment.id).flatMap(d => d.majors))
       setPeriods(periods.filter(p => p.periodType === 'EVALUATION' || p.periodType === 'FINAL_SUBMISSION'))
       setProjects(projects)
-    }).catch(() => { if (active) setCatalogError('Chưa tải được danh sách ngành và kỳ. Hãy tải lại trang.') })
+    }).catch(() => { if (active) setCatalogError('Chưa tải được danh sách ngành và giai đoạn. Hãy tải lại trang.') })
     return () => { active = false }
   }, [session, currentDepartment])
+
+  const { currentSemesterPeriods, otherSemesterPeriods } = useMemo(() => {
+    const score = (p: ColdPeriodOption) => (p.status === 'ACTIVE' ? 0 : p.status === 'UPCOMING' ? 1 : 2)
+    const sorted = [...availablePeriods].sort((a, b) => score(a) - score(b) || b.id - a.id)
+    if (!selectedSemester) return { currentSemesterPeriods: sorted, otherSemesterPeriods: [] as ColdPeriodOption[] }
+    const current = sorted.filter(p => p.academicSemesterId === selectedSemester.id || (p.semesterCode && p.semesterCode === selectedSemester.code))
+    const other = sorted.filter(p => !current.includes(p))
+    return current.length > 0
+      ? { currentSemesterPeriods: current, otherSemesterPeriods: other }
+      : { currentSemesterPeriods: sorted, otherSemesterPeriods: [] as ColdPeriodOption[] }
+  }, [availablePeriods, selectedSemester])
+
+  const renderPeriodOptions = () => {
+    if (otherSemesterPeriods.length === 0) {
+      return currentSemesterPeriods.map(p => <option key={p.id} value={p.id}>{formatPeriodOption(p)}</option>)
+    }
+    return (
+      <>
+        <optgroup label={`Học kỳ hiện tại${selectedSemester ? ` (${selectedSemester.code})` : ''}`}>
+          {currentSemesterPeriods.map(p => <option key={p.id} value={p.id}>{formatPeriodOption(p)}</option>)}
+        </optgroup>
+        <optgroup label="Giai đoạn học kỳ khác">
+          {otherSemesterPeriods.map(p => <option key={p.id} value={p.id}>{formatPeriodOption(p)}</option>)}
+        </optgroup>
+      </>
+    )
+  }
 
   const [majorId, setMajorId] = useState('')
   const [templateScope, setTemplateScope] = useState<'COMMON' | 'MAJOR_SPECIFIC'>('MAJOR_SPECIFIC')
@@ -120,7 +172,7 @@ export function ColdTemplateManagementPage() {
 
   // Auto-load COMMON & cross-department MAJOR_SPECIFIC templates for the selected Apply period & project majors (TK-W3-05).
   useEffect(() => {
-    const period = Number(applyPeriodId)
+    const period = Number(applyPeriodId || projectPeriodId)
     if (!period || !session) return
     let active = true
     const targetMajorIds = applyProjectMajorIds.length > 0
@@ -140,7 +192,7 @@ export function ColdTemplateManagementPage() {
       })
     })
     return () => { active = false }
-  }, [applyPeriodId, applyProjectMajorIds, allOrgMajors, availableMajors, session])
+  }, [applyPeriodId, projectPeriodId, applyProjectMajorIds, allOrgMajors, availableMajors, session])
 
   const filteredTemplates = useMemo(() => {
     if (!templates) return null
@@ -270,7 +322,7 @@ export function ColdTemplateManagementPage() {
       && template.projectPeriodId === period && (template.majorId == null
         ? target.scope === 'COMMON' && target.studentId == null
         : target.scope === 'MAJOR_SPECIFIC' || target.scope === 'INDIVIDUAL' && !!target.studentId)))) {
-      setApplyError('Chọn template đã tải đúng kỳ và đúng phạm vi chung, ngành hoặc cá nhân.')
+      setApplyError('Chọn template đã tải đúng giai đoạn và đúng phạm vi chung, ngành hoặc cá nhân.')
       return
     }
 
@@ -300,10 +352,10 @@ export function ColdTemplateManagementPage() {
   return (
     <WorkspacePage
       size="wide"
-      className="space-y-6 cold-template-page"
+      className="space-y-6 pb-24 cold-template-page"
       title="Mẫu báo cáo chấm nguội"
-      eyebrow="Chấm nguội · Quản lý theo phạm vi và kỳ đồ án"
-      description="Tạo bộ đầu mục báo cáo chung hoặc theo ngành cho từng kỳ đánh giá hoặc bàn giao cuối kỳ. Mỗi lần tạo là một phiên bản mới, bất biến."
+      eyebrow="Chấm nguội · Quản lý theo phạm vi và giai đoạn đồ án"
+      description="Tạo bộ đầu mục báo cáo chung hoặc theo ngành cho từng giai đoạn đánh giá hoặc bàn giao cuối kỳ. Mỗi lần tạo là một phiên bản mới, bất biến."
       action={env.academicAiAssistantEnabled ? (
         <Button
           variant="secondary"
@@ -341,7 +393,7 @@ export function ColdTemplateManagementPage() {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
           <div>
             <h2 className="text-base font-bold text-ink">Bước 1: Tra cứu mẫu đã có</h2>
-            <p className="text-xs text-ink-muted">Chọn phạm vi và kỳ đồ án để xem các bộ mẫu báo cáo đã được tạo.</p>
+            <p className="text-xs text-ink-muted">Chọn phạm vi và giai đoạn đồ án để xem các bộ mẫu báo cáo đã được tạo.</p>
           </div>
         </div>
 
@@ -381,15 +433,15 @@ export function ColdTemplateManagementPage() {
                 </select>
               </label>
               <label className="ft-select-wrap">
-                <span className="sr-only">Kỳ đồ án áp dụng</span>
+                <span className="sr-only">Giai đoạn đồ án áp dụng</span>
                 <select
-                  aria-label="Kỳ đồ án áp dụng"
+                  aria-label="Giai đoạn đồ án áp dụng"
                   className="ft-select"
                   value={projectPeriodId}
                   onChange={(event) => { setProjectPeriodId(event.target.value); setTemplates(null); setTemplateChoices([]); setTargetRows([emptyTargetRow()]) }}
                 >
-                  <option value="">-- Chọn kỳ đồ án --</option>
-                  {availablePeriods.filter(p => p.periodType === 'EVALUATION' || p.periodType === 'FINAL_SUBMISSION').map(p => <option key={p.id} value={p.id}>{p.name} ({p.code})</option>)}
+                  <option value="">-- Chọn giai đoạn --</option>
+                  {renderPeriodOptions()}
                 </select>
               </label>
               <label className="ft-select-wrap">
@@ -438,7 +490,7 @@ export function ColdTemplateManagementPage() {
         {listError && <p role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg p-3 text-sm text-status-error-text">{listError}</p>}
         {templates && templates.length === 0 && (
           <p className="rounded-lg border border-hairline bg-canvas p-3 text-sm text-ink-muted">
-            Chưa có template cho phạm vi/kỳ này.
+            Chưa có template cho phạm vi/giai đoạn này.
           </p>
         )}
         {templates && templates.length > 0 && (
@@ -520,7 +572,7 @@ export function ColdTemplateManagementPage() {
         saveLabel="Tạo template"
         saveDisabled={(templateScope === 'MAJOR_SPECIFIC' && !majorId) || !projectPeriodId || !name.trim() || !rows.some(row => row.code.trim() && row.name.trim())}
         navigationGuard
-        blastRadius="Mẫu mới tạo là một phiên bản bất biến trong phạm vi ngành và kỳ đồ án đang chọn. Danh sách nộp chỉ được áp dụng cho đồ án sau thao tác riêng ở Bước 3."
+        blastRadius="Mẫu mới tạo là một phiên bản bất biến trong phạm vi ngành và giai đoạn đồ án đang chọn. Danh sách nộp chỉ được áp dụng cho đồ án sau thao tác riêng ở Bước 3."
       >
       <section className="flex h-full flex-col rounded-xl border border-hairline bg-card p-5 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
@@ -528,8 +580,8 @@ export function ColdTemplateManagementPage() {
             <h2 className="text-base font-bold text-ink">Bước 2: Tạo mẫu mới (phiên bản mới)</h2>
             <p className="text-xs text-ink-muted">
               {createMode === 'view'
-                ? 'Nhấn “Soạn mẫu bằng AI” để tạo nhanh bằng AI, hoặc nhấn “Chỉnh sửa” ở thanh trên để tự nhập thủ công cho phạm vi và kỳ ở Bước 1.'
-                : 'Mỗi lần lưu tạo một phiên bản bất biến cho phạm vi và kỳ đồ án đang chọn ở Bước 1.'}
+                ? 'Nhấn “Soạn mẫu bằng AI” để tạo nhanh bằng AI, hoặc nhấn “Chỉnh sửa” ở thanh trên để tự nhập thủ công cho phạm vi và giai đoạn ở Bước 1.'
+                : 'Mỗi lần lưu tạo một phiên bản bất biến cho phạm vi và giai đoạn đồ án đang chọn ở Bước 1.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -642,8 +694,8 @@ export function ColdTemplateManagementPage() {
             <select className="mt-1 block min-h-11 w-full rounded-lg border border-hairline bg-card px-3 py-2 text-sm font-normal text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" value={applyProjectId} onChange={(e) => { setApplyProjectId(e.target.value); setStudents([]); setTargetRows(current => current.map(row => ({ ...row, studentId: '' }))) }}><option value="">-- Chọn đồ án --</option>{availableProjects.map(p => <option key={p.id} value={p.id}>{p.title} ({p.code})</option>)}</select>
           </label>
           <label className="text-sm font-semibold text-ink-soft">
-            Kỳ áp dụng
-            <select className="mt-1 block min-h-11 w-full rounded-lg border border-hairline bg-card px-3 py-2 text-sm font-normal text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" value={applyPeriodId || projectPeriodId} onChange={(e) => setApplyPeriodId(e.target.value)}><option value="">-- Chọn kỳ --</option>{availablePeriods.map(p => <option key={p.id} value={p.id}>{p.name} ({p.code})</option>)}</select>
+            Giai đoạn áp dụng
+            <select className="mt-1 block min-h-11 w-full rounded-lg border border-hairline bg-card px-3 py-2 text-sm font-normal text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" value={applyPeriodId || projectPeriodId} onChange={(e) => setApplyPeriodId(e.target.value)}><option value="">-- Chọn giai đoạn --</option>{renderPeriodOptions()}</select>
           </label>
           <label className="text-sm font-semibold text-ink-soft">
             Hạn nộp báo cáo (Deadline)
@@ -801,18 +853,16 @@ export function ColdTemplateManagementPage() {
                   </label>
                 )}
                 <label className="text-xs font-semibold text-ink-soft">
-                  Kỳ đồ án áp dụng
+                  Giai đoạn đồ án áp dụng
                   <select
-                    aria-label="Kỳ đồ án lưu mẫu chấm nguội AI"
+                    aria-label="Giai đoạn đồ án lưu mẫu chấm nguội AI"
                     className="mt-1 block min-h-9 w-full rounded-lg border border-hairline bg-card px-2.5 text-xs font-normal text-ink"
                     value={projectPeriodId}
                     disabled={aiColdApplying}
                     onChange={e => setProjectPeriodId(e.target.value)}
                   >
-                    <option value="">-- Chọn kỳ đồ án --</option>
-                    {availablePeriods.map(p => (
-                      <option key={p.id} value={p.id}>{p.name} ({p.code})</option>
-                    ))}
+                    <option value="">-- Chọn giai đoạn --</option>
+                    {renderPeriodOptions()}
                   </select>
                 </label>
               </div>
@@ -826,7 +876,7 @@ export function ColdTemplateManagementPage() {
                     setRows(plan.reports.map(r => ({ code: r.code.slice(0, 30), name: r.name, required: r.required })))
                     setCreateMode('edit')
                     setCreateError('')
-                    setCreateSuccess('Đã đổ bộ đầu mục AI đề xuất vào Bước 2. Kiểm tra phạm vi/kỳ rồi bấm Tạo template.')
+                    setCreateSuccess('Đã đổ bộ đầu mục AI đề xuất vào Bước 2. Kiểm tra phạm vi/giai đoạn rồi bấm Tạo template.')
                     setAiColdOpen(false)
                   }}
                 >
@@ -868,7 +918,7 @@ export function ColdTemplateManagementPage() {
               </div>
               {(!projectPeriodId || (templateScope === 'MAJOR_SPECIFIC' && !majorId)) && (
                 <p className="text-xs text-ink-muted">
-                  Chọn Kỳ đồ án (và Chuyên ngành nếu theo ngành) ở Bước 1 để bật nút Lưu ngay, hoặc bấm "Đổ vào biểu mẫu để chỉnh thêm".
+                  Chọn Giai đoạn đồ án (và Chuyên ngành nếu theo ngành) ở trên để bật nút Lưu ngay, hoặc bấm "Đổ vào biểu mẫu để chỉnh thêm".
                 </p>
               )}
             </section>
