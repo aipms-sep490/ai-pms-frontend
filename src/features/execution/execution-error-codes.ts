@@ -48,6 +48,10 @@ const verifiedErrors: Record<string, WorkflowErrorFeedback> = {
     message: 'Mốc tiến độ đã chọn không thuộc đồ án này. Chọn mốc hợp lệ trước khi lưu.',
     retryable: false,
   },
+  MILESTONE_MANAGEMENT_RESTRICTED: {
+    message: 'Các mốc đồ án đã được Bộ môn / GVHD thiết lập. Trưởng nhóm sinh viên chỉ có quyền tạo và quản lý công việc trong mốc.',
+    retryable: false,
+  },
   MILESTONE_OUTSIDE_EXECUTION_WINDOW: {
     message: 'Ngày bắt đầu và hạn hoàn thành của mốc phải nằm trong khung thời gian đợt thực hiện của đồ án.',
     retryable: false,

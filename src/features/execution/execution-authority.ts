@@ -1,7 +1,9 @@
 import type { ExecutionAccess } from './context/ExecutionAccessContext'
 import type { ExecutionActionCapability } from './hooks/useExecutionActionCapabilities'
 
-const structuralProjectActions = new Set(['create_milestone', 'reorder_milestones', 'create_progress_report', 'schedule_meeting'])
+const milestoneProjectActions = new Set(['create_milestone', 'reorder_milestones'])
+const milestoneItemActions = new Set(['update_milestone', 'delete_milestone', 'reorder_milestones'])
+const structuralProjectActions = new Set(['create_progress_report', 'schedule_meeting'])
 const structuralTaskActions = new Set(['update_task', 'delete_task', 'assign_task', 'manage_task_dependencies', 'review_task_dependency_impact'])
 const mentorTaskActions = new Set(['change_task_status', 'add_task_evidence'])
 
@@ -26,8 +28,28 @@ export function canUseProjectExecutionAction(access: ExecutionAccess, action: st
   if (action === 'create_task') {
     return access.actor === 'student' || activePrimarySupervisor(access)
   }
+  // Milestones are seeded by the Department and governed by Primary Supervisor / Lead Staff only.
+  if (milestoneProjectActions.has(action)) {
+    return activePrimarySupervisor(access)
+  }
   if (!structuralProjectActions.has(action)) return false
   return studentLeader(access) || activePrimarySupervisor(access)
+}
+
+/** Milestones cannot be edited, closed, or deleted by students (including Team Leaders). */
+export function canUseMilestoneExecutionAction(access: ExecutionAccess, action: string, capability: ExecutionActionCapability): boolean {
+  if (access.readOnly) return false
+  if (!capability.allowed) return false
+  if (!milestoneItemActions.has(action)) return false
+  return activePrimarySupervisor(access)
+}
+
+/** Quick-schedule editing on Gantt is restricted to the active Primary Supervisor. */
+export function canEditMilestoneSchedule(access: ExecutionAccess): boolean {
+  if (access.readOnly) return false
+  if (!activePrimarySupervisor(access)) return false
+  if (access.executionCapabilities && access.executionCapabilities.get('reorder_milestones').allowed !== true) return false
+  return true
 }
 
 /** Keep task structural controls out of a discipline mentor route even if a broad backend manager predicate returns Allowed. */

@@ -7,8 +7,23 @@ const api = vi.hoisted(() => ({ getProjectMilestones: vi.fn(), getProjectMilesto
 vi.mock('../../../services/service-gateway', () => ({ services: { milestone: api } }))
 const m = { id:3,projectId:9,title:'Khởi động',status:'IN_PROGRESS',sortOrder:0,concurrencyToken:'milestone-token' }
 const capabilities = (allowed: boolean) => ({ status: 'ready' as const, get: () => ({ state: allowed ? 'allowed' as const : 'denied' as const, allowed, reasons: [] }) })
-function renderPage(manage: boolean, path = '/project/milestones/3', allowed = manage) {
-  return render(<MemoryRouter initialEntries={[path]}><ExecutionAccessProvider value={{ project:{id:9} as never,actor:'student',currentUserId:2,canManageStructure:manage,executionCapabilities:capabilities(allowed),routeBase:'/project' }}><Routes><Route path="/project/milestones/:milestoneId?" element={<MilestoneDetailPage />} /></Routes></ExecutionAccessProvider></MemoryRouter>)
+function renderPage(
+  manage: boolean,
+  path = '/project/milestones/3',
+  allowed = manage,
+  actor: 'student' | 'supervisor' = manage ? 'supervisor' : 'student',
+) {
+  const supervisor = actor === 'supervisor' ? ({ isPrimary: true, assignmentType: 'PRIMARY', endedAt: null } as never) : undefined
+  const routeBase = actor === 'supervisor' ? '/supervisor/projects/9' : '/project'
+  const routePath = actor === 'supervisor' ? '/supervisor/projects/9/milestones/:milestoneId?' : '/project/milestones/:milestoneId?'
+  const actualPath = actor === 'supervisor' ? path.replace('/project', '/supervisor/projects/9') : path
+  return render(
+    <MemoryRouter initialEntries={[actualPath]}>
+      <ExecutionAccessProvider value={{ project: { id: 9 } as never, actor, supervisor, currentUserId: 2, canManageStructure: manage, executionCapabilities: capabilities(allowed), routeBase }}>
+        <Routes><Route path={routePath} element={<MilestoneDetailPage />} /></Routes>
+      </ExecutionAccessProvider>
+    </MemoryRouter>,
+  )
 }
 beforeEach(() => { api.getProjectMilestones.mockResolvedValue([m]); api.getProjectMilestoneProgress.mockResolvedValue([{milestoneId:3,totalTasks:4,doneTasks:2,progressPercentage:50}]) })
 afterEach(() => { cleanup(); vi.resetAllMocks() })
@@ -48,6 +63,26 @@ describe('MilestoneDetailPage', () => {
   it('does not manufacture milestones for an empty project', async () => {
     api.getProjectMilestones.mockResolvedValue([]); renderPage(false,'/project/milestones')
     await screen.findByText('Nhóm chưa có mốc đồ án'); expect(api.createMilestone).not.toHaveBeenCalled()
+  })
+  it('hides all milestone create, edit, delete, reorder, and quick-complete controls for a student leader', async () => {
+    api.getProjectMilestones.mockResolvedValue([m, { ...m, id: 4, title: 'Nghiệm thu', sortOrder: 1 }])
+    api.getProjectMilestoneProgress.mockResolvedValue([
+      { milestoneId: 3, totalTasks: 2, doneTasks: 2, progressPercentage: 100 },
+      { milestoneId: 4, totalTasks: 0, doneTasks: 0, progressPercentage: 0 },
+    ])
+    renderPage(true, '/project/milestones', true, 'student')
+    await screen.findByText('2 mốc đồ án')
+    expect(screen.queryByRole('button', { name: 'Tạo mốc' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Đổi thứ tự' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Chốt hoàn thành' })).toBeNull()
+    cleanup()
+
+    renderPage(true, '/project/milestones/3', true, 'student')
+    await screen.findByText('2/2 việc hoàn thành · 100%')
+    expect(screen.queryByRole('button', { name: 'Chỉnh sửa' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Chốt hoàn thành' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Xóa mốc' })).toBeNull()
+    expect(screen.getByRole('link', { name: /Xem công việc của mốc/ })).toBeTruthy()
   })
   it('displays execution window bounds and blocks out-of-window milestone dates before submission', async () => {
     const apiWithWindow = api as Record<string, ReturnType<typeof vi.fn>>

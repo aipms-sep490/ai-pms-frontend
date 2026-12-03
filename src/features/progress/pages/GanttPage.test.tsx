@@ -16,7 +16,25 @@ vi.mock('../../../services/service-gateway', () => ({
   },
 }))
 const m = {id:3,title:'Khởi động',status:'IN_PROGRESS',sortOrder:0,progressPercentage:50,startDate:'2026-09-01',dueDate:'2026-09-30',tasks:[{id:8,title:'Phân tích yêu cầu',status:'TODO',startAt:null,dueAt:'2026-09-10T17:30:00',assignees:[],dependencies:[]}]}
-function renderPage(canManageStructure = false) { return render(<MemoryRouter><ExecutionAccessProvider value={{project:{id:9} as never,actor:'student',currentUserId:2,canManageStructure,routeBase:'/project'}}><GanttPage /></ExecutionAccessProvider></MemoryRouter>) }
+function renderPage(canManageStructure = false, actor: 'student' | 'supervisor' = 'student') {
+  const supervisor = actor === 'supervisor' ? ({ isPrimary: true, assignmentType: 'PRIMARY', endedAt: null } as never) : undefined
+  const routeBase = actor === 'supervisor' ? '/supervisor/projects/9' : '/project'
+  const executionCapabilities = {
+    status: 'ready' as const,
+    get: (code: string) => ({
+      state: (code === 'create_task' || actor === 'supervisor') ? 'allowed' as const : 'denied' as const,
+      allowed: code === 'create_task' || (actor === 'supervisor' && canManageStructure),
+      reasons: [],
+    }),
+  }
+  return render(
+    <MemoryRouter>
+      <ExecutionAccessProvider value={{ project: { id: 9 } as never, actor, supervisor, currentUserId: 2, canManageStructure, executionCapabilities, routeBase }}>
+        <GanttPage />
+      </ExecutionAccessProvider>
+    </MemoryRouter>,
+  )
+}
 beforeEach(() => {api.getProjectTimeline.mockResolvedValue({projectId:9,milestones:[m]});api.getProjectProgressSummary.mockResolvedValue({projectId:9,progressPercentage:50,doneTasks:2,totalTasks:4,overdueTasks:1,blockedTasks:1})})
 afterEach(() => {cleanup();vi.resetAllMocks()})
 describe('GanttPage', () => {
@@ -37,10 +55,10 @@ describe('GanttPage', () => {
     await screen.findByRole('link', {name:'Khởi động'}); expect(await screen.findByRole('alert')).toBeTruthy()
     expect(screen.queryByText('tiến độ chung')).toBeNull()
   })
-  it('supports day zoom, expand-all toggle, and interactive milestone quick-schedule drawer', async () => {
+  it('supports day zoom, expand-all toggle, and interactive milestone quick-schedule drawer for primary supervisor', async () => {
     api.getMilestone.mockResolvedValue({ ...m, description: null, concurrencyToken: 'tok-1' })
     api.updateMilestone.mockResolvedValue({ ...m, dueDate: '2026-10-03', concurrencyToken: 'tok-2' })
-    renderPage(true)
+    renderPage(true, 'supervisor')
     await screen.findByRole('link', { name: 'Khởi động' })
     fireEvent.click(screen.getByRole('button', { name: 'Theo ngày' }))
     expect(screen.getByRole('button', { name: 'Theo ngày' }).getAttribute('aria-pressed')).toBe('true')
@@ -54,13 +72,23 @@ describe('GanttPage', () => {
     expect(api.updateMilestone).toHaveBeenCalledWith(3, expect.objectContaining({ dueDate: '2026-10-03', concurrencyToken: 'tok-1' }))
   })
 
+  it('keeps milestone schedule and status read-only for student leader while allowing task creation inside the milestone', async () => {
+    renderPage(true, 'student')
+    await screen.findByRole('link', { name: 'Khởi động' })
+    fireEvent.click(screen.getByRole('img', { name: /Khởi động:.*50% hoàn thành/ }))
+    expect(await screen.findByText(/Thời gian và trạng thái mốc do Bộ môn \/ GVHD quản lý/)).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Điều chỉnh lịch mốc nhanh' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Lưu lịch mốc' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Thêm việc' })).toBeTruthy()
+  })
+
   it('shows execution window in the milestone schedule drawer and blocks out-of-window dates', async () => {
     const milestoneSvc = (await import('../../../services/service-gateway')).services.milestone as unknown as Record<string, ReturnType<typeof vi.fn>>
     milestoneSvc.getProjectExecutionWindow = vi.fn().mockResolvedValue({
       projectPeriodId: 10, code: 'DST-EXEC-20261024', name: 'Đợt thực hiện', startDate: '2026-10-23', endDate: '2026-11-30',
     })
     api.getMilestone.mockResolvedValue({ ...m, startDate: '2026-10-25', dueDate: '2026-11-10', description: null, concurrencyToken: 'tok-1' })
-    renderPage(true)
+    renderPage(true, 'supervisor')
     await screen.findByRole('link', { name: 'Khởi động' })
     fireEvent.click(screen.getByRole('img', { name: /Khởi động:.*50% hoàn thành/ }))
     expect(await screen.findByText(/23\/10\/2026 – 30\/11\/2026/)).toBeTruthy()

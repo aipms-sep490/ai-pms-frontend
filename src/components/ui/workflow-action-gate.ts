@@ -25,6 +25,7 @@ const WORKFLOW_REASON_LABELS: Record<string, string> = {
   PROJECT_MAJORS_REQUIRED: 'Cần chọn đầy đủ chuyên ngành của đồ án.',
   PROJECT_MAJOR_SCOPE_MISMATCH: 'Chuyên ngành của đồ án chưa khớp phạm vi học vụ đã đăng ký của nhóm.',
   PROJECT_MANAGER_REQUIRED: 'Thao tác này cần trưởng nhóm hoặc GVHD chính thực hiện.',
+  MILESTONE_MANAGEMENT_RESTRICTED: 'Các mốc đồ án do Bộ môn / GVHD chính thiết lập. Trưởng nhóm sinh viên chỉ được quản lý công việc trong mốc.',
   TEAM_LEADER_REQUIRED: 'Chỉ trưởng nhóm hiện tại mới được thực hiện thao tác này.',
   LEADER_REQUIRED: 'Chỉ trưởng nhóm hiện tại mới được thực hiện thao tác này.',
   ACTIVE_TEAM_MEMBER_REQUIRED: 'Cần là thành viên đang hoạt động của nhóm.',

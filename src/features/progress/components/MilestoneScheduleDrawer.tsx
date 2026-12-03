@@ -146,7 +146,11 @@ export function MilestoneScheduleDrawer({
       drawer
       busy={saving}
       title={milestone.title}
-      description="Kiểm tra tiến độ, điều chỉnh khung thời gian và mở nhanh công việc thuộc mốc."
+      description={
+        canEdit
+          ? 'Kiểm tra tiến độ, điều chỉnh khung thời gian và mở nhanh công việc thuộc mốc.'
+          : 'Xem tiến độ, khung thời gian mốc do Bộ môn / GVHD thiết lập và quản lý công việc thuộc mốc.'
+      }
       onClose={onClose}
     >
       <div className="space-y-5">
@@ -187,6 +191,24 @@ export function MilestoneScheduleDrawer({
 
         {error && <InlineAlert tone="error">{error}</InlineAlert>}
         {notice && <InlineAlert tone="success">{notice}</InlineAlert>}
+
+        {!canEdit && (
+          <div className="rounded-xl border border-hairline bg-canvas/70 p-4 text-xs text-ink-soft space-y-2">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <span className="block text-ink-muted">Ngày bắt đầu</span>
+                <strong className="text-ink">{startDate ? formatIsoDateVn(startDate) : 'Chưa đặt'}</strong>
+              </div>
+              <div>
+                <span className="block text-ink-muted">Hạn hoàn thành</span>
+                <strong className="text-ink">{dueDate ? formatIsoDateVn(dueDate) : 'Chưa đặt'}</strong>
+              </div>
+            </div>
+            <p className="border-t border-hairline pt-2 text-ink-muted">
+              Thời gian và trạng thái mốc do Bộ môn / GVHD quản lý. Trưởng nhóm và thành viên chỉ tạo và cập nhật công việc trong mốc.
+            </p>
+          </div>
+        )}
 
         {canEdit && (
           <form onSubmit={(e) => void handleSave(e)} className="space-y-3 rounded-xl border border-hairline bg-canvas/70 p-4">

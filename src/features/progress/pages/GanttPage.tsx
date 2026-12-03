@@ -5,7 +5,7 @@ import { FilterToolbar } from '../../../components/ui/FilterToolbar'
 import { Modal } from '../../../components/ui/Modal'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { useExecutionAccess } from '../../execution/context/ExecutionAccessContext'
-import { canUseProjectExecutionAction } from '../../execution/execution-authority'
+import { canEditMilestoneSchedule, canUseProjectExecutionAction } from '../../execution/execution-authority'
 import { ExecutionPage, ExIcon, ExState } from '../../execution/execution-ui'
 import { executionError, milestoneLabels } from '../../execution/execution-utils'
 import { services } from '../../../services/service-gateway'
@@ -78,8 +78,9 @@ function taskToneClass(status: string, overdue: boolean): string {
 
 export function GanttPage() {
   const access = useExecutionAccess()
-  const { project, team, routeBase, canManageStructure } = access
+  const { project, team, routeBase } = access
   const canCreateTask = canUseProjectExecutionAction(access, 'create_task')
+  const canEditMilestone = canEditMilestoneSchedule(access)
   const [timeline, setTimeline] = useState<ProjectTimelineDataDto | null>(null)
   const [summary, setSummary] = useState<ProjectProgressSummaryDto | null>(null)
   const [executionWindow, setExecutionWindow] = useState<ProjectExecutionWindowDto | null>(null)
@@ -619,7 +620,11 @@ export function GanttPage() {
               <span className="gantt-legend-item"><i className="gantt-legend-swatch gantt-legend-swatch--blocked" />Bị chặn</span>
               <span className="gantt-legend-item"><i className="gantt-legend-swatch gantt-legend-swatch--overdue" />Quá hạn</span>
               <span className="gantt-legend-item"><i className="gantt-legend-swatch gantt-legend-swatch--today" />Hôm nay (VN)</span>
-              <span className="gantt-legend-hint">Nhấn vào thanh mốc hoặc dấu hạn công việc để xem chi tiết &amp; điều chỉnh nhanh.</span>
+              <span className="gantt-legend-hint">
+                {canEditMilestone
+                  ? 'Nhấn vào thanh mốc hoặc dấu hạn công việc để xem chi tiết & điều chỉnh nhanh.'
+                  : 'Nhấn vào thanh mốc để xem tiến độ & thêm công việc, hoặc nhấn vào dấu hạn công việc để cập nhật.'}
+              </span>
             </div>
           </>
         ) : (
@@ -652,7 +657,7 @@ export function GanttPage() {
           milestone={activeMilestone}
           executionWindow={executionWindow}
           routeBase={routeBase}
-          canEdit={canManageStructure}
+          canEdit={canEditMilestone}
           canCreateTask={canCreateTask}
           observedAt={observedAt}
           onClose={() => setActiveMilestoneId(null)}

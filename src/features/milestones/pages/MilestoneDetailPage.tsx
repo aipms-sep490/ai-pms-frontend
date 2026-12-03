@@ -12,7 +12,7 @@ import type { ProjectExecutionWindowDto } from '../../../services/api/milestones
 import type { MilestoneDto, MilestoneProgressDto } from '../../../types/backend'
 import { dateLabel } from '../../projects/utils/collaboration-workspace'
 import { useMilestoneExecutionCapabilities } from '../../execution/hooks/useMilestoneExecutionCapabilities'
-import { canUseProjectExecutionAction, canUseTaskExecutionAction } from '../../execution/execution-authority'
+import { canUseMilestoneExecutionAction, canUseProjectExecutionAction } from '../../execution/execution-authority'
 
 type MilestoneSort = 'order' | 'due_asc' | 'progress_desc' | 'progress_asc'
 
@@ -111,8 +111,8 @@ export function MilestoneDetailPage() {
   const selected = milestoneId ? milestones.find(item => item.id === Number(milestoneId)) : null
   const stats = selected ? progressMap.get(selected.id) : undefined
   const actionCapability = (code: string) => milestoneCapabilities.get(code)
-  const canUpdate = Boolean(selected) && canUseTaskExecutionAction(access, 'update_task', actionCapability('update_milestone'))
-  const canDelete = Boolean(selected) && canUseTaskExecutionAction(access, 'delete_task', actionCapability('delete_milestone'))
+  const canUpdate = Boolean(selected) && canUseMilestoneExecutionAction(access, 'update_milestone', actionCapability('update_milestone'))
+  const canDelete = Boolean(selected) && canUseMilestoneExecutionAction(access, 'delete_milestone', actionCapability('delete_milestone'))
   const canQuickCompleteList = canCreate
 
   const save = (payload: Omit<import('../../../services/api/milestones.api').UpdateMilestonePayload, 'concurrencyToken'>) => {
@@ -331,6 +331,9 @@ export function MilestoneDetailPage() {
                 </div>
                 {canUpdate && stats && stats.totalTasks > 0 && (
                   <p className="ex-muted">Mốc đã có công việc. Nếu dừng thực hiện, bạn có thể chọn trạng thái Đã hủy trong phần chỉnh sửa.</p>
+                )}
+                {!canUpdate && access.actor === 'student' && (
+                  <p className="ex-muted">Thời gian và trạng thái mốc do Bộ môn / GVHD quản lý. Trưởng nhóm và thành viên chỉ tạo và cập nhật công việc trong mốc.</p>
                 )}
                 {deleting && (
                   <ExConfirm
