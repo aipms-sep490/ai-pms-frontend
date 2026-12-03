@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom'
 import { StudentProjectResultPage } from './StudentProjectResultPage'
 import { HttpError } from '../../services/http/http-client'
-const mocks = vi.hoisted(() => ({ journey: { project: { id: 1, majors: [{ majorId: 3, majorName: 'Phần mềm' }] } as { id: number; majors: {majorId:number;majorName:string}[] } | null, profile: { id: 7 }, isLoading: false }, getStudentResult: vi.fn() }))
+const mocks = vi.hoisted(() => ({ journey: { project: { id: 1, majors: [{ majorId: 3, majorName: 'Phần mềm' }] } as { id: number; status?: string; majors: {majorId:number;majorName:string}[] } | null, profile: { id: 7 }, isLoading: false }, getStudentResult: vi.fn() }))
 vi.mock('../../app/context', () => ({ useStudentJourney: () => mocks.journey }))
 vi.mock('../../services/api/project-results.api', () => ({ getStudentResult: mocks.getStudentResult }))
 vi.mock('./ResultCorrectionPanel', () => ({ ResultCorrectionPanel: () => null }))
@@ -93,4 +93,15 @@ it('shows four backend-sourced tiles and distinguishes a pending component from 
   expect(within(pending).getByText('—')).toBeTruthy()
   expect(within(zero).getByText('0')).toBeTruthy()
   expect(screen.getByText('2 thành phần')).toBeTruthy()
+})
+
+it('clarifies pending individual publication when the project is COMPLETED and allows retrying', async () => {
+  mocks.journey.project = { id: 1, status: 'COMPLETED', majors: [{ majorId: 3, majorName: 'Phần mềm' }] }
+  mocks.getStudentResult.mockResolvedValueOnce(null).mockResolvedValueOnce(result)
+  render(<MemoryRouter><StudentProjectResultPage /></MemoryRouter>)
+  await screen.findByText('Kết quả chưa được công bố')
+  expect(screen.getByText(/Kết quả cấp đồ án đã được chốt.*chưa hoàn tất công bố bảng điểm cá nhân/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Tải lại kết quả' }))
+  await screen.findByText('8,25')
+  expect(mocks.getStudentResult).toHaveBeenCalledTimes(2)
 })

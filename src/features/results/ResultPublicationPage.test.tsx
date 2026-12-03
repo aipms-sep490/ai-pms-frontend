@@ -10,14 +10,26 @@ const auth = vi.hoisted(() => ({ session: { accessToken: 'fixture', user: { role
 vi.mock('../auth/context/useAuthSession', () => ({ useAuthSession: () => auth }))
 vi.mock('../capabilities/capabilities-api', async () => ({ ...await vi.importActual<typeof import('../capabilities/capabilities-api')>('../capabilities/capabilities-api'), ...capabilitiesApi }))
 
-const api = vi.hoisted(() => ({ getProjectResult: vi.fn(), getResultPreview: vi.fn(), publishProjectResult: vi.fn(), configureResultPolicy: vi.fn() }))
+const api = vi.hoisted(() => ({ getProjectResult: vi.fn(), getResultPreview: vi.fn(), publishProjectResult: vi.fn(), publishBatchResults: vi.fn(), getProjectStudentResults: vi.fn(), configureResultPolicy: vi.fn() }))
+const evalApi = vi.hoisted(() => ({ getProjectEvaluationAssignments: vi.fn(), getEvaluationSchemes: vi.fn() }))
 vi.mock('../../services/api/project-results.api', () => api)
+vi.mock('../../services/api/evaluations.api', () => evalApi)
 vi.mock('../../app/context/useAcademicWorkflow', () => ({ useAcademicWorkflow: () => ({ academic: { departments: [{ id: 2 }] } }) }))
 vi.mock('./StudentResultPublicationPanel', () => ({ StudentResultPublicationPanel: ({ departmentId }: { departmentId?: number }) => <section aria-label="Kết quả sinh viên độc lập" data-department={departmentId} /> }))
 vi.mock('./ResultHistoryPanel', () => ({ ResultHistoryPanel: () => <section aria-label="Lịch sử kết quả độc lập" /> }))
 const preview = (token = 'current-token') => ({ canPublish: true, totalScore: 8, passThreshold: 5, outcome: 'PASS', blockers: [], confirmationToken: token })
 function page() { render(<MemoryRouter initialEntries={['/department/projects/9/result']}><Routes><Route path="/department/projects/:projectId/result" element={<ResultPublicationPage />} /></Routes></MemoryRouter>) }
-beforeEach(() => { auth.session = { accessToken: 'fixture', user: { roles: ['DEPARTMENT_STAFF'] } }; capabilitiesApi.getMyCapabilities.mockResolvedValue(projectCapabilities(9)); api.getProjectResult.mockResolvedValue(null); api.getResultPreview.mockResolvedValue(preview()); api.publishProjectResult.mockResolvedValue({}) })
+beforeEach(() => {
+  auth.session = { accessToken: 'fixture', user: { roles: ['DEPARTMENT_STAFF'] } }
+  capabilitiesApi.getMyCapabilities.mockResolvedValue(projectCapabilities(9))
+  api.getProjectResult.mockResolvedValue(null)
+  api.getResultPreview.mockResolvedValue(preview())
+  api.publishProjectResult.mockResolvedValue({})
+  api.publishBatchResults.mockResolvedValue({ projectResult: {}, studentResults: [] })
+  api.getProjectStudentResults.mockResolvedValue([])
+  evalApi.getProjectEvaluationAssignments.mockResolvedValue({ items: [], totalCount: 0, page: 1, pageSize: 20 })
+  evalApi.getEvaluationSchemes.mockResolvedValue([])
+})
 afterEach(() => { cleanup(); vi.resetAllMocks() })
 
 it('keeps admin navigation and all authorized student targets even with a linked department', async () => {
@@ -125,4 +137,63 @@ it('shows non-blocking QD-05 warning banner while keeping publication enabled', 
   expect(screen.getByText(/Cảnh báo QD-05/)).toBeTruthy()
   fireEvent.click(screen.getByRole('checkbox'))
   expect((screen.getByRole('button', { name: 'Công bố kết quả đồ án' }) as HTMLButtonElement).disabled).toBe(false)
+})
+
+it('warns when project result is published without student results and publishes remaining students in one click', async () => {
+  const publishedProject = {
+    id: 50, projectId: 9, finalSubmissionId: 1, totalScore: 8.34, passThreshold: 5,
+    outcome: 'PASSED', outcomeDetail: 'PASSED', calculationRule: 'POL_V4_DECIMAL',
+    publishedBy: 1, publishedAt: '2026-12-03T08:58:44Z', policyConcurrencyToken: 'policy-token-v1',
+    contributions: [], version: 1,
+  }
+  const caps = {
+    ...projectCapabilities(9, false),
+    projectStatus: 'COMPLETED',
+    leadDepartmentId: 2,
+    managedDepartmentIds: [2, 3],
+    actions: [
+      { code: 'manage_evaluation_scheme', allowed: false, reasons: ['PROJECT_COMPLETED'] },
+      { code: 'manage_evaluators', allowed: false, reasons: ['PROJECT_COMPLETED'] },
+      { code: 'publish_project_result', allowed: false, reasons: ['ALREADY_PUBLISHED', 'PROJECT_NOT_FINAL_SUBMISSION'] },
+    ],
+  }
+  capabilitiesApi.getMyCapabilities.mockResolvedValue(caps)
+  api.getProjectResult.mockResolvedValue(publishedProject)
+  evalApi.getEvaluationSchemes.mockResolvedValue([{
+    id: 31, status: 'PUBLISHED',
+    students: [{ studentId: 101, departmentId: 2 }, { studentId: 102, departmentId: 3 }],
+  }])
+  api.getProjectStudentResults.mockResolvedValueOnce([]).mockResolvedValueOnce([
+    { id: 1, projectId: 9, studentId: 101, totalScore: 8.4, outcome: 'PASSED', version: 1 },
+    { id: 2, projectId: 9, studentId: 102, totalScore: 8.28, outcome: 'PASSED', version: 1 },
+  ])
+  api.publishBatchResults.mockResolvedValue({
+    projectResult: publishedProject,
+    studentResults: [{ id: 1, studentId: 101 }, { id: 2, studentId: 102 }],
+  })
+
+  page()
+
+  const banner = await screen.findByRole('region', { name: 'Cảnh báo sinh viên chưa được công bố điểm' })
+  expect(banner.textContent).toContain('Còn 2/2 sinh viên chưa được công bố điểm cá nhân')
+  expect(screen.queryByText('Đã công bố tới sinh viên.')).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Công bố điểm cho 2 sinh viên còn lại' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(dialog.textContent).toContain('Công bố điểm cho 2 sinh viên còn lại?')
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Công bố 2 sinh viên' }))
+
+  await waitFor(() => expect(api.publishBatchResults).toHaveBeenCalledExactlyOnceWith(9, 'policy-token-v1'))
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Cảnh báo sinh viên chưa được công bố điểm' })).toBeNull())
+  expect(screen.getByText('Đã công bố tới toàn bộ 2/2 sinh viên.')).toBeTruthy()
+})
+
+it('promotes batch publication as the primary action in preview mode', async () => {
+  page()
+  await screen.findByRole('region', { name: 'Bản xem trước kết quả' })
+  fireEvent.click(screen.getByRole('checkbox'))
+  fireEvent.click(screen.getByRole('button', { name: 'Công bố hàng loạt toàn nhóm' }))
+  const dialog = await screen.findByRole('dialog')
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Công bố toàn nhóm' }))
+  await waitFor(() => expect(api.publishBatchResults).toHaveBeenCalledExactlyOnceWith(9, 'current-token'))
 })

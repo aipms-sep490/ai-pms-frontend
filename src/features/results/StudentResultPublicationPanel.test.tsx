@@ -104,3 +104,18 @@ it('hides DEFENSE_ABSENT action when student result is already published', async
   await screen.findByText(/Đã công bố/)
   expect(screen.queryByRole('button', { name: 'Ghi nhận vắng bảo vệ' })).toBeNull()
 })
+
+it('shows per-student publication coverage chips when project student results are loaded', async () => {
+  const getProjectStudentResults = vi.fn().mockResolvedValue([
+    { projectId: 2, studentId: 9, version: 1, totalScore: 8.5, outcome: 'PASSED', outcomeDetail: 'PASSED' },
+  ])
+  ;(api as Record<string, unknown>).getProjectStudentResults = getProjectStudentResults
+  try {
+    render(<StudentResultPublicationPanel projectId={2} studentNames={{ 9: 'Nguyễn An', 10: 'Trần Bình' }} />)
+    await screen.findByText('Mới công bố 1/2 sinh viên')
+    expect(screen.getByRole('list', { name: 'Trạng thái công bố từng sinh viên' }).textContent).toContain('Đã công bố · 8.5')
+    expect(screen.getByRole('list', { name: 'Trạng thái công bố từng sinh viên' }).textContent).toContain('Chưa công bố')
+  } finally {
+    delete (api as Record<string, unknown>).getProjectStudentResults
+  }
+})

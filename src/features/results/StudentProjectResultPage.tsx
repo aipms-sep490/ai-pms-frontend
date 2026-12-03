@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { WorkspacePage } from '../../components/ui/WorkspacePage'
+import { Button } from '../../components/ui/Button'
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../components/ui/Table'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { StatTileRow } from '../../components/ui/StatTileRow'
@@ -41,7 +42,28 @@ function PublishedStudentResult({ project, studentId }: { project: ProjectDto; s
   }, [project.id, studentId, revision])
   if (loading) return <ListLoading label="Đang tải kết quả…" />
   if (error) return <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-status-error-border bg-status-error-bg p-4 text-sm text-status-error-text"><span>{error}</span><button type="button" className="min-h-11 font-semibold underline" onClick={() => { setLoading(true); setResult(null); setError(null); setRevision(value => value + 1) }}>Tải lại</button></div>
-  if (!result) return <section className="grid min-h-64 place-items-center rounded-2xl border border-hairline bg-card p-8 text-center shadow-xs"><div><span className="material-symbols-outlined text-3xl text-primary" aria-hidden="true">hourglass_top</span><h2 className="mt-2 text-lg font-bold text-ink">Kết quả chưa được công bố</h2><p className="mt-2 max-w-md text-sm leading-6 text-ink-muted">Bạn sẽ xem được điểm và kết luận tại đây sau khi bộ môn hoàn tất quy trình công bố.</p></div></section>
+  if (!result) {
+    const projectCompleted = project.status?.toUpperCase() === 'COMPLETED'
+    return <section className="grid min-h-64 place-items-center rounded-2xl border border-hairline bg-card p-8 text-center shadow-xs">
+      <div className="flex flex-col items-center">
+        <span className="material-symbols-outlined text-3xl text-primary" aria-hidden="true">hourglass_top</span>
+        <h2 className="mt-2 text-lg font-bold text-ink">Kết quả chưa được công bố</h2>
+        <p className="mt-2 max-w-md text-sm leading-6 text-ink-muted">
+          {projectCompleted
+            ? 'Kết quả cấp đồ án đã được chốt, nhưng bộ môn chưa hoàn tất công bố bảng điểm cá nhân của bạn. Hãy liên hệ cán bộ bộ môn hoặc bấm tải lại sau khi bộ môn hoàn tất.'
+            : 'Bạn sẽ xem được điểm và kết luận tại đây sau khi bộ môn hoàn tất quy trình công bố.'}
+        </p>
+        <Button
+          type="button"
+          variant="secondary"
+          className="mt-4 min-h-11"
+          onClick={() => { setLoading(true); setResult(null); setError(null); setRevision(value => value + 1) }}
+        >
+          Tải lại kết quả
+        </Button>
+      </div>
+    </section>
+  }
   const major = project.majors.find(item => item.majorId === result.majorId)?.majorName || 'Chuyên ngành chính'
   const schemeLabel = result.breakdown?.schemeName ? `${result.breakdown.schemeName}${result.breakdown.schemeVersion ? ` · v${result.breakdown.schemeVersion}` : ''}` : 'Phương án đánh giá đã công bố'
   const components = result.breakdown?.components ?? []
