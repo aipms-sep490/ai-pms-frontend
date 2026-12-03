@@ -543,10 +543,13 @@ export function EvaluatorAssignmentManagementPage() {
   if (roleFilter) listChips.push({ id: 'role', label: 'Vai trò', value: displayLabel(roleFilter) })
 
   const handleSelectComponentCard = (nextComponentId: number) => {
+    const nextComp = publishedComponents.find(entry => entry.component.id === nextComponentId)?.component
     setComponentId(String(nextComponentId))
     setStudentId('')
     setSelectedEvaluatorIds([])
     setEvaluatorFilter('')
+    if (nextComp?.stage === 'DEFENSE') setEvaluationType('COMMITTEE')
+    else if (nextComp?.stage === 'COLD') setEvaluationType('LECTURER')
     setFieldErrors(current => ({ ...current, componentId: undefined, studentId: undefined, evaluatorId: undefined }))
     formPanelRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
   }
@@ -841,6 +844,7 @@ export function EvaluatorAssignmentManagementPage() {
                       <select className="ft-select" aria-label="Lọc theo vai trò đánh giá" value={roleFilter} onChange={e => setRoleFilter(e.target.value)} disabled={busy}>
                         <option value="">Tất cả vai trò</option>
                         <option value="LECTURER">Giảng viên</option>
+                        <option value="COMMITTEE">Hội đồng bảo vệ</option>
                         <option value="SUPERVISOR">Giảng viên hướng dẫn</option>
                       </select>
                     </label>
@@ -1006,11 +1010,15 @@ export function EvaluatorAssignmentManagementPage() {
                     required
                     value={componentId}
                     onChange={event => {
-                      setComponentId(event.target.value)
+                      const nextId = event.target.value
+                      const nextComp = publishedComponents.find(entry => String(entry.component.id) === nextId)?.component
+                      setComponentId(nextId)
                       setStudentId('')
                       setSelectedEvaluatorIds([])
                       setEvaluatorFilter('')
                       setCandidateBlocker(null)
+                      if (nextComp?.stage === 'DEFENSE') setEvaluationType('COMMITTEE')
+                      else if (nextComp?.stage === 'COLD') setEvaluationType('LECTURER')
                       setFieldErrors(current => ({ ...current, componentId: undefined, studentId: undefined, evaluatorId: undefined }))
                     }}
                     disabled={busy || !periodId}
@@ -1233,12 +1241,9 @@ export function EvaluatorAssignmentManagementPage() {
                             />
                             <Avatar name={item.displayName} size="sm" />
                             <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm font-semibold text-ink">{item.displayName}</p>
-                              <p className="truncate text-xs text-ink-muted">{item.departmentName}</p>
+                              <p className="text-sm font-semibold leading-snug text-ink break-words">{item.displayName}</p>
+                              <p className="mt-0.5 text-xs leading-snug text-ink-muted break-words">{item.departmentName}</p>
                             </div>
-                            <span className="shrink-0 rounded-md border border-hairline bg-canvas px-2 py-0.5 text-xs font-medium text-ink-soft">
-                              {item.evaluationTypes.map(displayLabel).join(' / ')}
-                            </span>
                           </label>
                         )
                       })}
@@ -1253,18 +1258,23 @@ export function EvaluatorAssignmentManagementPage() {
                 </fieldset>
 
                 {roleOptions.length > 1 ? (
-                  <label className="text-sm font-medium text-ink-soft" htmlFor="evaluation-type">
-                    Vai trò đánh giá
-                    <select
-                      id="evaluation-type"
-                      className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 text-sm font-normal text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                      value={evaluationType}
-                      onChange={event => setEvaluationType(event.target.value as EvaluatorRole)}
-                      disabled={busy || selectedEvaluatorIds.length === 0}
-                    >
-                      {roleOptions.map(type => <option key={type} value={type}>{displayLabel(type)}</option>)}
-                    </select>
-                  </label>
+                  <div className="space-y-1">
+                    <label className="block text-sm font-medium text-ink-soft" htmlFor="evaluation-type">
+                      Vai trò đánh giá
+                      <select
+                        id="evaluation-type"
+                        className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 text-sm font-normal text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                        value={evaluationType}
+                        onChange={event => setEvaluationType(event.target.value as EvaluatorRole)}
+                        disabled={busy || selectedEvaluatorIds.length === 0}
+                      >
+                        {roleOptions.map(type => <option key={type} value={type}>{displayLabel(type)}</option>)}
+                      </select>
+                    </label>
+                    <p className="text-xs leading-relaxed text-ink-muted">
+                      Nhãn phân loại biên bản (không đổi trọng số điểm): chọn <strong>Hội đồng bảo vệ</strong> cho chấm bảo vệ, hoặc <strong>Giảng viên</strong> cho chấm phản biện / chấm nguội.
+                    </p>
+                  </div>
                 ) : (
                   <div className="flex items-center justify-between rounded-lg border border-hairline bg-canvas/60 px-3 py-2 text-xs">
                     <span className="font-medium text-ink-muted">Vai trò đánh giá</span>
