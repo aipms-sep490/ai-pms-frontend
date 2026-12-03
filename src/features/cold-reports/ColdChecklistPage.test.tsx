@@ -4,7 +4,7 @@ import { createMemoryRouter, Outlet, RouterProvider } from 'react-router-dom'
 import { ExecutionAccessProvider } from '../execution/context/ExecutionAccessProvider'
 import type { ExecutionAccess } from '../execution/context/ExecutionAccessContext'
 import { HttpError } from '../../services/http/http-client'
-import { ColdChecklistPage } from './ColdChecklistPage'
+import { ColdChecklistPage, DepartmentColdChecklistPage } from './ColdChecklistPage'
 import type { ColdChecklist, ColdSubmission } from '../../services/api/cold.api'
 
 const api = vi.hoisted(() => ({
@@ -163,7 +163,11 @@ describe('COLD checklist page', () => {
 
   it('shows human-readable report names without LEADER_REQUIRED alarm for department monitoring view', async () => {
     const item = { id: 6, templateId: 5, templateVersion: 1, reportType: 'TONG_QUAN_DE_TAI', name: 'Tổng quan đề tài', required: true, scope: 'COMMON', majorId: null, studentId: null, latest: null, canWrite: false }
-    mount(checklistWith([item], ['LEADER_REQUIRED', 'COLD_REPORT_REQUIRED:6']), { actor: 'department', canManageStructure: false, routeBase: '/department/projects/9' })
+    api.getColdChecklist.mockResolvedValue(checklistWith([item], ['LEADER_REQUIRED', 'COLD_REPORT_REQUIRED:6']))
+    const router = createMemoryRouter([
+      { path: '/department/projects/:projectId/cold-reports', element: <DepartmentColdChecklistPage /> },
+    ], { initialEntries: ['/department/projects/9/cold-reports'] })
+    render(<RouterProvider router={router} />)
     expect(await screen.findByText(/Hồ sơ Chấm nguội đang mở — chờ nhóm sinh viên nộp và khóa gói/)).toBeTruthy()
     expect(screen.getByText(/Còn thiếu báo cáo bắt buộc: Tổng quan đề tài \(TONG_QUAN_DE_TAI\)/)).toBeTruthy()
     expect(screen.queryByText(/Chỉ trưởng nhóm hiện tại/)).toBeNull()
