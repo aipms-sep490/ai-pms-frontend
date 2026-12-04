@@ -19,12 +19,14 @@
   right: 26px;
   bottom: calc(92px + env(safe-area-inset-bottom));
   z-index: var(--z-index-chat);
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  width: 58px;
+  height: 58px;
+  pointer-events: none;
 }
 .assistant-launcher-teaser {
-  position: relative;
+  position: absolute;
+  right: calc(100% + 12px);
+  top: 50%;
   padding: 6px 12px;
   border-radius: 999px;
   border: 1px solid var(--color-assistant-border);
@@ -39,7 +41,7 @@
     0 2px 6px color-mix(in oklab, var(--color-assistant-deep) 10%, transparent);
   pointer-events: none;
   opacity: 0;
-  transform: translate3d(10px, 0, 0) scale(0.92);
+  transform: translate3d(10px, -50%, 0) scale(0.92);
   transform-origin: right center;
   transition:
     opacity 0.18s cubic-bezier(0.2, 0, 0, 1),
@@ -57,16 +59,17 @@
   background: var(--color-card);
   transform: translateY(-50%) rotate(45deg);
 }
-.assistant-launcher-wrap:hover .assistant-launcher-teaser,
-.assistant-launcher-wrap:focus-within .assistant-launcher-teaser {
+.assistant-launcher:hover + .assistant-launcher-teaser,
+.assistant-launcher:focus-visible + .assistant-launcher-teaser {
   opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
+  transform: translate3d(0, -50%, 0) scale(1);
 }
 
 .assistant-launcher {
   position: relative;
   width: 58px;
   height: 58px;
+  pointer-events: auto;
   border: 2px solid var(--color-card);
   border-radius: 50%;
   background: linear-gradient(

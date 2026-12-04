@@ -162,6 +162,7 @@ function SessionChatDock({ userId }: { userId: string }) {
       expanded={expanded}
       minimized={view.type === 'minimized'}
       connected={state === 'connected'}
+      hideTeaser={Boolean(incomingToast)}
       pingKey={pingKey}
       buttonRef={launcher}
       onClick={() => expanded ? finish({ type: 'minimized', conversationId }) : setView(view.type === 'minimized' && view.conversationId ? { type: 'conversation', conversationId: view.conversationId } : { type: 'list' })}

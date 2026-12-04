@@ -299,11 +299,6 @@ function SessionAssistantDock({
       </dialog>
       {!chatExpanded && (!fullPageChat || open) && (
         <div className={`assistant-launcher-wrap${open ? ' is-open' : ''}`}>
-          {!open && (
-            <span className="assistant-launcher-teaser" aria-hidden="true">
-              {projectId ? 'Rà đồ án cùng Octo-AI!' : 'Hỏi Octo-AI nè!'}
-            </span>
-          )}
           <button
             ref={launcher}
             type="button"
@@ -322,6 +317,11 @@ function SessionAssistantDock({
             <span className="assistant-launcher-badge" aria-hidden="true">AI</span>
             {!open && <span className="assistant-launcher-online" aria-hidden="true" />}
           </button>
+          {!open && (
+            <span className="assistant-launcher-teaser" aria-hidden="true">
+              {projectId ? 'Rà đồ án cùng Octo-AI!' : 'Hỏi Octo-AI nè!'}
+            </span>
+          )}
         </div>
       )}
     </div>

@@ -8,6 +8,7 @@ export function ChatLauncher({
   expanded,
   minimized,
   connected = true,
+  hideTeaser = false,
   pingKey = 0,
   onClick,
   buttonRef,
@@ -17,6 +18,7 @@ export function ChatLauncher({
   expanded: boolean
   minimized: boolean
   connected?: boolean
+  hideTeaser?: boolean
   pingKey?: number
   onClick: () => void
   buttonRef: Ref<HTMLButtonElement>
@@ -26,11 +28,6 @@ export function ChatLauncher({
 
   return (
     <div className={`chat-launcher-wrap${expanded ? ' is-open' : ''}`}>
-      {!expanded && (
-        <span className="chat-launcher-teaser" aria-hidden="true">
-          {teaserText}
-        </span>
-      )}
       <button
         ref={buttonRef}
         type="button"
@@ -59,6 +56,11 @@ export function ChatLauncher({
           />
         )}
       </button>
+      {!expanded && !hideTeaser && (
+        <span className="chat-launcher-teaser" aria-hidden="true">
+          {teaserText}
+        </span>
+      )}
     </div>
   )
 }
