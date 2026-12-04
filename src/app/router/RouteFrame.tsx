@@ -1,6 +1,7 @@
 import { Suspense, useLayoutEffect } from 'react'
 import { isRouteErrorResponse, Link, Outlet, useLocation, useRouteError } from 'react-router-dom'
 import { getBreadcrumbForPath } from './routes.config'
+import { BrandLogo } from '../../components/ui/BrandLogo'
 import { PageLoading } from '../../components/ui/PageLoading'
 
 export function RouteFrame() {
@@ -15,7 +16,7 @@ export function RouteErrorBoundary() {
   return (
     <div className="min-h-screen bg-canvas text-ink flex items-center justify-center p-6 font-sans">
       <section role="alert" className="w-full max-w-lg rounded-2xl border border-hairline bg-card p-6 sm:p-8 shadow-sm space-y-4">
-        <span role="img" aria-label="AIPMS" className="aipms-brand-logo" />
+        <BrandLogo />
         <div className="space-y-2">
           <span className="inline-block rounded-md bg-status-error-bg px-2.5 py-1 text-xs font-semibold text-status-error-text">
             {status ? `Mã trạng thái ${status}` : 'Gián đoạn hiển thị'}

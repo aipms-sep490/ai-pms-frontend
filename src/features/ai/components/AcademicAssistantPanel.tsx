@@ -22,6 +22,7 @@ import {
 } from '../academic-ai-api'
 import type { EvidenceReference } from '../ai-api'
 import { AssistantDraftCard } from './AssistantDraftCard'
+import { AssistantMascot } from './AssistantMascot'
 import { AssistantAnswerText, type CitationKind } from './AssistantAnswerText'
 import { AssistantStructuredReportView } from './AssistantStructuredReport'
 import { AssistantComposer } from './AssistantComposer'
@@ -109,6 +110,7 @@ function AssistantTyping({ preview }: { preview?: string }) {
   return (
     <div className="assistant-thinking" aria-busy="true">
       <div className="assistant-typing-status" role="status">
+        <AssistantMascot variant="typing" mood="thinking" />
         <span className="assistant-typing-dots" aria-hidden="true"><i /><i /><i /></span>
         <span>{statusOnly ? preview : 'Đang trả lời…'}</span>
       </div>
@@ -135,6 +137,7 @@ export function AcademicAssistantPanel({
   userRoles,
   externalConversationId,
   onConversationChange,
+  onBusyChange,
   onInspectSource,
   onUseDraft,
   onOpenEvidence,
@@ -154,6 +157,7 @@ export function AcademicAssistantPanel({
   userRoles?: readonly string[]
   externalConversationId?: number | null
   onConversationChange?: (conversation: AssistantConversation | null) => void
+  onBusyChange?: (busy: boolean) => void
   onInspectSource?: (source: InspectedSource | null) => void
   onUseDraft?: (draft: AssistantDraft) => void
   onOpenEvidence?: (evidence: EvidenceReference) => void
@@ -198,7 +202,11 @@ export function AcademicAssistantPanel({
   const pendingPreview = useRef<{ turnId: number; text: string } | null>(null)
   const [answer, setAnswer] = useState<AcademicAssistantResponse | null>(null)
   const [files, setFiles] = useState<File[]>([])
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusyState] = useState(false)
+  const setBusy = (next: boolean) => {
+    setBusyState(next)
+    onBusyChange?.(next)
+  }
   const [downloading, setDownloading] = useState(false)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [speakingKey, setSpeakingKey] = useState<string | null>(null)
@@ -640,7 +648,10 @@ export function AcademicAssistantPanel({
         <div className="assistant-answer-head">
           <p className="assistant-answer-label">
             <span className="assistant-answer-badge">
-              <span className="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+              <AssistantMascot
+                variant="badge"
+                mood={item.generationStatus === 'FALLBACK' ? 'oops' : 'celebrate'}
+              />
               {item.generationStatus === 'FALLBACK'
                 ? (item.citations.length || item.projectEvidence.length ? 'Trích đoạn nguồn · fallback' : 'AI tạm thời không khả dụng')
                 : item.draft?.kind === 'PROJECT_SETUP' || item.draft?.kind === 'RUBRIC_SETUP'
@@ -1009,11 +1020,11 @@ export function AcademicAssistantPanel({
         <div className={useStreamLayout ? 'assistant-welcome' : undefined}>
           <div className="assistant-welcome-inner">
             {useStreamLayout && (
-              <div className="assistant-welcome-mark" aria-hidden="true">
-                <span className="material-symbols-outlined">auto_awesome</span>
+              <div className="assistant-welcome-mark">
+                <AssistantMascot variant="welcome" mood={busy ? 'thinking' : 'idle'} interactive />
               </div>
             )}
-            <p className="assistant-eyebrow font-mono text-xs font-semibold uppercase tracking-wide text-primary">
+            <p className="assistant-eyebrow font-mono text-xs font-semibold uppercase tracking-wide text-assistant-primary">
               Trợ lý AI-PMS{projectId ? ' · Ngữ cảnh đồ án' : ''}
             </p>
             <h2 className="mt-1 font-heading text-lg font-semibold text-ink">
@@ -1036,7 +1047,7 @@ export function AcademicAssistantPanel({
                   type="button"
                   aria-label={card.query}
                   disabled={busy}
-                  className="assistant-quick-card rounded-full border border-hairline px-3 py-2 text-xs text-ink-soft hover:border-primary hover:text-primary disabled:opacity-50"
+                  className="assistant-quick-card rounded-full border border-hairline px-3 py-2 text-xs text-ink-soft hover:border-assistant-primary hover:text-assistant-primary disabled:opacity-50"
                   onClick={() => void ask(undefined, card.query, card.mode)}
                 >
                   {useStreamLayout ? (
@@ -1127,7 +1138,10 @@ export function AcademicAssistantPanel({
                   : turn.error
                   ? (
                     <div className="assistant-turn-error">
-                      <p>{turn.error}</p>
+                      <span className="assistant-turn-error-copy">
+                        <AssistantMascot variant="badge" mood="oops" />
+                        <p>{turn.error}</p>
+                      </span>
                       <button type="button" className="assistant-action-chip" disabled={busy} onClick={() => void ask(undefined, turn.query)}>
                         <span className="material-symbols-outlined" aria-hidden="true">refresh</span>
                         Thử lại

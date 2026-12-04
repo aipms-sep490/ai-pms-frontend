@@ -1,23 +1,66 @@
 import type { Ref } from 'react'
-import { Button } from '../../components/ui/Button'
 import { unreadLabel } from './chat-view'
+import { ChatMascot } from './ChatMascot'
 
-export function ChatLauncher({ count, known, expanded, minimized, onClick, buttonRef }: {
-  count: number; known: boolean; expanded: boolean; minimized: boolean; onClick: () => void; buttonRef: Ref<HTMLButtonElement>
+export function ChatLauncher({
+  count,
+  known,
+  expanded,
+  minimized,
+  connected = true,
+  hideTeaser = false,
+  pingKey = 0,
+  onClick,
+  buttonRef,
+}: {
+  count: number
+  known: boolean
+  expanded: boolean
+  minimized: boolean
+  connected?: boolean
+  hideTeaser?: boolean
+  pingKey?: number
+  onClick: () => void
+  buttonRef: Ref<HTMLButtonElement>
 }) {
   const hasUnread = known && count > 0
+  const teaserText = hasUnread ? `Tin nhắn nhóm (${unreadLabel(count)} mới)` : 'Tin nhắn nhóm!'
 
   return (
-    <Button
-      ref={buttonRef}
-      className={`chat-launcher ${hasUnread ? 'chat-launcher--has-unread' : ''}`}
-      icon="chat_bubble"
-      onClick={onClick}
-      aria-label={`${minimized ? 'Mở lại tin nhắn' : 'Mở tin nhắn'}${hasUnread ? `, ${count} tin chưa đọc` : ''}${!known ? ', đang đồng bộ' : ''}`}
-      aria-expanded={expanded}
-      aria-controls="chat-dock-panel"
-    >
-      {hasUnread && <span className="chat-launcher-badge" aria-hidden="true">{unreadLabel(count)}</span>}
-    </Button>
+    <div className={`chat-launcher-wrap${expanded ? ' is-open' : ''}`}>
+      <button
+        ref={buttonRef}
+        type="button"
+        className={`chat-launcher${hasUnread ? ' chat-launcher--has-unread' : ''}`}
+        onClick={onClick}
+        aria-label={`${minimized ? 'Mở lại tin nhắn' : 'Mở tin nhắn'}${hasUnread ? `, ${count} tin chưa đọc` : ''}${!known ? ', đang đồng bộ' : ''}`}
+        aria-expanded={expanded}
+        aria-controls="chat-dock-panel"
+      >
+        {expanded ? (
+          <span className="material-symbols-outlined" aria-hidden="true">expand_more</span>
+        ) : (
+          <span key={pingKey} className={pingKey > 0 ? 'chat-launcher-ping' : undefined}>
+            <ChatMascot variant="fab" hasUnread={hasUnread} />
+          </span>
+        )}
+        {hasUnread && (
+          <span className="chat-launcher-badge" aria-hidden="true">
+            {unreadLabel(count)}
+          </span>
+        )}
+        {!expanded && (
+          <span
+            className={`chat-launcher-online${connected ? '' : ' is-syncing'}`}
+            aria-hidden="true"
+          />
+        )}
+      </button>
+      {!expanded && !hideTeaser && (
+        <span className="chat-launcher-teaser" aria-hidden="true">
+          {teaserText}
+        </span>
+      )}
+    </div>
   )
 }

@@ -1,6 +1,16 @@
 import './brand-logo.css'
 
-/** The supplied artwork is kept intact; CSS frames its central wordmark. */
+/** Transparent, tightly cropped AIPMS wordmark rendered at native aspect ratio. */
 export function BrandLogo({ className = '' }: { className?: string }) {
-  return <span role="img" aria-label="AIPMS" className={`aipms-brand-logo ${className}`.trim()} />
+  return (
+    <img
+      src="/aipms-logo.png"
+      alt="AIPMS"
+      width={146}
+      height={33}
+      decoding="async"
+      draggable={false}
+      className={`aipms-brand-logo ${className}`.trim()}
+    />
+  )
 }

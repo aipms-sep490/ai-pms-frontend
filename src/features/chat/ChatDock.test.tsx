@@ -75,4 +75,18 @@ describe('floating chat session and UI state', () => {
     expect(screen.queryByLabelText('Bản nháp 1')).toBeNull();expect(screen.queryByRole('dialog')).toBeNull()
     mocks.session=null;mounted.rerender(tree());expect(screen.queryByRole('button')).toBeNull()
   })
+  it('renders the F-Froggy green mascot in the floating launcher and dock header', () => {
+    mocks.count = 3
+    render(tree())
+    const fabImg = document.querySelector('.chat-launcher img.chat-mascot--fab') as HTMLImageElement
+    expect(fabImg).toBeTruthy()
+    expect(fabImg.getAttribute('src')).toBe('/aipms-chat-froggy.png')
+    expect(document.querySelector('.chat-froggy-sonar')).toBeTruthy()
+    expect(document.querySelector('.chat-launcher-teaser')?.textContent).toContain('3 mới')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mở tin nhắn, 3 tin chưa đọc' }))
+    const headerImg = document.querySelector('.chat-dock-toolbar img.chat-mascot--header') as HTMLImageElement
+    expect(headerImg).toBeTruthy()
+    expect(headerImg.getAttribute('src')).toBe('/aipms-chat-froggy.png')
+  })
 })

@@ -1,16 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="PMS Favicon">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="AIPMS Favicon">
   <defs>
-    <linearGradient id="pmsFavGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#EA580C" />
-      <stop offset="100%" stop-color="#C2410C" />
+    <linearGradient id="aipmsBlue" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E7BE0" />
+      <stop offset="100%" stop-color="#0052B4" />
+    </linearGradient>
+    <linearGradient id="aipmsOrange" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FF8C24" />
+      <stop offset="100%" stop-color="#F36800" />
     </linearGradient>
   </defs>
-  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#pmsFavGrad)" />
-  <path d="M50 72 L102 56 L154 68 L206 48" fill="none" stroke="#FED7AA" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
-  <circle cx="50" cy="72" r="6" fill="#FEF08A" />
-  <circle cx="102" cy="56" r="6" fill="#FEF08A" />
-  <circle cx="154" cy="68" r="6" fill="#FEF08A" />
-  <circle cx="206" cy="48" r="9" fill="#FEF08A" stroke="#FFFFFF" stroke-width="3" />
-  <text x="128" y="156" font-family="'Plus Jakarta Sans', Inter, -apple-system, sans-serif" font-weight="900" font-size="80" letter-spacing="-3" text-anchor="middle" fill="#FFFFFF">PMS</text>
-  <text x="128" y="196" font-family="'JetBrains Mono', monospace" font-weight="700" font-size="15" letter-spacing="4" text-anchor="middle" fill="#FFEDD5">FPT UNIVERSITY</text>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="#FFFFFF" stroke="#E4E7EC" stroke-width="2" />
+  <g transform="translate(8, 10) skewX(-9)">
+    <rect x="3" y="0" width="23" height="36" rx="7" fill="url(#aipmsBlue)" />
+    <rect x="29" y="0" width="23" height="36" rx="7" fill="url(#aipmsOrange)" />
+  </g>
+  <text x="19.5" y="34.5" text-anchor="middle" font-family="'Plus Jakarta Sans', Inter, -apple-system, sans-serif" font-weight="900" font-size="20" fill="#FFFFFF">A</text>
+  <text x="45.5" y="34.5" text-anchor="middle" font-family="'Plus Jakarta Sans', Inter, -apple-system, sans-serif" font-weight="900" font-size="20" fill="#FFFFFF">I</text>
+  <rect x="14" y="51" width="36" height="5" rx="2.5" fill="#2EAD3B" />
 </svg>

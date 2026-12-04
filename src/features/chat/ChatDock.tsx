@@ -7,6 +7,7 @@ import { useChat } from './ChatProvider'
 import { ChatConversations } from './ChatPage'
 import { ChatThread } from './ChatThread'
 import { ChatLauncher } from './ChatLauncher'
+import { ChatMascot } from './ChatMascot'
 import { chatConnectionLabel } from './chat-events'
 import './chat.css'
 import { chatDockExpandedEvent, chatDockStateRequestEvent, floatingPanelEvent } from '../ai/assistant-dock-events'
@@ -24,6 +25,7 @@ function SessionChatDock({ userId }: { userId: string }) {
   const [view, setView] = useState<ChatDockView>({ type: 'closed' })
   const [wide, setWide] = useState(false)
   const [incomingToast, setIncomingToast] = useState<{ id: string; title: string; snippet: string } | null>(null)
+  const [pingKey, setPingKey] = useState(0)
   const prevUnreadRef = useRef(unreadCount)
   const dialog = useRef<HTMLDialogElement>(null), launcher = useRef<HTMLButtonElement>(null)
   const fullPage = location.pathname === '/messages' || location.pathname.startsWith('/messages/')
@@ -53,6 +55,7 @@ function SessionChatDock({ userId }: { userId: string }) {
     const previous = prevUnreadRef.current
     prevUnreadRef.current = unreadCount
     if (unreadCount > previous && !expanded) {
+      setPingKey(v => v + 1)
       const room = inbox?.items?.find(r => r.unreadCount > 0) || inbox?.items?.[0]
       if (room) {
         setIncomingToast({
@@ -107,7 +110,11 @@ function SessionChatDock({ userId }: { userId: string }) {
       <header className="chat-dock-toolbar">
         {view.type === 'conversation'
           ? <Button variant="ghost" icon="arrow_back" aria-label="Về danh sách trò chuyện" data-chat-focus onClick={() => setView({ type: 'list' })} />
-          : <span className="chat-dock-brand-icon material-symbols-outlined" aria-hidden="true">forum</span>}
+          : (
+            <span className="chat-dock-brand-icon" aria-hidden="true">
+              <ChatMascot variant="header" hasUnread={unreadKnown && unreadCount > 0} interactive />
+            </span>
+          )}
         <div className="chat-dock-heading">
           <div className="chat-dock-title-row">
             <h2 id="chat-dock-title">Tin nhắn</h2>
@@ -132,7 +139,7 @@ function SessionChatDock({ userId }: { userId: string }) {
           setView({ type: 'conversation', conversationId: incomingToast.id })
           setIncomingToast(null)
         }}><span className="chat-toast-avatar" aria-hidden="true">
-          <span className="material-symbols-outlined text-[18px]">chat</span>
+          <ChatMascot variant="toast" />
         </span><span className="chat-toast-content">
           <strong className="chat-toast-title">{incomingToast.title}</strong>
           <span className="chat-toast-snippet">{incomingToast.snippet}</span>
@@ -145,10 +152,20 @@ function SessionChatDock({ userId }: { userId: string }) {
         >
           ✕
         </button>
+        <span className="chat-toast-progress" aria-hidden="true" />
       </aside>
     )}
 
-    <ChatLauncher count={unreadCount} known={unreadKnown} expanded={expanded} minimized={view.type === 'minimized'} buttonRef={launcher}
-      onClick={() => expanded ? finish({ type: 'minimized', conversationId }) : setView(view.type === 'minimized' && view.conversationId ? { type: 'conversation', conversationId: view.conversationId } : { type: 'list' })} />
+    <ChatLauncher
+      count={unreadCount}
+      known={unreadKnown}
+      expanded={expanded}
+      minimized={view.type === 'minimized'}
+      connected={state === 'connected'}
+      hideTeaser={Boolean(incomingToast)}
+      pingKey={pingKey}
+      buttonRef={launcher}
+      onClick={() => expanded ? finish({ type: 'minimized', conversationId }) : setView(view.type === 'minimized' && view.conversationId ? { type: 'conversation', conversationId: view.conversationId } : { type: 'list' })}
+    />
   </div>
 }

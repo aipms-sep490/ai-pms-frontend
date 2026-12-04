@@ -152,3 +152,17 @@ it('hides floating dock on /academic/assistant and toggles via Alt+A shortcut', 
   fireEvent.keyDown(window, { key: 'a', altKey: true })
   expect(screen.queryByRole('dialog')).toBeNull()
 })
+
+it('renders the M4 blue octopus mascot in the floating launcher and dock header', () => {
+  render(tree())
+  const fabMascot = document.querySelector('.assistant-launcher img.assistant-mascot--fab') as HTMLImageElement
+  expect(fabMascot).toBeTruthy()
+  expect(fabMascot.getAttribute('src')).toBe('/aipms-bot-avatar.png')
+  expect(document.querySelector('.assistant-launcher-online')).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Mở trợ lý AI' }))
+  const headerMascot = document.querySelector('.assistant-dock-header img.assistant-mascot--header') as HTMLImageElement
+  expect(headerMascot).toBeTruthy()
+  expect(headerMascot.getAttribute('src')).toBe('/aipms-bot-avatar.png')
+  expect(document.querySelector('.assistant-launcher img.assistant-mascot--fab')).toBeNull()
+})

@@ -73,7 +73,7 @@ let the test tell you the number.
 2. **FAMS-inspired Light Canvas Standard:** AI-PMS uses the neutral light canvas (`#F8F9FB`) with orange actions and restrained blue, green, purple and red category accents. Existing motion and accessibility settings remain in force.
 3. **Touch Targets (WCAG 2.2 Target Size):** Primary buttons and interactive controls maintain a minimum touch target of 44px (`min-h-[44px]`). An explicit 36px minimum exception is reserved for secondary inline controls and table row action items.
 4. **Font Family Standardization:** Body typography loads `Inter` via Google Fonts (`Inter:wght@400;500;600;700`), paired with `Plus Jakarta Sans` for headings and `JetBrains Mono` for code/metadata.
-5. **Brand Asset Integration:** The user-supplied `public/aipms-logo.png` is the visible AIPMS wordmark and favicon. The earlier PMS SVG assets are legacy assets and must not appear in the login or main sidebar. Preserve the supplied image without recreating its letterforms.
+5. **Brand Asset Integration:** The user-supplied `public/aipms-logo.png` is preserved in its original 5-tile `AIPMS` artwork, cleaned to a transparent tightly-cropped RGBA PNG (`640×145px`) rendered via `<img className="aipms-brand-logo">` at native aspect ratio so it sits cleanly on white, peach (`#FFF3EB`), and dark surfaces without clipping or white-box edges. Browser tabs use the matching square `public/favicon.svg`. The earlier PMS SVG assets remain legacy assets and must not appear in the login or main sidebar.
 6. **`shadow-primary` / `shadow-primary-hover`:** primary-action elevation is authored in `src/index.css` with `color-mix()` and `var(--color-primary)` so each surface follows the active primary token instead of retaining an old RGB value.
 7. **Verification gate includes `pnpm run build`:** type checking, linting and unit tests cannot prove CSS compiles. The production build remains a required gate after palette changes.
 8. **The token guard reads CSS from disk:** `src/test/design-tokens.test.ts` scans actual stylesheets and checks readable foreground/background pairings.
@@ -113,4 +113,25 @@ The loading experience reflects the institutional identity of AIPMS with energet
   - Bootstrap / App initialization: *"Đang khởi tạo hệ thống AIPMS"* / *"Chuẩn bị môi trường quản lý đồ án học thuật…"*.
   - Route / Suspense transition: *"Đợi AIPMS một xíu nhé!"* / *"Trang mới đang được chuẩn bị cho bạn…"*.
 - **Accessibility:** Built with `role="status"`, `aria-live="polite"`, screen reader announcements (`.sr-only`), and `@media (prefers-reduced-motion: reduce)` which automatically silences continuous rotations and oscillations for vestibular safety.
+
+## AIPMS Blue Octopus AI Assistant Mascot Specification (M4 · Octo-AI)
+
+To separate the AI Assistant (`AssistantDock` / `AcademicAssistantPanel` / `/academic/assistant`) visually from the orange-navy team messaging launcher (`ChatDock`) and pair harmoniously with the orange reload fox in the FPT tri-color palette:
+
+- **Tokens (`src/index.css`):** `--color-assistant-primary: #0066B3` (5.92:1 AA on white), `--color-assistant-hover: #004E8C` (8.53:1), `--color-assistant-deep: #0F294A` (14.53:1), `--color-assistant-accent: #0EA5E9`, `--color-assistant-subtle: #EFF6FF`, `--color-assistant-border: #BFDBFE`.
+- **Assets:**
+  - `public/aipms-bot-avatar.png` (`256×256` RGBA): Compact blue smart octopus (`Octo-AI`) used in the floating launcher (`58×58px`), dock header (`40×40px`), fullscreen topbar, answer badge (`18×18px`), and typing status (`24×24px`).
+  - `public/aipms-bot-mascot.png` (`360×360` RGBA): Full `Octo-AI` with floating FPT orange & green academic icons used in the Welcome Hero stage (`80×80px`).
+- **Component & Playful Motion (`src/features/ai/components/AssistantMascot.tsx`):**
+  - **FAB (`fab`):** Buoyant aquatic swim-float with periodic peek-a-boo wiggle, calm sonar pulse ring, rising ocean air bubbles on hover, playful speech-bubble teaser pill, and Disney squash-and-stretch press feedback.
+  - **Welcome Hero (`welcome`):** 3-layer aquatic stage (pulsing blue halo + inversely synced contact shadow + staggered bubbles & FPT tri-color sparkles) with interactive click/poke cheer jump, radial sparkle burst, and rotating friendly Vietnamese quips.
+  - **Header & Live Mood Sync (`header`, `typing`, `badge`):** Reacts to streaming (`thinking` tilt + orbiting FPT tri-color dots), reply arrival (`celebrate` pop-nod), and fallback/error states (`oops` empathetic wobble), with all continuous motion disabled under `@media (prefers-reduced-motion: reduce)`.
+
+## AIPMS Green Messaging Frog Team Chat Specification (C4 · F-Froggy)
+
+Completes the FPT tri-color mascot trio (**Orange Reload Fox · Blue Octo-AI · Green F-Froggy Team Chat**) across `ChatLauncher`, `ChatDock`, and `chat.css`:
+
+- **Tokens (`src/index.css`):** `--color-chat-primary: #0B7B52` (5.37:1 AA on white), `--color-chat-hover: #086140` (7.61:1), `--color-chat-deep: #064E3B` (9.87:1), `--color-chat-accent: #0DB14B`, `--color-chat-bright: #22C55E`, `--color-chat-subtle: #E8F9F1`, `--color-chat-border: #A7E7C7`.
+- **Asset (`public/aipms-chat-froggy.png`, `256×256` RGBA):** Chibi green frog holding a white chat bubble with FPT tri-color typing dots.
+- **Component & Motion (`src/features/chat/ChatMascot.tsx`):** Periodic lily-pad hop (`6.4s`, phase-offset from Octo-AI), emerald unread sonar pulse, bouncing unread count badge, incoming ping shake + 6s emerald countdown toast notification, hover water drops & teaser pill, and interactive header hop with tri-color sparkle burst — all disabled under `@media (prefers-reduced-motion: reduce)`.
 

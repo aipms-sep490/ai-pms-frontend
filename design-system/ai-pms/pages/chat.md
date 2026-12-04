@@ -13,7 +13,7 @@ Apply MASTER.md and the current shared CSS theme tokens (the product theme has e
 ## Global dock
 
 - Reuse ChatProvider, ChatConversations and ChatThread; one session connection and unread source.
-- Bubble: 56px, bottom/right 24px plus safe area; hide zero badge, show 1–99 or 99+.
+- Bubble: 58px FPT Green (`--color-chat-*`) F-Froggy mascot launcher (`ChatMascot`), bottom/right 24–26px plus safe area (stacked beneath Blue Octo-AI); hide zero badge, show 1–99 or 99+, with unread sonar pulse, incoming toast + 6s emerald countdown bar, and full `prefers-reduced-motion` safety.
 - Desktop: non-modal panel up to 400×640px, 16px radius, bounded to viewport. Minimize before keyboard focus moves behind it.
 - Mobile <=700px: native modal dialog, full visualViewport with safe areas, scroll lock and visible composer when viewport shrinks.
 - Explicit closed/list/conversation/minimized states; minimize keeps draft; Escape restores launcher focus.
