@@ -18,6 +18,22 @@ const verifiedErrors: Record<string, WorkflowErrorFeedback> = {
     message: 'Còn ảnh hưởng từ công việc tiền nhiệm chưa được kết luận. Trưởng nhóm hoặc GVHD cần đối chiếu trước khi xác nhận hoàn thành.',
     retryable: false,
   },
+  TASK_APPROVAL_MANAGER_REQUIRED: {
+    message: 'Chỉ Trưởng nhóm hoặc Giảng viên hướng dẫn chính mới có quyền xác nhận hoàn thành (DONE). Vui lòng chuyển sang Chờ nghiệm thu (IN_REVIEW).',
+    retryable: false,
+  },
+  TASK_CRITERIA_INCOMPLETE: {
+    message: 'Cần hoàn thành toàn bộ tiêu chí nghiệm thu của công việc trước khi xác nhận hoàn thành (DONE).',
+    retryable: false,
+  },
+  LEADER_REPLACEMENT_REQUIRED: {
+    message: 'Thành viên rút học đang là Trưởng nhóm. Vui lòng chỉ định Trưởng nhóm kế nhiệm trước khi rút học.',
+    retryable: false,
+  },
+  RESULT_ALREADY_EXISTS: {
+    message: 'Đồ án đã có kết quả tổng hợp hoặc đã công bố điểm nên không thể mở khóa chỉnh sửa.',
+    retryable: false,
+  },
   EXECUTION_WINDOW_REQUIRED: {
     message: 'Đồ án chưa có kỳ thực hiện đang mở nên chưa nộp được hạng mục. Liên hệ bộ môn để mở kỳ.',
     retryable: false,

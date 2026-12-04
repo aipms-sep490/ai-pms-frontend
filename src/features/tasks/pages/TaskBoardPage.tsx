@@ -12,7 +12,7 @@ import { services } from '../../../services/service-gateway'
 import type { BackendTaskStatus, MilestoneDto, PagedResult, TaskDto } from '../../../types/backend'
 import { dateLabel, isOverdue, taskStatusLabel, utcTimestamp } from '../../projects/utils/collaboration-workspace'
 import { WorkspaceTaskForm } from '../../projects/components/WorkspaceTaskForm'
-import { canUseProjectExecutionAction } from '../../execution/execution-authority'
+import { canUseProjectExecutionAction, isTaskApprovalManager } from '../../execution/execution-authority'
 import { env } from '../../../app/config/env'
 import { SprintBacklogPanel } from '../components/SprintBacklogPanel'
 import { TaskDetailModal } from '../components/TaskDetailModal'
@@ -46,7 +46,10 @@ interface BoardToast {
   action?: { label: string; onClick: () => void }
 }
 
-function blockedDropHint(source: BackendTaskStatus, target: BackendTaskStatus): string {
+function blockedDropHint(source: BackendTaskStatus, target: BackendTaskStatus, canApproveDone = true): string {
+  if (target === 'DONE' && !canApproveDone) {
+    return 'Chuyển sang Chờ nghiệm thu để Trưởng nhóm duyệt'
+  }
   if ((source === 'TODO' || source === 'BLOCKED') && (target === 'IN_REVIEW' || target === 'DONE')) {
     return source === 'TODO' ? 'Cần sang Đang làm trước' : 'Gỡ vướng mắc sang Đang làm trước'
   }
@@ -69,6 +72,7 @@ export function TaskBoardPage() {
   const navigate = useNavigate()
   const [assistantDraft, setAssistantDraft] = useState<(AssistantDraft & { draftKey: string; projectId: number }) | undefined>()
   const canCreate = canUseProjectExecutionAction(access, 'create_task')
+  const canApproveDone = isTaskApprovalManager(access)
   const [params, setParams] = useSearchParams()
   const page = positiveId(params.get('page')) ?? 1
   const assigneeUserId = positiveId(params.get('assignee'))
@@ -274,6 +278,24 @@ export function TaskBoardPage() {
     if (access.readOnly || savingTaskIdsRef.current.has(currentTask.id)) return
     const token = currentTask.concurrencyToken
     if (!token || currentTask.status === targetStatus) return
+
+    if (targetStatus === 'DONE' && !canApproveDone) {
+      const canSubmitForReview = currentTask.status === 'IN_PROGRESS'
+      showToast({
+        message: 'Chỉ Trưởng nhóm hoặc GVHD Chính mới được xác nhận hoàn thành (DONE). Hãy chuyển sang "Chờ nghiệm thu".',
+        tone: 'warning',
+        action: canSubmitForReview
+          ? {
+              label: 'Chuyển sang Chờ nghiệm thu',
+              onClick: () => {
+                dismissToast()
+                void performTaskStatusTransition(currentTask, 'IN_REVIEW', null)
+              },
+            }
+          : undefined,
+      }, 5000)
+      return
+    }
 
     const allowed = taskTransitions[currentTask.status] ?? []
     if (!allowed.includes(targetStatus)) {
@@ -484,8 +506,9 @@ export function TaskBoardPage() {
   )
   const allowedDropTargets = useMemo<Set<BackendTaskStatus>>(() => {
     if (!draggingTask) return new Set()
-    return new Set(taskTransitions[draggingTask.status] ?? [])
-  }, [draggingTask])
+    const raw = taskTransitions[draggingTask.status] ?? []
+    return new Set(canApproveDone ? raw : raw.filter(next => next !== 'DONE'))
+  }, [draggingTask, canApproveDone])
 
   const initialLoading = loading && !data
   const trimmedTransitionReason = transitionReason.trim()
@@ -838,7 +861,7 @@ export function TaskBoardPage() {
 
                             {isBlockedTarget && draggingTask && (
                               <p className="task-board-drop-hint task-board-drop-hint--blocked">
-                                {blockedDropHint(draggingTask.status as BackendTaskStatus, value)}
+                                {blockedDropHint(draggingTask.status as BackendTaskStatus, value, canApproveDone)}
                               </p>
                             )}
 
@@ -856,7 +879,10 @@ export function TaskBoardPage() {
                                 const canDrag = !taskSaving && !access.readOnly
                                 const taskOverdue = task.status !== 'DONE' && task.status !== 'CANCELLED' && isOverdue({ ...task, assignees: [] }, observedAt)
                                 const milestoneTitle = milestoneTitleById.get(task.milestoneId)
-                                const nextTransitions = taskTransitions[task.status] ?? []
+                                const rawNextTransitions = taskTransitions[task.status] ?? []
+                                const nextTransitions = canApproveDone
+                                  ? rawNextTransitions
+                                  : rawNextTransitions.filter(nextStatus => nextStatus !== 'DONE')
                                 const isMenuOpen = openQuickMenuTaskId === task.id
 
                                 return (

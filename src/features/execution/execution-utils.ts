@@ -29,9 +29,15 @@ const VIETNAMESE_CHAR_RE = /[àáảãạăằắẳẵặâầấẩẫậđè�
 export function executionError(reason: unknown, action = 'tải dữ liệu'): string {
   if (reason instanceof HttpError) {
     if (reason.status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
-    if (reason.status === 403) return 'Bạn chưa có quyền thực hiện thao tác này.'
-    if (reason.status === 404) return 'Không tìm thấy thông tin này. Có thể dữ liệu đã được xóa.'
     const code = reason.problem?.code
+    if (reason.status === 403) {
+      if (code === 'TASK_APPROVAL_MANAGER_REQUIRED') {
+        const known403 = workflowErrorFromCode(code)
+        if (known403) return known403.message
+      }
+      return 'Bạn chưa có quyền thực hiện thao tác này.'
+    }
+    if (reason.status === 404) return 'Không tìm thấy thông tin này. Có thể dữ liệu đã được xóa.'
     const detail = reason.problem?.detail?.trim()
     if (code && DETAIL_PRIORITY_CODES.has(code) && detail && VIETNAMESE_CHAR_RE.test(detail) && reason.status < 500) {
       return detail

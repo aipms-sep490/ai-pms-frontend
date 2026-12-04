@@ -14,7 +14,7 @@ function renderPage(manage: boolean, currentUserId = 2) {
   const allow = (code: string, allowed: boolean) => ({ code, allowed, reasons: allowed ? [] : ['TEST_DENIED'] })
   workflow.getTaskExecutionActions.mockResolvedValue({ taskId: 8, projectId: 9, status: 'TODO', concurrencyToken: 'task-token', actions: [
     allow('update_task', manage), allow('delete_task', manage), allow('assign_task', manage), allow('manage_task_dependencies', manage),
-    allow('change_task_status', manage || currentUserId === 2), allow('manage_task_disciplines', manage || currentUserId === 2), allow('add_task_evidence', manage || currentUserId === 2),
+    allow('change_task_status', manage || currentUserId === 2), allow('approve_task', manage), allow('manage_task_disciplines', manage || currentUserId === 2), allow('add_task_evidence', manage || currentUserId === 2),
   ] })
   return render(<MemoryRouter initialEntries={['/project/tasks/8']}><ExecutionAccessProvider value={{ project: { id: 9 } as never, team: { members: [{ userId: 2, fullName: 'Khang' }, { userId: 5, fullName: 'Duy' }] } as never, actor: 'student', currentUserId, canManageStructure: manage, routeBase: '/project' }}><Routes><Route path="/project/tasks/:taskId" element={<TaskDetailPage />} /></Routes></ExecutionAccessProvider></MemoryRouter>)
 }
@@ -142,5 +142,26 @@ describe('TaskDetailPage', () => {
     fireEvent.click(screen.getByRole('button', {name:'Xác nhận xóa'}))
     await screen.findByText('Chưa thể lưu thay đổi. Hãy thử lại.'); expect(api.deleteTask).toHaveBeenCalledWith(8, 'task-token')
     expect(screen.getByRole('heading', {name:'Phân tích yêu cầu'})).toBeTruthy()
+  })
+
+  it('hides DONE option and review approval buttons for a non-leader assignee on IN_REVIEW tasks', async () => {
+    api.getTask.mockResolvedValue({ ...task, status: 'IN_REVIEW' })
+    renderPage(false)
+    const select = await screen.findByRole('combobox', { name: 'Trạng thái tiếp theo' })
+    expect(within(select).getAllByRole('option').map(o => (o as HTMLOptionElement).value)).not.toContain('DONE')
+    expect(screen.queryByRole('button', { name: /Nghiệm thu đạt/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Yêu cầu chỉnh sửa/i })).toBeNull()
+    expect(screen.getByText(/Thành viên thực hiện chuyển công việc sang Chờ nghiệm thu để Trưởng nhóm hoặc GVHD duyệt hoàn thành/)).toBeTruthy()
+  })
+
+  it('shows review approval controls and DONE option for the Team Leader on IN_REVIEW tasks', async () => {
+    api.getTask.mockResolvedValue({ ...task, status: 'IN_REVIEW' })
+    api.updateTaskStatus.mockResolvedValue({ ...task, status: 'DONE', concurrencyToken: 'done-token' })
+    renderPage(true)
+    const select = await screen.findByRole('combobox', { name: 'Trạng thái tiếp theo' })
+    expect(within(select).getAllByRole('option').map(o => (o as HTMLOptionElement).value)).toContain('DONE')
+    const acceptButton = screen.getByRole('button', { name: /Nghiệm thu đạt|Duyệt hoàn thành/i })
+    fireEvent.click(acceptButton)
+    await vi.waitFor(() => expect(api.updateTaskStatus).toHaveBeenCalledWith(8, expect.objectContaining({ newStatus: 'DONE', concurrencyToken: 'task-token' })))
   })
 })

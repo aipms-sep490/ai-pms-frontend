@@ -16,7 +16,7 @@ import { TaskReviewCallout } from './TaskReviewCallout'
 import { TaskDependencyImpactPanel } from './TaskDependencyImpactPanel'
 import { TaskTaxonomyPanel } from './TaskTaxonomyPanel'
 import { useTaskExecutionCapabilities } from '../../execution/hooks/useTaskExecutionCapabilities'
-import { canUseTaskExecutionAction } from '../../execution/execution-authority'
+import { canApproveTaskDone, canUseTaskExecutionAction } from '../../execution/execution-authority'
 import * as disciplineApi from '../../projects/api/discipline-governance-api'
 import {
   TaskContentEditor,
@@ -125,6 +125,7 @@ export function TaskDetailModal({
 
   const canUpdate = contextValid && canUseTaskExecutionAction(access, 'update_task', allowed('update_task'), mentorScopeProven)
   const canUpdateStatus = contextValid && canUseTaskExecutionAction(access, 'change_task_status', allowed('change_task_status'), mentorScopeProven)
+  const canApproveTask = contextValid && canApproveTaskDone(access, allowed('change_task_status'), allowed('approve_task'))
   const taskResultLocked = !task || !['TODO', 'IN_PROGRESS', 'BLOCKED'].includes(task.status)
   const canReviewImpacts = contextValid && canUseTaskExecutionAction(access, 'review_task_dependency_impact', allowed('review_task_dependency_impact'), mentorScopeProven)
   const canAssign = contextValid && !taskResultLocked && canUseTaskExecutionAction(access, 'assign_task', allowed('assign_task'), mentorScopeProven)
@@ -208,7 +209,7 @@ export function TaskDetailModal({
             <TaskLifecycleStepper status={task.status} />
             <TaskReviewCallout
               task={task}
-              canUpdateStatus={canUpdateStatus}
+              canUpdateStatus={canApproveTask}
               busy={mutation.busy}
               onAccept={(reason) => task.concurrencyToken ? mutation.run(() => services.task.updateTaskStatus(task.id, { newStatus: 'DONE', reason: reason ?? null, concurrencyToken: task.concurrencyToken! }), reload, 'Đã nghiệm thu công việc đạt yêu cầu.') : Promise.resolve(false)}
               onRequestChanges={(reason) => task.concurrencyToken ? mutation.run(() => services.task.updateTaskStatus(task.id, { newStatus: 'IN_PROGRESS', reason: reason.trim() || null, concurrencyToken: task.concurrencyToken! }), reload, 'Đã chuyển trạng thái và yêu cầu chỉnh sửa.') : Promise.resolve(false)}
@@ -370,6 +371,7 @@ export function TaskDetailModal({
                     <StatusEditor
                       key={task.status}
                       task={task}
+                      canApproveDone={canApproveTask}
                       busy={mutation.busy}
                       onSubmit={(newStatus, reason) => task.concurrencyToken ? mutation.run(
                         () => services.task.updateTaskStatus(task.id, { newStatus, reason: reason.trim() || null, concurrencyToken: task.concurrencyToken! }),

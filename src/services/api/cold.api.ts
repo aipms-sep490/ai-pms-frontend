@@ -1,4 +1,4 @@
-import { httpDelete, httpGet, httpGetBlob, httpPost, httpPostForm } from '../http/http-client'
+import { httpDelete, httpGet, httpGetBlob, httpPost, httpPostForm, httpPut } from '../http/http-client'
 import type { PagedResult } from '../../types/backend'
 
 export type ColdScope = 'COMMON' | 'MAJOR_SPECIFIC' | 'INDIVIDUAL' | (string & {})
@@ -111,6 +111,11 @@ export const getColdProgress = (projectId: number, signal?: AbortSignal) =>
 export const lockColdChecklist = (projectId: number, concurrencyToken: string) =>
   httpPost<ColdChecklist>(`/projects/${projectId}/cold/lock`, { concurrencyToken })
 
+export const extendColdDeadline = (
+  projectId: number,
+  body: { newDeadline: string; reason: string; concurrencyToken: string },
+) => httpPut<ColdChecklist>(`/projects/${projectId}/cold/deadline`, body)
+
 /** Omit `concurrencyToken` to create the first draft version; include it to edit the current draft. */
 export const saveColdDraft = (itemId: number, body: { expectedLatestVersion: number; note?: string | null; concurrencyToken?: string | null }) =>
   httpPost<ColdSubmission>(`/cold-checklist-items/${itemId}/draft`, body)
@@ -127,6 +132,11 @@ export const uploadColdSubmissionFile = (submissionId: number, file: File, concu
 
 export const removeColdSubmissionFile = (submissionId: number, fileId: number, concurrencyToken: string) =>
   httpDelete<ColdSubmission>(`/cold-submissions/${submissionId}/files/${fileId}?concurrencyToken=${encodeURIComponent(concurrencyToken)}`)
+
+export const reuseColdSubmissionFile = (
+  submissionId: number,
+  body: { sourceType: 'PROJECT_FILE' | 'DELIVERABLE_FILE' | 'GATE_EVIDENCE'; sourceId: number; concurrencyToken: string },
+) => httpPost<ColdSubmission>(`/cold-submissions/${submissionId}/files/reuse`, body)
 
 export const submitColdSubmission = (submissionId: number, concurrencyToken: string) =>
   httpPost<ColdSubmission>(`/cold-submissions/${submissionId}/submit`, { concurrencyToken })

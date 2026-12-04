@@ -343,4 +343,34 @@ describe('TaskBoardPage', () => {
     expect(screen.queryByRole('region', { name: 'Thanh điều phối Trưởng nhóm (Leader Bar)' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Việc của tôi (My Focus)' })).toBeTruthy()
   })
+
+  it('prevents non-leader student from moving task to DONE via Kanban drop or quick menu and guides to IN_REVIEW', async () => {
+    const inProgressTask = {
+      ...item,
+      status: 'IN_PROGRESS',
+      assignees: [{ id: 1, taskId: 1, userId: 2, userFullName: 'Khang', assignedBy: 1, assignedAt: '' }],
+    }
+    api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: [inProgressTask], totalCount: 1, totalPages: 1 })
+    api.updateTaskStatus.mockResolvedValue({ ...inProgressTask, status: 'IN_REVIEW', concurrencyToken: 'rev-token' })
+    renderBoard(false)
+    await screen.findByText(inProgressTask.title)
+
+    // Quick-move menu for regular member must NOT offer DONE ("Hoàn thành")
+    fireEvent.click(screen.getByRole('button', { name: `Chuyển trạng thái ${inProgressTask.title}` }))
+    expect(screen.queryByRole('menuitem', { name: 'Hoàn thành' })).toBeNull()
+    expect(screen.getByRole('menuitem', { name: 'Chờ kiểm tra' })).toBeTruthy()
+
+    // Drag-drop onto DONE column shows warning toast with 1-click IN_REVIEW action and does NOT call DONE
+    fireEvent.dragStart(screen.getByRole('link', { name: new RegExp(inProgressTask.title) }).closest('li')!, { dataTransfer: { setData: vi.fn() } })
+    fireEvent.drop(screen.getByRole('region', { name: 'Hoàn thành' }), { dataTransfer: { getData: () => String(inProgressTask.id) } })
+    expect(api.updateTaskStatus).not.toHaveBeenCalled()
+    expect(await screen.findByText(/Chỉ Trưởng nhóm hoặc GVHD Chính mới được xác nhận hoàn thành/i)).toBeTruthy()
+
+    // Clicking the guided 1-click CTA transitions cleanly to IN_REVIEW
+    fireEvent.click(screen.getByRole('button', { name: 'Chuyển sang Chờ nghiệm thu' }))
+    await waitFor(() => expect(api.updateTaskStatus).toHaveBeenCalledWith(1, expect.objectContaining({
+      newStatus: 'IN_REVIEW',
+      concurrencyToken: 'task-token',
+    })))
+  })
 })
