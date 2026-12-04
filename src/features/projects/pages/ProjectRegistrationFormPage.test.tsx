@@ -361,6 +361,53 @@ describe('ProjectRegistrationFormPage', () => {
       const mktField = document.getElementById('project-mkt-attribution') as HTMLTextAreaElement
       expect(intField.getAttribute('aria-invalid')).toBe('true')
       expect(mktField.getAttribute('aria-invalid')).toBe('true')
+      // Auto-jumped to Step 2 so the user immediately sees the invalid POL-04/POL-05 fields
+      expect(screen.getByRole('button', { name: /2\. Phạm vi & Công nghệ/ }).getAttribute('aria-current')).toBe('step')
+    })
+  })
+
+  describe('interactive 4-step registration stepper (CL-16)', () => {
+    it('supports step-by-step validation, direct jump navigation across 4 steps, and show-all toggle', async () => {
+      mocks.useStudentJourney.mockReturnValue({
+        project: null,
+        team: { ...baseTeam, eligibility: { canRegister: true, rosterLocked: false, reasons: [] } },
+        profile: { id: 10, fullName: 'Le Van A', majorId: 3 },
+        teamActions: { canRegister: true, actions: [{ code: 'create_project_draft', allowed: true, issues: [] }] },
+        projectActions: null,
+        isLoading: false, error: null, refreshAll: vi.fn(),
+      })
+      mocks.getHistory.mockResolvedValue([])
+
+      render(<MemoryRouter initialEntries={['/project/register']}><ProjectRegistrationFormPage /></MemoryRouter>)
+      await waitForForm()
+
+      const step1Btn = screen.getByRole('button', { name: /1\. Thông tin cơ bản & Đề tài/ })
+      const step2Btn = screen.getByRole('button', { name: /2\. Phạm vi & Công nghệ/ })
+      const step3Btn = screen.getByRole('button', { name: /3\. Đính kèm & Minh chứng/ })
+      const step4Btn = screen.getByRole('button', { name: /4\. Rà soát & Nộp đề cương/ })
+      expect(step1Btn.getAttribute('aria-current')).toBe('step')
+
+      // Advancing from Step 1 with empty title/domain is blocked with an inline alert
+      fireEvent.click(screen.getByRole('button', { name: /Bước tiếp theo/ }))
+      expect(screen.getByRole('alert').textContent).toContain('Tên đề tài và Lĩnh vực')
+      expect(step1Btn.getAttribute('aria-current')).toBe('step')
+
+      // Fill Step 1 required fields -> advance to Step 2
+      fireEvent.change(screen.getByLabelText(/Tên đề tài/), { target: { value: 'Hệ thống gợi ý học tập AI' } })
+      fireEvent.change(screen.getByLabelText(/Lĩnh vực/), { target: { value: 'EdTech' } })
+      fireEvent.click(screen.getByRole('button', { name: /Bước tiếp theo/ }))
+      expect(step2Btn.getAttribute('aria-current')).toBe('step')
+
+      // Direct jump to Step 3 and Step 4
+      fireEvent.click(step3Btn)
+      expect(step3Btn.getAttribute('aria-current')).toBe('step')
+      fireEvent.click(step4Btn)
+      expect(step4Btn.getAttribute('aria-current')).toBe('step')
+      expect(screen.getByText('Hệ thống gợi ý học tập AI')).toBeTruthy()
+
+      // Toggle "Hiển thị tất cả các bước" exposes all 4 step fieldsets
+      fireEvent.click(screen.getByRole('button', { name: 'Hiển thị tất cả các bước' }))
+      expect(document.querySelectorAll('fieldset.hidden').length).toBe(0)
     })
   })
 })

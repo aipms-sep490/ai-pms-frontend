@@ -61,6 +61,58 @@ function actionTone(status: string): BadgeTone {
   return 'warning'
 }
 
+const AUDIT_OUTCOME_LABELS: Record<string, string> = {
+  SUCCESS: 'Thành công',
+  ALLOWED: 'Cho phép',
+  DENIED: 'Bị từ chối',
+  FAILURE: 'Thất bại',
+  ERROR: 'Lỗi',
+  BLOCKED: 'Bị chặn',
+}
+
+const AUDIT_ACTION_LABELS: Record<string, string> = {
+  CREATE: 'Tạo mới',
+  UPDATE: 'Cập nhật',
+  DELETE: 'Xóa',
+  APPROVE: 'Phê duyệt',
+  REJECT: 'Từ chối',
+  SUBMIT: 'Nộp hồ sơ',
+  PUBLISH: 'Công bố',
+  LOCK: 'Khóa',
+  UNLOCK: 'Mở khóa',
+  REOPEN: 'Mở lại',
+  ARCHIVE: 'Lưu trữ',
+  RESTORE: 'Khôi phục',
+  ASSIGN: 'Phân công',
+  UNASSIGN: 'Gỡ phân công',
+  VERIFY: 'Xác minh',
+  FORCE_ACTIVATE: 'Kích hoạt cưỡng chế',
+  FORCE_ACTIVATE_PROJECT: 'Kích hoạt cưỡng chế đồ án',
+  LINK_EVIDENCE: 'Gắn minh chứng vào tiêu chí',
+  LINK_EVIDENCE_RUBRIC: 'Gắn minh chứng vào tiêu chí Rubric',
+  TRANSFER_LEADER: 'Chuyển giao trưởng nhóm',
+  CHANGE_LEADER: 'Thay đổi trưởng nhóm',
+  EXPAND_EACH_STUDENT: 'Đồng bộ mục nộp từng sinh viên',
+  APPLY_BLUEPRINT: 'Áp dụng khung kế hoạch',
+  EXTEND_DEADLINE: 'Gia hạn cổng kiểm duyệt',
+  OVERRIDE_DEADLINE: 'Điều chỉnh hạn cổng kiểm duyệt',
+}
+
+function formatAuditAction(action: string): string {
+  const normalized = action.trim().toUpperCase().replace(/[\s.-]+/g, '_')
+  if (AUDIT_ACTION_LABELS[normalized]) return AUDIT_ACTION_LABELS[normalized]
+  const fromDisplay = displayLabel(normalized)
+  if (fromDisplay !== normalized) return fromDisplay
+  return displayLabel(action)
+}
+
+function formatAuditEntity(entityType: string): string {
+  const normalized = entityType.trim().toUpperCase().replace(/[\s.-]+/g, '_')
+  const fromDisplay = displayLabel(normalized)
+  if (fromDisplay !== normalized) return fromDisplay
+  return displayLabel(entityType)
+}
+
 type GovTab = 'cycles' | 'actions' | 'evidence' | 'audit'
 
 interface RubricCriterionOption {
@@ -774,15 +826,15 @@ export function ProjectGovernancePage() {
                           <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
                             <div className="min-w-0 space-y-0.5">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="font-mono font-semibold text-ink">{entry.action}</span>
+                                <span className="font-semibold text-ink">{formatAuditAction(entry.action)}</span>
                                 <StatusBadge
                                   tone={entry.outcome === 'SUCCESS' || entry.outcome === 'ALLOWED' ? 'success' : entry.outcome === 'DENIED' ? 'danger' : 'neutral'}
-                                  label={entry.outcome}
+                                  label={AUDIT_OUTCOME_LABELS[entry.outcome] ?? displayLabel(entry.outcome)}
                                 />
                               </div>
                               <p className="text-ink-muted">
-                                {entry.entityType}{entry.entityId ? ` #${entry.entityId}` : ''}
-                                {entry.actorUserId ? ` · Actor #${entry.actorUserId}` : ''}
+                                {formatAuditEntity(entry.entityType)}{entry.entityId ? ` #${entry.entityId}` : ''}
+                                {entry.actorUserId ? ` · Người thực hiện #${entry.actorUserId}` : ''}
                               </p>
                             </div>
                             <time className="text-xs text-ink-muted" dateTime={entry.occurredAt}>{date(entry.occurredAt)}</time>

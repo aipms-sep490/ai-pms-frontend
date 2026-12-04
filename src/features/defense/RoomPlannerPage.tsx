@@ -61,6 +61,19 @@ function projectDisplay(projectId: number, code?: string | null, title?: string 
   return `Đồ án #${projectId}`
 }
 
+function techCheckMeta(status?: string | null): { tone: 'success' | 'danger' | 'warning' | 'neutral'; label: string } {
+  switch ((status ?? '').toUpperCase()) {
+    case 'PASSED':
+      return { tone: 'success', label: 'Đạt kiểm tra kỹ thuật' }
+    case 'FAILED':
+      return { tone: 'danger', label: 'Chưa đạt / Lỗi thiết bị' }
+    case 'PENDING':
+      return { tone: 'warning', label: 'Đang chờ kiểm tra' }
+    default:
+      return { tone: 'neutral', label: 'Chưa kiểm tra' }
+  }
+}
+
 function plannerError(reason: unknown, fallback: string): string {
   if (reason instanceof HttpError) {
     if (reason.status === 401) return 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.'
@@ -248,7 +261,7 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
     const pid = Number(tcProjectId)
     const rid = Number(tcRoomId)
     if (!pid || !rid) {
-      setTcError('Vui lòng chọn đồ án và phòng bảo vệ để ghi nhận Tech-Check.')
+      setTcError('Vui lòng chọn đồ án và phòng bảo vệ để ghi nhận kiểm tra kỹ thuật.')
       return
     }
     setTcBusy(true); setTcError(''); setTcNotice('')
@@ -256,9 +269,9 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
       const created = await recordTechCheck({ projectId: pid, roomId: rid, status: tcStatus, notes: tcNotes.trim() || null })
       setTechChecks(prev => [created, ...prev])
       setTcNotes('')
-      setTcNotice(`Đã ghi nhận kết quả Tech-Check (${created.status}) cho đồ án #${created.projectId}.`)
+      setTcNotice(`Đã ghi nhận kết quả kiểm tra kỹ thuật (${techCheckMeta(created.status).label}) cho đồ án #${created.projectId}.`)
     } catch (reason) {
-      setTcError(humanizeHttpError(reason, 'Không thể ghi nhận kết quả Tech-Check.'))
+      setTcError(humanizeHttpError(reason, 'Không thể ghi nhận kết quả kiểm tra kỹ thuật.'))
     } finally {
       setTcBusy(false)
     }
@@ -512,7 +525,7 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
               <span>{success}</span>
             </span>
             {sectionTab !== 'published' && (
-              <button type="button" onClick={() => setSectionTab('published')} className="min-h-9 rounded-lg border border-hairline bg-canvas px-3 text-xs font-bold text-primary hover:border-primary hover:bg-primary-subtle">
+              <button type="button" onClick={() => setSectionTab('published')} className="min-h-11 rounded-lg border border-hairline bg-canvas px-3.5 text-xs font-bold text-primary hover:border-primary hover:bg-primary-subtle">
                 Xem lịch đã công bố →
               </button>
             )}
@@ -655,7 +668,7 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
             <section aria-label={`Lịch đã công bố ${targetGate}`} className="rounded-2xl border border-hairline bg-card p-4 shadow-xs space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-lg font-bold">Lịch đã công bố · {targetGate}</h2>
-                <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại lịch" onClick={refreshPublished} />
+                <Button variant="secondary" size="sm" icon="refresh" className="min-h-11 min-w-11" aria-label="Tải lại lịch" onClick={refreshPublished} />
               </div>
               {published.length > 0 && (
                 <FilterToolbar
@@ -697,10 +710,17 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
                     <TableHeaderCell>Thời gian</TableHeaderCell>
                     <TableHeaderCell>Phòng</TableHeaderCell>
                     {targetGate === 'R4' && <TableHeaderCell>Hội đồng / Giám khảo</TableHeaderCell>}
+                    {targetGate === 'R4' && <TableHeaderCell>Kiểm tra kỹ thuật</TableHeaderCell>}
                     <TableHeaderCell>Trạng thái</TableHeaderCell>
                     {targetGate === 'R3' && <TableHeaderCell>Thao tác</TableHeaderCell>}
                   </TableRow></TableHead>
-                  <TableBody>{publishedPager.paginatedItems.map(item => <TableRow key={item.key}>
+                  <TableBody>{publishedPager.paginatedItems.map(item => {
+                    const matchedTechCheck = targetGate === 'R4'
+                      ? (techChecks.find(tc => tc.projectId === item.projectId && item.roomId != null && tc.roomId === item.roomId)
+                        ?? techChecks.find(tc => tc.projectId === item.projectId))
+                      : undefined
+                    const tcBadge = techCheckMeta(matchedTechCheck?.status)
+                    return <TableRow key={item.key}>
                     {targetGate === 'R4' && <TableCell className="font-mono text-xs text-ink-muted">{item.sessionId ? `#${item.sessionId}` : '—'}</TableCell>}
                     <TableCell className="font-semibold">{projectDisplay(item.projectId, item.projectCode, item.projectTitle)}</TableCell>
                     <TableCell>{new Date(item.startAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</TableCell>
@@ -726,10 +746,16 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
                           : 'Chưa cập nhật thành viên'}
                       </TableCell>
                     )}
+                    {targetGate === 'R4' && (
+                      <TableCell>
+                        <StatusBadge tone={tcBadge.tone} label={tcBadge.label} />
+                      </TableCell>
+                    )}
                     <TableCell><StatusBadge tone="success" label={item.status === 'Đã công bố' ? item.status : displayLabel(item.status)} /></TableCell>
                     {targetGate === 'R3' && <TableCell>{item.gate3 &&
                       <button type="button" className="min-h-11 font-semibold text-primary underline" onClick={() => setEditingGate3(item.gate3!)}>Đổi phòng/ca</button>}</TableCell>}
-                  </TableRow>)}</TableBody>
+                  </TableRow>
+                  })}</TableBody>
                 </Table>
               </div>}
               {!publishedLoading && !publishedError && publishedPager.showPagination && (
@@ -763,7 +789,7 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
                     <div className="grid gap-2 sm:grid-cols-3">
                       <select
                         aria-label="Chọn giảng viên dự bị mới"
-                        className="min-h-10 rounded-lg border border-hairline bg-card px-2.5 text-xs text-ink"
+                        className="min-h-11 rounded-lg border border-hairline bg-card px-2.5 text-xs text-ink"
                         value={newStandbyUserId}
                         onChange={e => setNewStandbyUserId(e.target.value)}
                       >
@@ -774,7 +800,7 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
                       </select>
                       <select
                         aria-label="Chọn chuyên ngành giám khảo dự bị"
-                        className="min-h-10 rounded-lg border border-hairline bg-card px-2.5 text-xs text-ink"
+                        className="min-h-11 rounded-lg border border-hairline bg-card px-2.5 text-xs text-ink"
                         value={newStandbyMajorId}
                         onChange={e => setNewStandbyMajorId(e.target.value)}
                       >
@@ -783,7 +809,7 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
                           <option key={m.id} value={m.id}>{m.code ? `${m.code} · ${m.name}` : m.name}</option>
                         ))}
                       </select>
-                      <Button size="sm" variant="secondary" disabled={addingStandby || !newStandbyUserId || !newStandbyMajorId} onClick={() => void handleAddStandbyMember()}>
+                      <Button size="sm" variant="secondary" className="min-h-11" disabled={addingStandby || !newStandbyUserId || !newStandbyMajorId} onClick={() => void handleAddStandbyMember()}>
                         {addingStandby ? 'Đang thêm…' : '+ Thêm vào danh sách dự bị'}
                       </Button>
                     </div>
@@ -863,22 +889,22 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
                 </div>
                 {swapError && <p role="alert" className="text-xs text-status-error-text">{swapError}</p>}
                 {swapNotice && <p role="status" className="text-xs text-status-success-text">{swapNotice}</p>}
-                <Button size="sm" variant="secondary" disabled={swapBusy} onClick={() => void handleStandbySwap()}>
+                <Button size="sm" variant="secondary" className="min-h-11" disabled={swapBusy} onClick={() => void handleStandbySwap()}>
                   {swapBusy ? 'Đang hoán đổi…' : 'Hoán đổi giám khảo dự bị'}
                 </Button>
               </section>
             )}
             {targetGate === 'R4' && (
-              <section className="rounded-2xl border border-hairline bg-card p-4 shadow-xs space-y-4" aria-label="Kiểm tra kỹ thuật phòng bảo vệ (Tech-Check V4)">
+              <section className="rounded-2xl border border-hairline bg-card p-4 shadow-xs space-y-4" aria-label="Kiểm tra kỹ thuật phòng bảo vệ">
                 <div>
-                  <h2 className="text-base font-bold text-ink">Kiểm tra kỹ thuật thiết bị (Tech-Check V4)</h2>
+                  <h2 className="text-base font-bold text-ink">Kiểm tra kỹ thuật thiết bị phòng bảo vệ</h2>
                   <p className="text-xs text-ink-muted">
-                    Ghi nhận kết quả kiểm tra máy chiếu, mạng, demo kỹ thuật trước phiên bảo vệ cho từng nhóm và phòng.
+                    Ghi nhận kết quả kiểm tra máy chiếu, mạng, trình diễn kỹ thuật trước phiên bảo vệ cho từng nhóm và phòng.
                   </p>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <select
-                    aria-label="Chọn đồ án Tech-Check"
+                    aria-label="Chọn đồ án kiểm tra kỹ thuật"
                     className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
                     value={tcProjectId}
                     onChange={e => {
@@ -895,7 +921,7 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
                     ))}
                   </select>
                   <select
-                    aria-label="Chọn phòng Tech-Check"
+                    aria-label="Chọn phòng kiểm tra kỹ thuật"
                     className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
                     value={tcRoomId}
                     onChange={e => setTcRoomId(e.target.value)}
@@ -908,43 +934,41 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
                     ))}
                   </select>
                   <select
-                    aria-label="Trạng thái Tech-Check"
+                    aria-label="Trạng thái kiểm tra kỹ thuật"
                     className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
                     value={tcStatus}
                     onChange={e => setTcStatus(e.target.value as 'PASSED' | 'FAILED' | 'PENDING')}
                   >
-                    <option value="PASSED">Đạt (PASSED)</option>
-                    <option value="FAILED">Chưa đạt / Lỗi (FAILED)</option>
-                    <option value="PENDING">Đang chờ (PENDING)</option>
+                    <option value="PASSED">Đạt kiểm tra kỹ thuật</option>
+                    <option value="FAILED">Chưa đạt / Lỗi thiết bị</option>
+                    <option value="PENDING">Đang chờ kiểm tra</option>
                   </select>
                   <input
-                    aria-label="Ghi chú Tech-Check"
+                    aria-label="Ghi chú kiểm tra kỹ thuật"
                     className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
-                    placeholder="Ghi chú kiểm tra (HDMI, mic, wifi…)"
+                    placeholder="Ghi chú kiểm tra (HDMI, micro, wifi…)"
                     value={tcNotes}
                     onChange={e => setTcNotes(e.target.value)}
                   />
                 </div>
                 {tcError && <p role="alert" className="text-xs text-status-error-text">{tcError}</p>}
                 {tcNotice && <p role="status" className="text-xs text-status-success-text">{tcNotice}</p>}
-                <Button size="sm" variant="secondary" disabled={tcBusy || !tcProjectId || !tcRoomId} onClick={() => void handleRecordTechCheck()}>
-                  {tcBusy ? 'Đang lưu…' : 'Ghi nhận kết quả Tech-Check'}
+                <Button size="sm" variant="secondary" className="min-h-11" disabled={tcBusy || !tcProjectId || !tcRoomId} onClick={() => void handleRecordTechCheck()}>
+                  {tcBusy ? 'Đang lưu…' : 'Ghi nhận kết quả kiểm tra kỹ thuật'}
                 </Button>
                 {techChecks.length > 0 && (
                   <ul className="divide-y divide-hairline rounded-xl border border-hairline bg-canvas text-xs">
-                    {techChecks.slice(0, 10).map(item => {
+                    {techChecks.map(item => {
                       const roomCode = rooms.find(r => r.id === item.roomId)?.code ?? `Phòng #${item.roomId}`
                       const proj = published.find(p => p.projectId === item.projectId)
+                      const badge = techCheckMeta(item.status)
                       return (
                         <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                           <span>
                             <strong>{projectDisplay(item.projectId, proj?.projectCode, proj?.projectTitle)}</strong> · {roomCode}
                             {item.notes ? ` — ${item.notes}` : ''}
                           </span>
-                          <StatusBadge
-                            tone={item.status === 'PASSED' ? 'success' : item.status === 'FAILED' ? 'danger' : 'warning'}
-                            label={item.status === 'PASSED' ? 'Đạt Tech-Check' : item.status === 'FAILED' ? 'Lỗi thiết bị' : 'Đang chờ'}
-                          />
+                          <StatusBadge tone={badge.tone} label={badge.label} />
                         </li>
                       )
                     })}

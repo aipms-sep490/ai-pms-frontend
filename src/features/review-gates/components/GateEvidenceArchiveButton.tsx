@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { todayVnIso } from '../../../components/ui/format'
+import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { downloadReviewGateEvidenceArchive } from '../api/review-gates-api'
 
 export function GateEvidenceArchiveButton({ projectId, gateCode, disabled = false }: {
@@ -22,7 +23,7 @@ export function GateEvidenceArchiveButton({ projectId, gateCode, disabled = fals
       anchor.remove()
       window.setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể tải gói minh chứng ZIP.')
+      setError(humanizeHttpError(err, 'Không thể tải gói minh chứng ZIP.'))
     } finally {
       setBusy(false)
     }

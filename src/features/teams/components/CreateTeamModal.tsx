@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Modal } from '../../../components/ui/Modal'
+import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { getSemesterTrackPresets, type AcademicTrackCode, type SemesterTrackPresetDto } from '../../academic/api/academic-blueprints-api'
 
 interface CreateTeamModalProps {
@@ -164,7 +165,7 @@ export function CreateTeamModal({
         })
         onClose()
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Tạo nhóm thất bại.')
+        setError(humanizeHttpError(err, 'Tạo nhóm thất bại.'))
       } finally {
         setIsLoading(false)
       }
@@ -181,7 +182,7 @@ export function CreateTeamModal({
       })
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Tạo nhóm thất bại.')
+      setError(humanizeHttpError(err, 'Tạo nhóm thất bại.'))
     } finally {
       setIsLoading(false)
     }
@@ -255,7 +256,7 @@ export function CreateTeamModal({
                       Định mức: {activePreset.minTeamSize}–{activePreset.maxTeamSize} thành viên · tối thiểu {activePreset.minDistinctMajors} chuyên ngành.
                     </p>
                     {activePreset.hasPublishedBlueprint && (
-                      <p className="rounded-md border border-blue-200 bg-blue-50/70 px-2.5 py-1.5 text-blue-900">
+                      <p className="rounded-md border border-primary/20 bg-primary-subtle px-2.5 py-1.5 text-ink">
                         Khung kế hoạch học vụ cho đường chạy này đã được Khoa công bố. Khi đồ án chuyển sang Đang thực hiện, hệ thống sẽ tự tạo sẵn lịch các cổng kiểm duyệt (G1–G3), Sprint mẫu và công việc lõi bắt buộc.
                         {activePreset.trackCode === 'IT_MKT' && ' Lưu ý: đồ án Liên ngành bắt buộc khai báo ít nhất 1 sản phẩm tích hợp giữa 2 ngành (mã INT-*).'}
                       </p>

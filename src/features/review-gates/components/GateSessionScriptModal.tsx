@@ -3,6 +3,7 @@ import { Link, useInRouterContext } from 'react-router-dom'
 import { env } from '../../../app/config/env'
 import { displayLabel } from '../../../components/ui/display-label'
 import { formatVnDate, formatVnDateTime, todayVnIso } from '../../../components/ui/format'
+import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { GateScriptAiPanel } from '../../ai-suite/DefenseMockPanel'
 import { getPlannerRooms, type RoomDto } from '../../defense/room-planner-api'
 import { localDateTime, toUtcDateTime } from '../../execution/execution-utils'
@@ -197,7 +198,7 @@ export const GateSessionScriptModal: React.FC<GateSessionScriptModalProps> = ({
       setIsSaved(true)
       setTimeout(() => setIsSaved(false), 2500)
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Không thể lưu biên bản phiên. Kiểm tra hình thức, phòng họp, khung giờ và chữ ký xác nhận.')
+      setSaveError(humanizeHttpError(err, 'Không thể lưu biên bản phiên. Kiểm tra hình thức, phòng họp, khung giờ và chữ ký xác nhận.'))
     } finally {
       setSaving(false)
     }

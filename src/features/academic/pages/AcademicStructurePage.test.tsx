@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { HttpError } from '../../../services/http/http-client'
@@ -121,5 +121,45 @@ describe('AcademicStructurePage', () => {
       expect(state.submitRecord).toHaveBeenCalledWith(expect.objectContaining({ kind: 'organization', code: 'FPTU2' }))
       expect(screen.getByText('Đã lưu thay đổi. Danh sách đang được đồng bộ lại từ hệ thống.')).toBeDefined()
     })
+  })
+
+  it('scopes department and major mutation buttons to actorDepartmentId for non-admin department staff (CL-21)', () => {
+    const multiDeptHierarchy = [{
+      organization: hierarchy[0].organization,
+      departments: [
+        hierarchy[0].departments[0],
+        {
+          department: { id: 20, organizationId: 1, organizationCode: 'FPTU', organizationName: 'FPT University', code: 'MKT', name: 'Marketing', description: null, isActive: true, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' },
+          majors: [{ id: 200, departmentId: 20, departmentCode: 'MKT', departmentName: 'Marketing', organizationId: 1, organizationCode: 'FPTU', code: 'DM', name: 'Digital Marketing', description: null, isActive: true, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }],
+        },
+      ],
+    }]
+
+    academicHook.useAcademicStructure.mockReturnValue({
+      ...defaultState(),
+      hierarchy: multiDeptHierarchy,
+      isAdmin: false,
+      actorDepartmentId: 10,
+      canManageAcademicStructure: true,
+      canManageOrganizations: false,
+      context: {
+        user: { roles: ['DEPARTMENT_STAFF'], grantedPermissions: [], effectiveRoles: ['DEPARTMENT_STAFF'] },
+        academic: { department: { id: 10, code: 'SE', name: 'Kỹ thuật phần mềm' } },
+        actions: [{ code: 'manage_academic_structure', allowed: true, reasons: [] }],
+      },
+    })
+
+    renderPage()
+
+    // Own department (10): sees "Thêm chuyên ngành" & Edit/Delete controls
+    const ownMajors = screen.getByTestId('department-10-majors')
+    expect(within(ownMajors).getByRole('button', { name: 'Thêm chuyên ngành' })).toBeTruthy()
+    expect(within(ownMajors).getByRole('button', { name: 'Chỉnh sửa' })).toBeTruthy()
+
+    // Foreign department (20): sees NO "Thêm chuyên ngành" and NO Edit/Delete controls
+    const otherMajors = screen.getByTestId('department-20-majors')
+    expect(within(otherMajors).queryByRole('button', { name: 'Thêm chuyên ngành' })).toBeNull()
+    expect(within(otherMajors).queryByRole('button', { name: 'Chỉnh sửa' })).toBeNull()
+    expect(within(otherMajors).queryByRole('button', { name: 'Xóa' })).toBeNull()
   })
 })

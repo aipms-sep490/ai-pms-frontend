@@ -105,4 +105,75 @@ describe('PreDefenseLockPanel', () => {
     }))
     expect((await screen.findByRole('alert')).textContent).toContain('đã phát sinh phân công chấm')
   })
+
+  it('shows activeMemberCount and SHA-256 file count inside Force-Lock ImpactDiffSheet', async () => {
+    mockedApi.getPreDefenseLockStatus.mockResolvedValue({
+      ...baseStatus,
+      activeMemberCount: 5,
+      draftItems: [
+        {
+          deliverableVersionId: 1,
+          deliverableId: 10,
+          title: 'SRS',
+          versionNumber: 1,
+          versionStatus: 'SUBMITTED',
+          wasRequired: true,
+          files: [
+            { id: 1, fileName: 'srs.pdf', contentType: 'application/pdf', sizeBytes: 1000 },
+            { id: 2, fileName: 'appendix.pdf', contentType: 'application/pdf', sizeBytes: 500 },
+          ],
+        },
+        {
+          deliverableVersionId: 2,
+          deliverableId: 11,
+          title: 'Source',
+          versionNumber: 1,
+          versionStatus: 'SUBMITTED',
+          wasRequired: true,
+          files: [{ id: 3, fileName: 'source.zip', contentType: 'application/zip', sizeBytes: 2048 }],
+        },
+      ],
+    })
+    mockedApi.forceLockFinal.mockResolvedValue({
+      ...baseStatus,
+      projectStatus: 'FINAL_SUBMISSION',
+      lockWorkflowStatus: 'LOCKED',
+      forceLockReason: 'Quá hạn nộp cuối',
+      coldManifestSha256: 'c'.repeat(64),
+    })
+
+    render(<PreDefenseLockPanel projectId={12} mode="department" />)
+    await screen.findByText(/Chờ GVHD ký khóa/i)
+
+    // Without reason, Force-Lock is blocked
+    fireEvent.click(screen.getByRole('button', { name: 'Khóa cưỡng chế (Force-Lock)' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('Vui lòng nhập lý do bắt buộc')
+    expect(mockedApi.forceLockFinal).not.toHaveBeenCalled()
+
+    // With reason, Force-Lock opens ImpactDiffSheet showing member count & SHA-256 file count
+    fireEvent.change(screen.getByLabelText(/Lý do nghiệp vụ/i), { target: { value: 'Quá hạn nộp cuối' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Khóa cưỡng chế (Force-Lock)' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Khóa cưỡng chế hồ sơ (Force-Lock)?' })
+    expect(dialog.textContent).toContain('5 sinh viên hoạt động')
+    expect(dialog.textContent).toContain('3 tệp (SHA-256)')
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận Force-Lock' }))
+
+    await waitFor(() => expect(mockedApi.forceLockFinal).toHaveBeenCalledWith(12, 'Quá hạn nộp cuối', 'tok-1'))
+  })
+
+  it('renders InlineAlert with retry button when initial 500 error occurs instead of returning null', async () => {
+    mockedApi.getPreDefenseLockStatus
+      .mockRejectedValueOnce(new HttpError('Server error', 500))
+      .mockResolvedValueOnce(baseStatus)
+
+    render(<PreDefenseLockPanel projectId={12} mode="supervisor" />)
+
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBeTruthy()
+    const retryBtn = screen.getByRole('button', { name: 'Thử lại' })
+    fireEvent.click(retryBtn)
+
+    expect(await screen.findByText(/Chờ GVHD ký khóa/i)).toBeTruthy()
+    expect(mockedApi.getPreDefenseLockStatus).toHaveBeenCalledTimes(2)
+  })
 })

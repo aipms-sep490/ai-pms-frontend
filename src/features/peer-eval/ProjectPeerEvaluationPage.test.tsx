@@ -145,4 +145,64 @@ describe('ProjectPeerEvaluationPage', () => {
     expect(await screen.findByText(/Không tìm thấy đồ án đang hoạt động/)).toBeTruthy()
     expect(mocks.getMyPeerEvaluation).not.toHaveBeenCalled()
   })
+
+  it.each([
+    { rating: 1, buttonLabel: '1 · Rất thấp' },
+    { rating: 2, buttonLabel: '2 · Thấp' },
+  ])('enforces 30-char live counter and blocks saveDraft & submit for rating $rating until >= 30 chars are entered', async ({ rating, buttonLabel }) => {
+    mocks.getMyPeerEvaluation
+      .mockResolvedValueOnce({ roundId: 3, status: 'NOT_STARTED', submission: null })
+      .mockResolvedValueOnce({
+        roundId: 3, status: 'SUBMITTED',
+        submission: {
+          id: 1, roundId: 3, authorId: 7, status: 'SUBMITTED', concurrencyToken: 'tok-done',
+          updatedAt: '2026-10-05T00:00:00Z', submittedAt: '2026-10-05T00:00:00Z',
+          items: [
+            { targetUserId: 8, rating, comment: 'Trễ hạn 2 sprint liên tiếp và không hoàn thành đầu việc được giao.' },
+            { targetUserId: 9, rating: 4 },
+          ],
+        },
+      })
+    mocks.getPeerRounds.mockResolvedValue(roundsPage([round()]))
+    mocks.savePeerEvaluationDraft.mockResolvedValue({
+      id: 1, roundId: 3, authorId: 7, status: 'DRAFT', concurrencyToken: 'tok-draft', updatedAt: '', submittedAt: null, items: [],
+    })
+    mocks.submitPeerEvaluation.mockResolvedValue({
+      id: 1, roundId: 3, authorId: 7, status: 'SUBMITTED', concurrencyToken: 'tok-done', updatedAt: '', submittedAt: '', items: [],
+    })
+
+    render_()
+    await screen.findByText('Bạn B')
+
+    fireEvent.click(screen.getAllByRole('button', { name: buttonLabel })[0])
+    fireEvent.click(screen.getAllByRole('button', { name: '4 · Tốt' })[1])
+    expect(screen.getByText('0 / 30 ký tự')).toBeTruthy()
+
+    const textareas = screen.getAllByRole('textbox')
+    fireEvent.change(textareas[0], { target: { value: 'Quá ngắn 123456' } })
+    expect(screen.getByText('15 / 30 ký tự')).toBeTruthy()
+
+    // Both saveDraft and submit must be blocked when comment < 30 chars
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu nháp' }))
+    expect(screen.getByRole('alert').textContent).toContain('tối thiểu 30 ký tự')
+    expect(mocks.savePeerEvaluationDraft).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi đánh giá' }))
+    expect(screen.getByRole('alert').textContent).toContain('tối thiểu 30 ký tự')
+    expect(mocks.savePeerEvaluationDraft).not.toHaveBeenCalled()
+    expect(mocks.submitPeerEvaluation).not.toHaveBeenCalled()
+
+    // Once >= 30 chars are entered, live counter updates and submission succeeds
+    const validComment = 'Trễ hạn 2 sprint liên tiếp và không hoàn thành đầu việc được giao.'
+    fireEvent.change(textareas[0], { target: { value: validComment } })
+    expect(screen.getByText(`${validComment.length} / 30 ký tự`)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi đánh giá' }))
+    await waitFor(() => expect(mocks.savePeerEvaluationDraft).toHaveBeenCalledWith(9, 3, [
+      { targetUserId: 8, rating, comment: validComment },
+      { targetUserId: 9, rating: 4, comment: undefined },
+    ], undefined))
+    await waitFor(() => expect(mocks.submitPeerEvaluation).toHaveBeenCalledWith(9, 3, 'tok-draft'))
+    expect(await screen.findByText(/Bạn đã gửi đánh giá đồng đội/)).toBeTruthy()
+  })
 })

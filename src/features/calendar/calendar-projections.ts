@@ -1,3 +1,4 @@
+import { env } from '../../app/config/env'
 import type { Deliverable } from '../deliverables/deliverable-types'
 import type { Meeting } from '../meetings/meeting-types'
 import type { EvaluationAssignment } from '../evaluations/evaluation-types'
@@ -72,7 +73,7 @@ export function scopedCalendarProjection(item: BackendCalendarItem, role: 'stude
             : item.sourceType === 'PROGRESS_REPORT' ? `/project/reports?periodId=${item.sourceId}`
               : item.sourceType === 'REVIEW_GATE' ? '/project/timeline'
                 : item.sourceType === 'CHECKPOINT' ? '/project/gates'
-                  : item.sourceType === 'DEFENSE_SESSION' ? '/project/defense'
+                  : item.sourceType === 'DEFENSE_SESSION' ? (env.defenseScheduleEnabled ? '/project/defense' : '/project/workspace')
                     : item.sourceType === 'EVALUATION_ASSIGNMENT' ? `/evaluator/assignments/${item.sourceId}` : null
   const scopedLink = role === 'lecturer' ? safeInternalDeepLink(item.deepLink) ?? `/supervisor/projects/${item.projectId}/workspace` : deepLink
   if (!scopedLink || (!item.startAt && !item.endAt && !item.dueAt)) return null

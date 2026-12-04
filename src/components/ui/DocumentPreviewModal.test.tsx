@@ -292,4 +292,35 @@ describe('DocumentPreviewModal', () => {
     expect(loadBlob).not.toHaveBeenCalled()
     expect(office.previewOfficeFile).not.toHaveBeenCalled()
   })
+
+  it('captures and restores prior document.body.style.overflow on close instead of clobbering to empty string (CL-19)', async () => {
+    document.body.style.overflow = 'auto'
+    const loadBlob = vi.fn().mockResolvedValue(new Blob(['pdf'], { type: 'application/pdf' }))
+    const { rerender, unmount } = render(
+      <DocumentPreviewModal
+        open
+        fileId={404}
+        onClose={vi.fn()}
+        fileName="overflow-check.pdf"
+        contentType="application/pdf"
+        loadBlob={loadBlob}
+      />,
+    )
+
+    expect(document.body.style.overflow).toBe('hidden')
+
+    rerender(
+      <DocumentPreviewModal
+        open={false}
+        fileId={404}
+        onClose={vi.fn()}
+        fileName="overflow-check.pdf"
+        contentType="application/pdf"
+        loadBlob={loadBlob}
+      />,
+    )
+    expect(document.body.style.overflow).toBe('auto')
+    unmount()
+    document.body.style.overflow = ''
+  })
 })

@@ -97,6 +97,7 @@ export function useAcademicStructure(filters: AcademicFilters = emptyFilters) {
     [context],
   )
   const isAdmin = context?.user.effectiveRoles.includes('ADMIN') ?? false
+  const actorDepartmentId = context?.academic?.department?.id ?? null
 
   return {
     hierarchy,
@@ -108,6 +109,8 @@ export function useAcademicStructure(filters: AcademicFilters = emptyFilters) {
     isForbidden: error instanceof HttpError && error.status === 403,
     isUnauthorized: error instanceof HttpError && error.status === 401,
     isUnauthenticated: !session,
+    isAdmin,
+    actorDepartmentId,
     canManageAcademicStructure,
     canManageOrganizations: canManageAcademicStructure && isAdmin,
     retry,

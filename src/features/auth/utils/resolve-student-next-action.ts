@@ -1,3 +1,4 @@
+import { env } from '../../../app/config/env'
 import type { StudentJourneyState } from '../types/student-journey.types'
 import { studentNavigation } from '../constants/student-navigation'
 
@@ -40,11 +41,17 @@ export function resolveStudentNextAction({ journeyState, projectStatus, hasActiv
     return { label: 'Tiếp tục bản nháp', route: '/project/edit', detail: 'Cập nhật bản nháp hiện có trước khi nộp.' }
   }
   if (journeyState === 'SUPERVISOR_PENDING' && hasActivePrimarySupervisor) {
-    return {
-      label: 'Ký Cam kết nhóm',
-      route: '/project/agreement',
-      detail: 'Tất cả thành viên cần xác nhận Cam kết nhóm để kích hoạt đồ án sang Đang thực hiện.',
-    }
+    return env.workingAgreementEnabled
+      ? {
+          label: 'Ký Cam kết nhóm',
+          route: '/project/agreement',
+          detail: 'Tất cả thành viên cần xác nhận Cam kết nhóm để kích hoạt đồ án sang Đang thực hiện.',
+        }
+      : {
+          label: 'Mở không gian đồ án',
+          route: '/project/workspace',
+          detail: 'Đồ án đã xác nhận GVHD chính và đang chờ kích hoạt sang Đang thực hiện.',
+        }
   }
 
   return { ...details[journeyState], route: configured.route }

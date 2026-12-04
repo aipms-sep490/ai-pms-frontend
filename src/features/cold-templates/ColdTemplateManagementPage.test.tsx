@@ -7,6 +7,9 @@ import type { ColdTemplate } from '../../services/api/cold-templates.api'
 const api = vi.hoisted(() => ({ getColdTemplateItExample: vi.fn(), getColdTemplates: vi.fn(), createColdTemplate: vi.fn() }))
 vi.mock('../../services/api/cold-templates.api', () => api)
 
+const mockEnv = vi.hoisted(() => ({ academicAiAssistantEnabled: true }))
+vi.mock('../../app/config/env', () => ({ env: mockEnv }))
+
 const coldApi = vi.hoisted(() => ({ applyColdChecklist: vi.fn() }))
 vi.mock('../../services/api/cold.api', () => coldApi)
 
@@ -27,10 +30,22 @@ const template: ColdTemplate = {
   reports: [{ code: 'MARKET_RESEARCH', name: 'Market research', required: true }],
 }
 
-beforeEach(() => vi.resetAllMocks())
+beforeEach(() => {
+  vi.resetAllMocks()
+  mockEnv.academicAiAssistantEnabled = true
+})
 afterEach(cleanup)
 
 describe('ColdTemplateManagementPage', () => {
+  it('hides AI draft controls when academicAiAssistantEnabled is false regardless of .env.local', async () => {
+    mockEnv.academicAiAssistantEnabled = false
+    render(<ColdTemplateManagementPage />)
+    await screen.findAllByRole('option', { name: 'Marketing (MKT)' })
+    expect(screen.queryByRole('button', { name: /Soạn mẫu bằng AI/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Chỉnh sửa' }))
+    expect((screen.getByLabelText('Tên template') as HTMLInputElement).disabled).toBe(false)
+  })
+
   it('loads the creation form in view mode while keeping search available', async () => {
     render(<ColdTemplateManagementPage />)
     await screen.findAllByRole('option', { name: 'Marketing (MKT)' })

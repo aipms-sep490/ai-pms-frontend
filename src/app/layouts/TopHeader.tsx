@@ -200,7 +200,7 @@ export function TopHeader({
               aria-expanded={!isSidebarCollapsed}
               aria-controls="main-sidebar"
               title={isSidebarCollapsed ? 'Mở rộng thanh điều hướng (Ctrl+B)' : 'Thu gọn thanh điều hướng (Ctrl+B)'}
-              className="hidden lg:inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-primary-subtle hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary shrink-0"
+              className="hidden lg:inline-flex min-h-11 min-w-11 h-11 w-11 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-primary-subtle hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary shrink-0"
             >
               <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
                 {isSidebarCollapsed ? 'left_panel_open' : 'left_panel_close'}
@@ -260,7 +260,7 @@ export function TopHeader({
             aria-expanded={notificationOpen}
             aria-controls="notification-preview"
             aria-label={unreadCount === null ? 'Mở thông báo học vụ' : `Mở thông báo học vụ, ${unreadCount} chưa đọc${unreadStale ? ', đang chờ đồng bộ' : ''}`}
-            className="relative flex h-10 w-10 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-primary-subtle hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="relative flex min-h-11 min-w-11 h-11 w-11 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-primary-subtle hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <span className="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">notifications</span>
             {unreadCount !== null && unreadCount > 0 && <span aria-hidden="true" className="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger-strong px-1 text-center text-xs font-bold leading-none text-white ring-2 ring-card">{unreadCount > 99 ? '99+' : unreadCount}</span>}

@@ -34,7 +34,7 @@ it('renders Health Pulse, Spec Vault pinned resources, CRITICAL anchored comment
   )
 
   expect(screen.getByText(/Chưa đủ dữ liệu/)).toBeTruthy()
-  expect(screen.getByText(/1 CRITICAL chưa giải quyết/)).toBeTruthy()
+  expect(screen.getByText(/1 góp ý nghiêm trọng chưa giải quyết/)).toBeTruthy()
   expect(screen.getByText(/Cần hỗ trợ — chưa có hoạt động > 10 ngày/)).toBeTruthy()
 
   fireEvent.click(screen.getByRole('button', { name: 'Đánh dấu đã xử lý' }))
@@ -48,4 +48,48 @@ it('renders Health Pulse, Spec Vault pinned resources, CRITICAL anchored comment
     title: 'Drive Spec',
     url: 'https://drive.google.com/spec',
   }))
+})
+
+it('blocks javascript: XSS URLs, renders empty states, confirms pin deletion, shows chat sender/time and sends on Enter', async () => {
+  const onDeletePin = vi.fn().mockResolvedValue(undefined)
+  const onPostMessage = vi.fn().mockResolvedValue(undefined)
+
+  render(
+    <ProjectHubPanel
+      currentUserId={7}
+      pinnedResources={[
+        { id: 1, projectId: 5, resourceType: 'DOC', title: 'Bad Link', url: 'javascript:alert(1)', createdBy: 1, createdAt: '2026-11-20T00:00:00Z' },
+      ]}
+      anchoredComments={[]}
+      activeChannelScope="GENERAL"
+      channelData={{
+        conversationId: 1,
+        projectId: 5,
+        channelScope: 'GENERAL',
+        messages: [
+          { id: 10, conversationId: 1, channelScope: 'GENERAL', sequence: 1, senderId: 7, body: 'Chào nhóm', createdAt: '2026-11-20T08:30:00Z' },
+        ],
+      }}
+      onSelectChannelScope={vi.fn()}
+      onDeletePinnedResource={onDeletePin}
+      onPostChannelMessage={onPostMessage}
+    />,
+  )
+
+  expect(screen.queryByRole('link', { name: 'Mở liên kết' })).toBeNull()
+  expect(screen.getByText('Liên kết không hợp lệ (đã chặn)')).toBeTruthy()
+  expect(screen.getByText(/Chưa có nhận xét ghim nào cho cổng G1/)).toBeTruthy()
+  expect(screen.getByText('Bạn')).toBeTruthy()
+
+  // Delete pin requires modal confirmation
+  fireEvent.click(screen.getByRole('button', { name: 'Gỡ tài nguyên Bad Link' }))
+  expect(onDeletePin).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận gỡ' }))
+  await waitFor(() => expect(onDeletePin).toHaveBeenCalledWith(1))
+
+  // Enter sends channel message
+  const input = screen.getByLabelText('Tin nhắn kênh chuyên môn')
+  fireEvent.change(input, { target: { value: 'Nhắn nhanh bằng Enter' } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  await waitFor(() => expect(onPostMessage).toHaveBeenCalledWith('Nhắn nhanh bằng Enter'))
 })

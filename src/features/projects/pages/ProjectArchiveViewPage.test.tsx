@@ -117,7 +117,7 @@ describe('ProjectArchiveViewPage (TK-W4-05)', () => {
     await waitFor(() => expect(archiveMocks.unarchiveProject).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith(
       '/department/projects/42/governance',
-      expect.objectContaining({ state: expect.objectContaining({ notice: expect.stringContaining('COMPLETED') }) }),
+      expect.objectContaining({ state: expect.objectContaining({ notice: expect.stringContaining('Hoàn thành') }) }),
     ))
   })
 

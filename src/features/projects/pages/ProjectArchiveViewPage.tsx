@@ -84,7 +84,7 @@ export function ProjectArchiveViewPage() {
           : reason instanceof HttpError && reason.status === 404
             ? 'Không tìm thấy đồ án lưu trữ.'
             : reason instanceof HttpError && reason.status === 409
-              ? 'Đồ án này chưa chuyển sang trạng thái Đã lưu trữ (ARCHIVED).'
+              ? 'Đồ án này chưa chuyển sang trạng thái Đã lưu trữ.'
               : 'Không thể tải hồ sơ lưu trữ từ hệ thống.',
       )
     } finally {
@@ -102,8 +102,8 @@ export function ProjectArchiveViewPage() {
     try {
       await unarchiveProject(dossier.id, dossier.concurrencyToken, unarchiveReason.trim())
       setUnarchiveOpen(false)
-      setNotice('Đã khôi phục đồ án về trạng thái Hoàn thành (COMPLETED). Đang chuyển hướng…')
-      navigate(`/department/projects/${dossier.id}/governance`, { state: { notice: 'Đã khôi phục đồ án về trạng thái Hoàn thành (COMPLETED).' } })
+      setNotice('Đã khôi phục đồ án về trạng thái Hoàn thành. Đang chuyển hướng…')
+      navigate(`/department/projects/${dossier.id}/governance`, { state: { notice: 'Đã khôi phục đồ án về trạng thái Hoàn thành.' } })
     } catch (reason) {
       setError(
         reason instanceof HttpError && reason.status === 403
@@ -160,9 +160,9 @@ export function ProjectArchiveViewPage() {
 
       {unarchiveOpen && dossier && (
         <form onSubmit={(e) => void handleUnarchive(e)} className="rounded-xl border border-status-warning-border bg-status-warning-bg p-5 space-y-3 shadow-xs">
-          <h2 className="font-heading text-base font-semibold text-status-warning-text">Xác nhận khôi phục đồ án về Đã hoàn thành (COMPLETED)</h2>
+          <h2 className="font-heading text-base font-semibold text-status-warning-text">Xác nhận khôi phục đồ án về trạng thái Đã hoàn thành</h2>
           <p className="text-sm text-status-warning-text">
-            Chỉ Khoa chủ trì thực hiện khi cần xử lý hậu kiểm đặc biệt. Mọi mốc thời gian hoàn thành gốc và Audit Log sẽ được bảo toàn.
+            Chỉ Khoa chủ trì thực hiện khi cần xử lý hậu kiểm đặc biệt. Mọi mốc thời gian hoàn thành gốc và nhật ký kiểm toán sẽ được bảo toàn.
           </p>
           <label className="block text-sm font-medium text-ink">
             Lý do khôi phục (tối thiểu 10 ký tự)
@@ -196,7 +196,7 @@ export function ProjectArchiveViewPage() {
             <div className="flex flex-wrap items-center gap-2">
               <span className="material-symbols-outlined text-[18px] text-status-success-text" aria-hidden="true">inventory_2</span>
               <StatusBadge tone="neutral" label={projectStatusLabel(dossier.status)} />
-              {dossier.trackCode && <StatusBadge tone="info" label={dossier.trackCode} />}
+              {dossier.trackCode && <StatusBadge tone="info" label={displayLabel(dossier.trackCode)} />}
               {dossier.semesterCode && <span className="text-xs font-medium text-ink-muted">{dossier.semesterCode} · {dossier.semesterName}</span>}
             </div>
             <h2 className="font-heading text-xl font-bold text-ink">{dossier.code} · {dossier.title}</h2>
@@ -390,7 +390,7 @@ export function ProjectArchiveViewPage() {
                               type="button"
                               disabled={downloadingFileId === f.fileId}
                               onClick={() => void handleDownloadArchiveFile(f)}
-                              className="font-semibold text-primary hover:underline disabled:opacity-50"
+                              className="inline-flex min-h-11 items-center rounded-md px-2 font-semibold text-primary hover:bg-primary-subtle disabled:opacity-50"
                             >
                               {downloadingFileId === f.fileId ? 'Đang tải…' : 'Tải xuống'}
                             </button>

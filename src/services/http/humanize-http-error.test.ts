@@ -32,6 +32,15 @@ describe('humanizeHttpError', () => {
     expect(humanizeHttpError(new HttpError('Immutable', 409, { code: 'IMMUTABLE_VERSION' }))).toContain('Nhân bản')
   })
 
+  it('translates AVATAR_VERSION_CONFLICT alongside STALE_CONCURRENCY_TOKEN cleanly (CL-18)', () => {
+    const staleMsg = humanizeHttpError(new HttpError('Stale', 409, { code: 'STALE_CONCURRENCY_TOKEN' }))
+    const avatarConflictMsg = humanizeHttpError(new HttpError('Avatar conflict', 409, { code: 'AVATAR_VERSION_CONFLICT' }))
+    expect(staleMsg).toContain('vừa được cập nhật bởi người khác')
+    expect(avatarConflictMsg).toContain('vừa được cập nhật bởi người khác')
+    expect(avatarConflictMsg).toBe(staleMsg)
+    expect(Object.hasOwn(ERROR_CODE_MAP, 'AVATAR_VERSION_CONFLICT')).toBe(true)
+  })
+
   it('returns the provided fallback for unknown or empty failures', () => {
     expect(humanizeHttpError(null, 'Thử lại sau.')).toBe('Thử lại sau.')
     expect(humanizeHttpError(new Error('Something went wrong internally'), 'Không thể lưu biểu mẫu.')).toBe('Không thể lưu biểu mẫu.')

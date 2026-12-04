@@ -188,6 +188,8 @@ export interface PreDefenseLockStatusDto {
   lastReturnedAt?: string | null
   draftNotes?: string | null
   draftItems?: PreDefenseDraftItemDto[] | null
+  activeMemberCount?: number | null
+  manifestFileCount?: number | null
 }
 
 export const listChecklistTemplates = (params?: { semesterId?: number; trackCode?: string }) => {

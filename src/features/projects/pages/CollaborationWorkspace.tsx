@@ -103,15 +103,15 @@ export function CollaborationWorkspace({ project, team, supervisor, currentUserI
   const normalizedProjectStatus = project.status.replaceAll('_', '').toUpperCase()
   const activationBlocker = normalizedProjectStatus === 'SUPERVISORPENDING'
     ? {
-        code: 'D18_ACTIVATION_LOCK',
-        title: 'Đồ án đang chờ kích hoạt (SUPERVISOR_PENDING)',
-        detail: 'Nhóm cần đủ GVHD/Mentor và toàn bộ thành viên ký Cam kết nhóm (Working Agreement) để mở khóa thao tác thực thi.',
-        actionLabel: 'Mở Cam kết nhóm',
-        actionPath: '/project/agreement',
+        title: 'Đồ án đang chờ kích hoạt',
+        detail: env.workingAgreementEnabled
+          ? 'Nhóm cần đủ GVHD/Mentor và toàn bộ thành viên ký Cam kết nhóm để mở khóa thao tác thực thi.'
+          : 'Nhóm cần hoàn tất xác nhận GVHD/Mentor để mở khóa thao tác thực thi đồ án.',
+        actionLabel: env.workingAgreementEnabled ? 'Mở Cam kết nhóm' : 'Mở không gian đồ án',
+        actionPath: env.workingAgreementEnabled ? '/project/agreement' : '/project/workspace',
       }
     : !['ACTIVE', 'FINALSUBMISSION', 'COMPLETED'].includes(normalizedProjectStatus)
       ? {
-          code: project.status,
           title: 'Đồ án chưa bước vào giai đoạn thực thi',
           detail: 'Một số thao tác công việc và nộp minh chứng đang bị khóa cho đến khi đề cương được Bộ môn phê duyệt và kích hoạt.',
           actionLabel: 'Xem trạng thái đề cương',
@@ -124,7 +124,6 @@ export function CollaborationWorkspace({ project, team, supervisor, currentUserI
     {activationBlocker && (
       <div className="mb-4">
         <ContextualBlockerBanner
-          code={activationBlocker.code}
           title={activationBlocker.title}
           detail={activationBlocker.detail}
           actionLabel={activationBlocker.actionLabel}

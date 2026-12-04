@@ -83,3 +83,32 @@ it('denies non-admin', () => {
   render(<StudentImportDialog onClose={vi.fn()} onImported={vi.fn()} />)
   expect(screen.queryByLabelText('File danh sách sinh viên')).toBeNull(); expect(createButton().disabled).toBe(true)
 })
+
+it('does not expose any VERIFIED checkbox or raw internal codes in prose', () => {
+  render(<StudentImportDialog onClose={vi.fn()} onImported={vi.fn()} />)
+  expect(screen.queryByRole('checkbox', { name: /VERIFIED|đã xác minh/i })).toBeNull()
+  expect(screen.queryByText(/\(PENDING\)/)).toBeNull()
+  expect(screen.queryByText(/ADMIN_NOT_ACADEMIC_AUTHORITY/)).toBeNull()
+  expect(screen.getByText(/Chờ Khoa xác minh/)).toBeTruthy()
+})
+
+it('humanizes 403 and 422 OFFICIAL_ROSTER_REFERENCE_REQUIRED errors cleanly', async () => {
+  mocks.previewStudentImport.mockRejectedValueOnce(
+    new HttpError('Forbidden', 403, { code: 'ADMIN_NOT_ACADEMIC_AUTHORITY' }),
+  )
+  render(<StudentImportDialog onClose={vi.fn()} onImported={vi.fn()} />)
+  selectScope()
+  chooseFile()
+  fireEvent.click(screen.getByRole('button', { name: 'Xem trước danh sách' }))
+  expect((await screen.findByRole('alert')).textContent).toContain('chưa có vai trò Cán bộ Khoa')
+
+  mocks.previewStudentImport.mockResolvedValueOnce({ majorId: 7, majorName: 'SE', departmentName: 'IT', canCommit: true, rows: [{ account, errors: [] }] })
+  mocks.commitStudentImport.mockRejectedValueOnce(
+    new HttpError('Unprocessable', 422, { code: 'OFFICIAL_ROSTER_REFERENCE_REQUIRED' }),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Xem trước danh sách' }))
+  await screen.findByRole('region', { name: 'Danh sách tài khoản sẽ tạo' })
+  fireEvent.click(screen.getByRole('checkbox', { name: /Tôi đã kiểm tra/ }))
+  fireEvent.click(createButton())
+  expect((await screen.findByRole('alert')).textContent).toContain('mã tham chiếu danh sách sinh viên chính thức')
+})

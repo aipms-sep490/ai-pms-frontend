@@ -54,6 +54,22 @@ export function AppLayout() {
   }, [])
 
   useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const mql = window.matchMedia('(min-width: 1024px) and (max-width: 1366px)')
+    const onMediaChange = (event: MediaQueryListEvent) => {
+      try {
+        const saved = window.localStorage.getItem('aipms.sidebar.collapsed')
+        if (saved === '1' || saved === '0') return
+        setIsSidebarCollapsed(event.matches)
+      } catch {
+        setIsSidebarCollapsed(event.matches)
+      }
+    }
+    mql.addEventListener('change', onMediaChange)
+    return () => mql.removeEventListener('change', onMediaChange)
+  }, [])
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'b') {
         const target = event.target as HTMLElement | null
@@ -127,7 +143,7 @@ export function AppLayout() {
             {location.pathname !== '/profile/security' && (
               <Link
                 to="/profile/security"
-                className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover"
+                className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-primary-hover"
               >
                 Đổi mật khẩu ngay
               </Link>

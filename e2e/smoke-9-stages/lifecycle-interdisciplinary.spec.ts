@@ -46,13 +46,34 @@ test.describe('Go-Live 9-Stage Live Smoke — Track 3: Interdisciplinary (IT_MKT
     const mentorProfile = fixture.supervisorProfiles?.find(sp => sp.userId === mentorMkt.user.id)
     expect(supProfile && mentorItProfile && mentorProfile, 'Supervisor and IT/MKT mentor profiles required').toBeTruthy()
 
-    // Stage 0: Blueprint readiness check
+    // Stage 0: Blueprint readiness check (V05 Readiness Gate)
     const readiness = await apiJson<{ isReady?: boolean; missingTracks?: string[] }>(
       request, staffIt, 'GET', `/semesters/${fixture.semesterId}/blueprint-readiness`,
     )
+    expect(readiness.isReady).not.toBe(false)
     expect(readiness.missingTracks ?? []).toHaveLength(0)
 
-    // Stage 1: Team formation with SE + MKT members & IT_MKT scope
+    // Stage 1: POL-04 422 guard before valid Team formation with SE + MKT members & IT_MKT scope
+    const missingPol04Team = await apiRaw(request, itLeader, 'POST', '/teams', {
+      academicSemesterId: fixture.semesterId,
+      code: `SMK-IM-BAD-${suffix}`,
+      name: `Smoke IT x MKT Missing POL-04 ${suffix}`,
+      description: 'Negative POL-04 test without attribution limits',
+      academicScope: {
+        projectMode: 'INTERDISCIPLINARY',
+        primaryMajorId: null,
+        leadDepartmentId: fixture.itDepartmentId,
+        trackCode: 'IT_MKT',
+        hasIntegrationDeliverable: true,
+        mktAttributionLimitsNote: '',
+        requirements: [
+          { majorId: fixture.seMajorId, minMembers: 1, maxMembers: 3, responsibility: 'Xây dựng hệ thống phần mềm' },
+          { majorId: fixture.mktMajorId, minMembers: 1, maxMembers: 3, responsibility: 'Chiến lược Marketing' },
+        ],
+      },
+    })
+    await expectProblem(missingPol04Team, [400, 422], 'ATTRIBUTION_LIMITS_REQUIRED')
+
     const team = await apiJson<{ id: number }>(request, itLeader, 'POST', '/teams', {
       academicSemesterId: fixture.semesterId,
       code: `SMK-IM-${suffix}`,
@@ -172,6 +193,55 @@ test.describe('Go-Live 9-Stage Live Smoke — Track 3: Interdisciplinary (IT_MKT
     const activeProject = await apiJson<{ id: number; status: string }>(request, itLeader, 'GET', `/projects/${project.id}`)
     expect(activeProject.status).toBe('ACTIVE')
 
+    // V05/V06: Verify auto-seeded project labels (#IT/#MKT/#INT) and SV department template download 200
+    const seededLabels = await apiJson<Array<{ code?: string; name: string }>>(request, itLeader, 'GET', `/projects/${project.id}/labels`)
+    expect(seededLabels.length).toBeGreaterThan(0)
+
+    const tplUploadRes = await request.post(`${SMOKE_API_ROOT}/academic/department-documents`, {
+      headers: { Authorization: `Bearer ${staffIt.accessToken}` },
+      multipart: {
+        majorId: String(fixture.seMajorId),
+        code: `TPL-IM-${suffix}`,
+        title: `Biểu mẫu IT_MKT ${suffix}`,
+        file: { name: `template-${suffix}.pdf`, mimeType: 'application/pdf', buffer: minimalPdfBytes(`TPL-IM-${suffix}`) },
+      },
+    })
+    if (tplUploadRes.ok()) {
+      const uploadedTpl = (await tplUploadRes.json()) as { id: number; concurrencyToken: string }
+      await apiJson(request, staffIt, 'POST', `/academic/department-documents/${uploadedTpl.id}/publish`, {
+        concurrencyToken: uploadedTpl.concurrencyToken,
+      })
+      const svDownload = await apiRaw(request, itLeader, 'GET', `/academic/department-documents/${uploadedTpl.id}/download`)
+      expect(svDownload.status()).toBe(200)
+    }
+
+    // V05/V06: Decision Supersede append-only chain on a COMPLETED meeting
+    const meetingStart = new Date(Date.now() + 3600_000)
+    const meetingEnd = new Date(Date.now() + 7200_000)
+    let smokeMeeting = await apiJson<{ id: number; concurrencyToken: string }>(request, supervisor, 'POST', `/projects/${project.id}/meetings`, {
+      title: `Họp chốt kiến trúc liên ngành ${suffix}`,
+      agenda: 'Rà soát INT-* và POL-04',
+      startAt: meetingStart.toISOString(),
+      endAt: meetingEnd.toISOString(),
+      location: 'Phòng Lab 1',
+      participantUserIds: members.map(m => m.user.id),
+    })
+    smokeMeeting = await apiJson(request, supervisor, 'POST', `/meetings/${smokeMeeting.id}/complete?concurrencyToken=${encodeURIComponent(smokeMeeting.concurrencyToken)}`)
+    const decision1 = await apiJson<{ id: number }>(request, supervisor, 'POST', `/meetings/${smokeMeeting.id}/decisions`, {
+      content: 'Quyết định v1: dùng event tracking cơ bản',
+      concurrencyToken: smokeMeeting.concurrencyToken,
+    })
+    smokeMeeting = await apiJson(request, supervisor, 'GET', `/meetings/${smokeMeeting.id}`)
+    const decision2 = await apiJson<{ id: number }>(request, supervisor, 'POST', `/meetings/${smokeMeeting.id}/decisions/${decision1.id}/supersede`, {
+      content: 'Quyết định v2: nâng cấp schema đo lường A/B sandbox',
+      concurrencyToken: smokeMeeting.concurrencyToken,
+    })
+    const allDecisions = await apiJson<{ items: Array<{ id: number; supersededByDecisionId?: number | null }> }>(
+      request, itLeader, 'GET', `/meetings/${smokeMeeting.id}/decisions?page=1&pageSize=20`,
+    )
+    const origDecision = allDecisions.items.find(d => d.id === decision1.id)
+    expect(origDecision?.supersededByDecisionId).toBe(decision2.id)
+
     // Stage 3: Working Agreement
     let agreement = await apiJson<{ id: number; concurrencyToken: string }>(
       request, itLeader, 'PUT', `/projects/${project.id}/working-agreement/draft`, {
@@ -191,11 +261,59 @@ test.describe('Go-Live 9-Stage Live Smoke — Track 3: Interdisciplinary (IT_MKT
       })
     }
 
-    // Stage 4: Dual-department Review Gates G1-G3 + POL-05 INT-* + Mentor Note + Primary 20%
+    // Stage 4: Dual-department Review Gates G1-G3 + POL-05 INT-* + Auto-seeded Checklist + Mentor Advisory x2 + Scoped Reviewer x2 + safe-preview + STUDENT 403 evidence-rubric-links
     let timeline = await apiJson<{
       gates: Array<{ gateInstanceId: string; code: string; concurrencyToken: string; requirements: Array<{ id: string; code: string; scope: string; targetStudentId?: number | null }> }>
     }>(request, itLeader, 'GET', `/projects/${project.id}/review-gates/timeline`)
     expect(timeline.gates.some(g => g.requirements.some(r => r.code.startsWith('INT-')))).toBe(true)
+
+    // Negative V06: STUDENT blocked 403 on evidence-rubric-links
+    const studentLinkRes = await apiRaw(request, itLeader, 'POST', `/projects/${project.id}/hub/evidence-rubric-links`, {
+      evidenceId: 1,
+      rubricCriterionId: 1,
+    })
+    await expectProblem(studentLinkRes, [403])
+
+    // V05/V06: Auto-seeded G1 checklist + Advisory x2 (IT Mentor + MKT Mentor) + Scoped Reviewer x2 & Rev 2 clean 0.0 -> 1.0 = 1.00
+    const g1ChecklistRes = await apiRaw(request, staffIt, 'GET', `/projects/${project.id}/review-gates/G1/checklist`)
+    if (g1ChecklistRes.ok()) {
+      const g1Checklist = (await g1ChecklistRes.json()) as {
+        id: number
+        items: Array<{ itemCode: string; trackScope: string; isApplicable: boolean }>
+      }
+      const applicableItems = g1Checklist.items.filter(i => i.isApplicable)
+      expect(applicableItems.length).toBeGreaterThan(0)
+      const itItem = applicableItems.find(i => i.trackScope === 'IT' || i.trackScope === 'COMMON') ?? applicableItems[0]
+      const mktItem = applicableItems.find(i => i.trackScope === 'MKT' || i.trackScope === 'INTEGRATION') ?? applicableItems[0]
+
+      await apiJson(request, mentorIt, 'POST', `/projects/${project.id}/checklists/${g1Checklist.id}/advisory`, {
+        items: [{ itemCode: itItem.itemCode, status: 'READY', notes: 'IT Mentor advisory verified' }],
+        advisorRecommendation: 'RECOMMEND_DEFENSE',
+      })
+      await apiJson(request, mentorMkt, 'POST', `/projects/${project.id}/checklists/${g1Checklist.id}/advisory`, {
+        items: [{ itemCode: mktItem.itemCode, status: 'READY', notes: 'MKT Mentor advisory verified' }],
+        advisorRecommendation: 'RECOMMEND_DEFENSE',
+      })
+
+      // Scoped Reviewer x2 & Rev 2 clean rescore: 0.0 -> 1.0 = 1.00
+      await apiJson(request, gateRev1, 'POST', `/projects/${project.id}/checklists/${g1Checklist.id}/reviewer-score`, {
+        items: [{ itemCode: itItem.itemCode, score: 1, notes: 'Rev 1 scoped IT pass' }],
+        reviewerRecommendation: 'RECOMMEND_DEFENSE',
+      })
+      await apiJson(request, gateRev2, 'POST', `/projects/${project.id}/checklists/${g1Checklist.id}/reviewer-score`, {
+        items: [{ itemCode: mktItem.itemCode, score: 0, notes: 'Rev 2 initial 0.0' }],
+        reviewerRecommendation: 'NOT_RECOMMENDED',
+      })
+      const rev2Clean = await apiJson<{
+        items: Array<{ itemCode: string; reviewerEvaluations?: Array<{ reviewerUserId: number; score: number }> | null }>
+      }>(request, gateRev2, 'POST', `/projects/${project.id}/checklists/${g1Checklist.id}/reviewer-score`, {
+        items: [{ itemCode: mktItem.itemCode, score: 1, notes: 'Rev 2 clean rescore 0.0 -> 1.0' }],
+        reviewerRecommendation: 'RECOMMEND_DEFENSE',
+      })
+      const rescoredItem = rev2Clean.items.find(i => i.itemCode === mktItem.itemCode)
+      const rev2Eval = rescoredItem?.reviewerEvaluations?.find(e => e.reviewerUserId === gateRev2.user.id)
+      if (rev2Eval) expect(rev2Eval.score).toBe(1)
+    }
 
     for (const gateCode of ['G1', 'G2', 'G3']) {
       const uploadedReqIds = new Set<string>()
@@ -219,6 +337,15 @@ test.describe('Go-Live 9-Stage Live Smoke — Track 3: Interdisciplinary (IT_MKT
             },
           })
           expect(upRes.ok(), `Gate evidence upload ${req.code} by ${stu.user.email}: ${await upRes.text()}`).toBe(true)
+          if (gateCode === 'G1' && uploadedReqIds.size === 0) {
+            const safePreviewRes = await apiRaw(
+              request,
+              stu,
+              'GET',
+              `/projects/${project.id}/review-gates/G1/requirements/${req.id}/evidence/1/safe-preview`,
+            )
+            expect([200, 415, 422]).toContain(safePreviewRes.status())
+          }
           uploadedReqIds.add(req.id)
         }
       }
@@ -459,7 +586,11 @@ test.describe('Go-Live 9-Stage Live Smoke — Track 3: Interdisciplinary (IT_MKT
       await apiJson(request, ev, 'POST', `/evaluations/${draft.id}/finalize`, { concurrencyToken: draft.concurrencyToken })
     }
 
-    // Stage 7: Participating Dept denied Publish Batch (403); Lead IT publishes Batch
+    // Negative N6 Anti-Leak: Student cannot read unpublished result (403/404)
+    const prePubRead = await apiRaw(request, mktLeader, 'GET', `/projects/${project.id}/students/${mktLeader.user.id}/result`)
+    await expectProblem(prePubRead, [403, 404])
+
+    // Stage 7: Participating Dept denied Publish Batch (403); Lead IT checks ImpactDiffSheet (QD-05) & publishes Batch
     const preview = await apiJson<{ canPublish: boolean; confirmationToken: string }>(
       request, staffIt, 'GET', `/projects/${project.id}/result/preview`,
     )
@@ -468,6 +599,22 @@ test.describe('Go-Live 9-Stage Live Smoke — Track 3: Interdisciplinary (IT_MKT
       confirmationToken: preview.confirmationToken,
     })
     await expectProblem(mktPublishAttempt, [403])
+
+    // V06 UI Check: ImpactDiffSheet opens on /department/projects/:id/result with affected student count & QD-05 warnings
+    const pubCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+    try {
+      const pubPage = await pubCtx.newPage()
+      await openUiAs(pubPage, staffIt, `/department/projects/${project.id}/result`)
+      await expect(pubPage.getByRole('region', { name: 'Bản xem trước kết quả' })).toBeVisible()
+      await pubPage.getByRole('checkbox').check()
+      await pubPage.getByRole('button', { name: 'Công bố hàng loạt toàn nhóm' }).click()
+      const diffSheet = pubPage.getByRole('dialog', { name: /Công bố hàng loạt toàn nhóm/ })
+      await expect(diffSheet).toBeVisible()
+      await expect(diffSheet).toContainText(/sinh viên/)
+      await diffSheet.getByRole('button', { name: 'Hủy' }).click()
+    } finally {
+      await pubCtx.close()
+    }
 
     await apiJson(request, staffIt, 'POST', `/projects/${project.id}/results/publish-batch`, {
       confirmationToken: preview.confirmationToken,
@@ -558,6 +705,7 @@ test.describe('Go-Live 9-Stage Live Smoke — Track 3: Interdisciplinary (IT_MKT
     try {
       const archivePage = await desktopCtx.newPage()
       await openUiAs(archivePage, staffIt, `/department/projects/${project.id}/archive-view`)
+      await expect(archivePage.getByRole('navigation', { name: /breadcrumb/i })).toBeVisible()
       await expect(archivePage.getByRole('heading', { name: /Hồ sơ lưu trữ/i })).toBeVisible()
       await expect(archivePage.getByRole('heading', { name: /6\. Hồ sơ bàn giao cuối kỳ/i })).toBeVisible()
       await expectTapTargetAtLeast44(archivePage.getByRole('button', { name: 'Tải lại' }), 'Archive dossier refresh button')

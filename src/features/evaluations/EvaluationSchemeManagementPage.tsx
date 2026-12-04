@@ -41,6 +41,14 @@ const scopeLabel: Record<EvaluationScope, string> = {
   INDIVIDUAL: 'Theo cá nhân',
 }
 
+const BULK_OUTCOME_STATUS_LABELS: Record<string, string> = {
+  APPLIED: 'Đã áp dụng',
+  CREATED: 'Đã tạo',
+  PUBLISHED: 'Đã công bố',
+  SKIPPED: 'Đã bỏ qua',
+  FAILED: 'Thất bại',
+}
+
 function errorMessage(reason: unknown, fallback: string) {
   if (reason instanceof HttpError) {
     if (reason.status === 403) return 'Hệ thống không cấp quyền quản lý phương án đánh giá trong phạm vi đồ án này.'
@@ -212,11 +220,11 @@ function EvaluationSchemeEditor({ projectId }: { projectId: number }) {
   const runBulkApply = async () => {
     if (!periodId) { setBulkError('Chọn đợt đánh giá trước khi áp dụng hàng loạt.'); return }
     if (!bulkUseBlueprint && (!name.trim() || components.length === 0)) {
-      setBulkError('Cần nhập cấu hình phương án mẫu hoặc bật tùy chọn nạp từ AcademicBlueprint đã công bố.')
+      setBulkError('Cần nhập cấu hình phương án mẫu hoặc bật tùy chọn nạp từ Khung kế hoạch học vụ đã công bố.')
       return
     }
     if (!bulkUseBlueprint && policyMode === 'OFFICIAL' && !approvalReference.trim()) {
-      setBulkError('Phương án Chính thức (OFFICIAL) yêu cầu nhập Số quyết định phê duyệt.')
+      setBulkError('Phương án Chính thức yêu cầu nhập Số quyết định phê duyệt.')
       return
     }
     setBulkBusy(true); setBulkError(null); setBulkResult(null)
@@ -242,7 +250,7 @@ function EvaluationSchemeEditor({ projectId }: { projectId: number }) {
       setBulkResult(res)
       await load()
     } catch (reason) {
-      setBulkError(errorMessage(reason, 'Không thể áp dụng hàng loạt phương án đánh giá theo Track.'))
+      setBulkError(errorMessage(reason, 'Không thể áp dụng hàng loạt phương án đánh giá theo Lộ trình.'))
     } finally {
       setBulkBusy(false)
     }
@@ -288,7 +296,7 @@ function EvaluationSchemeEditor({ projectId }: { projectId: number }) {
     })
     if (projectWeight !== 100) issues.push('Tổng trọng số điểm đồ án phải đúng 100%.')
     studentWeights.filter(item => item.total !== 100).forEach(item => issues.push(`Tổng trọng số điểm sinh viên của ngành ${item.major.majorCode} phải đúng 100%.`))
-    if ((creating || policyDirty) && policyMode === 'OFFICIAL' && !approvalReference.trim()) issues.push('Phương án Chính thức (OFFICIAL) bắt buộc nhập Số quyết định phê duyệt.')
+    if ((creating || policyDirty) && policyMode === 'OFFICIAL' && !approvalReference.trim()) issues.push('Phương án Chính thức bắt buộc nhập Số quyết định phê duyệt.')
     return issues
   }
 
@@ -384,8 +392,8 @@ function EvaluationSchemeEditor({ projectId }: { projectId: number }) {
       if (!name.trim()) setName('Phương án đánh giá chuẩn Đơn ngành (30/50/20)')
       const majorId = project.majors[0]?.majorId ?? null
       setComponents([
-        { key: crypto.randomUUID(), name: 'Chấm Nguội Tài liệu (Cold 30%)', scope: 'COMMON', majorId: null, rubricId: pickRubric('COMMON', 'COLD'), projectWeightPercent: 37.5, studentWeightPercent: 30, requiredEvaluators: 2, stage: 'COLD', targetScope: 'PROJECT', isIntegration: false },
-        { key: crypto.randomUUID(), name: 'Bảo vệ Hội đồng (Defense 50%)', scope: 'COMMON', majorId: null, rubricId: pickRubric('COMMON', 'DEFENSE'), projectWeightPercent: 62.5, studentWeightPercent: 50, requiredEvaluators: 2, stage: 'DEFENSE', targetScope: 'PROJECT', isIntegration: false },
+        { key: crypto.randomUUID(), name: 'Chấm nguội tài liệu (30%)', scope: 'COMMON', majorId: null, rubricId: pickRubric('COMMON', 'COLD'), projectWeightPercent: 37.5, studentWeightPercent: 30, requiredEvaluators: 2, stage: 'COLD', targetScope: 'PROJECT', isIntegration: false },
+        { key: crypto.randomUUID(), name: 'Bảo vệ hội đồng (50%)', scope: 'COMMON', majorId: null, rubricId: pickRubric('COMMON', 'DEFENSE'), projectWeightPercent: 62.5, studentWeightPercent: 50, requiredEvaluators: 2, stage: 'DEFENSE', targetScope: 'PROJECT', isIntegration: false },
         { key: crypto.randomUUID(), name: 'Cá nhân Quá trình GVHD (G1–G3 20%)', scope: 'INDIVIDUAL', majorId, rubricId: null, projectWeightPercent: 0, studentWeightPercent: 20, requiredEvaluators: 0, stage: 'ON_GOING', targetScope: 'STUDENT', isIntegration: false },
       ])
       setNotice('Đã áp dụng mẫu chuẩn Đơn ngành CHÍNH THỨC: 30% Chấm trước bảo vệ + 50% Bảo vệ + 20% GVHD Cổng 1–3 (điểm liệt < 4.00). Hãy nhập Số quyết định phê duyệt và kiểm tra Bộ tiêu chí trước khi Lưu.')
@@ -395,8 +403,8 @@ function EvaluationSchemeEditor({ projectId }: { projectId: number }) {
       const majors = project.majors
       const majorShare = majors.length > 0 ? Number((50 / majors.length).toFixed(4)) : 50
       const rows: DraftComponent[] = [
-        { key: crypto.randomUUID(), name: 'Chung — Cold (30% của 40% = 12%, gồm INT-*)', scope: 'COMMON', majorId: null, rubricId: pickRubric('COMMON', 'COLD'), projectWeightPercent: 15, studentWeightPercent: 12, requiredEvaluators: 2, stage: 'COLD', targetScope: 'PROJECT', isIntegration: true },
-        { key: crypto.randomUUID(), name: 'Chung — Defense (70% của 40% = 28%, gồm INT-*)', scope: 'COMMON', majorId: null, rubricId: pickRubric('COMMON', 'DEFENSE'), projectWeightPercent: 35, studentWeightPercent: 28, requiredEvaluators: 2, stage: 'DEFENSE', targetScope: 'PROJECT', isIntegration: true },
+        { key: crypto.randomUUID(), name: 'Chung — Chấm nguội (30% của 40% = 12%, gồm tiêu chí tích hợp)', scope: 'COMMON', majorId: null, rubricId: pickRubric('COMMON', 'COLD'), projectWeightPercent: 15, studentWeightPercent: 12, requiredEvaluators: 2, stage: 'COLD', targetScope: 'PROJECT', isIntegration: true },
+        { key: crypto.randomUUID(), name: 'Chung — Bảo vệ (70% của 40% = 28%, gồm tiêu chí tích hợp)', scope: 'COMMON', majorId: null, rubricId: pickRubric('COMMON', 'DEFENSE'), projectWeightPercent: 35, studentWeightPercent: 28, requiredEvaluators: 2, stage: 'DEFENSE', targetScope: 'PROJECT', isIntegration: true },
       ]
       majors.forEach((m, i) => {
         const projWeight = i === majors.length - 1 ? Number((50 - majorShare * (majors.length - 1)).toFixed(4)) : majorShare
@@ -426,7 +434,7 @@ function EvaluationSchemeEditor({ projectId }: { projectId: number }) {
   }, [components])
 
   const editable = canManage && !conflicted && project !== null && (creating || selected?.status === 'DRAFT')
-  return <WorkspacePage size="wide" className="space-y-5 evaluation-scheme-page academic-capability-page" title="Phương án đánh giá" eyebrow="Đánh giá đồ án" backTo={paths.admin ? '/admin/access' : '/department/portfolio'} backLabel={paths.admin ? 'Quản trị hệ thống' : 'Danh mục đồ án'} description={displayCanManage ? 'Thiết lập các thành phần, trọng số và ngưỡng đạt trước khi phân công người chấm.' : 'Theo dõi các thành phần, trọng số và ngưỡng đạt đã ghi nhận.'} action={<><ButtonLink to={paths.evaluators}>{capabilities.can('manage_evaluators') ? 'Phân công người chấm' : 'Xem phân công người chấm'}</ButtonLink>{displayCanManage && <><Button variant="secondary" disabled={busy || loading || !project || !canManage} onClick={() => { setBulkOpen(true); setBulkError(null); setBulkResult(null); setBulkTrack((project?.majors?.length ?? 0) >= 2 ? 'IT_MKT' : 'IT_ONLY') }} icon="dynamic_feed">Áp dụng hàng loạt theo Track</Button><Button disabled={busy || loading || conflicted || !project || !canManage} onClick={startDraft} icon="add">Tạo bản nháp</Button></>}</>}>
+  return <WorkspacePage size="wide" className="space-y-5 evaluation-scheme-page academic-capability-page" title="Phương án đánh giá" eyebrow="Đánh giá đồ án" backTo={paths.admin ? '/admin/access' : '/department/portfolio'} backLabel={paths.admin ? 'Quản trị hệ thống' : 'Danh mục đồ án'} description={displayCanManage ? 'Thiết lập các thành phần, trọng số và ngưỡng đạt trước khi phân công người chấm.' : 'Theo dõi các thành phần, trọng số và ngưỡng đạt đã ghi nhận.'} action={<><ButtonLink to={paths.evaluators}>{capabilities.can('manage_evaluators') ? 'Phân công người chấm' : 'Xem phân công người chấm'}</ButtonLink>{displayCanManage && <><Button variant="secondary" disabled={busy || loading || !project || !canManage} onClick={() => { setBulkOpen(true); setBulkError(null); setBulkResult(null); setBulkTrack((project?.majors?.length ?? 0) >= 2 ? 'IT_MKT' : 'IT_ONLY') }} icon="dynamic_feed">Áp dụng hàng loạt theo Lộ trình</Button><Button disabled={busy || loading || conflicted || !project || !canManage} onClick={startDraft} icon="add">Tạo bản nháp</Button></>}</>}>
     
     {confirmationDialog}
     <ResourcePermissionNotice loading={capabilities.loading} error={capabilities.error} allowed={canManage} reason={capabilities.reasonLabel('manage_evaluation_scheme')} onRetry={capabilities.retry} />
@@ -456,8 +464,8 @@ function EvaluationSchemeEditor({ projectId }: { projectId: number }) {
                   onChange={e => { setPolicyMode(e.target.value as 'DEMO' | 'OFFICIAL'); setPolicyDirty(true) }}
                   className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink"
                 >
-                  <option value="OFFICIAL">Chính thức (OFFICIAL · Công bố điểm)</option>
-                  <option value="DEMO">Minh họa (DEMO · Không công bố)</option>
+                  <option value="OFFICIAL">Chính thức (Công bố điểm)</option>
+                  <option value="DEMO">Minh họa (Không công bố)</option>
                 </select>
               </label>
               <label className="text-sm font-medium text-ink-soft">
@@ -470,7 +478,7 @@ function EvaluationSchemeEditor({ projectId }: { projectId: number }) {
                 >
                   <option value="POL_SINGLE_30_50_20">Chuẩn Đơn ngành (30/50/20)</option>
                   <option value="POL_INTER_40_40_20">Chuẩn Liên ngành (40[30/70]/40/20)</option>
-                  <option value="COMPONENT_WEIGHTS">Theo trọng số thành phần (DECIMAL_V2)</option>
+                  <option value="COMPONENT_WEIGHTS">Theo trọng số thành phần</option>
                 </select>
               </label>
               <label className="text-sm font-medium text-ink-soft">
@@ -489,7 +497,7 @@ function EvaluationSchemeEditor({ projectId }: { projectId: number }) {
             </div>
             {policyMode === 'OFFICIAL' && (
               <label className="block text-sm font-medium text-ink-soft">
-                Số quyết định phê duyệt (ApprovalReference · bắt buộc)
+                Số quyết định phê duyệt (bắt buộc)
                 <input
                   type="text"
                   value={approvalReference}
@@ -537,7 +545,7 @@ function EvaluationSchemeEditor({ projectId }: { projectId: number }) {
                       <label className="text-sm">Giai đoạn<select aria-label={`Giai đoạn thành phần ${index + 1}`} value={item.stage ?? ''} onChange={event => updateComponent(item.key, { stage: event.target.value || null })} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink disabled:bg-canvas"><option value="">Chưa xác định</option>{item.stage && !(item.stage in evaluationStageLabels) && <option value={item.stage}>{item.stage}</option>}{(Object.keys(evaluationStageLabels) as Array<keyof typeof evaluationStageLabels>).map(stage => <option key={stage} value={stage}>{evaluationStageLabels[stage]}</option>)}</select></label>
                       {item.stage === 'ON_GOING' && <p className="text-xs text-status-warning-text md:col-span-2">Đánh giá quá trình không dùng cho điểm chính thức ở kỳ này (ngoại trừ thành phần 20% điểm quá trình GVHD).</p>}
                       <label className="text-sm">Phạm vi<select value={item.scope} onChange={event => changeScope(item.key, event.target.value as EvaluationScope)} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink disabled:bg-canvas">{(Object.keys(scopeLabel) as EvaluationScope[]).map(scope => <option key={scope} value={scope}>{scopeLabel[scope]}</option>)}</select></label>
-                      <label className="text-sm">Đối tượng chấm (TargetScope)<select value={item.targetScope ?? ''} onChange={event => updateComponent(item.key, { targetScope: (event.target.value || null) as 'PROJECT' | 'MAJOR' | 'STUDENT' | null })} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink disabled:bg-canvas"><option value="">Mặc định theo phạm vi</option><option value="PROJECT">PROJECT (Toàn dự án)</option><option value="MAJOR">MAJOR (Theo ngành)</option><option value="STUDENT">STUDENT (Từng sinh viên)</option></select></label>
+                      <label className="text-sm">Đối tượng chấm<select value={item.targetScope ?? ''} onChange={event => updateComponent(item.key, { targetScope: (event.target.value || null) as 'PROJECT' | 'MAJOR' | 'STUDENT' | null })} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink disabled:bg-canvas"><option value="">Mặc định theo phạm vi</option><option value="PROJECT">Toàn đồ án</option><option value="MAJOR">Theo chuyên ngành</option><option value="STUDENT">Từng sinh viên</option></select></label>
                       <label className="text-sm">Chuyên ngành<select value={item.majorId ?? ''} disabled={item.scope === 'COMMON'} onChange={event => updateComponent(item.key, { majorId: Number(event.target.value) || null })} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink disabled:bg-canvas"><option value="">Không áp dụng</option>{project?.majors.map(major => <option key={major.majorId} value={major.majorId}>{major.majorCode} · {major.majorName}</option>)}</select></label>
                       <label className="text-sm">Bộ tiêu chí đã công bố<select value={item.rubricId ?? 0} onChange={event => { const val = Number(event.target.value); updateComponent(item.key, { rubricId: val > 0 ? val : (isPol03ProcessComponent(item) ? null : 0) }) }} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink disabled:bg-canvas"><option value={0}>{isPol03ProcessComponent(item) ? 'Không cần bộ tiêu chí (GVHD chấm G1–G3)' : 'Chọn bộ tiêu chí'}</option>{item.rubricId != null && item.rubricId > 0 && !rubrics.some(r => r.id === item.rubricId) && <option value={item.rubricId}>Bộ tiêu chí #{item.rubricId}</option>}{rubrics.map(rubric => <option key={rubric.id} value={rubric.id}>{rubric.code} · v{rubric.version}</option>)}</select></label>
                       <label className="text-sm">Trọng số điểm đồ án (%)<input type="number" min="0" max="100" step="0.0001" value={item.projectWeightPercent} disabled={item.scope === 'INDIVIDUAL'} onChange={event => updateComponent(item.key, { projectWeightPercent: Number(event.target.value) })} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 text-ink disabled:bg-canvas" /></label>
@@ -555,10 +563,10 @@ function EvaluationSchemeEditor({ projectId }: { projectId: number }) {
       </form>}</section>
     </div>
     {bulkOpen && (
-      <Modal open title="Áp dụng phương án đánh giá hàng loạt theo Track" busy={bulkBusy} onClose={() => setBulkOpen(false)}>
+      <Modal open title="Áp dụng phương án đánh giá hàng loạt theo Lộ trình" busy={bulkBusy} onClose={() => setBulkOpen(false)}>
         <div className="space-y-4">
           <p className="text-xs text-ink-muted">
-            Áp dụng cấu hình phương án hiện tại (hoặc nạp từ AcademicBlueprint đã công bố) cho toàn bộ đồ án cùng Track đã khóa gói bàn giao cuối trong kỳ. Các đồ án đã có phương án PUBLISHED sẽ được bỏ qua an toàn.
+            Áp dụng cấu hình phương án hiện tại (hoặc nạp từ Khung kế hoạch học vụ đã công bố) cho toàn bộ đồ án cùng lộ trình đã khóa gói bàn giao cuối trong kỳ. Các đồ án đã có phương án công bố sẽ được bỏ qua an toàn.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-sm font-medium text-ink-soft">
@@ -569,21 +577,21 @@ function EvaluationSchemeEditor({ projectId }: { projectId: number }) {
               </select>
             </label>
             <label className="text-sm font-medium text-ink-soft">
-              Track mục tiêu
+              Lộ trình mục tiêu
               <select value={bulkTrack} onChange={e => setBulkTrack(e.target.value as 'IT_ONLY' | 'MKT_ONLY' | 'IT_MKT')} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink">
-                <option value="IT_ONLY">IT_ONLY (Đơn ngành IT)</option>
-                <option value="MKT_ONLY">MKT_ONLY (Đơn ngành MKT)</option>
-                <option value="IT_MKT">IT_MKT (Liên ngành IT + MKT)</option>
+                <option value="IT_ONLY">Đơn ngành CNTT</option>
+                <option value="MKT_ONLY">Đơn ngành Marketing</option>
+                <option value="IT_MKT">Liên ngành CNTT × Marketing</option>
               </select>
             </label>
           </div>
           <label className="flex items-center gap-2 text-sm text-ink-soft">
             <input type="checkbox" checked={bulkUseBlueprint} onChange={e => setBulkUseBlueprint(e.target.checked)} />
-            Nạp cấu hình mẫu từ AcademicBlueprint đã công bố của kỳ/Track
+            Nạp cấu hình mẫu từ Khung kế hoạch học vụ đã công bố của kỳ/lộ trình
           </label>
           <label className="flex items-center gap-2 text-sm text-ink-soft">
             <input type="checkbox" checked={bulkAutoPublish} onChange={e => setBulkAutoPublish(e.target.checked)} />
-            Tự động công bố (Publish) ngay sau khi tạo
+            Tự động công bố ngay sau khi tạo
           </label>
           {bulkError && <p role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg p-3 text-xs text-status-error-text">{bulkError}</p>}
           {bulkResult && (
@@ -596,7 +604,7 @@ function EvaluationSchemeEditor({ projectId }: { projectId: number }) {
                   {bulkResult.outcomes.map(o => (
                     <li key={o.projectId} className="flex justify-between gap-2">
                       <span>{o.projectCode}</span>
-                      <span className="font-mono">{o.status}{o.reason ? ` (${o.reason})` : ''}</span>
+                      <span>{BULK_OUTCOME_STATUS_LABELS[o.status] ?? displayLabel(o.status)}{o.reason ? ` (${o.reason})` : ''}</span>
                     </li>
                   ))}
                 </ul>

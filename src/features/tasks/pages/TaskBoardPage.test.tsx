@@ -254,7 +254,7 @@ describe('TaskBoardPage', () => {
   })
   it('resets page when selecting the signed in member scope', async () => {
     renderBoard(false, '/project/tasks?page=3'); await screen.findByText('Không có công việc phù hợp')
-    fireEvent.click(screen.getByRole('button', { name: 'Của tôi' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Việc của tôi (My Focus)' }))
     await vi.waitFor(() => expect(api.getProjectTasks).toHaveBeenLastCalledWith(9, expect.objectContaining({ page: 1, assigneeUserId: 2 }), expect.any(AbortSignal)))
   })
 
@@ -317,5 +317,30 @@ describe('TaskBoardPage', () => {
 
     // Row 1 also displays total project task count indicator
     expect(screen.getByText(/Tổng số công việc:/)).toBeDefined()
+  })
+
+  it('separates Leader Bar governance controls cleanly from member My Focus / Cả nhóm scope row (CL-16)', async () => {
+    api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: [item], totalCount: 1, totalPages: 1 })
+    const { unmount } = renderBoard(true)
+    await screen.findByText('Phân tích yêu cầu')
+
+    const leaderBar = screen.getByRole('region', { name: 'Thanh điều phối Trưởng nhóm (Leader Bar)' })
+    const scopeGroup = screen.getByRole('group', { name: 'Phạm vi công việc' })
+    expect(leaderBar.contains(scopeGroup)).toBe(false)
+    expect(within(leaderBar).getByRole('button', { name: 'Tạo công việc' })).toBeTruthy()
+    expect(within(leaderBar).getByRole('button', { name: 'Lọc việc bị chặn' })).toBeTruthy()
+    expect(within(scopeGroup).getByRole('button', { name: 'Việc của tôi (My Focus)' })).toBeTruthy()
+    expect(within(scopeGroup).getByRole('button', { name: 'Cả nhóm' })).toBeTruthy()
+
+    // Leader triage toggle filters BLOCKED tasks
+    fireEvent.click(within(leaderBar).getByRole('button', { name: 'Lọc việc bị chặn' }))
+    await waitFor(() => expect(api.getProjectTasks).toHaveBeenLastCalledWith(9, expect.objectContaining({ status: 'BLOCKED' }), expect.any(AbortSignal)))
+    unmount()
+
+    // Ordinary member does NOT see Leader Bar, only member scope row
+    renderBoard(false)
+    await screen.findByText('Phân tích yêu cầu')
+    expect(screen.queryByRole('region', { name: 'Thanh điều phối Trưởng nhóm (Leader Bar)' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Việc của tôi (My Focus)' })).toBeTruthy()
   })
 })

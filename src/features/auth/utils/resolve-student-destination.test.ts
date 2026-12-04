@@ -1,4 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+const envFlags = vi.hoisted(() => ({ workingAgreementEnabled: false }))
+vi.mock('../../../app/config/env', async (importOriginal) => {
+  const { env } = await importOriginal<typeof import('../../../app/config/env')>()
+  return { env: { ...env, get workingAgreementEnabled() { return envFlags.workingAgreementEnabled } } }
+})
 import { studentNavigation } from '../constants/student-navigation'
 import { resolveStudentDestination } from './resolve-student-destination'
 import { resolveStudentNextAction } from './resolve-student-next-action'
@@ -31,5 +36,12 @@ describe('resolveStudentDestination', () => {
       expect(knownStudentRoutes.has(step.route)).toBe(true)
       expect(step.availability).toBe('available')
     }
+  })
+
+  it('gates SUPERVISOR_PENDING agreement CTA behind workingAgreementEnabled', () => {
+    envFlags.workingAgreementEnabled = false
+    expect(resolveStudentNextAction({ journeyState: 'SUPERVISOR_PENDING', hasActivePrimarySupervisor: true }).route).toBe('/project/workspace')
+    envFlags.workingAgreementEnabled = true
+    expect(resolveStudentNextAction({ journeyState: 'SUPERVISOR_PENDING', hasActivePrimarySupervisor: true }).route).toBe('/project/agreement')
   })
 })

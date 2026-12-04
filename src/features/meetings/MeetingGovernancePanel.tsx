@@ -49,11 +49,11 @@ function allowedActionTransitions(current: ProjectActionItem['status']): Project
   }
 }
 
-export function MeetingGovernancePanel({ meeting, concurrencyToken, candidates, canManage, disabled, onChanged }: {
-  meeting: MeetingDetail; concurrencyToken: string; candidates: MeetingCandidate[]; canManage: boolean; disabled: boolean; onChanged: () => void
+export function MeetingGovernancePanel({ meeting, concurrencyToken, candidates, canManage, notesLocked = false, disabled, onChanged }: {
+  meeting: MeetingDetail; concurrencyToken: string; candidates: MeetingCandidate[]; canManage: boolean; notesLocked?: boolean; disabled: boolean; onChanged: () => void
 }) {
   const access = useContext(ExecutionAccessContext)
-  const routeBase = access?.routeBase ?? `/projects/${meeting.projectId}`
+  const routeBase = access?.routeBase ?? '/project'
   const canCreateTask = access
     ? !access.readOnly && (access.actor === 'supervisor' || access.canManageStructure)
     : canManage
@@ -158,6 +158,7 @@ export function MeetingGovernancePanel({ meeting, concurrencyToken, candidates, 
 
   function saveDecision(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!mayRecordDecision) return
     const content = decision.trim()
     if (!content) return
     void run(async () => {
@@ -169,6 +170,7 @@ export function MeetingGovernancePanel({ meeting, concurrencyToken, candidates, 
 
   function submitSupersedeDecision(event: FormEvent<HTMLFormElement>, originalId: number) {
     event.preventDefault()
+    if (!mayRecordDecision) return
     const content = supersedeContent.trim()
     if (!content) return
     void run(async () => {
@@ -306,7 +308,7 @@ export function MeetingGovernancePanel({ meeting, concurrencyToken, candidates, 
     }, 'Đã cập nhật trạng thái công việc. Dữ liệu cuộc họp đang được tải lại.')
   }
 
-  const mayRecordDecision = canManage && meeting.status === 'COMPLETED'
+  const mayRecordDecision = canManage && meeting.status === 'COMPLETED' && !notesLocked
   const mayManageActions = canManage && meeting.status !== 'CANCELLED'
   const controlsDisabled = disabled || busy || awaitingRefresh
   const isSubmitDisabled = controlsDisabled || !title.trim() || Boolean(dueAtError) || (canCreateTask && createTaskOnSubmit && !selectedMilestoneId && milestones.length > 0)
@@ -346,6 +348,11 @@ export function MeetingGovernancePanel({ meeting, concurrencyToken, candidates, 
                 >
                   {decisionOpen ? 'Đóng nhập kết luận' : 'Ghi kết luận'}
                 </button>
+              )}
+              {canManage && meeting.status === 'COMPLETED' && notesLocked && (
+                <span className="text-xs font-medium text-status-warning-text">
+                  Biên bản đã khóa — mở khóa biên bản để ghi mới hoặc thay thế kết luận.
+                </span>
               )}
             </div>
             {decisions.length ? (

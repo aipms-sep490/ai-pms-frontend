@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { HttpError } from '../../services/http/http-client'
 import { hasMappedHttpErrorCode, humanizeHttpError } from '../../services/http/humanize-http-error'
 import { createRoom, deactivateRoom, getRooms, updateRoom } from './defense-api'
@@ -11,25 +11,49 @@ type Draft = {
   capacity: string
   status: string
   roomClusterType: string
-  equipmentTags: string
+  equipmentTags: string[]
 }
-const blank: Draft = { code: '', building: '', floor: '2', capacity: '30', status: 'ACTIVE', roomClusterType: '', equipmentTags: '' }
+const EQUIPMENT_PRESETS = ['Máy chiếu', 'HDMI', 'Loa/Mic', 'Wi-Fi ổn định', 'Màn hình phụ'] as const
+const blank: Draft = { code: '', building: '', floor: '2', capacity: '30', status: 'ACTIVE', roomClusterType: '', equipmentTags: [] }
 const statusLabel: Record<string, string> = { ACTIVE: 'Hoạt động', MAINTENANCE: 'Bảo trì', INACTIVE: 'Ngừng dùng' }
-const clusterLabel: Record<string, string> = { IT: 'Cụm IT', MKT: 'Cụm MKT', INTERDISCIPLINARY: 'Liên ngành' }
+const clusterLabel: Record<string, string> = { IT: 'Cụm IT', MKT: 'Cụm MKT', INTERDISCIPLINARY: 'Liên ngành', GENERAL: 'Chung' }
 
 function parseEquipmentTags(raw?: string | null): string[] {
   if (!raw?.trim()) return []
   try {
     const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string' && x.trim().length > 0) : []
+    return Array.isArray(parsed)
+      ? parsed.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).map(x => x.trim())
+      : []
   } catch {
     return []
   }
 }
 
-function serializeEquipmentTags(input: string): string | null {
-  const tags = input.split(',').map(t => t.trim()).filter(Boolean)
-  return tags.length > 0 ? JSON.stringify(tags) : null
+function normalizeEquipmentTags(tags?: string[] | null, rawJson?: string | null): string[] {
+  const source = Array.isArray(tags) ? tags : parseEquipmentTags(rawJson)
+  const unique: string[] = []
+  const seen = new Set<string>()
+  for (const item of source) {
+    const clean = item.trim()
+    if (!clean) continue
+    const key = clean.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    unique.push(clean)
+  }
+  return unique
+}
+
+function serializeEquipmentTags(tags: string[]): string | null {
+  const normalized = normalizeEquipmentTags(tags)
+  return normalized.length > 0 ? JSON.stringify(normalized) : null
+}
+
+function sameEquipmentTags(a: RoomDto, b: RoomDto): boolean {
+  const left = normalizeEquipmentTags(a.equipmentTags, a.equipmentTagsJson)
+  const right = normalizeEquipmentTags(b.equipmentTags, b.equipmentTagsJson)
+  return left.length === right.length && left.every((tag, idx) => tag === right[idx])
 }
 
 const fromRoom = (room: RoomDto): Draft => ({
@@ -39,7 +63,7 @@ const fromRoom = (room: RoomDto): Draft => ({
   capacity: String(room.capacity),
   status: room.status,
   roomClusterType: room.roomClusterType ?? '',
-  equipmentTags: parseEquipmentTags(room.equipmentTagsJson).join(', '),
+  equipmentTags: normalizeEquipmentTags(room.equipmentTags, room.equipmentTagsJson),
 })
 
 function errorText(reason: unknown): string {
@@ -57,16 +81,48 @@ export function RoomCatalogPanel({ rooms, onChanged }: { rooms: RoomDto[]; onCha
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<RoomDto | null>(null)
   const [draft, setDraft] = useState<Draft>(blank)
+  const [customTagInput, setCustomTagInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [uncertain, setUncertain] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [confirmId, setConfirmId] = useState<number | null>(null)
+  const customTagInputId = useId()
 
   const choose = (room: RoomDto | null) => {
-    setEditing(room); setDraft(room ? fromRoom(room) : blank)
+    setEditing(room); setDraft(room ? fromRoom(room) : blank); setCustomTagInput('')
     setError(''); setSuccess(''); setUncertain(false); setConfirmId(null)
   }
+
+  const toggleEquipmentTag = (tag: string) => {
+    setDraft(current => {
+      const exists = current.equipmentTags.some(item => item.toLowerCase() === tag.toLowerCase())
+      return {
+        ...current,
+        equipmentTags: exists
+          ? current.equipmentTags.filter(item => item.toLowerCase() !== tag.toLowerCase())
+          : [...current.equipmentTags, tag],
+      }
+    })
+  }
+
+  const addCustomEquipmentTag = () => {
+    const clean = customTagInput.trim()
+    if (!clean) return
+    setDraft(current => ({
+      ...current,
+      equipmentTags: normalizeEquipmentTags([...current.equipmentTags, clean]),
+    }))
+    setCustomTagInput('')
+  }
+
+  const removeEquipmentTag = (tag: string) => {
+    setDraft(current => ({
+      ...current,
+      equipmentTags: current.equipmentTags.filter(item => item !== tag),
+    }))
+  }
+
   const valid = draft.code.trim().length > 0 && draft.code.trim().length <= 50
     && draft.building.trim().length > 0 && draft.building.trim().length <= 50
     && Number.isInteger(Number(draft.floor)) && Number(draft.floor) >= 0 && Number(draft.floor) <= 100
@@ -76,6 +132,7 @@ export function RoomCatalogPanel({ rooms, onChanged }: { rooms: RoomDto[]; onCha
     setBusy(true); setError(''); setSuccess('')
     let sent = false
     try {
+      const normalizedTags = normalizeEquipmentTags(draft.equipmentTags)
       const input: SaveRoomRequest = {
         code: draft.code.trim(),
         building: draft.building.trim(),
@@ -84,14 +141,17 @@ export function RoomCatalogPanel({ rooms, onChanged }: { rooms: RoomDto[]; onCha
         status: draft.status,
         concurrencyToken: editing?.concurrencyToken,
         roomClusterType: draft.roomClusterType || null,
-        equipmentTagsJson: serializeEquipmentTags(draft.equipmentTags),
+        equipmentTags: normalizedTags,
+        equipmentTagsJson: serializeEquipmentTags(normalizedTags),
       }
       const result = editing ? await updateRoom(editing.id, input) : await createRoom(input)
       sent = true
       const persisted = (await getRooms()).find(room => room.id === result.id)
       if (!persisted || persisted.code !== result.code || persisted.building !== result.building
         || persisted.floor !== result.floor || persisted.capacity !== result.capacity
-        || persisted.status !== result.status) throw new Error('Room readback mismatch')
+        || persisted.status !== result.status
+        || (persisted.roomClusterType ?? null) !== (result.roomClusterType ?? null)
+        || !sameEquipmentTags(persisted, result)) throw new Error('Room readback mismatch')
       choose(null); onChanged(); setSuccess(`Đã xác minh phòng ${persisted.code} trong danh mục.`)
     } catch (reason) {
       if (sent) { setUncertain(true); setError('Đã gửi thay đổi nhưng chưa xác minh được danh mục. Tải lại trước khi thao tác tiếp.') }
@@ -127,7 +187,7 @@ export function RoomCatalogPanel({ rooms, onChanged }: { rooms: RoomDto[]; onCha
     {open && <div className="mt-4 space-y-4">
       <div className="max-h-56 overflow-auto rounded-xl border border-hairline">
         {rooms.length === 0 ? <p className="p-3 text-sm text-ink-muted">Chưa có phòng.</p> : rooms.map(room => {
-          const tags = parseEquipmentTags(room.equipmentTagsJson)
+          const tags = normalizeEquipmentTags(room.equipmentTags, room.equipmentTagsJson)
           return <div key={room.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline p-3 text-sm last:border-b-0">
             <span className="flex flex-wrap items-center gap-1.5">
               <span><strong>{room.code}</strong> · {room.building} · tầng {room.floor} · {room.capacity} chỗ · {statusLabel[room.status] ?? room.status}</span>
@@ -172,16 +232,80 @@ export function RoomCatalogPanel({ rooms, onChanged }: { rooms: RoomDto[]; onCha
             <select value={draft.roomClusterType} disabled={busy || uncertain} onChange={event => setDraft(current => ({ ...current, roomClusterType: event.target.value }))}
               className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink">
               <option value="">— Không giới hạn cụm —</option>
+              <option value="GENERAL">Chung (GENERAL)</option>
               <option value="IT">Cụm IT (Lab / Demo kỹ thuật)</option>
               <option value="MKT">Cụm MKT (Trình chiếu / Truyền thông)</option>
               <option value="INTERDISCIPLINARY">Liên ngành IT–MKT</option>
             </select>
           </label>
-          <label className="text-sm font-semibold sm:col-span-3">Thiết bị phòng (phân cách bằng dấu phẩy)
-            <input type="text" value={draft.equipmentTags} disabled={busy || uncertain} placeholder="VD: Projector 4K, HDMI, Loa hội trường, Wifi 6"
-              onChange={event => setDraft(current => ({ ...current, equipmentTags: event.target.value }))}
-              className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink" />
-          </label>
+          <div className="space-y-2 text-sm font-semibold sm:col-span-3">
+            <span className="block">Thiết bị phòng</span>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Chọn nhanh thiết bị phòng">
+              {EQUIPMENT_PRESETS.map(preset => {
+                const selected = draft.equipmentTags.some(tag => tag.toLowerCase() === preset.toLowerCase())
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    aria-pressed={selected}
+                    disabled={busy || uncertain}
+                    onClick={() => toggleEquipmentTag(preset)}
+                    className={`min-h-9 rounded-full border px-3 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                      selected
+                        ? 'border-primary bg-primary-subtle text-primary'
+                        : 'border-hairline bg-card text-ink-soft hover:border-primary'
+                    }`}
+                  >
+                    {selected ? `✓ ${preset}` : `+ ${preset}`}
+                  </button>
+                )
+              })}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor={customTagInputId} className="sr-only">Thêm thiết bị tùy chỉnh</label>
+              <input
+                id={customTagInputId}
+                type="text"
+                value={customTagInput}
+                disabled={busy || uncertain}
+                placeholder="Thêm thiết bị khác (VD: Bảng trắng, Camera)…"
+                onChange={event => setCustomTagInput(event.target.value)}
+                onKeyDown={event => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    addCustomEquipmentTag()
+                  }
+                }}
+                className="min-h-11 flex-1 rounded-lg border border-hairline bg-card px-3 font-normal text-ink"
+              />
+              <button
+                type="button"
+                disabled={busy || uncertain || !customTagInput.trim()}
+                onClick={addCustomEquipmentTag}
+                className="min-h-11 rounded-lg border border-hairline bg-card px-3 text-xs font-semibold text-primary hover:border-primary disabled:opacity-50"
+              >
+                Thêm thiết bị
+              </button>
+            </div>
+            {draft.equipmentTags.length > 0 && (
+              <div className="flex flex-wrap gap-1.5" aria-label="Thiết bị đã chọn">
+                {draft.equipmentTags.map(tag => (
+                  <span key={tag} className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary-subtle px-2.5 py-1 text-xs font-medium text-primary">
+                    <span>{tag}</span>
+                    <button
+                      type="button"
+                      disabled={busy || uncertain}
+                      aria-label={`Xóa thiết bị ${tag}`}
+                      onClick={() => removeEquipmentTag(tag)}
+                      className="inline-flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold text-primary hover:bg-card"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
         <button type="button" onClick={() => void save()} disabled={busy || uncertain || !valid}
           className="mt-3 min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50">{editing ? 'Lưu phòng' : 'Tạo phòng'}</button>

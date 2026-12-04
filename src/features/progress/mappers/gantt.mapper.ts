@@ -61,7 +61,7 @@ export function calculateDurationDays(
 ): number {
   const start = parseDateSafe(startInput)
   const due = parseDateSafe(dueInput)
-  if (!start || !due) return 1
+  if (!start || !due) return 0
   const diffMs = due.getTime() - start.getTime()
   if (diffMs <= 0) return 1
   return Math.max(1, Math.round(diffMs / MS_PER_DAY))
@@ -71,6 +71,7 @@ export interface CriticalPathResult {
   criticalPathDays: number
   criticalTaskIds: Set<number>
   orderedPathIds: number[]
+  hasCycle: boolean
 }
 
 /**
@@ -80,7 +81,7 @@ export interface CriticalPathResult {
 export function computeCriticalPath(tasks: readonly TimelineTaskDto[]): CriticalPathResult {
   const active = tasks.filter(t => t.status !== 'CANCELLED')
   if (active.length === 0) {
-    return { criticalPathDays: 0, criticalTaskIds: new Set(), orderedPathIds: [] }
+    return { criticalPathDays: 0, criticalTaskIds: new Set(), orderedPathIds: [], hasCycle: false }
   }
 
   const durationById = new Map<number, number>()
@@ -124,7 +125,7 @@ export function computeCriticalPath(tasks: readonly TimelineTaskDto[]): Critical
     visited.add(u)
     const finishU = earliestFinish.get(u) ?? 0
     for (const v of dependents.get(u) ?? []) {
-      const candidate = finishU + (durationById.get(v) ?? 1)
+      const candidate = finishU + (durationById.get(v) ?? 0)
       if (candidate > (earliestFinish.get(v) ?? 0)) {
         earliestFinish.set(v, candidate)
         bestPredecessor.set(v, u)
@@ -135,11 +136,14 @@ export function computeCriticalPath(tasks: readonly TimelineTaskDto[]): Critical
     }
   }
 
-  // Find sink node with maximum earliest finish (tie-break deterministically by smaller id)
+  const hasCycle = visited.size < active.length
+
+  // Find sink node with maximum earliest finish ONLY over visited (acyclic) nodes
   let bestEndId: number | null = null
   let maxDays = 0
-  for (const [id, finish] of earliestFinish.entries()) {
-    if (finish > maxDays || (finish === maxDays && (bestEndId === null || id < bestEndId))) {
+  for (const id of visited) {
+    const finish = earliestFinish.get(id) ?? 0
+    if (finish > maxDays || (finish > 0 && finish === maxDays && (bestEndId === null || id < bestEndId))) {
       maxDays = finish
       bestEndId = id
     }
@@ -148,14 +152,14 @@ export function computeCriticalPath(tasks: readonly TimelineTaskDto[]): Critical
   const orderedPathIds: number[] = []
   const criticalTaskIds = new Set<number>()
   let cursor = bestEndId
-  while (cursor !== null && !criticalTaskIds.has(cursor)) {
+  while (cursor !== null && visited.has(cursor) && !criticalTaskIds.has(cursor)) {
     criticalTaskIds.add(cursor)
     orderedPathIds.push(cursor)
     cursor = bestPredecessor.get(cursor) ?? null
   }
   orderedPathIds.reverse()
 
-  return { criticalPathDays: maxDays, criticalTaskIds, orderedPathIds }
+  return { criticalPathDays: maxDays, criticalTaskIds, orderedPathIds, hasCycle }
 }
 
 export function mapTimelineTaskToGantt(

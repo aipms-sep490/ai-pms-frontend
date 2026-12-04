@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import censusCsv from '../../../docs/uiux/ROUTE_CENSUS.csv?raw'
 import {
   mvpRoutes,
   getStudentNavItems,
@@ -97,12 +98,61 @@ describe('routes.config', () => {
 
     it('does not expose unknown URLs in a page title', () => {
       expect(getBreadcrumbForPath('/unknown/route')).toBe('Trang không tồn tại')
+      expect(getBreadcrumbForPath('/preview/workflows')).toBe('Trang không tồn tại')
       expect(getBreadcrumbForPath('/academic')).toBe('Cấu trúc đào tạo')
       expect(getBreadcrumbForPath('/academic/governance')).toBe('Quản lý học vụ')
       expect(getBreadcrumbForPath('/department/student-qualifications')).toBe('Xác minh điều kiện tham gia')
       expect(getBreadcrumbForPath('/project/source')).toBe('Chọn cách đăng ký đồ án')
       expect(getBreadcrumbForPath('/project/ai')).toBe(env.aiAdvisoryEnabled ? 'Trợ lý AI và phân tích' : 'Trang không tồn tại')
       expect(getBreadcrumbForPath('/department/projects/7/risk')).toBe(env.aiAdvisoryEnabled ? 'Phân tích rủi ro đồ án' : 'Trang không tồn tại')
+    })
+
+    it.each([
+      ['/project/archive-view', 'Hồ sơ lưu trữ đồ án'],
+      ['/supervisor/projects/12/archive-view', 'Hồ sơ lưu trữ đồ án'],
+      ['/mentor/projects/12/majors/3/milestones', 'Mốc tiến độ'],
+      ['/mentor/projects/12/majors/3/milestones/99', 'Mốc tiến độ'],
+      ['/mentor/projects/12/majors/3/gantt', 'Biểu đồ tiến độ (Gantt)'],
+      ['/mentor/projects/12/majors/3/deliverables', 'Sản phẩm bàn giao'],
+      ['/mentor/projects/12/majors/3/files', 'Kho tệp đồ án'],
+      ['/mentor/projects/12/majors/3/contributions', 'Đóng góp thành viên'],
+      ['/mentor/projects/12/majors/3/review-gates', 'Cổng thẩm định (Review Gates)'],
+      ['/department/projects/12/review-gates', 'Cổng thẩm định (Review Gates)'],
+    ])('resolves CL-19 route %s to Vietnamese breadcrumb "%s"', (pathname, expected) => {
+      expect(getBreadcrumbForPath(pathname)).toBe(expected)
+    })
+
+    it('resolves every non-redirect, enabled real route in ROUTE_CENSUS.csv to a valid breadcrumb (never "Trang không tồn tại")', () => {
+      const lines = censusCsv.trim().split(/\r?\n/).slice(1)
+      expect(lines.length).toBeGreaterThanOrEqual(160)
+
+      const unresolved: string[] = []
+      for (const line of lines) {
+        const match = line.match(/^\d+,"([^"]+)","[^"]*","([^"]+)","[^"]*","[^"]*","([^"]+)",\d+$/)
+        expect(match, `Invalid CSV row: ${line}`).not.toBeNull()
+        const [, resolvedPath, component, featureFlag] = match!
+
+        if (component === 'NotFoundPage' || component === 'Navigate') continue
+        // Skip routes whose breadcrumb is intentionally gated behind a disabled feature flag in current env
+        if (featureFlag === 'env.academicAiAssistantEnabled' && !env.academicAiAssistantEnabled) continue
+        if (featureFlag === 'env.aiAdvisoryEnabled || env.aiProgressRiskEnabled' && !(env.aiAdvisoryEnabled || env.aiProgressRiskEnabled)) continue
+
+        const candidates = resolvedPath.includes('?')
+          ? [
+              resolvedPath.replace(/\/:[^/]+\?/g, '').replace(/:[^/]+/g, '12'),
+              resolvedPath.replace(/:[^/]+\?/g, '12').replace(/:[^/]+/g, '12'),
+            ]
+          : [resolvedPath.replace(/:[^/]+/g, '12')]
+
+        for (const samplePath of candidates) {
+          const crumb = getBreadcrumbForPath(samplePath)
+          if (crumb === 'Trang không tồn tại') {
+            unresolved.push(`${resolvedPath} -> ${samplePath}`)
+          }
+        }
+      }
+
+      expect(unresolved).toEqual([])
     })
   })
 })

@@ -110,13 +110,13 @@ export function ProjectBlueprintSummaryCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-ink">Khung kế hoạch học vụ (AcademicBlueprint)</h2>
+            <h2 className="text-base font-semibold text-ink">Khung kế hoạch học vụ (Blueprint)</h2>
             {snapshot.isApplied ? (
-              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+              <span className="rounded-full border border-status-success-border bg-status-success-bg px-2.5 py-0.5 text-xs font-medium text-status-success-text">
                 Đã áp dụng · v{snapshot.blueprintVersion}
               </span>
             ) : (
-              <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800">
+              <span className="rounded-full border border-status-warning-border bg-status-warning-bg px-2.5 py-0.5 text-xs font-medium text-status-warning-text">
                 Chưa áp dụng khung
               </span>
             )}
@@ -146,7 +146,7 @@ export function ProjectBlueprintSummaryCard({
               type="button"
               disabled={busy}
               onClick={() => void handleDryRun()}
-              className="rounded-lg border border-teal-600 px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50 disabled:opacity-50"
+              className="min-h-11 rounded-lg border border-status-success-border bg-card px-3.5 py-1.5 text-xs font-semibold text-status-success-text hover:bg-status-success-bg disabled:opacity-50"
             >
               Xem trước lộ trình (Dry-Run)
             </button>
@@ -154,7 +154,7 @@ export function ProjectBlueprintSummaryCard({
               type="button"
               disabled={busy}
               onClick={() => void handleApply()}
-              className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+              className="min-h-11 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
             >
               Áp dụng Blueprint ngay
             </button>
@@ -163,12 +163,12 @@ export function ProjectBlueprintSummaryCard({
       </div>
 
       {error && (
-        <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+        <div role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg px-3 py-2 text-xs text-status-error-text">
           {error}
         </div>
       )}
       {notice && (
-        <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+        <div role="status" className="rounded-lg border border-status-success-border bg-status-success-bg px-3 py-2 text-xs text-status-success-text">
           {notice}
         </div>
       )}
@@ -182,7 +182,7 @@ export function ProjectBlueprintSummaryCard({
           </div>
 
           {integrationItems.length > 0 && (
-            <div className="rounded-lg border border-blue-200 bg-blue-50/50 px-3 py-2 text-blue-950">
+            <div className="rounded-lg border border-primary/20 bg-primary-subtle px-3 py-2 text-ink">
               <strong>Sản phẩm tích hợp liên ngành bắt buộc:</strong>{' '}
               {integrationItems.map(item => `${item.code} — ${item.title}`).join('; ')}
             </div>
@@ -204,7 +204,7 @@ export function ProjectBlueprintSummaryCard({
             Mô phỏng áp dụng (chưa ghi dữ liệu) — Blueprint v{dryRun.blueprintVersion}: {dryRun.gates.length} cổng kiểm duyệt, {dryRun.sprints.length} Sprint, {dryRun.coreTasks.length} công việc lõi
           </div>
           {dryRun.preservedCustomizedItems.length > 0 && (
-            <p className="text-emerald-700">
+            <p className="text-status-success-text">
               Bảo toàn nguyên vẹn {dryRun.preservedCustomizedItems.length} mục nhóm đã tự tùy chỉnh: {dryRun.preservedCustomizedItems.join(', ')}
             </p>
           )}

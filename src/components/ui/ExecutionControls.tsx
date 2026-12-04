@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 interface UndoableToastProps {
   message: string
@@ -9,19 +9,27 @@ interface UndoableToastProps {
 
 export function UndoableToast({ message, durationMs = 5000, onUndo, onExpire }: UndoableToastProps) {
   const [visible, setVisible] = useState(true)
+  const onExpireRef = useRef(onExpire)
+
+  useEffect(() => {
+    onExpireRef.current = onExpire
+  }, [onExpire])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setVisible(false)
-      onExpire?.()
+      onExpireRef.current?.()
     }, durationMs)
     return () => window.clearTimeout(timer)
-  }, [durationMs, onExpire])
+  }, [durationMs])
 
   if (!visible) return null
 
   return (
-    <div role="status" className="fixed bottom-5 right-5 z-50 flex items-center gap-3 rounded-lg bg-slate-900 px-4 py-3 text-xs text-white shadow-xl">
+    <div
+      role="status"
+      className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[var(--z-index-modal)] flex items-center gap-3 rounded-lg border border-brand-navy-raised bg-brand-navy px-4 py-2.5 text-xs text-on-navy shadow-xl"
+    >
       <span>{message}</span>
       <button
         type="button"
@@ -29,7 +37,7 @@ export function UndoableToast({ message, durationMs = 5000, onUndo, onExpire }: 
           setVisible(false)
           void onUndo()
         }}
-        className="rounded bg-blue-600 px-2.5 py-1 font-semibold text-white hover:bg-blue-500"
+        className="min-h-11 rounded-md bg-primary px-3 py-1.5 font-semibold text-white transition-colors hover:bg-primary-hover"
       >
         Hoàn tác (5s)
       </button>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { displayLabel } from '../../../components/ui/display-label'
 import { httpGet } from '../../../services/http/http-client'
 import { listDepartmentDocuments, type DepartmentDocument } from '../../department-documents/department-documents-api'
@@ -38,6 +38,12 @@ const requirementScopes: RequirementScope[] = [
 ]
 
 const verificationModes: VerificationMode[] = ['HUMAN', 'SYSTEM', 'SYSTEM + HUMAN']
+
+const VERIFICATION_MODE_LABELS: Record<VerificationMode, string> = {
+  HUMAN: 'Thẩm định thủ công (Phản biện)',
+  SYSTEM: 'Kiểm tra tự động bởi hệ thống',
+  'SYSTEM + HUMAN': 'Kết hợp Hệ thống & Phản biện',
+}
 
 const REQUIREMENT_CODE_REGEX = /^[A-Z0-9][A-Z0-9_-]{1,31}$/
 
@@ -104,6 +110,55 @@ export function GateRequirementDrawer({
   const [studentOptions, setStudentOptions] = useState<Array<{ userId: number; studentCode?: string | null; fullName: string }>>([])
   const [templateDocumentId, setTemplateDocumentId] = useState<string>(String(requirement?.templateDocumentId ?? ''))
   const [deptDocs, setDeptDocs] = useState<Array<{ doc: DepartmentDocument; majorCode: string | null }>>([])
+  const drawerRef = useRef<HTMLDivElement>(null)
+  const onCloseRef = useRef(onClose)
+
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
+
+  useEffect(() => {
+    if (!isOpen) return
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const originalOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    const focusables = () =>
+      drawerRef.current?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )
+    const initial = focusables()
+    if (initial && initial.length > 0) initial[0].focus()
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onCloseRef.current()
+        return
+      }
+      if (event.key === 'Tab') {
+        const nodes = focusables()
+        if (!nodes || nodes.length === 0) return
+        const first = nodes[0]
+        const last = nodes[nodes.length - 1]
+        if (event.shiftKey) {
+          if (document.activeElement === first || !drawerRef.current?.contains(document.activeElement)) {
+            event.preventDefault()
+            last.focus()
+          }
+        } else if (document.activeElement === last || !drawerRef.current?.contains(document.activeElement)) {
+          event.preventDefault()
+          first.focus()
+        }
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = originalOverflow
+      window.removeEventListener('keydown', onKeyDown)
+      if (opener?.isConnected) opener.focus()
+    }
+  }, [isOpen])
 
   useEffect(() => {
     if (!isOpen || scope !== 'INDIVIDUAL' || targetCardinality === 'EACH_STUDENT' || studentOptions.length > 0) return
@@ -225,7 +280,7 @@ export function GateRequirementDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-ink/40 backdrop-blur-[2px] transition-all"
+      className="fixed inset-0 z-[var(--z-index-modal)] flex justify-end bg-ink/40 backdrop-blur-[2px] transition-all"
       onClick={event => {
         if (event.target === event.currentTarget) onClose()
       }}
@@ -233,7 +288,7 @@ export function GateRequirementDrawer({
       aria-modal="true"
       aria-labelledby="requirement-drawer-title"
     >
-      <div className="flex h-full w-full max-w-lg flex-col bg-card p-6 shadow-2xl sm:border-l sm:border-hairline">
+      <div ref={drawerRef} className="flex h-full w-full max-w-lg flex-col bg-card p-6 shadow-2xl sm:border-l sm:border-hairline">
         <div className="flex items-center justify-between border-b border-hairline pb-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-primary">
@@ -299,7 +354,7 @@ export function GateRequirementDrawer({
                 required
                 value={title}
                 onChange={e => setTitle(e.target.value)}
-                placeholder="Ví dụ: Software Requirement Specification (SRS v1.0)"
+                placeholder="Ví dụ: Đặc tả yêu cầu phần mềm (SRS v1.0)"
                 className="mt-1.5 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 py-2.5 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
             </div>
@@ -353,8 +408,8 @@ export function GateRequirementDrawer({
                   onChange={e => setTargetCardinality(e.target.value as 'PROJECT' | 'EACH_STUDENT')}
                   className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 py-2 text-sm text-ink"
                 >
-                  <option value="EACH_STUDENT">Tự động sinh cho từng thành viên (EACH_STUDENT)</option>
-                  <option value="PROJECT">Chỉ định 1 sinh viên cụ thể (PROJECT)</option>
+                  <option value="EACH_STUDENT">Tự động sinh cho từng thành viên</option>
+                  <option value="PROJECT">Chỉ định 1 sinh viên cụ thể</option>
                 </select>
               </div>
             )}
@@ -429,7 +484,7 @@ export function GateRequirementDrawer({
 
             <div>
               <label htmlFor="req-verification" className="block text-xs font-semibold text-ink-soft">
-                Phương thức xác thực (Verification Mode) *
+                Phương thức xác thực *
               </label>
               <select
                 id="req-verification"
@@ -439,12 +494,12 @@ export function GateRequirementDrawer({
               >
                 {verificationModes.map(m => (
                   <option key={m} value={m}>
-                    {m}
+                    {VERIFICATION_MODE_LABELS[m] ?? displayLabel(m)}
                   </option>
                 ))}
               </select>
               <p className="mt-1 text-xs text-ink-muted">
-                HUMAN: Phải do Reviewer được phân công xác nhận; SYSTEM: Kiểm tra tự động từ hệ thống.
+                Thủ công: Phải do Phản biện được phân công xác nhận; Tự động: Kiểm tra tự động từ hệ thống.
               </p>
             </div>
 
@@ -480,10 +535,10 @@ export function GateRequirementDrawer({
                   onChange={e => setRequired(e.target.checked)}
                   className="h-4 w-4 rounded text-primary focus:ring-primary"
                 />
-                Yêu cầu bắt buộc (Mandatory)
+                Yêu cầu bắt buộc
               </label>
               <p className="mt-1 text-xs text-ink-muted">
-                Nếu không đạt yêu cầu này, nhóm không đủ điều kiện (Not Eligible) để được Reviewer xét PASS.
+                Nếu không đạt yêu cầu này, nhóm chưa đủ điều kiện để được Phản biện xét Đạt.
               </p>
             </div>
           </div>

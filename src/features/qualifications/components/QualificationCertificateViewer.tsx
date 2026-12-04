@@ -39,7 +39,7 @@ export function QualificationCertificateViewer({ qualificationId }: { qualificat
     finally { lock.current = false; if (current === version.current) setBusy(false) }
   }
   return <><Button className="mt-3 min-h-11" variant="secondary" onClick={() => { setOpen(true); void read() }}>Xem chứng chỉ</Button>
-    {open && <Modal open title="Chứng chỉ của sinh viên" onClose={close} busy={busy}>
+    {open && <Modal open={!previewOpen} title="Chứng chỉ của sinh viên" onClose={close} busy={busy}>
       {busy && <p role="status" className="text-sm text-ink-muted">Đang xử lý chứng chỉ…</p>}
       {error && <div role="alert" className="space-y-2 rounded-lg border border-status-error-border bg-status-error-bg p-3 text-sm text-status-error-text"><p>{error}</p><Button variant="secondary" disabled={busy} onClick={() => void read()}>Tải lại chứng chỉ</Button></div>}
       {notice && (

@@ -1,10 +1,10 @@
 import { isValidElement } from 'react'
 import { matchRoutes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-const flags = vi.hoisted(() => ({ resultCorrectionEnabled: true, defenseScheduleEnabled: true }))
+const flags = vi.hoisted(() => ({ resultCorrectionEnabled: true, defenseScheduleEnabled: true, workingAgreementEnabled: true }))
 vi.mock('../../app/config/env', async importOriginal => {
   const { env } = await importOriginal<typeof import('../../app/config/env')>()
-  return { env: { ...env, get resultCorrectionEnabled() { return flags.resultCorrectionEnabled }, get defenseScheduleEnabled() { return flags.defenseScheduleEnabled } } }
+  return { env: { ...env, get resultCorrectionEnabled() { return flags.resultCorrectionEnabled }, get defenseScheduleEnabled() { return flags.defenseScheduleEnabled }, get workingAgreementEnabled() { return flags.workingAgreementEnabled } } }
 })
 import { resolveNotificationLink } from './notification-link-resolver'
 import { appRouter } from '../../app/router'
@@ -45,7 +45,7 @@ const cases: Array<[string[], string, Partial<Record<string, string>>]> = [
 const rows = cases.flatMap(([types, entity, destinations]) => types.map(type => ({ type, entity, destinations })))
 const roles = ['STUDENT', 'LECTURER', 'DEPARTMENT_STAFF', 'ADMIN']
 const item = (type: string, entity: string, id: number | null = 17) => ({ notificationType: type, relatedEntityType: entity, relatedEntityId: id })
-beforeEach(() => { flags.resultCorrectionEnabled = true; flags.defenseScheduleEnabled = true })
+beforeEach(() => { flags.resultCorrectionEnabled = true; flags.defenseScheduleEnabled = true; flags.workingAgreementEnabled = true })
 
 describe('recipient notification destinations', () => {
   it.each(rows)('maps $type for every identity to the intended screen or null', ({ type, entity, destinations }) => {
@@ -138,5 +138,13 @@ describe('recipient notification destinations', () => {
     flags.resultCorrectionEnabled = false
     expect(resolveNotificationLink(item('APPEAL_WINDOW_OPENED', 'PROJECT'), ['STUDENT'])).toBeNull()
     expect(resolveNotificationLink(item('APPEAL_SUPERVISOR_ERRATA', 'PROJECT'), ['DEPARTMENT_STAFF'])).toBeNull()
+  })
+
+  it('gates WORKING_AGREEMENT_PUBLISHED behind workingAgreementEnabled', () => {
+    flags.workingAgreementEnabled = true
+    expect(resolveNotificationLink(item('WORKING_AGREEMENT_PUBLISHED', 'PROJECT'), ['STUDENT'])?.url).toBe('/project/agreement')
+    flags.workingAgreementEnabled = false
+    expect(resolveNotificationLink(item('WORKING_AGREEMENT_PUBLISHED', 'PROJECT'), ['STUDENT'])).toBeNull()
+    expect(resolveNotificationLink(item('WORKING_AGREEMENT_PUBLISHED', 'WORKING_AGREEMENT'), ['LECTURER'])).toBeNull()
   })
 })

@@ -37,10 +37,11 @@ test.describe('Go-Live 9-Stage Live Smoke — Track 1: Single Major (IT_ONLY)', 
     const supProfile = fixture.supervisorProfiles?.find(sp => sp.userId === supervisor.user.id)
     expect(supProfile, 'Supervisor profile for smoke.sup.it required in fixture').toBeTruthy()
 
-    // Stage 0: Blueprint readiness + real browser UI login + mobile tap-target check (ISS-X-92)
+    // Stage 0: Blueprint readiness Gate + real browser UI login + mobile tap-target check (ISS-X-92)
     const readiness = await apiJson<{ isReady?: boolean; missingTracks?: string[] }>(
       request, staffIt, 'GET', `/semesters/${fixture.semesterId}/blueprint-readiness`,
     )
+    expect(readiness.isReady).not.toBe(false)
     expect(readiness.missingTracks ?? []).toHaveLength(0)
     await apiJson(request, staffIt, 'GET', `/academic/semesters/${fixture.semesterId}/track-presets`)
 
@@ -149,6 +150,53 @@ test.describe('Go-Live 9-Stage Live Smoke — Track 1: Single Major (IT_ONLY)', 
     )
     expect(activeProject.status).toBe('ACTIVE')
 
+    // V05/V06: Auto-seeded labels, SV template download 200, and Decision Supersede
+    const seededLabels = await apiJson<Array<{ code?: string; name: string }>>(request, leader, 'GET', `/projects/${project.id}/labels`)
+    expect(Array.isArray(seededLabels)).toBe(true)
+
+    const tplUploadRes = await request.post(`${SMOKE_API_ROOT}/academic/department-documents`, {
+      headers: { Authorization: `Bearer ${staffIt.accessToken}` },
+      multipart: {
+        majorId: String(fixture.seMajorId),
+        code: `TPL-IT-${suffix}`,
+        title: `Biểu mẫu IT_ONLY ${suffix}`,
+        file: { name: `template-it-${suffix}.pdf`, mimeType: 'application/pdf', buffer: minimalPdfBytes(`TPL-IT-${suffix}`) },
+      },
+    })
+    if (tplUploadRes.ok()) {
+      const uploadedTpl = (await tplUploadRes.json()) as { id: number; concurrencyToken: string }
+      await apiJson(request, staffIt, 'POST', `/academic/department-documents/${uploadedTpl.id}/publish`, {
+        concurrencyToken: uploadedTpl.concurrencyToken,
+      })
+      const svDownload = await apiRaw(request, leader, 'GET', `/academic/department-documents/${uploadedTpl.id}/download`)
+      expect(svDownload.status()).toBe(200)
+    }
+
+    const meetingStart = new Date(Date.now() + 3600_000)
+    const meetingEnd = new Date(Date.now() + 7200_000)
+    let smokeMeeting = await apiJson<{ id: number; concurrencyToken: string }>(request, supervisor, 'POST', `/projects/${project.id}/meetings`, {
+      title: `Họp chốt phạm vi IT_ONLY ${suffix}`,
+      agenda: 'Rà soát kiến trúc và phân công',
+      startAt: meetingStart.toISOString(),
+      endAt: meetingEnd.toISOString(),
+      location: 'Phòng 302',
+      participantUserIds: [leader.user.id, member1.user.id, member2.user.id],
+    })
+    smokeMeeting = await apiJson(request, supervisor, 'POST', `/meetings/${smokeMeeting.id}/complete?concurrencyToken=${encodeURIComponent(smokeMeeting.concurrencyToken)}`)
+    const dec1 = await apiJson<{ id: number }>(request, supervisor, 'POST', `/meetings/${smokeMeeting.id}/decisions`, {
+      content: 'Kết luận v1: triển khai REST API cơ bản',
+      concurrencyToken: smokeMeeting.concurrencyToken,
+    })
+    smokeMeeting = await apiJson(request, supervisor, 'GET', `/meetings/${smokeMeeting.id}`)
+    const dec2 = await apiJson<{ id: number }>(request, supervisor, 'POST', `/meetings/${smokeMeeting.id}/decisions/${dec1.id}/supersede`, {
+      content: 'Kết luận v2: bổ sung ProblemDetails & Idempotency-Key',
+      concurrencyToken: smokeMeeting.concurrencyToken,
+    })
+    const decPage = await apiJson<{ items: Array<{ id: number; supersededByDecisionId?: number | null }> }>(
+      request, leader, 'GET', `/meetings/${smokeMeeting.id}/decisions?page=1&pageSize=20`,
+    )
+    expect(decPage.items.find(d => d.id === dec1.id)?.supersededByDecisionId).toBe(dec2.id)
+
     // Stage 3: Working Agreement publish + all members accept
     let agreement = await apiJson<{ id: number; version: number; concurrencyToken: string }>(
       request, leader, 'PUT', `/projects/${project.id}/working-agreement/draft`, {
@@ -174,6 +222,13 @@ test.describe('Go-Live 9-Stage Live Smoke — Track 1: Single Major (IT_ONLY)', 
     }>(request, leader, 'GET', `/projects/${project.id}/review-gates/timeline`)
     expect(timeline.gates.length).toBeGreaterThanOrEqual(3)
 
+    // Negative V06: STUDENT blocked 403 on evidence-rubric-links
+    const studentLinkRes = await apiRaw(request, leader, 'POST', `/projects/${project.id}/hub/evidence-rubric-links`, {
+      evidenceId: 1,
+      rubricCriterionId: 1,
+    })
+    await expectProblem(studentLinkRes, [403])
+
     // Negative D17 COI: Primary Supervisor cannot be assigned as Gate Reviewer
     const coiGate = await apiRaw(request, staffIt, 'POST', '/review-gates/assignments', {
       projectId: String(project.id),
@@ -183,11 +238,29 @@ test.describe('Go-Live 9-Stage Live Smoke — Track 1: Single Major (IT_ONLY)', 
     })
     await expectProblem(coiGate, [403, 409])
 
-    const teamSessions = [leader, member1, member2]
+    let activeTeamSessions = [leader, member1, member2]
     for (const gateCode of ['G1', 'G2', 'G3']) {
+      // V06 withdraw-member check before G3: student denied 403, Lead Dept withdraws member2 cleanly leaving >= minMembers (2)
+      if (gateCode === 'G3') {
+        const studentWithdraw = await apiRaw(request, leader, 'POST', `/projects/${project.id}/roster/withdraw-member`, {
+          studentUserId: member2.user.id,
+          reason: 'Student cannot withdraw member directly',
+        })
+        await expectProblem(studentWithdraw, [403])
+
+        const withdrawn = await apiJson<{ studentUserId: number; waivedGateRequirements: number }>(
+          request, staffIt, 'POST', `/projects/${project.id}/roster/withdraw-member`, {
+            studentUserId: member2.user.id,
+            reason: 'Sinh viên bảo lưu học kỳ (V06 smoke)',
+          },
+        )
+        expect(withdrawn.studentUserId).toBe(member2.user.id)
+        activeTeamSessions = [leader, member1]
+      }
+
       // Upload team-level requirements as leader, then each student's INDIVIDUAL requirement from their own timeline
       const uploadedReqIds = new Set<string>()
-      for (const stu of teamSessions) {
+      for (const stu of activeTeamSessions) {
         const stuTimeline = await apiJson<typeof timeline>(request, stu, 'GET', `/projects/${project.id}/review-gates/timeline`)
         const stuGate = stuTimeline.gates.find(g => g.code === gateCode)!
         for (const req of stuGate.requirements) {
@@ -207,6 +280,15 @@ test.describe('Go-Live 9-Stage Live Smoke — Track 1: Single Major (IT_ONLY)', 
             },
           })
           expect(upRes.ok(), `Gate evidence upload ${req.code} by ${stu.user.email}: ${await upRes.text()}`).toBe(true)
+          if (gateCode === 'G1' && uploadedReqIds.size === 0) {
+            const safePreviewRes = await apiRaw(
+              request,
+              stu,
+              'GET',
+              `/projects/${project.id}/review-gates/G1/requirements/${req.id}/evidence/1/safe-preview`,
+            )
+            expect([200, 415, 422]).toContain(safePreviewRes.status())
+          }
           uploadedReqIds.add(req.id)
         }
       }
@@ -240,8 +322,8 @@ test.describe('Go-Live 9-Stage Live Smoke — Track 1: Single Major (IT_ONLY)', 
         })
       }
 
-      // Primary Supervisor finalizes 20% POL-03 score for each member at each gate
-      for (const stu of [leader, member1, member2]) {
+      // Primary Supervisor finalizes 20% POL-03 score for each active member at each gate
+      for (const stu of activeTeamSessions) {
         const saved = await apiJson<{ concurrencyToken: string }>(
           request, supervisor, 'PUT', `/projects/${project.id}/gates/${gate.gateInstanceId}/individual-process-scores/${stu.user.id}`, {
             score: 8.5,
@@ -430,11 +512,27 @@ test.describe('Go-Live 9-Stage Live Smoke — Track 1: Single Major (IT_ONLY)', 
     const prePubRead = await apiRaw(request, leader, 'GET', `/projects/${project.id}/students/${leader.user.id}/result`)
     await expectProblem(prePubRead, [403, 404])
 
-    // Stage 7: Publish Results & verify Student UI + Tap Targets + PĐT XLSX export
+    // Stage 7: Verify ImpactDiffSheet -> Publish Results & verify Student UI + Tap Targets + PĐT XLSX export
     const preview = await apiJson<{ canPublish: boolean; confirmationToken: string }>(
       request, staffIt, 'GET', `/projects/${project.id}/result/preview`,
     )
     expect(preview.canPublish).toBe(true)
+
+    const pubCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+    try {
+      const pubPage = await pubCtx.newPage()
+      await openUiAs(pubPage, staffIt, `/department/projects/${project.id}/result`)
+      await expect(pubPage.getByRole('region', { name: 'Bản xem trước kết quả' })).toBeVisible()
+      await pubPage.getByRole('checkbox').check()
+      await pubPage.getByRole('button', { name: 'Công bố kết quả đồ án' }).click()
+      const singleSheet = pubPage.getByRole('dialog', { name: /Công bố kết quả đồ án/ })
+      await expect(singleSheet).toBeVisible()
+      await expect(singleSheet).toContainText(/sinh viên/)
+      await singleSheet.getByRole('button', { name: 'Hủy' }).click()
+    } finally {
+      await pubCtx.close()
+    }
+
     await apiJson(request, staffIt, 'POST', `/projects/${project.id}/results/publish-batch`, {
       confirmationToken: preview.confirmationToken,
     })
@@ -550,6 +648,7 @@ test.describe('Go-Live 9-Stage Live Smoke — Track 1: Single Major (IT_ONLY)', 
     try {
       const archivePage = await staffCtx.newPage()
       await openUiAs(archivePage, staffIt, `/department/projects/${project.id}/archive-view`)
+      await expect(archivePage.getByRole('navigation', { name: /breadcrumb/i })).toBeVisible()
       await expect(archivePage.getByRole('heading', { name: /Hồ sơ lưu trữ/i })).toBeVisible()
       await expect(archivePage.getByRole('heading', { name: /7\. Tổng hợp Phúc khảo/i })).toBeVisible()
       await expectTapTargetAtLeast44(

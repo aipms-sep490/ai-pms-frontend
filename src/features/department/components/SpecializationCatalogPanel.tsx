@@ -170,11 +170,11 @@ export function SpecializationCatalogPanel({ departmentId, majors, onClose, onCh
           </div>
         )}
 
-        <form className="grid gap-3 rounded-xl border border-hairline bg-slate-50/60 p-4 sm:grid-cols-2" onSubmit={event => void handleSubmit(event)}>
+        <form className="grid gap-3 rounded-xl border border-hairline bg-canvas p-4 sm:grid-cols-2" onSubmit={event => void handleSubmit(event)}>
           <label className="text-sm font-medium">
             Mã chuyên ngành hẹp *
             <input
-              className="mt-1 block w-full rounded-lg border border-hairline bg-white px-3 py-2 text-sm"
+              className="mt-1 block w-full rounded-lg border border-hairline bg-card px-3 py-2 text-sm text-ink"
               value={code}
               onChange={event => setCode(event.target.value)}
               placeholder="Ví dụ: SE-WEB, MKT-DIG"
@@ -186,7 +186,7 @@ export function SpecializationCatalogPanel({ departmentId, majors, onClose, onCh
           <label className="text-sm font-medium">
             Tên chuyên ngành hẹp *
             <input
-              className="mt-1 block w-full rounded-lg border border-hairline bg-white px-3 py-2 text-sm"
+              className="mt-1 block w-full rounded-lg border border-hairline bg-card px-3 py-2 text-sm text-ink"
               value={name}
               onChange={event => setName(event.target.value)}
               placeholder="Ví dụ: Kỹ thuật Web & Cloud"
@@ -198,7 +198,7 @@ export function SpecializationCatalogPanel({ departmentId, majors, onClose, onCh
           <label className="text-sm font-medium">
             Áp dụng cho ngành (tùy chọn)
             <select
-              className="mt-1 block w-full rounded-lg border border-hairline bg-white px-3 py-2 text-sm"
+              className="mt-1 block w-full rounded-lg border border-hairline bg-card px-3 py-2 text-sm text-ink"
               value={majorId}
               onChange={event => setMajorId(event.target.value)}
               disabled={busy}
@@ -210,7 +210,7 @@ export function SpecializationCatalogPanel({ departmentId, majors, onClose, onCh
           <label className="text-sm font-medium">
             Mô tả ngắn
             <input
-              className="mt-1 block w-full rounded-lg border border-hairline bg-white px-3 py-2 text-sm"
+              className="mt-1 block w-full rounded-lg border border-hairline bg-card px-3 py-2 text-sm text-ink"
               value={description}
               onChange={event => setDescription(event.target.value)}
               placeholder="Ghi chú phạm vi chuyên môn"

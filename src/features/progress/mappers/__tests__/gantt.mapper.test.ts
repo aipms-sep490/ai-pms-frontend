@@ -3,6 +3,7 @@ import {
   mapGanttTimeline,
   calculateSemesterWeek,
   calculateDurationWeeks,
+  calculateDurationDays,
   computeCriticalPath,
 } from '../gantt.mapper'
 import type {
@@ -145,6 +146,7 @@ describe('gantt.mapper', () => {
         criticalPathDays: 0,
         criticalTaskIds: new Set(),
         orderedPathIds: [],
+        hasCycle: false,
       })
 
       const parallelResult = computeCriticalPath([
@@ -155,6 +157,46 @@ describe('gantt.mapper', () => {
       expect(parallelResult.criticalPathDays).toBe(19)
       expect(parallelResult.orderedPathIds).toEqual([1, 2])
       expect(parallelResult.criticalTaskIds.has(3)).toBe(false)
+      expect(parallelResult.hasCycle).toBe(false)
+    })
+
+    it('detects dependency cycles and computes critical path strictly over acyclic visited nodes (CL-17)', () => {
+      // Pure cycle: 1 <-> 2
+      const pureCycle = computeCriticalPath([
+        { id: 1, title: 'A', status: 'TODO', startAt: '2026-08-01T00:00:00Z', dueAt: '2026-08-11T00:00:00Z', assignees: [], dependencies: [{ dependsOnTaskId: 2, dependencyType: 'FINISH_TO_START' }] },
+        { id: 2, title: 'B', status: 'TODO', startAt: '2026-08-01T00:00:00Z', dueAt: '2026-08-11T00:00:00Z', assignees: [], dependencies: [{ dependsOnTaskId: 1, dependencyType: 'FINISH_TO_START' }] },
+      ])
+      expect(pureCycle.hasCycle).toBe(true)
+      expect(pureCycle.criticalPathDays).toBe(0)
+      expect(pureCycle.orderedPathIds).toEqual([])
+      expect(pureCycle.criticalTaskIds.size).toBe(0)
+
+      // Partial cycle: acyclic 1 (3d) -> 2 (4d) = 7d, plus longer cyclic island 3 (20d) <-> 4 (20d)
+      const partialCycle = computeCriticalPath([
+        { id: 1, title: 'Init', status: 'DONE', startAt: '2026-08-01T00:00:00Z', dueAt: '2026-08-04T00:00:00Z', assignees: [], dependencies: [] },
+        { id: 2, title: 'Build', status: 'IN_PROGRESS', startAt: '2026-08-04T00:00:00Z', dueAt: '2026-08-08T00:00:00Z', assignees: [], dependencies: [{ dependsOnTaskId: 1, dependencyType: 'FINISH_TO_START' }] },
+        { id: 3, title: 'Cycle A', status: 'TODO', startAt: '2026-08-01T00:00:00Z', dueAt: '2026-08-21T00:00:00Z', assignees: [], dependencies: [{ dependsOnTaskId: 4, dependencyType: 'FINISH_TO_START' }] },
+        { id: 4, title: 'Cycle B', status: 'TODO', startAt: '2026-08-01T00:00:00Z', dueAt: '2026-08-21T00:00:00Z', assignees: [], dependencies: [{ dependsOnTaskId: 3, dependencyType: 'FINISH_TO_START' }] },
+      ])
+      expect(partialCycle.hasCycle).toBe(true)
+      expect(partialCycle.criticalPathDays).toBe(7)
+      expect(partialCycle.orderedPathIds).toEqual([1, 2])
+      expect(partialCycle.criticalTaskIds.has(3)).toBe(false)
+      expect(partialCycle.criticalTaskIds.has(4)).toBe(false)
+    })
+
+    it('treats dateless tasks as 0 days duration instead of fabricating 1 day (CL-17)', () => {
+      expect(calculateDurationDays(null, null)).toBe(0)
+      expect(calculateDurationDays('2026-08-01T00:00:00Z', null)).toBe(0)
+      expect(calculateDurationDays(null, '2026-08-05T00:00:00Z')).toBe(0)
+
+      const dateless = computeCriticalPath([
+        { id: 10, title: 'No dates A', status: 'TODO', startAt: null, dueAt: null, assignees: [], dependencies: [] },
+        { id: 11, title: 'No dates B', status: 'TODO', startAt: null, dueAt: null, assignees: [], dependencies: [{ dependsOnTaskId: 10, dependencyType: 'FINISH_TO_START' }] },
+      ])
+      expect(dateless.hasCycle).toBe(false)
+      expect(dateless.criticalPathDays).toBe(0)
+      expect(dateless.orderedPathIds).toEqual([])
     })
 
     it('generates dynamic bottleneck warning when overdue or blocked tasks exist', () => {

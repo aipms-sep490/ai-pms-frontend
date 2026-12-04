@@ -261,4 +261,29 @@ describe('AcademicBlueprintPanel', () => {
     expect(screen.getByText(/Liên ngành CNTT × Marketing/)).toBeTruthy()
     expect(screen.getByText(/giai đoạn Đăng ký \(REGISTRATION\)/)).toBeTruthy()
   })
+
+  it('shows loading skeleton while initial fetch is pending instead of flashing empty state', async () => {
+    let resolveList!: (value: api.AcademicBlueprintDto[]) => void
+    let resolveReady!: (value: api.SemesterReadinessDto) => void
+    vi.mocked(api.listAcademicBlueprints).mockReturnValue(new Promise(res => { resolveList = res }))
+    vi.mocked(api.getSemesterBlueprintReadiness).mockReturnValue(new Promise(res => { resolveReady = res }))
+
+    render(<AcademicBlueprintPanel semesterId={1} actorDepartmentId={1} />)
+
+    expect(screen.getByRole('status', { name: 'Đang tải khung kế hoạch học vụ' })).toBeTruthy()
+    expect(screen.queryByText(/Chưa có Khung kế hoạch học vụ nào/)).toBeNull()
+
+    resolveList([])
+    resolveReady({
+      academicSemesterId: 1,
+      isReadyForRegistration: true,
+      presentPeriodTypes: ['REGISTRATION', 'EXECUTION'],
+      missingPeriodTypes: [],
+      publishedTracks: ['IT_ONLY'],
+      missingOrUnpublishedTracks: [],
+      blockingIssues: [],
+    })
+
+    expect(await screen.findByText(/Chưa có Khung kế hoạch học vụ nào/)).toBeTruthy()
+  })
 })

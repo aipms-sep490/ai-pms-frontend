@@ -64,6 +64,13 @@ export interface AcademicWorkflowContext {
     grantedPermissions: string[]
     effectiveRoles: string[]
   }
+  academic?: {
+    department?: {
+      id: number
+      code?: string
+      name?: string
+    } | null
+  } | null
   actions: WorkflowAction[]
 }
 

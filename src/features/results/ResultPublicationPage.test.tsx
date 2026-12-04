@@ -197,3 +197,33 @@ it('promotes batch publication as the primary action in preview mode', async () 
   fireEvent.click(within(dialog).getByRole('button', { name: 'Công bố toàn nhóm' }))
   await waitFor(() => expect(api.publishBatchResults).toHaveBeenCalledExactlyOnceWith(9, 'current-token'))
 })
+
+it('shows affectedStudentCount and QD-05 warnings inside both single and batch ImpactDiffSheets', async () => {
+  api.getResultPreview.mockResolvedValue({
+    ...preview(),
+    affectedStudentCount: 4,
+    warnings: [{
+      code: 'INTERDISCIPLINARY_DEFENSE_COMMON_BELOW_FLOOR',
+      message: 'Cảnh báo QD-05: Điểm Bảo vệ chung dưới ngưỡng 4.00.',
+    }],
+  })
+  page()
+  await screen.findByRole('region', { name: 'Bản xem trước kết quả' })
+  fireEvent.click(screen.getByRole('checkbox'))
+
+  // Single publish ImpactDiffSheet
+  fireEvent.click(screen.getByRole('button', { name: 'Công bố kết quả đồ án' }))
+  const singleDialog = await screen.findByRole('dialog', { name: 'Công bố kết quả đồ án?' })
+  expect(singleDialog.textContent).toContain('4 sinh viên thuộc đồ án')
+  expect(singleDialog.textContent).toContain('Cảnh báo QD-05: Điểm Bảo vệ chung dưới ngưỡng 4.00.')
+  fireEvent.click(within(singleDialog).getByRole('button', { name: 'Hủy' }))
+  expect(api.publishProjectResult).not.toHaveBeenCalled()
+
+  // Batch publish ImpactDiffSheet
+  fireEvent.click(screen.getByRole('button', { name: 'Công bố hàng loạt toàn nhóm' }))
+  const batchDialog = await screen.findByRole('dialog', { name: 'Công bố hàng loạt toàn nhóm?' })
+  expect(batchDialog.textContent).toContain('Kết quả đồ án + 4 sinh viên')
+  expect(batchDialog.textContent).toContain('Cảnh báo QD-05: Điểm Bảo vệ chung dưới ngưỡng 4.00.')
+  fireEvent.click(within(batchDialog).getByRole('button', { name: 'Hủy' }))
+  expect(api.publishBatchResults).not.toHaveBeenCalled()
+})

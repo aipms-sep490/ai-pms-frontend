@@ -85,6 +85,14 @@ export function actorByEmail(fixture: SmokeFixture, email: string): SmokeFixture
   return match
 }
 
+export function actorByAnyEmail(fixture: SmokeFixture, emails: readonly string[]): SmokeFixtureActor {
+  for (const email of emails) {
+    const match = fixture.actors.find(a => a.email.toLowerCase() === email.toLowerCase())
+    if (match) return match
+  }
+  throw new Error(`Missing fixture actor (tried: ${emails.join(', ')})`)
+}
+
 export function smokePassword(): string {
   const pw = process.env.SMOKE_LIVE_PASSWORD ?? process.env.AIPMS_E2E_PASSWORD
   if (!pw) {

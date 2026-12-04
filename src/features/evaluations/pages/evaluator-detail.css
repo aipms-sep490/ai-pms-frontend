@@ -207,3 +207,9 @@
   justify-content: space-between;
   gap: 14px;
 }
+
+@media (max-width: 1023px) {
+  .evaluator-sticky-scorebar {
+    top: 108px;
+  }
+}

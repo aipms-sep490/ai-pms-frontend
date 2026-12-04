@@ -32,4 +32,23 @@ describe('ExecutionControls (UndoableToast)', () => {
     expect(onUndo).not.toHaveBeenCalled()
     expect(screen.queryByRole('status')).toBeNull()
   })
+
+  it('does not reset the timer when an inline onExpire prop changes across re-renders and uses centered modal z-index positioning', () => {
+    vi.useFakeTimers()
+    const onUndo = vi.fn()
+    const firstExpire = vi.fn()
+    const secondExpire = vi.fn()
+
+    const { rerender } = render(<UndoableToast message="Đã xóa" durationMs={5000} onUndo={onUndo} onExpire={firstExpire} />)
+    const toast = screen.getByRole('status')
+    expect(toast.className).toContain('left-1/2')
+    expect(toast.className).toContain('z-[var(--z-index-modal)]')
+
+    act(() => { vi.advanceTimersByTime(3000) })
+    rerender(<UndoableToast message="Đã xóa" durationMs={5000} onUndo={onUndo} onExpire={secondExpire} />)
+    act(() => { vi.advanceTimersByTime(2000) })
+
+    expect(firstExpire).not.toHaveBeenCalled()
+    expect(secondExpire).toHaveBeenCalledTimes(1)
+  })
 })

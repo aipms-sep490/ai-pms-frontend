@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import type { TeamMemberDto } from '../../../types/backend'
 import { Modal } from '../../../components/ui/Modal'
+import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 
 interface TransferLeaderModalProps {
   isOpen: boolean
@@ -44,7 +45,7 @@ export function TransferLeaderModal({
       await onSubmit(selectedUserId, message.trim() || undefined)
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Chuyển quyền thất bại.')
+      setError(humanizeHttpError(err, 'Chuyển quyền thất bại.'))
     } finally {
       setIsLoading(false)
     }

@@ -1,6 +1,8 @@
 import { dateTimeLabel } from '../../execution/execution-utils'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { HttpError } from '../../../services/http/http-client'
+import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import * as api from '../task-evidence-api'
 import type { TaskComment, TaskFile } from '../task-evidence-api'
 import { DocumentPreviewModal, getFileCategory } from '../../../components/ui/DocumentPreviewModal'
@@ -20,7 +22,7 @@ function getFileIcon(name: string): string {
   return 'draft'
 }
 
-export function TaskEvidenceAndComments({ taskId, canAddEvidence }: { taskId: number; projectId: number; majors: Array<{ majorId: number; majorCode: string; majorName: string }>; mentorMajorId: number | null; canAddEvidence: boolean }) {
+export function TaskEvidenceAndComments({ taskId, canAddEvidence, onSuspendParentModal }: { taskId: number; projectId: number; majors: Array<{ majorId: number; majorCode: string; majorName: string }>; mentorMajorId: number | null; canAddEvidence: boolean; onSuspendParentModal?: (suspended: boolean) => void }) {
   const [selectedFileName, setSelectedFileName] = useState('')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [uploadPolicy, setUploadPolicy] = useState<UploadPolicy | null>(null)
@@ -46,6 +48,10 @@ export function TaskEvidenceAndComments({ taskId, canAddEvidence }: { taskId: nu
   const [uploadProgress, setUploadProgress] = useState<ProjectFileUploadSession | null>(null)
 
   useEffect(() => { setDeleteTarget(null); setDeleteError(null) }, [taskId])
+  useEffect(() => {
+    onSuspendParentModal?.(Boolean(preview || deleteTarget))
+    return () => { onSuspendParentModal?.(false) }
+  }, [preview, deleteTarget, onSuspendParentModal])
   useEffect(() => {
     setUploadProgress(null); setBusy(false)
     return () => { uploadController.current?.abort(); uploadController.current = null }
@@ -101,7 +107,7 @@ export function TaskEvidenceAndComments({ taskId, canAddEvidence }: { taskId: nu
         }).catch(reason => {
           if (uploadController.current !== controller) return
           if (controller.signal.aborted) setEvidenceNotice('Đã tạm dừng. Giữ hoặc chọn lại đúng tệp rồi bấm Tải lên để tiếp tục.')
-          else setError(reason instanceof Error ? reason.message : 'Chưa tải được tệp. Nội dung đã chọn được giữ lại để bạn tiếp tục.')
+          else setError(humanizeHttpError(reason, 'Chưa tải được tệp. Nội dung đã chọn được giữ lại để bạn tiếp tục.'))
         }).finally(() => { if (uploadController.current === controller) { uploadController.current = null; setBusy(false) } })
       return
     }
@@ -180,7 +186,7 @@ export function TaskEvidenceAndComments({ taskId, canAddEvidence }: { taskId: nu
         </div>
       </li>
     ))}</ul>{commentTotal > 20 && <Pager page={commentPage} total={commentTotal} onChange={setCommentPage} />}</div>
-    {preview && (
+    {preview && createPortal(
       <DocumentPreviewModal
         key={preview.kind === 'stored' ? preview.file.id : preview.file.name}
         fileId={preview.kind === 'stored' ? preview.file.id : undefined}
@@ -192,13 +198,17 @@ export function TaskEvidenceAndComments({ taskId, canAddEvidence }: { taskId: nu
         loadSafePreview={preview.kind === 'stored' ? signal => getFileSafePreview(preview.file.id, signal) : undefined}
         onDownload={preview.kind === 'stored' ? () => download(preview.file) : undefined}
         onClose={() => setPreview(null)}
-      />
+      />,
+      document.body,
     )}
-    {deleteTarget && <Modal open title="Xóa tệp minh chứng" busy={deleteBusy} initialFocusRef={cancelDelete} onClose={() => { setDeleteTarget(null); setDeleteError(null) }}>
-      <p className="text-sm leading-6">Xóa tệp <strong>{deleteTarget.fileName}</strong> khỏi công việc? Tệp sẽ không còn xem hoặc tải xuống được. Thao tác xóa được lưu trong lịch sử hệ thống.</p>
-      {deleteError && <p role="alert" className="mt-3 text-sm text-status-error-text">{deleteError}</p>}
-      <div className="mt-5 flex justify-end gap-3"><button ref={cancelDelete} type="button" disabled={deleteBusy} className="min-h-11 rounded-lg border border-hairline px-4 font-semibold" onClick={() => { setDeleteTarget(null); setDeleteError(null) }}>Hủy</button><button type="button" disabled={deleteBusy || loading || !canAddEvidence || !files.some(file => file.id === deleteTarget.id && file.canDelete)} className="min-h-11 rounded-lg bg-status-error-text hover:opacity-90 px-4 font-semibold text-white disabled:opacity-50" onClick={() => void removeFile()}>{deleteBusy ? 'Đang xóa…' : 'Xác nhận xóa'}</button></div>
-    </Modal>}
+    {deleteTarget && createPortal(
+      <Modal open title="Xóa tệp minh chứng" busy={deleteBusy} initialFocusRef={cancelDelete} onClose={() => { setDeleteTarget(null); setDeleteError(null) }}>
+        <p className="text-sm leading-6">Xóa tệp <strong>{deleteTarget.fileName}</strong> khỏi công việc? Tệp sẽ không còn xem hoặc tải xuống được. Thao tác xóa được lưu trong lịch sử hệ thống.</p>
+        {deleteError && <p role="alert" className="mt-3 text-sm text-status-error-text">{deleteError}</p>}
+        <div className="mt-5 flex justify-end gap-3"><button ref={cancelDelete} type="button" disabled={deleteBusy} className="min-h-11 rounded-lg border border-hairline px-4 font-semibold" onClick={() => { setDeleteTarget(null); setDeleteError(null) }}>Hủy</button><button type="button" disabled={deleteBusy || loading || !canAddEvidence || !files.some(file => file.id === deleteTarget.id && file.canDelete)} className="min-h-11 rounded-lg bg-status-error-text hover:opacity-90 px-4 font-semibold text-white disabled:opacity-50" onClick={() => void removeFile()}>{deleteBusy ? 'Đang xóa…' : 'Xác nhận xóa'}</button></div>
+      </Modal>,
+      document.body,
+    )}
   </section>
 }
 

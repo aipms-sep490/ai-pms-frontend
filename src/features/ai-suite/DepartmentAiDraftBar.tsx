@@ -2,7 +2,6 @@ import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { env } from '../../app/config/env'
 import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
-import { HttpError } from '../../services/http/http-client'
 import { humanizeHttpError } from '../../services/http/humanize-http-error'
 import {
   createAssistantConversation,
@@ -130,13 +129,7 @@ export function DepartmentAiDraftBar({
         setPreviewText('')
         return
       }
-      if (reason instanceof HttpError) {
-        setError(humanizeHttpError(reason, 'Chưa thể tạo bản nháp bằng AI. Kiểm tra tệp đính kèm hoặc thử lại.'))
-      } else if (reason instanceof Error && reason.message) {
-        setError(reason.message)
-      } else {
-        setError('Chưa thể tạo bản nháp bằng AI lúc này. Hãy thử lại.')
-      }
+      setError(humanizeHttpError(reason, 'Chưa thể tạo bản nháp bằng AI lúc này. Kiểm tra tệp đính kèm hoặc thử lại.'))
     } finally {
       abortRef.current = null
       setBusy(false)

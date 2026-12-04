@@ -3,6 +3,8 @@ const apiBaseUrl = rawBaseUrl || '/api/v1'
 
 const rawDataMode = import.meta.env.VITE_DATA_MODE?.trim().toLowerCase()
 const dataMode: 'api' | 'mock' = rawDataMode === 'mock' ? 'mock' : 'api'
+const rawUiTheme = import.meta.env.VITE_UI_THEME?.trim().toLowerCase()
+const uiTheme: 'fams' | 'cobalt' = rawUiTheme === 'cobalt' ? 'cobalt' : 'fams'
 const aiAdvisoryEnabled = import.meta.env.VITE_ENABLE_AI_ADVISORY?.trim().toLowerCase() === 'true'
 /**
  * Deployment/presentation rollout only. It never grants a meeting or media permission;
@@ -74,6 +76,7 @@ const campusMapEnabled = import.meta.env.VITE_ENABLE_CAMPUS_3D_MAP?.trim().toLow
 export const env = {
   apiBaseUrl: apiBaseUrl.replace(/\/$/, ''),
   dataMode,
+  uiTheme,
   isMockMode: dataMode === 'mock',
   /** Proposed UX sandbox only; never expose fixture mutations in API mode. */
   workflowPreviewEnabled: dataMode === 'mock' && import.meta.env.VITE_ENABLE_WORKFLOW_PREVIEW?.trim().toLowerCase() === 'true',

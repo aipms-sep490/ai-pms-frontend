@@ -1,4 +1,5 @@
 import { HttpError } from '../../../../services/http/http-client'
+import { humanizeHttpError } from '../../../../services/http/humanize-http-error'
 import type {
   MeetingAiInsight,
   MeetingSpeakerStat,
@@ -59,14 +60,12 @@ export function meetingAiError(reason: unknown): string {
     if (code === 'AUDIO_STT_NOT_CONFIGURED') {
       return 'Nhận diện âm thanh máy chủ chưa cấu hình. Bạn hãy dùng chế độ Phụ đề AI trực tiếp trên trình duyệt (Chrome/Edge).'
     }
-    if (reason.problem?.detail) return reason.problem.detail
     if (reason.status === 403) return 'Bạn không có quyền sử dụng thao tác này trong cuộc họp.'
     if (reason.status === 409) return 'Trạng thái cuộc họp không cho phép thực hiện thao tác này.'
     if (reason.status === 503) return 'Dịch vụ AI tạm thời quá tải hoặc chưa sẵn sàng. Vui lòng thử lại sau.'
-    return reason.message || 'Không thể xử lý yêu cầu AI lúc này.'
+    return humanizeHttpError(reason, 'Không thể xử lý yêu cầu AI lúc này.')
   }
-  if (reason instanceof Error && reason.message) return reason.message
-  return 'Không thể kết nối tới Trợ lý AI cuộc họp. Hãy kiểm tra mạng và thử lại.'
+  return humanizeHttpError(reason, 'Không thể kết nối tới Trợ lý AI cuộc họp. Hãy kiểm tra mạng và thử lại.')
 }
 
 export function priorityLabel(priority: string): string {

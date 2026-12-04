@@ -14,6 +14,7 @@ import { services } from '../../../services/service-gateway'
 import type { TopicSimilarityResultDto } from '../../../types/backend'
 import { AiTopicSimilarityCheck } from '../components/AiTopicSimilarityCheck'
 import { env } from '../../../app/config/env'
+import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 
 export function ProjectRegistrationFormPage() {
   const navigate = useNavigate()
@@ -36,6 +37,9 @@ export function ProjectRegistrationFormPage() {
   const [similarityLoading, setSimilarityLoading] = useState(false)
   const [deselectingTopic, setDeselectingTopic] = useState(false)
   const [deselectError, setDeselectError] = useState<string | null>(null)
+  const [activeStep, setActiveStep] = useState<1 | 2 | 3 | 4>(1)
+  const [showAllSteps, setShowAllSteps] = useState(false)
+  const [stepNotice, setStepNotice] = useState<string | null>(null)
   const isPublishedTopic = registrationProject?.proposalSource === 'PUBLISHED_TOPIC'
   const isInterdisciplinaryScope =
     registration.isInterdisciplinaryScope
@@ -59,7 +63,7 @@ export function ProjectRegistrationFormPage() {
       await services.project.deselectTopic(registrationProject.id, registrationProject.concurrencyToken)
       await journey.refreshAll()
     } catch (reason) {
-      setDeselectError(reason instanceof Error ? reason.message : 'Không thể hủy chọn đề tài lúc này.')
+      setDeselectError(humanizeHttpError(reason, 'Không thể hủy chọn đề tài lúc này.'))
     } finally {
       setDeselectingTopic(false)
     }
@@ -96,7 +100,16 @@ export function ProjectRegistrationFormPage() {
   }, [isDirty, registration.creating, registration.saving, submitting])
 
   useEffect(() => {
-    if (registration.error?.kind === 'validation') validationSummaryRef.current?.focus()
+    if (registration.error?.kind !== 'validation') return
+    const errorFields = Object.keys(registration.error.fields ?? {}) as ProjectRegistrationField[]
+    const hasStep1Error = errorFields.some(f => f === 'title' || f === 'domain')
+    const hasStep2Error = errorFields.some(
+      f => f === 'technologies' || f === 'keywords' || f === 'integrationDeliverableSummary' || f === 'mktAttributionLimits',
+    )
+    if (hasStep1Error && hasStep2Error) setShowAllSteps(true)
+    else if (hasStep2Error && !hasStep1Error) setActiveStep(2)
+    else if (hasStep1Error) setActiveStep(1)
+    validationSummaryRef.current?.focus()
   }, [registration.error])
 
   const checkSimilarity = async () => {
@@ -179,6 +192,50 @@ export function ProjectRegistrationFormPage() {
     registration.form.keywords,
   ].filter((value) => value.trim().length > 0).length
 
+  const step1Done = Boolean(registration.form.title.trim() && registration.form.domain.trim())
+  const step2Done = Boolean(
+    registration.form.problemStatement.trim()
+    && registration.form.objectives.trim()
+    && registration.form.expectedOutput.trim()
+    && (!isInterdisciplinaryScope || registration.form.integrationDeliverableSummary.trim())
+    && (!hasMarketingScope || registration.form.mktAttributionLimits.trim()),
+  )
+  const step3Done = Boolean(hasProject && hasActiveSupervisor)
+  const step4Ready = Boolean(hasProject && (revision ? registration.canResubmit : registration.canSubmit))
+
+  const stepperItems: Array<{ id: 1 | 2 | 3 | 4; title: string; subtitle: string; done: boolean }> = [
+    { id: 1, title: 'Thông tin cơ bản & Đề tài', subtitle: step1Done ? 'Đã điền tên đề tài & lĩnh vực' : 'Bắt buộc để tạo nháp', done: step1Done },
+    { id: 2, title: 'Phạm vi & Công nghệ', subtitle: isInterdisciplinaryScope ? 'Nội dung, công nghệ & POL-04/POL-05' : hasMarketingScope ? 'Nội dung, công nghệ & POL-04' : 'Nội dung chi tiết & công nghệ', done: step2Done },
+    { id: 3, title: 'Đính kèm & Minh chứng', subtitle: hasActiveSupervisor ? 'Đã có GVHD & kiểm tra trùng' : 'GVHD, kiểm tra trùng & phạm vi', done: step3Done },
+    { id: 4, title: 'Rà soát & Nộp đề cương', subtitle: step4Ready ? 'Sẵn sàng nộp thẩm định' : `Hoàn thiện ${filledFieldCount}/8 mục`, done: step4Ready },
+  ]
+
+  const goToStep = (next: 1 | 2 | 3 | 4) => {
+    setStepNotice(null)
+    setActiveStep(next)
+  }
+
+  const handleNextStep = () => {
+    setStepNotice(null)
+    if (activeStep === 1 && editable && (!registration.form.title.trim() || !registration.form.domain.trim())) {
+      setStepNotice('Vui lòng nhập đầy đủ Tên đề tài và Lĩnh vực trước khi chuyển sang Bước 2.')
+      return
+    }
+    if (activeStep === 2 && editable) {
+      if (isInterdisciplinaryScope && !registration.form.integrationDeliverableSummary.trim()) {
+        setStepNotice('Đồ án liên ngành IT × Marketing cần khai báo Hạng mục tích hợp (POL-05) trước khi chuyển bước.')
+        return
+      }
+      if (hasMarketingScope && !registration.form.mktAttributionLimits.trim()) {
+        setStepNotice('Đồ án có ngành Marketing cần ghi rõ Giới hạn ghi nhận dữ liệu (POL-04) trước khi chuyển bước.')
+        return
+      }
+    }
+    if (activeStep < 4) setActiveStep((activeStep + 1) as 1 | 2 | 3 | 4)
+  }
+
+  const isStepVisible = (step: 1 | 2 | 3 | 4) => showAllSteps || activeStep === step
+
   return (
     <WorkspacePage
       size="wide"
@@ -209,40 +266,58 @@ export function ProjectRegistrationFormPage() {
       {registeringNewAfterRejection && <section className="rounded-xl border border-status-error-border bg-status-error-bg p-4 text-xs text-status-error-text"><strong>Đăng ký đề tài mới sau khi đề tài trước bị từ chối.</strong><p className="mt-1">Biểu mẫu này tạo một bản nháp hoàn toàn mới; đề cương cũ vẫn được giữ trong lịch sử.</p></section>}
       {revision && registration.latestRevision && <RevisionAlert reason={registration.latestRevision.reason} reviewerName={registration.latestRevision.changedByName || 'Hệ thống'} timestamp={registration.latestRevision.changedAt} />}
 
-      {/* Compact 3-step student draft flow guide */}
-      <ol aria-label="Quy trình hoàn thiện đề cương" className="grid gap-2.5 sm:grid-cols-3">
-        <li className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-xs ${!hasProject ? 'border-primary/40 bg-primary-subtle/70 text-primary' : 'border-hairline bg-card text-ink-soft'}`}>
-          <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full font-bold ${!hasProject ? 'bg-primary text-white' : 'bg-status-success-bg text-status-success-text'}`}>
-            {hasProject ? '✓' : '1'}
+      {/* Interactive 4-step registration stepper */}
+      <nav aria-label="Quy trình hoàn thiện đề cương" className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-ink-soft">
+            {showAllSteps ? 'Đang hiển thị toàn bộ 4 bước' : `Đang ở Bước ${activeStep}/4 · Tự động lưu nháp mỗi 15 giây`}
           </span>
-          <div className="min-w-0">
-            <p className="font-bold text-ink">Tạo &amp; soạn bản nháp</p>
-            <p className="truncate text-ink-muted">{hasProject ? `Đã điền ${filledFieldCount}/8 mục đề cương` : 'Chỉ cần Tên đề tài + Lĩnh vực trước'}</p>
-          </div>
-        </li>
-        <li className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-xs ${hasProject && registration.canContinueToSupervisor && !hasActiveSupervisor ? 'border-primary/40 bg-primary-subtle/70 text-primary' : 'border-hairline bg-card text-ink-soft'}`}>
-          <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full font-bold ${hasActiveSupervisor ? 'bg-status-success-bg text-status-success-text' : hasProject && registration.canContinueToSupervisor ? 'bg-primary text-white' : 'bg-canvas text-ink-muted'}`}>
-            {hasActiveSupervisor ? '✓' : '2'}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="font-bold text-ink">Mời GVHD / Mentor</p>
-            <p className="truncate text-ink-muted">
-              {hasProject
-                ? <Link to="/project/supervisor" className="font-semibold text-primary underline underline-offset-2">{hasActiveSupervisor ? 'Đã có GVHD · Xem phân công →' : 'Mở trang chọn giảng viên →'}</Link>
-                : 'Mở sau khi tạo bản nháp thành công'}
-            </p>
-          </div>
-        </li>
-        <li className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-xs ${hasProject && (revision ? registration.canResubmit : registration.canSubmit) ? 'border-status-success-border bg-status-success-bg/60' : 'border-hairline bg-card text-ink-soft'}`}>
-          <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full font-bold ${hasProject && (revision ? registration.canResubmit : registration.canSubmit) ? 'bg-status-success-text text-white' : 'bg-canvas text-ink-muted'}`}>
-            3
-          </span>
-          <div className="min-w-0">
-            <p className="font-bold text-ink">{revision ? 'Nộp lại thẩm định' : 'Nộp Bộ môn thẩm định'}</p>
-            <p className="truncate text-ink-muted">{hasProject && (revision ? registration.canResubmit : registration.canSubmit) ? 'Sẵn sàng nộp ngay' : 'Hoàn tất đủ điều kiện rồi nộp'}</p>
-          </div>
-        </li>
-      </ol>
+          <button
+            type="button"
+            aria-pressed={showAllSteps}
+            onClick={() => { setShowAllSteps(prev => !prev); setStepNotice(null) }}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3 text-xs font-semibold text-primary hover:border-primary hover:bg-primary-subtle"
+          >
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">{showAllSteps ? 'view_carousel' : 'view_agenda'}</span>
+            {showAllSteps ? 'Chuyển sang chế độ từng bước' : 'Hiển thị tất cả các bước'}
+          </button>
+        </div>
+        <ol className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          {stepperItems.map((step) => {
+            const isCurrent = !showAllSteps && activeStep === step.id
+            return (
+              <li key={step.id}>
+                <button
+                  type="button"
+                  aria-current={isCurrent ? 'step' : undefined}
+                  onClick={() => { setShowAllSteps(false); goToStep(step.id) }}
+                  className={`flex w-full min-h-14 items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left text-xs transition-colors ${
+                    isCurrent
+                      ? 'border-primary bg-primary-subtle text-primary shadow-2xs'
+                      : step.done
+                        ? 'border-status-success-border bg-card text-ink hover:border-primary'
+                        : 'border-hairline bg-card text-ink-soft hover:border-primary'
+                  }`}
+                >
+                  <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full font-bold ${
+                    isCurrent
+                      ? 'bg-primary text-white'
+                      : step.done
+                        ? 'bg-status-success-bg text-status-success-text'
+                        : 'bg-canvas text-ink-muted'
+                  }`}>
+                    {step.done && !isCurrent ? '✓' : step.id}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold text-ink">{step.id}. {step.title}</p>
+                    <p className="truncate text-ink-muted">{step.subtitle}</p>
+                  </div>
+                </button>
+              </li>
+            )
+          })}
+        </ol>
+      </nav>
 
       {registrationProject ? (
         <ProjectProvenance
@@ -269,12 +344,18 @@ export function ProjectRegistrationFormPage() {
             </div>
           </div>
 
+          {stepNotice && (
+            <div role="alert" className="rounded-lg border border-status-warning-border bg-status-warning-bg p-3 text-xs font-medium text-status-warning-text">
+              {stepNotice}
+            </div>
+          )}
+
           {registration.error?.kind === 'validation' && <ValidationSummary summaryRef={validationSummaryRef} fields={registration.error.fields} message={registration.error.message} />}
 
-          {/* Section 1: Core identity (required to create draft) */}
-          <fieldset className="space-y-4">
+          {/* Step 1: Core identity (required to create draft) */}
+          <fieldset className={`space-y-4 ${isStepVisible(1) ? '' : 'hidden'}`} data-step="1">
             <legend className="flex w-full items-center justify-between gap-2 border-b border-hairline/70 pb-2 text-xs font-bold uppercase tracking-wider text-primary">
-              <span>1. Thông tin cơ bản</span>
+              <span>1. Thông tin cơ bản &amp; Đề tài</span>
               <span className="rounded-full bg-primary-subtle px-2.5 py-0.5 text-xs font-semibold normal-case tracking-normal text-primary">
                 Bắt buộc để tạo bản nháp
               </span>
@@ -310,10 +391,10 @@ export function ProjectRegistrationFormPage() {
             />
           </fieldset>
 
-          {/* Section 2: Detailed proposal content */}
-          <fieldset className="space-y-4">
+          {/* Step 2: Detailed proposal content, POL-04/POL-05, tech stack & keywords */}
+          <fieldset className={`space-y-4 ${isStepVisible(2) ? '' : 'hidden'}`} data-step="2">
             <legend className="flex w-full items-center justify-between gap-2 border-b border-hairline/70 pb-2 text-xs font-bold uppercase tracking-wider text-ink-soft">
-              <span>2. Nội dung đề cương chi tiết</span>
+              <span>2. Phạm vi, Công nghệ &amp; Quy chuẩn tích hợp</span>
               <span className="rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-xs font-semibold normal-case tracking-normal text-ink-muted">
                 Cần điền đủ trước khi nộp thẩm định
               </span>
@@ -387,14 +468,6 @@ export function ProjectRegistrationFormPage() {
                 onChange={(value) => registration.setField('mktAttributionLimits', value)}
               />
             )}
-          </fieldset>
-
-          {/* Section 3: Tech stack & keywords */}
-          <fieldset className="space-y-4">
-            <legend className="flex w-full items-center justify-between gap-2 border-b border-hairline/70 pb-2 text-xs font-bold uppercase tracking-wider text-ink-soft">
-              <span>3. Công nghệ &amp; Từ khóa</span>
-              <span className="text-xs font-normal normal-case tracking-normal text-ink-muted">Phân cách từng mục bằng dấu phẩy</span>
-            </legend>
             <div className="grid gap-4 md:grid-cols-2">
               <TextField
                 id="project-technologies"
@@ -418,6 +491,112 @@ export function ProjectRegistrationFormPage() {
               />
             </div>
           </fieldset>
+
+          {/* Step 3: Attachments, Mentor/Supervisor & Supporting Evidence */}
+          <fieldset className={`space-y-4 ${isStepVisible(3) ? '' : 'hidden'}`} data-step="3">
+            <legend className="flex w-full items-center justify-between gap-2 border-b border-hairline/70 pb-2 text-xs font-bold uppercase tracking-wider text-ink-soft">
+              <span>3. Đính kèm, GVHD &amp; Minh chứng sơ bộ</span>
+              <span className="rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-xs font-semibold normal-case tracking-normal text-ink-muted">
+                Chuẩn bị trước khi nộp thẩm định
+              </span>
+            </legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-hairline bg-canvas p-4 text-xs space-y-2">
+                <p className="font-bold text-ink">Phân công GVHD chính &amp; Mentor chuyên ngành</p>
+                <p className="text-ink-soft">
+                  {hasActiveSupervisor
+                    ? 'Nhóm đã có giảng viên hướng dẫn đang hoạt động. Bạn có thể kiểm tra lại danh sách phân công trước khi nộp.'
+                    : hasProject
+                      ? 'Mời Giảng viên hướng dẫn chính (và Mentor chuyên ngành nếu là đồ án liên ngành) để hoàn thiện điều kiện nộp.'
+                      : 'Lưu bản nháp ở Bước 1 trước để mở chức năng mời Giảng viên hướng dẫn.'}
+                </p>
+                {hasProject && (
+                  <Link
+                    to="/project/supervisor"
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-primary bg-card px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary-subtle"
+                  >
+                    {hasActiveSupervisor ? 'Xem phân công GVHD →' : 'Mở trang mời GVHD →'}
+                  </Link>
+                )}
+              </div>
+              <div className="rounded-xl border border-hairline bg-canvas p-4 text-xs space-y-2">
+                <p className="font-bold text-ink">Kiểm tra trùng lặp &amp; nguồn đề tài</p>
+                <p className="text-ink-soft">
+                  {isPublishedTopic
+                    ? 'Đề tài thuộc Danh mục đã công bố của Bộ môn nên đã được thẩm định sẵn về tính trùng lặp.'
+                    : 'Hãy chạy công cụ Kiểm tra trùng đề tài ở cột bên phải trước khi nộp để tránh trùng tên đề tài trong kỳ.'}
+                </p>
+                <StatusBadge
+                  tone={isPublishedTopic ? 'success' : currentSimilarity?.exactMatch ? 'danger' : currentSimilarity ? 'success' : 'neutral'}
+                  label={isPublishedTopic ? 'Đề tài công bố' : currentSimilarity?.exactMatch ? 'Phát hiện trùng tên' : currentSimilarity ? 'Đã kiểm tra trùng' : 'Chưa kiểm tra trùng'}
+                />
+              </div>
+            </div>
+          </fieldset>
+
+          {/* Step 4: Final Review & Submission Checklist */}
+          <fieldset className={`space-y-4 ${isStepVisible(4) ? '' : 'hidden'}`} data-step="4">
+            <legend className="flex w-full items-center justify-between gap-2 border-b border-hairline/70 pb-2 text-xs font-bold uppercase tracking-wider text-ink-soft">
+              <span>4. Rà soát &amp; Nộp đề cương</span>
+              <span className="rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-xs font-semibold normal-case tracking-normal text-ink-muted">
+                Kiểm tra tổng hợp
+              </span>
+            </legend>
+            <dl className="grid gap-3 rounded-xl border border-hairline bg-canvas p-4 text-xs sm:grid-cols-2">
+              <div>
+                <dt className="font-semibold text-ink-muted">Tên đề tài</dt>
+                <dd className="mt-0.5 font-semibold text-ink">{registration.form.title.trim() || 'Chưa nhập'}</dd>
+              </div>
+              <div>
+                <dt className="font-semibold text-ink-muted">Lĩnh vực</dt>
+                <dd className="mt-0.5 font-semibold text-ink">{registration.form.domain.trim() || 'Chưa nhập'}</dd>
+              </div>
+              <div>
+                <dt className="font-semibold text-ink-muted">Mức độ hoàn thiện nội dung</dt>
+                <dd className="mt-0.5 font-semibold text-ink">{filledFieldCount}/8 mục chính</dd>
+              </div>
+              <div>
+                <dt className="font-semibold text-ink-muted">Trạng thái GVHD</dt>
+                <dd className="mt-0.5 font-semibold text-ink">{hasActiveSupervisor ? 'Đã có GVHD hoạt động' : 'Chưa có GVHD xác nhận'}</dd>
+              </div>
+              {isInterdisciplinaryScope && (
+                <div className="sm:col-span-2">
+                  <dt className="font-semibold text-ink-muted">Hạng mục tích hợp liên ngành (POL-05)</dt>
+                  <dd className="mt-0.5 text-ink">{registration.form.integrationDeliverableSummary.trim() || 'Chưa khai báo'}</dd>
+                </div>
+              )}
+              {hasMarketingScope && (
+                <div className="sm:col-span-2">
+                  <dt className="font-semibold text-ink-muted">Giới hạn dữ liệu Marketing (POL-04)</dt>
+                  <dd className="mt-0.5 text-ink">{registration.form.mktAttributionLimits.trim() || 'Chưa khai báo'}</dd>
+                </div>
+              )}
+            </dl>
+          </fieldset>
+
+          {!showAllSteps && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3">
+              <button
+                type="button"
+                disabled={activeStep === 1}
+                onClick={() => goToStep(Math.max(1, activeStep - 1) as 1 | 2 | 3 | 4)}
+                className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-hairline bg-card px-3.5 text-xs font-semibold text-ink hover:bg-canvas disabled:opacity-40"
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
+                Bước trước
+              </button>
+              <span className="text-xs font-medium text-ink-muted">Bước {activeStep} / 4</span>
+              <button
+                type="button"
+                disabled={activeStep === 4}
+                onClick={handleNextStep}
+                className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-primary bg-primary-subtle px-3.5 text-xs font-bold text-primary hover:bg-primary hover:text-white disabled:opacity-40"
+              >
+                Bước tiếp theo
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+              </button>
+            </div>
+          )}
 
           {registration.error && registration.error.kind !== 'validation' && <ErrorMessage kind={registration.error.kind} message={registration.error.message} onRetry={registration.error.kind === 'system' ? () => void journey.refreshAll() : undefined} />}
 

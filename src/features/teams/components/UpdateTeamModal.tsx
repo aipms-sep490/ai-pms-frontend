@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { TeamDto } from '../../../types/backend'
 import { Modal } from '../../../components/ui/Modal'
+import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 
 interface UpdateTeamModalProps {
   isOpen: boolean
@@ -36,7 +37,7 @@ export function UpdateTeamModal({ isOpen, team, onClose, onSubmit, isPending }: 
       await onSubmit({ name: name.trim(), description: description.trim() || undefined })
       onClose()
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Không thể cập nhật nhóm.')
+      setError(humanizeHttpError(reason, 'Không thể cập nhật nhóm.'))
     }
   }
 

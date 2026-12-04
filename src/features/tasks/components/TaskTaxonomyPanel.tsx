@@ -104,7 +104,7 @@ export function TaskTaxonomyPanel({
     }
     const slug = toLabelSlug(trimmed)
     if (!slug) {
-      setError('Tên nhãn không hợp lệ — cần chứa ít nhất một chữ cái hoặc chữ số để tạo mã định danh (slug).')
+      setError('Tên nhãn không hợp lệ — cần chứa ít nhất một chữ cái hoặc chữ số để tạo mã định danh.')
       return
     }
     setBusy(true)
@@ -143,7 +143,7 @@ export function TaskTaxonomyPanel({
     }
     const slug = toLabelSlug(trimmed)
     if (!slug) {
-      setError('Tên nhãn không hợp lệ — cần chứa ít nhất một chữ cái hoặc chữ số để tạo mã định danh (slug).')
+      setError('Tên nhãn không hợp lệ — cần chứa ít nhất một chữ cái hoặc chữ số để tạo mã định danh.')
       return
     }
     setBusy(true)
@@ -206,7 +206,7 @@ export function TaskTaxonomyPanel({
         <div className="space-y-3 text-xs">
           <div className="grid gap-2.5 sm:grid-cols-2">
             <label className="block">
-              <span className="font-semibold text-ink-soft">Nhóm hạng mục (Category)</span>
+              <span className="font-semibold text-ink-soft">Nhóm hạng mục</span>
               <select
                 aria-label="Nhóm hạng mục công việc"
                 value={taskCategory}
@@ -242,7 +242,7 @@ export function TaskTaxonomyPanel({
             </label>
 
             <label className="block sm:col-span-2">
-              <span className="font-semibold text-ink-soft">Cờ chuyển giao liên ngành (Handoff SLA)</span>
+              <span className="font-semibold text-ink-soft">Cờ chuyển giao liên ngành</span>
               <select
                 aria-label="Cờ chuyển giao liên ngành"
                 value={handoffFlag}
@@ -258,13 +258,13 @@ export function TaskTaxonomyPanel({
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-semibold text-ink-soft">Nhãn dự án ({selectedLabels.length})</span>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
                 {canEditCatalog && (
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => setShowCreateLabel(v => !v)}
-                    className="text-xs font-semibold text-ink-soft hover:text-primary hover:underline"
+                    className="inline-flex min-h-11 items-center rounded-md px-2 text-xs font-semibold text-ink-soft hover:bg-canvas hover:text-primary"
                   >
                     {showCreateLabel ? 'Đóng quản lý nhãn' : 'Quản lý nhãn'}
                   </button>
@@ -273,7 +273,7 @@ export function TaskTaxonomyPanel({
                   type="button"
                   disabled={busy}
                   onClick={() => setShowPicker(v => !v)}
-                  className="text-xs font-semibold text-primary hover:underline"
+                  className="inline-flex min-h-11 items-center rounded-md px-2 text-xs font-semibold text-primary hover:bg-primary-subtle"
                 >
                   {showPicker ? 'Ẩn bộ chọn nhãn' : 'Chọn nhãn'}
                 </button>
@@ -340,7 +340,7 @@ export function TaskTaxonomyPanel({
                     type="button"
                     disabled={busy || !newLabelName.trim()}
                     onClick={() => void handleCreateLabel()}
-                    className="ex-button ex-button-primary !min-h-8 !py-1 !px-2.5 !text-xs"
+                    className="ex-button ex-button-primary !min-h-11 !py-2 !px-3 !text-xs"
                   >
                     Thêm nhãn
                   </button>
@@ -357,20 +357,20 @@ export function TaskTaxonomyPanel({
                               aria-label={`Đổi tên nhãn ${label.name}`}
                               value={editLabelName}
                               onChange={e => { setError(null); setEditLabelName(e.target.value) }}
-                              className="min-h-8 flex-1 rounded border border-hairline bg-card px-2 text-xs text-ink"
+                              className="min-h-11 flex-1 rounded border border-hairline bg-card px-2 text-xs text-ink"
                             />
                             <input
                               type="color"
                               aria-label={`Đổi màu nhãn ${label.name}`}
                               value={editLabelColor}
                               onChange={e => setEditLabelColor(e.target.value)}
-                              className="h-8 w-9 cursor-pointer rounded border border-hairline bg-card"
+                              className="h-11 w-11 cursor-pointer rounded border border-hairline bg-card"
                             />
                             <button
                               type="button"
                               disabled={busy || !editLabelName.trim()}
                               onClick={() => void handleUpdateLabel(label)}
-                              className="min-h-8 rounded border border-primary bg-primary px-2.5 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
+                              className="min-h-11 rounded border border-primary bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
                             >
                               Lưu
                             </button>
@@ -378,7 +378,7 @@ export function TaskTaxonomyPanel({
                               type="button"
                               disabled={busy}
                               onClick={() => setEditingLabelId(null)}
-                              className="min-h-8 rounded border border-hairline bg-card px-2 text-xs font-medium text-ink-soft hover:bg-canvas"
+                              className="min-h-11 rounded border border-hairline bg-card px-3 text-xs font-medium text-ink-soft hover:bg-canvas"
                             >
                               Hủy
                             </button>
@@ -394,13 +394,13 @@ export function TaskTaxonomyPanel({
                               )}
                             </span>
                             {!label.isSystem && (
-                              <div className="flex items-center gap-2">
+                              <div className="flex items-center gap-1">
                                 <button
                                   type="button"
                                   disabled={busy}
                                   aria-label={`Sửa nhãn ${label.name}`}
                                   onClick={() => startEditLabel(label)}
-                                  className="text-xs font-semibold text-primary hover:underline disabled:opacity-50"
+                                  className="inline-flex min-h-11 items-center rounded-md px-2 text-xs font-semibold text-primary hover:bg-primary-subtle disabled:opacity-50"
                                 >
                                   Sửa
                                 </button>
@@ -409,7 +409,7 @@ export function TaskTaxonomyPanel({
                                   disabled={busy}
                                   aria-label={`Xóa nhãn ${label.name}`}
                                   onClick={() => void handleDeleteLabel(label)}
-                                  className="text-xs font-semibold text-status-error-text hover:underline disabled:opacity-50"
+                                  className="inline-flex min-h-11 items-center rounded-md px-2 text-xs font-semibold text-status-error-text hover:bg-status-error-bg disabled:opacity-50"
                                 >
                                   Xóa
                                 </button>
@@ -430,7 +430,7 @@ export function TaskTaxonomyPanel({
               type="button"
               disabled={busy}
               onClick={() => void handleSave()}
-              className="ex-button ex-button-primary !min-h-9 !py-1.5 !px-3 !text-xs"
+              className="ex-button ex-button-primary !min-h-11 !py-2 !px-3.5 !text-xs"
             >
               {busy ? 'Đang lưu…' : 'Lưu phân loại'}
             </button>

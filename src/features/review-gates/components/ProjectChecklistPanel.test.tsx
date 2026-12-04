@@ -321,4 +321,28 @@ describe('ProjectChecklistPanel', () => {
     })
     expect(await screen.findByText(/Trọng tâm phản biện: Audit SQL rollback & load test/)).toBeTruthy()
   })
+
+  it('localizes ratingBand/trackScope/priority and humanizes raw English HttpError on diff & publish failures (CL-20)', async () => {
+    vi.mocked(api.getProjectGateChecklist).mockResolvedValue(makeChecklist())
+    vi.mocked(api.getChecklistDiffPreview).mockRejectedValueOnce(new HttpError('Internal server failure', 500))
+    vi.mocked(api.publishProjectChecklist).mockRejectedValueOnce(new HttpError('Forbidden publish action', 403))
+
+    render(<ProjectChecklistPanel projectId={10} gateCode="G3" canTailor />)
+
+    const scoreBadge = await screen.findByTestId('checklist-normalized-score')
+    expect(scoreBadge.textContent).toContain('Khá')
+    expect(scoreBadge.textContent).not.toContain('Good')
+    expect(screen.getAllByText('Chuyên ngành CNTT').length).toBeGreaterThan(0)
+    expect(screen.getByText(/Bắt buộc · trọng số 1/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xem Diff Master vs Nhóm' }))
+    const alert1 = await screen.findByRole('alert')
+    expect(alert1.textContent).not.toContain('Internal server failure')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Phát hành Checklist' }))
+    await waitFor(() => {
+      const alert2 = screen.getByRole('alert')
+      expect(alert2.textContent).not.toContain('Forbidden publish action')
+    })
+  })
 })

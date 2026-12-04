@@ -493,6 +493,8 @@ export function TaskBoardPage() {
     ? Math.max(0, 15 - trimmedTransitionReason.length)
     : 0
 
+  const showLeaderBar = !access.readOnly && access.canManageStructure
+
   return (
     <ExecutionPage
       title="Công việc"
@@ -510,7 +512,7 @@ export function TaskBoardPage() {
           >
             <ExIcon name="refresh" />
           </button>
-          {canCreate && (
+          {canCreate && !showLeaderBar && (
             <button ref={createRef} className="ex-button ex-button-primary" onClick={() => { setCreating(true); setCreated(false) }}>
               <ExIcon name="add" />Tạo công việc
             </button>
@@ -518,6 +520,57 @@ export function TaskBoardPage() {
         </>
       }
     >
+      {showLeaderBar && (
+        <section
+          aria-label="Thanh điều phối Trưởng nhóm (Leader Bar)"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary-subtle/50 px-4 py-2.5"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-white">
+              <ExIcon name="admin_panel_settings" />
+              Leader Bar
+            </span>
+            <span className="text-xs font-medium text-ink-soft">
+              Điều phối cấu trúc Sprint, mốc tiến độ và xử lý vướng mắc của nhóm.
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {canCreate && (
+              <button
+                ref={createRef}
+                type="button"
+                className="ex-button ex-button-primary"
+                onClick={() => { setCreating(true); setCreated(false) }}
+              >
+                <ExIcon name="add" />Tạo công việc
+              </button>
+            )}
+            {env.jiraSprintEnabled && (
+              <button
+                type="button"
+                aria-pressed={view === 'sprint'}
+                className="ex-button"
+                onClick={() => setView(view === 'sprint' ? 'board' : 'sprint')}
+              >
+                <ExIcon name="sprint" />{view === 'sprint' ? 'Về bảng Kanban' : 'Quản lý Sprint'}
+              </button>
+            )}
+            <Link className="ex-button" to={`${routeBase}/milestones`}>
+              <ExIcon name="flag" />Quản lý mốc
+            </Link>
+            {view !== 'sprint' && (
+              <button
+                type="button"
+                aria-pressed={status === 'BLOCKED'}
+                className="ex-button"
+                onClick={() => updateParam('status', status === 'BLOCKED' ? '' : 'BLOCKED')}
+              >
+                <ExIcon name="report_problem" />{status === 'BLOCKED' ? 'Hiện mọi trạng thái' : 'Lọc việc bị chặn'}
+              </button>
+            )}
+          </div>
+        </section>
+      )}
       {created && (
         <div className="ex-notice flex items-center justify-between" role="status">
           <span>Đã tạo công việc.</span>
@@ -569,18 +622,18 @@ export function TaskBoardPage() {
       <section className="ex-panel task-board-panel" aria-label="Danh sách công việc">
         <div className="ex-toolbar task-board-top-strip">
           <div className="flex flex-wrap items-center gap-2.5">
+            {view !== 'sprint' && access.actor === 'student' && currentUserId && (
+              <div className="ex-tabs" role="group" aria-label="Phạm vi công việc">
+                <button type="button" aria-pressed={assigneeUserId === currentUserId} onClick={() => updateParam('assignee', String(currentUserId))}>Việc của tôi (My Focus)</button>
+                <button type="button" aria-pressed={!assigneeUserId} onClick={() => updateParam('assignee', '')}>Cả nhóm</button>
+              </div>
+            )}
             <div className="ex-tabs" role="group" aria-label="Cách hiển thị">
               <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}><ExIcon name="view_kanban" />Bảng Kanban</button>
               <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}><ExIcon name="format_list_bulleted" />Danh sách</button>
               <button type="button" aria-pressed={view === 'status'} onClick={() => setView('status')}><ExIcon name="view_agenda" />Theo trạng thái</button>
               {env.jiraSprintEnabled && <button type="button" aria-pressed={view === 'sprint'} onClick={() => setView('sprint')}><ExIcon name="sprint" />Kế hoạch Sprint</button>}
             </div>
-            {view !== 'sprint' && access.actor === 'student' && currentUserId && (
-              <div className="ex-tabs" role="group" aria-label="Phạm vi công việc">
-                <button type="button" aria-pressed={!assigneeUserId} onClick={() => updateParam('assignee', '')}>Cả nhóm</button>
-                <button type="button" aria-pressed={assigneeUserId === currentUserId} onClick={() => updateParam('assignee', String(currentUserId))}>Của tôi</button>
-              </div>
-            )}
             {view !== 'sprint' && assigneeUserId && assigneeUserId !== currentUserId && (
               <span className="text-xs font-medium text-ink-soft inline-flex items-center gap-1.5">
                 <span>{activeMember?.fullName ?? 'Thành viên đã chọn'}</span>

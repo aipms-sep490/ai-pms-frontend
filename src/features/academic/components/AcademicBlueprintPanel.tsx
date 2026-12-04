@@ -99,16 +99,23 @@ function localizeReadinessBlocker(blocker: { code?: string | null; message: stri
 }
 
 const STATUS_META: Record<api.AcademicBlueprintDto['status'], { label: string; className: string }> = {
-  DRAFT: { label: 'Bản nháp', className: 'bg-slate-100 text-slate-700' },
-  IN_REVIEW: { label: 'Chờ đồng duyệt', className: 'bg-amber-50 text-amber-800 border border-amber-200' },
-  PUBLISHED: { label: 'Đang hiệu lực', className: 'bg-emerald-50 text-emerald-700 border border-emerald-200' },
-  RETIRED: { label: 'Đã thay thế', className: 'bg-slate-100 text-slate-500' },
+  DRAFT: { label: 'Bản nháp', className: 'border border-hairline bg-canvas text-ink-soft' },
+  IN_REVIEW: { label: 'Chờ đồng duyệt', className: 'border border-status-warning-border bg-status-warning-bg text-status-warning-text' },
+  PUBLISHED: { label: 'Đang hiệu lực', className: 'border border-status-success-border bg-status-success-bg text-status-success-text' },
+  RETIRED: { label: 'Đã thay thế', className: 'border border-hairline bg-canvas text-ink-muted' },
 }
 
 const APPROVAL_LABELS: Record<string, string> = {
   APPROVED: 'Đã duyệt',
   PENDING: 'Chờ duyệt',
   REJECTED: 'Từ chối',
+}
+
+const DRY_RUN_ACTION_LABELS: Record<string, string> = {
+  CREATE: 'Tạo mới',
+  UPDATE: 'Cập nhật',
+  KEEP: 'Giữ nguyên',
+  PRESERVE: 'Bảo toàn',
 }
 
 export function AcademicBlueprintPanel({
@@ -121,6 +128,7 @@ export function AcademicBlueprintPanel({
 }: AcademicBlueprintPanelProps) {
   const [blueprints, setBlueprints] = useState<api.AcademicBlueprintDto[]>([])
   const [readiness, setReadiness] = useState<api.SemesterReadinessDto | null>(null)
+  const [loading, setLoading] = useState(true)
   const [dryRun, setDryRun] = useState<api.BlueprintDryRunDiffDto | null>(null)
   const [busyId, setBusyId] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -137,22 +145,29 @@ export function AcademicBlueprintPanel({
     [departments],
   )
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
+    setLoading(true)
     try {
       const [bps, ready] = await Promise.all([
         api.listAcademicBlueprints({ semesterId }),
         api.getSemesterBlueprintReadiness(semesterId),
       ])
+      if (signal?.aborted) return
       setBlueprints(bps)
       setReadiness(ready)
       setError(null)
     } catch (reason) {
+      if (signal?.aborted) return
       setError(humanizeHttpError(reason, 'Không thể tải danh sách Khung kế hoạch học vụ.'))
+    } finally {
+      if (!signal?.aborted) setLoading(false)
     }
   }, [semesterId])
 
   useEffect(() => {
-    void load()
+    const controller = new AbortController()
+    void load(controller.signal)
+    return () => controller.abort()
   }, [load])
 
   const handleAction = async (id: number, fn: () => Promise<unknown>, okMsg: string) => {
@@ -265,16 +280,16 @@ export function AcademicBlueprintPanel({
   }, [readiness])
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-4" aria-label="Academic Blueprint & Readiness">
+    <section className="rounded-xl border border-hairline bg-card p-5 space-y-4" aria-label="Khung kế hoạch học vụ và mức sẵn sàng">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-slate-900">AcademicBlueprint &amp; Sẵn sàng Mở đợt Học kỳ</h2>
-            <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+            <h2 className="text-base font-semibold text-ink">Khung kế hoạch học vụ (Blueprint) &amp; Sẵn sàng Mở đợt Học kỳ</h2>
+            <span className="rounded-full border border-primary/25 bg-primary-subtle px-2.5 py-0.5 text-xs font-semibold text-primary">
               Nguồn chuẩn học vụ
             </span>
           </div>
-          <p className="text-xs text-slate-600">
+          <p className="text-xs text-ink-soft">
             Khung lộ trình 4 tháng dùng chung cho mọi đồ án trong cùng đường chạy. Công bố xong sẽ gửi thông báo tới sinh viên và tự động sinh lịch kiểm tra, Sprint &amp; công việc lõi ngay khi đồ án bắt đầu chạy.
           </p>
         </div>
@@ -282,7 +297,7 @@ export function AcademicBlueprintPanel({
           <button
             type="button"
             onClick={() => setShowGuide(v => !v)}
-            className="rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="min-h-11 rounded-md border border-line-strong bg-card px-3 py-1.5 text-xs font-medium text-ink-soft hover:bg-canvas hover:text-ink"
           >
             {showGuide ? 'Ẩn hướng dẫn' : 'Cách hoạt động?'}
           </button>
@@ -290,7 +305,7 @@ export function AcademicBlueprintPanel({
             <button
               type="button"
               onClick={() => { setEditingBlueprint(null); setModalOpen(true) }}
-              className="rounded-md bg-blue-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-800"
+              className="min-h-11 rounded-md bg-primary px-3.5 py-1.5 text-xs font-medium text-white hover:bg-primary-hover"
             >
               Tạo Blueprint
             </button>
@@ -310,17 +325,17 @@ export function AcademicBlueprintPanel({
       </div>
 
       {showGuide && (
-        <div className="rounded-lg border border-blue-200 bg-blue-50/60 p-3.5 text-xs text-slate-700 space-y-2">
-          <div className="font-semibold text-blue-950">Quy trình 3 bước dễ hiểu khi dùng AcademicBlueprint</div>
+        <div className="rounded-lg border border-primary/20 bg-primary-subtle p-3.5 text-xs text-ink-soft space-y-2">
+          <div className="font-semibold text-ink">Quy trình 3 bước dễ hiểu khi dùng Khung kế hoạch học vụ</div>
           <ol className="list-decimal pl-4 space-y-1">
             <li>
-              <strong>Soạn &amp; Đồng duyệt:</strong> Khoa chủ trì tạo bản nháp cho từng đường chạy (Đơn ngành hoặc Liên ngành IT × MKT) rồi bấm <strong>Trình duyệt</strong>. Với Liên ngành, hệ thống tự gửi thông báo mời Khoa phối hợp vào bấm <strong>Duyệt Khoa</strong> (hoặc <strong>Từ chối Khoa</strong> kèm lý do nếu cần điều chỉnh) — đủ cả 2 Khoa đồng ý mới được công bố.
+              <strong>Soạn &amp; Đồng duyệt:</strong> Khoa chủ trì tạo bản nháp cho từng đường chạy (Đơn ngành hoặc Liên ngành CNTT × Marketing) rồi bấm <strong>Trình duyệt</strong>. Với Liên ngành, hệ thống tự gửi thông báo mời Khoa phối hợp vào bấm <strong>Duyệt Khoa</strong> (hoặc <strong>Từ chối Khoa</strong> kèm lý do nếu cần điều chỉnh) — đủ cả 2 Khoa đồng ý mới được công bố.
             </li>
             <li>
               <strong>Công bố &amp; Thông báo sinh viên:</strong> Khi Khoa chủ trì bấm <strong>Công bố</strong>, bản Blueprint được khóa bất biến (bản cũ tự chuyển sang <em>Đã thay thế</em>), mở điều kiện cho kỳ Đăng ký và tự động gửi thông báo tới sinh viên thuộc phạm vi Khoa để nắm lịch G1–G3 và đầu ra bắt buộc.
             </li>
             <li>
-              <strong>Tự động áp dụng khi đồ án chạy (ACTIVE):</strong> Khi sinh viên lập nhóm sẽ được tự điền sẵn cấu hình ngành; ngay lúc đồ án được duyệt &amp; chuyển sang Đang thực hiện, hệ thống tự tạo đủ 3 cổng kiểm duyệt (tính ngày làm việc bỏ T7/CN &amp; lễ), Sprint mẫu, công việc lõi (khóa xóa) và gửi thông báo kèm email cho cả nhóm lẫn GVHD.
+              <strong>Tự động áp dụng khi đồ án chạy:</strong> Khi sinh viên lập nhóm sẽ được tự điền sẵn cấu hình ngành; ngay lúc đồ án được duyệt &amp; chuyển sang Đang thực hiện, hệ thống tự tạo đủ 3 cổng kiểm duyệt (tính ngày làm việc bỏ T7/CN &amp; lễ), Sprint mẫu, công việc lõi (khóa xóa) và gửi thông báo kèm email cho cả nhóm lẫn GVHD.
             </li>
           </ol>
         </div>
@@ -334,7 +349,7 @@ export function AcademicBlueprintPanel({
               <button
                 type="button"
                 onClick={() => onOpenCalendar(readinessSummary.preferredCalendarPeriodType)}
-                className="inline-flex min-h-9 items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover"
+                className="inline-flex min-h-11 items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover"
               >
                 Cấu hình Lịch làm việc &amp; Nạp ngày nghỉ lễ VN
               </button>
@@ -346,7 +361,7 @@ export function AcademicBlueprintPanel({
         </div>
       )}
 
-      {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">{error}</div>}
+      {error && <div role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg px-3 py-2 text-xs text-status-error-text">{error}</div>}
       {notice && (
         <div className="flex items-center gap-2 rounded-lg border border-hairline border-l-4 border-l-status-success-text bg-card px-3 py-2 text-xs text-ink">
           <span className="material-symbols-outlined shrink-0 text-[16px] text-status-success-text" aria-hidden="true">check_circle</span>
@@ -354,14 +369,23 @@ export function AcademicBlueprintPanel({
         </div>
       )}
 
-      {blueprints.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4 text-xs text-slate-600">
-          Chưa có Khung kế hoạch học vụ nào trong học kỳ này. Hãy bấm <strong>Tạo Blueprint</strong> để thiết lập lộ trình chuẩn cho từng đường chạy (Đơn ngành CNTT, Đơn ngành Marketing hoặc Liên ngành IT × MKT).
+      {loading && blueprints.length === 0 ? (
+        <div role="status" aria-label="Đang tải khung kế hoạch học vụ" className="space-y-3 py-2">
+          {[0, 1].map(idx => (
+            <div key={idx} className="animate-pulse rounded-lg border border-hairline bg-canvas p-4 space-y-2">
+              <div className="h-4 w-56 rounded bg-skeleton" />
+              <div className="h-3 w-80 max-w-full rounded bg-skeleton" />
+            </div>
+          ))}
+        </div>
+      ) : blueprints.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-hairline bg-canvas p-4 text-xs text-ink-soft">
+          Chưa có Khung kế hoạch học vụ nào trong học kỳ này. Hãy bấm <strong>Tạo Blueprint</strong> để thiết lập lộ trình chuẩn cho từng đường chạy (Đơn ngành hoặc Liên ngành).
         </div>
       ) : (
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y divide-hairline">
           {blueprints.map(bp => {
-            const statusMeta = STATUS_META[bp.status] ?? { label: bp.status, className: 'bg-blue-50 text-blue-700' }
+            const statusMeta = STATUS_META[bp.status] ?? { label: bp.status, className: 'border border-hairline bg-canvas text-ink-soft' }
             const gateRules = bp.config.gateRules ?? []
             const sprintRules = bp.config.sprintRules ?? []
             const coreTaskCount = (bp.config.milestoneRules ?? []).reduce((sum, m) => sum + (m.coreTasks?.length ?? 0), 0)
@@ -372,34 +396,34 @@ export function AcademicBlueprintPanel({
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium text-sm text-slate-900">{bp.name}</span>
-                      <span className="text-xs font-mono text-slate-500">{bp.code} v{bp.version}</span>
-                      <span className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-700">{TRACK_LABELS[bp.trackCode]}</span>
+                      <span className="font-medium text-sm text-ink">{bp.name}</span>
+                      <span className="text-xs font-mono text-ink-muted">{bp.code} v{bp.version}</span>
+                      <span className="rounded border border-hairline bg-canvas px-2 py-0.5 text-xs text-ink-soft">{TRACK_LABELS[bp.trackCode]}</span>
                       <span className={`rounded px-2 py-0.5 text-xs font-medium ${statusMeta.className}`}>
-                        {statusMeta.label} ({bp.status})
+                        {statusMeta.label}
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
                       {bp.approvals.map(a => {
                         const deptLabel = deptNameById.get(a.departmentId)
                         const roleLabel = a.scopeRole === 'LEAD' ? 'Khoa chủ trì' : 'Khoa phối hợp'
                         return (
                           <span key={a.departmentId} title={a.notes || deptLabel}>
-                            {a.scopeRole} ({roleLabel}{deptLabel ? ` · ${deptLabel}` : ''}):{' '}
-                            <strong className={a.decision === 'APPROVED' ? 'text-emerald-700' : a.decision === 'REJECTED' ? 'text-rose-700' : 'text-amber-700'}>
-                              {APPROVAL_LABELS[a.decision] ?? a.decision} ({a.decision})
+                            {roleLabel}{deptLabel ? ` · ${deptLabel}` : ''}:{' '}
+                            <strong className={a.decision === 'APPROVED' ? 'text-status-success-text' : a.decision === 'REJECTED' ? 'text-status-error-text' : 'text-status-warning-text'}>
+                              {APPROVAL_LABELS[a.decision] ?? a.decision}
                             </strong>
                             {a.notes ? ` — "${a.notes}"` : ''}
                           </span>
                         )
                       })}
                       {bp.status === 'PUBLISHED' && (
-                        <span className="text-amber-700 font-medium">· Bản đã công bố bất biến</span>
+                        <span className="text-status-warning-text font-medium">· Bản đã công bố bất biến</span>
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
                       {gateRules.length > 0 && (
                         <span>
                           Cổng kiểm duyệt ({gateRules.length}):{' '}
@@ -413,10 +437,10 @@ export function AcademicBlueprintPanel({
                       {sprintRules.length > 0 && <span>· {sprintRules.length} Sprint mẫu</span>}
                       {coreTaskCount > 0 && <span>· {coreTaskCount} công việc lõi khóa xóa</span>}
                       {intCodes.length > 0 && (
-                        <span className="font-medium text-blue-700">· Tích hợp: {intCodes.join(', ')}</span>
+                        <span className="font-medium text-tag-se">· Tích hợp: {intCodes.join(', ')}</span>
                       )}
-                      {bp.gateTemplateId && <span>· Mẫu Gate #{bp.gateTemplateId}</span>}
-                      {bp.rubricId && <span>· Rubric #{bp.rubricId}</span>}
+                      {bp.gateTemplateId && <span>· Mẫu cổng #{bp.gateTemplateId}</span>}
+                      {bp.rubricId && <span>· Bộ tiêu chí #{bp.rubricId}</span>}
                     </div>
                   </div>
 
@@ -426,7 +450,7 @@ export function AcademicBlueprintPanel({
                         type="button"
                         disabled={busyId === bp.id}
                         onClick={() => { setEditingBlueprint(bp); setModalOpen(true) }}
-                        className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        className="min-h-11 rounded-md border border-line-strong bg-card px-3 py-1.5 text-xs font-medium text-ink-soft hover:bg-canvas hover:text-ink"
                       >
                         Chỉnh sửa
                       </button>
@@ -442,7 +466,7 @@ export function AcademicBlueprintPanel({
                             ? 'Đã trình duyệt Khung kế hoạch và gửi thông báo đồng duyệt tới Khoa phối hợp.'
                             : 'Đã trình duyệt Khung kế hoạch học vụ.',
                         )}
-                        className="rounded-md border border-indigo-300 px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-50"
+                        className="min-h-11 rounded-md border border-primary/35 bg-primary-subtle px-3 py-1.5 text-xs font-medium text-primary hover:bg-card"
                       >
                         Trình duyệt
                       </button>
@@ -457,7 +481,7 @@ export function AcademicBlueprintPanel({
                             () => api.recordBlueprintApproval(bp.id, { departmentId: actorDepartmentId, decision: 'APPROVED' }),
                             'Đã ghi nhận đồng duyệt Khoa và thông báo cho Khoa liên quan.',
                           )}
-                          className="rounded-md border border-hairline px-2.5 py-1 text-xs font-medium text-ink hover:bg-canvas"
+                          className="min-h-11 rounded-md border border-hairline bg-card px-3 py-1.5 text-xs font-medium text-ink hover:bg-canvas"
                         >
                           Duyệt Khoa
                         </button>
@@ -465,7 +489,7 @@ export function AcademicBlueprintPanel({
                           type="button"
                           disabled={busyId === bp.id}
                           onClick={() => { setRejectingId(rejectingId === bp.id ? null : bp.id); setRejectNotes('') }}
-                          className="rounded-md border border-status-error-border px-2.5 py-1 text-xs font-medium text-status-error-text hover:bg-status-error-bg"
+                          className="min-h-11 rounded-md border border-status-error-border bg-card px-3 py-1.5 text-xs font-medium text-status-error-text hover:bg-status-error-bg"
                         >
                           Từ chối Khoa
                         </button>
@@ -476,7 +500,7 @@ export function AcademicBlueprintPanel({
                         type="button"
                         disabled={busyId === bp.id}
                         onClick={() => setPublishConfirmTarget(bp)}
-                        className="rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-white hover:bg-primary-hover"
+                        className="min-h-11 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-hover"
                       >
                         Công bố
                       </button>
@@ -486,7 +510,7 @@ export function AcademicBlueprintPanel({
                         type="button"
                         disabled={busyId === bp.id}
                         onClick={() => void handleAction(bp.id, () => api.cloneAcademicBlueprint(bp.id), 'Đã nhân bản sang phiên bản nháp mới.')}
-                        className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        className="min-h-11 rounded-md border border-line-strong bg-card px-3 py-1.5 text-xs font-medium text-ink-soft hover:bg-canvas hover:text-ink"
                       >
                         Nhân bản v{bp.version + 1}
                       </button>
@@ -497,7 +521,7 @@ export function AcademicBlueprintPanel({
                           type="button"
                           disabled={busyId === bp.id}
                           onClick={() => void handleDryRun(bp.id)}
-                          className="rounded-md border border-teal-600 px-2.5 py-1 text-xs font-medium text-teal-700 hover:bg-teal-50"
+                          className="min-h-11 rounded-md border border-status-success-border bg-card px-3 py-1.5 text-xs font-medium text-status-success-text hover:bg-status-success-bg"
                         >
                           Xem trước Dry-Run Diff
                         </button>
@@ -505,7 +529,7 @@ export function AcademicBlueprintPanel({
                           type="button"
                           disabled={busyId === bp.id}
                           onClick={() => void handleApplyToProject(bp.id)}
-                          className="rounded-md bg-teal-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-teal-800"
+                          className="min-h-11 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-hover"
                         >
                           Áp dụng vào đồ án
                         </button>
@@ -516,12 +540,17 @@ export function AcademicBlueprintPanel({
 
                 {rejectingId === bp.id && actorDepartmentId && (
                   <div className="flex flex-wrap items-center gap-2 rounded-lg border border-status-error-border bg-status-error-bg p-2.5 text-xs">
+                    <label htmlFor={`blueprint-reject-reason-${bp.id}`} className="sr-only">
+                      Lý do từ chối khung kế hoạch học vụ
+                    </label>
                     <input
+                      id={`blueprint-reject-reason-${bp.id}`}
+                      aria-label="Lý do từ chối khung kế hoạch học vụ"
                       value={rejectNotes}
                       disabled={busyId === bp.id}
                       onChange={e => setRejectNotes(e.target.value)}
                       placeholder="Nhập lý do từ chối / yêu cầu điều chỉnh Blueprint…"
-                      className="min-h-9 flex-1 rounded border border-hairline bg-card px-2.5 text-xs text-ink"
+                      className="min-h-11 flex-1 rounded border border-hairline bg-card px-2.5 text-xs text-ink"
                     />
                     <button
                       type="button"
@@ -535,7 +564,7 @@ export function AcademicBlueprintPanel({
                         },
                         'Đã ghi nhận từ chối đồng duyệt Khoa và thông báo cho Khoa liên quan.',
                       )}
-                      className="min-h-9 rounded bg-status-error-text px-3 text-xs font-semibold text-white disabled:opacity-50"
+                      className="min-h-11 rounded bg-danger-strong px-3 text-xs font-semibold text-white hover:bg-danger-strong-hover disabled:opacity-50"
                     >
                       Xác nhận từ chối
                     </button>
@@ -543,7 +572,7 @@ export function AcademicBlueprintPanel({
                       type="button"
                       disabled={busyId === bp.id}
                       onClick={() => { setRejectingId(null); setRejectNotes('') }}
-                      className="min-h-9 rounded border border-hairline bg-card px-2.5 text-xs text-ink-soft"
+                      className="min-h-11 rounded border border-hairline bg-card px-3 text-xs text-ink-soft hover:bg-canvas"
                     >
                       Hủy
                     </button>
@@ -556,20 +585,20 @@ export function AcademicBlueprintPanel({
       )}
 
       {dryRun && (
-        <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-2 text-xs" data-testid="blueprint-dry-run-diff">
-          <div className="font-semibold text-slate-900">
-            Kết quả Dry-Run Diff (Không ghi DB) — Blueprint v{dryRun.blueprintVersion} · {dryRun.gates.length} Gate · {dryRun.sprints.length} Sprint · {dryRun.coreTasks.length} Core Task
+        <div className="rounded-lg border border-hairline bg-canvas p-4 space-y-2 text-xs" data-testid="blueprint-dry-run-diff">
+          <div className="font-semibold text-ink">
+            Kết quả mô phỏng áp dụng (Không ghi CSDL) — Phiên bản v{dryRun.blueprintVersion} · {dryRun.gates.length} Cổng · {dryRun.sprints.length} Sprint · {dryRun.coreTasks.length} Công việc lõi
           </div>
           {dryRun.preservedCustomizedItems.length > 0 && (
-            <div className="text-emerald-700">
+            <div className="text-status-success-text">
               Bảo toàn mục đã tùy chỉnh ({dryRun.preservedCustomizedItems.length}): {dryRun.preservedCustomizedItems.join(', ')}
             </div>
           )}
           <div className="grid items-stretch gap-2 md:grid-cols-3">
             {dryRun.gates.map(g => (
-              <div key={g.code} className="flex h-full flex-col justify-between rounded border border-slate-200 bg-white p-2">
-                <div className="font-medium text-slate-900">{g.code} — {g.title} ({g.action})</div>
-                <div className="text-slate-600">Nộp: {g.submissionDueAt.slice(0, 10)} · Chấm: {g.reviewWindowEndAt.slice(0, 10)} · Sửa: {g.revisionDueAt.slice(0, 10)}</div>
+              <div key={g.code} className="flex h-full flex-col justify-between rounded border border-hairline bg-card p-2">
+                <div className="font-medium text-ink">{g.code} — {g.title} ({DRY_RUN_ACTION_LABELS[g.action] ?? g.action})</div>
+                <div className="text-ink-soft">Nộp: {g.submissionDueAt.slice(0, 10)} · Chấm: {g.reviewWindowEndAt.slice(0, 10)} · Sửa: {g.revisionDueAt.slice(0, 10)}</div>
               </div>
             ))}
           </div>
@@ -593,13 +622,13 @@ export function AcademicBlueprintPanel({
       <ImpactDiffSheet
         open={publishConfirmTarget !== null}
         title="Xác nhận công bố Khung kế hoạch học vụ (Blueprint)?"
-        summary="Sau khi công bố (PUBLISHED), Blueprint trở thành bất biến và sẽ tự động áp dụng lộ trình Sprint, Cổng kiểm duyệt và Bảng kiểm cho mọi đồ án kích hoạt trong đường chạy này."
+        summary="Sau khi công bố, khung kế hoạch trở thành bất biến và sẽ tự động áp dụng lộ trình Sprint, Cổng kiểm duyệt và Bảng kiểm cho mọi đồ án kích hoạt trong đường chạy này."
         confirmLabel="Xác nhận công bố Blueprint"
         busy={publishConfirmTarget !== null && busyId === publishConfirmTarget.id}
         rows={publishConfirmTarget ? [
           { label: 'Khung kế hoạch', before: `v${publishConfirmTarget.version}`, after: publishConfirmTarget.name, highlight: 'neutral' },
-          { label: 'Trạng thái', before: publishConfirmTarget.status, after: 'PUBLISHED (Bất biến)', highlight: 'warning' },
-          { label: 'Đường chạy áp dụng', before: 'Nháp nội bộ', after: publishConfirmTarget.trackCode, highlight: 'neutral' },
+          { label: 'Trạng thái', before: STATUS_META[publishConfirmTarget.status]?.label ?? publishConfirmTarget.status, after: 'Đang hiệu lực (Bất biến)', highlight: 'warning' },
+          { label: 'Đường chạy áp dụng', before: 'Nháp nội bộ', after: TRACK_LABELS[publishConfirmTarget.trackCode] ?? publishConfirmTarget.trackCode, highlight: 'neutral' },
           { label: 'Tác động học vụ', before: 'Chưa mở khóa Đăng ký', after: 'Mở điều kiện sẵn sàng & phát thông báo', highlight: 'warning' },
         ] : []}
         onClose={() => setPublishConfirmTarget(null)}

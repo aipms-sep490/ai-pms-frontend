@@ -79,25 +79,25 @@ export function DocumentPreviewModal({
   // parent re-render does not re-trigger the fetch effect and re-download the file; the effect keys
   // on the file identity (fileName/contentType) instead, which still re-fetches when the file changes.
   const loadBlobRef = useRef(loadBlob)
-  loadBlobRef.current = loadBlob
   const loadSafePreviewRef = useRef(loadSafePreview)
-  loadSafePreviewRef.current = loadSafePreview
+
+  useEffect(() => {
+    loadBlobRef.current = loadBlob
+    loadSafePreviewRef.current = loadSafePreview
+  }, [loadBlob, loadSafePreview])
 
   const category = getFileCategory(fileName, contentType)
 
   // Dialog open/close lifecycle
   useEffect(() => {
     const dialog = dialogRef.current
-    if (!dialog) return
-    if (open) {
-      if (!dialog.open) dialog.showModal()
-      document.body.style.overflow = 'hidden'
-    } else {
-      if (dialog.open) dialog.close()
-      document.body.style.overflow = ''
-    }
+    if (!dialog || !open) return
+    const originalOverflow = document.body.style.overflow
+    if (!dialog.open) dialog.showModal()
+    document.body.style.overflow = 'hidden'
     return () => {
-      document.body.style.overflow = ''
+      if (dialog.open) dialog.close()
+      document.body.style.overflow = originalOverflow
     }
   }, [open])
 

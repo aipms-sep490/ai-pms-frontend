@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../../../components/ui/Button'
+import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { services } from '../../../services/service-gateway'
 import type { StudentQualificationDto } from '../../../types/backend'
 import { QualificationCertificateForm } from './QualificationCertificateForm'
@@ -26,7 +27,7 @@ export function StudentQualificationCard({
       const value = await services.qualification.getMine(qualificationType)
       if (request === sequence.current) setQualification(value)
     } catch (reason) {
-      if (request === sequence.current) setError(reason instanceof Error ? reason.message : 'Không thể tải điều kiện tham gia đồ án.')
+      if (request === sequence.current) setError(humanizeHttpError(reason, 'Không thể tải điều kiện tham gia đồ án.'))
     } finally {
       if (request === sequence.current) setLoading(false)
     }
@@ -37,7 +38,7 @@ export function StudentQualificationCard({
     const request = ++requests.current
     void services.qualification.getMine(qualificationType)
       .then(value => { if (request === requests.current) { setQualification(value); setError(null) } })
-      .catch((reason: unknown) => { if (request === requests.current) setError(reason instanceof Error ? reason.message : 'Không thể tải điều kiện tham gia đồ án.') })
+      .catch((reason: unknown) => { if (request === requests.current) setError(humanizeHttpError(reason, 'Không thể tải điều kiện tham gia đồ án.')) })
       .finally(() => { if (request === requests.current) setLoading(false) })
     return () => { requests.current++ }
   }, [qualificationType])

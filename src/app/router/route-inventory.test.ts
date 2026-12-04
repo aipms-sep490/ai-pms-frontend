@@ -43,8 +43,9 @@ describe('Route Census & Inventory Integrity (Q-01 / F-ROUTE-01)', () => {
 
   it('resolves full nested URL paths for layout children', () => {
     const csvContent = readFileSync(csvPath, 'utf8')
-    expect(csvContent).toContain('"/admin/projects/:projectId/result"')
-    expect(csvContent).toContain('"/admin/projects/:projectId/evaluators"')
+    expect(csvContent).toContain('"/department/projects/:projectId/result"')
+    expect(csvContent).toContain('"/department/projects/:projectId/evaluators"')
+    expect(csvContent).toContain('"/admin/projects/*"')
   })
 
   it('has comprehensive Route x Role x State x API test matrix', () => {

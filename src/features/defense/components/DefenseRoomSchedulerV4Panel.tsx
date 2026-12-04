@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { InlineAlert } from '../../../components/ui/InlineAlert'
+import { displayLabel } from '../../../components/ui/display-label'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { localDateTime, toUtcDateTime } from '../../execution/execution-utils'
 import type { PeriodDefenseRoomSchedulingConfig, StandbyPoolMember } from '../defense-v4-api'
@@ -29,6 +30,12 @@ export function DefenseRoomSchedulerV4Panel({
   const [enabled, setEnabled] = useState(config.enableDefenseRoomScheduling)
   const [coldEnd, setColdEnd] = useState(config.coldWindowEndAt ?? '')
   const [bufferHours, setBufferHours] = useState(config.defenseBufferHours)
+
+  useEffect(() => {
+    setEnabled(config.enableDefenseRoomScheduling)
+    setColdEnd(config.coldWindowEndAt ?? '')
+    setBufferHours(config.defenseBufferHours)
+  }, [config.enableDefenseRoomScheduling, config.coldWindowEndAt, config.defenseBufferHours])
   const [mode, setMode] = useState<'SINGLE' | 'INTERDISCIPLINARY'>('INTERDISCIPLINARY')
   const [replacedId, setReplacedId] = useState('')
   const [replacementId, setReplacementId] = useState('')
@@ -62,20 +69,20 @@ export function DefenseRoomSchedulerV4Panel({
         replacementUserId: Number(replacementId),
         reason: reason.trim(),
       })
-      setStatus('Đã thay thế giám khảo từ Standby Pool và thu hồi quyền chấm cũ.')
+      setStatus('Đã thay thế giám khảo từ danh sách dự phòng và thu hồi quyền chấm cũ.')
       setReason('')
     } catch (reasonErr) {
-      setError(humanizeHttpError(reasonErr, 'Không thể hoán đổi giám khảo từ Standby Pool.'))
+      setError(humanizeHttpError(reasonErr, 'Không thể hoán đổi giám khảo từ danh sách dự phòng.'))
     } finally { setBusy(false) }
   }
 
   return (
-    <section className="space-y-4 rounded-xl border border-hairline bg-card p-4" aria-label="Tùy chọn chia phòng Defense V4">
+    <section className="space-y-4 rounded-xl border border-hairline bg-card p-4" aria-label="Tùy chọn chia phòng bảo vệ">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-base font-bold text-ink">Chia thời gian &amp; phòng Defense (Tùy chọn Admin)</h2>
+          <h2 className="text-base font-bold text-ink">Chia thời gian &amp; phòng bảo vệ (Tùy chọn Quản trị)</h2>
           <p className="text-xs text-ink-muted">
-            Khi tắt, hệ thống vẫn cho phép chấm Cold/Defense, Finalize và Công bố điểm đầy đủ mà không yêu cầu lịch phòng.
+            Khi tắt, hệ thống vẫn cho phép chấm nguội, chấm bảo vệ, chốt điểm và công bố điểm đầy đủ mà không yêu cầu lịch phòng.
           </p>
         </div>
         <label className="flex items-center gap-2 text-sm font-semibold text-ink">
@@ -83,15 +90,15 @@ export function DefenseRoomSchedulerV4Panel({
             type="checkbox"
             checked={enabled}
             onChange={e => setEnabled(e.target.checked)}
-            aria-label="Bật module chia phòng Defense"
+            aria-label="Bật chế độ chia phòng bảo vệ"
           />
-          {enabled ? 'Đang bật' : 'Đang tắt (Non-blocking)'}
+          {enabled ? 'Đang bật' : 'Đang tắt (Không chặn chấm điểm)'}
         </label>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-xs text-ink-soft">
-          Mốc kết thúc cửa sổ chấm Cold (giờ Việt Nam)
+          Mốc kết thúc cửa sổ chấm nguội (giờ Việt Nam)
           <input
             type="datetime-local"
             className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm"
@@ -100,7 +107,7 @@ export function DefenseRoomSchedulerV4Panel({
           />
         </label>
         <label className="text-xs text-ink-soft">
-          Buffer tối thiểu sau Cold (giờ)
+          Thời gian đệm tối thiểu sau chấm nguội (giờ)
           <input
             type="number"
             min={0}
@@ -149,7 +156,7 @@ export function DefenseRoomSchedulerV4Panel({
 
       {onStandbySwap && (
         <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
-          <h3 className="text-xs font-bold text-ink">Thay thế giám khảo khẩn cấp (Standby Pool · 1 click)</h3>
+          <h3 className="text-xs font-bold text-ink">Thay thế giám khảo khẩn cấp (Danh sách dự phòng · 1 chạm)</h3>
           <div className="grid gap-2 sm:grid-cols-3">
             {currentEvaluators.length > 0 ? (
               <select
@@ -161,7 +168,7 @@ export function DefenseRoomSchedulerV4Panel({
                 <option value="">Chọn giám khảo cần thay…</option>
                 {currentEvaluators.map(ev => (
                   <option key={ev.userId} value={ev.userId}>
-                    {ev.fullName}{ev.role ? ` (${ev.role})` : ''}
+                    {ev.fullName}{ev.role ? ` (${displayLabel(ev.role)})` : ''}
                   </option>
                 ))}
               </select>
@@ -175,7 +182,7 @@ export function DefenseRoomSchedulerV4Panel({
               />
             )}
             <select
-              aria-label="Chọn giám khảo Standby"
+              aria-label="Chọn giám khảo dự phòng"
               className="min-h-11 rounded border border-hairline bg-card px-2 text-xs"
               value={replacementId}
               onChange={e => setReplacementId(e.target.value)}

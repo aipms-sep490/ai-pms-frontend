@@ -11,7 +11,21 @@ vi.mock('../../services/api/evaluations.api', () => api)
 beforeEach(() => { api.getEvaluationSchemes.mockResolvedValue([{ status: 'PUBLISHED', students: [{ studentId: 9 }, { studentId: 10 }] }]); api.getStudentResult.mockResolvedValue(null); api.getStudentResultPreview.mockResolvedValue({ canPublish: true, confirmationToken: 'preview-9', blockers: [], totalScore: 8, passThreshold: 5, outcome: 'PASS' }); api.publishStudentResult.mockResolvedValue({ totalScore: 8, outcome: 'PASS' }) })
 beforeEach(() => { namesApi.getReviewDetail.mockResolvedValue({ latestSubmission: { evidence: { members: [] } } }) })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
-async function preview() { fireEvent.change(await screen.findByRole('combobox'), { target: { value: '9' } }); await screen.findByRole('option', { name: /Nguyễn An/ }); fireEvent.click(screen.getByRole('button', { name: 'Xem trước kết quả' })); return screen.findByRole('button', { name: 'Công bố kết quả sinh viên' }) }
+async function selectStudent9() {
+  await screen.findByRole('option', { name: /Nguyễn An/ })
+  const select = screen.getByRole('combobox') as HTMLSelectElement
+  await waitFor(() => expect(select.disabled).toBe(false))
+  fireEvent.change(select, { target: { value: '9' } })
+  return select
+}
+
+async function preview() {
+  await selectStudent9()
+  const previewBtn = screen.getByRole('button', { name: 'Xem trước kết quả' }) as HTMLButtonElement
+  await waitFor(() => expect(previewBtn.disabled).toBe(false))
+  fireEvent.click(previewBtn)
+  return screen.findByRole('button', { name: 'Công bố kết quả sinh viên' })
+}
 it('publishes the server preview token only after confirmation', async () => {
   render(<StudentResultPublicationPanel projectId={2} studentNames={{ 9: 'Nguyễn An', 10: 'Trần Bình' }} />)
   await screen.findByRole('option', { name: /Nguyễn An/ })
@@ -83,7 +97,7 @@ it('records DEFENSE_ABSENT for an unpublished student and refreshes the server p
   api.recordStudentDefenseAbsence.mockResolvedValue({ studentId: 9 })
   api.getStudentResultPreview.mockResolvedValue({ canPublish: true, confirmationToken: 'absent-preview', blockers: [], totalScore: 3.85, passThreshold: 5, outcome: 'DEFENSE_ABSENT' })
   render(<StudentResultPublicationPanel projectId={2} studentNames={{ 9: 'Nguyễn An' }} />)
-  fireEvent.change(await screen.findByRole('combobox'), { target: { value: '9' } })
+  await selectStudent9()
   fireEvent.click(screen.getByRole('button', { name: 'Ghi nhận vắng bảo vệ' }))
   fireEvent.change(screen.getByLabelText(/Lý do vắng mặt/), { target: { value: 'Vắng không phép theo biên bản' } })
   fireEvent.change(screen.getByLabelText(/Số biên bản/), { target: { value: 'BB-HD-09' } })
@@ -99,7 +113,7 @@ it('records DEFENSE_ABSENT for an unpublished student and refreshes the server p
 it('hides DEFENSE_ABSENT action when student result is already published', async () => {
   api.getStudentResult.mockResolvedValue({ projectId: 2, studentId: 9, version: 1, totalScore: 8, outcome: 'PASSED', outcomeDetail: 'PASSED' })
   render(<StudentResultPublicationPanel projectId={2} studentNames={{ 9: 'Nguyễn An' }} />)
-  fireEvent.change(await screen.findByRole('combobox'), { target: { value: '9' } })
+  await selectStudent9()
   fireEvent.click(screen.getByRole('button', { name: 'Xem trước kết quả' }))
   await screen.findByText(/Đã công bố/)
   expect(screen.queryByRole('button', { name: 'Ghi nhận vắng bảo vệ' })).toBeNull()

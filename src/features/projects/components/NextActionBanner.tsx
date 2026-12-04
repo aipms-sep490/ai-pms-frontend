@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { displayLabel } from '../../../components/ui/display-label'
 import { dateLabel } from '../utils/collaboration-workspace'
 import type {
   StudentGateInstance,
@@ -141,11 +142,11 @@ export function NextActionBanner({
     ? 'ĐÃ ĐẠT CỔNG THẨM ĐỊNH'
     : isPlanned
     ? 'KẾ HOẠCH HỌC KỲ'
-    : status
+    : displayLabel(status)
 
   // Responsible actor explanation
   const responsibleActorText = isRevisionRequired
-    ? 'Trưởng nhóm sinh viên (Leader) nộp lại minh chứng bổ sung; thành viên hỗ trợ nội dung.'
+    ? 'Trưởng nhóm sinh viên nộp lại minh chứng bổ sung; thành viên hỗ trợ nội dung.'
     : isInReview
     ? 'Hội đồng thẩm định / Cán bộ phản biện đang chấm hồ sơ. Nhóm không cần thao tác thêm.'
     : isPassed
@@ -236,7 +237,7 @@ export function NextActionBanner({
                           <button
                             type="button"
                             onClick={() => setSubmissionReq(req)}
-                            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-primary-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
+                            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-primary-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
                           >
                             <span className="material-symbols-outlined text-sm" aria-hidden="true">
                               upload_file
@@ -278,7 +279,7 @@ export function NextActionBanner({
               ) : (
                 <div className="space-y-1 text-xs leading-relaxed text-ink-soft">
                   <p className="text-ink">
-                    Còn <strong>{pendingMandatoryReqs.length} minh chứng bắt buộc</strong> cần hoàn thiện trước ngày {activeGate.windowEnd}.
+                    Còn <strong>{pendingMandatoryReqs.length} minh chứng bắt buộc</strong> cần hoàn thiện{activeGate.windowEnd ? ` trước ngày ${dateLabel(activeGate.windowEnd)}` : ''}.
                   </p>
                   <p className="text-ink-muted">
                     Tổng số yêu cầu: {activeGate.requirements.length} mục (Bắt buộc: {activeGate.requirements.filter((r) => r.isMandatory).length}).
@@ -303,7 +304,7 @@ export function NextActionBanner({
               {/* Blocking reasons */}
               {activeGate.blockingReasons.length > 0 && (
                 <div className="rounded-md border border-status-error-border bg-status-error-bg p-2.5 text-xs text-status-error-text">
-                  <strong className="block font-bold">Rào cản học thuật (Blocking):</strong>
+                  <strong className="block font-bold">Rào cản học thuật:</strong>
                   <ul className="mt-1 list-disc pl-4 space-y-0.5">
                     {activeGate.blockingReasons.map((br, idx) => (
                       <li key={idx}>
@@ -337,7 +338,7 @@ export function NextActionBanner({
             {/* Non-leader role clarity */}
             {!isLeader && isRevisionRequired && (
               <p className="text-xs text-ink-muted italic">
-                * Bạn đang ở vai trò Thành viên (Member). Quyền nộp bản sửa đổi chính thức thuộc về Trưởng nhóm.
+                * Bạn đang ở vai trò Thành viên. Quyền nộp bản sửa đổi chính thức thuộc về Trưởng nhóm.
               </p>
             )}
           </div>
@@ -354,7 +355,7 @@ export function NextActionBanner({
           <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/project/timeline"
-              className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-hairline bg-card px-3 py-1.5 text-xs font-semibold text-ink-soft shadow-2xs transition-colors hover:border-primary hover:bg-primary-subtle hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-hairline bg-card px-3 py-1.5 text-xs font-semibold text-ink-soft shadow-2xs transition-colors hover:border-primary hover:bg-primary-subtle hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
             >
               <span>Xem Dòng thời gian Cổng</span>
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
@@ -366,7 +367,7 @@ export function NextActionBanner({
               <button
                 type="button"
                 onClick={() => setSubmissionReq(rejectedReqs[0])}
-                className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-primary-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-primary-hover focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
               >
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                   upload_file

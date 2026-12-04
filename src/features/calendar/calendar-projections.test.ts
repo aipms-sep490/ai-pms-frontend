@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest'
-import { deliverableProjection, evaluationProjection, finalSubmissionProjection, formatCalendarDate, isHistoricalStatus, meetingProjection, milestoneProjection, progressReportProjection, taskProjection } from './calendar-projections'
+import { describe, expect, it, vi } from 'vitest'
+const envFlags = vi.hoisted(() => ({ defenseScheduleEnabled: false }))
+vi.mock('../../app/config/env', async (importOriginal) => {
+  const { env } = await importOriginal<typeof import('../../app/config/env')>()
+  return { env: { ...env, get defenseScheduleEnabled() { return envFlags.defenseScheduleEnabled } } }
+})
+import { deliverableProjection, evaluationProjection, finalSubmissionProjection, formatCalendarDate, isHistoricalStatus, meetingProjection, milestoneProjection, progressReportProjection, scopedCalendarProjection, taskProjection } from './calendar-projections'
 
 describe('calendar projections', () => {
   it('keeps DateOnly values as calendar dates and converts timestamps to Vietnam display time', () => {
@@ -19,5 +24,20 @@ describe('calendar projections', () => {
     expect(progressReportProjection({ id: 5, projectId: 9, title: 'Report', status: 'SUBMITTED' })).toBeNull()
     expect(evaluationProjection({ id: 6, projectId: 9, evaluatorId: 3, rubricId: 2, projectPeriodId: 1, departmentId: 1, evaluationType: 'LECTURER', status: 'ACTIVE', assignedBy: 1, assignedAt: '2026-10-03T01:00:00Z', revokedAt: null, concurrencyToken: 't', scope: 'COMMON', majorId: null, studentId: null, componentId: null, policyVersionId: null })).toBeNull()
     expect(isHistoricalStatus('ARCHIVED')).toBe(true)
+  })
+
+  it('gates DEFENSE_SESSION student deepLink behind defenseScheduleEnabled', () => {
+    const item = {
+      sourceType: 'DEFENSE_SESSION' as const,
+      sourceId: 10,
+      projectId: 9,
+      title: 'Phiên bảo vệ',
+      startAt: '2026-11-01T08:00:00Z',
+      status: 'SCHEDULED',
+    }
+    envFlags.defenseScheduleEnabled = false
+    expect(scopedCalendarProjection(item, 'student')?.deepLink).toBe('/project/workspace')
+    envFlags.defenseScheduleEnabled = true
+    expect(scopedCalendarProjection(item, 'student')?.deepLink).toBe('/project/defense')
   })
 })

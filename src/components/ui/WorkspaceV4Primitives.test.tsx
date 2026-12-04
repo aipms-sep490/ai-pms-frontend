@@ -67,4 +67,35 @@ describe('Workspace V4 Primitives (ContextualBlockerBanner & ImpactDiffSheet)', 
     expect(onClose).not.toHaveBeenCalled()
     expect((screen.getByRole('button', { name: 'Đang xử lý…' }) as HTMLButtonElement).disabled).toBe(true)
   })
+
+  it('uses modal z-index token and locks/restores body scroll while ImpactDiffSheet is open', () => {
+    document.body.style.overflow = 'auto'
+    const { rerender, unmount } = render(
+      <ImpactDiffSheet
+        open
+        title="Khóa hồ sơ"
+        summary="Xác nhận thay đổi."
+        rows={[{ label: 'Trạng thái', before: 'OPEN', after: 'LOCKED', highlight: 'danger' }]}
+        onConfirm={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+
+    const dialog = screen.getByRole('dialog', { name: 'Khóa hồ sơ' })
+    expect(dialog.parentElement?.className).toContain('z-[var(--z-index-modal)]')
+    expect(document.body.style.overflow).toBe('hidden')
+
+    rerender(
+      <ImpactDiffSheet
+        open={false}
+        title="Khóa hồ sơ"
+        summary="Xác nhận thay đổi."
+        rows={[]}
+        onConfirm={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+    expect(document.body.style.overflow).toBe('auto')
+    unmount()
+  })
 })

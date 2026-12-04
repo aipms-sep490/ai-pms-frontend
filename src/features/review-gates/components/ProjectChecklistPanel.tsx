@@ -1,4 +1,5 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { displayLabel } from '../../../components/ui/display-label'
 import { AuthSessionContext } from '../../auth/context/auth-session-context'
 import { HttpError } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
@@ -19,6 +20,42 @@ const CONSENSUS_LABELS: Record<api.ProjectGateChecklistDto['review3ConsensusStat
   PENDING_RECOMMENDATIONS: 'Chờ đủ xác nhận GVHD & Phản biện',
   AGREE: 'Đồng thuận Bảo vệ',
   DISAGREE: 'Không đồng thuận',
+}
+
+const RECOMMENDATION_LABELS: Record<string, string> = {
+  PENDING: 'Chưa khuyến nghị',
+  RECOMMEND_DEFENSE: 'Đề nghị bảo vệ',
+  NOT_RECOMMENDED: 'Chưa đề nghị bảo vệ',
+}
+
+const RATING_BAND_LABELS: Record<string, string> = {
+  Excellent: 'Xuất sắc',
+  Good: 'Khá',
+  Satisfactory: 'Đạt',
+  Fair: 'Trung bình',
+  NeedsImprovement: 'Cần cải thiện',
+  'Needs Improvement': 'Cần cải thiện',
+  BelowStandard: 'Chưa đạt',
+  Poor: 'Chưa đạt',
+}
+
+const TRACK_SCOPE_LABELS: Record<string, string> = {
+  COMMON: 'Chung cả đồ án',
+  IT: 'Chuyên ngành CNTT',
+  MKT: 'Chuyên ngành Marketing',
+  INTEGRATION: 'Tích hợp liên ngành',
+}
+
+const PRIORITY_LABELS: Record<string, string> = {
+  Mandatory: 'Bắt buộc',
+  Recommended: 'Khuyến nghị',
+  Conditional: 'Có điều kiện',
+}
+
+const ADVISORY_STATUS_LABELS: Record<string, string> = {
+  READY: 'Sẵn sàng',
+  NEEDS_WORK: 'Cần bổ sung',
+  BLOCKED: 'Đang vướng mắc',
 }
 
 interface TailorDraftRow {
@@ -225,7 +262,7 @@ export function ProjectChecklistPanel({
       setDiff(await api.getChecklistDiffPreview(projectId, checklist.id))
       setError(null)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Không thể xem so sánh khác biệt.')
+      setError(humanizeHttpError(reason, 'Không thể xem so sánh khác biệt.'))
     } finally {
       setBusy(false)
     }
@@ -242,7 +279,7 @@ export function ProjectChecklistPanel({
       setError(null)
       setNotice('Đã phát hành Bảng kiểm cổng.')
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Không thể phát hành Bảng kiểm.')
+      setError(humanizeHttpError(reason, 'Không thể phát hành Bảng kiểm.'))
     } finally {
       setBusy(false)
     }
@@ -332,14 +369,14 @@ export function ProjectChecklistPanel({
               className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
             >
               {availableTemplates.map(t => (
-                <option key={t.id} value={String(t.id)}>{t.code} — {t.name} ({t.trackCode})</option>
+                <option key={t.id} value={String(t.id)}>{t.code} — {t.name} ({displayLabel(t.trackCode)})</option>
               ))}
             </select>
             <button
               type="button"
               disabled={busy || !selectedTemplateId}
               onClick={() => void initFromTemplate()}
-              className="min-h-10 rounded-lg bg-primary px-3.5 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
+              className="min-h-11 rounded-lg bg-primary px-3.5 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
             >
               Khởi tạo Bảng kiểm từ Master
             </button>
@@ -373,7 +410,7 @@ export function ProjectChecklistPanel({
   }
 
   return (
-    <section className="rounded-xl border border-hairline bg-card p-5 space-y-4" aria-label="Project Gate Review Checklist">
+    <section className="rounded-xl border border-hairline bg-card p-5 space-y-4" aria-label="Bảng kiểm cổng thẩm định đồ án">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-ink">
@@ -384,7 +421,7 @@ export function ProjectChecklistPanel({
               Khuyến nghị Tiền bảo vệ: <strong>{CONSENSUS_LABELS[checklist.review3ConsensusStatus]}</strong>
               {checklist.reviewerDecisions && checklist.reviewerDecisions.length > 0 && (
                 <span className="ml-2">
-                  ({checklist.reviewerDecisions.map(d => `${d.reviewerName ?? `#${d.reviewerUserId}`}: ${d.recommendation}`).join(' · ')})
+                  ({checklist.reviewerDecisions.map(d => `${d.reviewerName ?? `#${d.reviewerUserId}`}: ${RECOMMENDATION_LABELS[d.recommendation] ?? displayLabel(d.recommendation)}`).join(' · ')})
                 </span>
               )}
             </p>
@@ -394,7 +431,7 @@ export function ProjectChecklistPanel({
         <div className="flex flex-wrap items-center gap-2">
           {!isStudentViewer && checklist.scoreSummary?.normalizedScoreOutOf10 != null && (
             <span className="rounded-full border border-primary/25 bg-primary-subtle px-3 py-1 text-xs font-semibold text-primary" data-testid="checklist-normalized-score">
-              Điểm chuẩn hóa: {checklist.scoreSummary.normalizedScoreOutOf10.toFixed(2)}/10 · {checklist.scoreSummary.ratingBand} (N/A: {checklist.scoreSummary.naCount})
+              Điểm chuẩn hóa: {checklist.scoreSummary.normalizedScoreOutOf10.toFixed(2)}/10 · {RATING_BAND_LABELS[checklist.scoreSummary.ratingBand] ?? displayLabel(checklist.scoreSummary.ratingBand)} (N/A: {checklist.scoreSummary.naCount})
             </span>
           )}
           {canTailor && checklist.status === 'DRAFT' && (
@@ -403,7 +440,7 @@ export function ProjectChecklistPanel({
                 type="button"
                 disabled={busy}
                 onClick={() => setTailorEditing(prev => !prev)}
-                className="rounded-md border border-hairline bg-card px-2.5 py-1 text-xs font-medium text-ink-soft hover:bg-canvas"
+                className="min-h-11 rounded-md border border-hairline bg-card px-3 py-2 text-xs font-medium text-ink-soft hover:bg-canvas"
               >
                 {tailorEditing ? 'Đóng chỉnh sửa Tailor' : 'Tùy chỉnh (Tailor)'}
               </button>
@@ -411,7 +448,7 @@ export function ProjectChecklistPanel({
                 type="button"
                 disabled={busy}
                 onClick={() => void previewDiff()}
-                className="rounded-md border border-hairline bg-card px-2.5 py-1 text-xs font-medium text-ink-soft hover:bg-canvas"
+                className="min-h-11 rounded-md border border-hairline bg-card px-3 py-2 text-xs font-medium text-ink-soft hover:bg-canvas"
               >
                 Xem Diff Master vs Nhóm
               </button>
@@ -419,7 +456,7 @@ export function ProjectChecklistPanel({
                 type="button"
                 disabled={busy}
                 onClick={() => void publish()}
-                className="rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-white hover:bg-primary-hover"
+                className="min-h-11 rounded-md bg-primary px-3 py-2 text-xs font-medium text-white hover:bg-primary-hover"
               >
                 Phát hành Checklist
               </button>
@@ -442,10 +479,10 @@ export function ProjectChecklistPanel({
           <div key={item.id} className="py-2.5 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono font-semibold text-ink">{item.itemCode}</span>
-              <span className="rounded bg-canvas px-1.5 py-0.5 text-ink-soft">{item.trackScope}</span>
-              <span className="rounded bg-canvas px-1.5 py-0.5 text-ink-soft">{item.priority} · trọng số {item.weight}</span>
+              <span className="rounded bg-canvas px-1.5 py-0.5 text-ink-soft">{TRACK_SCOPE_LABELS[item.trackScope] ?? displayLabel(item.trackScope)}</span>
+              <span className="rounded bg-canvas px-1.5 py-0.5 text-ink-soft">{PRIORITY_LABELS[item.priority] ?? displayLabel(item.priority)} · trọng số {item.weight}</span>
               {!item.isApplicable && <span className="rounded border border-status-warning-border bg-status-warning-bg px-1.5 py-0.5 font-medium text-status-warning-text">N/A: {item.naReason}</span>}
-              {item.advisoryStatus && <span className="rounded border border-hairline bg-canvas px-1.5 py-0.5 font-medium text-ink-soft">GVHD: {item.advisoryStatus}</span>}
+              {item.advisoryStatus && <span className="rounded border border-hairline bg-canvas px-1.5 py-0.5 font-medium text-ink-soft">GVHD: {ADVISORY_STATUS_LABELS[item.advisoryStatus] ?? displayLabel(item.advisoryStatus)}</span>}
               {!isStudentViewer && item.reviewerScore != null && <span className="rounded border border-primary/25 bg-primary-subtle px-1.5 py-0.5 font-semibold text-primary">Phản biện TB: {item.reviewerScore}</span>}
               {!isStudentViewer && item.reviewerEvaluations && item.reviewerEvaluations.length > 0 && item.reviewerEvaluations.map(ev => (
                 <span key={ev.reviewerUserId} className="rounded border border-hairline bg-canvas px-1.5 py-0.5 text-ink-muted">
@@ -582,7 +619,7 @@ export function ProjectChecklistPanel({
             type="button"
             disabled={busy}
             onClick={() => setTailorEditing(false)}
-            className="min-h-9 rounded-lg border border-hairline bg-card px-3 text-xs font-medium text-ink-soft"
+            className="min-h-11 rounded-lg border border-hairline bg-card px-3.5 text-xs font-medium text-ink-soft"
           >
             Hủy
           </button>
@@ -590,7 +627,7 @@ export function ProjectChecklistPanel({
             type="button"
             disabled={busy}
             onClick={() => void saveTailoring()}
-            className="min-h-9 rounded-lg bg-primary px-3.5 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
+            className="min-h-11 rounded-lg bg-primary px-4 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
           >
             Lưu tùy chỉnh (Tailor)
           </button>
@@ -604,7 +641,7 @@ export function ProjectChecklistPanel({
               aria-label="Khuyến nghị bảo vệ của GVHD"
               value={advisorRec}
               onChange={e => setAdvisorRec(e.target.value as typeof advisorRec)}
-              className="min-h-9 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
+              className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
             >
               <option value="PENDING">Chưa đưa ra khuyến nghị</option>
               <option value="RECOMMEND_DEFENSE">Đề nghị cho ra bảo vệ</option>
@@ -617,7 +654,7 @@ export function ProjectChecklistPanel({
                 : 'Lưu trạng thái tư vấn theo từng tiêu chí cho cổng hiện tại.'}
             </span>
           )}
-          <button type="button" disabled={busy} onClick={() => void saveAdvisory()} className="min-h-9 rounded-lg bg-primary px-3.5 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50">
+          <button type="button" disabled={busy} onClick={() => void saveAdvisory()} className="min-h-11 rounded-lg bg-primary px-4 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50">
             Lưu kiểm tra GVHD
           </button>
         </div>
@@ -636,7 +673,7 @@ export function ProjectChecklistPanel({
                 aria-label="Khuyến nghị bảo vệ của Phản biện"
                 value={reviewerRec}
                 onChange={e => setReviewerRec(e.target.value as typeof reviewerRec)}
-                className="min-h-9 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
+                className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
               >
                 <option value="PENDING">Chưa đưa ra khuyến nghị</option>
                 <option value="RECOMMEND_DEFENSE">Đề nghị cho ra bảo vệ</option>
@@ -649,7 +686,7 @@ export function ProjectChecklistPanel({
               type="button"
               disabled={busy || hasUnscoredReviewerItems}
               onClick={() => void saveReviewerScore()}
-              className="min-h-9 rounded-lg bg-primary px-3.5 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
+              className="min-h-11 rounded-lg bg-primary px-4 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
             >
               Lưu chấm Bảng kiểm Phản biện
             </button>

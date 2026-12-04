@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
 import { DepartmentAiDraftBar } from '../../ai-suite/DepartmentAiDraftBar'
-import { HttpError } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import {
   applyTopicBatchAiSetup,
@@ -178,11 +177,7 @@ export function TopicAiBatchPreview({
       }
     } catch (reason) {
       idempotencyKeyRef.current = createIdempotencyKey()
-      if (reason instanceof HttpError) {
-        setError(humanizeHttpError(reason, 'Chưa thể tạo hàng loạt bản nháp đề tài. Kiểm tra kỳ đăng ký và quyền bộ môn.'))
-      } else {
-        setError(reason instanceof Error ? reason.message : 'Chưa thể tạo hàng loạt bản nháp đề tài.')
-      }
+      setError(humanizeHttpError(reason, 'Chưa thể tạo hàng loạt bản nháp đề tài. Kiểm tra kỳ đăng ký và quyền bộ môn.'))
     } finally {
       setBusy(false)
     }

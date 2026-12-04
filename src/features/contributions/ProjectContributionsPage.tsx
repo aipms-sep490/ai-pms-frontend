@@ -351,7 +351,7 @@ export function ProjectContributionsPage() {
           {projectId && <ContributionFairnessPanel projectId={projectId} />}
 
           {selectedUserId && (
-            <Modal open drawer title="Minh chứng đóng góp" description={selectedMember?.displayName ?? 'Thành viên nhóm'} onClose={() => { setSelectedUserId(null); setEvidenceError(null) }}>
+            <Modal open={!previewEvidenceFile} drawer title="Minh chứng đóng góp" description={selectedMember?.displayName ?? 'Thành viên nhóm'} onClose={() => { setSelectedUserId(null); setEvidenceError(null) }}>
               <div className="space-y-4">
                 {evidenceError && <InlineAlert tone="error">{evidenceError}</InlineAlert>}
                 <FilterToolbar
