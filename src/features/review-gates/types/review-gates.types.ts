@@ -320,6 +320,8 @@ export interface CreateReviewGateAssignmentRequest {
   studentId?: number | null
   concurrencyToken?: string | null
   sessionRole?: 'CHAIR' | 'SECRETARY' | 'MEMBER' | string
+  replacingReviewerId?: number | null
+  replacementReason?: string | null
 }
 
 export interface RevokeReviewGateAssignmentRequest {

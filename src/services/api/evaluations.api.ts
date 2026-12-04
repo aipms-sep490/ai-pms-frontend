@@ -290,3 +290,22 @@ export const saveIndividualProcessMentorNote = (
   studentId: number,
   body: { mentorReferenceNotes: string; concurrencyToken?: string | null },
 ) => httpPut<GateIndividualProcessScoreItem>(`/projects/${projectId}/gates/${gateInstanceId}/individual-process-scores/${studentId}/mentor-note`, body)
+
+export const batchSaveIndividualProcessScores = (
+  projectId: number,
+  gateInstanceId: number,
+  items: Array<{ studentId: number; score: number; comments?: string | null; mentorReferenceNotes?: string | null; concurrencyToken?: string | null }>,
+) => httpPut<GateIndividualProcessScoreItem[]>(`/projects/${projectId}/gates/${gateInstanceId}/individual-process-scores/batch`, { items })
+
+export const batchFinalizeIndividualProcessScores = (
+  projectId: number,
+  gateInstanceId: number,
+  studentIds?: number[] | null,
+) => httpPost<GateIndividualProcessScoreItem[]>(`/projects/${projectId}/gates/${gateInstanceId}/individual-process-scores/batch-finalize`, { studentIds: studentIds ?? null })
+
+export const reopenIndividualProcessScore = (
+  projectId: number,
+  gateInstanceId: number,
+  studentId: number,
+  body: { reason: string; concurrencyToken: string },
+) => httpPost<GateIndividualProcessScoreItem>(`/projects/${projectId}/gates/${gateInstanceId}/individual-process-scores/${studentId}/reopen`, body)

@@ -16,7 +16,7 @@ import { TaskCriteriaPanel } from '../components/TaskCriteriaPanel'
 import { TaskTaxonomyPanel } from '../components/TaskTaxonomyPanel'
 import { TaskBreakdownAiPanel } from '../../ai-suite/TaskSprintAiPanels'
 import { useTaskExecutionCapabilities } from '../../execution/hooks/useTaskExecutionCapabilities'
-import { canUseTaskExecutionAction } from '../../execution/execution-authority'
+import { canApproveTaskDone, canUseTaskExecutionAction } from '../../execution/execution-authority'
 import * as disciplineApi from '../../projects/api/discipline-governance-api'
 import { Modal } from '../../../components/ui/Modal'
 import { Avatar } from '../../../components/ui/Avatar'
@@ -107,6 +107,7 @@ function TaskDetail({ id }: { id: number }) {
   const mentorScopeProven = access.actor !== 'mentor' || (mentorDisciplineScope === 'ready' && Boolean(access.supervisor?.majorId) && mentorDisciplineItems.some(item => item.majorId === access.supervisor?.majorId))
   const canUpdate = contextValid && canUseTaskExecutionAction(access, 'update_task', allowed('update_task'), mentorScopeProven)
   const canUpdateStatus = contextValid && canUseTaskExecutionAction(access, 'change_task_status', allowed('change_task_status'), mentorScopeProven)
+  const canApproveTask = contextValid && canApproveTaskDone(access, allowed('change_task_status'), allowed('approve_task'))
   const taskResultLocked = !['TODO', 'IN_PROGRESS', 'BLOCKED'].includes(task.status)
   const canReviewImpacts = contextValid && canUseTaskExecutionAction(access, 'review_task_dependency_impact', allowed('review_task_dependency_impact'), mentorScopeProven)
   const canAssign = contextValid && !taskResultLocked && canUseTaskExecutionAction(access, 'assign_task', allowed('assign_task'), mentorScopeProven)
@@ -136,7 +137,7 @@ function TaskDetail({ id }: { id: number }) {
     )}
     <TaskReviewCallout
       task={task}
-      canUpdateStatus={canUpdateStatus}
+      canUpdateStatus={canApproveTask}
       busy={mutation.busy}
       onAccept={(reason) => task.concurrencyToken ? mutation.run(() => services.task.updateTaskStatus(task.id, { newStatus: 'DONE', reason: reason ?? null, concurrencyToken: task.concurrencyToken! }), reload, 'Đã nghiệm thu công việc đạt yêu cầu.') : Promise.resolve(false)}
       onRequestChanges={(reason) => task.concurrencyToken ? mutation.run(() => services.task.updateTaskStatus(task.id, { newStatus: 'IN_PROGRESS', reason: reason.trim() || null, concurrencyToken: task.concurrencyToken! }), reload, 'Đã chuyển trạng thái và yêu cầu chỉnh sửa.') : Promise.resolve(false)}
@@ -165,7 +166,7 @@ function TaskDetail({ id }: { id: number }) {
       <TaskDisciplinePanel taskId={task.id} majors={project.majors} canManage={canManageDisciplines} />
       {mayDelete && <><button className="ex-text-button ex-danger-text" onClick={() => setDeleting(true)}>Xóa công việc</button>{deleting && <ExConfirm title="Xóa công việc này?" description="Chỉ công việc chưa có phân công, liên kết hoặc lịch sử mới được xóa. Các công việc đã thực hiện nên chuyển sang trạng thái Đã hủy." busy={mutation.busy} onCancel={() => setDeleting(false)} onConfirm={() => { if (task.concurrencyToken) { const deletedInfo = { id: task.id, title: task.title }; void mutation.run(() => services.task.deleteTask(task.id, task.concurrencyToken!), () => navigate(`${routeBase}/tasks`, { replace: true, state: { deletedTask: deletedInfo } }), 'Đã xóa công việc.') } }} />}</>}
     </div><aside className="xl:col-span-4 space-y-5 min-w-0">
-      <section className="ex-panel"><div className="ex-panel-heading"><h2>Cập nhật tiến độ</h2></div><div className="ex-padding">{canUpdateStatus ? <StatusEditor key={task.status} task={task} busy={mutation.busy} onSubmit={(newStatus, reason) => task.concurrencyToken ? mutation.run(() => services.task.updateTaskStatus(task.id, { newStatus, reason: reason.trim() || null, concurrencyToken: task.concurrencyToken! }), reload, 'Đã cập nhật trạng thái.') : Promise.resolve(false)} />
+      <section className="ex-panel"><div className="ex-panel-heading"><h2>Cập nhật tiến độ</h2></div><div className="ex-padding">{canUpdateStatus ? <StatusEditor key={task.status} task={task} canApproveDone={canApproveTask} busy={mutation.busy} onSubmit={(newStatus, reason) => task.concurrencyToken ? mutation.run(() => services.task.updateTaskStatus(task.id, { newStatus, reason: reason.trim() || null, concurrencyToken: task.concurrencyToken! }), reload, 'Đã cập nhật trạng thái.') : Promise.resolve(false)} />
         : <p className="ex-muted">Người phụ trách, trưởng nhóm và giảng viên hướng dẫn có thể cập nhật trạng thái công việc.</p>}</div></section>
       <section className="ex-panel"><div className="ex-panel-heading"><h2>Người phụ trách</h2>{canAssign && <button className="ex-text-button" disabled={mutation.busy} onClick={() => { mutation.clear(); setEditing('assignees') }}>Phân công</button>}</div>
         <div className="ex-padding">{editing === 'assignees' && canAssign ? <AssigneeEditor key={task.updatedAt} task={task} candidates={candidates} busy={mutation.busy} onCancel={() => setEditing(null)} onSubmit={ids => task.concurrencyToken ? mutation.run(() => services.task.setTaskAssignees(task.id, ids, task.concurrencyToken!), saved) : Promise.resolve(false)} />
@@ -219,8 +220,10 @@ export function AssigneeEditor({ task, candidates, busy, onCancel, onSubmit }: {
 export function DependencyEditor({ tasks, busy, onCancel, onSubmit }: { tasks: { id: number; title: string }[]; busy: boolean; onCancel: () => void; onSubmit: (id: number, type: string) => Promise<boolean> }) {
   return <form className="mt-4" onSubmit={event => { event.preventDefault(); const form = new FormData(event.currentTarget); void onSubmit(Number(form.get('dependency')), String(form.get('type'))) }}><fieldset disabled={busy}><div className="ex-fields"><label className="ex-full">Công việc liên quan<select name="dependency" required defaultValue=""><option value="" disabled>Chọn công việc</option>{tasks.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label><label className="ex-full">Mối liên hệ<select name="type" defaultValue="FINISH_TO_START">{Object.entries(dependencyLabels).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label></div><div className="ex-form-footer"><button className="ex-button" type="button" onClick={onCancel}>Hủy</button><button className="ex-button ex-button-primary" disabled={!tasks.length}>Lưu liên kết</button></div></fieldset></form>
 }
-export function StatusEditor({ task, busy, onSubmit }: { task: TaskDto; busy: boolean; onSubmit: (status: string, reason: string) => Promise<boolean> }) {
-  const next = taskTransitions[task.status] ?? []
+export function StatusEditor({ task, busy, canApproveDone = true, onSubmit }: { task: TaskDto; busy: boolean; canApproveDone?: boolean; onSubmit: (status: string, reason: string) => Promise<boolean> }) {
+  const rawNext = taskTransitions[task.status] ?? []
+  const next = canApproveDone ? rawNext : rawNext.filter(value => value !== 'DONE')
+  const hiddenDoneOption = !canApproveDone && rawNext.includes('DONE')
   const reasonRef = useRef<HTMLTextAreaElement>(null)
   const [fieldError, setFieldError] = useState('')
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -246,5 +249,5 @@ export function StatusEditor({ task, busy, onSubmit }: { task: TaskDto; busy: bo
     setFieldError('')
     void onSubmit(status, reason)
   }
-  return <form onSubmit={submit}><fieldset disabled={busy}><label className="ex-field">Trạng thái tiếp theo<select name="status" defaultValue={next[0] ?? ''} required>{next.map(value => <option key={value} value={value}>{taskStatusLabel(value)}</option>)}</select></label><label className="ex-field mt-4">Ghi chú thay đổi<textarea ref={reasonRef} name="reason" rows={2} maxLength={1000} aria-invalid={Boolean(fieldError)} aria-describedby={fieldError ? 'task-status-reason-error' : undefined} onChange={() => { if (fieldError) setFieldError('') }} placeholder="Vướng mắc hoặc lý do cập nhật (nếu có)" /></label>{fieldError && <p id="task-status-reason-error" className="ex-notice ex-notice-error" role="alert">{fieldError}</p>}<button className="ex-button ex-button-primary mt-4 w-full" disabled={!next.length}>{busy ? 'Đang lưu…' : 'Cập nhật trạng thái'}</button></fieldset></form>
+  return <form onSubmit={submit}><fieldset disabled={busy}><label className="ex-field">Trạng thái tiếp theo<select name="status" defaultValue={next[0] ?? ''} required>{next.map(value => <option key={value} value={value}>{taskStatusLabel(value)}</option>)}</select></label>{hiddenDoneOption && <p className="ex-muted mt-2 text-xs">Thành viên thực hiện chuyển công việc sang Chờ nghiệm thu để Trưởng nhóm hoặc GVHD duyệt hoàn thành.</p>}<label className="ex-field mt-4">Ghi chú thay đổi<textarea ref={reasonRef} name="reason" rows={2} maxLength={1000} aria-invalid={Boolean(fieldError)} aria-describedby={fieldError ? 'task-status-reason-error' : undefined} onChange={() => { if (fieldError) setFieldError('') }} placeholder="Vướng mắc hoặc lý do cập nhật (nếu có)" /></label>{fieldError && <p id="task-status-reason-error" className="ex-notice ex-notice-error" role="alert">{fieldError}</p>}<button className="ex-button ex-button-primary mt-4 w-full" disabled={!next.length}>{busy ? 'Đang lưu…' : 'Cập nhật trạng thái'}</button></fieldset></form>
 }

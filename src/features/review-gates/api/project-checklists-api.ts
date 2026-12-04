@@ -22,6 +22,7 @@ export interface UpdateMasterChecklistTemplateRequest {
 export interface WithdrawRosterMemberRequest {
   studentUserId: number
   reason: string
+  replacementLeaderUserId?: number | null
 }
 
 export interface WithdrawRosterMemberResultDto {
@@ -30,6 +31,7 @@ export interface WithdrawRosterMemberResultDto {
   waivedGateRequirements: number
   waivedColdChecklistItems: number
   withdrawnAt: string
+  newLeaderUserId?: number | null
 }
 
 export interface ExpandStudentRequirementsResultDto {
