@@ -163,7 +163,18 @@ export function DefenseScheduleView({
           )}
         </div>
       </div>
-      <p className="text-sm text-ink-soft"><span className="font-semibold">Phòng:</span> {highlighted.room}</p>
+      <div className="flex flex-wrap items-center gap-2 text-sm text-ink-soft">
+        <p><span className="font-semibold">Phòng:</span> {highlighted.room}</p>
+        {env.campusMapEnabled && highlighted.room && (
+          <Link
+            to={`/campus-map?roomCode=${encodeURIComponent(highlighted.room)}&navigate=true`}
+            className="inline-flex items-center gap-1 rounded-lg border border-primary/30 bg-primary-subtle px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/10 transition-colors"
+          >
+            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">explore</span>
+            <span>Xem phòng &amp; Chỉ đường 3D</span>
+          </Link>
+        )}
+      </div>
       {highlighted.status === 'CANCELLED' && highlighted.cancellationReason && (
         <p className="text-sm text-status-error-text"><span className="font-semibold">Lý do hủy:</span> {highlighted.cancellationReason}</p>
       )}

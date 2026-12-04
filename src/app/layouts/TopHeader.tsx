@@ -13,6 +13,7 @@ import { NotificationRow, NotificationEmpty, NotificationLoading } from '../../f
 import { getActivePrimaryAssignment } from '../../features/projects/utils/project-resolution.utils'
 import { QuickNavigation } from '../../components/ui/QuickNavigation'
 import { TourLauncher } from '../../features/onboarding/TourLauncher'
+import { env } from '../config/env'
 
 interface TopHeaderProps {
   onToggleMobileMenu: () => void
@@ -238,6 +239,16 @@ export function TopHeader({
           </span>
         ) : null}
         {role !== 'student' ? <span className="hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-subtle text-primary border border-hairline text-xs font-mono font-medium"><span className="w-1.5 h-1.5 rounded-full bg-primary" aria-hidden="true" />{selectedSemester ? `${selectedSemester.name} • ${semesterLabel}` : semesterLabel}</span> : null}
+        {env.campusMapEnabled && (
+          <Link
+            to="/campus-map"
+            title="Mở Bản đồ Trường Đại học FPT Đà Nẵng 3D (Tùy chọn)"
+            className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-lg border border-hairline bg-card text-xs font-semibold text-ink-soft hover:border-primary/40 hover:bg-primary-subtle hover:text-primary transition-colors shrink-0"
+          >
+            <span className="material-symbols-outlined text-[18px] text-primary shrink-0" aria-hidden="true">map</span>
+            <span className="hidden md:inline">Bản đồ 3D</span>
+          </Link>
+        )}
         <QuickNavigation access={workspaceAccess} />
         <TourLauncher />
         <div className="relative" ref={notificationRef}>

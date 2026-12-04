@@ -10,6 +10,17 @@ export default defineConfig(({ mode }) => {
   const proxyTarget = process.env.VITE_API_PROXY_TARGET?.trim() || configEnv.VITE_API_PROXY_TARGET?.trim() || 'http://localhost:5080'
   return {
     plugins: [react(), tailwindcss()],
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules/three') || id.includes('node_modules/@react-three')) {
+              return 'campus-3d-vendor'
+            }
+          },
+        },
+      },
+    },
     server: {
       port: 5173,
       // Windows editors can briefly expose an empty file while replacing its contents.

@@ -99,6 +99,7 @@ export const workspaceRouteRegistry: readonly WorkspaceRouteMeta[] = [
   { id: 'shared-ai-assistant', path: '/academic/assistant', title: 'Trợ lý AI', breadcrumb: 'Trợ lý AI', icon: 'auto_awesome', section: 'account', identityRoles: ['ADMIN', 'DEPARTMENT_STAFF', 'LECTURER', 'STUDENT'], navigationVisibility: 'always', featureEnabled: env.academicAiAssistantEnabled },
   { id: 'account-profile', path: '/profile', title: 'Hồ sơ tài khoản', breadcrumb: 'Hồ sơ tài khoản', icon: 'account_circle', section: 'account', identityRoles: ['ADMIN', 'DEPARTMENT_STAFF', 'LECTURER', 'STUDENT'], navigationVisibility: 'always' },
   { id: 'calendar-attention', path: '/calendar', title: 'Lịch tổng hợp', breadcrumb: 'Lịch tổng hợp', icon: 'calendar_month', section: 'account', identityRoles: ['DEPARTMENT_STAFF', 'LECTURER', 'STUDENT'], navigationVisibility: 'always' },
+  { id: 'campus-3d-map', path: '/campus-map', title: 'Bản đồ Campus 3D', breadcrumb: 'Bản đồ Campus 3D', icon: 'map', section: 'account', identityRoles: ['ADMIN', 'DEPARTMENT_STAFF', 'LECTURER', 'STUDENT'], navigationVisibility: 'always', featureEnabled: env.campusMapEnabled },
 
   // Review Gates Governance & Assignments
   { id: 'governance-review-gates', path: '/academic/review-gates', title: 'Chính sách cổng kiểm duyệt', breadcrumb: 'Chính sách cổng kiểm duyệt', icon: 'rule_settings', section: 'governance', group: '4. Review Gates & kiểm soát', groupOrder: 4, identityRoles: ['DEPARTMENT_STAFF'], navigationVisibility: 'always' },

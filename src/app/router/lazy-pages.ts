@@ -101,6 +101,7 @@ export const ReviewGateGovernancePage = lazy(() => import('../../features/review
 export const StudentReviewTimelinePage = lazy(() => import('../../features/review-gates/pages/StudentReviewTimelinePage').then(m => ({ default: m.StudentReviewTimelinePage })))
 export const AssignedGateReviewPage = lazy(() => import('../../features/review-gates/pages/AssignedGateReviewPage').then(m => ({ default: m.AssignedGateReviewPage })))
 export const CalendarAttentionPage = lazy(() => import('../../features/calendar/CalendarAttentionPage').then(m => ({ default: m.CalendarAttentionPage })))
+export const CampusMapPage = lazy(() => import('../../features/campus-map/CampusMapPage').then(m => ({ default: m.CampusMapPage })))
 
 // ChatPage stays a plain static import in router/index.tsx: ChatDock (statically imported
 

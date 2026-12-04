@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react'
+import { Link, useInRouterContext } from 'react-router-dom'
+import { env } from '../../../app/config/env'
 import { displayLabel } from '../../../components/ui/display-label'
 import { formatVnDate, formatVnDateTime, todayVnIso } from '../../../components/ui/format'
 import { GateScriptAiPanel } from '../../ai-suite/DefenseMockPanel'
@@ -16,6 +18,23 @@ function formatSessionTime(value?: string | null): string {
   const parsed = new Date(value)
   if (Number.isNaN(parsed.getTime())) return value
   return new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }).format(parsed)
+}
+
+function CampusMapRoomLink({ roomCode, label }: { roomCode: string; label: string }) {
+  const inRouter = useInRouterContext()
+  const href = `/campus-map?roomCode=${encodeURIComponent(roomCode)}&navigate=true`
+  const cls = 'inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-primary/30 bg-primary-subtle px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary/10 transition-colors'
+  return inRouter ? (
+    <Link to={href} className={cls}>
+      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">explore</span>
+      <span>{label}</span>
+    </Link>
+  ) : (
+    <a href={href} className={cls}>
+      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">explore</span>
+      <span>{label}</span>
+    </a>
+  )
 }
 
 export interface GateSessionScriptModalProps {
@@ -262,6 +281,9 @@ export const GateSessionScriptModal: React.FC<GateSessionScriptModalProps> = ({
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">map</span>
                 <span>Sơ đồ phòng {script.roomCode}</span>
               </button>
+            )}
+            {!isOnline && env.campusMapEnabled && script.roomCode && (
+              <CampusMapRoomLink roomCode={script.roomCode} label="Bản đồ 3D & Chỉ đường" />
             )}
 
             <button

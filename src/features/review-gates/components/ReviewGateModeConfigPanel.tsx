@@ -1,8 +1,27 @@
 import React, { useEffect, useState } from 'react'
+import { Link, useInRouterContext } from 'react-router-dom'
+import { env } from '../../../app/config/env'
 import { HttpError } from '../../../services/http/http-client'
 import { getGateSessionScript, getStudentReviewTimeline, saveGateSessionScript } from '../api/review-gates-api'
 import type { GateDeliveryMode, GateSessionScript } from '../types/gate-session-script.types'
 import { GateSessionScriptModal } from './GateSessionScriptModal'
+
+function Campus3DQuickLink({ roomCode }: { roomCode: string }) {
+  const inRouter = useInRouterContext()
+  const href = `/campus-map?roomCode=${encodeURIComponent(roomCode)}&navigate=true`
+  const cls = 'inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline'
+  return inRouter ? (
+    <Link to={href} className={cls}>
+      <span className="material-symbols-outlined text-[14px]" aria-hidden="true">explore</span>
+      <span>Chỉ đường 3D</span>
+    </Link>
+  ) : (
+    <a href={href} className={cls}>
+      <span className="material-symbols-outlined text-[14px]" aria-hidden="true">explore</span>
+      <span>Chỉ đường 3D</span>
+    </a>
+  )
+}
 
 export interface GateModeItem {
   gateInstanceId: number
@@ -178,6 +197,9 @@ export const ReviewGateModeConfigPanel: React.FC<ReviewGateModeConfigPanelProps>
                   >
                     Xem phòng {gate.roomCode} ↗
                   </button>
+                )}
+                {gate.mode === 'OFFLINE' && gate.roomCode && env.campusMapEnabled && (
+                  <Campus3DQuickLink roomCode={gate.roomCode} />
                 )}
                 <button
                   type="button"
