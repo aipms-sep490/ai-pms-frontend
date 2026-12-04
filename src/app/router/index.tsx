@@ -34,6 +34,7 @@ import {
   StudentReviewTimelinePage, AssignedGateReviewPage,
   AcademicKnowledgeManagementPage,
   AcademicAssistantPage,
+  CampusMapPage,
 } from './lazy-pages'
 
 
@@ -41,6 +42,18 @@ export const appRouter = createBrowserRouter([{ element: <RouteFrame />, errorEl
   { path: 'login', element: <LoginPage /> },
   { path: 'forgot-password', element: <ForgotPasswordPage /> },
   { path: 'reset-password', element: <ResetPasswordPage /> },
+  ...(env.campusMapEnabled ? [{
+    path: 'campus-map',
+    element: (
+      <ProtectedRoute>
+        <AcademicWorkflowGate>
+          <StudentJourneyProvider>
+            <CampusMapPage />
+          </StudentJourneyProvider>
+        </AcademicWorkflowGate>
+      </ProtectedRoute>
+    ),
+  }] : []),
   {
     element: (
       <ProtectedRoute>

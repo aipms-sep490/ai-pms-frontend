@@ -321,6 +321,7 @@ export function getBreadcrumbForPath(pathname: string): string {
   if (pathname === '/supervisor/workspace') return 'Hướng dẫn đồ án'
   if (pathname === '/profile') return 'Hồ sơ tài khoản'
   if (pathname === '/profile/security') return 'Đổi mật khẩu'
+  if (pathname === '/campus-map') return 'Bản đồ Campus 3D'
   if (pathname === '/forgot-password') return 'Quên mật khẩu'
   if (pathname === '/reset-password') return 'Đặt lại mật khẩu'
   const match = mvpRoutes.find((r) => r.path === pathname)

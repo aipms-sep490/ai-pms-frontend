@@ -1,5 +1,6 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
+import { env } from '../../app/config/env'
 import { WorkspacePage } from '../../components/ui/WorkspacePage'
 import { Button } from '../../components/ui/Button'
 import { FilterToolbar, type ActiveFilterChip } from '../../components/ui/FilterToolbar'
@@ -474,6 +475,15 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
               Gate 3 · Lập lịch thẩm định chuyên môn (Trực tiếp)
             </button>
           </div>
+          {env.campusMapEnabled && (
+            <Link
+              to="/campus-map"
+              className="inline-flex items-center gap-1.5 min-h-11 rounded-lg border border-hairline bg-card px-3.5 text-sm font-semibold text-ink-soft hover:border-primary/40 hover:bg-primary-subtle hover:text-primary transition-colors"
+            >
+              <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">map</span>
+              <span>Mở Bản đồ Campus 3D</span>
+            </Link>
+          )}
         </div>
 
         <WorkspaceTabs
@@ -714,7 +724,21 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
                     {targetGate === 'R4' && <TableCell className="font-mono text-xs text-ink-muted">{item.sessionId ? `#${item.sessionId}` : '—'}</TableCell>}
                     <TableCell className="font-semibold">{projectDisplay(item.projectId, item.projectCode, item.projectTitle)}</TableCell>
                     <TableCell>{new Date(item.startAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</TableCell>
-                    <TableCell>{item.roomCode ?? 'Chưa có phòng'}</TableCell>
+                    <TableCell>
+                      <div className="inline-flex flex-wrap items-center gap-1.5">
+                        <span>{item.roomCode ?? 'Chưa có phòng'}</span>
+                        {env.campusMapEnabled && item.roomCode && (
+                          <Link
+                            to={`/campus-map?roomCode=${encodeURIComponent(item.roomCode)}`}
+                            className="inline-flex items-center gap-0.5 rounded-md border border-primary/30 bg-primary-subtle px-1.5 py-0.5 text-xs font-semibold text-primary hover:bg-primary/10 transition-colors"
+                            title={`Mở phòng ${item.roomCode} trên Bản đồ Campus 3D`}
+                          >
+                            <span className="material-symbols-outlined text-[13px]" aria-hidden="true">map</span>
+                            <span>3D</span>
+                          </Link>
+                        )}
+                      </div>
+                    </TableCell>
                     {targetGate === 'R4' && (
                       <TableCell className="text-xs text-ink-soft">
                         {item.evaluators && item.evaluators.length > 0

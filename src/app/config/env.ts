@@ -70,6 +70,8 @@ const aiSuiteEnabled = import.meta.env.VITE_ENABLE_AI_SUITE?.trim().toLowerCase(
 const chatAiEnabled = import.meta.env.VITE_ENABLE_CHAT_AI?.trim().toLowerCase() === 'true'
 /** Meeting Video AI Copilot (Live transcript, summary, coach). */
 const meetingAiEnabled = import.meta.env.VITE_ENABLE_MEETING_AI?.trim().toLowerCase() === 'true'
+/** Optional FPT University Da Nang Interactive 3D Campus Map module (non-blocking, enabled by default). */
+const campusMapEnabled = import.meta.env.VITE_ENABLE_CAMPUS_3D_MAP?.trim().toLowerCase() !== 'false'
 
 export const env = {
   apiBaseUrl: apiBaseUrl.replace(/\/$/, ''),
@@ -108,4 +110,5 @@ export const env = {
   /** Gates Jira-style sprint/backlog/story-point/label UI until the backend sprint contract ships; default off. */
   jiraSprintEnabled: import.meta.env.VITE_ENABLE_JIRA_SPRINT?.trim().toLowerCase() === 'true',
   meetingCollaborationEnabled,
+  campusMapEnabled,
 } as const
