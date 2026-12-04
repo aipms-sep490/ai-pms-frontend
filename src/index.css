@@ -23,6 +23,23 @@
   --color-attention-bg: #FFF4EA;
   --color-attention-border: #F37021;
 
+  /* FPT Blue AI Assistant palette (separates AI Botchat from orange-navy ChatDock; WCAG AA verified) */
+  --color-assistant-primary: #0066B3;
+  --color-assistant-hover: #004E8C;
+  --color-assistant-deep: #0F294A;
+  --color-assistant-accent: #0EA5E9;
+  --color-assistant-subtle: #EFF6FF;
+  --color-assistant-border: #BFDBFE;
+
+  /* FPT Green Team Chat palette (completes FPT tri-color: Orange Fox, Blue Octo-AI, Green F-Froggy; WCAG AA verified) */
+  --color-chat-primary: #0B7B52;
+  --color-chat-hover: #086140;
+  --color-chat-deep: #064E3B;
+  --color-chat-accent: #0DB14B;
+  --color-chat-bright: #22C55E;
+  --color-chat-subtle: #E8F9F1;
+  --color-chat-border: #A7E7C7;
+
   --color-brand-navy: #222836;
   --color-brand-teal: #39C58F;
   --color-brand-teal-soft: #E8F9F1;
@@ -306,6 +323,23 @@ select:disabled {
   --color-table-header-bg: #FFF8F4;
   --color-attention-bg: #FFF4EA;
   --color-attention-border: #F37021;
+
+  /* FPT Blue AI Assistant palette (separates AI Botchat from orange-navy ChatDock; WCAG AA verified) */
+  --color-assistant-primary: #0066B3;
+  --color-assistant-hover: #004E8C;
+  --color-assistant-deep: #0F294A;
+  --color-assistant-accent: #0EA5E9;
+  --color-assistant-subtle: #EFF6FF;
+  --color-assistant-border: #BFDBFE;
+
+  /* FPT Green Team Chat palette (completes FPT tri-color: Orange Fox, Blue Octo-AI, Green F-Froggy; WCAG AA verified) */
+  --color-chat-primary: #0B7B52;
+  --color-chat-hover: #086140;
+  --color-chat-deep: #064E3B;
+  --color-chat-accent: #0DB14B;
+  --color-chat-bright: #22C55E;
+  --color-chat-subtle: #E8F9F1;
+  --color-chat-border: #A7E7C7;
   --color-brand-teal: #39C58F;
 }
 

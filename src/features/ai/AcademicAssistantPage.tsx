@@ -14,6 +14,7 @@ import {
 } from './academic-ai-api'
 import type { EvidenceReference } from './ai-api'
 import { AcademicAssistantPanel } from './components/AcademicAssistantPanel'
+import { AssistantMascot } from './components/AssistantMascot'
 import { AssistantSidebar } from './components/AssistantSidebar'
 import { AssistantSourceInspector, type InspectedSource } from './components/AssistantSourceInspector'
 import { resolveAssistantDraftPath, resolveAssistantTargetPath } from './assistant-target-routes'
@@ -43,6 +44,7 @@ export function AcademicAssistantPage() {
   const [pendingDelete, setPendingDelete] = useState<AssistantConversation | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [assistantBusy, setAssistantBusy] = useState(false)
   const cancelDeleteRef = useRef<HTMLButtonElement>(null)
 
   const roles = (session?.user.roles ?? []).map(r => r.toUpperCase())
@@ -276,6 +278,9 @@ export function AcademicAssistantPage() {
             >
               <span className="material-symbols-outlined" aria-hidden="true">menu</span>
             </button>
+            <span className={`assistant-workspace-mascot${assistantBusy ? ' is-thinking' : ''}`} aria-hidden="true">
+              <AssistantMascot variant="header" mood={assistantBusy ? 'thinking' : 'idle'} interactive />
+            </span>
             <div className="min-w-0">
               <div className="assistant-workspace-title-row">
                 <h1>{activeConversationObj?.title || 'Trợ lý AI-PMS'}</h1>
@@ -324,6 +329,7 @@ export function AcademicAssistantPage() {
             userRoles={session?.user.roles}
             externalConversationId={activeConvId}
             onConversationChange={handleConversationChange}
+            onBusyChange={setAssistantBusy}
             onInspectSource={setInspected}
             onUseDraft={routeBase && selectedProjectId ? handleUseDraft : undefined}
             onOpenEvidence={routeBase && selectedProjectId ? handleOpenEvidence : undefined}

@@ -7,6 +7,7 @@ import { env } from '../../app/config/env'
 import { StudentJourneyContext } from '../../app/context/StudentJourneyContext'
 import { useAuthSession } from '../auth/context/useAuthSession'
 import { AcademicAssistantPanel } from './components/AcademicAssistantPanel'
+import { AssistantMascot } from './components/AssistantMascot'
 import { ProjectProgressAnalysisPanel } from './components/ProjectProgressAnalysisPanel'
 import { WorkflowAssistancePanel } from './components/WorkflowAssistancePanel'
 import { assistantOpenEvent, chatDockExpandedEvent, chatDockStateRequestEvent, floatingPanelEvent } from './assistant-dock-events'
@@ -84,9 +85,30 @@ function SessionAssistantDock({
   const [chatExpanded, setChatExpanded] = useState(false)
   const [mounted, setMounted] = useState(false)
   const [reset, setReset] = useState(0)
+  const [assistantBusy, setAssistantBusy] = useState(false)
+  const [justFinished, setJustFinished] = useState(false)
   const activeConversationRef = useRef<AssistantConversation | null>(null)
+  const finishTimerRef = useRef<number | null>(null)
+  const wasBusyRef = useRef(false)
   const dialog = useRef<HTMLDialogElement>(null)
   const launcher = useRef<HTMLButtonElement>(null)
+
+  const handleBusyChange = (nextBusy: boolean) => {
+    setAssistantBusy(nextBusy)
+    if (wasBusyRef.current && !nextBusy) {
+      if (finishTimerRef.current !== null) window.clearTimeout(finishTimerRef.current)
+      setJustFinished(true)
+      finishTimerRef.current = window.setTimeout(() => {
+        setJustFinished(false)
+        finishTimerRef.current = null
+      }, 850)
+    }
+    wasBusyRef.current = nextBusy
+  }
+
+  useEffect(() => () => {
+    if (finishTimerRef.current !== null) window.clearTimeout(finishTimerRef.current)
+  }, [])
 
   const show = () => {
     setMounted(true)
@@ -214,7 +236,13 @@ function SessionAssistantDock({
         onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); hide() } }}
       >
         <header className="assistant-dock-header">
-          <span className="assistant-avatar material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+          <span className={`assistant-avatar${assistantBusy ? ' is-thinking' : ''}`} aria-hidden="true">
+            <AssistantMascot
+              variant="header"
+              mood={assistantBusy ? 'thinking' : justFinished ? 'celebrate' : 'idle'}
+              interactive
+            />
+          </span>
           <div className="assistant-dock-heading">
             <div className="assistant-dock-title-row">
               <h2 id="assistant-dock-title">Trợ lý AI</h2>
@@ -260,6 +288,7 @@ function SessionAssistantDock({
             userDisplayName={userDisplayName}
             userRoles={userRoles}
             onConversationChange={conv => { activeConversationRef.current = conv }}
+            onBusyChange={handleBusyChange}
             pageContext={pageContext}
             onUseDraft={routeBase && projectId ? useDraft : undefined}
             onOpenEvidence={(routeBase ?? workflowBase) && projectId ? openEvidence : undefined}
@@ -269,19 +298,31 @@ function SessionAssistantDock({
         )}
       </dialog>
       {!chatExpanded && (!fullPageChat || open) && (
-        <button
-          ref={launcher}
-          type="button"
-          className="assistant-launcher"
-          aria-label={open ? 'Thu nhỏ trợ lý AI' : 'Mở trợ lý AI'}
-          aria-expanded={open}
-          aria-controls="assistant-dock-dialog"
-          title="Trợ lý AI (Alt + A)"
-          onClick={open ? hide : show}
-        >
-          <span className="material-symbols-outlined" aria-hidden="true">{open ? 'expand_more' : 'auto_awesome'}</span>
-          <span className="assistant-launcher-badge" aria-hidden="true">AI</span>
-        </button>
+        <div className={`assistant-launcher-wrap${open ? ' is-open' : ''}`}>
+          {!open && (
+            <span className="assistant-launcher-teaser" aria-hidden="true">
+              {projectId ? 'Rà đồ án cùng Octo-AI!' : 'Hỏi Octo-AI nè!'}
+            </span>
+          )}
+          <button
+            ref={launcher}
+            type="button"
+            className="assistant-launcher"
+            aria-label={open ? 'Thu nhỏ trợ lý AI' : 'Mở trợ lý AI'}
+            aria-expanded={open}
+            aria-controls="assistant-dock-dialog"
+            title="Trợ lý AI (Alt + A)"
+            onClick={open ? hide : show}
+          >
+            {open ? (
+              <span className="material-symbols-outlined" aria-hidden="true">expand_more</span>
+            ) : (
+              <AssistantMascot variant="fab" mood={assistantBusy ? 'thinking' : 'idle'} />
+            )}
+            <span className="assistant-launcher-badge" aria-hidden="true">AI</span>
+            {!open && <span className="assistant-launcher-online" aria-hidden="true" />}
+          </button>
+        </div>
       )}
     </div>
   )
@@ -298,6 +339,7 @@ function AssistantDockContent({
   userDisplayName,
   userRoles,
   onConversationChange,
+  onBusyChange,
   onUseDraft,
   onOpenEvidence,
   onOpenTarget,
@@ -315,6 +357,7 @@ function AssistantDockContent({
   userDisplayName?: string
   userRoles?: readonly string[]
   onConversationChange?: (conv: AssistantConversation | null) => void
+  onBusyChange?: (busy: boolean) => void
   workflowBase?: string
   onNavigate: (path: string) => void
   onUseDraft?: (draft: AssistantDraft) => void
@@ -357,6 +400,7 @@ function AssistantDockContent({
           userDisplayName={userDisplayName}
           userRoles={userRoles}
           onConversationChange={onConversationChange}
+          onBusyChange={onBusyChange}
           key={reset}
           projectId={projectId}
           pageContext={pageContext}
