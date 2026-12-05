@@ -113,14 +113,21 @@ export function StudentJourneyHero() {
       case 'SUPERVISOR_PENDING': {
         const isInterdisciplinary = team?.academicScope?.projectMode === 'INTERDISCIPLINARY'
         const requiredMajorIds = (project?.majors ?? []).map(m => m.majorId)
-        const coveredMentorMajorIds = new Set(
-          assignments
-            .filter(a => !a.endedAt && a.assignmentType === 'DISCIPLINE_MENTOR' && a.majorId != null)
-            .map(a => a.majorId!),
-        )
-        const missingMentorMajors = isInterdisciplinary
-          ? (project?.majors ?? []).filter(m => !coveredMentorMajorIds.has(m.majorId))
-          : []
+        const mentorSlots = projectActions?.supervisorSlots?.filter(s => s.slot === 'DISCIPLINE_MENTOR' && s.majorId != null)
+        let missingMentorMajors: NonNullable<typeof project>['majors'] = []
+        if (isInterdisciplinary) {
+          if (mentorSlots && mentorSlots.length > 0) {
+            const missingIds = new Set(mentorSlots.filter(s => s.state !== 'CONFIRMED').map(s => s.majorId!))
+            missingMentorMajors = (project?.majors ?? []).filter(m => missingIds.has(m.majorId))
+          } else {
+            const coveredMentorMajorIds = new Set(
+              assignments
+                .filter(a => !a.endedAt && a.assignmentType === 'DISCIPLINE_MENTOR' && a.majorId != null)
+                .map(a => a.majorId!),
+            )
+            missingMentorMajors = (project?.majors ?? []).filter(m => !coveredMentorMajorIds.has(m.majorId))
+          }
+        }
 
         if (activeSupervisor && missingMentorMajors.length > 0 && requiredMajorIds.length > 1) {
           const missingNames = missingMentorMajors.map(m => m.majorName || m.majorCode).join(', ')
@@ -128,7 +135,7 @@ export function StudentJourneyHero() {
             badge: 'Giai đoạn 4: Thiếu Mentor chuyên ngành',
             badgeClass: 'bg-status-warning-bg text-status-warning-text border-status-warning-border',
             title: `Đã có GVHD chính · Còn thiếu Mentor chuyên ngành (${missingNames})`,
-            desc: `Đồ án liên ngành đã có GVHD chính (${activeSupervisor.supervisorName}), nhưng cần xác nhận đủ Mentor chuyên ngành cho ${missingNames} trước khi hoàn tất kích hoạt.`,
+            desc: `Đồ án liên ngành đã có GVHD chính (${activeSupervisor.supervisorName}) kiêm nhiệm chuyên ngành của thầy/cô. Nhóm chỉ cần xác nhận thêm Mentor chuyên ngành cho ${missingNames} trước khi hoàn tất kích hoạt.`,
             icon: 'school',
             iconBg: 'bg-warning-strong text-white',
             ctaText: 'Mời Mentor chuyên ngành',

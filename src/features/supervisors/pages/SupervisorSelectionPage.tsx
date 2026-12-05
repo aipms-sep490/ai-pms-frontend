@@ -51,6 +51,20 @@ export function SupervisorSelectionPage() {
     [journey.project],
   )
   const majorName = (majorId: number) => majorNamesMap[majorId] ?? 'Chuyên ngành'
+  const activeMentorAssignments = useMemo(
+    () => selection.assignments.filter((item) => !item.endedAt && item.assignmentType === 'DISCIPLINE_MENTOR'),
+    [selection.assignments],
+  )
+  const primaryCoveredMajors = useMemo(() => {
+    if (!selection.activeAssignment) return []
+    const projectMajors = journey.project?.majors ?? []
+    if (projectMajors.length <= 1) return []
+    const explicitMentorMajorIds = new Set(
+      activeMentorAssignments.map((item) => item.majorId).filter((id): id is number => id != null),
+    )
+    const missingSet = new Set(selection.missingMentorMajorIds)
+    return projectMajors.filter((m) => !explicitMentorMajorIds.has(m.majorId) && !missingSet.has(m.majorId))
+  }, [activeMentorAssignments, journey.project?.majors, selection.activeAssignment, selection.missingMentorMajorIds])
   const slotOptions: Slot[] = [
     ...(!selection.activeAssignment && selection.canSend ? [{ key: 'PRIMARY', type: 'PRIMARY' as const, label: 'GVHD chính' }] : []),
     ...selection.missingMentorMajorIds.map((majorId) => ({ key: `MENTOR-${majorId}`, type: 'DISCIPLINE_MENTOR' as const, majorId, label: `Mentor — ${majorName(majorId)}` })),
@@ -127,8 +141,10 @@ export function SupervisorSelectionPage() {
       eyebrow={`${journey.project.code} · ${projectStatusLabel(journey.project.status)}`}
       title={selection.activeAssignment ? 'Giảng viên hướng dẫn' : 'Chọn giảng viên hướng dẫn'}
       description={selection.activeAssignment
-        ? (selection.missingMentorMajorIds.length > 0 ? 'Đã có GVHD chính. Mời thêm giảng viên chuyên ngành cho các ngành liên quan còn thiếu xác nhận.' : 'Xem phân công hiện tại và lịch sử yêu cầu hướng dẫn của nhóm.')
-        : 'Bạn có thể mời GVHD chính và giảng viên chuyên ngành (nếu đồ án liên ngành) ngay khi đề cương còn là bản nháp — không cần chờ Bộ môn duyệt. Tìm giảng viên phù hợp và gửi lời mời từ tài khoản trưởng nhóm.'}
+        ? (selection.missingMentorMajorIds.length > 0
+          ? 'Đã có GVHD chính (kiêm nhiệm chuyên ngành của thầy/cô). Nhóm chỉ cần mời thêm Mentor cho các chuyên ngành còn lại.'
+          : 'Xem phân công hiện tại và lịch sử yêu cầu hướng dẫn của nhóm.')
+        : 'Mời GVHD chính ngay khi đề cương còn là bản nháp — không cần chờ Bộ môn duyệt. Với đồ án liên ngành, GVHD chính sẽ tự động kiêm nhiệm chuyên ngành của thầy/cô và nhóm chỉ cần mời thêm Mentor cho các ngành còn lại.'}
     >
       {selection.error ? <section role="alert" className="rounded-xl border border-status-error-border bg-status-error-bg p-4 text-sm text-status-error-text">{selection.error.message}<Button className="ml-3" size="sm" variant="secondary" onClick={() => void selection.refresh(true)}>Tải lại</Button></section> : null}
 
@@ -137,9 +153,25 @@ export function SupervisorSelectionPage() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-start gap-2.5">
               <span className="material-symbols-outlined mt-0.5 text-[20px] text-status-success-text" aria-hidden="true">check_circle</span>
-              <div>
+              <div className="space-y-1.5">
                 <h2 className="font-bold text-ink">Đã có phân công hướng dẫn chính thức</h2>
-                <p className="mt-1 text-sm text-ink-soft">{selection.activeAssignment.supervisorName} · phân công lúc {dateTimeLabel(selection.activeAssignment.assignedAt)}</p>
+                <p className="text-sm text-ink-soft">
+                  <strong>GVHD chính:</strong> {selection.activeAssignment.supervisorName} · phân công lúc {dateTimeLabel(selection.activeAssignment.assignedAt)}
+                </p>
+                {primaryCoveredMajors.length > 0 && (
+                  <p className="text-xs font-medium text-status-success-text">
+                    Đã tự động kiêm nhiệm chuyên ngành {primaryCoveredMajors.map((m) => m.majorName).join(', ')} — không cần mời thêm Mentor riêng cho chuyên ngành này.
+                  </p>
+                )}
+                {activeMentorAssignments.length > 0 && (
+                  <ul className="space-y-1 pt-1 text-sm text-ink-soft">
+                    {activeMentorAssignments.map((mentor) => (
+                      <li key={mentor.id}>
+                        <strong>{slotLabel(mentor.assignmentType, mentor.majorId, majorName)}:</strong> {mentor.supervisorName} · phân công lúc {dateTimeLabel(mentor.assignedAt)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </div>
             <StatusBadge tone="success" label="Đang hoạt động" />
@@ -205,7 +237,7 @@ export function SupervisorSelectionPage() {
             </div> : <p className="text-sm font-semibold text-ink">{activeSlot?.label}</p>}
             {slotOptions.length > 1 && (
               <p className="mt-2 text-xs text-ink-muted">
-                Lưu ý: Mỗi giảng viên chỉ đảm nhận 1 vai trò trong cùng đồ án — không thể mời cùng một giảng viên làm cả GVHD chính và Mentor chuyên ngành.
+                Lưu ý: Nên mời <strong>GVHD chính</strong> trước — khi GVHD chính chấp nhận, chuyên ngành của thầy/cô sẽ tự động được kiêm nhiệm và nhóm chỉ cần mời thêm Mentor cho các ngành còn lại. Mỗi giảng viên chỉ đảm nhận 1 vai trò trong cùng đồ án.
               </p>
             )}
           </div>

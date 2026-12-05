@@ -507,7 +507,7 @@ export function ProjectRegistrationFormPage() {
                   {hasActiveSupervisor
                     ? 'Nhóm đã có giảng viên hướng dẫn đang hoạt động. Bạn có thể kiểm tra lại danh sách phân công trước khi nộp.'
                     : hasProject
-                      ? 'Mời Giảng viên hướng dẫn chính (và Mentor chuyên ngành nếu là đồ án liên ngành) để hoàn thiện điều kiện nộp.'
+                      ? 'Mời Giảng viên hướng dẫn chính (với đồ án liên ngành, GVHD chính sẽ kiêm nhiệm ngành của thầy/cô và chỉ cần mời thêm Mentor cho ngành còn lại).'
                       : 'Lưu bản nháp ở Bước 1 trước để mở chức năng mời Giảng viên hướng dẫn.'}
                 </p>
                 {hasProject && (

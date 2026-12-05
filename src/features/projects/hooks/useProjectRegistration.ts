@@ -132,7 +132,7 @@ export function classifyProjectError(reason: unknown): ProjectRegistrationError 
       if (code.startsWith('MENTOR_NOT_CONFIRMED')) {
         return {
           kind: 'validation',
-          message: 'Cần đủ Mentor chuyên ngành của tất cả các ngành chấp nhận lời mời hướng dẫn trước khi nộp đề cương.',
+          message: 'Cần có thêm Mentor chuyên ngành chấp nhận lời mời cho các ngành chưa được GVHD chính kiêm nhiệm trước khi nộp đề cương.',
         }
       }
       if (code === 'DUPLICATE_TOPIC_TITLE') {

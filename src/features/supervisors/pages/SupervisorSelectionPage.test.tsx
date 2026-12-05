@@ -23,7 +23,7 @@ describe('SupervisorSelectionPage', () => {
     selection.useSupervisorSelection.mockReturnValue(hook)
     render(<MemoryRouter><SupervisorSelectionPage /></MemoryRouter>)
     expect(screen.getByText('Dr Nguyen')).toBeTruthy()
-    expect(screen.getByText(/Tìm giảng viên phù hợp/)).toBeTruthy()
+    expect(screen.getByText(/Mời GVHD chính ngay khi đề cương còn là bản nháp/)).toBeTruthy()
     fireEvent.click(screen.getByText('Chọn giảng viên'))
     fireEvent.click(screen.getByText('Gửi yêu cầu'))
     expect(hook.send).toHaveBeenCalledWith(hook.candidates[0], '', 'PRIMARY', undefined)
@@ -79,4 +79,24 @@ it('lets the leader pick which open slot to invite a candidate for when a mentor
   fireEvent.click(screen.getByText('Chọn giảng viên'))
   fireEvent.click(screen.getByText('Gửi yêu cầu'))
   expect(hook.send).toHaveBeenCalledWith(hook.candidates[0], '', 'DISCIPLINE_MENTOR', 7)
+})
+
+it('shows primary coverage notice for IT major when IT primary only needs Marketing mentor', () => {
+  const assignment = { id: 1, supervisorProfileId: 4, supervisorName: 'TS. Lê Hoàng Nam', assignmentType: 'PRIMARY', isPrimary: true, assignedAt: '2026-12-05T09:00:00' }
+  journey.useStudentJourney.mockReturnValue({
+    ...currentJourney,
+    project: {
+      ...currentJourney.project,
+      majors: [
+        { majorId: 20002, majorCode: 'SE', majorName: 'Kỹ thuật phần mềm' },
+        { majorId: 20003, majorCode: 'MKT', majorName: 'Marketing' },
+      ],
+    },
+  })
+  const hook = state({ activeAssignment: assignment, assignments: [assignment], canSendMentor: true, missingMentorMajorIds: [20003] })
+  selection.useSupervisorSelection.mockReturnValue(hook)
+  render(<MemoryRouter><SupervisorSelectionPage /></MemoryRouter>)
+  expect(screen.getByText(/Đã tự động kiêm nhiệm chuyên ngành Kỹ thuật phần mềm/)).toBeTruthy()
+  expect(screen.getByText('Mentor — Marketing')).toBeTruthy()
+  expect(screen.queryByText('Mentor — Kỹ thuật phần mềm')).toBeNull()
 })

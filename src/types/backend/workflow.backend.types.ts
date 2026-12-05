@@ -86,6 +86,12 @@ export interface TeamWorkflowActionsDto {
   actions: WorkflowActionDto[]
 }
 
+export interface SupervisorSlotDto {
+  slot: string
+  majorId?: number | null
+  state: string
+}
+
 export interface ProjectWorkflowActionsDto {
   asOfUtc: string
   projectId: number
@@ -94,6 +100,7 @@ export interface ProjectWorkflowActionsDto {
   submissionSnapshotId?: number | null
   actorDepartmentId?: number | null
   actions: WorkflowActionDto[]
+  supervisorSlots?: SupervisorSlotDto[] | null
 }
 
 /** Exact shape returned by /execution-actions. Resource state is optional for a project. */
