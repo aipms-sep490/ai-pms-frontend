@@ -28,13 +28,13 @@ it('requires scope, preview and confirmation before creating Google student acco
   expect(mocks.previewStudentImport).toHaveBeenCalledWith(file, 7, 'token', expect.any(AbortSignal))
   expect(screen.getByText(/an@gmail.com/)).toBeTruthy(); expect(createButton().disabled).toBe(true)
   fireEvent.click(screen.getByRole('checkbox', { name: /Tôi đã kiểm tra/ })); fireEvent.click(createButton())
-  await screen.findByText(/Đã tạo 1 tài khoản/)
+  await screen.findByText(/Đã tạo và tự động xác thực 1 tài khoản/)
   expect(mocks.commitStudentImport).toHaveBeenCalledWith(
     7,
     [account],
     'token',
     expect.any(AbortSignal),
-    { requireGoogleSso: false, markProfilesVerified: false },
+    { requireGoogleSso: false, markProfilesVerified: true },
   )
   expect(refresh).toHaveBeenCalledOnce(); expect(createButton().disabled).toBe(true)
 })
@@ -84,12 +84,13 @@ it('denies non-admin', () => {
   expect(screen.queryByLabelText('File danh sách sinh viên')).toBeNull(); expect(createButton().disabled).toBe(true)
 })
 
-it('does not expose any VERIFIED checkbox or raw internal codes in prose', () => {
+it('downloads Excel (.xlsx) template and shows auto-verification guidance without raw codes', () => {
   render(<StudentImportDialog onClose={vi.fn()} onImported={vi.fn()} />)
+  expect(screen.getByRole('link', { name: 'Tải mẫu Excel (.xlsx)' }).getAttribute('href')).toBe('/templates/student-accounts-import.xlsx')
   expect(screen.queryByRole('checkbox', { name: /VERIFIED|đã xác minh/i })).toBeNull()
   expect(screen.queryByText(/\(PENDING\)/)).toBeNull()
   expect(screen.queryByText(/ADMIN_NOT_ACADEMIC_AUTHORITY/)).toBeNull()
-  expect(screen.getByText(/Chờ Khoa xác minh/)).toBeTruthy()
+  expect(screen.getByText(/tự động xác thực hồ sơ học vụ/i)).toBeTruthy()
 })
 
 it('humanizes 403 and 422 OFFICIAL_ROSTER_REFERENCE_REQUIRED errors cleanly', async () => {

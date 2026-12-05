@@ -31,6 +31,7 @@ export interface ImportDialogProps<Row> {
   busy: boolean
   notice: ReactNode
   templateHref: string
+  templateLabel?: string
   fileLabel: string
   file: File | null
   accept: string
@@ -54,7 +55,7 @@ export interface ImportDialogProps<Row> {
 
 /** Shared presentation for preview-first batch imports. The caller keeps API and validation authority. */
 export function ImportDialog<Row>({ title, description, onClose, authorized, unauthorizedMessage, busy,
-  notice, templateHref, fileLabel, file, accept, limits, onFileChange, beforeFile, onPreview,
+  notice, templateHref, templateLabel = 'Tải mẫu CSV', fileLabel, file, accept, limits, onFileChange, beforeFile, onPreview,
   previewDisabled, previewButtonLabel = 'Xem trước', preview, confirmed, onConfirmedChange,
   error, success, onCommit, commitLabel = 'Xác nhận nhập', commitAccessibleName,
   commitBusyLabel = 'Đang lưu…', commitIcon = 'upload' }: ImportDialogProps<Row>) {
@@ -75,7 +76,7 @@ export function ImportDialog<Row>({ title, description, onClose, authorized, una
 
   return <Modal open drawer title={title} description={description} busy={busy} onClose={onClose}>
     <div className="curriculum-import" aria-busy={busy}>
-      <div className="curriculum-import__guide">{notice} <a href={templateHref} download>Tải mẫu CSV</a></div>
+      <div className="curriculum-import__guide">{notice} <a href={templateHref} download>{templateLabel}</a></div>
       {!authorized ? <p role="alert">{unauthorizedMessage ?? 'Bạn không có quyền nhập dữ liệu.'}</p> : <>
         {beforeFile}
         <p className="m-0 text-xs text-ink-muted">{accept} · {limits}</p>

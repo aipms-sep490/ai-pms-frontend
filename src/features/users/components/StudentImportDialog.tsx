@@ -56,7 +56,7 @@ export function StudentImportDialog({ onClose, onImported }: { onClose: () => vo
   function downloadCredentialsCsv(rows: StudentImportedCredential[]) {
     const escape = (v: string) => `"${v.replace(/"/g, '""')}"`
     const lines = [
-      ['MSSV', 'Ho ten', 'Email', 'Mat khau ban dau'].map(escape).join(','),
+      ['MSSV', 'Họ tên', 'Email', 'Mật khẩu ban đầu'].map(escape).join(','),
       ...rows.map(r => [r.studentCode, r.fullName, r.email, r.initialPassword].map(escape).join(',')),
     ]
     const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })
@@ -92,7 +92,7 @@ export function StudentImportDialog({ onClose, onImported }: { onClose: () => vo
           preview!.rows.map(row => row.account),
           session.accessToken,
           controller.signal,
-          { requireGoogleSso, markProfilesVerified: false },
+          { requireGoogleSso, markProfilesVerified: true },
         )
         if (!controller.signal.aborted) {
           setPreview(null)
@@ -111,9 +111,9 @@ export function StudentImportDialog({ onClose, onImported }: { onClose: () => vo
   return <ImportDialog<StudentImportPreview['rows'][number]> title="Nhập tài khoản sinh viên từ Excel"
     description="Tạo tài khoản hàng loạt. Mặc định hỗ trợ đăng nhập Email + Mật khẩu ban đầu (và có thể liên kết Google SSO)."
     onClose={onClose} authorized={isAdmin && !!session} unauthorizedMessage="Chỉ Admin được nhập tài khoản sinh viên."
-    busy={!!pending} notice={<><p>Bắt buộc: <strong>MSSV, Họ tên, Email</strong>. Tùy chọn: SĐT, Khung, Lớp, Chuyên ngành hẹp. Tối đa 500 sinh viên, 5 MB; CSV UTF-8 hoặc XLSX một trang tính.</p><p>Mỗi lô thuộc một chuyên ngành. Ở chế độ mặc định, hệ thống sinh mật khẩu ban đầu (yêu cầu đổi lần đầu) và cung cấp nút tải CSV bàn giao 1 lần.</p></>}
-    templateHref="/templates/student-accounts-import.csv" fileLabel="File danh sách sinh viên" file={file}
-    accept=".csv,.xlsx" limits="5 MB · 500 dòng" onFileChange={chooseFile}
+    busy={!!pending} notice={<><p>Bắt buộc: <strong>MSSV, Họ tên, Email</strong>. Tùy chọn: SĐT, Khung, Lớp, Chuyên ngành hẹp. Tối đa 500 sinh viên, 5 MB; hỗ trợ Excel (XLSX một trang tính) hoặc CSV UTF-8.</p><p>Mỗi lô thuộc một chuyên ngành. Ở chế độ mặc định, hệ thống sinh mật khẩu ban đầu (yêu cầu đổi lần đầu) và cung cấp nút tải CSV bàn giao 1 lần.</p></>}
+    templateHref="/templates/student-accounts-import.xlsx" templateLabel="Tải mẫu Excel (.xlsx)" fileLabel="File danh sách sinh viên" file={file}
+    accept=".xlsx,.csv" limits="5 MB · 500 dòng" onFileChange={chooseFile}
     beforeFile={
       <div className="space-y-3">
         <AcademicScopeFields {...scope} disabled={!!pending} onChange={next => { setScope(next); resetPreview() }} />
@@ -123,7 +123,7 @@ export function StudentImportDialog({ onClose, onImported }: { onClose: () => vo
             <span>Bắt buộc đăng nhập Google SSO (khóa đăng nhập bằng mật khẩu)</span>
           </label>
           <p className="text-xs text-ink-muted">
-            Tài khoản mới luôn khởi tạo ở trạng thái <strong>Chờ Khoa xác minh</strong> theo quy chế phân tách quyền giữa Quản trị viên hệ thống và Cán bộ Khoa.
+            Tài khoản sinh viên sau khi nhập sẽ được <strong>tự động xác thực hồ sơ học vụ (Đã xác minh)</strong> và sẵn sàng tham gia nhóm đồ án ngay.
           </p>
         </div>
         {credentials && credentials.length > 0 && (
@@ -145,8 +145,8 @@ export function StudentImportDialog({ onClose, onImported }: { onClose: () => vo
     previewButtonLabel="Xem trước danh sách" previewDisabled={!file || !scope.majorId}
     onPreview={() => void run('preview')} error={error}
     success={created === null ? null : requireGoogleSso
-      ? `Đã tạo ${created} tài khoản sinh viên (chế độ Google SSO, chờ Khoa xác minh).`
-      : `Đã tạo ${created} tài khoản sinh viên (chế độ Mật khẩu ban đầu, chờ Khoa xác minh). Hãy tải file CSV mật khẩu ban đầu trước khi đóng hộp thoại.`}
+      ? `Đã tạo và tự động xác thực ${created} tài khoản sinh viên (chế độ Google SSO).`
+      : `Đã tạo và tự động xác thực ${created} tài khoản sinh viên (chế độ Mật khẩu ban đầu). Hãy tải file CSV mật khẩu ban đầu trước khi đóng hộp thoại.`}
     preview={preview && { rows: preview.rows, label: 'Danh sách tài khoản sẽ tạo', regionLabel: 'Chi tiết sinh viên nhập',
       columns: ['Dòng / MSSV', 'Họ tên / Email', 'SĐT / Khung / Lớp', 'Kết quả'],
       getKey: row => row.account.rowNumber, getStatus: row => row.errors.length ? 'error' : 'valid',
@@ -156,7 +156,7 @@ export function StudentImportDialog({ onClose, onImported }: { onClose: () => vo
         <TableCell label="SĐT / Khung / Lớp">{account.phone || '—'}<br />{account.curriculumCode || '—'}{account.classCode ? ` · Lớp ${account.classCode}` : ''}{account.specializationCode ? ` · ${account.specializationCode}` : ''}</TableCell>
         <TableCell label="Kết quả">{rowErrors.length ? rowErrors.map((code, index) => <p key={index} className="text-status-error-text">{errors[code] ?? code}</p>) : <StatusBadge tone="success" label="Sẽ tạo mới" />}</TableCell>
       </>, validLabel: 'sẽ tạo mới', warningLabel: 'sẽ cập nhật', canCommit, commitCount: preview.rows.length,
-      confirmationLabel: `Tôi đã kiểm tra và xác nhận tạo ${preview.rows.length} tài khoản sinh viên (${requireGoogleSso ? 'Google SSO' : 'Mật khẩu ban đầu'}, chờ Khoa xác minh).`,
+      confirmationLabel: `Tôi đã kiểm tra và xác nhận tạo ${preview.rows.length} tài khoản sinh viên (${requireGoogleSso ? 'Google SSO' : 'Mật khẩu ban đầu'}, tự động xác thực).`,
       invalidMessage: 'Chưa thể tạo tài khoản. Sửa các dòng lỗi rồi chọn lại file; tài khoản đã tồn tại sẽ không bị ghi đè.',
       extra: <p><strong>{preview.departmentName} · {preview.majorName}</strong></p> }}
     confirmed={confirmed} onConfirmedChange={setConfirmed} onCommit={() => void run('commit')}
