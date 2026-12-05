@@ -13,7 +13,6 @@ import { TaskEvidenceAndComments } from './TaskEvidenceAndComments'
 import { TaskDisciplinePanel } from './TaskDisciplinePanel'
 import { TaskLifecycleStepper } from './TaskLifecycleStepper'
 import { TaskReviewCallout } from './TaskReviewCallout'
-import { TaskDependencyImpactPanel } from './TaskDependencyImpactPanel'
 import { TaskTaxonomyPanel } from './TaskTaxonomyPanel'
 import { useTaskExecutionCapabilities } from '../../execution/hooks/useTaskExecutionCapabilities'
 import { canApproveTaskDone, canUseTaskExecutionAction } from '../../execution/execution-authority'
@@ -127,14 +126,13 @@ export function TaskDetailModal({
   const canUpdateStatus = contextValid && canUseTaskExecutionAction(access, 'change_task_status', allowed('change_task_status'), mentorScopeProven)
   const canApproveTask = contextValid && canApproveTaskDone(access, allowed('change_task_status'), allowed('approve_task'))
   const taskResultLocked = !task || !['TODO', 'IN_PROGRESS', 'BLOCKED'].includes(task.status)
-  const canReviewImpacts = contextValid && canUseTaskExecutionAction(access, 'review_task_dependency_impact', allowed('review_task_dependency_impact'), mentorScopeProven)
   const canAssign = contextValid && !taskResultLocked && canUseTaskExecutionAction(access, 'assign_task', allowed('assign_task'), mentorScopeProven)
   const canManageDependencies = contextValid && canUseTaskExecutionAction(access, 'manage_task_dependencies', allowed('manage_task_dependencies'), mentorScopeProven)
   const canManageDisciplines = contextValid && access.actor !== 'mentor' && canUseTaskExecutionAction(access, 'manage_task_disciplines', allowed('manage_task_disciplines'), mentorScopeProven)
   const canAddEvidence = contextValid && Boolean(task && ['TODO', 'IN_PROGRESS', 'BLOCKED'].includes(task.status)) && canUseTaskExecutionAction(access, 'add_task_evidence', allowed('add_task_evidence'), mentorScopeProven)
   const candidates = team?.members.map(member => ({ userId: member.userId, fullName: member.fullName })) ??
     [...new Map(allTasks.flatMap(item => item.assignees).map(person => [person.userId, person])).values()]
-  const mayDelete = contextValid && canUseTaskExecutionAction(access, 'delete_task', allowed('delete_task'), mentorScopeProven)
+  const mayDelete = contextValid && !task?.isCoreGateTask && canUseTaskExecutionAction(access, 'delete_task', allowed('delete_task'), mentorScopeProven)
 
   const saved = () => {
     setEditing(null)
@@ -167,6 +165,9 @@ export function TaskDetailModal({
                   tone={taskPriorityTone(task.priority)}
                   label={`Ưu tiên ${priorityLabels[task.priority ?? '']?.toLowerCase() ?? 'chưa chọn'}`}
                 />
+                {task.isCoreGateTask && (
+                  <StatusBadge tone="info" label="Việc lõi Gate (không thể xóa)" />
+                )}
               </>
             )}
           </div>
@@ -306,9 +307,12 @@ export function TaskDetailModal({
 
                 {/* Dependencies */}
                 <section className="rounded-lg border border-hairline bg-card p-4">
-                  <div className="mb-2 flex items-center justify-between">
+                  <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <h3 className="text-sm font-bold uppercase tracking-wide text-ink-muted">Công việc liên quan</h3>
+                      <h3 className="text-sm font-bold uppercase tracking-wide text-ink-muted">Công việc tiền đề (phụ thuộc)</h3>
+                      <p className="mt-0.5 text-xs text-ink-muted">
+                        Các công việc cần hoàn thành hoặc bắt đầu trước khi thực hiện việc này.
+                      </p>
                     </div>
                     {canManageDependencies && (
                       <button
@@ -325,32 +329,50 @@ export function TaskDetailModal({
                     )}
                   </div>
                   {task.dependencies.length ? (
-                    <ul className="space-y-2 text-sm">
-                      {task.dependencies.map(dependency => (
-                        <li key={dependency.id} className="flex items-center justify-between rounded border border-hairline bg-canvas p-2">
-                          <div>
-                            <Link className="font-semibold text-primary underline" to={`${routeBase}/tasks/${dependency.dependsOnTaskId}`}>
-                              {allTasks.find(item => item.id === dependency.dependsOnTaskId)?.title ?? 'Xem việc liên quan'}
-                            </Link>
-                            <span className="ml-2 text-xs text-ink-muted">
-                              ({dependencyLabels[dependency.dependencyType] ?? 'Liên kết'})
-                            </span>
-                          </div>
-                          {canManageDependencies && (
-                            <button
-                              type="button"
-                              className="ex-text-button ex-danger-text text-xs text-status-error-text"
-                              disabled={mutation.busy}
-                              onClick={() => { if (task.concurrencyToken) void mutation.run(() => services.task.removeTaskDependency(task.id, dependency.dependsOnTaskId, task.concurrencyToken!), reload) }}
-                            >
-                              Bỏ
-                            </button>
-                          )}
-                        </li>
-                      ))}
+                    <ul className="space-y-2.5 text-sm">
+                      {task.dependencies.map(dependency => {
+                        const predecessor = allTasks.find(item => item.id === dependency.dependsOnTaskId)
+                        const isSatisfied = predecessor?.status === 'DONE'
+                        return (
+                          <li key={dependency.id} className="flex items-start justify-between gap-3 rounded-lg border border-hairline bg-canvas p-3">
+                            <div className="min-w-0 space-y-1.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <Link className="font-semibold text-primary hover:underline" to={`${routeBase}/tasks/${dependency.dependsOnTaskId}`}>
+                                  {predecessor?.title ?? 'Xem công việc tiền đề'}
+                                </Link>
+                                {predecessor && (
+                                  <StatusBadge
+                                    status={predecessor.status}
+                                    label={taskStatusLabel(predecessor.status)}
+                                    tone={taskStatusTone(predecessor.status)}
+                                  />
+                                )}
+                              </div>
+                              <p className="text-xs text-ink-soft">
+                                {dependencyLabels[dependency.dependencyType] ?? 'Cần hoàn thành công việc tiền đề trước'}
+                                {predecessor && (
+                                  <span className={`ml-1.5 font-semibold ${isSatisfied ? 'text-status-success-text' : 'text-status-warning-text'}`}>
+                                    · {isSatisfied ? 'Đã đáp ứng' : 'Chưa hoàn thành'}
+                                  </span>
+                                )}
+                              </p>
+                            </div>
+                            {canManageDependencies && (
+                              <button
+                                type="button"
+                                className="ex-text-button ex-danger-text shrink-0 text-xs font-semibold text-status-error-text"
+                                disabled={mutation.busy}
+                                onClick={() => { if (task.concurrencyToken) void mutation.run(() => services.task.removeTaskDependency(task.id, dependency.dependsOnTaskId, task.concurrencyToken!), reload) }}
+                              >
+                                Bỏ liên kết
+                              </button>
+                            )}
+                          </li>
+                        )
+                      })}
                     </ul>
                   ) : (
-                    <p className="text-xs text-ink-muted">Chưa có liên kết với công việc khác.</p>
+                    <p className="text-xs text-ink-muted">Chưa có công việc tiền đề nào.</p>
                   )}
                   {editing === 'dependency' && (
                     <DependencyEditor
@@ -361,8 +383,6 @@ export function TaskDetailModal({
                     />
                   )}
                 </section>
-
-                {contextValid && <TaskDependencyImpactPanel key={task.id} taskId={task.id} taskStatus={task.status} concurrencyToken={task.concurrencyToken} routeBase={routeBase} revision={revision} canReview={canReviewImpacts} onTaskUpdated={reload} />}
 
                 {/* Status Update / Action Verdict */}
                 <section className="rounded-lg border border-hairline bg-card p-4">
@@ -390,14 +410,18 @@ export function TaskDetailModal({
                   <TaskTaxonomyPanel
                     projectId={project.id}
                     task={task}
-                    canEdit={canUpdate}
-                    canEditCatalog={access.canManageStructure}
+                    canEdit={false}
+                    canEditCatalog={false}
                     onUpdated={reload}
                   />
                 )}
 
                 {/* Deletion if eligible */}
-                {mayDelete && (
+                {task.isCoreGateTask ? (
+                  <p className="pt-1 text-xs text-ink-muted">
+                    Công việc lõi bắt buộc do hệ thống tự sinh theo Khung kế hoạch học vụ (Cổng kiểm duyệt) nên không thể xóa.
+                  </p>
+                ) : mayDelete ? (
                   <div className="pt-2">
                     <button
                       type="button"
@@ -409,7 +433,7 @@ export function TaskDetailModal({
                     {deleting && (
                       <ExConfirm
                         title="Xóa công việc này?"
-                        description="Chỉ công việc chưa có phân công, liên kết hoặc lịch sử mới được xóa."
+                        description="Công việc sẽ được chuyển sang trạng thái đã xóa (có thể hoàn tác trong 5 giây). Các công việc lõi Gate, đã gắn Sprint, đã hoàn thành hoặc có tệp minh chứng sẽ không thể xóa."
                         busy={mutation.busy}
                         onCancel={() => setDeleting(false)}
                         onConfirm={() => {
@@ -428,7 +452,7 @@ export function TaskDetailModal({
                       />
                     )}
                   </div>
-                )}
+                ) : null}
               </div>
 
               {/* Right Column: Evidence, Comments, History, Discipline */}

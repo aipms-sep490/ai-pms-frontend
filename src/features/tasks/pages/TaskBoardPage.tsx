@@ -93,8 +93,20 @@ export function TaskBoardPage() {
   const [showCancelledColumn, setShowCancelledColumn] = useState(false)
   const [openQuickMenuTaskId, setOpenQuickMenuTaskId] = useState<number | null>(null)
   const dragActive = useRef(false)
+  const dragResetTimerRef = useRef<number | null>(null)
   const draggingTaskIdRef = useRef<number | null>(null)
   const toastTimerRef = useRef<number | null>(null)
+
+  const clearDragActiveSoon = () => {
+    if (dragResetTimerRef.current !== null) {
+      window.clearTimeout(dragResetTimerRef.current)
+      dragResetTimerRef.current = null
+    }
+    dragResetTimerRef.current = window.setTimeout(() => {
+      dragActive.current = false
+      dragResetTimerRef.current = null
+    }, 0)
+  }
 
   const setView = (nextView: TaskViewMode) => {
     const next = new URLSearchParams(params)
@@ -186,8 +198,19 @@ export function TaskBoardPage() {
     setToast(null)
   }
 
-  useEffect(() => () => {
-    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current)
+  useEffect(() => {
+    const handleWindowDragEnd = () => {
+      draggingTaskIdRef.current = null
+      setDraggingTaskId(null)
+      setDragOverColumn(null)
+      clearDragActiveSoon()
+    }
+    window.addEventListener('dragend', handleWindowDragEnd)
+    return () => {
+      window.removeEventListener('dragend', handleWindowDragEnd)
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current)
+      if (dragResetTimerRef.current !== null) window.clearTimeout(dragResetTimerRef.current)
+    }
   }, [])
 
   useEffect(() => {
@@ -337,6 +360,9 @@ export function TaskBoardPage() {
     const resolvedTaskId = draggingTaskIdRef.current ?? (Number.isSafeInteger(transferredId) && transferredId > 0 ? transferredId : null)
     draggingTaskIdRef.current = null
     setDraggingTaskId(null)
+    // Optimistic column moves unmount the dragged <li> before native dragend fires,
+    // so reset dragActive here to prevent card clicks from staying locked until reload.
+    clearDragActiveSoon()
     if (access.readOnly || !resolvedTaskId || !data) return
     const currentTask = data.items.find(t => t.id === resolvedTaskId)
     if (!currentTask) return
@@ -891,6 +917,10 @@ export function TaskBoardPage() {
                                     draggable={canDrag}
                                     onDragStart={e => {
                                       if (!canDrag) { e.preventDefault(); return }
+                                      if (dragResetTimerRef.current !== null) {
+                                        window.clearTimeout(dragResetTimerRef.current)
+                                        dragResetTimerRef.current = null
+                                      }
                                       e.dataTransfer?.setData?.(TASK_DND_MIME, String(task.id))
                                       e.dataTransfer?.setData?.('text/plain', String(task.id))
                                       if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
@@ -903,7 +933,7 @@ export function TaskBoardPage() {
                                       draggingTaskIdRef.current = null
                                       setDraggingTaskId(null)
                                       setDragOverColumn(null)
-                                      setTimeout(() => { dragActive.current = false }, 120)
+                                      clearDragActiveSoon()
                                     }}
                                     className={[
                                       'task-board-item',

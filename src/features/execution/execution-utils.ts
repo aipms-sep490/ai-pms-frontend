@@ -7,8 +7,10 @@ import type { BackendTaskStatus } from '../../types/backend'
 export const milestoneLabels: Record<string, string> = { PLANNED: 'Chưa bắt đầu', IN_PROGRESS: 'Đang thực hiện', COMPLETED: 'Hoàn thành', CANCELLED: 'Đã hủy' }
 export const priorityLabels: Record<string, string> = { LOW: 'Thấp', MEDIUM: 'Bình thường', HIGH: 'Cao', CRITICAL: 'Khẩn cấp' }
 export const dependencyLabels: Record<string, string> = {
-  FINISH_TO_START: 'Việc liên quan hoàn thành → việc này bắt đầu', START_TO_START: 'Việc liên quan bắt đầu → việc này bắt đầu',
-  FINISH_TO_FINISH: 'Việc liên quan hoàn thành → việc này hoàn thành', START_TO_FINISH: 'Việc liên quan bắt đầu → việc này hoàn thành',
+  FINISH_TO_START: 'Phải hoàn thành việc tiền đề trước khi bắt đầu',
+  START_TO_START: 'Phải bắt đầu việc tiền đề trước khi bắt đầu',
+  FINISH_TO_FINISH: 'Phải hoàn thành việc tiền đề trước khi hoàn tất',
+  START_TO_FINISH: 'Phải bắt đầu việc tiền đề trước khi hoàn tất',
 }
 // Mirrors AIPMS.Domain/Tasks/TaskStateMachine.cs; BE validates every submitted transition.
 export const taskTransitions: Record<string, BackendTaskStatus[]> = {

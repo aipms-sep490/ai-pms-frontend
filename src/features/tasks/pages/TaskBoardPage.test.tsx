@@ -373,4 +373,24 @@ describe('TaskBoardPage', () => {
       concurrencyToken: 'task-token',
     })))
   })
+
+  it('allows clicking a Kanban task card right after dragging it to another column without page reload', async () => {
+    api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: [item], totalCount: 1, totalPages: 1 })
+    api.updateTaskStatus.mockResolvedValue({ ...item, status: 'IN_PROGRESS', concurrencyToken: 'next-token' })
+    api.getTask.mockResolvedValue({ ...item, status: 'IN_PROGRESS', concurrencyToken: 'next-token', assignees: [], dependencies: [] })
+    api.getTaskHistory.mockResolvedValue([])
+    api.getProjectTimeline.mockResolvedValue({ projectId: 9, milestones: [{ id: 3, title: 'Khởi động', tasks: [{ ...item, status: 'IN_PROGRESS' }] }] })
+    renderBoard(true)
+    await screen.findByText(item.title)
+
+    // Drag from TODO to IN_PROGRESS without firing dragEnd (optimistic column move unmounts the source <li>)
+    fireEvent.dragStart(screen.getByRole('link', { name: new RegExp(item.title) }).closest('li')!, { dataTransfer: { setData: vi.fn() } })
+    fireEvent.drop(screen.getByRole('region', { name: 'Đang làm' }), { dataTransfer: { getData: () => String(item.id) } })
+    await waitFor(() => expect(api.updateTaskStatus).toHaveBeenCalledWith(1, expect.objectContaining({ newStatus: 'IN_PROGRESS' })))
+
+    // Wait a tick for dragActive reset, then click the moved card in its new column
+    await new Promise(resolve => window.setTimeout(resolve, 10))
+    fireEvent.click(screen.getByRole('link', { name: new RegExp(item.title) }))
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+  })
 })

@@ -187,6 +187,12 @@ export function TaskTaxonomyPanel({
   }
 
   const handoffShort = handoffFlagShortLabel(task.handoffFlag)
+  const subStatusLabel = task.disciplineSubStatus
+    ? (TASK_SUB_STATUS_GROUPS.flatMap(g => g.options).find(opt => opt.value === task.disciplineSubStatus)?.label ?? task.disciplineSubStatus)
+    : 'Mặc định'
+  const handoffFullLabel = HANDOFF_FLAG_OPTIONS.find(opt => opt.value === (task.handoffFlag ?? 'NONE'))?.label
+    ?? handoffShort
+    ?? 'Không chờ bàn giao'
 
   return (
     <section className="rounded-lg border border-hairline bg-card p-4 space-y-3" aria-label="Phân loại 5 trục và nhãn công việc">
@@ -437,22 +443,41 @@ export function TaskTaxonomyPanel({
           </div>
         </div>
       ) : (
-        <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+        <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
           <div>
             <dt className="text-ink-muted">Nhóm hạng mục</dt>
-            <dd className="font-semibold text-ink">{task.taskCategory || 'Chưa phân loại'}</dd>
+            <dd className="mt-0.5 font-semibold text-ink">{task.taskCategory || 'Chưa phân loại'}</dd>
           </div>
           <div>
             <dt className="text-ink-muted">Trạng thái chuyên môn</dt>
-            <dd className="font-semibold text-ink">{task.disciplineSubStatus || 'Mặc định'}</dd>
+            <dd className="mt-0.5 font-semibold text-ink">{subStatusLabel}</dd>
           </div>
-          <div>
-            <dt className="text-ink-muted">Cờ chuyển giao</dt>
-            <dd className="font-semibold text-ink">{handoffShort || 'Không chờ bàn giao'}</dd>
+          <div className="sm:col-span-2">
+            <dt className="text-ink-muted">Cờ chuyển giao liên ngành</dt>
+            <dd className="mt-0.5 font-semibold text-ink">{handoffFullLabel}</dd>
           </div>
-          <div>
-            <dt className="text-ink-muted">Nhãn</dt>
-            <dd className="font-semibold text-ink">{task.labels?.length ? task.labels.join(', ') : 'Chưa gắn nhãn'}</dd>
+          <div className="sm:col-span-2">
+            <dt className="text-ink-muted">Nhãn dự án ({task.labels?.length ?? 0})</dt>
+            <dd className="mt-1">
+              {task.labels?.length ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {task.labels.map(slug => {
+                    const found = catalog.find(l => l.slug === slug)
+                    return (
+                      <span
+                        key={slug}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-xs font-medium text-ink"
+                      >
+                        {found && <span className="h-2 w-2 rounded-full" style={{ backgroundColor: found.colorHex }} />}
+                        <span>{found?.name ?? slug}</span>
+                      </span>
+                    )
+                  })}
+                </div>
+              ) : (
+                <span className="font-medium text-ink-muted">Chưa gắn nhãn nào.</span>
+              )}
+            </dd>
           </div>
         </dl>
       )}

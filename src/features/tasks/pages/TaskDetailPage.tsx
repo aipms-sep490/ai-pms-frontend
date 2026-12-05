@@ -11,7 +11,6 @@ import { TaskEvidenceAndComments } from '../components/TaskEvidenceAndComments'
 import { TaskDisciplinePanel } from '../components/TaskDisciplinePanel'
 import { TaskLifecycleStepper } from '../components/TaskLifecycleStepper'
 import { TaskReviewCallout } from '../components/TaskReviewCallout'
-import { TaskDependencyImpactPanel } from '../components/TaskDependencyImpactPanel'
 import { TaskCriteriaPanel } from '../components/TaskCriteriaPanel'
 import { TaskTaxonomyPanel } from '../components/TaskTaxonomyPanel'
 import { TaskBreakdownAiPanel } from '../../ai-suite/TaskSprintAiPanels'
@@ -109,7 +108,6 @@ function TaskDetail({ id }: { id: number }) {
   const canUpdateStatus = contextValid && canUseTaskExecutionAction(access, 'change_task_status', allowed('change_task_status'), mentorScopeProven)
   const canApproveTask = contextValid && canApproveTaskDone(access, allowed('change_task_status'), allowed('approve_task'))
   const taskResultLocked = !['TODO', 'IN_PROGRESS', 'BLOCKED'].includes(task.status)
-  const canReviewImpacts = contextValid && canUseTaskExecutionAction(access, 'review_task_dependency_impact', allowed('review_task_dependency_impact'), mentorScopeProven)
   const canAssign = contextValid && !taskResultLocked && canUseTaskExecutionAction(access, 'assign_task', allowed('assign_task'), mentorScopeProven)
   const canManageDependencies = contextValid && canUseTaskExecutionAction(access, 'manage_task_dependencies', allowed('manage_task_dependencies'), mentorScopeProven)
   // The current replace payload cannot prove a mentor-only discipline write scope, so this remains fail-closed.
@@ -155,16 +153,31 @@ function TaskDetail({ id }: { id: number }) {
       <section className="ex-panel"><div className="ex-panel-heading"><h2>Nội dung công việc</h2></div><div className="ex-padding ex-stack"><p className="ex-prose">{task.description?.trim() || 'Chưa có mô tả cho công việc này.'}</p><dl className="ex-facts"><div><dt>Bắt đầu dự kiến</dt><dd>{dateTimeLabel(task.startAt)}</dd></div><div><dt>Hạn hoàn thành</dt><dd>{dateTimeLabel(task.dueAt)}</dd></div>{task.parentTaskId && <div><dt>Thuộc công việc</dt><dd><Link className="ex-link" to={`${routeBase}/tasks/${task.parentTaskId}`}>{allTasks.find(item => item.id === task.parentTaskId)?.title ?? 'Xem công việc cha'}</Link></dd></div>}<div><dt>Mốc đồ án</dt><dd>{milestone ? (access.actor === 'mentor' ? milestone.title : <Link className="ex-link" to={`${routeBase}/milestones/${milestone.id}`}>{milestone.title}</Link>) : 'Đang tải thông tin mốc…'}</dd></div>{task.description?.match(/Cuộc họp #(\d+)/i)?.[1] && <div><dt>Nguồn phát sinh</dt><dd><Link className="ex-link" to={`${routeBase}/meetings/${task.description.match(/Cuộc họp #(\d+)/i)![1]}`}>Xem cuộc họp nguồn</Link></dd></div>}</dl></div></section>
       {contextValid && <TaskCriteriaPanel key={`criteria-${task.id}`} taskId={task.id} revision={revision} />}
       {contextValid && <div className="mb-4"><TaskBreakdownAiPanel key={`ai-bd-${task.id}`} projectId={project.id} taskId={task.id} taskTitle={task.title} taskDescription={task.description} onCriteriaApplied={reload} /></div>}
-      <section className="ex-panel"><div className="ex-panel-heading"><div><h2>Công việc liên quan</h2><p>Các việc cần bắt đầu hoặc hoàn thành trước công việc này.</p></div>{canManageDependencies && <button className="ex-text-button" disabled={mutation.busy} onClick={() => { mutation.clear(); setEditing('dependency') }}>Thêm liên kết</button>}</div>
-        <div className="ex-padding">{task.dependencies.length ? <ul className="ex-dependencies">{task.dependencies.map(dependency => <li key={dependency.id}><div><Link className="ex-link" to={`${routeBase}/tasks/${dependency.dependsOnTaskId}`}>{allTasks.find(item => item.id === dependency.dependsOnTaskId)?.title ?? 'Xem công việc liên quan'}</Link><small>{dependencyLabels[dependency.dependencyType] ?? 'Liên kết công việc'}</small></div>{canManageDependencies && <button className="ex-text-button" disabled={mutation.busy} onClick={() => { if (task.concurrencyToken) void mutation.run(() => services.task.removeTaskDependency(task.id, dependency.dependsOnTaskId, task.concurrencyToken!), reload) }}>Bỏ liên kết</button>}</li>)}</ul> : <p className="ex-muted">Chưa có liên kết với công việc khác.</p>}
+      <section className="ex-panel"><div className="ex-panel-heading"><div><h2>Công việc tiền đề (phụ thuộc)</h2><p>Các công việc cần hoàn thành hoặc bắt đầu trước khi thực hiện việc này.</p></div>{canManageDependencies && <button className="ex-text-button" disabled={mutation.busy} onClick={() => { mutation.clear(); setEditing('dependency') }}>Thêm liên kết</button>}</div>
+        <div className="ex-padding">{task.dependencies.length ? <ul className="space-y-2.5">{task.dependencies.map(dependency => {
+          const predecessor = allTasks.find(item => item.id === dependency.dependsOnTaskId)
+          const isSatisfied = predecessor?.status === 'DONE'
+          return <li key={dependency.id} className="flex items-start justify-between gap-3 rounded-lg border border-hairline bg-canvas p-3">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Link className="ex-link font-semibold" to={`${routeBase}/tasks/${dependency.dependsOnTaskId}`}>{predecessor?.title ?? 'Xem công việc tiền đề'}</Link>
+                {predecessor && <StatusBadge status={predecessor.status} label={taskStatusLabel(predecessor.status)} tone={taskStatusTone(predecessor.status)} />}
+              </div>
+              <small className="block text-xs text-ink-soft">
+                {dependencyLabels[dependency.dependencyType] ?? 'Cần hoàn thành công việc tiền đề trước'}
+                {predecessor && <span className={`ml-1.5 font-semibold ${isSatisfied ? 'text-status-success-text' : 'text-status-warning-text'}`}>· {isSatisfied ? 'Đã đáp ứng' : 'Chưa hoàn thành'}</span>}
+              </small>
+            </div>
+            {canManageDependencies && <button className="ex-text-button ex-danger-text shrink-0" disabled={mutation.busy} onClick={() => { if (task.concurrencyToken) void mutation.run(() => services.task.removeTaskDependency(task.id, dependency.dependsOnTaskId, task.concurrencyToken!), reload) }}>Bỏ liên kết</button>}
+          </li>
+        })}</ul> : <p className="ex-muted">Chưa có công việc tiền đề nào.</p>}
           {editing === 'dependency' && <DependencyEditor tasks={allTasks.filter(item => item.id !== task.id && !task.dependencies.some(dependency => dependency.dependsOnTaskId === item.id))} busy={mutation.busy} onCancel={() => setEditing(null)} onSubmit={(dependsOnTaskId, dependencyType) => task.concurrencyToken ? mutation.run(() => services.task.addTaskDependency({ taskId: task.id, dependsOnTaskId, dependencyType, concurrencyToken: task.concurrencyToken! }), saved) : Promise.resolve(false)} />}
         </div>
       </section>
-      {contextValid && <TaskDependencyImpactPanel key={`impact-${task.id}`} taskId={task.id} taskStatus={task.status} concurrencyToken={task.concurrencyToken} routeBase={routeBase} revision={revision} canReview={canReviewImpacts} onTaskUpdated={reload} />}
       <section className="ex-panel"><div className="ex-panel-heading"><h2>Lịch sử cập nhật</h2></div><div className="ex-padding">{historyLoading ? <ExState loading /> : historyError ? <ExState message={historyError} retry={reload} /> : history.length ? <ol className="ex-history">{[...history].sort((a,b) => utcTimestamp(b.changedAt) - utcTimestamp(a.changedAt) || b.id - a.id).map(item => <li key={item.id}><strong>{item.oldStatus ? taskStatusLabel(item.oldStatus) : 'Tạo công việc'} → {taskStatusLabel(item.newStatus)}</strong><time>{dateTimeLabel(item.changedAt)} · {item.changedByFullName}</time>{item.reason && <p>{item.reason}</p>}</li>)}</ol> : <p className="ex-muted">Chưa có thay đổi trạng thái.</p>}</div></section>
       <TaskEvidenceAndComments taskId={task.id} projectId={project.id} majors={project.majors ?? []} mentorMajorId={access.actor === 'mentor' ? access.supervisor?.majorId ?? null : null} canAddEvidence={canAddEvidence} />
       <TaskDisciplinePanel taskId={task.id} majors={project.majors} canManage={canManageDisciplines} />
-      {mayDelete && <><button className="ex-text-button ex-danger-text" onClick={() => setDeleting(true)}>Xóa công việc</button>{deleting && <ExConfirm title="Xóa công việc này?" description="Chỉ công việc chưa có phân công, liên kết hoặc lịch sử mới được xóa. Các công việc đã thực hiện nên chuyển sang trạng thái Đã hủy." busy={mutation.busy} onCancel={() => setDeleting(false)} onConfirm={() => { if (task.concurrencyToken) { const deletedInfo = { id: task.id, title: task.title }; void mutation.run(() => services.task.deleteTask(task.id, task.concurrencyToken!), () => navigate(`${routeBase}/tasks`, { replace: true, state: { deletedTask: deletedInfo } }), 'Đã xóa công việc.') } }} />}</>}
+      {task.isCoreGateTask ? <p className="ex-muted">Công việc lõi bắt buộc do hệ thống tự sinh theo Khung kế hoạch học vụ (Cổng kiểm duyệt) nên không thể xóa.</p> : mayDelete && <><button className="ex-text-button ex-danger-text" onClick={() => setDeleting(true)}>Xóa công việc</button>{deleting && <ExConfirm title="Xóa công việc này?" description="Công việc sẽ được chuyển sang trạng thái đã xóa (có thể hoàn tác trong 5 giây). Các công việc lõi Gate, đã gắn Sprint, đã hoàn thành hoặc có tệp minh chứng sẽ không thể xóa." busy={mutation.busy} onCancel={() => setDeleting(false)} onConfirm={() => { if (task.concurrencyToken) { const deletedInfo = { id: task.id, title: task.title }; void mutation.run(() => services.task.deleteTask(task.id, task.concurrencyToken!), () => navigate(`${routeBase}/tasks`, { replace: true, state: { deletedTask: deletedInfo } }), 'Đã xóa công việc.') } }} />}</>}
     </div><aside className="xl:col-span-4 space-y-5 min-w-0">
       <section className="ex-panel"><div className="ex-panel-heading"><h2>Cập nhật tiến độ</h2></div><div className="ex-padding">{canUpdateStatus ? <StatusEditor key={task.status} task={task} canApproveDone={canApproveTask} busy={mutation.busy} onSubmit={(newStatus, reason) => task.concurrencyToken ? mutation.run(() => services.task.updateTaskStatus(task.id, { newStatus, reason: reason.trim() || null, concurrencyToken: task.concurrencyToken! }), reload, 'Đã cập nhật trạng thái.') : Promise.resolve(false)} />
         : <p className="ex-muted">Người phụ trách, trưởng nhóm và giảng viên hướng dẫn có thể cập nhật trạng thái công việc.</p>}</div></section>
@@ -177,8 +190,8 @@ function TaskDetail({ id }: { id: number }) {
         <TaskTaxonomyPanel
           projectId={project.id}
           task={task}
-          canEdit={canUpdate}
-          canEditCatalog={access.canManageStructure}
+          canEdit={false}
+          canEditCatalog={false}
           onUpdated={reload}
         />
       )}

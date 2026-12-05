@@ -147,4 +147,43 @@ describe('TaskDetailModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cập nhật trạng thái' }))
     await vi.waitFor(() => expect(api.updateTaskStatus).toHaveBeenCalledExactlyOnceWith(42, { newStatus: 'IN_PROGRESS', reason: 'Điều chỉnh giao diện theo thiết kế mới', concurrencyToken: 'token-42' }))
   })
+
+  it('hides dependency impact card, shows clear predecessor dependency status, renders read-only taxonomy, and protects core gate task deletion', async () => {
+    const coreGateTask = {
+      ...task,
+      isCoreGateTask: true,
+      taskCategory: 'Market Research',
+      disciplineSubStatus: 'DRAFTING',
+      handoffFlag: 'WAITING_FOR_MKT',
+      labels: ['documentation'],
+      dependencies: [{ id: 99, taskId: 42, dependsOnTaskId: 100, dependencyType: 'FINISH_TO_START' }],
+    }
+    api.getTask.mockResolvedValue(coreGateTask)
+    api.getProjectTimeline.mockResolvedValue({
+      projectId: 9,
+      milestones: [{
+        id: 5,
+        title: 'Hoàn thiện hồ sơ G1',
+        tasks: [coreGateTask, { ...task, id: 100, title: 'Nộp gói minh chứng bắt buộc G1', status: 'IN_REVIEW' }],
+      }],
+    })
+    workflow.getTaskExecutionActions.mockResolvedValue({
+      taskId: 42,
+      projectId: 9,
+      status: 'IN_PROGRESS',
+      concurrencyToken: 'token-42',
+      actions: [
+        { code: 'update_task', allowed: true, reasons: [] },
+        { code: 'delete_task', allowed: true, reasons: [] },
+      ],
+    })
+    renderModal()
+    expect(await screen.findByText('Việc lõi Gate (không thể xóa)')).toBeTruthy()
+    expect(screen.getByText(/Công việc tiền đề \(phụ thuộc\)/i)).toBeTruthy()
+    expect(screen.getByText(/Phải hoàn thành việc tiền đề trước khi bắt đầu/)).toBeTruthy()
+    expect(screen.queryByText(/Ảnh hưởng từ công việc tiền nhiệm/i)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Lưu phân loại' })).toBeNull()
+    expect(screen.getByText('Đang soạn thảo (DRAFTING)')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Xóa công việc' })).toBeNull()
+  })
 })
