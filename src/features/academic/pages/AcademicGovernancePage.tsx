@@ -296,7 +296,7 @@ export function AcademicGovernancePage({ platformAdminOnly = false }: { platform
           )}
           {isDepartmentStaff && !platformAdminOnly && period.periodType === 'EXECUTION' && !['CLOSED', 'ARCHIVED'].includes(period.status) && (
             <Button size="sm" variant="secondary" onClick={() => setBulkCyclePeriod(period)}>
-              Sinh chu kỳ báo cáo
+              Mẫu lịch báo cáo chung
             </Button>
           )}
         </div><Status label={`giai đoạn ${period.name}`} status={period.status} busy={governance.submitting} canManage={Boolean(governance.canManageProjectPeriods ?? governance.canManage)} onChange={status => changeStatus('period', period.id, status, period.status)} /></div>

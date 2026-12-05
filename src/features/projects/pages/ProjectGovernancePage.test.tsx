@@ -13,7 +13,13 @@ const govApi = vi.hoisted(() => ({
 }))
 const projectApi = vi.hoisted(() => ({ getProject: vi.fn() }))
 const meetingsApi = vi.hoisted(() => ({ getMeetings: vi.fn() }))
-const reportsApi = vi.hoisted(() => ({ getProgressReports: vi.fn() }))
+const reportsApi = vi.hoisted(() => ({
+  getProgressReports: vi.fn(),
+  getProjectReportingCycleTemplate: vi.fn(),
+  getPeriodReportingCycleTemplate: vi.fn(),
+  generateReportingCycles: vi.fn(),
+  savePeriodReportingCycleTemplate: vi.fn(),
+}))
 const reviewGatesApi = vi.hoisted(() => ({ getStudentReviewTimeline: vi.fn() }))
 const checklistsApi = vi.hoisted(() => ({ expandEachStudentRequirements: vi.fn() }))
 const rubricsApi = vi.hoisted(() => ({ listRubrics: vi.fn() }))
@@ -62,6 +68,34 @@ beforeEach(() => {
   }))
   meetingsApi.getMeetings.mockResolvedValue({ items: [], totalCount: 0, pageSize: 100 })
   reportsApi.getProgressReports.mockResolvedValue({ items: [], totalCount: 0, pageSize: 100 })
+  reportsApi.getProjectReportingCycleTemplate.mockResolvedValue({
+    hasExecutionPeriod: true,
+    projectPeriodId: 50,
+    projectPeriodName: 'Đợt thực hiện FA26',
+    periodStartAt: '2026-11-29T00:00:00Z',
+    periodEndAt: '2026-12-19T16:59:00Z',
+    departmentId: 2,
+    configured: true,
+    template: {
+      id: 7,
+      projectPeriodId: 50,
+      departmentId: 2,
+      cadence: 'WEEKLY',
+      reportDayOfWeek: 6,
+      deadlineTimeVn: '23:59',
+      latePolicy: 'FLAG',
+      deadlineOffsetDays: 0,
+      adjustForHolidayOrWeekend: false,
+      autoApplyOnActivation: true,
+      isActive: true,
+      createdAt: '2026-12-05T09:00:00Z',
+      updatedAt: '2026-12-05T09:00:00Z',
+      concurrencyToken: 'tok-1',
+    },
+    activeProjectCount: 5,
+    projectsWithCyclesCount: 5,
+  })
+  reportsApi.getPeriodReportingCycleTemplate.mockImplementation(() => reportsApi.getProjectReportingCycleTemplate())
   reviewGatesApi.getStudentReviewTimeline.mockResolvedValue(null)
   rubricsApi.listRubrics.mockResolvedValue({ items: [], page: 1, pageSize: 50, totalPages: 1, totalCount: 0 })
   hubApi.getProjectAuditTimeline.mockResolvedValue([])

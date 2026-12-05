@@ -20,7 +20,9 @@ import { useParams } from 'react-router-dom'
 import { AcademicWorkflowContext } from '../../../app/context/academic-workflow-context'
 import { listRubrics, type Rubric, type RubricCriterion } from '../../evaluations/rubrics-api'
 import { getMeetings } from '../../../services/api/meetings.api'
-import { getProgressReports } from '../../../services/api/progress-reports.api'
+import { getProgressReports, getProjectReportingCycleTemplate, type ReportingCycleTemplateView } from '../../../services/api/progress-reports.api'
+import { BulkReportingCycleGeneratorModal } from '../../reports/BulkReportingCycleGeneratorModal'
+import { describeReportingTemplate } from '../../reports/reporting-cycle-template-utils'
 import { getProject } from '../../../services/api/projects.api'
 import { getProjectIndividualProcessScores } from '../../../services/api/evaluations.api'
 import { getStudentReviewTimeline } from '../../review-gates/api/review-gates-api'
@@ -179,6 +181,8 @@ export function ProjectGovernancePage() {
   // Modal editors
   const [cycleModalOpen, setCycleModalOpen] = useState(false)
   const [editingCycle, setEditingCycle] = useState<api.ReportingCycle | null>(null)
+  const [sharedTemplate, setSharedTemplate] = useState<ReportingCycleTemplateView | null>(null)
+  const [sharedTemplateModalOpen, setSharedTemplateModalOpen] = useState(false)
   const [actionModalOpen, setActionModalOpen] = useState(false)
   const [editingAction, setEditingAction] = useState<api.ProjectActionItem | null>(null)
   const [forceActivateOpen, setForceActivateOpen] = useState(false)
@@ -362,6 +366,26 @@ export function ProjectGovernancePage() {
     && data.project.academicScope?.leadDepartmentId === data.governance.actorScope.departmentId,
   )
 
+  const loadSharedTemplate = useCallback(async (signal?: AbortSignal) => {
+    if (!Number.isInteger(projectId) || projectId < 1 || typeof getProjectReportingCycleTemplate !== 'function') return
+    try {
+      const view = await getProjectReportingCycleTemplate(projectId, signal)
+      if (!signal?.aborted) setSharedTemplate(view)
+    } catch {
+      if (!signal?.aborted) setSharedTemplate(null)
+    }
+  }, [projectId])
+
+  useEffect(() => {
+    if (!canManage) {
+      setSharedTemplate(null)
+      return
+    }
+    const controller = new AbortController()
+    void loadSharedTemplate(controller.signal)
+    return () => controller.abort()
+  }, [canManage, loadSharedTemplate])
+
   const sources = useMemo(() => {
     if (!data) return []
     return [
@@ -519,6 +543,34 @@ export function ProjectGovernancePage() {
             <div className="p-5 space-y-4">
               {activeTab === 'cycles' && (
                 <>
+                  {canManage && sharedTemplate?.hasExecutionPeriod && sharedTemplate.projectPeriodId && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas p-3.5 text-sm">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <strong className="text-ink">Mẫu lịch báo cáo chung toàn Khoa</strong>
+                          {sharedTemplate.configured && sharedTemplate.template ? (
+                            <StatusBadge tone="success" label={describeReportingTemplate(sharedTemplate.template)} />
+                          ) : (
+                            <StatusBadge tone="neutral" label="Chưa cấu hình mẫu chung" />
+                          )}
+                        </div>
+                        <p className="text-xs text-ink-muted">
+                          {sharedTemplate.configured && sharedTemplate.template
+                            ? `Đợt ${sharedTemplate.projectPeriodName} · Đã phủ ${sharedTemplate.projectsWithCyclesCount}/${sharedTemplate.activeProjectCount} nhóm ACTIVE${sharedTemplate.template.autoApplyOnActivation ? ' · Tự động áp dụng cho nhóm mới kích hoạt.' : '.'}`
+                            : `Thiết lập 1 mẫu chung cho đợt ${sharedTemplate.projectPeriodName} (ví dụ: mỗi Thứ 7 hàng tuần lúc 23:59) để áp dụng đồng loạt cho toàn bộ ${sharedTemplate.activeProjectCount} nhóm đang hoạt động thay vì tạo thủ công từng nhóm.`}
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        icon="event_repeat"
+                        disabled={busy}
+                        onClick={() => setSharedTemplateModalOpen(true)}
+                      >
+                        Mẫu lịch chung toàn Khoa
+                      </Button>
+                    </div>
+                  )}
                   <FilterToolbar
                     embedded
                     tabs={[
@@ -912,6 +964,21 @@ export function ProjectGovernancePage() {
           />
           <AssignmentManagementPanel projectId={projectId} projectStatus={data.governance.projectStatus} majors={data.project.majors} />
         </div>
+      )}
+
+      {/* Shared Department Reporting Template Modal */}
+      {sharedTemplateModalOpen && sharedTemplate?.projectPeriodId && (
+        <BulkReportingCycleGeneratorModal
+          open
+          periodId={sharedTemplate.projectPeriodId}
+          periodName={sharedTemplate.projectPeriodName ?? 'Đợt thực hiện'}
+          onClose={() => setSharedTemplateModalOpen(false)}
+          onGenerated={(result) => {
+            setNotice(`Đã áp dụng mẫu lịch báo cáo chung cho ${result.projectsProcessed} đồ án: tạo mới ${result.cyclesCreated} kỳ (${result.cyclesSkipped} kỳ trùng lịch được giữ nguyên).`)
+            void load()
+            void loadSharedTemplate()
+          }}
+        />
       )}
 
       {/* Cycle Create / Edit Modal */}
