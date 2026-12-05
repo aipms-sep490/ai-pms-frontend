@@ -22,6 +22,52 @@ import { HistoryTimeline } from '../../components/ui/HistoryTimeline'
 import { env } from '../../app/config/env'
 import type { PagedResult } from '../../types/backend'
 
+const QUICK_SUPERVISOR_FEEDBACKS: ReadonlyArray<string> = [
+  'Tiến độ tuần tốt, nhóm giữ nhịp triển khai theo đúng kế hoạch.',
+  'Cần làm rõ phương án xử lý các vướng mắc và phân công người phụ trách cụ thể.',
+  'Vui lòng bổ sung minh chứng cho các công việc đã hoàn thành trước kỳ báo cáo tiếp theo.',
+]
+
+const READING_SECTION_META: Record<
+  string,
+  { icon: string; tone: 'primary' | 'success' | 'info' | 'warning' | 'danger' | 'neutral'; shortLabel: string }
+> = {
+  summary: { icon: 'summarize', tone: 'primary', shortLabel: 'Tóm tắt' },
+  completedWork: { icon: 'check_circle', tone: 'success', shortLabel: 'Hoàn thành' },
+  inProgressWork: { icon: 'pending_actions', tone: 'info', shortLabel: 'Đang làm' },
+  blockers: { icon: 'report_problem', tone: 'warning', shortLabel: 'Vướng mắc' },
+  risks: { icon: 'shield', tone: 'danger', shortLabel: 'Rủi ro' },
+  nextActions: { icon: 'arrow_forward', tone: 'neutral', shortLabel: 'Tiếp theo' },
+}
+
+function isSubstantiveText(value?: string | null): boolean {
+  const trimmed = value?.trim()
+  if (!trimmed) return false
+  return !/^(không có|khong co|chưa có|chua co|none|n\/a|-)\.?$/i.test(trimmed)
+}
+
+function ReportFormattedContent({ text }: { text?: string | null }) {
+  const value = text?.trim()
+  if (!value) {
+    return <p className="report-reading-empty">Chưa có nội dung.</p>
+  }
+
+  const lines = value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+  const bulletLines = lines.filter((line) => /^[-•*]\s+/.test(line))
+
+  if (bulletLines.length >= 1 && bulletLines.length === lines.length) {
+    return (
+      <ul className="report-reading-bullets">
+        {lines.map((line, index) => (
+          <li key={`${index}-${line.slice(0, 24)}`}>{line.replace(/^[-•*]\s+/, '')}</li>
+        ))}
+      </ul>
+    )
+  }
+
+  return <p className="report-reading-text">{value}</p>
+}
+
 async function loadAllPages<T>(loadPage: (page: number) => Promise<PagedResult<T>>): Promise<T[]> {
   const first = await loadPage(1)
   const remaining = await Promise.all(Array.from(
@@ -54,6 +100,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
   const [busy, setBusy] = useState(false)
   const locked = useRef(false)
   const mounted = useRef(true)
+  const feedbackInputRef = useRef<HTMLTextAreaElement>(null)
   const [revision, setRevision] = useState(0)
   const [editorVersion, setEditorVersion] = useState(0)
   const [dirty, setDirty] = useState(false)
@@ -244,6 +291,121 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
 
   const editable = actor === 'student' && (create || report?.status === 'DRAFT')
   const missing = report ? missingSubmissionFields(report) : []
+  const isReviewerMode = Boolean(!editable && report && (actor === 'supervisor' || actor === 'mentor'))
+  const canGiveFeedback = Boolean(
+    !readOnly
+    && (actor === 'supervisor' || actor === 'mentor')
+    && report
+    && ['SUBMITTED', 'REVIEWED'].includes(report.status),
+  )
+
+  const summaryField = readingReportFields[0]
+  const pairedFields = readingReportFields.slice(1, 5) // completedWork, inProgressWork, blockers, risks
+  const nextActionField = readingReportFields[5] // nextActions
+
+  function appendQuickFeedback(snippet: string) {
+    setFeedback((current) => {
+      const trimmed = current.trim()
+      if (!trimmed) return snippet
+      if (trimmed.includes(snippet)) return current
+      return `${trimmed}\n${snippet}`
+    })
+    feedbackInputRef.current?.focus()
+  }
+
+  function renderFeedbackSection(compact = false) {
+    if (!report) return null
+    return (
+      <section
+        id="report-feedback-section"
+        className={`report-panel report-feedback${compact ? ' report-feedback--dock' : ''}`}
+        aria-labelledby="feedback-title"
+      >
+        <div className="report-section-heading">
+          <div className="report-feedback-title-wrap">
+            <span className="report-feedback-icon" aria-hidden="true">
+              <span className="material-symbols-outlined text-[18px]">rate_review</span>
+            </span>
+            <div>
+              <h2 id="feedback-title">Phản hồi của GVHD</h2>
+              {compact && (
+                <p className="report-feedback-sub">
+                  {report.status === 'REVIEWED'
+                    ? 'Đã gửi nhận xét; bạn có thể bổ sung phản hồi mới bên dưới.'
+                    : 'Báo cáo đang chờ GVHD xem xét và phản hồi.'}
+                </p>
+              )}
+            </div>
+          </div>
+          <span className="report-feedback-count">{report.feedbacks.length}</span>
+        </div>
+
+        {canGiveFeedback && (
+          <form className="report-feedback-form" onSubmit={(event) => void sendFeedback(event)}>
+            <label htmlFor="report-feedback">
+              {actor === 'mentor' ? 'Nhận xét tham vấn của Mentor chuyên ngành' : 'Phản hồi mới'}
+            </label>
+            {actor === 'supervisor' && (
+              <div className="report-quick-chips" aria-label="Gợi ý nhận xét nhanh">
+                {QUICK_SUPERVISOR_FEEDBACKS.map((snippet) => (
+                  <button
+                    key={snippet}
+                    type="button"
+                    className="report-quick-chip"
+                    disabled={busy}
+                    onClick={() => appendQuickFeedback(snippet)}
+                  >
+                    + {snippet}
+                  </button>
+                ))}
+              </div>
+            )}
+            <textarea
+              ref={feedbackInputRef}
+              id="report-feedback"
+              required
+              rows={compact ? 4 : 5}
+              value={feedback}
+              disabled={busy}
+              onChange={(event) => setFeedback(event.target.value)}
+              placeholder={actor === 'mentor'
+                ? 'Nhập nhận xét chuyên môn tham vấn cho sinh viên thuộc phạm vi phụ trách…'
+                : 'Phản hồi về kết quả, vướng mắc và hướng dẫn bước tiếp theo cho nhóm…'}
+            />
+            <div className="report-feedback-actions">
+              <button className="report-button" disabled={busy || !feedback.trim()} type="submit">
+                <span className="material-symbols-outlined text-[17px]" aria-hidden="true">send</span>
+                <span>{busy ? 'Đang gửi…' : actor === 'mentor' ? 'Gửi nhận xét tham vấn' : 'Gửi phản hồi'}</span>
+              </button>
+              {feedback.trim() && (
+                <button
+                  type="button"
+                  className="report-button report-button--secondary report-btn-compact"
+                  disabled={busy}
+                  onClick={() => setFeedback('')}
+                >
+                  Xóa nháp
+                </button>
+              )}
+            </div>
+          </form>
+        )}
+
+        <div className="report-feedback-history">
+          <HistoryTimeline
+            label="Lịch sử phản hồi"
+            emptyLabel="Chưa có phản hồi. Phản hồi của GVHD sẽ xuất hiện tại đây."
+            items={report.feedbacks.map((item) => ({
+              at: item.createdAt,
+              actor: item.supervisorName,
+              action: 'Phản hồi của GVHD',
+              note: item.feedbackText,
+            }))}
+          />
+        </div>
+      </section>
+    )
+  }
 
   return (
     <ReportShell
@@ -254,7 +416,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
       description={
         create
           ? 'Lưu bản nháp để cả nhóm cùng hoàn thiện trước khi nộp cho GVHD.'
-          : 'Nội dung báo cáo và lịch sử nhận xét của giảng viên hướng dẫn.'
+          : 'Nội dung báo cáo, minh chứng đính kèm và nhận xét của giảng viên hướng dẫn.'
       }
     >
       {blocker.state === 'blocked' && (
@@ -284,27 +446,74 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
         <>
           {report && (
             <div className="report-detail-banner">
-              <div>
-                <p className="report-eyebrow workspace-kicker">
-                  {reportTypeLabels[report.reportType]}
-                </p>
+              <div className="report-detail-banner-main">
+                <div className="report-detail-banner-pills">
+                  <span className="report-eyebrow workspace-kicker">
+                    {reportTypeLabels[report.reportType]}
+                  </span>
+                  <ReportBadge status={report.status} />
+                  {report.isLate === true && <span className="report-late-pill">Nộp trễ hạn</span>}
+                </div>
                 <h2>
                   {formatReportDate(report.periodStart)} – {formatReportDate(report.periodEnd)}
                 </h2>
-                <p>
-                  {report.status === 'DRAFT' ? 'Người tạo' : 'Người nộp'}: {report.submittedByName}
-                  {report.submittedAt ? ` • Nộp ngày ${formatReportDate(report.submittedAt)}` : ''}
-                </p>
+                <div className="report-detail-banner-meta">
+                  <p>
+                    {report.status === 'DRAFT' ? 'Người tạo' : 'Người nộp'}: {report.submittedByName}
+                    {report.submittedAt ? ` • Nộp ngày ${formatReportDate(report.submittedAt)}` : ''}
+                  </p>
+                  <button
+                    type="button"
+                    className="report-meta-chip"
+                    onClick={() => document.getElementById('report-evidence-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                  >
+                    <span className="material-symbols-outlined text-[15px]" aria-hidden="true">attach_file</span>
+                    <span>{attachmentCount} tệp minh chứng</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="report-meta-chip"
+                    onClick={() => document.getElementById('report-feedback-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                  >
+                    <span className="material-symbols-outlined text-[15px]" aria-hidden="true">chat_bubble_outline</span>
+                    <span>{report.feedbacks.length} phản hồi</span>
+                  </button>
+                </div>
               </div>
-              <div>
-                <ReportBadge status={report.status} />
-                {report.isLate === true && <p className="report-late">Nộp trễ hạn</p>}
+              <div className="report-detail-banner-actions">
+                {canGiveFeedback && (
+                  <button
+                    type="button"
+                    className="report-button report-btn-compact"
+                    onClick={() => {
+                      document.getElementById('report-feedback-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                      feedbackInputRef.current?.focus()
+                    }}
+                  >
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">rate_review</span>
+                    <span>Viết nhận xét</span>
+                  </button>
+                )}
+                {!create && (
+                  <button
+                    type="button"
+                    className="report-button report-button--secondary report-btn-compact"
+                    disabled={busy || hasUnsavedChanges}
+                    onClick={() => {
+                      setError('')
+                      setRevision((value) => value + 1)
+                    }}
+                  >
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
+                    <span>Tải lại trạng thái</span>
+                  </button>
+                )}
               </div>
             </div>
           )}
 
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-            <div className="report-main xl:col-span-8 min-w-0 space-y-5">
+          <div className={`grid grid-cols-1 xl:grid-cols-12 gap-6 items-start ${isReviewerMode ? 'report-review-layout' : ''}`}>
+            <div className={`report-main min-w-0 ${isReviewerMode ? 'xl:col-span-7' : 'xl:col-span-8'}`}>
               {editable ? (
                 <ReportEditor
                   key={`${editorVersion}:${create ? assistant.key : 'existing'}`}
@@ -322,32 +531,99 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
               ) : (
                 report && (
                   <article className="report-panel report-reading">
-                    <h2>Nội dung báo cáo</h2>
-                    {readingReportFields.map(({ key, label }, index) => (
-                      <section key={key}>
+                    <div className="report-reading-head">
+                      <div>
+                        <h2>Nội dung báo cáo</h2>
+                        <p className="report-reading-sub">
+                          Bố cục rà soát nhanh theo nhóm mục: tóm tắt, tiến độ thực hiện, vướng mắc &amp; kế hoạch tiếp theo.
+                        </p>
+                      </div>
+                      <nav className="report-reading-nav" aria-label="Đi nhanh tới mục báo cáo">
+                        {readingReportFields.map(({ key }) => {
+                          const meta = READING_SECTION_META[key]
+                          const flagged = (key === 'blockers' || key === 'risks') && isSubstantiveText(report[key])
+                          return (
+                            <button
+                              key={key}
+                              type="button"
+                              className={`report-reading-pill${flagged ? ' is-flagged' : ''}`}
+                              onClick={() => document.getElementById(`report-sec-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                            >
+                              {flagged && <span className="report-reading-dot" aria-hidden="true" />}
+                              <span>{meta?.shortLabel ?? key}</span>
+                            </button>
+                          )
+                        })}
+                      </nav>
+                    </div>
+
+                    {summaryField && (
+                      <section id={`report-sec-${summaryField.key}`} className="report-reading-summary">
                         <h3>
-                          <span>{String(index + 1).padStart(2, '0')}</span>
-                          {label}
+                          <span className="report-sec-num">01</span>
+                          <span className="material-symbols-outlined text-[17px] report-sec-icon--primary" aria-hidden="true">
+                            {READING_SECTION_META.summary.icon}
+                          </span>
+                          <span>{summaryField.label}</span>
                         </h3>
-                        <p>{report[key] || 'Chưa có nội dung.'}</p>
-                      </section>
-                    ))}
-                    {report.plannedWork && (
-                      <section key="plannedWork">
-                        <h3>
-                          <span>07</span>
-                          Kế hoạch công việc
-                        </h3>
-                        <p>{report.plannedWork}</p>
+                        <ReportFormattedContent text={report[summaryField.key]} />
                       </section>
                     )}
-                    {report.issuesAndRisks && (
-                      <section key="issuesAndRisks" className="report-legacy-field">
+
+                    <div className="report-reading-grid">
+                      {pairedFields.map(({ key, label }, idx) => {
+                        const meta = READING_SECTION_META[key]
+                        const hasIssue = (key === 'blockers' || key === 'risks') && isSubstantiveText(report[key])
+                        return (
+                          <section
+                            key={key}
+                            id={`report-sec-${key}`}
+                            className={`report-reading-card report-reading-card--${meta?.tone ?? 'neutral'}${hasIssue ? ' has-attention' : ''}`}
+                          >
+                            <h3>
+                              <span className="report-sec-num">{String(idx + 2).padStart(2, '0')}</span>
+                              <span className={`material-symbols-outlined text-[17px] report-sec-icon--${meta?.tone ?? 'neutral'}`} aria-hidden="true">
+                                {meta?.icon ?? 'article'}
+                              </span>
+                              <span>{label}</span>
+                            </h3>
+                            <ReportFormattedContent text={report[key]} />
+                          </section>
+                        )
+                      })}
+                    </div>
+
+                    {nextActionField && (
+                      <section id={`report-sec-${nextActionField.key}`} className="report-reading-card report-reading-card--neutral">
                         <h3>
-                          <span>*</span>
-                          Khó khăn & rủi ro (Trường cũ)
+                          <span className="report-sec-num">06</span>
+                          <span className="material-symbols-outlined text-[17px] report-sec-icon--neutral" aria-hidden="true">
+                            {READING_SECTION_META.nextActions.icon}
+                          </span>
+                          <span>{nextActionField.label}</span>
                         </h3>
-                        <p>{report.issuesAndRisks}</p>
+                        <ReportFormattedContent text={report[nextActionField.key]} />
+                      </section>
+                    )}
+
+                    {report.plannedWork && (
+                      <section id="report-sec-plannedWork" className="report-reading-card report-reading-card--neutral">
+                        <h3>
+                          <span className="report-sec-num">07</span>
+                          <span className="material-symbols-outlined text-[17px] report-sec-icon--neutral" aria-hidden="true">event_note</span>
+                          <span>Kế hoạch công việc</span>
+                        </h3>
+                        <ReportFormattedContent text={report.plannedWork} />
+                      </section>
+                    )}
+
+                    {report.issuesAndRisks && (
+                      <section id="report-sec-issuesAndRisks" className="report-reading-card report-reading-card--neutral report-legacy-field">
+                        <h3>
+                          <span className="report-sec-num">*</span>
+                          <span>Khó khăn &amp; rủi ro (Trường cũ)</span>
+                        </h3>
+                        <ReportFormattedContent text={report.issuesAndRisks} />
                         <small className="report-help">Trường cũ, đã thay bằng Vướng mắc và Rủi ro.</small>
                       </section>
                     )}
@@ -366,191 +642,159 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
               )}
             </div>
 
-            <aside className="report-aside xl:col-span-4 space-y-5 min-w-0">
-              <section className="report-panel report-action-panel">
-                <h2>{report?.status === 'DRAFT' || create ? 'Trước khi nộp' : 'Trạng thái báo cáo'}</h2>
-                {create ? (
-                  <>
-                    <p>Chọn kỳ báo cáo và điền tóm tắt để lưu nháp. Trưởng nhóm nộp sau khi các mục bắt buộc đã hoàn thiện.</p>
-                    {(() => {
-                      const hasCycle = Boolean(draftProgress?.hasCycle)
-                      const fieldChecks = canonicalSubmissionFields.map(({ key, label }) => ({
-                        key,
-                        label,
-                        done: Boolean(draftProgress?.values[key]?.trim()),
-                      }))
-                      const completedCount = (hasCycle ? 1 : 0) + fieldChecks.filter(item => item.done).length
-                      const totalCount = 1 + fieldChecks.length
-                      const pct = Math.round((completedCount / totalCount) * 100)
-                      return (
-                        <div className="report-readiness-box">
-                          <div className="report-readiness-head">
-                            <span>Tiến độ hoàn thiện</span>
-                            <strong>{completedCount}/{totalCount} mục ({pct}%)</strong>
-                          </div>
-                          <div className="report-readiness-bar" aria-hidden="true">
-                            <div style={{ width: `${pct}%` }} />
-                          </div>
-                          <ul className="report-checklist">
-                            <li className={hasCycle ? 'is-done' : ''}>
-                              <span aria-hidden="true">{hasCycle ? '✓' : '○'}</span>
-                              <div>
-                                <strong>Kỳ báo cáo</strong>
-                                {draftProgress?.selectedCycleLabel && <small>{draftProgress.selectedCycleLabel}</small>}
-                              </div>
-                            </li>
-                            {fieldChecks.map(item => (
-                              <li key={item.key} className={item.done ? 'is-done' : ''}>
-                                <span aria-hidden="true">{item.done ? '✓' : '○'}</span>
-                                <span>{item.label}</span>
-                              </li>
-                            ))}
-                          </ul>
-                          <div className="report-workflow-tip">
-                            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">info</span>
-                            <p>
-                              <strong>Quy trình 3 bước:</strong> Lưu bản nháp → gom các minh chứng tuần thành 1 tệp (.zip) hoặc tải tệp đính kèm → Trưởng nhóm bấm <strong>Nộp cho GVHD</strong>.
-                            </p>
-                          </div>
-                        </div>
-                      )
-                    })()}
-                  </>
-                ) : report?.status === 'DRAFT' ? (
-                  <>
-                    <p>
-                      {actor === 'supervisor'
-                        ? 'Nhóm đang soạn nội dung. Bạn có thể nhận xét sau khi trưởng nhóm nộp báo cáo.'
-                        : 'Thành viên nhóm có thể sửa bản nháp. Chỉ trưởng nhóm được nộp báo cáo.'}
-                    </p>
-                    <ul className="report-checklist">
-                      {canonicalSubmissionFields.map(({ key, label }) => (
-                        <li key={key} className={report[key]?.trim() ? 'is-done' : ''}>
-                          <span aria-hidden="true">{report[key]?.trim() ? '✓' : '○'}</span>
-                          {label}
-                        </li>
-                      ))}
-                      <li className={attachmentCount > 0 ? 'is-done' : ''}>
-                        <span aria-hidden="true">{attachmentCount > 0 ? '✓' : '○'}</span>
-                        <span>
-                          {attachmentCount > 0
-                            ? `Tệp minh chứng đính kèm (${attachmentCount} tệp)`
-                            : 'Tệp minh chứng tuần (chưa đính kèm)'}
-                        </span>
-                      </li>
-                    </ul>
-                    {actor === 'student' && (
-                      <button
-                        type="button"
-                        className="report-evidence-jump-btn"
-                        onClick={() => document.getElementById('report-evidence-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                      >
-                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">folder_zip</span>
-                        <span>{attachmentCount > 0 ? 'Xem / cập nhật gói minh chứng' : 'Gom minh chứng tuần thành 1 tệp ↓'}</span>
-                      </button>
-                    )}
-                    {actor === 'student' && !canManageStructure && (
-                      <div className="report-workflow-tip">
-                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">person</span>
-                        <p>
-                          Bạn đang là thành viên nhóm: hãy hoàn thiện nội dung, gom tệp minh chứng tuần và bấm <strong>Lưu thay đổi</strong>; sau đó <strong>Trưởng nhóm</strong> sẽ bấm nộp cho GVHD.
-                        </p>
-                      </div>
-                    )}
-                    {actor === 'student' && canManageStructure && (
+            <aside className={`report-aside min-w-0 ${isReviewerMode ? 'xl:col-span-5 report-aside--reviewer' : 'xl:col-span-4'}`}>
+              {isReviewerMode && report && ['SUBMITTED', 'REVIEWED'].includes(report.status) ? (
+                <>
+                  {renderFeedbackSection(true)}
+                  {actor !== 'mentor' && env.aiAdvisoryEnabled && (
+                    <ReportAiSummary projectId={project.id} reportId={report.id} />
+                  )}
+                </>
+              ) : (
+                <>
+                  <section className="report-panel report-action-panel">
+                    <h2>{report?.status === 'DRAFT' || create ? 'Trước khi nộp' : 'Trạng thái báo cáo'}</h2>
+                    {create ? (
                       <>
-                        {!report.progressReportPeriodId && <p className="report-validation">Bản nháp chưa gắn kỳ báo cáo. Chọn kỳ phù hợp trong biểu mẫu rồi lưu thay đổi trước khi nộp.</p>}
-                        {dirty && <p className="report-validation">Lưu thay đổi trước khi nộp.</p>}
-                        {!dirty && missing.length > 0 && <p className="report-help">Còn thiếu: {missing.join(', ')}.</p>}
-                        {confirmSubmit ? (
-                          <div className="report-confirm" role="group" aria-label="Xác nhận nộp báo cáo">
-                            <p>
+                        <p>Chọn kỳ báo cáo và điền tóm tắt để lưu nháp. Trưởng nhóm nộp sau khi các mục bắt buộc đã hoàn thiện.</p>
+                        {(() => {
+                          const hasCycle = Boolean(draftProgress?.hasCycle)
+                          const fieldChecks = canonicalSubmissionFields.map(({ key, label }) => ({
+                            key,
+                            label,
+                            done: Boolean(draftProgress?.values[key]?.trim()),
+                          }))
+                          const completedCount = (hasCycle ? 1 : 0) + fieldChecks.filter(item => item.done).length
+                          const totalCount = 1 + fieldChecks.length
+                          const pct = Math.round((completedCount / totalCount) * 100)
+                          return (
+                            <div className="report-readiness-box">
+                              <div className="report-readiness-head">
+                                <span>Tiến độ hoàn thiện</span>
+                                <strong>{completedCount}/{totalCount} mục ({pct}%)</strong>
+                              </div>
+                              <div className="report-readiness-bar" aria-hidden="true">
+                                <div style={{ width: `${pct}%` }} />
+                              </div>
+                              <ul className="report-checklist">
+                                <li className={hasCycle ? 'is-done' : ''}>
+                                  <span aria-hidden="true">{hasCycle ? '✓' : '○'}</span>
+                                  <div>
+                                    <strong>Kỳ báo cáo</strong>
+                                    {draftProgress?.selectedCycleLabel && <small>{draftProgress.selectedCycleLabel}</small>}
+                                  </div>
+                                </li>
+                                {fieldChecks.map(item => (
+                                  <li key={item.key} className={item.done ? 'is-done' : ''}>
+                                    <span aria-hidden="true">{item.done ? '✓' : '○'}</span>
+                                    <span>{item.label}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                              <div className="report-workflow-tip">
+                                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">info</span>
+                                <p>
+                                  <strong>Quy trình 3 bước:</strong> Lưu bản nháp → gom các minh chứng tuần thành 1 tệp (.zip) hoặc tải tệp đính kèm → Trưởng nhóm bấm <strong>Nộp cho GVHD</strong>.
+                                </p>
+                              </div>
+                            </div>
+                          )
+                        })()}
+                      </>
+                    ) : report?.status === 'DRAFT' ? (
+                      <>
+                        <p>
+                          {actor === 'supervisor'
+                            ? 'Nhóm đang soạn nội dung. Bạn có thể nhận xét sau khi trưởng nhóm nộp báo cáo.'
+                            : 'Thành viên nhóm có thể sửa bản nháp. Chỉ trưởng nhóm được nộp báo cáo.'}
+                        </p>
+                        <ul className="report-checklist">
+                          {canonicalSubmissionFields.map(({ key, label }) => (
+                            <li key={key} className={report[key]?.trim() ? 'is-done' : ''}>
+                              <span aria-hidden="true">{report[key]?.trim() ? '✓' : '○'}</span>
+                              {label}
+                            </li>
+                          ))}
+                          <li className={attachmentCount > 0 ? 'is-done' : ''}>
+                            <span aria-hidden="true">{attachmentCount > 0 ? '✓' : '○'}</span>
+                            <span>
                               {attachmentCount > 0
-                                ? `Báo cáo sẽ được nộp kèm ${attachmentCount} tệp minh chứng. Sau khi nộp, cả nhóm không thể sửa nội dung hay tệp đính kèm.`
-                                : 'Lưu ý: Báo cáo chưa có tệp minh chứng đính kèm. Sau khi nộp, cả nhóm không thể sửa nội dung hay bổ sung tệp. Bạn vẫn muốn nộp?'}
-                            </p>
-                            <button className="report-button" disabled={busy} onClick={() => void submit()}>
-                              {busy ? 'Đang nộp…' : 'Xác nhận nộp'}
-                            </button>
-                            <button
-                              className="report-button report-button--secondary"
-                              disabled={busy}
-                              onClick={() => setConfirmSubmit(false)}
-                            >
-                              Quay lại kiểm tra
-                            </button>
-                          </div>
-                        ) : (
+                                ? `Tệp minh chứng đính kèm (${attachmentCount} tệp)`
+                                : 'Tệp minh chứng tuần (chưa đính kèm)'}
+                            </span>
+                          </li>
+                        </ul>
+                        {actor === 'student' && (
                           <button
-                            className="report-button"
-                            disabled={busy || dirty || missing.length > 0 || !report.progressReportPeriodId}
-                            onClick={() => setConfirmSubmit(true)}
+                            type="button"
+                            className="report-evidence-jump-btn"
+                            onClick={() => document.getElementById('report-evidence-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
                           >
-                            Nộp cho GVHD
+                            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">folder_zip</span>
+                            <span>{attachmentCount > 0 ? 'Xem / cập nhật gói minh chứng' : 'Gom minh chứng tuần thành 1 tệp ↓'}</span>
                           </button>
                         )}
+                        {actor === 'student' && !canManageStructure && (
+                          <div className="report-workflow-tip">
+                            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">person</span>
+                            <p>
+                              Bạn đang là thành viên nhóm: hãy hoàn thiện nội dung, gom tệp minh chứng tuần và bấm <strong>Lưu thay đổi</strong>; sau đó <strong>Trưởng nhóm</strong> sẽ bấm nộp cho GVHD.
+                            </p>
+                          </div>
+                        )}
+                        {actor === 'student' && canManageStructure && (
+                          <>
+                            {!report.progressReportPeriodId && <p className="report-validation">Bản nháp chưa gắn kỳ báo cáo. Chọn kỳ phù hợp trong biểu mẫu rồi lưu thay đổi trước khi nộp.</p>}
+                            {dirty && <p className="report-validation">Lưu thay đổi trước khi nộp.</p>}
+                            {!dirty && missing.length > 0 && <p className="report-help">Còn thiếu: {missing.join(', ')}.</p>}
+                            {confirmSubmit ? (
+                              <div className="report-confirm" role="group" aria-label="Xác nhận nộp báo cáo">
+                                <p>
+                                  {attachmentCount > 0
+                                    ? `Báo cáo sẽ được nộp kèm ${attachmentCount} tệp minh chứng. Sau khi nộp, cả nhóm không thể sửa nội dung hay tệp đính kèm.`
+                                    : 'Lưu ý: Báo cáo chưa có tệp minh chứng đính kèm. Sau khi nộp, cả nhóm không thể sửa nội dung hay bổ sung tệp. Bạn vẫn muốn nộp?'}
+                                </p>
+                                <button className="report-button" disabled={busy} onClick={() => void submit()}>
+                                  {busy ? 'Đang nộp…' : 'Xác nhận nộp'}
+                                </button>
+                                <button
+                                  className="report-button report-button--secondary"
+                                  disabled={busy}
+                                  onClick={() => setConfirmSubmit(false)}
+                                >
+                                  Quay lại kiểm tra
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                className="report-button"
+                                disabled={busy || dirty || missing.length > 0 || !report.progressReportPeriodId}
+                                onClick={() => setConfirmSubmit(true)}
+                              >
+                                Nộp cho GVHD
+                              </button>
+                            )}
+                          </>
+                        )}
                       </>
+                    ) : (
+                      <p>
+                        Nội dung đã được khóa sau khi nộp.{' '}
+                        {report?.status === 'REVIEWED'
+                          ? 'GVHD đã gửi nhận xét; xem chi tiết bên dưới.'
+                          : 'Báo cáo đang chờ nhận xét từ GVHD.'}
+                      </p>
                     )}
-                  </>
-                ) : (
-                  <p>
-                    Nội dung đã được khóa sau khi nộp.{' '}
-                    {report?.status === 'REVIEWED'
-                      ? 'GVHD đã gửi nhận xét; xem chi tiết bên dưới.'
-                      : 'Báo cáo đang chờ nhận xét từ GVHD.'}
-                  </p>
-                )}
-                {!create && (
-                  <button
-                    className="report-text-button"
-                    disabled={busy || hasUnsavedChanges}
-                    onClick={() => {
-                      setError('')
-                      setRevision((value) => value + 1)
-                    }}
-                  >
-                    Tải lại trạng thái
-                  </button>
-                )}
-              </section>
-              {report && actor !== 'mentor' && env.aiAdvisoryEnabled && (
-                <ReportAiSummary projectId={project.id} reportId={report.id} />
+                  </section>
+                  {report && actor !== 'mentor' && env.aiAdvisoryEnabled && (
+                    <ReportAiSummary projectId={project.id} reportId={report.id} />
+                  )}
+                </>
               )}
             </aside>
           </div>
 
-          {report && (
-            <section className="report-panel report-feedback" aria-labelledby="feedback-title">
-              <div className="report-section-heading">
-                <h2 id="feedback-title">Phản hồi của GVHD</h2>
-                <span>{report.feedbacks.length}</span>
-              </div>
-              <HistoryTimeline label="Lịch sử phản hồi" emptyLabel="Chưa có phản hồi. Phản hồi của GVHD sẽ xuất hiện tại đây."
-                items={report.feedbacks.map(item => ({ at: item.createdAt, actor: item.supervisorName,
-                  action: 'Phản hồi của GVHD', note: item.feedbackText }))} />
-              {!readOnly && (actor === 'supervisor' || actor === 'mentor') && ['SUBMITTED', 'REVIEWED'].includes(report.status) && (
-                <form onSubmit={(event) => void sendFeedback(event)}>
-                  <label htmlFor="report-feedback">
-                    {actor === 'mentor' ? 'Nhận xét tham vấn của Mentor chuyên ngành' : 'Phản hồi mới'}
-                  </label>
-                  <textarea
-                    id="report-feedback"
-                    required
-                    rows={5}
-                    value={feedback}
-                    disabled={busy}
-                    onChange={(event) => setFeedback(event.target.value)}
-                    placeholder={actor === 'mentor'
-                      ? 'Nhập nhận xét chuyên môn tham vấn cho sinh viên thuộc phạm vi phụ trách…'
-                      : 'Phản hồi về kết quả và hướng dẫn bước tiếp theo…'}
-                  />
-                  <button className="report-button" disabled={busy || !feedback.trim()} type="submit">
-                    {busy ? 'Đang gửi…' : actor === 'mentor' ? 'Gửi nhận xét tham vấn' : 'Gửi phản hồi'}
-                  </button>
-                </form>
-              )}
-            </section>
-          )}
+          {report && !(isReviewerMode && ['SUBMITTED', 'REVIEWED'].includes(report.status)) && renderFeedbackSection(false)}
         </>
       )}
     </ReportShell>
