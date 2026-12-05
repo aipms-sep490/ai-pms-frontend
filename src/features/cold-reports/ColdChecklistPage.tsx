@@ -370,7 +370,7 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, projectStatus
 
           <div className="cold-summary-actions">
             {checklist.canLock && !isLocked && (
-              <>
+              projectStatus === 'FINAL_SUBMISSION' ? (
                 <Button
                   type="button"
                   size="sm"
@@ -380,16 +380,15 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, projectStatus
                 >
                   {locking ? 'Đang khóa gói…' : 'Khóa gói chấm nguội'}
                 </Button>
-                {projectStatus !== 'FINAL_SUBMISSION' && (
-                  <Link
-                    className="cold-button cold-button--secondary"
-                    to={actor === 'student' ? '/project/final-submission' : `${routeBase}/final-submission`}
-                    title="Sử dụng luồng khóa hồ sơ cuối kỳ 2 bước có xác nhận của GVHD"
-                  >
-                    Khóa 2 bước (GVHD) →
-                  </Link>
-                )}
-              </>
+              ) : (
+                <Link
+                  className="cold-button"
+                  to={actor === 'student' ? '/project/final-submission' : `${routeBase}/final-submission`}
+                  title="Chuyển sang Bàn giao cuối kỳ để nộp đủ hạng mục và gửi GVHD Chính ký khóa đồng thời"
+                >
+                  Tiếp tục Bàn giao &amp; Gửi GVHD duyệt →
+                </Link>
+              )
             )}
             {!isMonitoringActor && !isLocked && !checklist.canLock && nextPendingItem && (
               <Button

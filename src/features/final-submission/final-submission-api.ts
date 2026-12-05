@@ -17,6 +17,28 @@ export interface FinalRequirements {
   projectId: number; concurrencyToken: string | null
   items: Array<{ deliverableId: number; title: string }>
 }
+export interface CreateRequiredDeliverableInput {
+  title: string
+  description?: string | null
+  deliverableType?: string | null
+  dueAt?: string | null
+  markAsRequired?: boolean
+}
+export interface CreatedRequiredDeliverableResponse {
+  deliverable: {
+    id: number
+    projectId: number
+    milestoneId: number | null
+    title: string
+    description: string | null
+    deliverableType: string | null
+    dueAt: string | null
+    status: string
+    createdBy: number
+    latestVersion: number
+  }
+  requirements: FinalRequirements
+}
 export interface FinalChecklist {
   projectId: number; projectPeriodId: number | null; deadline: string | null
   draftConcurrencyToken: string | null; requirementsConcurrencyToken: string | null
@@ -41,6 +63,7 @@ export const createFinalDraft = (projectId: number, body: { projectPeriodId: num
 export const updateFinalDraft = (projectId: number, body: { projectPeriodId: number; notes: string | null; deliverableVersionIds: number[]; concurrencyToken: string }) => httpPut<FinalDraft>(`${root(projectId)}/final-submission-draft`, body)
 export const getFinalRequirements = (projectId: number) => httpGet<FinalRequirements>(`${root(projectId)}/final-submission/requirements`)
 export const configureFinalRequirements = (projectId: number, deliverableIds: number[], concurrencyToken: string | null) => httpPut<FinalRequirements>(`${root(projectId)}/final-submission/requirements`, { deliverableIds, concurrencyToken })
+export const createRequiredDeliverable = (projectId: number, body: CreateRequiredDeliverableInput) => httpPost<CreatedRequiredDeliverableResponse>(`${root(projectId)}/final-submission/requirements/deliverables`, body)
 export const getFinalChecklist = (projectId: number) => httpGet<FinalChecklist>(`${root(projectId)}/final-submission/checklist`)
 export const getLockedFinalSubmission = (projectId: number) => optional(httpGet<LockedFinalSubmission>(`${root(projectId)}/final-submission`))
 export const downloadLockedFile = (projectId: number, fileId: number) => httpGetBlob(`${root(projectId)}/final-submission/files/${fileId}/download`)

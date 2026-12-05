@@ -283,6 +283,29 @@ export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLo
           </p>
         )}
 
+        {mode === 'supervisor' && status.lockWorkflowStatus === 'LOCKED' && (
+          <InlineAlert tone="success">
+            <strong>Đã duyệt &amp; ký khóa thành công:</strong> Toàn bộ Hạng mục bàn giao và Hồ sơ Chấm nguội đã được đóng băng và tự động chuyển sang Khoa/Bộ môn để phân công người chấm.
+          </InlineAlert>
+        )}
+
+        {mode === 'department' && status.lockWorkflowStatus === 'LOCKED' && (
+          <InlineAlert
+            tone="success"
+            action={inRouter ? (
+              <Link
+                to={`/department/projects/${projectId}/evaluators`}
+                className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+              >
+                <span>Phân công người chấm ngay</span>
+                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
+              </Link>
+            ) : undefined}
+          >
+            <strong>Hồ sơ đã sẵn sàng chấm điểm:</strong> Gói bàn giao cuối kỳ và hồ sơ Chấm nguội đã được khóa. Khoa/Bộ môn có thể tiến hành phân công giám khảo Chấm nguội và Hội đồng bảo vệ ngay.
+          </InlineAlert>
+        )}
+
         {mode === 'department' && (
           <div className="space-y-3 rounded-lg border border-hairline bg-canvas/50 p-4">
             <label className="block text-xs font-semibold text-ink-soft">
