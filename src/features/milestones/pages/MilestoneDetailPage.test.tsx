@@ -5,7 +5,7 @@ import { ExecutionAccessProvider } from '../../execution/context/ExecutionAccess
 import { MilestoneDetailPage } from './MilestoneDetailPage'
 const api = vi.hoisted(() => ({ getProjectMilestones: vi.fn(), getProjectMilestoneProgress: vi.fn(), createMilestone: vi.fn(), updateMilestone: vi.fn(), deleteMilestone: vi.fn(), reorderMilestones: vi.fn() }))
 vi.mock('../../../services/service-gateway', () => ({ services: { milestone: api } }))
-const m = { id:3,projectId:9,title:'Khởi động',status:'IN_PROGRESS',sortOrder:0,concurrencyToken:'milestone-token' }
+const m = { id:3,projectId:9,title:'Khởi động',description:'Thống nhất phạm vi đề tài, phân công WBS và bàn giao SRS sơ bộ.',status:'IN_PROGRESS',sortOrder:0,concurrencyToken:'milestone-token' }
 const capabilities = (allowed: boolean) => ({ status: 'ready' as const, get: () => ({ state: allowed ? 'allowed' as const : 'denied' as const, allowed, reasons: [] }) })
 function renderPage(
   manage: boolean,
@@ -100,5 +100,13 @@ describe('MilestoneDetailPage', () => {
     expect(await screen.findByText(/Ngày bắt đầu mốc phải nằm trong khung đợt thực hiện \(23\/10\/2026 – 30\/11\/2026\)/)).toBeTruthy()
     expect(api.createMilestone).not.toHaveBeenCalled()
     delete apiWithWindow.getProjectExecutionWindow
+  })
+  it('shows milestone descriptions on both the list view and the detail view for students', async () => {
+    renderPage(false, '/project/milestones', false, 'student')
+    expect(await screen.findByText('Thống nhất phạm vi đề tài, phân công WBS và bàn giao SRS sơ bộ.')).toBeTruthy()
+    cleanup()
+    renderPage(false, '/project/milestones/3', false, 'student')
+    expect(await screen.findByText('Mô tả & mục tiêu mốc')).toBeTruthy()
+    expect(screen.getByText('Thống nhất phạm vi đề tài, phân công WBS và bàn giao SRS sơ bộ.')).toBeTruthy()
   })
 })

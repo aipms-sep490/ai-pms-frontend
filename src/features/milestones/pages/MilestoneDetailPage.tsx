@@ -294,7 +294,12 @@ export function MilestoneDetailPage() {
                 )}
               </div>
               <div className="ex-padding ex-stack">
-                <p className="ex-prose">{selected.description?.trim() || 'Chưa có mô tả cho mốc này.'}</p>
+                <div className="rounded-lg border border-hairline bg-canvas p-4">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Mô tả & mục tiêu mốc</p>
+                  <p className="ex-prose mt-1.5 whitespace-pre-line text-sm leading-relaxed text-ink">
+                    {selected.description?.trim() || 'Chưa có mô tả cho mốc này.'}
+                  </p>
+                </div>
                 <dl className="ex-facts">
                   <div>
                     <dt>Bắt đầu dự kiến</dt>
@@ -480,7 +485,13 @@ export function MilestoneDetailPage() {
                       <span className="ex-milestone-number">{String(planIndex + 1).padStart(2, '0')}</span>
                       <div className="min-w-0">
                         <h3 className="text-sm font-semibold text-ink">{item.title}</h3>
-                        <p>{itemProgress ? `${itemProgress.totalTasks} công việc` : progressLoading ? 'Đang tải công việc…' : 'Chưa có số liệu công việc'}</p>
+                        <p className="ex-milestone-desc">
+                          {item.description?.trim() || 'Chưa có mô tả chi tiết cho mốc này.'}
+                        </p>
+                        <p className="ex-milestone-meta">
+                          {itemProgress ? `${itemProgress.totalTasks} công việc` : progressLoading ? 'Đang tải công việc…' : 'Chưa có số liệu công việc'}
+                          {item.startDate ? ` · Bắt đầu: ${dateLabel(item.startDate)}` : ''}
+                        </p>
                       </div>
                       <span className={`ex-badge ${statusInfo.badgeClass}`}>{statusInfo.label}</span>
                       <span className="ex-milestone-progress">
