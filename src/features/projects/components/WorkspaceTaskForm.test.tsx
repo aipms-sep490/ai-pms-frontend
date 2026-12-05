@@ -127,3 +127,57 @@ it('matches fullwidth-bracket major names, normalized milestones, and async-load
   expect((screen.getByRole('checkbox', { name: 'Trần Thảo Vy' }) as HTMLInputElement).checked).toBe(true)
   expect((screen.getByRole('checkbox', { name: 'Nguyễn Minh Khang' }) as HTMLInputElement).checked).toBe(false)
 })
+
+it('prefills 5-axis taxonomy, labels, storyPoints, supporting major, and acceptance criteria from AI draft', async () => {
+  api.getProjectMajorRequirements.mockResolvedValue({ requirements: [{ majorId: 3 }, { majorId: 12 }] })
+  api.createTask.mockResolvedValue({ id: 77 })
+
+  render(
+    <WorkspaceTaskForm
+      project={project}
+      initialDraft={{
+        title: 'Khảo sát thị trường',
+        description: 'Nghiên cứu chân dung khách hàng',
+        task: {
+          priority: 'HIGH',
+          milestoneTitle: 'Mốc 1',
+          primaryMajorName: 'Thiết kế',
+          supportingMajorNames: ['Phần mềm'],
+          taskCategory: 'Market Research',
+          disciplineSubStatus: 'DRAFTING',
+          handoffFlag: 'WAITING_FOR_MKT',
+          labels: ['documentation'],
+          storyPoints: 5,
+          acceptanceCriteria: ['Khảo sát ít nhất 50 mẫu', 'Báo cáo tổng hợp insight'],
+        },
+      }}
+      milestones={[{ id: 2, title: 'Mốc 1' }]}
+      members={[]}
+      onCancel={vi.fn()}
+      onCreated={vi.fn()}
+    />,
+  )
+
+  await screen.findByRole('combobox', { name: 'Ngành chính' })
+  expect((screen.getByLabelText(/Nhóm hạng mục/) as HTMLSelectElement).value).toBe('Market Research')
+  expect((screen.getByLabelText(/Trạng thái chuyên môn/) as HTMLSelectElement).value).toBe('DRAFTING')
+  expect((screen.getByLabelText(/Cờ chuyển giao/) as HTMLSelectElement).value).toBe('WAITING_FOR_MKT')
+  expect((screen.getByLabelText(/Story Points/) as HTMLSelectElement).value).toBe('5')
+  expect((screen.getByRole('checkbox', { name: 'documentation' }) as HTMLInputElement).checked).toBe(true)
+  expect((screen.getByRole('checkbox', { name: 'Phần mềm' }) as HTMLInputElement).checked).toBe(true)
+
+  fireEvent.submit(screen.getByRole('button', { name: 'Tạo công việc' }).closest('form')!)
+  await vi.waitFor(() => expect(api.createTask).toHaveBeenCalledWith(expect.objectContaining({
+    milestoneId: 2,
+    taskCategory: 'Market Research',
+    disciplineSubStatus: 'DRAFTING',
+    handoffFlag: 'WAITING_FOR_MKT',
+    labels: ['documentation'],
+    storyPoints: 5,
+    initialCriteria: ['Khảo sát ít nhất 50 mẫu', 'Báo cáo tổng hợp insight'],
+    disciplines: [
+      { majorId: 12, role: 'PRIMARY' },
+      { majorId: 3, role: 'SUPPORTING' },
+    ],
+  })))
+})

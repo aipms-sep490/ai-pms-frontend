@@ -124,3 +124,98 @@ it('quick-creates interdisciplinary AI draft tasks with matched discipline, mile
   }))
   expect(await screen.findByText('Đã tạo công việc mới vào đồ án!')).toBeTruthy()
 })
+
+it('preserves and submits 5-axis taxonomy, labels, storyPoints, supporting majors, and criteria from AI task drafts', async () => {
+  const parsed = readActionDraft({
+    kind: 'TASK',
+    title: 'Nghiên cứu thị trường',
+    description: 'Khảo sát đối tượng mục tiêu',
+    projectId: 11,
+    task: {
+      priority: 'HIGH',
+      taskCategory: 'market research',
+      disciplineSubStatus: 'drafting',
+      handoffFlag: 'waiting_for_mkt',
+      labels: ['Documentation', 'invalid label!!!', 'pilot_data'],
+      storyPoints: 5,
+      supportingMajorNames: ['[TEST] Kỹ thuật phần mềm'],
+      acceptanceCriteria: ['Khảo sát tối thiểu 50 người dùng'],
+    },
+  }, 11, 'TASK')!
+
+  expect(parsed.task).toMatchObject({
+    taskCategory: 'Market Research',
+    disciplineSubStatus: 'DRAFTING',
+    handoffFlag: 'WAITING_FOR_MKT',
+    labels: ['documentation', 'pilot-data'],
+    storyPoints: 5,
+    supportingMajorNames: ['[TEST] Kỹ thuật phần mềm'],
+    acceptanceCriteria: ['Khảo sát tối thiểu 50 người dùng'],
+  })
+
+  quickMocks.getProjectMilestones.mockResolvedValue([
+    { id: 20, title: 'Mốc 1: Khởi động', status: 'IN_PROGRESS', startDate: '2026-12-01', dueDate: '2026-12-20' },
+  ])
+  quickMocks.getProject.mockResolvedValue({
+    id: 11,
+    teamId: 88,
+    academicScope: { projectMode: 'INTERDISCIPLINARY' },
+    majors: [
+      { majorId: 3, majorCode: 'TEST-SE', majorName: '[TEST] Kỹ thuật phần mềm' },
+      { majorId: 12, majorCode: 'TEST-MKT', majorName: '[TEST] Marketing' },
+    ],
+  })
+  quickMocks.getTeam.mockResolvedValue({ id: 88, members: [{ userId: 42, fullName: 'Trần Thảo Vy' }] })
+  quickMocks.createTask.mockResolvedValue({ id: 902 })
+
+  render(
+    <AssistantDraftCard
+      projectId={11}
+      onUse={vi.fn()}
+      draft={{
+        kind: 'TASK',
+        title: 'Nghiên cứu thị trường',
+        description: 'Khảo sát đối tượng mục tiêu',
+        task: {
+          priority: 'HIGH',
+          milestoneTitle: 'Mốc 1: Khởi động',
+          primaryMajorName: '[TEST] Marketing',
+          supportingMajorNames: ['[TEST] Kỹ thuật phần mềm'],
+          assigneeNames: ['Trần Thảo Vy'],
+          taskCategory: 'Market Research',
+          disciplineSubStatus: 'DRAFTING',
+          handoffFlag: 'WAITING_FOR_MKT',
+          labels: ['documentation'],
+          storyPoints: 5,
+          acceptanceCriteria: ['Khảo sát tối thiểu 50 người dùng'],
+        },
+      }}
+    />,
+  )
+
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo nhanh tại đây' }))
+  await waitFor(() => expect((screen.getByLabelText('Nhóm hạng mục công việc') as HTMLSelectElement).value).toBe('Market Research'))
+  expect((screen.getByLabelText('Trạng thái chuyên môn công việc') as HTMLSelectElement).value).toBe('DRAFTING')
+  expect((screen.getByLabelText('Cờ chuyển giao công việc') as HTMLSelectElement).value).toBe('WAITING_FOR_MKT')
+  expect((screen.getByLabelText('Story points công việc') as HTMLSelectElement).value).toBe('5')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Xác nhận tạo công việc' }))
+  await waitFor(() => expect(quickMocks.createTask).toHaveBeenCalledWith({
+    milestoneId: 20,
+    title: 'Nghiên cứu thị trường',
+    description: 'Khảo sát đối tượng mục tiêu',
+    priority: 'HIGH',
+    dueAt: null,
+    assigneeUserIds: [42],
+    disciplines: [
+      { majorId: 12, role: 'PRIMARY' },
+      { majorId: 3, role: 'SUPPORTING' },
+    ],
+    storyPoints: 5,
+    taskCategory: 'Market Research',
+    disciplineSubStatus: 'DRAFTING',
+    handoffFlag: 'WAITING_FOR_MKT',
+    labels: ['documentation'],
+    initialCriteria: ['Khảo sát tối thiểu 50 người dùng'],
+  }))
+})

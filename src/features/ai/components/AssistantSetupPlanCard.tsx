@@ -1,4 +1,4 @@
-import { useContext, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { AcademicWorkflowContext } from '../../../app/context/academic-workflow-context'
 import {
   applyProjectAiSetup,
@@ -16,6 +16,25 @@ import {
 import { displayLabel } from '../../../components/ui/display-label'
 import { HttpError } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
+import {
+  HANDOFF_FLAG_OPTIONS,
+  handoffFlagShortLabel,
+  listProjectLabels,
+  TASK_CATEGORY_GROUPS,
+  TASK_SUB_STATUS_GROUPS,
+  type ProjectLabelDto,
+} from '../../../services/api/project-labels.api'
+
+const FALLBACK_SETUP_LABELS: Array<{ slug: string; name: string }> = [
+  { slug: 'documentation', name: 'Documentation' },
+  { slug: 'enhancement', name: 'Enhancement' },
+  { slug: 'bug', name: 'Bug' },
+  { slug: 'integration', name: 'Integration' },
+  { slug: 'pilot-data', name: 'Pilot Data' },
+  { slug: 'priority-review', name: 'Priority Review' },
+  { slug: 'help-wanted', name: 'Help Wanted' },
+  { slug: 'question', name: 'Question' },
+]
 
 const makeUuid = () =>
   typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -50,12 +69,22 @@ export function AssistantProjectSetupCard({
     plan.deliverables.map(d => ({ ...d, selected: true })),
   )
   const [tasks, setTasks] = useState<Selectable<AssistantSetupTask>[]>(() =>
-    plan.tasks.map(t => ({ ...t, selected: true })),
+    plan.tasks.map(t => ({ ...t, labels: t.labels ?? [], supportingMajorNames: t.supportingMajorNames ?? [], selected: true })),
   )
+  const [projectLabels, setProjectLabels] = useState<ProjectLabelDto[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [applied, setApplied] = useState<ApplyProjectSetupResult | null>(null)
   const idempotencyKey = useRef(makeUuid())
+
+  useEffect(() => {
+    if (!projectId) return
+    const controller = new AbortController()
+    void listProjectLabels(projectId, controller.signal)
+      .then(items => { if (!controller.signal.aborted && Array.isArray(items)) setProjectLabels(items) })
+      .catch(() => { /* Optional project label catalog */ })
+    return () => controller.abort()
+  }, [projectId])
 
   const resetIdempotency = () => {
     idempotencyKey.current = makeUuid()
@@ -83,6 +112,12 @@ export function AssistantProjectSetupCard({
           ...rest,
           acceptanceCriteria: rest.acceptanceCriteria.map(c => c.trim()).filter(Boolean),
           assigneeNames: rest.assigneeNames.map(n => n.trim()).filter(Boolean),
+          supportingMajorNames: (rest.supportingMajorNames ?? []).map(n => n.trim()).filter(Boolean),
+          labels: (rest.labels ?? []).map(l => l.trim().toLowerCase()).filter(Boolean),
+          taskCategory: rest.taskCategory?.trim() || null,
+          disciplineSubStatus: rest.disciplineSubStatus?.trim() || null,
+          handoffFlag: rest.handoffFlag?.trim() || 'NONE',
+          storyPoints: rest.storyPoints ?? null,
         })),
       })
       setApplied(result)
@@ -226,9 +261,108 @@ export function AssistantProjectSetupCard({
               {task.description && <p className="assistant-setup-note">{task.description}</p>}
               <div className="assistant-setup-tags">
                 {task.assigneeNames.length > 0 && <span>Phụ trách: {task.assigneeNames.join(', ')}</span>}
-                {task.primaryMajorName && <span>Ngành: {task.primaryMajorName}</span>}
+                {task.primaryMajorName && <span>Ngành chính: {task.primaryMajorName}</span>}
+                {!!task.supportingMajorNames?.length && <span>Hỗ trợ: {task.supportingMajorNames.join(', ')}</span>}
+                {handoffFlagShortLabel(task.handoffFlag) && <span>Cờ: {handoffFlagShortLabel(task.handoffFlag)}</span>}
+                {task.storyPoints != null && <span>{task.storyPoints} SP</span>}
                 {task.dependsOnRefs.length > 0 && <span>Sau: {task.dependsOnRefs.join(', ')}</span>}
               </div>
+              <div className="assistant-quick-task-row mt-1.5">
+                <label className="assistant-setup-sublabel">
+                  Nhóm hạng mục
+                  <select
+                    aria-label={`Nhóm hạng mục công việc ${idx + 1}`}
+                    value={task.taskCategory ?? ''}
+                    disabled={busy || !task.selected}
+                    onChange={e => { resetIdempotency(); setTasks(list => list.map((x, i) => i === idx ? { ...x, taskCategory: e.target.value || null } : x)) }}
+                  >
+                    <option value="">— Chưa phân loại —</option>
+                    {TASK_CATEGORY_GROUPS.map(group => (
+                      <optgroup key={group.group} label={group.group}>
+                        {group.options.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                      </optgroup>
+                    ))}
+                  </select>
+                </label>
+                <label className="assistant-setup-sublabel">
+                  Trạng thái chuyên môn
+                  <select
+                    aria-label={`Trạng thái chuyên môn công việc ${idx + 1}`}
+                    value={task.disciplineSubStatus ?? ''}
+                    disabled={busy || !task.selected}
+                    onChange={e => { resetIdempotency(); setTasks(list => list.map((x, i) => i === idx ? { ...x, disciplineSubStatus: e.target.value || null } : x)) }}
+                  >
+                    <option value="">— Mặc định —</option>
+                    {TASK_SUB_STATUS_GROUPS.map(group => (
+                      <optgroup key={group.group} label={group.group}>
+                        {group.options.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+                      </optgroup>
+                    ))}
+                  </select>
+                </label>
+                <label className="assistant-setup-sublabel">
+                  Cờ chuyển giao
+                  <select
+                    aria-label={`Cờ chuyển giao công việc ${idx + 1}`}
+                    value={task.handoffFlag ?? 'NONE'}
+                    disabled={busy || !task.selected}
+                    onChange={e => { resetIdempotency(); setTasks(list => list.map((x, i) => i === idx ? { ...x, handoffFlag: e.target.value } : x)) }}
+                  >
+                    {HANDOFF_FLAG_OPTIONS.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+                  </select>
+                </label>
+                <label className="assistant-setup-sublabel">
+                  Story Points
+                  <select
+                    aria-label={`Story points công việc ${idx + 1}`}
+                    value={task.storyPoints ?? ''}
+                    disabled={busy || !task.selected}
+                    onChange={e => { resetIdempotency(); setTasks(list => list.map((x, i) => i === idx ? { ...x, storyPoints: e.target.value ? Number(e.target.value) : null } : x)) }}
+                  >
+                    <option value="">— Chưa đặt —</option>
+                    {[1, 2, 3, 5, 8, 13].map(pt => <option key={pt} value={pt}>{pt} điểm</option>)}
+                  </select>
+                </label>
+              </div>
+              {(() => {
+                const taskLabels = task.labels ?? []
+                const catalog = projectLabels.length > 0
+                  ? projectLabels.map(l => ({ slug: l.slug, name: l.name }))
+                  : FALLBACK_SETUP_LABELS
+                const options = [
+                  ...catalog,
+                  ...taskLabels.filter(s => !catalog.some(c => c.slug === s)).map(s => ({ slug: s, name: s })),
+                ]
+                return (
+                  <div className="assistant-quick-assignees mt-1">
+                    <span className="assistant-quick-assignees-label">Nhãn</span>
+                    <div className="assistant-quick-assignee-chips">
+                      {options.map(lbl => {
+                        const active = taskLabels.includes(lbl.slug)
+                        return (
+                          <button
+                            key={lbl.slug}
+                            type="button"
+                            aria-pressed={active}
+                            disabled={busy || !task.selected}
+                            className={`assistant-quick-assignee-chip${active ? ' is-selected' : ''}`}
+                            onClick={() => {
+                              resetIdempotency()
+                              setTasks(list => list.map((x, i) => {
+                                if (i !== idx) return x
+                                const prev = x.labels ?? []
+                                return { ...x, labels: prev.includes(lbl.slug) ? prev.filter(s => s !== lbl.slug) : [...prev, lbl.slug] }
+                              }))
+                            }}
+                          >
+                            {active ? '✓ ' : ''}{lbl.name}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )
+              })()}
               <label className="assistant-setup-sublabel">
                 Checklist tiêu chí nghiệm thu ({task.acceptanceCriteria.filter(c => c.trim()).length} mục)
                 <textarea

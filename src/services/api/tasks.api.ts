@@ -39,6 +39,8 @@ export interface CreateTaskPayload {
   taskCategory?: string | null
   disciplineSubStatus?: string | null
   handoffFlag?: string | null
+  /** Optional initial acceptance criteria checklist created atomically on POST /tasks. */
+  initialCriteria?: string[]
 }
 
 export interface SaveSprintPayload { name: string; startAt: string; endAt: string; concurrencyToken?: string }

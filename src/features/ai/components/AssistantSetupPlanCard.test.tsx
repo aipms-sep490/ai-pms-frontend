@@ -92,3 +92,56 @@ it('validates 100% root weight sum and applies draft rubric setup for department
   fireEvent.click(screen.getByRole('button', { name: 'Mở quản lý Bộ tiêu chí' }))
   expect(onOpenRubrics).toHaveBeenCalled()
 })
+
+it('displays and edits 5-axis taxonomy, labels, and storyPoints on setup tasks before applying', async () => {
+  const taxonomyPlan: AssistantProjectSetupPlan = {
+    ...projectPlan,
+    tasks: [
+      {
+        tempKey: 'T1',
+        title: 'Khảo sát thị trường',
+        description: 'Thu thập insight',
+        priority: 'HIGH',
+        milestoneRef: 'M1',
+        assigneeNames: ['Trần Thảo Vy'],
+        primaryMajorName: 'Marketing',
+        supportingMajorNames: ['Software Engineering'],
+        taskCategory: 'Market Research',
+        disciplineSubStatus: 'DRAFTING',
+        handoffFlag: 'WAITING_FOR_MKT',
+        labels: ['documentation'],
+        storyPoints: 5,
+        acceptanceCriteria: ['Khảo sát >= 50 người'],
+        dependsOnRefs: [],
+      },
+    ],
+  }
+  mocks.applyProjectAiSetup.mockResolvedValue({
+    projectId: 9, replay: false, milestonesCreated: 1, deliverablesCreated: 1, tasksCreated: 1,
+    taskCriteriaCreated: 1, dependenciesCreated: 0, items: [], warnings: [],
+  })
+
+  render(<AssistantProjectSetupCard projectId={9} runId={77} plan={taxonomyPlan} canApply />)
+
+  expect((screen.getByLabelText('Nhóm hạng mục công việc 1') as HTMLSelectElement).value).toBe('Market Research')
+  expect((screen.getByLabelText('Trạng thái chuyên môn công việc 1') as HTMLSelectElement).value).toBe('DRAFTING')
+  expect((screen.getByLabelText('Cờ chuyển giao công việc 1') as HTMLSelectElement).value).toBe('WAITING_FOR_MKT')
+  expect((screen.getByLabelText('Story points công việc 1') as HTMLSelectElement).value).toBe('5')
+
+  // Toggle an extra label chip ("Integration")
+  fireEvent.click(screen.getByRole('button', { name: 'Integration' }))
+
+  fireEvent.click(screen.getByRole('button', { name: 'Tự động áp dụng vào đồ án' }))
+  expect(await screen.findByText('Đã thiết lập tự động vào đồ án')).toBeTruthy()
+  expect(mocks.applyProjectAiSetup).toHaveBeenCalledWith(9, expect.objectContaining({
+    tasks: [expect.objectContaining({
+      tempKey: 'T1',
+      taskCategory: 'Market Research',
+      disciplineSubStatus: 'DRAFTING',
+      handoffFlag: 'WAITING_FOR_MKT',
+      labels: ['documentation', 'integration'],
+      storyPoints: 5,
+      supportingMajorNames: ['Software Engineering'],
+    })],
+  }))
+})

@@ -8,7 +8,21 @@ export interface AssistantMeetingDraft {
   videoChannel?: 'NONE' | 'IN_APP_VIDEO' | 'EXTERNAL_LINK' | null
   location?: string | null; onlineUrl?: string | null; inviteAll?: boolean
 }
-export interface AssistantTaskDraft { dueAt?: string | null; priority?: string | null; milestoneTitle?: string | null; assigneeNames?: string[]; primaryMajorName?: string | null }
+export interface AssistantTaskDraft {
+  startAt?: string | null
+  dueAt?: string | null
+  priority?: string | null
+  milestoneTitle?: string | null
+  assigneeNames?: string[]
+  primaryMajorName?: string | null
+  supportingMajorNames?: string[] | null
+  taskCategory?: string | null
+  disciplineSubStatus?: string | null
+  handoffFlag?: 'NONE' | 'WAITING_FOR_IT' | 'WAITING_FOR_MKT' | string | null
+  labels?: string[] | null
+  storyPoints?: number | null
+  acceptanceCriteria?: string[] | null
+}
 export interface AssistantReportDraft { periodStart?: string | null; periodEnd?: string | null; completedWork?: string | null; inProgressWork?: string | null; blockers?: string | null; risks?: string | null; nextActions?: string | null; plannedWork?: string | null }
 
 export interface AssistantContextCoverage {
@@ -68,9 +82,16 @@ export interface AssistantSetupTask {
   description?: string | null
   priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL' | string
   milestoneRef?: string | null
+  startAt?: string | null
   dueAt?: string | null
   assigneeNames: string[]
   primaryMajorName?: string | null
+  supportingMajorNames?: string[] | null
+  taskCategory?: string | null
+  disciplineSubStatus?: string | null
+  handoffFlag?: 'NONE' | 'WAITING_FOR_IT' | 'WAITING_FOR_MKT' | string | null
+  labels?: string[] | null
+  storyPoints?: number | null
   acceptanceCriteria: string[]
   dependsOnRefs: string[]
 }

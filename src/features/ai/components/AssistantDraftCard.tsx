@@ -6,6 +6,14 @@ import { AssistantProjectSetupCard, AssistantRubricSetupCard } from './Assistant
 import { AssistantReviewGateSetupCard } from './AssistantReviewGateSetupCard'
 import { createTask } from '../../../services/api/tasks.api'
 import { getProjectMilestones } from '../../../services/api/milestones.api'
+import {
+  HANDOFF_FLAG_OPTIONS,
+  handoffFlagShortLabel,
+  listProjectLabels,
+  TASK_CATEGORY_GROUPS,
+  TASK_SUB_STATUS_GROUPS,
+  type ProjectLabelDto,
+} from '../../../services/api/project-labels.api'
 import { services } from '../../../services/service-gateway'
 import { executionError } from '../../execution/execution-utils'
 import type { MilestoneDto, ProjectMajorDto, TeamMemberDto } from '../../../types/backend'
@@ -46,10 +54,26 @@ export function AssistantDraftCard({
   const [projectMajors, setProjectMajors] = useState<ProjectMajorDto[]>([])
   const [isInterdisciplinary, setIsInterdisciplinary] = useState(false)
   const [primaryMajorId, setPrimaryMajorId] = useState<number | ''>('')
+  const [supportingMajorIds, setSupportingMajorIds] = useState<number[]>([])
   const [teamMembers, setTeamMembers] = useState<TeamMemberDto[]>([])
   const [assigneeUserIds, setAssigneeUserIds] = useState<number[]>([])
   const [priority, setPriority] = useState<string>(() => draft.task?.priority || 'MEDIUM')
+  const [startAtInput, setStartAtInput] = useState<string>(() => toMeetingInput(draft.task?.startAt ?? null))
   const [dueAtInput, setDueAtInput] = useState<string>(() => toMeetingInput(draft.task?.dueAt ?? null))
+  const [storyPoints, setStoryPoints] = useState<string>(() => (draft.task?.storyPoints ? String(draft.task.storyPoints) : ''))
+  const [taskCategory, setTaskCategory] = useState<string>(() => draft.task?.taskCategory ?? '')
+  const [disciplineSubStatus, setDisciplineSubStatus] = useState<string>(() => draft.task?.disciplineSubStatus ?? '')
+  const [handoffFlag, setHandoffFlag] = useState<'NONE' | 'WAITING_FOR_IT' | 'WAITING_FOR_MKT'>(() => {
+    const raw = draft.task?.handoffFlag
+    return raw === 'WAITING_FOR_IT' || raw === 'WAITING_FOR_MKT' ? raw : 'NONE'
+  })
+  const [projectLabels, setProjectLabels] = useState<ProjectLabelDto[]>([])
+  const [selectedLabels, setSelectedLabels] = useState<string[]>(() =>
+    (draft.task?.labels ?? []).filter((l): l is string => typeof l === 'string' && l.trim().length > 0),
+  )
+  const [criteriaText, setCriteriaText] = useState<string>(() =>
+    (draft.task?.acceptanceCriteria ?? []).filter((c): c is string => typeof c === 'string' && c.trim().length > 0).join('\n'),
+  )
   const [loadingMs, setLoadingMs] = useState(false)
   const [creatingTask, setCreatingTask] = useState(false)
   const [quickError, setQuickError] = useState('')
@@ -196,13 +220,15 @@ export function AssistantDraftCard({
     if (quickContextLoaded) return
     setLoadingMs(true)
     try {
-      const [rawMilestones, project] = await Promise.all([
+      const [rawMilestones, project, loadedLabels] = await Promise.all([
         getProjectMilestones(projectId),
         services.project.getProject(projectId).catch(() => null),
+        listProjectLabels(projectId).catch(() => [] as ProjectLabelDto[]),
       ])
       const eligible = rawMilestones.filter(m => !['COMPLETED', 'CANCELLED'].includes(m.status))
       const list = eligible.length > 0 ? eligible : rawMilestones
       setMilestones(list)
+      if (Array.isArray(loadedLabels)) setProjectLabels(loadedLabels)
 
       const matchedMs = uniqueNameMatch(list, draft.task?.milestoneTitle, m => m.title)
       setMilestoneId((matchedMs ?? list[0])?.id ?? '')
@@ -213,13 +239,18 @@ export function AssistantDraftCard({
       setIsInterdisciplinary(interdisciplinary)
 
       const matchedMajor = uniqueNameMatch(majors, draft.task?.primaryMajorName, m => m.majorName, m => [m.majorCode])
+      let resolvedPrimaryId: number | '' = ''
       if (matchedMajor) {
-        setPrimaryMajorId(matchedMajor.majorId)
+        resolvedPrimaryId = matchedMajor.majorId
       } else if (!interdisciplinary && majors.length === 1) {
-        setPrimaryMajorId(majors[0].majorId)
-      } else {
-        setPrimaryMajorId('')
+        resolvedPrimaryId = majors[0].majorId
       }
+      setPrimaryMajorId(resolvedPrimaryId)
+
+      const matchedSupportingIds = (draft.task?.supportingMajorNames ?? [])
+        .map(name => uniqueNameMatch(majors, name, m => m.majorName, m => [m.majorCode])?.majorId)
+        .filter((id): id is number => typeof id === 'number' && id !== resolvedPrimaryId)
+      setSupportingMajorIds([...new Set(matchedSupportingIds)])
 
       if (project?.teamId) {
         const team = await services.team.getTeam(project.teamId).catch(() => null)
@@ -241,6 +272,18 @@ export function AssistantDraftCard({
   const toggleQuickAssignee = (userId: number) => {
     setAssigneeUserIds(current => current.includes(userId) ? current.filter(id => id !== userId) : [...current, userId])
   }
+  const toggleQuickSupportingMajor = (majorId: number) => {
+    setSupportingMajorIds(current => current.includes(majorId) ? current.filter(id => id !== majorId) : [...current, majorId])
+  }
+  const toggleQuickLabel = (slug: string) => {
+    setSelectedLabels(current => current.includes(slug) ? current.filter(x => x !== slug) : [...current, slug])
+  }
+  const mergedQuickLabels: Array<{ slug: string; name: string }> = [
+    ...projectLabels.map(l => ({ slug: l.slug, name: l.name })),
+    ...selectedLabels
+      .filter(slug => !projectLabels.some(l => l.slug === slug))
+      .map(slug => ({ slug, name: slug })),
+  ]
 
   const selectedQuickMilestone = milestones.find(m => m.id === milestoneId)
   const quickMinDate = selectedQuickMilestone?.startDate?.slice(0, 10)
@@ -266,14 +309,26 @@ export function AssistantDraftCard({
     setCreatingTask(true)
     setQuickError('')
     try {
+      const cleanedCriteria = criteriaText.split('\n').map(c => c.trim()).filter(Boolean).slice(0, 10)
+      const activeSupportingIds = supportingMajorIds.filter(id => id !== Number(primaryMajorId))
       const created = await createTask({
         milestoneId: Number(milestoneId),
         title: title.trim(),
         description: description.trim() || null,
         priority: priority || 'MEDIUM',
+        ...(startAtInput ? { startAt: new Date(`${startAtInput}+07:00`).toISOString() } : {}),
         dueAt: dueAtInput ? new Date(`${dueAtInput}+07:00`).toISOString() : null,
         assigneeUserIds,
-        disciplines: primaryMajorId ? [{ majorId: Number(primaryMajorId), role: 'PRIMARY' }] : [],
+        disciplines: [
+          ...(primaryMajorId ? [{ majorId: Number(primaryMajorId), role: 'PRIMARY' as const }] : []),
+          ...activeSupportingIds.map(majorId => ({ majorId, role: 'SUPPORTING' as const })),
+        ],
+        ...(storyPoints ? { storyPoints: Number(storyPoints) } : {}),
+        ...(taskCategory ? { taskCategory } : {}),
+        ...(disciplineSubStatus ? { disciplineSubStatus } : {}),
+        ...(handoffFlag !== 'NONE' ? { handoffFlag } : {}),
+        ...(selectedLabels.length > 0 ? { labels: selectedLabels } : {}),
+        ...(cleanedCriteria.length > 0 ? { initialCriteria: cleanedCriteria } : {}),
       })
       setCreatedTaskId(created.id)
       setQuickOpen(false)
@@ -290,18 +345,45 @@ export function AssistantDraftCard({
 
   const buildDraftForForm = (): AssistantDraft => {
     const base: AssistantDraft = { ...draft, title: title.trim(), description }
-    if (draft.kind !== 'TASK' || !quickContextLoaded) return base
+    if (draft.kind !== 'TASK') return base
+    const cleanedCriteria = criteriaText.split('\n').map(c => c.trim()).filter(Boolean).slice(0, 10)
+    if (!quickContextLoaded) {
+      return {
+        ...base,
+        task: {
+          ...draft.task,
+          taskCategory: taskCategory || draft.task?.taskCategory || null,
+          disciplineSubStatus: disciplineSubStatus || draft.task?.disciplineSubStatus || null,
+          handoffFlag: handoffFlag || draft.task?.handoffFlag || null,
+          labels: selectedLabels.length > 0 ? selectedLabels : (draft.task?.labels ?? []),
+          storyPoints: storyPoints ? Number(storyPoints) : (draft.task?.storyPoints ?? null),
+          startAt: startAtInput ? new Date(`${startAtInput}+07:00`).toISOString() : (draft.task?.startAt ?? null),
+          acceptanceCriteria: cleanedCriteria.length > 0 ? cleanedCriteria : (draft.task?.acceptanceCriteria ?? []),
+        },
+      }
+    }
     const chosenMs = milestones.find(m => m.id === milestoneId)
     const chosenMajor = projectMajors.find(m => m.majorId === primaryMajorId)
+    const chosenSupporting = projectMajors
+      .filter(m => supportingMajorIds.includes(m.majorId) && m.majorId !== Number(primaryMajorId))
+      .map(m => m.majorName)
     const chosenAssignees = teamMembers.filter(m => assigneeUserIds.includes(m.userId)).map(m => m.fullName)
     return {
       ...base,
       task: {
+        startAt: startAtInput ? new Date(`${startAtInput}+07:00`).toISOString() : (draft.task?.startAt ?? null),
         dueAt: dueAtInput ? new Date(`${dueAtInput}+07:00`).toISOString() : (draft.task?.dueAt ?? null),
         priority: priority || draft.task?.priority || 'MEDIUM',
         milestoneTitle: chosenMs?.title ?? draft.task?.milestoneTitle ?? null,
         primaryMajorName: chosenMajor?.majorName ?? draft.task?.primaryMajorName ?? null,
+        supportingMajorNames: chosenSupporting.length > 0 ? chosenSupporting : (draft.task?.supportingMajorNames ?? []),
         assigneeNames: chosenAssignees.length > 0 ? chosenAssignees : (draft.task?.assigneeNames ?? []),
+        taskCategory: taskCategory || null,
+        disciplineSubStatus: disciplineSubStatus || null,
+        handoffFlag,
+        labels: selectedLabels,
+        storyPoints: storyPoints ? Number(storyPoints) : null,
+        acceptanceCriteria: cleanedCriteria,
       },
     }
   }
@@ -316,10 +398,18 @@ export function AssistantDraftCard({
       <label>Nội dung<textarea value={description} maxLength={4000} rows={4} onChange={event => setDescription(event.target.value)} /></label>
       {draft.kind === 'TASK' && draft.task && (
         <div className="assistant-tool-help">
+          {draft.task.startAt && <p>Bắt đầu: {formatMeetingTime(draft.task.startAt)} (giờ Việt Nam)</p>}
           {draft.task.dueAt && <p>Hạn: {formatMeetingTime(draft.task.dueAt)} (giờ Việt Nam)</p>}
           {draft.task.milestoneTitle && <p>Mốc: {draft.task.milestoneTitle}</p>}
           {!!draft.task.assigneeNames?.length && <p>Phụ trách: {draft.task.assigneeNames.join(', ')}</p>}
-          {draft.task.primaryMajorName && <p>Ngành: {draft.task.primaryMajorName}</p>}
+          {draft.task.primaryMajorName && <p>Ngành chính: {draft.task.primaryMajorName}</p>}
+          {!!draft.task.supportingMajorNames?.length && <p>Ngành hỗ trợ: {draft.task.supportingMajorNames.join(', ')}</p>}
+          {draft.task.taskCategory && <p>Nhóm hạng mục: <strong>{draft.task.taskCategory}</strong></p>}
+          {draft.task.disciplineSubStatus && <p>Trạng thái chuyên môn: <strong>{draft.task.disciplineSubStatus}</strong></p>}
+          {handoffFlagShortLabel(draft.task.handoffFlag) && <p>Cờ chuyển giao: <strong>{handoffFlagShortLabel(draft.task.handoffFlag)}</strong></p>}
+          {!!draft.task.labels?.length && <p>Nhãn: <strong>{draft.task.labels.join(', ')}</strong></p>}
+          {draft.task.storyPoints != null && <p>Story Points: <strong>{draft.task.storyPoints}</strong></p>}
+          {!!draft.task.acceptanceCriteria?.length && <p>Tiêu chí nghiệm thu: {draft.task.acceptanceCriteria.length} mục</p>}
         </div>
       )}
       {draft.kind === 'WEEKLY_REPORT' && draft.report && (
@@ -398,6 +488,32 @@ export function AssistantDraftCard({
                   </select>
                 </label>
                 <label>
+                  Story Points
+                  <select
+                    aria-label="Story points công việc"
+                    value={storyPoints}
+                    disabled={loadingMs || creatingTask}
+                    onChange={e => setStoryPoints(e.target.value)}
+                  >
+                    <option value="">— Chưa ước lượng —</option>
+                    {[1, 2, 3, 5, 8, 13].map(pt => <option key={pt} value={pt}>{pt} điểm</option>)}
+                  </select>
+                </label>
+              </div>
+              <div className="assistant-quick-task-row">
+                <label>
+                  Ngày bắt đầu (tùy chọn)
+                  <input
+                    aria-label="Ngày bắt đầu công việc"
+                    type="datetime-local"
+                    min={quickMinDate ? `${quickMinDate}T00:00` : undefined}
+                    max={quickMaxDate ? `${quickMaxDate}T23:59` : undefined}
+                    value={startAtInput}
+                    disabled={loadingMs || creatingTask}
+                    onChange={e => setStartAtInput(e.target.value)}
+                  />
+                </label>
+                <label>
                   Hạn hoàn thành (tùy chọn)
                   <input
                     aria-label="Hạn hoàn thành công việc"
@@ -412,6 +528,95 @@ export function AssistantDraftCard({
               </div>
               {quickWindowHint && (
                 <p className="assistant-quick-task-hint">Khung thời gian mốc: {quickWindowHint} (UTC+7)</p>
+              )}
+              <div className="assistant-quick-task-row">
+                <label>
+                  Nhóm hạng mục
+                  <select
+                    aria-label="Nhóm hạng mục công việc"
+                    value={taskCategory}
+                    disabled={loadingMs || creatingTask}
+                    onChange={e => setTaskCategory(e.target.value)}
+                  >
+                    <option value="">— Chưa phân loại —</option>
+                    {TASK_CATEGORY_GROUPS.map(group => (
+                      <optgroup key={group.group} label={group.group}>
+                        {group.options.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                      </optgroup>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Trạng thái chuyên môn
+                  <select
+                    aria-label="Trạng thái chuyên môn công việc"
+                    value={disciplineSubStatus}
+                    disabled={loadingMs || creatingTask}
+                    onChange={e => setDisciplineSubStatus(e.target.value)}
+                  >
+                    <option value="">— Mặc định —</option>
+                    {TASK_SUB_STATUS_GROUPS.map(group => (
+                      <optgroup key={group.group} label={group.group}>
+                        {group.options.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+                      </optgroup>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <label>
+                Cờ chuyển giao (Handoff)
+                <select
+                  aria-label="Cờ chuyển giao công việc"
+                  value={handoffFlag}
+                  disabled={loadingMs || creatingTask}
+                  onChange={e => setHandoffFlag(e.target.value as 'NONE' | 'WAITING_FOR_IT' | 'WAITING_FOR_MKT')}
+                >
+                  {HANDOFF_FLAG_OPTIONS.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+                </select>
+              </label>
+              {showQuickMajorSelect && projectMajors.filter(m => m.majorId !== Number(primaryMajorId)).length > 0 && (
+                <div className="assistant-quick-assignees">
+                  <span className="assistant-quick-assignees-label">Ngành hỗ trợ</span>
+                  <div className="assistant-quick-assignee-chips">
+                    {projectMajors.filter(m => m.majorId !== Number(primaryMajorId)).map(major => {
+                      const active = supportingMajorIds.includes(major.majorId)
+                      return (
+                        <button
+                          key={major.majorId}
+                          type="button"
+                          aria-pressed={active}
+                          disabled={loadingMs || creatingTask}
+                          className={`assistant-quick-assignee-chip${active ? ' is-selected' : ''}`}
+                          onClick={() => toggleQuickSupportingMajor(major.majorId)}
+                        >
+                          {active ? '✓ ' : ''}{major.majorName}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+              {mergedQuickLabels.length > 0 && (
+                <div className="assistant-quick-assignees">
+                  <span className="assistant-quick-assignees-label">Nhãn dự án</span>
+                  <div className="assistant-quick-assignee-chips">
+                    {mergedQuickLabels.map(lbl => {
+                      const active = selectedLabels.includes(lbl.slug)
+                      return (
+                        <button
+                          key={lbl.slug}
+                          type="button"
+                          aria-pressed={active}
+                          disabled={loadingMs || creatingTask}
+                          className={`assistant-quick-assignee-chip${active ? ' is-selected' : ''}`}
+                          onClick={() => toggleQuickLabel(lbl.slug)}
+                        >
+                          {active ? '✓ ' : ''}{lbl.name}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
               )}
               {teamMembers.length > 0 && (
                 <div className="assistant-quick-assignees">
@@ -434,6 +639,18 @@ export function AssistantDraftCard({
                     })}
                   </div>
                 </div>
+              )}
+              {criteriaText.trim().length > 0 && (
+                <label className="assistant-setup-sublabel">
+                  Tiêu chí nghiệm thu (mỗi dòng 1 tiêu chí)
+                  <textarea
+                    aria-label="Tiêu chí nghiệm thu công việc"
+                    rows={2}
+                    value={criteriaText}
+                    disabled={loadingMs || creatingTask}
+                    onChange={e => setCriteriaText(e.target.value)}
+                  />
+                </label>
               )}
               {quickError && <p role="alert" className="assistant-draft-error">{quickError}</p>}
               <div className="assistant-draft-actions">

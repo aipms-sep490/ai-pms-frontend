@@ -43,12 +43,23 @@ export function WorkspaceTaskForm({ project, milestones, members, lockedMajorId 
   const [milestoneChoice, setMilestoneChoice] = useState<string | null>(null)
   const [priorityChoice, setPriorityChoice] = useState<string | null>(null)
   const [assigneeChoice, setAssigneeChoice] = useState<number[] | null>(null)
+  const [supportingChoice, setSupportingChoice] = useState<number[] | null>(null)
+  const [startAtInput, setStartAtInput] = useState(() => toMeetingInput(initialDraft?.task?.startAt ?? null))
   const [dueAtInput, setDueAtInput] = useState(() => toMeetingInput(initialDraft?.task?.dueAt ?? null))
-  const [taskCategory, setTaskCategory] = useState('')
-  const [disciplineSubStatus, setDisciplineSubStatus] = useState('')
-  const [handoffFlag, setHandoffFlag] = useState<'NONE' | 'WAITING_FOR_IT' | 'WAITING_FOR_MKT'>('NONE')
+  const [storyPoints, setStoryPoints] = useState<string>(() => (initialDraft?.task?.storyPoints ? String(initialDraft.task.storyPoints) : ''))
+  const [taskCategory, setTaskCategory] = useState(() => initialDraft?.task?.taskCategory ?? '')
+  const [disciplineSubStatus, setDisciplineSubStatus] = useState(() => initialDraft?.task?.disciplineSubStatus ?? '')
+  const [handoffFlag, setHandoffFlag] = useState<'NONE' | 'WAITING_FOR_IT' | 'WAITING_FOR_MKT'>(() => {
+    const raw = initialDraft?.task?.handoffFlag
+    return raw === 'WAITING_FOR_IT' || raw === 'WAITING_FOR_MKT' ? raw : 'NONE'
+  })
   const [projectLabels, setProjectLabels] = useState<ProjectLabelDto[]>([])
-  const [selectedLabels, setSelectedLabels] = useState<string[]>([])
+  const [selectedLabels, setSelectedLabels] = useState<string[]>(() =>
+    (initialDraft?.task?.labels ?? []).filter((l): l is string => typeof l === 'string' && l.trim().length > 0),
+  )
+  const [criteriaText, setCriteriaText] = useState<string>(() =>
+    (initialDraft?.task?.acceptanceCriteria ?? []).filter((c): c is string => typeof c === 'string' && c.trim().length > 0).join('\n'),
+  )
 
   useEffect(() => {
     const controller = new AbortController()
@@ -86,6 +97,20 @@ export function WorkspaceTaskForm({ project, milestones, members, lockedMajorId 
     const current = assigneeChoice ?? matchedAssignees.map(m => m.userId)
     setAssigneeChoice(current.includes(userId) ? current.filter(id => id !== userId) : [...current, userId])
   }
+  const matchedSupportingIds = (initialDraft?.task?.supportingMajorNames ?? [])
+    .map(name => uniqueNameMatch(scope.majors, name, m => m.majorName, m => [m.majorCode])?.majorId)
+    .filter((id): id is number => typeof id === 'number' && String(id) !== primary)
+  const selectedSupportingIds = (supportingChoice ?? matchedSupportingIds).filter(id => String(id) !== primary)
+  const toggleSupportingMajor = (majorId: number) => {
+    const current = (supportingChoice ?? matchedSupportingIds).filter(id => String(id) !== primary)
+    setSupportingChoice(current.includes(majorId) ? current.filter(id => id !== majorId) : [...current, majorId])
+  }
+  const mergedLabelOptions: Array<{ slug: string; name: string }> = [
+    ...projectLabels.map(l => ({ slug: l.slug, name: l.name })),
+    ...selectedLabels
+      .filter(slug => !projectLabels.some(l => l.slug === slug))
+      .map(slug => ({ slug, name: slug })),
+  ]
   const unresolved = !!initialDraft?.task && ((!!initialDraft.task.milestoneTitle && !matchedMilestone) || matchedAssignees.length !== (initialDraft.task.assigneeNames?.length ?? 0) || (!!initialDraft.task.primaryMajorName && !matchedMajor))
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -98,24 +123,28 @@ export function WorkspaceTaskForm({ project, milestones, members, lockedMajorId 
       setError('Nhập tên công việc và chọn mốc đồ án.'); return
     }
     const primaryId = Number(primary)
-    const supporting = data.getAll('supportingMajor').map(Number).filter(id => id !== primaryId)
+    const supporting = selectedSupportingIds.filter(id => id !== primaryId)
     if ((scope.interdisciplinary && !scope.majors.some(item => item.majorId === primaryId))
       || (primary && !scope.majors.some(item => item.majorId === primaryId))
       || supporting.some(id => !scope.majors.some(item => item.majorId === id))) {
       setError('Chọn ngành chính và ngành hỗ trợ trong phạm vi đồ án.'); return
     }
+    const parsedCriteria = criteriaText.split('\n').map(c => c.trim()).filter(Boolean).slice(0, 10)
     pending.current = true; setBusy(true); setError('')
     try {
       await services.task.createTask({
         milestoneId, title, description: String(data.get('description') ?? '').trim() || null,
         priority,
+        ...(startAtInput ? { startAt: new Date(`${startAtInput}+07:00`).toISOString() } : {}),
         dueAt: dueAt ? new Date(`${dueAt}+07:00`).toISOString() : null,
         assigneeUserIds: selectedAssigneeIds.filter(id => members.some(m => m.userId === id)),
         disciplines: [...(primary ? [{ majorId: primaryId, role: 'PRIMARY' as const }] : []), ...supporting.map(majorId => ({ majorId, role: 'SUPPORTING' as const }))],
+        ...(storyPoints ? { storyPoints: Number(storyPoints) } : {}),
         ...(taskCategory ? { taskCategory } : {}),
         ...(disciplineSubStatus ? { disciplineSubStatus } : {}),
         ...(handoffFlag !== 'NONE' ? { handoffFlag } : {}),
         ...(selectedLabels.length > 0 ? { labels: selectedLabels } : {}),
+        ...(parsedCriteria.length > 0 ? { initialCriteria: parsedCriteria } : {}),
       })
       onCreated()
     } catch (reason) {
@@ -156,6 +185,22 @@ export function WorkspaceTaskForm({ project, milestones, members, lockedMajorId 
           </span>
         </div>
         <label>Mức ưu tiên<select name="priority" value={priority} onChange={event => setPriorityChoice(event.target.value)}><option value="LOW">Thấp</option><option value="MEDIUM">Bình thường</option><option value="HIGH">Cao</option><option value="CRITICAL">Khẩn cấp</option></select></label>
+        <label><span>Story Points <span className="cw-optional">(không bắt buộc)</span></span>
+          <select name="storyPoints" value={storyPoints} onChange={event => setStoryPoints(event.target.value)}>
+            <option value="">— Chưa ước lượng —</option>
+            {[1, 2, 3, 5, 8, 13].map(pt => <option key={pt} value={pt}>{pt} điểm</option>)}
+          </select>
+        </label>
+        <label><span>Ngày bắt đầu <span className="cw-optional">(không bắt buộc)</span></span>
+          <input
+            name="startAt"
+            type="datetime-local"
+            min={milestoneMinDate ? `${milestoneMinDate}T00:00` : undefined}
+            max={milestoneMaxDate ? `${milestoneMaxDate}T23:59` : undefined}
+            value={startAtInput}
+            onChange={event => setStartAtInput(event.target.value)}
+          />
+        </label>
         <label><span>Nhóm hạng mục <span className="cw-optional">(không bắt buộc)</span></span>
           <select name="taskCategory" value={taskCategory} onChange={event => setTaskCategory(event.target.value)}>
             <option value="">— Chưa phân loại —</option>
@@ -181,11 +226,11 @@ export function WorkspaceTaskForm({ project, milestones, members, lockedMajorId 
             {HANDOFF_FLAG_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
         </label>
-        {projectLabels.length > 0 && (
+        {mergedLabelOptions.length > 0 && (
           <fieldset className="cw-full-width cw-assignees">
             <legend>Nhãn dự án <span className="cw-optional">(không bắt buộc)</span></legend>
             <div>
-              {projectLabels.map(label => (
+              {mergedLabelOptions.map(label => (
                 <label key={label.slug}>
                   <input
                     type="checkbox"
@@ -202,9 +247,13 @@ export function WorkspaceTaskForm({ project, milestones, members, lockedMajorId 
         )}
         {showDisciplineFields && <>
           <label>Ngành chính<select name="primaryMajor" value={primary} required={scope.interdisciplinary} disabled={isMajorLocked} onChange={event => setPrimary(event.target.value)}><option value="">{scope.interdisciplinary ? 'Chọn ngành chính' : 'Chưa phân loại'}</option>{scope.majors.map(item => <option key={item.majorId} value={item.majorId}>{item.majorName}</option>)}</select>{isMajorLocked && <span className="cw-field-hint">Tự khóa theo chuyên ngành của thành viên.</span>}</label>
-          {!isMajorLocked && <fieldset className="cw-full-width cw-assignees"><legend>Ngành hỗ trợ</legend><p className="cw-field-hint">Công việc liên ngành cần đúng một ngành chính. Chỉ chọn ngành thuộc phạm vi đồ án.</p><div>{scope.majors.filter(item => String(item.majorId) !== primary).map(item => <label key={item.majorId}><input type="checkbox" name="supportingMajor" value={item.majorId} />{item.majorName}</label>)}</div></fieldset>}
+          {!isMajorLocked && <fieldset className="cw-full-width cw-assignees"><legend>Ngành hỗ trợ</legend><p className="cw-field-hint">Công việc liên ngành cần đúng một ngành chính. Chỉ chọn ngành thuộc phạm vi đồ án.</p><div>{scope.majors.filter(item => String(item.majorId) !== primary).map(item => <label key={item.majorId}><input type="checkbox" name="supportingMajor" value={item.majorId} checked={selectedSupportingIds.includes(item.majorId)} onChange={() => toggleSupportingMajor(item.majorId)} />{item.majorName}</label>)}</div></fieldset>}
         </>}
         <label className="cw-full-width"><span>Mô tả <span className="cw-optional">(không bắt buộc)</span></span><textarea name="description" defaultValue={initialDraft?.description} rows={4} maxLength={10000} placeholder="Kết quả cần đạt và thông tin để bắt đầu công việc" /></label>
+        <label className="cw-full-width">
+          <span>Tiêu chí nghiệm thu <span className="cw-optional">(không bắt buộc · mỗi dòng 1 tiêu chí)</span></span>
+          <textarea name="initialCriteria" value={criteriaText} onChange={event => setCriteriaText(event.target.value)} rows={2} maxLength={5000} placeholder="Ví dụ: Có báo cáo tổng hợp insight tối thiểu 50 khảo sát" />
+        </label>
         <fieldset className="cw-full-width cw-assignees"><legend>Người phụ trách</legend><p className="cw-field-hint">Có thể chọn nhiều người hoặc phân công sau.</p>
           <div>{members.map(member => <label key={member.userId}><input type="checkbox" name="assignee" value={member.userId} checked={selectedAssigneeIds.includes(member.userId)} onChange={() => toggleAssignee(member.userId)} />{member.fullName}</label>)}</div>
         </fieldset>
