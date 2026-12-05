@@ -306,6 +306,13 @@ export function BlueprintDraftModal({
     }
   }
 
+  const selectedMilestoneTemplate = milestoneTemplates.find(ms => String(ms.id) === milestoneTemplateId) ?? null
+  const selectedPublishedMsVersion = selectedMilestoneTemplate
+    ? [...selectedMilestoneTemplate.versions]
+        .filter(v => v.status === 'PUBLISHED')
+        .sort((a, b) => b.versionNumber - a.versionNumber)[0] ?? null
+    : null
+
   return (
     <Modal
       open
@@ -500,7 +507,7 @@ export function BlueprintDraftModal({
             )}
           </label>
           <label className="space-y-1">
-            <span className="font-medium text-ink">Mẫu mốc tiến độ dự phòng (tùy chọn)</span>
+            <span className="font-medium text-ink">Mẫu mốc tiến độ áp dụng (tùy chọn)</span>
             {milestoneTemplates.length > 0 ? (
               <select
                 aria-label="Chọn mẫu mốc tiến độ"
@@ -509,7 +516,7 @@ export function BlueprintDraftModal({
                 onChange={e => setMilestoneTemplateId(e.target.value)}
                 className="w-full min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
               >
-                <option value="">— Dùng cấu hình mốc trực tiếp bên dưới —</option>
+                <option value="">— Theo mẫu của kỳ Thực hiện (nếu có) hoặc mốc mặc định bên dưới —</option>
                 {milestoneTemplates.map(ms => (
                   <option key={ms.id} value={ms.id}>
                     {ms.name} ({ms.versions.length} phiên bản)
@@ -522,10 +529,29 @@ export function BlueprintDraftModal({
                 min={1}
                 value={milestoneTemplateId}
                 disabled={busy}
-                placeholder="Để trống nếu dùng cấu hình mốc bên dưới"
+                placeholder="Để trống nếu dùng mẫu của kỳ Thực hiện hoặc mốc mặc định bên dưới"
                 onChange={e => setMilestoneTemplateId(e.target.value)}
                 className="w-full min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
               />
+            )}
+            {selectedMilestoneTemplate && (
+              selectedPublishedMsVersion && selectedPublishedMsVersion.items.length > 0 ? (
+                <div className="mt-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-2 text-xs text-emerald-900">
+                  <div className="font-medium">
+                    Sẽ sinh tự động {selectedPublishedMsVersion.items.length} mốc từ phiên bản v{selectedPublishedMsVersion.versionNumber} đã công bố:
+                  </div>
+                  <div className="mt-0.5 text-emerald-800">
+                    {[...selectedPublishedMsVersion.items]
+                      .sort((a, b) => a.sortOrder - b.sortOrder)
+                      .map((it, idx) => `${idx + 1}. ${it.title}`)
+                      .join(' · ')}
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-1.5 rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-1.5 text-xs text-amber-900">
+                  Mẫu này chưa có phiên bản <strong>Đã công bố</strong> — hãy công bố ở mục Mẫu mốc tiến độ để tự động sinh mốc khi kích hoạt đồ án.
+                </div>
+              )
             )}
           </label>
         </div>

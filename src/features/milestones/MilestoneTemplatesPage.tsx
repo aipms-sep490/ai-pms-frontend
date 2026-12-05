@@ -89,6 +89,10 @@ export function MilestoneTemplatesPage() {
   const version = selected?.versions.find(item => item.id === versionId) ?? selected?.versions.at(-1)
   const writable = version?.status === 'DRAFT'
   const executionPeriods = useMemo(() => assignableExecutionPeriods(periods), [periods])
+  const assignedExecutionPeriods = useMemo(
+    () => (selected ? executionPeriods.filter(p => p.milestoneTemplateId === selected.id) : []),
+    [executionPeriods, selected],
+  )
 
   async function run(operation: () => Promise<unknown>, success: string) {
     if (busy) return
@@ -479,6 +483,16 @@ export function MilestoneTemplatesPage() {
                           if (id > 0) void run(() => api.assignMilestoneTemplate(id, selected.id, version.id), 'Đã áp dụng mẫu cho kỳ Thực hiện. Mốc sẽ tự sinh cho từng nhóm khi đồ án được kích hoạt.')
                         }}
                       >
+                        {assignedExecutionPeriods.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-900">
+                            <span className="font-semibold">Đang áp dụng cho kỳ Thực hiện:</span>
+                            {assignedExecutionPeriods.map(p => (
+                              <span key={p.id} className="rounded-full bg-white px-2.5 py-0.5 font-medium text-emerald-800 ring-1 ring-emerald-200">
+                                {p.semesterCode && !p.name.includes(p.semesterCode) ? `${p.semesterCode} · ${p.name}` : p.name}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                         <div className="flex flex-wrap items-end gap-3">
                           <label className="grid min-w-[240px] flex-1 gap-2 text-sm font-medium text-ink-soft">
                             Áp dụng cho kỳ Thực hiện
@@ -492,9 +506,9 @@ export function MilestoneTemplatesPage() {
                           <Button type="submit" disabled={busy || !executionPeriods.length}>Áp dụng mẫu</Button>
                         </div>
                         <p className="text-xs text-ink-muted">
-                          Chỉ hiện kỳ giai đoạn <strong>Thực hiện</strong> còn hiệu lực. Khi đồ án của nhóm được kích hoạt, hệ thống sinh bộ mốc từ mẫu
-                          (ngày = ngày kích hoạt + số ngày lệch); Leader nhóm dựa vào đó để chỉnh kế hoạch. Sau khi áp dụng, phiên bản này bị khóa —
-                          muốn đổi mốc hãy tạo phiên bản mới.
+                          Chỉ hiện kỳ giai đoạn <strong>Thực hiện</strong> còn hiệu lực. Khi đồ án của nhóm được kích hoạt, hệ thống tự sinh trọn bộ mốc từ mẫu này
+                          (ngày = ngày bắt đầu kỳ Thực hiện + số ngày lệch), kể cả khi kỳ đã công bố Khung kế hoạch học vụ (trừ khi Khung kế hoạch chọn riêng một mẫu mốc khác).
+                          Sau khi áp dụng, phiên bản này bị khóa — muốn đổi mốc hãy tạo phiên bản mới.
                         </p>
                         {!executionPeriods.length && (
                           <p className="ex-muted">Chưa có kỳ Thực hiện nào đang mở. Tạo hoặc mở kỳ Thực hiện trong mục Học kỳ và kỳ đồ án rồi tải lại trang.</p>
