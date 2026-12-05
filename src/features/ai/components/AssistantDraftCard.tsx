@@ -427,6 +427,10 @@ export function AssistantDraftCard({
           {draft.meeting.endAt && <p>Kết thúc: {formatMeetingTime(draft.meeting.endAt)}</p>}
           {draft.meeting.meetingDeliveryMode && <p>Hình thức: {({ ONSITE: 'Tại chỗ', REMOTE: 'Từ xa', HYBRID: 'Kết hợp' })[draft.meeting.meetingDeliveryMode]}</p>}
           {draft.meeting.videoChannel === 'IN_APP_VIDEO' && <p>Kênh đề xuất: Video trong PMS (có thể đổi tại biểu mẫu).</p>}
+          {draft.meeting.videoChannel === 'EXTERNAL_LINK' && (
+            <p>Kênh trực tuyến: Liên kết ngoài{draft.meeting.onlineUrl ? ` (${draft.meeting.onlineUrl})` : ' (bổ sung liên kết tại biểu mẫu)'}</p>
+          )}
+          {draft.meeting.location && <p>Địa điểm: {draft.meeting.location}</p>}
           {draft.meeting.inviteAll && <p>Chọn sẵn tất cả thành viên và giảng viên trong danh sách được phép mời của đồ án.</p>}
         </div>
       )}

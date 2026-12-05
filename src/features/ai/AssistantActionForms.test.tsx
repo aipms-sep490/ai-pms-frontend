@@ -219,3 +219,47 @@ it('preserves and submits 5-axis taxonomy, labels, storyPoints, supporting major
     initialCriteria: ['Khảo sát tối thiểu 50 người dùng'],
   }))
 })
+
+it('renders meeting draft details including external link and location and forwards edited draft to form without auto-saving', () => {
+  const onUse = vi.fn()
+  render(
+    <AssistantDraftCard
+      projectId={11}
+      onUse={onUse}
+      draft={{
+        kind: 'MEETING',
+        title: 'Họp báo cáo tuần',
+        description: 'Trao đổi tiến độ tuần 5',
+        meeting: {
+          startAt: '2026-12-08T07:30:00Z',
+          endAt: '2026-12-08T09:00:00Z',
+          meetingDeliveryMode: 'HYBRID',
+          videoChannel: 'EXTERNAL_LINK',
+          location: 'Phòng 302',
+          onlineUrl: 'https://meet.google.com/abc-defg-hij',
+          inviteAll: true,
+        },
+      }}
+    />,
+  )
+
+  expect(screen.getByText(/Liên kết ngoài \(https:\/\/meet\.google\.com\/abc-defg-hij\)/)).toBeTruthy()
+  expect(screen.getByText(/Địa điểm: Phòng 302/)).toBeTruthy()
+  expect(screen.getByText(/Chọn sẵn tất cả thành viên và giảng viên/)).toBeTruthy()
+  expect(onUse).not.toHaveBeenCalled()
+
+  fireEvent.change(screen.getByDisplayValue('Họp báo cáo tuần'), { target: { value: 'Họp nhóm tuần 5' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Dùng bản nháp · mở biểu mẫu' }))
+
+  expect(onUse).toHaveBeenCalledWith(expect.objectContaining({
+    kind: 'MEETING',
+    title: 'Họp nhóm tuần 5',
+    meeting: expect.objectContaining({
+      meetingDeliveryMode: 'HYBRID',
+      videoChannel: 'EXTERNAL_LINK',
+      location: 'Phòng 302',
+      onlineUrl: 'https://meet.google.com/abc-defg-hij',
+      inviteAll: true,
+    }),
+  }))
+})
