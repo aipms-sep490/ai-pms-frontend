@@ -19,7 +19,6 @@ import { useActionConfirmation } from '../../components/ui/useActionConfirmation
 import { services } from '../../services/service-gateway'
 import type { Deliverable, DeliverableVersion } from '../deliverables/deliverable-types'
 import { getPreDefenseLockStatus, requestFinalLock, type PreDefenseLockStatusDto } from '../review-gates/api/project-checklists-api'
-import { ProjectChecklistPanel } from '../review-gates/components/ProjectChecklistPanel'
 import { PreDefenseLockPanel } from './PreDefenseLockPanel'
 import * as api from './final-submission-api'
 import type { FinalChecklist, FinalDraft, FinalPeriod, FinalRequirements, LockedFinalSubmission } from './final-submission-api'
@@ -540,7 +539,6 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
         </section>
         {(checklist || lockStatus) && <section className="workspace-surface workspace-surface-padding flex h-full flex-col"><h2 className="font-semibold text-ink">Kiểm tra trước khi bàn giao</h2><p className="mt-1 text-sm text-ink-muted">Hạn: {checklist?.deadline ? formatDate(checklist.deadline) : 'Chưa có'}</p>{checklist && checklist.items.length > 0 && <ul className="mt-3 space-y-2 text-sm">{checklist.items.map(item => <li key={item.deliverableId} className="workspace-record-row flex items-center justify-between gap-2"><span className="flex items-center gap-2"><span className={`material-symbols-outlined text-[18px] ${item.isComplete ? 'text-status-success-text' : 'text-ink-muted'}`} aria-hidden="true">{item.isComplete ? 'check_circle' : 'radio_button_unchecked'}</span><span>{item.title}</span></span><span className="text-xs font-semibold text-ink-muted">{formatVersionBadge(item.selectedVersionId, item.selectedVersionNumber)}</span></li>)}</ul>}<div id="final-submission-blockers" className="mt-4"><ActionVerdict actions={[{ code: 'SUBMIT_FINAL_PACKAGE', allowed: canSubmit, reasons: submissionReasons }]} actionCode="SUBMIT_FINAL_PACKAGE" status="ready" okLabel="Đủ điều kiện gửi duyệt khóa cho GVHD" blockedLabel="Chưa đủ điều kiện gửi duyệt khóa" /></div><label className="mt-4 flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} disabled={!canSubmit || busy} onChange={event => setConfirmed(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-line-strong text-primary focus:ring-primary" /><span>Tôi xác nhận đã nộp đủ hạng mục bàn giao &amp; hồ sơ Chấm nguội, gửi GVHD Chính kiểm tra và ký khóa chuyển Khoa chấm điểm.</span></label><div className="mt-auto pt-4"><Button type="button" aria-describedby={!canSubmit && mergedBlockerCodes.length > 0 ? "final-submission-blockers" : undefined} disabled={!canSubmit || !confirmed || busy || (!effectiveDraftToken && !canAutoCreateDraftForLock)} onClick={() => void handleRequestTwoStepLock()}>{busy ? 'Đang gửi duyệt…' : 'Gửi duyệt khóa cho GVHD'}</Button></div></section>}
       </div>
-      {lockStatus?.hasG3Checklist && <ProjectChecklistPanel projectId={projectId} gateCode="G3" hideOnNotFound />}
       <SubmissionPreflightPanel projectId={projectId} target="FINAL_SUBMISSION" />
     </>}
   </WorkspacePage>

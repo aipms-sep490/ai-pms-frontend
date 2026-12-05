@@ -9,7 +9,6 @@ import { useActionConfirmation } from '../../components/ui/useActionConfirmation
 import { HttpError } from '../../services/http/http-client'
 import { humanizeHttpError } from '../../services/http/humanize-http-error'
 import * as checklistApi from '../review-gates/api/project-checklists-api'
-import { ProjectChecklistPanel } from '../review-gates/components/ProjectChecklistPanel'
 
 interface PreDefenseLockPanelProps {
   projectId: number
@@ -253,7 +252,7 @@ export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLo
         {mode === 'supervisor' && status.lockWorkflowStatus === 'PENDING_SUPERVISOR_LOCK' && (
           <div className="space-y-3 rounded-lg border border-primary/25 bg-primary-subtle/30 p-4">
             <p className="text-sm text-ink">
-              Trưởng nhóm đã gửi yêu cầu khóa hồ sơ bàn giao cuối &amp; chấm nguội. Hãy kiểm tra các tệp minh chứng và Review Checklist G3 trước khi ký khóa.
+              Trưởng nhóm đã gửi yêu cầu khóa hồ sơ bàn giao cuối &amp; chấm nguội. Hãy kiểm tra các hạng mục bàn giao và hồ sơ Chấm nguội bên dưới trước khi ký khóa.
             </p>
             <label className="block text-xs font-semibold text-ink-soft">
               Ghi chú của GVHD (bắt buộc nếu Trả về chỉnh sửa)
@@ -335,13 +334,6 @@ export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLo
           </div>
         )}
       </section>
-
-      {mode === 'supervisor' && status.hasG3Checklist && (
-        <ProjectChecklistPanel projectId={projectId} gateCode="G3" canAdvise hideOnNotFound />
-      )}
-      {mode === 'department' && (
-        <ProjectChecklistPanel projectId={projectId} gateCode="G3" canTailor hideOnNotFound />
-      )}
     </div>
   )
 }
