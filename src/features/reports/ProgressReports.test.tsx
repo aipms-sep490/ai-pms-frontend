@@ -19,6 +19,8 @@ const api = vi.hoisted(() => ({
   submitProgressReport: vi.fn(),
   addProgressReportFeedback: vi.fn(),
   getReportingCycles: vi.fn(),
+  getProgressReportEvidence: vi.fn(),
+  bundleProgressReportEvidence: vi.fn(),
 }))
 const ai = vi.hoisted(() => ({ getReportAiSummary: vi.fn() }))
 vi.mock('../../services/api/progress-reports.api', () => api)
@@ -117,6 +119,14 @@ beforeEach(() => {
   })
   api.getProgressReports.mockResolvedValue({ items: [draft], page: 1, pageSize: 10, totalCount: 1, totalPages: 1 })
   api.getReportingCycles.mockResolvedValue({ items: [sampleCycle], page: 1, pageSize: 50, totalCount: 1, totalPages: 1 })
+  api.getProgressReportEvidence.mockResolvedValue({
+    reportId: 17,
+    projectId: 9,
+    periodStart: '2026-09-14',
+    periodEnd: '2026-09-20',
+    candidates: [],
+    attachedFiles: [],
+  })
   ai.getReportAiSummary.mockResolvedValue({
     projectId: 9,
     reportId: 17,
@@ -835,5 +845,100 @@ describe('Report list', () => {
     expect(summary.value).toBe('Trong kỳ báo cáo, nhóm đã hoàn thành 2 công việc.')
     expect((screen.getByLabelText(/Công việc đã hoàn thành/) as HTMLTextAreaElement).value).toContain('Nộp gói minh chứng bắt buộc G1')
     expect(await screen.findByText(/Kỳ vừa chọn chưa có dữ liệu mới phát sinh/)).toBeTruthy()
+  })
+
+  it('lets students auto-bundle weekly evidence files into 1 ZIP attached to the report and shows it read-only to supervisors', async () => {
+    const bundleFile = {
+      id: 901,
+      parentType: 'REPORT',
+      parentId: 17,
+      fileName: 'MinhChung_BaoCao_20260914_20260920.zip',
+      contentType: 'application/zip',
+      sizeBytes: 24576,
+      uploadedBy: 2,
+      uploadedByName: 'Nguyễn Minh Anh',
+      createdAt: '2026-09-20T09:00:00Z',
+      canDelete: true,
+    }
+    api.getProgressReportEvidence
+      .mockResolvedValueOnce({
+        reportId: 17,
+        projectId: 9,
+        periodStart: '2026-09-14',
+        periodEnd: '2026-09-20',
+        candidates: [
+          {
+            fileId: 501,
+            fileName: 'user-report.pdf',
+            contentType: 'application/pdf',
+            sizeBytes: 10240,
+            sourceType: 'TASK',
+            sourceId: 30,
+            sourceTitle: 'Làm báo cáo người dùng',
+            sourceStatus: 'DONE',
+            uploadedByName: 'Nguyễn Minh Anh',
+            createdAt: '2026-09-16T08:00:00Z',
+            inReportWindow: true,
+          },
+          {
+            fileId: 502,
+            fileName: 'srs-v1.pdf',
+            contentType: 'application/pdf',
+            sizeBytes: 12288,
+            sourceType: 'VERSION',
+            sourceId: 41,
+            sourceTitle: 'Hồ sơ SRS G1 (v1)',
+            sourceStatus: 'SUBMITTED',
+            uploadedByName: 'Nguyễn Minh Anh',
+            createdAt: '2026-09-18T08:00:00Z',
+            inReportWindow: true,
+          },
+        ],
+        attachedFiles: [],
+      })
+      .mockResolvedValueOnce({
+        reportId: 17,
+        projectId: 9,
+        periodStart: '2026-09-14',
+        periodEnd: '2026-09-20',
+        candidates: [],
+        attachedFiles: [bundleFile],
+      })
+    api.bundleProgressReportEvidence.mockResolvedValueOnce({
+      bundleFile,
+      includedFileCount: 2,
+      replacedPreviousCount: 0,
+      warnings: [],
+    })
+
+    mount({ leader: false })
+    const bundleBtn = await screen.findByRole('button', { name: /Gom 2 minh chứng thành 1 tệp/ })
+    fireEvent.click(bundleBtn)
+
+    await waitFor(() => expect(api.bundleProgressReportEvidence).toHaveBeenCalledWith(17, {
+      fileIds: [501, 502],
+      includeReportSummary: true,
+      replacePreviousBundles: true,
+    }))
+    expect(await screen.findByText('MinhChung_BaoCao_20260914_20260920.zip')).toBeTruthy()
+    expect(screen.getByText('Gói minh chứng tuần')).toBeTruthy()
+
+    // Supervisor viewing submitted report sees the attached bundle read-only (with Preview & Download, no delete/bundler)
+    cleanup()
+    api.getProgressReport.mockResolvedValueOnce({ ...draft, status: 'SUBMITTED', attachmentCount: 1 })
+    api.getProgressReportEvidence.mockResolvedValueOnce({
+      reportId: 17,
+      projectId: 9,
+      periodStart: '2026-09-14',
+      periodEnd: '2026-09-20',
+      candidates: [],
+      attachedFiles: [{ ...bundleFile, canDelete: false }],
+    })
+    mount({ actor: 'supervisor' })
+    expect(await screen.findByText('MinhChung_BaoCao_20260914_20260920.zip')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Xem trước/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Tải xuống/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Gom .* minh chứng/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Xóa tệp/ })).toBeNull()
   })
 })

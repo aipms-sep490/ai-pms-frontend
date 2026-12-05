@@ -16,6 +16,7 @@ import {
   type ReportDetail,
 } from './report-types'
 import { ReportBadge, ReportError, ReportLoading, ReportShell } from './report-ui'
+import { ReportEvidenceBundlePanel } from './ReportEvidenceBundlePanel'
 import { ReportAiSummary } from '../ai/components/ReportAiSummary'
 import { HistoryTimeline } from '../../components/ui/HistoryTimeline'
 import { env } from '../../app/config/env'
@@ -59,6 +60,10 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
   const [confirmSubmit, setConfirmSubmit] = useState(false)
   const [feedback, setFeedback] = useState('')
   const [draftProgress, setDraftProgress] = useState<ReportEditorDraftState | null>(null)
+  const [attachmentCount, setAttachmentCount] = useState<number>(0)
+  const handleAttachmentsCountChange = useCallback((count: number) => {
+    setAttachmentCount(count)
+  }, [])
   const handleEditorDirty = useCallback((value: boolean) => {
     setDirty(value)
     setConfirmSubmit(false)
@@ -123,6 +128,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
       // The report itself is the primary read. The cycle lookup below only feeds the
       // picker offered to a legacy draft, so its failure must not discard the report.
       setReport(data)
+      setAttachmentCount(data.attachmentCount ?? 0)
       setDirty(false)
       setConfirmSubmit(false)
       setEditorVersion((value) => value + 1)
@@ -298,7 +304,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
           )}
 
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-            <div className="report-main xl:col-span-8 min-w-0">
+            <div className="report-main xl:col-span-8 min-w-0 space-y-5">
               {editable ? (
                 <ReportEditor
                   key={`${editorVersion}:${create ? assistant.key : 'existing'}`}
@@ -348,6 +354,16 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                   </article>
                 )
               )}
+
+              {report && (
+                <ReportEvidenceBundlePanel
+                  report={report}
+                  actor={actor}
+                  editable={actor === 'student' && report.status === 'DRAFT'}
+                  disabled={busy}
+                  onAttachmentsCountChange={handleAttachmentsCountChange}
+                />
+              )}
             </div>
 
             <aside className="report-aside xl:col-span-4 space-y-5 min-w-0">
@@ -393,7 +409,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                           <div className="report-workflow-tip">
                             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">info</span>
                             <p>
-                              <strong>Quy trình 2 bước:</strong> Lưu bản nháp để cả nhóm cùng rà soát → sau đó trưởng nhóm bấm <strong>Nộp cho GVHD</strong>.
+                              <strong>Quy trình 3 bước:</strong> Lưu bản nháp → gom các minh chứng tuần thành 1 tệp (.zip) hoặc tải tệp đính kèm → Trưởng nhóm bấm <strong>Nộp cho GVHD</strong>.
                             </p>
                           </div>
                         </div>
@@ -409,12 +425,38 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                     </p>
                     <ul className="report-checklist">
                       {canonicalSubmissionFields.map(({ key, label }) => (
-                        <li key={key}>
+                        <li key={key} className={report[key]?.trim() ? 'is-done' : ''}>
                           <span aria-hidden="true">{report[key]?.trim() ? '✓' : '○'}</span>
                           {label}
                         </li>
                       ))}
+                      <li className={attachmentCount > 0 ? 'is-done' : ''}>
+                        <span aria-hidden="true">{attachmentCount > 0 ? '✓' : '○'}</span>
+                        <span>
+                          {attachmentCount > 0
+                            ? `Tệp minh chứng đính kèm (${attachmentCount} tệp)`
+                            : 'Tệp minh chứng tuần (chưa đính kèm)'}
+                        </span>
+                      </li>
                     </ul>
+                    {actor === 'student' && (
+                      <button
+                        type="button"
+                        className="report-evidence-jump-btn"
+                        onClick={() => document.getElementById('report-evidence-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                      >
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">folder_zip</span>
+                        <span>{attachmentCount > 0 ? 'Xem / cập nhật gói minh chứng' : 'Gom minh chứng tuần thành 1 tệp ↓'}</span>
+                      </button>
+                    )}
+                    {actor === 'student' && !canManageStructure && (
+                      <div className="report-workflow-tip">
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">person</span>
+                        <p>
+                          Bạn đang là thành viên nhóm: hãy hoàn thiện nội dung, gom tệp minh chứng tuần và bấm <strong>Lưu thay đổi</strong>; sau đó <strong>Trưởng nhóm</strong> sẽ bấm nộp cho GVHD.
+                        </p>
+                      </div>
+                    )}
                     {actor === 'student' && canManageStructure && (
                       <>
                         {!report.progressReportPeriodId && <p className="report-validation">Bản nháp chưa gắn kỳ báo cáo. Chọn kỳ phù hợp trong biểu mẫu rồi lưu thay đổi trước khi nộp.</p>}
@@ -422,7 +464,11 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                         {!dirty && missing.length > 0 && <p className="report-help">Còn thiếu: {missing.join(', ')}.</p>}
                         {confirmSubmit ? (
                           <div className="report-confirm" role="group" aria-label="Xác nhận nộp báo cáo">
-                            <p>Sau khi nộp, cả nhóm không thể sửa nội dung. Bạn đã kiểm tra đầy đủ?</p>
+                            <p>
+                              {attachmentCount > 0
+                                ? `Báo cáo sẽ được nộp kèm ${attachmentCount} tệp minh chứng. Sau khi nộp, cả nhóm không thể sửa nội dung hay tệp đính kèm.`
+                                : 'Lưu ý: Báo cáo chưa có tệp minh chứng đính kèm. Sau khi nộp, cả nhóm không thể sửa nội dung hay bổ sung tệp. Bạn vẫn muốn nộp?'}
+                            </p>
                             <button className="report-button" disabled={busy} onClick={() => void submit()}>
                               {busy ? 'Đang nộp…' : 'Xác nhận nộp'}
                             </button>

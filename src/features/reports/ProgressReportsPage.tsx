@@ -213,6 +213,12 @@ function ReportList({ projectId, projectTitle, actor, routeBase, canCreate }: { 
                           <h3>{report.summary || `${startFmt} – ${endFmt}`}</h3>
                           <div className="report-row-sub">
                             <span>Kỳ {startFmt} – {endFmt}</span>
+                            {(report.attachmentCount ?? 0) > 0 && (
+                              <span className="report-attachment-pill">
+                                <span className="material-symbols-outlined text-[13px]" aria-hidden="true">folder_zip</span>
+                                <span>{report.attachmentCount} tệp minh chứng</span>
+                              </span>
+                            )}
                             {report.isLate === true && <span className="report-late-pill">Nộp trễ hạn</span>}
                           </div>
                         </div>

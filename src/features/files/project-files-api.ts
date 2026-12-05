@@ -28,6 +28,7 @@ export interface ProjectFileFilters {
   from?: string
   to?: string
   parentType?: string
+  parentId?: number
   page?: number
   pageSize?: number
 }

@@ -25,6 +25,7 @@ export interface ProgressReport {
   risks?: string | null
   nextActions?: string | null
   dueAt?: string | null
+  attachmentCount?: number
 }
 
 export interface ReportFeedback {
