@@ -59,19 +59,37 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
   const [notice, setNotice] = useState<string | null>(null)
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [bulkBusy, setBulkBusy] = useState(false)
+  const [finalizeBusy, setFinalizeBusy] = useState(false)
   const [gateFilter, setGateFilter] = useState<GateFilter>('ALL')
   const [drafts, setDrafts] = useState<Record<string, { score: string; comments: string }>>({})
   const [mentorNotes, setMentorNotes] = useState<Record<string, string>>({})
   const { requestConfirmation, confirmationDialog } = useActionConfirmation()
 
-  const load = useCallback(async (options?: { preserveError?: boolean; savedKeys?: ReadonlySet<string> }) => {
+  const load = useCallback(async (options?: { silent?: boolean; preserveError?: boolean; savedKeys?: ReadonlySet<string> }) => {
     const preserve = Boolean(options?.preserveError)
+    const silent = Boolean(options?.silent) || preserve
     const savedKeys = options?.savedKeys
-    if (!preserve) {
+    if (!silent) {
       setLoading(true)
       setError(null)
       setCellErrors({})
       setStaleConflict(false)
+    } else if (!preserve) {
+      setError(null)
+      setStaleConflict(false)
+      if (savedKeys && savedKeys.size > 0) {
+        setCellErrors(prev => {
+          let changed = false
+          const next = { ...prev }
+          for (const key of savedKeys) {
+            if (key in next) {
+              delete next[key]
+              changed = true
+            }
+          }
+          return changed ? next : prev
+        })
+      }
     }
     try {
       const res = await api.getProjectIndividualProcessScores(projectId)
@@ -91,15 +109,15 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
       if (savedKeys && savedKeys.size > 0) {
         setDrafts(prev => {
           const merged = { ...prev }
-          for (const key of savedKeys) {
-            if (key in serverDrafts) merged[key] = serverDrafts[key]
+          for (const [key, val] of Object.entries(serverDrafts)) {
+            if (savedKeys.has(key) || !(key in merged)) merged[key] = val
           }
           return merged
         })
         setMentorNotes(prev => {
           const merged = { ...prev }
-          for (const key of savedKeys) {
-            if (key in serverMentorNotes) merged[key] = serverMentorNotes[key]
+          for (const [key, val] of Object.entries(serverMentorNotes)) {
+            if (savedKeys.has(key) || !(key in merged)) merged[key] = val
           }
           return merged
         })
@@ -119,7 +137,7 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
         }
       }
     } finally {
-      if (!preserve) setLoading(false)
+      if (!silent) setLoading(false)
     }
   }, [projectId])
 
@@ -263,7 +281,7 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
         concurrencyToken: existing?.concurrencyToken ?? null,
       })
       setNotice('Đã lưu bản nháp điểm quá trình 20%.')
-      await load()
+      await load({ silent: true, savedKeys: new Set([key]) })
     } catch (reason) {
       if (reason instanceof HttpError && reason.status === 409) {
         const code = reason.problem?.code ?? reason.problem?.errorCode
@@ -293,7 +311,7 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
         concurrencyToken: existing?.concurrencyToken ?? null,
       })
       setNotice('Đã lưu nhận xét tham khảo gửi GVHD Chính.')
-      await load()
+      await load({ silent: true, savedKeys: new Set([key]) })
     } catch (reason) {
       if (reason instanceof HttpError && reason.status === 409) {
         const code = reason.problem?.code ?? reason.problem?.errorCode
@@ -353,7 +371,7 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
           ? `Đã lưu tất cả ${savedKeys.size} nhận xét tham khảo gửi GVHD Chính.`
           : `Đã lưu tất cả ${savedKeys.size} bản nháp điểm quá trình 20%.`,
       )
-      await load()
+      await load({ silent: true, savedKeys })
     } catch (reason) {
       if (reason instanceof HttpError && reason.status === 409) {
         const code = reason.problem?.code ?? reason.problem?.errorCode
@@ -392,7 +410,7 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
     try {
       await api.finalizeIndividualProcessScore(projectId, gateInstanceId, studentId, existing.concurrencyToken)
       setNotice(`Đã chốt bất biến điểm G${gateNumber} cho ${studentName}.`)
-      await load()
+      await load({ silent: true, savedKeys: new Set([key]) })
     } catch (reason) {
       if (reason instanceof HttpError && reason.status === 409) {
         const code = reason.problem?.code ?? reason.problem?.errorCode
@@ -401,6 +419,139 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
       setError(reason instanceof HttpError ? (reason.problem?.detail ?? 'Không thể chốt điểm Gate.') : 'Không thể chốt điểm Gate.')
     } finally {
       setBusyKey(null)
+    }
+  }
+
+  type QuickFinalizeTarget = {
+    gate: Props['gateInstances'][number]
+    student: api.StudentIndividualProcessSummary
+    existing?: api.GateIndividualProcessScoreItem
+    score: number
+    comments: string | null
+    needsSave: boolean
+  }
+
+  const collectQuickFinalizeTargets = useCallback(
+    (gatesScope: Props['gateInstances'], studentsScope: api.StudentIndividualProcessSummary[]) => {
+      const targets: QuickFinalizeTarget[] = []
+      const invalidErrors: Record<string, string> = {}
+      if (!data?.canEdit || isMentor) return { targets, invalidErrors }
+
+      for (const student of studentsScope) {
+        for (const gate of gatesScope) {
+          if (!isGatePassedForScoring(gate.id)) continue
+          const existing = student.gateScores.find(g => g.gateInstanceId === gate.id)
+          if (existing?.status === 'FINALIZED') continue
+
+          const key = `${gate.id}:${student.studentId}`
+          const draft = drafts[key]
+          const rawScore = draft ? draft.score : (existing?.score != null ? String(existing.score) : '')
+          const trimmedScore = rawScore.trim()
+          if (!trimmedScore) continue
+
+          const parsed = parseValidScore(trimmedScore)
+          if (parsed == null) {
+            invalidErrors[key] = 'Nhập điểm hợp lệ trong khoảng 0.00 – 10.00.'
+            continue
+          }
+
+          const commentsVal = (draft ? draft.comments : (existing?.comments ?? '')).trim() || null
+          const needsSave = existing?.score == null || isCellDirty(gate.id, student.studentId, existing)
+          targets.push({
+            gate,
+            student,
+            existing,
+            score: parsed,
+            comments: commentsVal,
+            needsSave,
+          })
+        }
+      }
+      return { targets, invalidErrors }
+    },
+    [data?.canEdit, drafts, isCellDirty, isGatePassedForScoring, isMentor],
+  )
+
+  const visibleQuickFinalize = useMemo(
+    () => (data ? collectQuickFinalizeTargets(visibleGates, data.students) : { targets: [], invalidErrors: {} }),
+    [collectQuickFinalizeTargets, data, visibleGates],
+  )
+
+  async function handleQuickFinalize(
+    scopeLabel: string,
+    gatesScope: Props['gateInstances'],
+    studentsScope: api.StudentIndividualProcessSummary[],
+  ) {
+    const { targets, invalidErrors } = collectQuickFinalizeTargets(gatesScope, studentsScope)
+    if (Object.keys(invalidErrors).length > 0) {
+      setCellErrors(prev => ({ ...prev, ...invalidErrors }))
+      setError('Có ô điểm chưa hợp lệ (phải nằm trong khoảng 0.00 – 10.00). Vui lòng sửa các ô đánh dấu đỏ trước khi chốt nhanh.')
+      return
+    }
+    if (targets.length === 0) return
+
+    const gateCodes = Array.from(new Set(targets.map(t => `G${t.gate.gateNumber}`))).join(', ')
+    const autoSaveCount = targets.filter(t => t.needsSave).length
+    const confirmed = await requestConfirmation({
+      title: `Chốt nhanh ${targets.length} ô điểm (${scopeLabel})?`,
+      description: `Hệ thống sẽ${autoSaveCount > 0 ? ` tự động lưu ${autoSaveCount} ô mới nhập rồi` : ''} chốt bất biến ${targets.length} ô điểm thuộc ${gateCodes}. Sau khi chốt không thể tự chỉnh sửa.`,
+      confirmLabel: `Chốt nhanh (${targets.length})`,
+    })
+    if (confirmed === null) return
+
+    setFinalizeBusy(true)
+    setError(null)
+    setNotice(null)
+    setStaleConflict(false)
+
+    const byGate = new Map<number, QuickFinalizeTarget[]>()
+    for (const item of targets) {
+      const list = byGate.get(item.gate.id)
+      if (list) list.push(item)
+      else byGate.set(item.gate.id, [item])
+    }
+
+    const touchedKeys = new Set<string>()
+    let finalizedTotal = 0
+    try {
+      for (const [gateId, gateTargets] of byGate.entries()) {
+        const toSave = gateTargets.filter(t => t.needsSave)
+        if (toSave.length > 0) {
+          await api.batchSaveIndividualProcessScores(
+            projectId,
+            gateId,
+            toSave.map(t => ({
+              studentId: t.student.studentId,
+              score: t.score,
+              comments: t.comments,
+              concurrencyToken: t.existing?.concurrencyToken ?? null,
+            })),
+          )
+          for (const t of toSave) touchedKeys.add(`${gateId}:${t.student.studentId}`)
+        }
+        const studentIds = gateTargets.map(t => t.student.studentId)
+        await api.batchFinalizeIndividualProcessScores(projectId, gateId, studentIds)
+        for (const t of gateTargets) touchedKeys.add(`${gateId}:${t.student.studentId}`)
+        finalizedTotal += gateTargets.length
+      }
+      setNotice(`Đã chốt nhanh bất biến ${finalizedTotal} ô điểm quá trình 20% (${gateCodes}).`)
+      await load({ silent: true, savedKeys: touchedKeys })
+    } catch (reason) {
+      if (reason instanceof HttpError && reason.status === 409) {
+        const code = reason.problem?.code ?? reason.problem?.errorCode
+        if (code === 'STALE_CONCURRENCY_TOKEN') setStaleConflict(true)
+      }
+      const prefix = finalizedTotal > 0 ? `Đã chốt ${finalizedTotal} ô; cổng tiếp theo gặp lỗi: ` : ''
+      setError(
+        reason instanceof HttpError
+          ? `${prefix}${reason.problem?.detail ?? 'Không thể chốt nhanh các ô điểm còn lại.'}`
+          : `${prefix}Không thể chốt nhanh các ô điểm còn lại.`,
+      )
+      if (touchedKeys.size > 0) {
+        await load({ silent: true, preserveError: true, savedKeys: touchedKeys })
+      }
+    } finally {
+      setFinalizeBusy(false)
     }
   }
 
@@ -413,7 +564,7 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
   const isSingleGateMode = gateFilter !== 'ALL'
 
   return (
-    <section className="space-y-5" aria-label="Điểm 20% Cá nhân Quá trình">
+    <section className="space-y-5 pb-24" aria-label="Điểm 20% Cá nhân Quá trình">
       {confirmationDialog}
 
       {/* Top Header + Summary Strip */}
@@ -430,7 +581,7 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
             <p className="text-xs text-ink-muted">
               {isMentor
                 ? 'Nhập nhận xét tham khảo cho sinh viên thuộc chuyên ngành phụ trách qua các Gate G1–G3 (có thể lưu trước khi GVHD Chính nhập điểm). Điểm số do GVHD Chính quyết định và chốt.'
-                : 'Nhập điểm 0.00–10.00 cho từng sinh viên qua G1–G3. Bạn có thể nhập nhiều ô rồi bấm "Lưu tất cả thay đổi" một lần, sau đó bấm "Chốt" từng cổng khi đã chắc chắn.'}
+                : 'Nhập điểm 0.00–10.00 cho từng sinh viên qua G1–G3. Bạn có thể bấm "Lưu tất cả thay đổi" hoặc bấm "Chốt nhanh" để tự lưu và chốt một lượt toàn bộ các ô đã nhập điểm mà không bị tải lại trang.'}
             </p>
           </div>
         </div>
@@ -535,7 +686,7 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
               <Button
                 size="sm"
                 variant={summary.dirtyEntries.length > 0 ? 'primary' : 'secondary'}
-                disabled={bulkBusy || busyKey != null || summary.dirtyEntries.length === 0}
+                disabled={bulkBusy || finalizeBusy || busyKey != null || summary.dirtyEntries.length === 0}
                 onClick={() => void handleSaveAllDirty()}
               >
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">save</span>
@@ -545,6 +696,30 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
                     ? `Lưu tất cả thay đổi (${summary.dirtyEntries.length})`
                     : 'Đã lưu hết'}
               </Button>
+              {!isMentor && (
+                <Button
+                  size="sm"
+                  variant={visibleQuickFinalize.targets.length > 0 ? 'primary' : 'secondary'}
+                  disabled={bulkBusy || finalizeBusy || busyKey != null || (visibleQuickFinalize.targets.length === 0 && Object.keys(visibleQuickFinalize.invalidErrors).length === 0)}
+                  title={
+                    visibleQuickFinalize.targets.length > 0
+                      ? 'Tự động lưu nháp các ô mới nhập và chốt bất biến một lượt'
+                      : 'Nhập ít nhất 1 ô điểm hợp lệ trên cổng đã đạt (PASSED) để chốt nhanh'
+                  }
+                  onClick={() => void handleQuickFinalize(
+                    gateFilter === 'ALL' ? 'tất cả cổng đã đạt' : `G${gateFilter}`,
+                    visibleGates,
+                    data.students,
+                  )}
+                >
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">done_all</span>
+                  {finalizeBusy
+                    ? 'Đang chốt nhanh…'
+                    : gateFilter === 'ALL'
+                      ? `Chốt nhanh tất cả (${visibleQuickFinalize.targets.length})`
+                      : `Chốt nhanh G${gateFilter} (${visibleQuickFinalize.targets.length})`}
+                </Button>
+              )}
             </div>
           )}
         </div>
@@ -630,6 +805,21 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  {data.canEdit && !isMentor && (() => {
+                    const studentReady = collectQuickFinalizeTargets(visibleGates, [student])
+                    if (studentReady.targets.length < 2) return null
+                    return (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={bulkBusy || finalizeBusy || busyKey != null}
+                        onClick={() => void handleQuickFinalize(displayName, visibleGates, [student])}
+                      >
+                        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">done_all</span>
+                        Chốt nhanh ({studentReady.targets.length})
+                      </Button>
+                    )
+                  })()}
                   {student.cumulativeScore == null && projectedScore != null && !isMentor && (
                     <span className="rounded-full border border-primary/30 bg-primary-subtle px-2.5 py-0.5 text-xs font-bold tabular-nums text-primary">
                       Tạm tính: {projectedScore.toFixed(2)}/10
@@ -662,7 +852,7 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
                   const gateLockedForPrimary = !isMentor && !gatePassed
                   const dirty = isCellDirty(gate.id, student.studentId, existing)
                   const cellErr = cellErrors[key]
-                  const primaryDisabled = !data.canEdit || locked || gateLockedForPrimary || busyKey === key || bulkBusy
+                  const primaryDisabled = !data.canEdit || locked || gateLockedForPrimary || busyKey === key || bulkBusy || finalizeBusy
                   const weight = weightByGateNumber.get(gate.gateNumber) ?? existing?.gateWeightPercent
                   const parsedScore = parseValidScore(draft.score)
                   const weightedContribution = parsedScore != null && weight ? (parsedScore * weight) / 100 : null
@@ -794,7 +984,7 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
                               <Button
                                 size="sm"
                                 variant={dirty ? 'primary' : 'secondary'}
-                                disabled={gateLockedForPrimary || busyKey === key || bulkBusy}
+                                disabled={gateLockedForPrimary || busyKey === key || bulkBusy || finalizeBusy}
                                 onClick={() => void handleSave(gate.id, student.studentId, existing)}
                               >
                                 {busyKey === key ? 'Đang lưu…' : 'Lưu nháp'}
@@ -803,7 +993,7 @@ export function IndividualProcessScoringPanel({ projectId, gateInstances }: Prop
                                 <Button
                                   size="sm"
                                   variant={dirty ? 'secondary' : 'primary'}
-                                  disabled={gateLockedForPrimary || busyKey === key || bulkBusy}
+                                  disabled={gateLockedForPrimary || busyKey === key || bulkBusy || finalizeBusy}
                                   title={
                                     gateLockedForPrimary
                                       ? 'Cổng cần đạt (PASSED) mới mở chấm điểm quá trình.'

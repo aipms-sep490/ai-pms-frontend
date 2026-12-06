@@ -225,4 +225,188 @@ describe('IndividualProcessScoringPanel (TK-W2-10)', () => {
     expect(g3Input.disabled).toBe(true)
     expect(screen.getAllByText('Cổng cần đạt (PASSED) mới mở chấm điểm quá trình.')).toHaveLength(2)
   })
+
+  it('saves a single draft silently without unmounting the table or wiping unsaved scores in other cells', async () => {
+    let resolveReload!: (value: evaluationsApi.ProjectIndividualProcessScores) => void
+    vi.mocked(evaluationsApi.getProjectIndividualProcessScores)
+      .mockResolvedValueOnce({
+        projectId: 10,
+        viewerRole: 'PRIMARY_SUPERVISOR',
+        canEdit: true,
+        gateWeights: [
+          { gateNumber: 1, weightPercent: 20 },
+          { gateNumber: 2, weightPercent: 35 },
+          { gateNumber: 3, weightPercent: 45 },
+        ],
+        students: [
+          {
+            studentId: 501,
+            studentName: 'Trần Minh Quân (SE)',
+            majorId: 1,
+            cumulativeScore: null,
+            isComplete: false,
+            gateScores: [],
+          },
+        ],
+      })
+      .mockImplementationOnce(() => new Promise(resolve => { resolveReload = resolve }))
+
+    vi.mocked(evaluationsApi.saveIndividualProcessScore).mockResolvedValue({
+      id: 901,
+      gateInstanceId: 101,
+      gateNumber: 1,
+      studentId: 501,
+      supervisorAssignmentId: 77,
+      gateWeightPercent: 20,
+      score: 8.5,
+      comments: null,
+      mentorReferenceNotes: null,
+      status: 'DRAFT',
+      finalizedAt: null,
+      updatedAt: '2026-12-06T14:00:00Z',
+      concurrencyToken: 'tok-g1',
+    })
+
+    render(<IndividualProcessScoringPanel projectId={10} gateInstances={mockGates} />)
+
+    const g1Input = await screen.findByLabelText('Điểm G1 Trần Minh Quân (SE)') as HTMLInputElement
+    const g2Input = screen.getByLabelText('Điểm G2 Trần Minh Quân (SE)') as HTMLInputElement
+
+    // Type into both G1 and G2, then save only G1
+    fireEvent.change(g1Input, { target: { value: '8.5' } })
+    fireEvent.change(g2Input, { target: { value: '9.25' } })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Lưu nháp' })[0])
+
+    await waitFor(() => {
+      expect(evaluationsApi.saveIndividualProcessScore).toHaveBeenCalledTimes(1)
+    })
+
+    // Table MUST remain mounted while silent refresh is in flight (no page reload flash!)
+    expect(screen.queryByText('Đang tải điểm 20% cá nhân quá trình…')).toBeNull()
+    expect(screen.getByLabelText('Điểm G2 Trần Minh Quân (SE)')).toBeTruthy()
+
+    resolveReload({
+      projectId: 10,
+      viewerRole: 'PRIMARY_SUPERVISOR',
+      canEdit: true,
+      gateWeights: [
+        { gateNumber: 1, weightPercent: 20 },
+        { gateNumber: 2, weightPercent: 35 },
+        { gateNumber: 3, weightPercent: 45 },
+      ],
+      students: [
+        {
+          studentId: 501,
+          studentName: 'Trần Minh Quân (SE)',
+          majorId: 1,
+          cumulativeScore: null,
+          isComplete: false,
+          gateScores: [
+            {
+              id: 901,
+              gateInstanceId: 101,
+              gateNumber: 1,
+              studentId: 501,
+              supervisorAssignmentId: 77,
+              gateWeightPercent: 20,
+              score: 8.5,
+              comments: null,
+              mentorReferenceNotes: null,
+              status: 'DRAFT',
+              finalizedAt: null,
+              updatedAt: '2026-12-06T14:00:00Z',
+              concurrencyToken: 'tok-g1',
+            },
+          ],
+        },
+      ],
+    })
+
+    expect(await screen.findByText('Đã lưu bản nháp điểm quá trình 20%.')).toBeTruthy()
+    // Unsaved G2 draft MUST stay preserved after G1 save completes
+    expect((screen.getByLabelText('Điểm G2 Trần Minh Quân (SE)') as HTMLInputElement).value).toBe('9.25')
+  })
+
+  it('supports one-click Quick Finalize: auto-saves unsaved valid scores and batch-finalizes across gates without reloading', async () => {
+    vi.mocked(evaluationsApi.getProjectIndividualProcessScores).mockResolvedValue({
+      projectId: 10,
+      viewerRole: 'PRIMARY_SUPERVISOR',
+      canEdit: true,
+      gateWeights: [
+        { gateNumber: 1, weightPercent: 20 },
+        { gateNumber: 2, weightPercent: 35 },
+        { gateNumber: 3, weightPercent: 45 },
+      ],
+      students: [
+        {
+          studentId: 501,
+          studentName: 'Nguyễn Minh A (SE)',
+          majorId: 1,
+          cumulativeScore: null,
+          isComplete: false,
+          gateScores: [
+            {
+              id: 901,
+              gateInstanceId: 101,
+              gateNumber: 1,
+              studentId: 501,
+              supervisorAssignmentId: 77,
+              gateWeightPercent: 20,
+              score: 8,
+              comments: 'Tốt',
+              mentorReferenceNotes: null,
+              status: 'DRAFT',
+              finalizedAt: null,
+              updatedAt: '2026-12-06T14:00:00Z',
+              concurrencyToken: 'tok-501-g1',
+            },
+          ],
+        },
+        {
+          studentId: 502,
+          studentName: 'Lê Thu B (MKT)',
+          majorId: 2,
+          cumulativeScore: null,
+          isComplete: false,
+          gateScores: [],
+        },
+      ],
+    })
+    vi.mocked(evaluationsApi.batchSaveIndividualProcessScores).mockResolvedValue([])
+    vi.mocked(evaluationsApi.batchFinalizeIndividualProcessScores).mockResolvedValue([])
+
+    render(<IndividualProcessScoringPanel projectId={10} gateInstances={mockGates} />)
+
+    await screen.findByLabelText('Điểm G1 Nguyễn Minh A (SE)')
+    // Type an unsaved G1 score for student 502 and G2 score for student 501
+    fireEvent.change(screen.getByLabelText('Điểm G1 Lê Thu B (MKT)'), { target: { value: '9' } })
+    fireEvent.change(screen.getByLabelText('Điểm G2 Nguyễn Minh A (SE)'), { target: { value: '8.75' } })
+
+    const quickBtn = screen.getByRole('button', { name: /Chốt nhanh tất cả \(3\)/ })
+    fireEvent.click(quickBtn)
+
+    // Single confirmation dialog for all 3 cells
+    const confirmBtn = await screen.findByRole('button', { name: 'Chốt nhanh (3)' })
+    fireEvent.click(confirmBtn)
+
+    await waitFor(() => {
+      expect(evaluationsApi.batchSaveIndividualProcessScores).toHaveBeenCalledTimes(2)
+      expect(evaluationsApi.batchFinalizeIndividualProcessScores).toHaveBeenCalledTimes(2)
+    })
+
+    // Gate 101 saves only unsaved student 502, then finalizes both 501 & 502
+    expect(evaluationsApi.batchSaveIndividualProcessScores).toHaveBeenCalledWith(10, 101, [
+      { studentId: 502, score: 9, comments: null, concurrencyToken: null },
+    ])
+    expect(evaluationsApi.batchFinalizeIndividualProcessScores).toHaveBeenCalledWith(10, 101, [501, 502])
+
+    // Gate 102 saves unsaved student 501, then finalizes 501
+    expect(evaluationsApi.batchSaveIndividualProcessScores).toHaveBeenCalledWith(10, 102, [
+      { studentId: 501, score: 8.75, comments: null, concurrencyToken: null },
+    ])
+    expect(evaluationsApi.batchFinalizeIndividualProcessScores).toHaveBeenCalledWith(10, 102, [501])
+
+    expect(await screen.findByText(/Đã chốt nhanh bất biến 3 ô điểm quá trình 20%/)).toBeTruthy()
+    expect(screen.queryByText('Đang tải điểm 20% cá nhân quá trình…')).toBeNull()
+  })
 })
