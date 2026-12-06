@@ -100,3 +100,13 @@ it('shows primary coverage notice for IT major when IT primary only needs Market
   expect(screen.getByText('Mentor — Marketing')).toBeTruthy()
   expect(screen.queryByText('Mentor — Kỹ thuật phần mềm')).toBeNull()
 })
+
+it('uses effective limit min(profileLimit, semesterLimit) in slot badge so remaining + active stays consistent', () => {
+  journey.useStudentJourney.mockReturnValue(currentJourney)
+  selection.useSupervisorSelection.mockReturnValue(state({
+    candidates: [{ id: 8, fullName: 'TS. Trần Hùng', departmentName: 'SE', bio: null, expertise: [{ name: 'AI' }], activeProjects: 1, semesterActiveProjects: 1, profileLimit: 3, remainingSlots: 2, semesterLimit: 5 }],
+  }))
+  render(<MemoryRouter><SupervisorSelectionPage /></MemoryRouter>)
+  expect(screen.getByText('Còn 2/3 vị trí')).toBeTruthy()
+  expect(screen.getByText('SE · Đang hướng dẫn 1 đồ án')).toBeTruthy()
+})
