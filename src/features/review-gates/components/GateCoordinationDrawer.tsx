@@ -13,18 +13,15 @@ import {
   assignGateReviewer,
   getGateAssignments,
   getGateReviewerCandidates,
-  getGateRoundScopeConsensus,
   getReviewGateOverrideCapability,
   getStudentReviewTimeline,
   overrideReviewGate,
-  recordGateRoundScopeDecision,
   reopenReviewGate,
   revokeGateReviewer,
 } from '../api/review-gates-api'
 import type {
   GateAssignmentSummary,
   GateReviewerCandidate,
-  GateRoundConsensus,
   ProjectReviewMatrixRow,
   StudentGateInstance,
 } from '../types/review-gates.types'
@@ -35,15 +32,6 @@ interface GateCoordinationDrawerProps {
   selectedGateCode?: string
   onSelectGateCode?: (gateCode: string) => void
   onChanged?: () => Promise<void> | void
-}
-
-interface ConsensusScopeOption {
-  value: string
-  normalizedKey: string
-  label: string
-  decision: string
-  notes: string | null
-  concurrencyToken: string | null
 }
 
 const SESSION_ROLE_LABELS: Record<string, string> = {
@@ -68,14 +56,6 @@ const REVIEW_STATUS_META: Record<string, { label: string; tone: BadgeTone }> = {
   IN_PROGRESS: { label: 'Đang thẩm định', tone: 'warning' },
   SUBMITTED: { label: 'Đã nộp nhận xét', tone: 'success' },
   PENDING: { label: 'Chưa quyết định', tone: 'neutral' },
-}
-
-function normalizeScopeKey(raw: string): string {
-  const trimmed = raw.trim()
-  if (trimmed.toUpperCase().startsWith('MAJOR:')) {
-    return trimmed.slice('MAJOR:'.length).trim()
-  }
-  return trimmed.toUpperCase() === 'COMMON' ? 'COMMON' : trimmed
 }
 
 function initialsOf(name: string): string {
@@ -150,12 +130,6 @@ export function GateCoordinationDrawer({
   const [revokeReason, setRevokeReason] = useState('')
   const [revokeAcrossUnfinishedGates, setRevokeAcrossUnfinishedGates] = useState<boolean>(true)
 
-  const [consensus, setConsensus] = useState<GateRoundConsensus | null>(null)
-  const [scopeChoice, setScopeChoice] = useState('')
-  const [scopeDecision, setScopeDecision] = useState<'REVISION_REQUIRED' | 'PASSED'>('REVISION_REQUIRED')
-  const [scopeNotes, setScopeNotes] = useState('')
-  const [showConsensusFormWhenPassed, setShowConsensusFormWhenPassed] = useState(false)
-
   const [canOverrideGate, setCanOverrideGate] = useState(false)
   const [gateInstance, setGateInstance] = useState<StudentGateInstance | null>(null)
   const [overrideDecision, setOverrideDecision] = useState<'PASSED' | 'REVISION_REQUIRED' | 'FAILED'>('PASSED')
@@ -209,81 +183,20 @@ export function GateCoordinationDrawer({
       }
       setAssignmentsByGate(byGate)
       setAssignments(byGate[selectedGateCode] ?? [])
-
-      if (project.mode === 'INTERDISCIPLINARY') {
-        const roundConsensus = await getGateRoundScopeConsensus(project.projectId, selectedGateCode).catch(() => null)
-        setConsensus(roundConsensus)
-      } else {
-        setConsensus(null)
-      }
     } catch (err) {
       setError(humanizeHttpError(err, 'Không thể tải dữ liệu điều phối cổng thẩm định.'))
     } finally {
       setLoading(false)
     }
-  }, [actorDepartmentIds, gateCodes, isNumericProject, project.mode, project.projectId, selectedGateCode])
+  }, [actorDepartmentIds, gateCodes, isNumericProject, project.projectId, selectedGateCode])
 
   useEffect(() => {
     setShowAssignFormWhenFull(false)
-    setShowConsensusFormWhenPassed(false)
     setRevokingId(null)
     setRevokeReason('')
     setRevokeAcrossUnfinishedGates(true)
     void loadGateData()
   }, [loadGateData])
-
-  // Build deterministic list of ALL participating scopes for POL-02 consensus (fixes empty dropdown when decisions = [])
-  const consensusScopeOptions = useMemo<ConsensusScopeOption[]>(() => {
-    const decisionByKey = new Map<string, GateRoundConsensus['decisions'][number]>()
-    for (const d of consensus?.decisions ?? []) {
-      decisionByKey.set(normalizeScopeKey(d.scope), d)
-    }
-
-    const result: ConsensusScopeOption[] = []
-    const seenKeys = new Set<string>()
-
-    for (const m of majors) {
-      const key = String(m.majorId)
-      seenKeys.add(key)
-      const matched = decisionByKey.get(key)
-      result.push({
-        value: matched ? matched.scope : key,
-        normalizedKey: key,
-        label: m.majorName,
-        decision: matched?.decision ?? 'PENDING',
-        notes: matched?.notes ?? null,
-        concurrencyToken: matched?.concurrencyToken ?? null,
-      })
-    }
-
-    for (const d of consensus?.decisions ?? []) {
-      const key = normalizeScopeKey(d.scope)
-      if (seenKeys.has(key)) continue
-      seenKeys.add(key)
-      result.push({
-        value: d.scope,
-        normalizedKey: key,
-        label: key === 'COMMON' ? 'Phạm vi chung (Liên ngành)' : d.scope,
-        decision: d.decision,
-        notes: d.notes ?? null,
-        concurrencyToken: d.concurrencyToken ?? null,
-      })
-    }
-
-    return result
-  }, [consensus, majors])
-
-  useEffect(() => {
-    if (consensusScopeOptions.length === 0) {
-      setScopeChoice('')
-      return
-    }
-    setScopeChoice(prev => {
-      if (prev && consensusScopeOptions.some(opt => opt.value === prev)) return prev
-      const pendingOpt = consensusScopeOptions.find(opt => opt.decision === 'PENDING')
-      return pendingOpt?.value ?? consensusScopeOptions[0].value
-    })
-  }, [consensusScopeOptions])
 
   useEffect(() => {
     if (!isNumericProject || !selectedGateCode) return
@@ -468,40 +381,6 @@ export function GateCoordinationDrawer({
     }
   }
 
-  async function handleRecordScopeDecision() {
-    if (!scopeChoice) {
-      setError('Vui lòng chọn phạm vi chuyên ngành.')
-      return
-    }
-    if (scopeDecision === 'REVISION_REQUIRED' && scopeNotes.trim().length < 5) {
-      setError('Vui lòng nhập nhận xét yêu cầu chỉnh sửa (tối thiểu 5 ký tự) cho phạm vi chuyên ngành.')
-      return
-    }
-    const selectedOption = consensusScopeOptions.find(opt => opt.value === scopeChoice)
-    const roundNumber = consensus?.roundNumber ?? gateInstance?.latestRoundNumber ?? 1
-    setBusy(true)
-    setError(null)
-    setNotice(null)
-    try {
-      const updated = await recordGateRoundScopeDecision(project.projectId, selectedGateCode, {
-        scope: scopeChoice,
-        roundNumber,
-        decision: scopeDecision,
-        notes: scopeNotes.trim() || null,
-        concurrencyToken: selectedOption?.concurrencyToken ?? null,
-      })
-      setConsensus(updated)
-      setScopeNotes('')
-      setNotice('Đã ghi nhận quyết định chuyên môn của Khoa cho vòng hiện tại.')
-      await loadGateData()
-      await onChanged?.()
-    } catch (err) {
-      setError(humanizeHttpError(err, 'Không thể ghi nhận quyết định vòng chuyên ngành.'))
-    } finally {
-      setBusy(false)
-    }
-  }
-
   async function handleOverride() {
     if (overrideReason.trim().length < 20) {
       setError('Lý do hòa giải / duyệt vượt bắt buộc từ 20 ký tự trở lên.')
@@ -613,12 +492,7 @@ export function GateCoordinationDrawer({
   const assignButtonLabel = canAssignTwoAtOnce && secondReviewerId
     ? (effectiveApplyAll ? `Phân công 2 phản biện (${openGateRangeLabel})` : `Phân công 2 phản biện (${selectedGateCode})`)
     : (effectiveApplyAll ? `Gán phản biện (${openGateRangeLabel})` : 'Gán phản biện')
-  const passedReviewersCount = activeAssignments.filter(a => a.latestDecision === 'PASSED').length
-  const currentRound = consensus?.roundNumber ?? gateInstance?.latestRoundNumber ?? 1
-  const passedScopesCount = consensusScopeOptions.filter(
-    o => o.decision === 'PASSED' || o.decision === 'OVERRIDDEN_PASS',
-  ).length
-  const revisionScopesCount = consensusScopeOptions.filter(o => o.decision === 'REVISION_REQUIRED').length
+  const currentRound = gateInstance?.latestRoundNumber ?? 1
 
   return (
     <div className="space-y-4 border-t border-hairline pt-4">
@@ -1059,188 +933,7 @@ export function GateCoordinationDrawer({
         )}
       </section>
 
-      {/* Block 2: Dual-Dept Consensus & Participating Scope Veto (POL-02) */}
-      {project.mode === 'INTERDISCIPLINARY' && (
-        <section className="rounded-xl border border-hairline bg-card p-4 shadow-2xs space-y-3.5" aria-label="Đồng thuận và phủ quyết hai Khoa">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="flex items-start gap-2.5">
-              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary">
-                <span className="material-symbols-outlined text-[17px]" aria-hidden="true">handshake</span>
-              </span>
-              <div>
-                <h4 className="text-sm font-bold text-ink">2. Đồng thuận &amp; Phủ quyết chuyên môn 2 Khoa</h4>
-                <p className="mt-0.5 text-xs text-ink-muted">
-                  Kết quả phản biện từng chuyên ngành ở mục 1 được tự động đồng bộ vào vòng {currentRound}. Bộ môn chỉ cần thao tác khi muốn phủ quyết yêu cầu chỉnh sửa hoặc ghi nhận ý kiến bổ sung.
-                </p>
-              </div>
-            </div>
-            {consensusScopeOptions.length > 0 && (
-              <StatusBadge
-                tone={
-                  consensus?.allRequiredScopesPassed
-                    ? 'success'
-                    : revisionScopesCount > 0
-                      ? 'warning'
-                      : 'neutral'
-                }
-                label={
-                  consensus?.allRequiredScopesPassed
-                    ? `Đã đồng thuận (${passedScopesCount}/${consensusScopeOptions.length})`
-                    : revisionScopesCount > 0
-                      ? 'Có yêu cầu sửa'
-                      : `Chờ đồng thuận (${passedScopesCount}/${consensusScopeOptions.length})`
-                }
-              />
-            )}
-          </div>
-
-          {consensus?.consolidatedRevisionFeedback && (
-            <div className="rounded-lg border border-status-warning-border bg-status-warning-bg p-3 text-xs text-status-warning-text">
-              <strong className="block font-bold">Tổng hợp yêu cầu sửa vòng {consensus.roundNumber}:</strong>
-              <p className="mt-1">{consensus.consolidatedRevisionFeedback}</p>
-            </div>
-          )}
-
-          {/* Per-Major Consensus Status Grid */}
-          {consensusScopeOptions.length > 0 ? (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {consensusScopeOptions.map(opt => {
-                const badge = reviewStatusMeta(opt.decision)
-                const isSelected = scopeChoice === opt.value
-                return (
-                  <button
-                    key={opt.normalizedKey}
-                    type="button"
-                    onClick={() => setScopeChoice(opt.value)}
-                    className={`rounded-xl border p-3 text-left transition-all ${
-                      isSelected
-                        ? 'border-primary bg-primary-subtle/40 ring-1 ring-primary/30'
-                        : 'border-hairline bg-canvas hover:border-line-strong'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <strong className="text-xs font-bold text-ink leading-snug">{opt.label}</strong>
-                      <StatusBadge tone={badge.tone} label={badge.label} />
-                    </div>
-                    {opt.notes ? (
-                      <p className="mt-1.5 line-clamp-2 text-xs text-ink-soft">{opt.notes}</p>
-                    ) : (
-                      <p className="mt-1.5 text-xs text-ink-muted">Chưa ghi nhận ý kiến chuyên ngành.</p>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
-          ) : (
-            <div className="rounded-lg border border-dashed border-line-strong bg-canvas p-3 text-xs text-ink-muted">
-              {loading
-                ? 'Đang tải danh sách chuyên ngành tham gia của đồ án...'
-                : 'Chưa tải được danh sách chuyên ngành của đồ án. Bấm Tải lại để thử lại.'}
-            </div>
-          )}
-
-          {/* Decision Form (collapsed when all participating scopes already passed, expandable for veto/adjustment) */}
-          {(gateStatus === 'LOCKED' || gateStatus === 'PLANNED' || gateStatus === 'FAILED') ? (
-            <div className="rounded-lg border border-hairline bg-canvas px-3 py-2 text-xs text-ink-muted">
-              {gateStatus === 'FAILED'
-                ? `Cổng ${selectedGateCode} đã kết thúc (Không đạt). Cần Khoa chủ trì mở lại cổng trước khi ghi nhận đồng thuận mới.`
-                : `Nhóm sinh viên chưa gửi gói hồ sơ thẩm định cho cổng ${selectedGateCode}. Mục đồng thuận 2 Khoa sẽ mở ngay khi nhóm nộp gói hồ sơ.`}
-            </div>
-          ) : consensus?.allRequiredScopesPassed && !showConsensusFormWhenPassed ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-status-success-border bg-status-success-bg px-3 py-2 text-xs text-status-success-text">
-              <span className="font-medium">
-                Cả {consensusScopeOptions.length} chuyên ngành đã đồng thuận Đạt cho vòng {currentRound} — không cần xác nhận lại.
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setScopeDecision('REVISION_REQUIRED')
-                  setShowConsensusFormWhenPassed(true)
-                }}
-                className="font-bold underline hover:opacity-80"
-              >
-                Mở form phủ quyết / điều chỉnh
-              </button>
-            </div>
-          ) : (
-          <div className="space-y-3 rounded-xl border border-hairline bg-canvas p-3">
-            {consensus?.allRequiredScopesPassed && (
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-ink">Phủ quyết / Điều chỉnh quyết định chuyên ngành</span>
-                <button
-                  type="button"
-                  onClick={() => setShowConsensusFormWhenPassed(false)}
-                  className="text-xs font-semibold text-ink-muted hover:text-ink"
-                >
-                  Thu gọn
-                </button>
-              </div>
-            )}
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <label className="block space-y-1">
-                <span className="text-xs font-semibold text-ink-soft">Chuyên ngành ra quyết định</span>
-                <select
-                  aria-label="Phạm vi Khoa quyết định"
-                  value={scopeChoice}
-                  disabled={consensusScopeOptions.length === 0}
-                  onChange={e => setScopeChoice(e.target.value)}
-                  className="min-h-9 w-full rounded-lg border border-line-strong bg-card px-2.5 py-1 text-xs text-ink disabled:opacity-60"
-                >
-                  {consensusScopeOptions.length === 0 ? (
-                    <option value="">Chưa có phạm vi chuyên ngành</option>
-                  ) : (
-                    consensusScopeOptions.map(opt => (
-                      <option key={opt.normalizedKey} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))
-                  )}
-                </select>
-              </label>
-              <label className="block space-y-1">
-                <span className="text-xs font-semibold text-ink-soft">Kết luận chuyên môn</span>
-                <select
-                  aria-label="Quyết định vòng chuyên ngành"
-                  value={scopeDecision}
-                  onChange={e => setScopeDecision(e.target.value as 'REVISION_REQUIRED' | 'PASSED')}
-                  className="min-h-9 w-full rounded-lg border border-line-strong bg-card px-2.5 py-1 text-xs text-ink"
-                >
-                  <option value="REVISION_REQUIRED">Phủ quyết: Yêu cầu chỉnh sửa</option>
-                  <option value="PASSED">Xác nhận Đạt phạm vi</option>
-                </select>
-              </label>
-            </div>
-
-            {scopeDecision === 'PASSED' && passedReviewersCount < 2 && (
-              <div className="rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs text-status-warning-text">
-                Lưu ý: Cổng G1–G3 yêu cầu đủ 2 phản biện đánh giá <strong>Đã đạt</strong> (hiện tại {passedReviewersCount}/2) trước khi Khoa xác nhận Đạt phạm vi. Nếu cần ngoại lệ học vụ, Khoa Chủ trì dùng mục <strong>3. Hòa giải / Duyệt vượt</strong> bên dưới.
-              </div>
-            )}
-
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold text-ink-soft">
-                Nhận xét chuyên môn {scopeDecision === 'REVISION_REQUIRED' ? '(bắt buộc)' : '(tùy chọn)'}
-              </span>
-              <textarea
-                rows={2}
-                aria-label="Nhận xét chuyên môn vòng cổng"
-                value={scopeNotes}
-                onChange={e => setScopeNotes(e.target.value)}
-                placeholder="Nhập nhận xét chuyên môn hoặc yêu cầu chỉnh sửa cụ thể cho nhóm..."
-                className="w-full rounded-lg border border-line-strong bg-card px-2.5 py-2 text-xs text-ink"
-              />
-            </label>
-            <div className="flex justify-end">
-              <Button size="sm" variant="primary" disabled={busy || !scopeChoice} onClick={() => void handleRecordScopeDecision()}>
-                Ghi nhận quyết định chuyên ngành
-              </Button>
-            </div>
-          </div>
-          )}
-        </section>
-      )}
-
-      {/* Block 3: Lead Override / FAILED / Reopen (Lead Department ONLY) */}
+      {/* Block 2: Lead Override / FAILED / Reopen (Lead Department ONLY) */}
       {canOverrideGate && (
         <section className="rounded-xl border border-primary/30 bg-card p-4 shadow-2xs space-y-3.5" aria-label="Hòa giải và mở lại cổng dành cho Khoa chủ trì">
           <div className="flex items-start gap-2.5">
@@ -1248,7 +941,7 @@ export function GateCoordinationDrawer({
               <span className="material-symbols-outlined text-[17px]" aria-hidden="true">gavel</span>
             </span>
             <div>
-              <h4 className="text-sm font-bold text-primary">3. Hòa giải / Duyệt vượt / Mở lại cổng (Khoa Chủ trì)</h4>
+              <h4 className="text-sm font-bold text-primary">2. Hòa giải / Duyệt vượt / Mở lại cổng (Khoa Chủ trì)</h4>
               <p className="mt-0.5 text-xs text-ink-soft">
                 Chỉ hiển thị cho Khoa Chủ trì. Bắt buộc nhập lý do tối thiểu 20 ký tự và tự động lưu nhật ký kiểm toán.
               </p>

@@ -74,36 +74,22 @@ describe('GateCoordinationDrawer (TK-W2-08)', () => {
       page: 1,
       pageSize: 30,
     } as never)
-    vi.mocked(reviewGatesApi.getGateRoundScopeConsensus).mockResolvedValue({
-      roundNumber: 1,
-      decisions: [
-        { id: 1, scope: 'MAJOR:1', decision: 'PASSED', notes: 'IT đạt', concurrencyToken: 'dec-1' },
-        { id: 2, scope: 'MAJOR:2', decision: 'PENDING', notes: null, concurrencyToken: 'dec-2' },
-      ],
-      consolidatedRevisionFeedback: null,
-    } as never)
   })
 
   afterEach(() => {
     cleanup()
   })
 
-  it('assigns a D17-filtered reviewer, records participating veto, and requires 20-char reason + confirmation for Lead Override', async () => {
+  it('assigns a D17-filtered reviewer, hides the 2-faculty consensus block, and requires 20-char reason + confirmation for Lead Override', async () => {
     vi.mocked(reviewGatesApi.assignGateReviewer).mockResolvedValue({} as never)
-    vi.mocked(reviewGatesApi.recordGateRoundScopeDecision).mockResolvedValue({
-      roundNumber: 1,
-      decisions: [
-        { id: 1, scope: 'MAJOR:1', decision: 'PASSED', notes: 'IT đạt', concurrencyToken: 'dec-1' },
-        { id: 2, scope: 'MAJOR:2', decision: 'REVISION_REQUIRED', notes: 'Cần bổ sung ngân sách MKT', concurrencyToken: 'dec-3' },
-      ],
-      consolidatedRevisionFeedback: 'Cần bổ sung ngân sách MKT',
-    } as never)
     vi.mocked(reviewGatesApi.overrideReviewGate).mockResolvedValue({} as never)
 
     render(<GateCoordinationDrawer project={mockProject} />)
 
     await screen.findByText('ThS. Phản biện IT')
     expect(screen.getByText(/ThS. Phản biện MKT.*Hội đồng cố định/)).toBeTruthy()
+    expect(screen.queryByLabelText('Đồng thuận và phủ quyết hai Khoa')).toBeNull()
+    expect(screen.queryByText(/Đồng thuận & Phủ quyết chuyên môn 2 Khoa/i)).toBeNull()
 
     // 1. Assign reviewer (default applies across all 3 unfinished gates G1–G3)
     fireEvent.click(screen.getByRole('button', { name: 'Gán phản biện (G1–G3)' }))
@@ -121,23 +107,8 @@ describe('GateCoordinationDrawer (TK-W2-08)', () => {
       )
     })
 
-    // 2. Participating scope decision
-    fireEvent.change(screen.getByLabelText('Nhận xét chuyên môn vòng cổng'), {
-      target: { value: 'Cần bổ sung ngân sách MKT' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Ghi nhận quyết định chuyên ngành' }))
-    await waitFor(() => {
-      expect(reviewGatesApi.recordGateRoundScopeDecision).toHaveBeenCalledWith(
-        '42',
-        'G1',
-        expect.objectContaining({
-          decision: 'REVISION_REQUIRED',
-          notes: 'Cần bổ sung ngân sách MKT',
-        }),
-      )
-    })
-
-    // 3. Lead Override: disabled when < 20 chars, opens confirm dialog when >= 20 chars
+    // 2. Lead Override: disabled when < 20 chars, opens confirm dialog when >= 20 chars
+    expect(screen.getByText(/2\. Hòa giải \/ Duyệt vượt \/ Mở lại cổng/)).toBeTruthy()
     const overrideBtn = screen.getByRole('button', { name: 'Thực hiện Lead Override' })
     expect((overrideBtn as HTMLButtonElement).disabled).toBe(true)
 
@@ -201,69 +172,6 @@ describe('GateCoordinationDrawer (TK-W2-08)', () => {
         concurrencyToken: 'gate-tok-locked',
       })
     })
-  })
-
-  it('populates POL-02 major scope options even when consensus decisions array is empty and submits numeric majorId', async () => {
-    vi.mocked(reviewGatesApi.getGateRoundScopeConsensus).mockResolvedValue({
-      roundNumber: 1,
-      decisions: [],
-      consolidatedRevisionFeedback: null,
-    } as never)
-    vi.mocked(reviewGatesApi.recordGateRoundScopeDecision).mockResolvedValue({
-      roundNumber: 1,
-      decisions: [
-        { id: 10, scope: '1', decision: 'REVISION_REQUIRED', notes: 'Cần bổ sung kiến trúc API', concurrencyToken: 'tok-10' },
-      ],
-      consolidatedRevisionFeedback: 'Cần bổ sung kiến trúc API',
-    } as never)
-
-    render(<GateCoordinationDrawer project={mockProject} />)
-
-    const scopeSelect = (await screen.findByLabelText('Phạm vi Khoa quyết định')) as HTMLSelectElement
-    await waitFor(() => {
-      expect(scopeSelect.options.length).toBe(2)
-      expect(scopeSelect.options[0].textContent).toBe('Công nghệ thông tin')
-      expect(scopeSelect.options[1].textContent).toBe('Marketing số')
-      expect(scopeSelect.value).toBe('1')
-    })
-
-    fireEvent.change(screen.getByLabelText('Nhận xét chuyên môn vòng cổng'), {
-      target: { value: 'Cần bổ sung kiến trúc API' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Ghi nhận quyết định chuyên ngành' }))
-
-    await waitFor(() => {
-      expect(reviewGatesApi.recordGateRoundScopeDecision).toHaveBeenCalledWith(
-        '42',
-        'G1',
-        expect.objectContaining({
-          scope: '1',
-          roundNumber: 1,
-          decision: 'REVISION_REQUIRED',
-          notes: 'Cần bổ sung kiến trúc API',
-        }),
-      )
-    })
-  })
-
-  it('collapses the POL-02 decision form behind a consensus banner once all participating scopes passed, and lets staff expand to veto', async () => {
-    vi.mocked(reviewGatesApi.getGateRoundScopeConsensus).mockResolvedValue({
-      roundNumber: 2,
-      allRequiredScopesPassed: true,
-      decisions: [
-        { id: 10, scope: '1', decision: 'PASSED', notes: '[Phản biện · TS. Minh] Đạt', concurrencyToken: 'tok-10' },
-        { id: 11, scope: '2', decision: 'PASSED', notes: '[Phản biện · TS. Trang] Đạt', concurrencyToken: 'tok-11' },
-      ],
-      consolidatedRevisionFeedback: null,
-    } as never)
-
-    render(<GateCoordinationDrawer project={mockProject} />)
-
-    expect(await screen.findByText(/đã đồng thuận Đạt cho vòng 2 — không cần xác nhận lại/i)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Ghi nhận quyết định chuyên ngành' })).toBeNull()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Mở form phủ quyết / điều chỉnh' }))
-    expect(await screen.findByRole('button', { name: 'Ghi nhận quyết định chuyên ngành' })).toBeTruthy()
   })
 
   it('allows single-major department head to assign BOTH reviewers across all 3 gates (G1–G3 including LOCKED) in one click', async () => {
