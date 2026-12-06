@@ -12,6 +12,11 @@ const gateCoordMocks = vi.hoisted(() => ({
   getGateReviewerCandidates: vi.fn(),
   assignGateReviewer: vi.fn(),
 }))
+const blueprintMocks = vi.hoisted(() => ({
+  listAcademicBlueprints: vi.fn(),
+  listDepartmentGateDeadlineChangeRequests: vi.fn(),
+}))
+vi.mock('../../academic/api/academic-blueprints-api', () => blueprintMocks)
 vi.mock('../../calendar/action-aggregators-api', () => urgent)
 vi.mock('../../../services/api/projects.api', () => ({
   getProject: vi.fn().mockResolvedValue({
@@ -56,6 +61,8 @@ describe('ReviewGateGovernancePage (Academic Review Gates Vertical Slice)', () =
     gateCoordMocks.getGateAssignments.mockResolvedValue([])
     gateCoordMocks.getGateReviewerCandidates.mockResolvedValue({ items: [], totalCount: 0, page: 1, pageSize: 30 })
     gateCoordMocks.assignGateReviewer.mockResolvedValue({})
+    blueprintMocks.listAcademicBlueprints.mockResolvedValue([])
+    blueprintMocks.listDepartmentGateDeadlineChangeRequests.mockResolvedValue([])
   })
 
   afterEach(() => {
@@ -371,5 +378,110 @@ describe('ReviewGateGovernancePage (Academic Review Gates Vertical Slice)', () =
     await waitFor(() => {
       expect(matrixRefreshSpy.mock.calls.length).toBeGreaterThanOrEqual(2)
     })
+  })
+
+  it('clearly distinguishes active templates in current semester from unused or other-semester templates and filters cleanly', async () => {
+    reviewGatesMockAdapter.reset()
+    const mockTemplates = await reviewGatesMockAdapter.getTemplates()
+    const publishedFirst = await reviewGatesMockAdapter.publishTemplate(mockTemplates[0].id, mockTemplates[0].concurrencyToken)
+    const publishedSecond = await reviewGatesMockAdapter.publishTemplate(mockTemplates[1].id, mockTemplates[1].concurrencyToken)
+    const activeTpl = publishedFirst
+    const otherTpl = publishedSecond
+
+    try {
+      blueprintMocks.listAcademicBlueprints.mockResolvedValue([
+        {
+          id: 10005,
+          academicSemesterId: 60004,
+          trackCode: 'IT_MKT',
+          code: 'BP-ITMKT-60004',
+          name: 'Khung Liên ngành V4.0',
+          version: 1,
+          status: 'PUBLISHED',
+          leadDepartmentId: 1,
+          participatingDepartmentId: 2,
+          gateTemplateId: activeTpl.id as unknown as number,
+          config: {},
+          concurrencyToken: 'tok1',
+          createdBy: 1,
+          createdAt: '2026-12-01T00:00:00Z',
+          updatedAt: '2026-12-01T00:00:00Z',
+          approvals: [],
+        },
+        {
+          id: 10006,
+          academicSemesterId: 60004,
+          trackCode: 'IT_ONLY',
+          code: 'BP-ITONLY-60004',
+          name: 'Khung CNTT V4.0',
+          version: 1,
+          status: 'PUBLISHED',
+          leadDepartmentId: 1,
+          gateTemplateId: activeTpl.id as unknown as number,
+          config: {},
+          concurrencyToken: 'tok2',
+          createdBy: 1,
+          createdAt: '2026-12-01T00:00:00Z',
+          updatedAt: '2026-12-01T00:00:00Z',
+          approvals: [],
+        },
+        {
+          id: 2,
+          academicSemesterId: 30002,
+          trackCode: 'IT_MKT',
+          code: 'BP-OLD',
+          name: 'Khung kỳ cũ',
+          version: 1,
+          status: 'PUBLISHED',
+          leadDepartmentId: 1,
+          gateTemplateId: otherTpl.id as unknown as number,
+          config: {},
+          concurrencyToken: 'tok3',
+          createdBy: 1,
+          createdAt: '2026-10-01T00:00:00Z',
+          updatedAt: '2026-10-01T00:00:00Z',
+          approvals: [],
+        },
+      ])
+
+      const ctxValue = {
+        academic: {
+          departments: [{ id: 1, name: 'Khoa CNTT' }],
+          selectedSemester: { id: 60004, code: 'FALL_2026', name: 'Học kỳ Fall 2026 Đồ án' },
+          currentSemesters: [
+            { id: 60004, code: 'FALL_2026', name: 'Học kỳ Fall 2026 Đồ án' },
+            { id: 30002, code: 'DST-20261024', name: 'Developer Self-Test' },
+          ],
+          periods: [],
+          majors: [],
+        },
+      } as unknown as AcademicWorkflowContextValue
+
+      render(
+        <MemoryRouter>
+          <AcademicWorkflowContext.Provider value={ctxValue}>
+            <ReviewGateGovernancePage />
+          </AcademicWorkflowContext.Provider>
+        </MemoryRouter>,
+      )
+
+      // Active-in-semester spotlight section appears with track tags
+      expect(await screen.findByText('Đang áp dụng cho học kỳ FALL_2026')).toBeTruthy()
+      expect(screen.getAllByText('Liên ngành IT × MKT').length).toBeGreaterThan(0)
+      expect(screen.getAllByText('Đơn ngành CNTT').length).toBeGreaterThan(0)
+      expect(screen.getByText('Dùng ở kỳ khác')).toBeTruthy()
+
+      // Filter to only active-in-current-semester templates
+      const inUseTab = screen.getByRole('tab', { name: /Đang áp dụng/ })
+      fireEvent.click(inUseTab)
+      expect(screen.getByText(/Hiển thị 1\//)).toBeTruthy()
+
+      // Open Builder from spotlight and verify template switcher & active badge
+      fireEvent.click(screen.getByRole('button', { name: /Xem cấu trúc cổng/ }))
+      expect(await screen.findByLabelText('Chuyển nhanh mẫu tiến trình')).toBeTruthy()
+      expect(screen.getByText(/Đang áp dụng \(Liên ngành IT × MKT · Đơn ngành CNTT\)/)).toBeTruthy()
+    } finally {
+      reviewGatesMockAdapter.reset()
+    }
   })
 })

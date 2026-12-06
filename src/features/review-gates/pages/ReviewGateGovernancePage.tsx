@@ -6,7 +6,7 @@ import { Pagination } from '../../../components/ui/Pagination'
 import { useClientPagination } from '../../../components/ui/useClientPagination'
 import { WorkspaceEmptyState } from '../../../components/ui/WorkspaceState'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { env } from '../../../app/config/env'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import {
@@ -32,7 +32,13 @@ import { ChecklistTemplateManagementPanel } from '../components/ChecklistTemplat
 import { ProjectChecklistPanel } from '../components/ProjectChecklistPanel'
 import { InterdisciplinaryGatePanel } from '../components/InterdisciplinaryGatePanel'
 import { DefenseReadinessChecker } from '../components/DefenseReadinessChecker'
-import { listDepartmentGateDeadlineChangeRequests, type GateDeadlineChangeRequestDto } from '../../academic/api/academic-blueprints-api'
+import {
+  listAcademicBlueprints,
+  listDepartmentGateDeadlineChangeRequests,
+  type AcademicBlueprintDto,
+  type AcademicTrackCode,
+  type GateDeadlineChangeRequestDto,
+} from '../../academic/api/academic-blueprints-api'
 import { HttpError } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { gateWeightTotal, validateGateWeights } from '../api/review-gates-contract'
@@ -55,12 +61,15 @@ function templateError(error: unknown, template: ReviewGateTemplate): string {
 }
 
 function cloneDraftTemplate(templateToClone: ReviewGateTemplate, stamp: number): ReviewGateTemplate {
-  const nextVer = (parseFloat(templateToClone.version) + 1.0).toFixed(1)
+  const numericVer = Number.parseFloat(templateToClone.version)
+  const nextVer = (Number.isFinite(numericVer) ? numericVer + 1.0 : 2.0).toFixed(1)
+  const cleanCode = templateToClone.code.replace(/(?:-v\d+(?:\.\d+)?)+$/i, '')
+  const cleanName = templateToClone.name.replace(/(?:\s*\(Bản nháp v[\d.]+\))+$/gi, '').trim()
   return {
     ...templateToClone,
     id: `tmpl-draft-${stamp}`,
-    code: `${templateToClone.code}-v${nextVer}`,
-    name: `${templateToClone.name} (Bản nháp v${nextVer})`,
+    code: `${cleanCode}-v${nextVer}`,
+    name: `${cleanName} (Bản nháp v${nextVer})`,
     status: 'DRAFT',
     version: `${nextVer}-draft`,
     concurrencyToken: '',
@@ -73,6 +82,30 @@ function cloneDraftTemplate(templateToClone: ReviewGateTemplate, stamp: number):
       })),
     })),
   }
+}
+
+type TemplateUsageTier = 'ACTIVE_CURRENT' | 'ACTIVE_OTHER' | 'DRAFT' | 'UNUSED'
+
+interface TemplateUsageInfo {
+  tier: TemplateUsageTier
+  currentPublishedBlueprints: AcademicBlueprintDto[]
+  otherPublishedBlueprints: AcademicBlueprintDto[]
+  pendingBlueprints: AcademicBlueprintDto[]
+  retiredBlueprints: AcademicBlueprintDto[]
+  activeTracks: AcademicTrackCode[]
+}
+
+const TRACK_SHORT_LABELS: Record<AcademicTrackCode, string> = {
+  IT_ONLY: 'Đơn ngành CNTT',
+  MKT_ONLY: 'Đơn ngành Marketing',
+  IT_MKT: 'Liên ngành IT × MKT',
+}
+
+const USAGE_TIER_ORDER: Record<TemplateUsageTier, number> = {
+  ACTIVE_CURRENT: 0,
+  DRAFT: 1,
+  ACTIVE_OTHER: 2,
+  UNUSED: 3,
 }
 
 const gateDecisionLabels: Record<'PASSED' | 'REVISION_REQUIRED' | 'IN_REVIEW', string> = {
@@ -98,9 +131,11 @@ export function ReviewGateGovernancePage() {
   const { periodId } = useParams<{ periodId?: string }>()
   const [activeTab, setActiveTab] = useState<GovernanceTab>(() => defaultTabForLocation(location.pathname, location.search))
   const [templateSearch, setTemplateSearch] = useState('')
-  const [templateStatusFilter, setTemplateStatusFilter] = useState<'ALL' | 'PUBLISHED' | 'DRAFT'>('ALL')
+  const [templateStatusFilter, setTemplateStatusFilter] = useState<'ALL' | 'IN_USE' | 'DRAFT' | 'UNUSED'>('ALL')
   const [templateModeFilter, setTemplateModeFilter] = useState<'ALL' | 'SINGLE_MAJOR' | 'INTERDISCIPLINARY'>('ALL')
   const [templates, setTemplates] = useState<ReviewGateTemplate[]>([])
+  const [blueprints, setBlueprints] = useState<AcademicBlueprintDto[]>([])
+  const [blueprintsLoaded, setBlueprintsLoaded] = useState(false)
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('')
   const { requestConfirmation, confirmationDialog } = useActionConfirmation()
   const [dirtyTemplateIds, setDirtyTemplateIds] = useState<Set<string>>(() => new Set())
@@ -173,6 +208,8 @@ export function ReviewGateGovernancePage() {
     }
   }, [])
 
+  const selectedSemesterId = academicContext?.academic?.selectedSemester?.id ?? null
+
   const loadAllData = useCallback(async (options?: { silent?: boolean; skipDeadlines?: boolean }) => {
     const silent = Boolean(options?.silent)
     if (!silent) {
@@ -180,14 +217,29 @@ export function ReviewGateGovernancePage() {
       setError(null)
     }
     try {
-      const [allTemplates, matrixList] = await Promise.all([
+      const [allTemplates, matrixList, allBlueprints] = await Promise.all([
         getReviewGateTemplates(),
         getProjectReviewMatrix(),
+        listAcademicBlueprints().catch(() => null as AcademicBlueprintDto[] | null),
       ])
       const tmplList = periodId ? allTemplates.filter(t => String(t.projectPeriodId) === periodId) : allTemplates
       setTemplates(tmplList)
       setMatrixProjects(matrixList)
-      setSelectedTemplateId(prev => tmplList.some(t => t.id === prev) ? prev : tmplList[0]?.id || '')
+      if (allBlueprints !== null) {
+        setBlueprints(Array.isArray(allBlueprints) ? allBlueprints : [])
+        setBlueprintsLoaded(true)
+      }
+      const preferredActiveId = (allBlueprints ?? []).find(bp =>
+        bp.status === 'PUBLISHED'
+        && bp.gateTemplateId != null
+        && (selectedSemesterId == null || bp.academicSemesterId === selectedSemesterId)
+        && tmplList.some(t => String(t.id) === String(bp.gateTemplateId)),
+      )?.gateTemplateId
+      setSelectedTemplateId(prev =>
+        tmplList.some(t => t.id === prev)
+          ? prev
+          : (preferredActiveId != null ? String(preferredActiveId) : tmplList[0]?.id || ''),
+      )
       setSelectedProjectId(prev => matrixList.some(p => p.projectId === prev) ? prev : matrixList[0]?.projectId || '')
       if (silent) {
         setReviewerGapRefresh(value => value + 1)
@@ -205,7 +257,7 @@ export function ReviewGateGovernancePage() {
     if (!options?.skipDeadlines) {
       void loadDeadlineRequests()
     }
-  }, [periodId, loadDeadlineRequests])
+  }, [periodId, selectedSemesterId, loadDeadlineRequests])
 
   const refreshDataSilently = useCallback(() => loadAllData({ silent: true }), [loadAllData])
 
@@ -369,8 +421,100 @@ export function ReviewGateGovernancePage() {
     }
   }
 
+  const currentSemesters = academicContext?.academic?.currentSemesters
+  const selectedSemester = academicContext?.academic?.selectedSemester
+  const semesterCodeById = useMemo(() => {
+    const map = new Map<number, string>()
+    for (const sem of currentSemesters ?? []) {
+      map.set(sem.id, sem.code)
+    }
+    if (selectedSemester) {
+      map.set(selectedSemester.id, selectedSemester.code)
+    }
+    return map
+  }, [currentSemesters, selectedSemester])
+
+  const templateUsageMap = useMemo(() => {
+    const byTemplateId = new Map<string, AcademicBlueprintDto[]>()
+    for (const bp of blueprints) {
+      if (bp.gateTemplateId == null) continue
+      const key = String(bp.gateTemplateId)
+      const list = byTemplateId.get(key)
+      if (list) list.push(bp)
+      else byTemplateId.set(key, [bp])
+    }
+
+    const result = new Map<string, TemplateUsageInfo>()
+    for (const tmpl of templates) {
+      const linked = byTemplateId.get(String(tmpl.id)) ?? []
+      const published = linked.filter(b => b.status === 'PUBLISHED')
+      const currentPublishedBlueprints = selectedSemesterId != null
+        ? published.filter(b => b.academicSemesterId === selectedSemesterId)
+        : published
+      const otherPublishedBlueprints = selectedSemesterId != null
+        ? published.filter(b => b.academicSemesterId !== selectedSemesterId)
+        : []
+      const pendingBlueprints = linked.filter(b => b.status === 'DRAFT' || b.status === 'IN_REVIEW')
+      const retiredBlueprints = linked.filter(b => b.status === 'RETIRED')
+      const activeTracks = Array.from(new Set(currentPublishedBlueprints.map(b => b.trackCode)))
+
+      let tier: TemplateUsageTier
+      if (tmpl.status !== 'PUBLISHED') {
+        tier = 'DRAFT'
+      } else if (currentPublishedBlueprints.length > 0) {
+        tier = 'ACTIVE_CURRENT'
+      } else if (otherPublishedBlueprints.length > 0) {
+        tier = 'ACTIVE_OTHER'
+      } else {
+        tier = 'UNUSED'
+      }
+
+      result.set(tmpl.id, {
+        tier,
+        currentPublishedBlueprints,
+        otherPublishedBlueprints,
+        pendingBlueprints,
+        retiredBlueprints,
+        activeTracks,
+      })
+    }
+    return result
+  }, [blueprints, templates, selectedSemesterId])
+
+  const sortedTemplates = useMemo(() => {
+    return [...templates].sort((a, b) => {
+      const tierA = templateUsageMap.get(a.id)?.tier ?? (a.status === 'PUBLISHED' ? 'UNUSED' : 'DRAFT')
+      const tierB = templateUsageMap.get(b.id)?.tier ?? (b.status === 'PUBLISHED' ? 'UNUSED' : 'DRAFT')
+      const diff = USAGE_TIER_ORDER[tierA] - USAGE_TIER_ORDER[tierB]
+      if (diff !== 0) return diff
+      const verDiff = (Number.parseFloat(b.version) || 0) - (Number.parseFloat(a.version) || 0)
+      if (verDiff !== 0) return verDiff
+      return b.id.localeCompare(a.id, undefined, { numeric: true })
+    })
+  }, [templates, templateUsageMap])
+
+  const activeCurrentTemplates = useMemo(
+    () => sortedTemplates.filter(t => templateUsageMap.get(t.id)?.tier === 'ACTIVE_CURRENT'),
+    [sortedTemplates, templateUsageMap],
+  )
+  const activeCurrentTrackLabels = useMemo(() => {
+    const tracks = new Set<AcademicTrackCode>()
+    for (const tmpl of activeCurrentTemplates) {
+      for (const track of templateUsageMap.get(tmpl.id)?.activeTracks ?? []) {
+        tracks.add(track)
+      }
+    }
+    return Array.from(tracks).map(code => TRACK_SHORT_LABELS[code] ?? code)
+  }, [activeCurrentTemplates, templateUsageMap])
+
   const publishedCount = templates.filter(t => t.status === 'PUBLISHED').length
   const draftCount = templates.filter(t => t.status !== 'PUBLISHED').length
+  const inUseCurrentCount = activeCurrentTemplates.length
+  const unusedOrOtherCount = templates.filter(t => {
+    const tier = templateUsageMap.get(t.id)?.tier
+    return tier === 'UNUSED' || tier === 'ACTIVE_OTHER'
+  }).length
+  const activeOtherCount = templates.filter(t => templateUsageMap.get(t.id)?.tier === 'ACTIVE_OTHER').length
   const pendingDeadlineCount = useMemo(
     () => deadlineRequests.filter(r => r.status === 'PENDING').length,
     [deadlineRequests],
@@ -395,20 +539,30 @@ export function ReviewGateGovernancePage() {
 
   const filteredTemplates = useMemo(() => {
     const q = templateSearch.trim().toLowerCase()
-    return templates.filter(tmpl => {
-      if (templateStatusFilter === 'PUBLISHED' && tmpl.status !== 'PUBLISHED') return false
+    return sortedTemplates.filter(tmpl => {
+      const usage = templateUsageMap.get(tmpl.id)
+      if (templateStatusFilter === 'IN_USE' && usage?.tier !== 'ACTIVE_CURRENT') return false
       if (templateStatusFilter === 'DRAFT' && tmpl.status === 'PUBLISHED') return false
+      if (templateStatusFilter === 'UNUSED' && usage?.tier !== 'UNUSED' && usage?.tier !== 'ACTIVE_OTHER') return false
       if (templateModeFilter !== 'ALL' && tmpl.mode !== templateModeFilter) return false
-      if (q && !`${tmpl.name} ${tmpl.code} ${tmpl.major ?? ''}`.toLowerCase().includes(q)) return false
+      if (q) {
+        const trackHaystack = (usage?.activeTracks ?? []).map(t => TRACK_SHORT_LABELS[t] ?? t).join(' ')
+        if (!`${tmpl.name} ${tmpl.code} ${tmpl.major ?? ''} ${trackHaystack}`.toLowerCase().includes(q)) return false
+      }
       return true
     })
-  }, [templates, templateSearch, templateStatusFilter, templateModeFilter])
+  }, [sortedTemplates, templateUsageMap, templateSearch, templateStatusFilter, templateModeFilter])
 
   const templatePager = useClientPagination(filteredTemplates, 10)
 
   const templateChips: ActiveFilterChip[] = []
   if (templateStatusFilter !== 'ALL') {
-    templateChips.push({ id: 'status', label: 'Trạng thái', value: templateStatusFilter === 'PUBLISHED' ? 'Đã công bố' : 'Bản nháp' })
+    const statusLabel = templateStatusFilter === 'IN_USE'
+      ? 'Đang áp dụng'
+      : templateStatusFilter === 'DRAFT'
+        ? 'Bản nháp'
+        : 'Chưa dùng / Cũ'
+    templateChips.push({ id: 'status', label: 'Phạm vi', value: statusLabel })
   }
   if (templateModeFilter !== 'ALL') {
     templateChips.push({ id: 'mode', label: 'Chế độ', value: templateModeFilter === 'SINGLE_MAJOR' ? 'Đơn ngành' : 'Liên ngành' })
@@ -521,20 +675,159 @@ export function ReviewGateGovernancePage() {
         <>
           {/* TAB 1: OVERVIEW / TEMPLATES LIBRARY */}
           {activeTab === 'overview' && (
-            <div className="space-y-6">
+            <div className="space-y-5 pb-24">
               <StatTileRow
                 tiles={[
-                  { icon: 'calendar_month', label: 'Kỳ học áp dụng', value: resolvedPeriodLabel, hero: true, caption: resolvedPeriodCaption },
-                  { icon: 'library_books', label: 'Mẫu tiến trình', value: templates.length, tone: 'info', caption: `${publishedCount} đã công bố · ${draftCount} bản nháp.` },
-                  { icon: 'flag', label: 'Số cổng tiêu chuẩn', value: templates.length > 0 ? `${templates[0].gatesCount < 10 ? '0' : ''}${templates[0].gatesCount} cổng` : 'Chưa cấu hình', tone: 'neutral', caption: 'Cấu trúc kiểm duyệt tiến độ đồ án.' },
-                  { icon: 'verified', label: 'Mẫu đã công bố', value: publishedCount, tone: publishedCount > 0 ? 'success' : 'warning', caption: draftCount > 0 ? `${draftCount} bản nháp đang chỉnh sửa.` : 'Sẵn sàng áp dụng cho sinh viên.' },
+                  { icon: 'calendar_month', label: 'Kỳ học đang chọn', value: resolvedPeriodLabel, hero: true, caption: resolvedPeriodCaption },
+                  {
+                    icon: 'check_circle',
+                    label: 'Đang áp dụng kỳ này',
+                    value: templates.length === 0 ? 'Chưa cấu hình' : (blueprintsLoaded ? `${inUseCurrentCount} mẫu` : `${publishedCount} đã công bố`),
+                    tone: templates.length === 0 ? 'neutral' : (blueprintsLoaded ? (inUseCurrentCount > 0 ? 'success' : 'warning') : 'success'),
+                    caption: templates.length === 0
+                      ? 'Cấu trúc kiểm duyệt tiến độ đồ án.'
+                      : blueprintsLoaded
+                        ? (activeCurrentTrackLabels.length > 0 ? `Phủ: ${activeCurrentTrackLabels.join(' · ')}` : 'Chưa gắn vào Khung kế hoạch kỳ này.')
+                        : `${draftCount} bản nháp đang chỉnh sửa.`,
+                  },
+                  {
+                    icon: 'edit_note',
+                    label: 'Bản nháp đang soạn',
+                    value: draftCount,
+                    tone: draftCount > 0 ? 'warning' : 'neutral',
+                    caption: draftCount > 0 ? 'Có thể sửa trực tiếp hoặc xóa nháp.' : 'Không có bản nháp tồn đọng.',
+                  },
+                  {
+                    icon: 'inventory_2',
+                    label: 'Chưa dùng / Bản cũ',
+                    value: blueprintsLoaded ? unusedOrOtherCount : templates.length,
+                    tone: 'neutral',
+                    caption: blueprintsLoaded
+                      ? (activeOtherCount > 0 ? `${activeOtherCount} mẫu dùng ở kỳ khác · ${unusedOrOtherCount - activeOtherCount} chưa gắn.` : 'Các mẫu đã công bố nhưng không áp dụng kỳ này.')
+                      : `${publishedCount} mẫu đã công bố trong kho.`,
+                  },
                 ]}
               />
+
+              {/* Active-in-semester Spotlight */}
+              {blueprintsLoaded && activeCurrentTemplates.length > 0 && (
+                <section
+                  aria-label="Mẫu cổng đang áp dụng cho học kỳ hiện tại"
+                  className="rounded-xl border border-status-success-border bg-status-success-bg/35 p-4 shadow-2xs space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex h-2.5 w-2.5 rounded-full bg-status-success-text" aria-hidden="true" />
+                      <h3 className="text-sm font-bold text-ink">
+                        Đang áp dụng cho học kỳ {resolvedPeriodLabel}
+                      </h3>
+                      <span className="rounded-full border border-status-success-border bg-card px-2 py-0.5 text-xs font-semibold text-status-success-text">
+                        {activeCurrentTemplates.length} mẫu
+                      </span>
+                    </div>
+                    <Link
+                      to="/department/blueprints"
+                      className="inline-flex items-center gap-1 rounded-md border border-status-success-border bg-card px-3 py-1.5 text-xs font-semibold text-status-success-text transition-colors hover:bg-status-success-bg"
+                    >
+                      <span>Đổi mẫu tại Khung kế hoạch (Blueprint)</span>
+                      <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
+                    </Link>
+                  </div>
+
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {activeCurrentTemplates.map(tmpl => {
+                      const usage = templateUsageMap.get(tmpl.id)
+                      const nextVerNum = Math.floor(Number.parseFloat(tmpl.version) || 1) + 1
+                      return (
+                        <div
+                          key={`active-${tmpl.id}`}
+                          className="flex flex-col justify-between gap-3 rounded-lg border border-status-success-border bg-card p-3.5 shadow-2xs"
+                        >
+                          <div className="space-y-2">
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <strong className="text-sm font-bold text-ink">{tmpl.name}</strong>
+                                  <span className="rounded border border-hairline bg-canvas px-1.5 py-0.5 font-mono text-xs font-semibold text-ink-soft">
+                                    v{tmpl.version}
+                                  </span>
+                                  <span className="rounded border border-hairline bg-canvas px-1.5 py-0.5 text-xs font-medium text-ink-soft">
+                                    {tmpl.gatesCount} cổng
+                                  </span>
+                                </div>
+                                <div className="mt-0.5 font-mono text-xs text-ink-muted">{tmpl.code}</div>
+                              </div>
+                            </div>
+
+                            {usage && usage.activeTracks.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-xs font-medium text-ink-muted">Đường chạy đang dùng:</span>
+                                {usage.activeTracks.map(track => (
+                                  <span
+                                    key={track}
+                                    className="inline-flex items-center rounded-full border border-status-success-border bg-status-success-bg px-2.5 py-0.5 text-xs font-semibold text-status-success-text"
+                                  >
+                                    {TRACK_SHORT_LABELS[track] ?? track}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-hairline pt-2.5">
+                            <button
+                              type="button"
+                              onClick={() => handleCloneTemplate(tmpl)}
+                              className="min-h-9 rounded-md border border-hairline bg-card px-3 py-1 text-xs font-semibold text-ink-soft hover:bg-canvas"
+                            >
+                              Nhân bản v{nextVerNum}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedTemplateId(tmpl.id)
+                                setActiveTab('builder')
+                              }}
+                              className="inline-flex min-h-9 items-center gap-1 rounded-md bg-primary px-3 py-1 text-xs font-semibold text-white hover:bg-primary-hover"
+                            >
+                              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">visibility</span>
+                              <span>Xem cấu trúc cổng</span>
+                            </button>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </section>
+              )}
+
+              {blueprintsLoaded && selectedSemesterId != null && activeCurrentTemplates.length === 0 && templates.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-status-warning-border bg-status-warning-bg/60 p-4 text-xs text-status-warning-text">
+                  <div className="flex items-start gap-2.5">
+                    <span className="material-symbols-outlined mt-0.5 text-[18px]" aria-hidden="true">info</span>
+                    <div>
+                      <strong className="block text-sm text-ink">Học kỳ {resolvedPeriodLabel} chưa gắn Mẫu cổng nào đang hiệu lực</strong>
+                      <span>Hãy công bố một mẫu bên dưới rồi chọn gắn vào Khung kế hoạch học vụ (Blueprint) để áp dụng cho các nhóm.</span>
+                    </div>
+                  </div>
+                  <Link
+                    to="/department/blueprints"
+                    className="inline-flex min-h-9 items-center gap-1 rounded-md border border-status-warning-border bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:bg-canvas"
+                  >
+                    Mở Khung kế hoạch (Blueprint) →
+                  </Link>
+                </div>
+              )}
 
               {/* Template Library Table */}
               <div className="rounded-xl border border-hairline bg-card shadow-xs overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline p-4">
-                  <h3 className="text-sm font-bold text-ink">Danh mục Mẫu Tiến trình Thẩm định</h3>
+                  <div>
+                    <h3 className="text-sm font-bold text-ink">Danh mục Mẫu Tiến trình Thẩm định</h3>
+                    <p className="mt-0.5 text-xs text-ink-muted">
+                      Mẫu đang áp dụng cho kỳ hiện tại được ghim lên đầu; mẫu cũ hoặc chưa gắn Blueprint nằm phía dưới để dễ phân biệt.
+                    </p>
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
@@ -570,7 +863,7 @@ export function ReviewGateGovernancePage() {
                       setActiveTab('builder')
                       setNotice('Đã tạo bản nháp tiến trình mới. Vui lòng thiết lập cấu trúc cổng kiểm duyệt và lưu bản nháp.')
                     }}
-                    className="min-h-10 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-primary-hover cursor-pointer"
+                    className="min-h-10 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-primary-hover cursor-pointer"
                   >
                     ＋ Tạo Mẫu Tiến trình Mới
                   </button>
@@ -582,16 +875,17 @@ export function ReviewGateGovernancePage() {
                     search={templateSearch}
                     onSearchChange={setTemplateSearch}
                     searchLabel="Tìm mẫu tiến trình"
-                    searchPlaceholder="Tìm theo tên mẫu, mã mẫu hoặc chuyên ngành..."
+                    searchPlaceholder="Tìm theo tên mẫu, mã mẫu hoặc đường chạy..."
                     debounceMs={0}
                     tabs={[
                       { value: 'ALL', label: 'Tất cả', count: templates.length },
-                      { value: 'PUBLISHED', label: 'Đã công bố', count: publishedCount },
+                      ...(blueprintsLoaded ? [{ value: 'IN_USE', label: 'Đang áp dụng', count: inUseCurrentCount }] : []),
                       { value: 'DRAFT', label: 'Bản nháp', count: draftCount },
+                      ...(blueprintsLoaded ? [{ value: 'UNUSED', label: 'Chưa dùng / Cũ', count: unusedOrOtherCount }] : []),
                     ]}
                     activeTab={templateStatusFilter}
-                    onTabChange={v => setTemplateStatusFilter(v as 'ALL' | 'PUBLISHED' | 'DRAFT')}
-                    tabsLabel="Lọc mẫu tiến trình theo trạng thái"
+                    onTabChange={v => setTemplateStatusFilter(v as 'ALL' | 'IN_USE' | 'DRAFT' | 'UNUSED')}
+                    tabsLabel="Lọc mẫu tiến trình theo tình trạng áp dụng"
                     controls={
                       <label className="ft-select-wrap">
                         <span className="sr-only">Chế độ mẫu</span>
@@ -632,82 +926,163 @@ export function ReviewGateGovernancePage() {
                   </div>
                 ) : (
                 <div className="overflow-x-auto">
-                  <Table className="w-full min-w-[640px] text-left text-xs">
+                  <Table className="w-full min-w-[720px] text-left text-xs">
                     <TableHead className="font-semibold uppercase tracking-wider text-ink-muted">
                       <tr>
-                        <th className="py-3 px-4">Tên Mẫu Tiến trình</th>
-                        <th className="py-3 px-4">Chế độ / Ngành</th>
-                        <th className="py-3 px-3 text-center">Số cổng</th>
-                        <th className="py-3 px-3 text-center">Phiên bản</th>
-                        <th className="py-3 px-3 text-center">Trạng thái</th>
+                        <th className="py-3 px-4">Mẫu tiến trình</th>
+                        <th className="py-3 px-4">Tình trạng áp dụng</th>
+                        <th className="py-3 px-3 text-center">Phát hành</th>
                         <th className="py-3 px-4 text-right">Thao tác</th>
                       </tr>
                     </TableHead>
                     <tbody className="divide-y divide-hairline text-ink-soft">
-                      {templatePager.paginatedItems.map(tmpl => (
-                        <tr key={tmpl.id} className="hover:bg-canvas">
-                          <td className="py-3.5 px-4">
-                            <strong className="block font-bold text-ink">{tmpl.name}</strong>
-                            <span className="text-xs text-ink-muted font-mono">{tmpl.code}</span>
-                          </td>
-                          <td className="py-3.5 px-4">
-                            <span className="block font-semibold text-ink">
-                              {tmpl.mode === 'SINGLE_MAJOR' ? 'Đơn ngành' : 'Liên ngành'}
-                            </span>
-                            {tmpl.major && tmpl.major !== 'INTERDISCIPLINARY' && tmpl.major !== 'SINGLE_MAJOR' && (
-                              <span className="text-xs text-ink-muted">{tmpl.major}</span>
-                            )}
-                          </td>
-                          <td className="py-3.5 px-3 text-center font-bold">{tmpl.gatesCount}</td>
-                          <td className="py-3.5 px-3 text-center font-mono">v{tmpl.version}</td>
-                          <td className="py-3.5 px-3 text-center whitespace-nowrap">
-                            <span
-                              className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold border ${
-                                tmpl.status === 'PUBLISHED'
-                                  ? 'bg-status-success-bg text-status-success-text border-status-success-border'
-                                  : 'bg-status-warning-bg text-status-warning-text border-status-warning-border'
-                              }`}
-                            >
-                              {tmpl.status === 'PUBLISHED' ? 'ĐÃ CÔNG BỐ' : 'BẢN NHÁP'}
-                            </span>
-                          </td>
-                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center justify-end gap-2">
-                            {tmpl.status === 'PUBLISHED' && (
-                              <button
-                                type="button"
-                                onClick={() => handleCloneTemplate(tmpl)}
-                                className="min-h-9 whitespace-nowrap rounded-md border border-hairline px-2.5 py-1 font-semibold text-ink-soft hover:bg-canvas"
-                                title="Nhân bản tạo phiên bản nháp mới"
+                      {templatePager.paginatedItems.map(tmpl => {
+                        const usage = templateUsageMap.get(tmpl.id)
+                        const tier = usage?.tier ?? (tmpl.status === 'PUBLISHED' ? 'UNUSED' : 'DRAFT')
+                        const isActiveCurrent = tier === 'ACTIVE_CURRENT'
+                        const isDraft = tmpl.status !== 'PUBLISHED'
+                        const rowAccent = isActiveCurrent
+                          ? 'bg-status-success-bg/25 hover:bg-status-success-bg/40 border-l-4 border-l-status-success-text'
+                          : isDraft
+                            ? 'hover:bg-canvas border-l-4 border-l-status-warning-text'
+                            : 'hover:bg-canvas border-l-4 border-l-transparent'
+
+                        return (
+                          <tr key={tmpl.id} className={`transition-colors ${rowAccent}`}>
+                            <td className="py-3.5 px-4 align-top">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <strong className={`text-sm font-bold ${tier === 'UNUSED' || tier === 'ACTIVE_OTHER' ? 'text-ink-soft' : 'text-ink'}`}>
+                                  {tmpl.name}
+                                </strong>
+                                <span className="rounded border border-hairline bg-canvas px-1.5 py-0.5 font-mono text-xs font-semibold text-ink-soft">
+                                  v{tmpl.version}
+                                </span>
+                                <span className="rounded border border-hairline bg-canvas px-1.5 py-0.5 text-xs font-medium text-ink-muted">
+                                  {tmpl.gatesCount} cổng
+                                </span>
+                              </div>
+                              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+                                <span className="font-mono">{tmpl.code}</span>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-medium text-ink-soft">
+                                  {tmpl.mode === 'SINGLE_MAJOR' ? 'Đơn ngành' : 'Liên ngành'}
+                                  {tmpl.major && tmpl.major !== 'INTERDISCIPLINARY' && tmpl.major !== 'SINGLE_MAJOR' ? ` · ${tmpl.major}` : ''}
+                                </span>
+                              </div>
+                            </td>
+
+                            <td className="py-3.5 px-4 align-top">
+                              {tier === 'ACTIVE_CURRENT' && usage ? (
+                                <div className="space-y-1.5">
+                                  <span className="inline-flex items-center gap-1.5 rounded-full border border-status-success-border bg-status-success-bg px-2.5 py-0.5 text-xs font-bold text-status-success-text">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-status-success-text" aria-hidden="true" />
+                                    Đang áp dụng
+                                  </span>
+                                  <div className="flex flex-wrap gap-1">
+                                    {usage.activeTracks.map(track => (
+                                      <span
+                                        key={track}
+                                        className="rounded border border-status-success-border/70 bg-card px-2 py-0.5 text-xs font-medium text-ink-soft"
+                                      >
+                                        {TRACK_SHORT_LABELS[track] ?? track}
+                                      </span>
+                                    ))}
+                                  </div>
+                                </div>
+                              ) : tier === 'ACTIVE_OTHER' && usage ? (
+                                <div className="space-y-1">
+                                  <span className="inline-flex items-center gap-1.5 rounded-full border border-status-info-border bg-status-info-bg px-2.5 py-0.5 text-xs font-semibold text-status-info-text">
+                                    Dùng ở kỳ khác
+                                  </span>
+                                  <div className="text-xs text-ink-muted">
+                                    {Array.from(new Set(usage.otherPublishedBlueprints.map(b => semesterCodeById.get(b.academicSemesterId) ?? `Kỳ #${b.academicSemesterId}`))).join(', ')}
+                                  </div>
+                                </div>
+                              ) : isDraft ? (
+                                <div className="space-y-1">
+                                  <span className="inline-flex items-center gap-1 rounded-full border border-status-warning-border bg-status-warning-bg px-2.5 py-0.5 text-xs font-semibold text-status-warning-text">
+                                    Chưa công bố
+                                  </span>
+                                  <div className="text-xs text-ink-muted">Đang soạn nháp, chưa thể áp dụng</div>
+                                </div>
+                              ) : (
+                                <div className="space-y-1">
+                                  <span className="inline-flex items-center gap-1 rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-xs font-semibold text-ink-muted">
+                                    Không áp dụng
+                                  </span>
+                                  <div className="text-xs text-ink-muted">
+                                    {!blueprintsLoaded
+                                      ? 'Chưa kiểm tra liên kết Blueprint'
+                                      : usage && usage.pendingBlueprints.length > 0
+                                        ? 'Chỉ mới gắn ở Blueprint đang chờ duyệt'
+                                        : usage && usage.retiredBlueprints.length > 0
+                                          ? 'Bản cũ (Blueprint đã bị thay thế)'
+                                          : 'Chưa gắn vào Khung kế hoạch kỳ này'}
+                                  </div>
+                                </div>
+                              )}
+                            </td>
+
+                            <td className="py-3.5 px-3 text-center align-top whitespace-nowrap">
+                              <span
+                                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold border ${
+                                  tmpl.status === 'PUBLISHED'
+                                    ? 'bg-status-success-bg text-status-success-text border-status-success-border'
+                                    : 'bg-status-warning-bg text-status-warning-text border-status-warning-border'
+                                }`}
                               >
-                                Nhân bản
-                              </button>
-                            )}
-                            {tmpl.status === 'DRAFT' && (
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => void handleDeleteDraftTemplate(tmpl)}
-                                className="min-h-9 whitespace-nowrap rounded-md border border-status-error-border bg-card px-2.5 py-1 font-semibold text-status-error-text hover:bg-status-error-bg disabled:opacity-50"
-                                title="Xóa bản nháp tiến trình này"
-                              >
-                                Xóa nháp
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedTemplateId(tmpl.id)
-                                setActiveTab('builder')
-                              }}
-                              className="min-h-9 whitespace-nowrap rounded-md border border-hairline px-3 py-1 font-semibold text-primary hover:bg-canvas"
-                            >
-                              Thiết kế cổng ↗
-                            </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
+                                {tmpl.status === 'PUBLISHED' && (
+                                  <span className="material-symbols-outlined text-[13px]" aria-hidden="true">lock</span>
+                                )}
+                                {tmpl.status === 'PUBLISHED' ? 'Đã công bố' : 'Bản nháp'}
+                              </span>
+                            </td>
+
+                            <td className="py-3.5 px-4 text-right align-top whitespace-nowrap">
+                              <div className="inline-flex items-center justify-end gap-2">
+                                {tmpl.status === 'PUBLISHED' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCloneTemplate(tmpl)}
+                                    className="min-h-9 whitespace-nowrap rounded-md border border-hairline bg-card px-2.5 py-1 font-semibold text-ink-soft hover:bg-canvas"
+                                    title="Nhân bản tạo phiên bản nháp mới"
+                                  >
+                                    Nhân bản
+                                  </button>
+                                )}
+                                {tmpl.status === 'DRAFT' && (
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => void handleDeleteDraftTemplate(tmpl)}
+                                    className="min-h-9 whitespace-nowrap rounded-md border border-status-error-border bg-card px-2.5 py-1 font-semibold text-status-error-text hover:bg-status-error-bg disabled:opacity-50"
+                                    title="Xóa bản nháp tiến trình này"
+                                  >
+                                    Xóa nháp
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedTemplateId(tmpl.id)
+                                    setActiveTab('builder')
+                                  }}
+                                  className={`inline-flex min-h-9 items-center gap-1 whitespace-nowrap rounded-md px-3 py-1 font-semibold ${
+                                    isActiveCurrent
+                                      ? 'bg-primary text-white hover:bg-primary-hover'
+                                      : 'border border-hairline bg-card text-primary hover:bg-canvas'
+                                  }`}
+                                >
+                                  <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                                    {isDraft ? 'tune' : 'visibility'}
+                                  </span>
+                                  <span>{isDraft ? 'Thiết kế cổng' : 'Xem cổng'}</span>
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      })}
                     </tbody>
                   </Table>
                 </div>
@@ -730,26 +1105,95 @@ export function ReviewGateGovernancePage() {
 
           {/* TAB 2: BUILDER */}
           {activeTab === 'builder' && currentTemplate && (
-            <>
-            {/^\d+$/.test(currentTemplate.id) &&
-              <GateWorkbookPanel template={currentTemplate} dirty={dirtyTemplateIds.has(currentTemplate.id)}
-                onSaved={updated => {
-                  setTemplates(previous => previous.map(item => item.id === updated.id ? updated : item))
-                  setNotice('Đã lưu mẫu Gate từ workbook. Tải lại workbook sẽ có dữ liệu mới nhất.')
-                }} />}
-            <ReviewGateBuilder
-              key={currentTemplate.id}
-              template={currentTemplate}
-              majors={currentTemplate.mode === 'INTERDISCIPLINARY' ? availableMajors : departmentMajors}
-              onChange={handleTemplateChange}
-              onSaveDraft={handleSaveDraft}
-              onPublish={handlePublish}
-              onClone={handleCloneTemplate}
-              onDeleteDraft={tmpl => void handleDeleteDraftTemplate(tmpl)}
-              busy={busy}
-              formError={error}
-            />
-            </>
+            <div className="space-y-4 pb-24">
+              {/* Quick Template Switcher + Usage Status Strip */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-card px-4 py-3 shadow-2xs">
+                <div className="flex flex-wrap items-center gap-3 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('overview')}
+                    className="inline-flex min-h-9 items-center gap-1 rounded-md border border-hairline bg-canvas px-2.5 py-1 text-xs font-semibold text-ink-soft hover:bg-card hover:text-ink"
+                  >
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
+                    <span>Danh sách mẫu</span>
+                  </button>
+                  <label className="flex flex-wrap items-center gap-2 text-xs font-semibold text-ink-soft">
+                    <span>Đang mở:</span>
+                    <select
+                      aria-label="Chuyển nhanh mẫu tiến trình"
+                      value={currentTemplate.id}
+                      onChange={e => setSelectedTemplateId(e.target.value)}
+                      className="min-h-9 max-w-[380px] rounded-md border border-line-strong bg-canvas px-2.5 py-1 text-xs font-medium text-ink"
+                    >
+                      {sortedTemplates.map(t => {
+                        const tTier = templateUsageMap.get(t.id)?.tier
+                        const prefix = tTier === 'ACTIVE_CURRENT'
+                          ? '[Đang dùng] '
+                          : t.status !== 'PUBLISHED'
+                            ? '[Bản nháp] '
+                            : tTier === 'ACTIVE_OTHER'
+                              ? '[Kỳ khác] '
+                              : '[Chưa dùng] '
+                        return (
+                          <option key={t.id} value={t.id}>
+                            {prefix}{t.code} · v{t.version} ({t.gatesCount} cổng)
+                          </option>
+                        )
+                      })}
+                    </select>
+                  </label>
+                </div>
+
+                {(() => {
+                  const curUsage = templateUsageMap.get(currentTemplate.id)
+                  if (curUsage?.tier === 'ACTIVE_CURRENT') {
+                    return (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-status-success-border bg-status-success-bg px-2.5 py-1 text-xs font-bold text-status-success-text">
+                          <span className="h-1.5 w-1.5 rounded-full bg-status-success-text" aria-hidden="true" />
+                          Đang áp dụng ({curUsage.activeTracks.map(tr => TRACK_SHORT_LABELS[tr] ?? tr).join(' · ')})
+                        </span>
+                      </div>
+                    )
+                  }
+                  if (currentTemplate.status === 'PUBLISHED' && blueprintsLoaded) {
+                    return (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full border border-hairline bg-canvas px-2.5 py-1 text-xs font-semibold text-ink-muted">
+                          {curUsage?.tier === 'ACTIVE_OTHER' ? 'Đang dùng ở kỳ khác' : 'Chưa áp dụng cho kỳ này'}
+                        </span>
+                        <Link
+                          to="/department/blueprints"
+                          className="text-xs font-semibold text-primary hover:underline"
+                        >
+                          Gắn vào Blueprint →
+                        </Link>
+                      </div>
+                    )
+                  }
+                  return null
+                })()}
+              </div>
+
+              {/^\d+$/.test(currentTemplate.id) &&
+                <GateWorkbookPanel template={currentTemplate} dirty={dirtyTemplateIds.has(currentTemplate.id)}
+                  onSaved={updated => {
+                    setTemplates(previous => previous.map(item => item.id === updated.id ? updated : item))
+                    setNotice('Đã lưu mẫu Gate từ workbook. Tải lại workbook sẽ có dữ liệu mới nhất.')
+                  }} />}
+              <ReviewGateBuilder
+                key={currentTemplate.id}
+                template={currentTemplate}
+                majors={currentTemplate.mode === 'INTERDISCIPLINARY' ? availableMajors : departmentMajors}
+                onChange={handleTemplateChange}
+                onSaveDraft={handleSaveDraft}
+                onPublish={handlePublish}
+                onClone={handleCloneTemplate}
+                onDeleteDraft={tmpl => void handleDeleteDraftTemplate(tmpl)}
+                busy={busy}
+                formError={error}
+              />
+            </div>
           )}
 
           {activeTab === 'builder' && !currentTemplate && <p role="status" className="rounded-lg border border-hairline bg-card p-5 text-sm text-ink-soft">Chưa có mẫu tiến trình để thiết kế. Hãy tạo mẫu từ thư viện Mẫu Tiến trình.</p>}
