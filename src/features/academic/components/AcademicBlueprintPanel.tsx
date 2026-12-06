@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ImpactDiffSheet } from '../../../components/ui/WorkspacePrimitives'
+import { getMilestoneTemplates, type MilestoneTemplate } from '../../milestones/milestone-templates-api'
 import * as api from '../api/academic-blueprints-api'
 import { ERROR_CODE_MAP, humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { BlueprintDraftModal } from './BlueprintDraftModal'
@@ -127,6 +128,7 @@ export function AcademicBlueprintPanel({
   onOpenCalendar,
 }: AcademicBlueprintPanelProps) {
   const [blueprints, setBlueprints] = useState<api.AcademicBlueprintDto[]>([])
+  const [milestoneTemplates, setMilestoneTemplates] = useState<MilestoneTemplate[]>([])
   const [readiness, setReadiness] = useState<api.SemesterReadinessDto | null>(null)
   const [loading, setLoading] = useState(true)
   const [dryRun, setDryRun] = useState<api.BlueprintDryRunDiffDto | null>(null)
@@ -144,17 +146,23 @@ export function AcademicBlueprintPanel({
     () => new Map(departments.map(d => [d.id, `${d.name} (${d.code})`])),
     [departments],
   )
+  const milestoneTemplateNameById = useMemo(
+    () => new Map(milestoneTemplates.map(ms => [ms.id, ms.name])),
+    [milestoneTemplates],
+  )
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true)
     try {
-      const [bps, ready] = await Promise.all([
+      const [bps, ready, msTemplates] = await Promise.all([
         api.listAcademicBlueprints({ semesterId }),
         api.getSemesterBlueprintReadiness(semesterId),
+        getMilestoneTemplates().catch(() => [] as MilestoneTemplate[]),
       ])
       if (signal?.aborted) return
       setBlueprints(bps)
       setReadiness(ready)
+      setMilestoneTemplates(msTemplates)
       setError(null)
     } catch (reason) {
       if (signal?.aborted) return
@@ -439,6 +447,11 @@ export function AcademicBlueprintPanel({
                       {intCodes.length > 0 && (
                         <span className="font-medium text-tag-se">· Tích hợp: {intCodes.join(', ')}</span>
                       )}
+                      {bp.milestoneTemplateId && (
+                        <span className="font-medium text-ink-soft">
+                          · Mẫu mốc: {milestoneTemplateNameById.get(bp.milestoneTemplateId) ?? `#${bp.milestoneTemplateId}`}
+                        </span>
+                      )}
                       {bp.gateTemplateId && <span>· Mẫu cổng #{bp.gateTemplateId}</span>}
                       {bp.rubricId && <span>· Bộ tiêu chí #{bp.rubricId}</span>}
                     </div>
@@ -587,7 +600,8 @@ export function AcademicBlueprintPanel({
       {dryRun && (
         <div className="rounded-lg border border-hairline bg-canvas p-4 space-y-2 text-xs" data-testid="blueprint-dry-run-diff">
           <div className="font-semibold text-ink">
-            Kết quả mô phỏng áp dụng (Không ghi CSDL) — Phiên bản v{dryRun.blueprintVersion} · {dryRun.gates.length} Cổng · {dryRun.sprints.length} Sprint · {dryRun.coreTasks.length} Công việc lõi
+            Kết quả mô phỏng áp dụng (Không ghi CSDL) — Phiên bản v{dryRun.blueprintVersion} · {dryRun.gates.length} Cổng · {dryRun.milestones.length} Mốc · {dryRun.sprints.length} Sprint
+            {dryRun.coreTasks.length > 0 ? ` · ${dryRun.coreTasks.length} Công việc lõi` : ' · 0 task sẵn (Trưởng nhóm tự tạo)'}
           </div>
           {dryRun.preservedCustomizedItems.length > 0 && (
             <div className="text-status-success-text">

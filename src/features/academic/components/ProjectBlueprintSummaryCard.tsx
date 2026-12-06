@@ -178,7 +178,11 @@ export function ProjectBlueprintSummaryCard({
           <div className="flex flex-wrap gap-3 text-ink-soft">
             <span>Cổng kiểm duyệt: <strong className="text-ink">{gateRules.length}</strong></span>
             <span>Sprint mẫu: <strong className="text-ink">{sprintCount}</strong></span>
-            <span>Công việc lõi: <strong className="text-ink">{coreTaskCount}</strong></span>
+            {coreTaskCount > 0 ? (
+              <span>Công việc lõi: <strong className="text-ink">{coreTaskCount}</strong></span>
+            ) : (
+              <span>Công việc (task): <strong className="text-ink">Trưởng nhóm tự tạo</strong></span>
+            )}
           </div>
 
           {integrationItems.length > 0 && (
@@ -191,7 +195,11 @@ export function ProjectBlueprintSummaryCard({
           {audience === 'student' && (
             <ul className="list-disc pl-4 space-y-1 text-ink-muted">
               <li>Hạn nộp 3 cổng kiểm duyệt được hệ thống tự động tính theo <strong>ngày làm việc</strong> (đã trừ Thứ 7, Chủ nhật và ngày nghỉ lễ của học kỳ).</li>
-              <li>Các <strong>công việc lõi</strong> sinh ra từ khung này gắn liền với cổng kiểm duyệt nên bị khóa, sinh viên không thể xóa.</li>
+              {coreTaskCount > 0 ? (
+                <li>Các <strong>công việc lõi</strong> sinh ra từ khung này gắn liền với cổng kiểm duyệt nên bị khóa, sinh viên không thể xóa.</li>
+              ) : (
+                <li>Các <strong>mốc tiến độ và Sprint</strong> được khởi tạo tự động theo khung học vụ; Trưởng nhóm chủ động tạo và phân công công việc (task) cho từng mốc.</li>
+              )}
               <li>Nếu nhóm có lý do chính đáng cần lùi hạn nộp cổng, Trưởng nhóm hoặc GVHD hãy gửi <strong>Đề nghị dời hạn</strong> ở mục bên dưới để Khoa chủ trì phê duyệt.</li>
             </ul>
           )}
@@ -201,7 +209,8 @@ export function ProjectBlueprintSummaryCard({
       {dryRun && (
         <div className="rounded-lg border border-hairline bg-canvas p-3 space-y-2 text-xs" data-testid="governance-blueprint-dry-run">
           <div className="font-semibold text-ink">
-            Mô phỏng áp dụng (chưa ghi dữ liệu) — Blueprint v{dryRun.blueprintVersion}: {dryRun.gates.length} cổng kiểm duyệt, {dryRun.sprints.length} Sprint, {dryRun.coreTasks.length} công việc lõi
+            Mô phỏng áp dụng (chưa ghi dữ liệu) — Blueprint v{dryRun.blueprintVersion}: {dryRun.gates.length} cổng kiểm duyệt, {dryRun.milestones.length} mốc tiến độ, {dryRun.sprints.length} Sprint
+            {dryRun.coreTasks.length > 0 ? `, ${dryRun.coreTasks.length} công việc lõi` : ', không tạo sẵn task'}
           </div>
           {dryRun.preservedCustomizedItems.length > 0 && (
             <p className="text-status-success-text">

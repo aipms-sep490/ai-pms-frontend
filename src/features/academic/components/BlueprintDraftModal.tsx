@@ -46,26 +46,15 @@ const STATUS_VI: Record<string, string> = {
 }
 
 function buildDefaultMilestone(firstGate?: api.BlueprintGateRule): api.BlueprintMilestoneRule {
-  const gateCode = firstGate?.code || 'G1'
   const dueDays = firstGate?.submissionOffsetWorkingDays ?? 10
   return {
     originId: 'MS-G1',
     title: 'Hoàn thiện hồ sơ G1',
-    description: 'Mốc chuẩn hóa từ Khung kế hoạch học vụ',
+    description: 'Mốc dự phòng khi chưa chọn Mẫu mốc tiến độ',
     startOffsetWorkingDays: 0,
     dueOffsetWorkingDays: dueDays,
     sortOrder: 1,
-    coreTasks: [
-      {
-        originId: 'TASK-G1-CORE',
-        title: 'Nộp gói minh chứng bắt buộc G1',
-        description: 'Công việc lõi bắt buộc gắn với cổng kiểm duyệt, sinh viên không thể xóa.',
-        priority: 'HIGH',
-        isCoreGateTask: true,
-        gateCode,
-        dueOffsetWorkingDays: dueDays,
-      },
-    ],
+    coreTasks: [],
   }
 }
 
@@ -99,10 +88,7 @@ export function BlueprintDraftModal({
     editing?.config.sprintRules?.length ? editing.config.sprintRules : DEFAULT_SPRINTS,
   )
   const initialMilestone = editing?.config.milestoneRules?.[0] ?? buildDefaultMilestone(editing?.config.gateRules?.[0] ?? DEFAULT_GATES[0])
-  const initialCoreTask = initialMilestone.coreTasks?.[0] ?? buildDefaultMilestone(editing?.config.gateRules?.[0] ?? DEFAULT_GATES[0]).coreTasks![0]
   const [milestoneTitle, setMilestoneTitle] = useState(initialMilestone.title)
-  const [coreTaskTitle, setCoreTaskTitle] = useState(initialCoreTask.title)
-  const [coreTaskGateCode, setCoreTaskGateCode] = useState(initialCoreTask.gateCode || 'G1')
 
   const initialIntegrationDeliverables: api.BlueprintIntegrationDeliverableRule[] = editing?.config.integrationDeliverables?.length
     ? editing.config.integrationDeliverables
@@ -212,33 +198,27 @@ export function BlueprintDraftModal({
       }
     })
 
-    const targetGateForCore = normalizedGates.find(g => g.code === coreTaskGateCode) ?? normalizedGates[0]
-    const gateChanged = (targetGateForCore?.code || 'G1') !== (initialCoreTask.gateCode || 'G1')
-    const preservedExtraMilestones = (editing?.config.milestoneRules ?? []).slice(1)
-    const primaryMilestone: api.BlueprintMilestoneRule = {
-      originId: initialMilestone.originId || 'MS-G1',
-      title: milestoneTitle.trim() || 'Hoàn thiện hồ sơ G1',
-      description: initialMilestone.description || 'Mốc chuẩn hóa từ Khung kế hoạch học vụ',
-      startOffsetWorkingDays: initialMilestone.startOffsetWorkingDays ?? 0,
-      dueOffsetWorkingDays: isEdit && !gateChanged && initialMilestone.dueOffsetWorkingDays != null
-        ? initialMilestone.dueOffsetWorkingDays
-        : (targetGateForCore?.submissionOffsetWorkingDays ?? 10),
-      sortOrder: initialMilestone.sortOrder ?? 1,
-      coreTasks: [
-        {
-          originId: initialCoreTask.originId || 'TASK-G1-CORE',
-          title: coreTaskTitle.trim() || 'Nộp gói minh chứng bắt buộc G1',
-          description: initialCoreTask.description || 'Công việc lõi bắt buộc gắn với cổng kiểm duyệt, sinh viên không thể xóa.',
-          priority: initialCoreTask.priority || 'HIGH',
-          isCoreGateTask: true,
-          gateCode: targetGateForCore?.code || 'G1',
-          dueOffsetWorkingDays: isEdit && !gateChanged && initialCoreTask.dueOffsetWorkingDays != null
-            ? initialCoreTask.dueOffsetWorkingDays
-            : (targetGateForCore?.submissionOffsetWorkingDays ?? 10),
-        },
-        ...(initialMilestone.coreTasks?.slice(1) ?? []),
-      ],
-    }
+    const firstGate = normalizedGates[0]
+    const preservedExtraMilestones = (editing?.config.milestoneRules ?? [])
+      .slice(1)
+      .map(m => ({ ...m, coreTasks: [] }))
+    const fallbackMilestoneTitle = milestoneTitle.trim()
+    const milestoneRules: api.BlueprintMilestoneRule[] = fallbackMilestoneTitle
+      ? [
+          {
+            originId: initialMilestone.originId || 'MS-G1',
+            title: fallbackMilestoneTitle,
+            description: initialMilestone.description || 'Mốc dự phòng khi chưa chọn Mẫu mốc tiến độ',
+            startOffsetWorkingDays: initialMilestone.startOffsetWorkingDays ?? 0,
+            dueOffsetWorkingDays: isEdit && initialMilestone.dueOffsetWorkingDays != null
+              ? initialMilestone.dueOffsetWorkingDays
+              : (firstGate?.submissionOffsetWorkingDays ?? 10),
+            sortOrder: initialMilestone.sortOrder ?? 1,
+            coreTasks: [],
+          },
+          ...preservedExtraMilestones,
+        ]
+      : preservedExtraMilestones
 
     const normalizedSprints = sprints
       .filter(s => s.name.trim())
@@ -252,7 +232,7 @@ export function BlueprintDraftModal({
     const config: api.AcademicBlueprintConfig = {
       gateRules: normalizedGates,
       sprintRules: normalizedSprints,
-      milestoneRules: [primaryMilestone, ...preservedExtraMilestones],
+      milestoneRules,
       integrationDeliverables: trackCode === 'IT_MKT'
         ? integrationDeliverables
             .map((item, idx) => {
@@ -640,9 +620,9 @@ export function BlueprintDraftModal({
         <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="text-xs font-semibold text-ink">2. Đợt làm việc mẫu (Sprint) & Công việc lõi tự sinh khi đồ án bắt đầu</div>
+              <div className="text-xs font-semibold text-ink">2. Đợt làm việc mẫu (Sprint) &amp; Mốc tiến độ khởi tạo</div>
               <p className="mt-0.5 text-xs text-ink-muted">
-                Ngay khi đồ án kích hoạt, hệ thống sẽ tạo sẵn các đợt Sprint và công việc lõi dưới đây. <strong>Công việc lõi gắn cổng sẽ bị khóa không cho sinh viên xóa</strong>; còn các công việc nhóm tự tạo thêm vẫn tùy chỉnh bình thường.
+                Ngay khi đồ án kích hoạt, hệ thống sẽ tạo sẵn các đợt Sprint và bộ mốc từ <strong>Mẫu mốc tiến độ</strong> đã chọn (hoặc mẫu gắn trên kỳ Thực hiện). Hệ thống <strong>không tạo sẵn công việc (task)</strong> — Trưởng nhóm sẽ tự tạo và phân công task trong từng mốc.
               </p>
             </div>
             <button
@@ -704,39 +684,27 @@ export function BlueprintDraftModal({
             ))}
           </div>
 
-          <div className="grid gap-2 rounded border border-hairline bg-card p-2.5 sm:grid-cols-12 text-xs">
-            <label className="sm:col-span-4">
-              <span className="text-ink-muted">Mốc tiến độ mẫu đầu kỳ</span>
-              <input
-                value={milestoneTitle}
-                disabled={busy}
-                onChange={e => setMilestoneTitle(e.target.value)}
-                className="mt-0.5 w-full rounded border border-hairline bg-canvas px-2 py-1"
-              />
-            </label>
-            <label className="sm:col-span-5">
-              <span className="text-ink-muted">Công việc lõi bắt buộc (khóa xóa)</span>
-              <input
-                value={coreTaskTitle}
-                disabled={busy}
-                onChange={e => setCoreTaskTitle(e.target.value)}
-                className="mt-0.5 w-full rounded border border-hairline bg-canvas px-2 py-1"
-              />
-            </label>
-            <label className="sm:col-span-3">
-              <span className="text-ink-muted">Gắn với cổng</span>
-              <select
-                value={coreTaskGateCode}
-                disabled={busy}
-                onChange={e => setCoreTaskGateCode(e.target.value)}
-                className="mt-0.5 w-full rounded border border-hairline bg-canvas px-2 py-1"
-              >
-                {gates.map(g => (
-                  <option key={g.code} value={g.code}>{g.code}</option>
-                ))}
-              </select>
-            </label>
-          </div>
+          {milestoneTemplateId ? (
+            <div className="rounded border border-status-success-border bg-status-success-bg px-3 py-2 text-xs text-status-success-text">
+              Các mốc tiến độ sẽ tự sinh từ <strong>{selectedMilestoneTemplate?.name ?? `Mẫu mốc #${milestoneTemplateId}`}</strong>. Hệ thống không tạo sẵn công việc (task) — Trưởng nhóm sẽ chủ động tạo task cho nhóm.
+            </div>
+          ) : (
+            <div className="space-y-1.5 rounded border border-hairline bg-card p-2.5 text-xs">
+              <label className="block">
+                <span className="text-ink-muted">Mốc dự phòng (chỉ dùng nếu cả Khung kế hoạch và kỳ Thực hiện đều chưa gắn Mẫu mốc tiến độ)</span>
+                <input
+                  value={milestoneTitle}
+                  disabled={busy}
+                  placeholder="Để trống nếu đã gắn Mẫu mốc tiến độ ở kỳ Thực hiện"
+                  onChange={e => setMilestoneTitle(e.target.value)}
+                  className="mt-0.5 w-full rounded border border-hairline bg-canvas px-2 py-1"
+                />
+              </label>
+              <p className="text-xs text-ink-muted">
+                Không tạo sẵn công việc (task) — Trưởng nhóm sẽ tự tạo và phân công task sau khi kích hoạt đồ án.
+              </p>
+            </div>
+          )}
         </div>
 
         {trackCode === 'IT_MKT' && (
