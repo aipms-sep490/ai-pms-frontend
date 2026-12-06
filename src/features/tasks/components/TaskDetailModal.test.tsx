@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ExecutionAccessProvider } from '../../execution/context/ExecutionAccessProvider'
 import { TaskDetailModal } from './TaskDetailModal'
@@ -184,6 +184,47 @@ describe('TaskDetailModal', () => {
     expect(screen.queryByText(/Ảnh hưởng từ công việc tiền nhiệm/i)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Lưu phân loại' })).toBeNull()
     expect(screen.getByText('Đang soạn thảo (DRAFTING)')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Xóa công việc' })).toBeNull()
+  })
+
+  it('shows prominent Xóa công việc button for leader and invokes deleteTask after confirmation, and explains lock on DONE tasks', async () => {
+    api.getTask.mockResolvedValue(task)
+    api.getProjectTimeline.mockResolvedValue({
+      projectId: 9,
+      milestones: [{ id: 5, title: 'Mốc 1', tasks: [task] }],
+    })
+    workflow.getTaskExecutionActions.mockResolvedValue({
+      taskId: 42,
+      projectId: 9,
+      status: 'IN_PROGRESS',
+      concurrencyToken: 'token-42',
+      actions: [
+        { code: 'update_task', allowed: true, reasons: [] },
+        { code: 'delete_task', allowed: true, reasons: [] },
+      ],
+    })
+    api.deleteTask.mockResolvedValue(undefined)
+
+    const { unmount } = renderModal()
+    fireEvent.click(await screen.findByRole('button', { name: 'Xóa công việc' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận xóa' }))
+    await waitFor(() => expect(api.deleteTask).toHaveBeenCalledWith(42, 'token-42'))
+    unmount()
+
+    // DONE task -> explains why delete is disabled instead of hiding silently
+    api.getTask.mockResolvedValue({ ...task, status: 'DONE' })
+    workflow.getTaskExecutionActions.mockResolvedValue({
+      taskId: 42,
+      projectId: 9,
+      status: 'DONE',
+      concurrencyToken: 'token-42',
+      actions: [
+        { code: 'update_task', allowed: true, reasons: [] },
+        { code: 'delete_task', allowed: false, reasons: ['RESTRICTED_DELETE'] },
+      ],
+    })
+    renderModal()
+    expect(await screen.findByText(/Công việc đã hoàn thành \(DONE\) nên không thể xóa/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Xóa công việc' })).toBeNull()
   })
 })

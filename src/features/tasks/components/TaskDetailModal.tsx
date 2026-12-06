@@ -195,8 +195,42 @@ export function TaskDetailModal({
                 Sửa nội dung
               </button>
             )}
+            {mayDelete && (
+              <button
+                type="button"
+                className="ex-button text-xs border-status-error-border text-status-error-text hover:bg-status-error-bg"
+                disabled={mutation.busy}
+                onClick={() => {
+                  mutation.clear()
+                  setDeleting(true)
+                }}
+              >
+                Xóa công việc
+              </button>
+            )}
           </div>
         </div>
+        {task && deleting && mayDelete && (
+          <ExConfirm
+            title="Xóa công việc này?"
+            description="Công việc sẽ được chuyển sang trạng thái đã xóa (có thể hoàn tác trong 5 giây). Các công việc lõi Gate, đã hoàn thành (DONE), thuộc Sprint đã đóng hoặc đã gắn minh chứng học thuật không thể xóa."
+            busy={mutation.busy}
+            onCancel={() => setDeleting(false)}
+            onConfirm={() => {
+              if (!task.concurrencyToken) return
+              const deletedInfo = { id: task.id, title: task.title }
+              void mutation.run(
+                () => services.task.deleteTask(task.id, task.concurrencyToken!),
+                () => {
+                  onClose()
+                  onTaskDeleted?.(deletedInfo)
+                  onTaskUpdated?.()
+                },
+                'Đã xóa công việc.'
+              )
+            }}
+          />
+        )}
 
         {error && <ExState message={error} retry={reload} />}
         {contextError && <ExState message={contextError} retry={reload} />}
@@ -416,42 +450,17 @@ export function TaskDetailModal({
                   />
                 )}
 
-                {/* Deletion if eligible */}
+                {/* Deletion status notice when restricted */}
                 {task.isCoreGateTask ? (
                   <p className="pt-1 text-xs text-ink-muted">
                     Công việc lõi bắt buộc do hệ thống tự sinh theo Khung kế hoạch học vụ (Cổng kiểm duyệt) nên không thể xóa.
                   </p>
-                ) : mayDelete ? (
-                  <div className="pt-2">
-                    <button
-                      type="button"
-                      className="ex-text-button ex-danger-text text-xs text-status-error-text"
-                      onClick={() => setDeleting(true)}
-                    >
-                      Xóa công việc
-                    </button>
-                    {deleting && (
-                      <ExConfirm
-                        title="Xóa công việc này?"
-                        description="Công việc sẽ được chuyển sang trạng thái đã xóa (có thể hoàn tác trong 5 giây). Các công việc lõi Gate, đã gắn Sprint, đã hoàn thành hoặc có tệp minh chứng sẽ không thể xóa."
-                        busy={mutation.busy}
-                        onCancel={() => setDeleting(false)}
-                        onConfirm={() => {
-                          if (!task.concurrencyToken) return
-                          const deletedInfo = { id: task.id, title: task.title }
-                          void mutation.run(
-                            () => services.task.deleteTask(task.id, task.concurrencyToken!),
-                            () => {
-                              onClose()
-                              onTaskDeleted?.(deletedInfo)
-                              onTaskUpdated?.()
-                            },
-                            'Đã xóa công việc.'
-                          )
-                        }}
-                      />
-                    )}
-                  </div>
+                ) : !mayDelete && access.canManageStructure && !access.readOnly && allowed('delete_task')?.allowed === false ? (
+                  <p className="pt-1 text-xs text-ink-muted">
+                    {task.status === 'DONE'
+                      ? 'Công việc đã hoàn thành (DONE) nên không thể xóa — hãy mở lại trạng thái nếu cần chỉnh sửa.'
+                      : 'Công việc thuộc Sprint đã đóng hoặc đã gắn minh chứng học thuật nên không thể xóa — hãy chuyển trạng thái sang Đã hủy (CANCELLED).'}
+                  </p>
                 ) : null}
               </div>
 
