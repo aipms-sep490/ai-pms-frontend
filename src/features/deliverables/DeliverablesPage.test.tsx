@@ -9,7 +9,9 @@ const api = vi.hoisted(() => ({
   getDeliverables: vi.fn(), getDeliverable: vi.fn(), getDeliverableVersions: vi.fn(), getDeliverableFeedback: vi.fn(), downloadDeliverableFile: vi.fn(),
   createDeliverable: vi.fn(), updateDeliverable: vi.fn(), deleteDeliverable: vi.fn(), submitDeliverableVersion: vi.fn(), reviewDeliverableVersion: vi.fn(),
 }))
+const finalReqApi = vi.hoisted(() => ({ getFinalRequirements: vi.fn() }))
 vi.mock('../../services/api/deliverables.api', () => api)
+vi.mock('../final-submission/final-submission-api', () => finalReqApi)
 afterEach(cleanup)
 const item = { id: 4, projectId: 9, milestoneId: null, title: 'Báo cáo thiết kế', description: null, deliverableType: 'REPORT', dueAt: null, status: 'OPEN', createdBy: 2, latestVersion: 1 }
 function page(actor: 'student' | 'supervisor' = 'student', readOnly = false) { return render(<MemoryRouter><ExecutionAccessProvider value={{ project: { id: 9, teamId: 1, teamName: 'Demo team', code: 'P9', title: 'Demo', status: 'ACTIVE', registeredAt: '2026-09-01', createdBy: 1, createdByName: 'Demo', createdAt: '2026-09-01', updatedAt: '2026-09-01', concurrencyToken: 'token', majors: [], tags: [] }, actor, canManageStructure: actor === 'supervisor', readOnly, routeBase: actor === 'student' ? '/project' : '/supervisor/projects/9' }}><DeliverablesPage /></ExecutionAccessProvider></MemoryRouter>) }
@@ -18,6 +20,7 @@ beforeEach(() => {
   api.getDeliverables.mockResolvedValue({ items: [item], page: 1, pageSize: 10, totalCount: 1, totalPages: 1 })
   api.getDeliverableVersions.mockResolvedValue({ items: [], page: 1, pageSize: 10, totalCount: 0, totalPages: 0 })
   api.getDeliverableFeedback.mockResolvedValue({ items: [], page: 1, pageSize: 10, totalCount: 0, totalPages: 0 })
+  finalReqApi.getFinalRequirements.mockResolvedValue({ projectId: 9, concurrencyToken: null, items: [] })
 })
 describe('DeliverablesPage', () => {
   it('preserves the original UTC deadline when editing an offsetless server timestamp', async () => {
@@ -291,10 +294,39 @@ describe('DeliverablesPage authority, scope, and past due-date validation', () =
     await screen.findByText('Yêu cầu GVHD bắt buộc')
     expect(screen.getByRole('button', { name: /Tạo hạng mục nội bộ/ })).toBeTruthy()
     const rows = screen.getAllByRole('article')
-    expect(within(rows[0]).getByText('Yêu cầu GVHD')).toBeTruthy()
+    expect(within(rows[0]).getByText('Khoa / GVHD yêu cầu')).toBeTruthy()
     expect(within(rows[0]).queryByRole('button', { name: 'Sửa' })).toBeNull()
     expect(within(rows[0]).queryByRole('button', { name: 'Xóa' })).toBeNull()
     expect(within(rows[1]).getByRole('button', { name: 'Sửa' })).toBeTruthy()
     expect(within(rows[1]).getByRole('button', { name: 'Xóa' })).toBeTruthy()
+  })
+
+  it('pins mandatory final deliverables to the top and lets students filter mandatory vs internal/AI items', async () => {
+    api.getDeliverables.mockResolvedValue({
+      items: [
+        { ...item, id: 10, title: 'SRS do AI tạo', latestVersion: 0, isSupervisorCreated: false },
+        { ...item, id: 20, title: 'BÀN GIAO CUỐI KÌ', latestVersion: 1, isSupervisorCreated: true, status: 'ACCEPTED' },
+      ],
+      page: 1, pageSize: 10, totalCount: 2, totalPages: 1,
+    })
+    finalReqApi.getFinalRequirements.mockResolvedValue({
+      projectId: 9, concurrencyToken: 'tok-1',
+      items: [{ deliverableId: 20, title: 'BÀN GIAO CUỐI KÌ' }],
+    })
+
+    renderWithAccess({ actor: 'student', canManageStructure: false })
+    await screen.findByText('BÀN GIAO CUỐI KÌ')
+
+    const rows = screen.getAllByRole('article')
+    expect(within(rows[0]).getByText('BÀN GIAO CUỐI KÌ')).toBeTruthy()
+    expect(within(rows[0]).getByText('Bắt buộc bàn giao cuối kỳ')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt buộc bàn giao cuối kỳ (1)' }))
+    expect(screen.getAllByRole('article')).toHaveLength(1)
+    expect(screen.queryByText('SRS do AI tạo')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hạng mục nhóm / AI tạo (1)' }))
+    expect(screen.getAllByRole('article')).toHaveLength(1)
+    expect(screen.getByText('SRS do AI tạo')).toBeTruthy()
   })
 })

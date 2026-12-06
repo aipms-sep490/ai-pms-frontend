@@ -3,7 +3,7 @@ import { WorkspacePage } from '../../components/ui/WorkspacePage'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { useStudentJourney } from '../../app/context'
-import { downloadDeliverableFile, getDeliverables, getDeliverableVersions, submitDeliverableVersion } from '../../services/api/deliverables.api'
+import { deleteDeliverable, downloadDeliverableFile, getDeliverables, getDeliverableVersions, submitDeliverableVersion } from '../../services/api/deliverables.api'
 import { HttpError } from '../../services/http/http-client'
 import { hasMappedHttpErrorCode, humanizeHttpError } from '../../services/http/humanize-http-error'
 import { Button } from '../../components/ui/Button'
@@ -131,6 +131,7 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
   const [loaded, setLoaded] = useState(false)
   const [busy, setBusy] = useState(false)
   const [uploadingDeliverableId, setUploadingDeliverableId] = useState<number | null>(null)
+  const [showOptionalDeliverables, setShowOptionalDeliverables] = useState(false)
   const [coldSummary, setColdSummary] = useState<ColdSummarySnapshot | null>(null)
   const [coldRefreshKey, setColdRefreshKey] = useState(0)
   const [error, setError] = useState<string | null>(null)
@@ -441,81 +442,122 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
           <strong>Thông báo quyền hạn:</strong> Bạn đang đăng nhập với vai trò Thành viên nhóm. Quyền chuẩn bị bản nháp và gửi duyệt khóa gói bàn giao cuối thuộc về Trưởng nhóm. Bạn vẫn có thể tải tệp lên từng hạng mục và báo cáo Chấm nguội trong phạm vi của mình.
         </div>
       )}
-      {deliverables.length > 0 && (
-        <section className="workspace-surface workspace-surface-padding space-y-3" aria-label="Nộp nhanh hạng mục bàn giao">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="font-semibold text-ink">1. Hạng mục cần nộp bàn giao cuối kỳ</h2>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                Tải tệp trực tiếp cho từng hạng mục do Khoa/Bộ môn tạo hoặc của nhóm — hệ thống tự động gắn phiên bản mới nhất vào bản nháp bàn giao.
-              </p>
+      {deliverables.length > 0 && (() => {
+        const requiredIdSet = new Set((checklist?.items ?? []).map(i => i.deliverableId))
+        const requiredDeliverables = requiredIdSet.size > 0
+          ? deliverables.filter(item => requiredIdSet.has(item.id))
+          : deliverables
+        const optionalDeliverables = requiredIdSet.size > 0
+          ? deliverables.filter(item => !requiredIdSet.has(item.id))
+          : []
+        const renderDeliverableRow = (item: Deliverable) => {
+          const reqEntry = checklist?.items.find(i => i.deliverableId === item.id)
+          const isRequired = Boolean(reqEntry)
+          const selectedVerId = selectedVersionIds[item.id] ?? reqEntry?.selectedVersionId ?? null
+          const isUploading = uploadingDeliverableId === item.id
+          const canUploadHere = projectStatus === 'ACTIVE' && !isPendingSupervisorLock && item.status !== 'ACCEPTED' && item.status !== 'CLOSED'
+          return (
+            <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas px-3.5 py-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`material-symbols-outlined text-[18px] ${selectedVerId ? 'text-status-success-text' : 'text-ink-muted'}`} aria-hidden="true">
+                    {selectedVerId ? 'check_circle' : 'radio_button_unchecked'}
+                  </span>
+                  <strong className="text-ink">{item.title}</strong>
+                  <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                    isRequired
+                      ? 'border-status-warning-border bg-status-warning-bg text-status-warning-text'
+                      : 'border-hairline bg-card text-ink-muted'
+                  }`}>
+                    {isRequired ? 'Bắt buộc bàn giao cuối kỳ' : 'Tùy chọn (không bắt buộc)'}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-ink-muted">
+                  {selectedVerId
+                    ? `Đang chọn ${formatVersionBadge(selectedVerId, reqEntry?.selectedVersionNumber)} trong gói bàn giao`
+                    : item.latestVersion > 0
+                      ? `Đã có phiên bản v${item.latestVersion} · Hãy chọn trong Bản nháp hoặc tải bản mới`
+                      : 'Chưa nộp tệp nào'}
+                  {item.dueAt ? ` · Hạn: ${formatDate(item.dueAt)}` : ''}
+                </p>
+              </div>
+              {canUploadHere && (
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={el => { deliverableFileInputRefs.current[item.id] = el }}
+                    type="file"
+                    className="sr-only"
+                    aria-label={`Tải tệp cho hạng mục ${item.title}`}
+                    onChange={e => {
+                      const file = e.target.files?.[0]
+                      if (file) void handleInlineDeliverableUpload(item, file)
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={busy || uploadingDeliverableId !== null}
+                    onClick={() => deliverableFileInputRefs.current[item.id]?.click()}
+                    className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-primary/30 bg-primary-subtle px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 disabled:opacity-50"
+                  >
+                    <span className="material-symbols-outlined text-[15px]" aria-hidden="true">upload_file</span>
+                    <span>{isUploading ? 'Đang tải lên…' : item.latestVersion > 0 ? 'Tải bản mới' : 'Tải tệp & Nộp'}</span>
+                  </button>
+                </div>
+              )}
+            </li>
+          )
+        }
+
+        return (
+          <section className="workspace-surface workspace-surface-padding space-y-3" aria-label="Nộp nhanh hạng mục bàn giao">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-semibold text-ink">
+                  {requiredIdSet.size > 0
+                    ? `1. Hạng mục bắt buộc bàn giao cuối kỳ (${requiredDeliverables.length})`
+                    : '1. Hạng mục cần nộp bàn giao cuối kỳ'}
+                </h2>
+                <p className="mt-0.5 text-xs text-ink-muted">
+                  {requiredIdSet.size > 0
+                    ? 'Chỉ cần nộp đủ các hạng mục bắt buộc do Khoa/Bộ môn quy định bên dưới — hệ thống tự động gắn phiên bản mới nhất vào bản nháp bàn giao.'
+                    : 'Tải tệp trực tiếp cho từng hạng mục do Khoa/Bộ môn tạo hoặc của nhóm — hệ thống tự động gắn phiên bản mới nhất vào bản nháp bàn giao.'}
+                </p>
+              </div>
+              <Link to="/project/deliverables" className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-hairline bg-canvas px-3 py-1.5 text-xs font-semibold text-ink-soft hover:border-primary/40 hover:text-primary">
+                <span>Quản lý chi tiết hạng mục</span>
+                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">open_in_new</span>
+              </Link>
             </div>
-            <Link to="/project/deliverables" className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-hairline bg-canvas px-3 py-1.5 text-xs font-semibold text-ink-soft hover:border-primary/40 hover:text-primary">
-              <span>Quản lý chi tiết hạng mục</span>
-              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">open_in_new</span>
-            </Link>
-          </div>
-          <ul className="space-y-2 text-sm">
-            {deliverables.map(item => {
-              const reqEntry = checklist?.items.find(i => i.deliverableId === item.id)
-              const isRequired = Boolean(reqEntry)
-              const selectedVerId = selectedVersionIds[item.id] ?? reqEntry?.selectedVersionId ?? null
-              const isUploading = uploadingDeliverableId === item.id
-              const canUploadHere = projectStatus === 'ACTIVE' && !isPendingSupervisorLock && item.status !== 'ACCEPTED' && item.status !== 'CLOSED'
-              return (
-                <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas px-3.5 py-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={`material-symbols-outlined text-[18px] ${selectedVerId ? 'text-status-success-text' : 'text-ink-muted'}`} aria-hidden="true">
-                        {selectedVerId ? 'check_circle' : 'radio_button_unchecked'}
-                      </span>
-                      <strong className="text-ink">{item.title}</strong>
-                      <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
-                        isRequired
-                          ? 'border-status-warning-border bg-status-warning-bg text-status-warning-text'
-                          : 'border-hairline bg-card text-ink-muted'
-                      }`}>
-                        {isRequired ? 'Bắt buộc' : 'Tùy chọn'}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs text-ink-muted">
-                      {selectedVerId
-                        ? `Đang chọn ${formatVersionBadge(selectedVerId, reqEntry?.selectedVersionNumber)} trong gói bàn giao`
-                        : item.latestVersion > 0
-                          ? `Đã có phiên bản v${item.latestVersion} · Hãy chọn trong Bản nháp hoặc tải bản mới`
-                          : 'Chưa nộp tệp nào'}
-                      {item.dueAt ? ` · Hạn: ${formatDate(item.dueAt)}` : ''}
-                    </p>
-                  </div>
-                  {canUploadHere && (
-                    <div className="flex items-center gap-2">
-                      <input
-                        ref={el => { deliverableFileInputRefs.current[item.id] = el }}
-                        type="file"
-                        className="sr-only"
-                        aria-label={`Tải tệp cho hạng mục ${item.title}`}
-                        onChange={e => {
-                          const file = e.target.files?.[0]
-                          if (file) void handleInlineDeliverableUpload(item, file)
-                        }}
-                      />
-                      <button
-                        type="button"
-                        disabled={busy || uploadingDeliverableId !== null}
-                        onClick={() => deliverableFileInputRefs.current[item.id]?.click()}
-                        className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-primary/30 bg-primary-subtle px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 disabled:opacity-50"
-                      >
-                        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">upload_file</span>
-                        <span>{isUploading ? 'Đang tải lên…' : item.latestVersion > 0 ? 'Tải bản mới' : 'Tải tệp & Nộp'}</span>
-                      </button>
-                    </div>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-      )}
+            <ul className="space-y-2 text-sm">
+              {requiredDeliverables.map(renderDeliverableRow)}
+            </ul>
+            {optionalDeliverables.length > 0 && (
+              <div className="rounded-xl border border-dashed border-hairline bg-canvas/40 p-3 space-y-2.5">
+                <button
+                  type="button"
+                  aria-expanded={showOptionalDeliverables}
+                  onClick={() => setShowOptionalDeliverables(prev => !prev)}
+                  className="flex w-full items-center justify-between gap-2 text-left text-xs font-semibold text-ink-soft hover:text-primary"
+                >
+                  <span>
+                    {showOptionalDeliverables
+                      ? `Ẩn ${optionalDeliverables.length} hạng mục thực hiện khác (tùy chọn — không bắt buộc)`
+                      : `Xem thêm ${optionalDeliverables.length} hạng mục thực hiện khác của nhóm (tùy chọn — không bắt buộc bàn giao cuối)`}
+                  </span>
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                    {showOptionalDeliverables ? 'expand_less' : 'expand_more'}
+                  </span>
+                </button>
+                {showOptionalDeliverables && (
+                  <ul className="space-y-2 text-sm">
+                    {optionalDeliverables.map(renderDeliverableRow)}
+                  </ul>
+                )}
+              </div>
+            )}
+          </section>
+        )
+      })()}
       <InlineColdSubmissionSection
         projectId={projectId}
         mode="student"
@@ -932,7 +974,9 @@ export function FinalSubmissionViewerPage({
 
 export function FinalRequirementsPage() {
   const projectId = Number(useParams().projectId)
-  const [projectMeta, setProjectMeta] = useState<{ code: string; title: string } | null>(null)
+  const { requestConfirmation, confirmationDialog } = useActionConfirmation()
+  const [projectMeta, setProjectMeta] = useState<{ code: string; title: string; status?: string | null } | null>(null)
+  const [lockedPackage, setLockedPackage] = useState<LockedFinalSubmission | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [requirements, setRequirements] = useState<FinalRequirements | null>(null)
   const [deliverables, setDeliverables] = useState<Deliverable[]>([])
@@ -943,29 +987,41 @@ export function FinalRequirementsPage() {
   const [newDescription, setNewDescription] = useState('')
   const [markNewAsRequired, setMarkNewAsRequired] = useState(true)
   const [creating, setCreating] = useState(false)
+  const [deletingId, setDeletingId] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const load = useCallback(async () => {
     if (!Number.isInteger(projectId) || projectId < 1) { setError('Mã đồ án không hợp lệ.'); setLoading(false); return }
     setLoading(true)
-    setRequirements(null); setDeliverables([])
+    setRequirements(null); setDeliverables([]); setLockedPackage(null)
     try {
-      const [defs, items, proj] = await Promise.all([
+      const [defs, items, proj, locked] = await Promise.all([
         api.getFinalRequirements(projectId),
         allDeliverables(projectId),
         services.project?.getProject ? services.project.getProject(projectId).catch(() => null) : Promise.resolve(null),
+        typeof api.getLockedFinalSubmission === 'function'
+          ? api.getLockedFinalSubmission(projectId).catch(() => null)
+          : Promise.resolve(null),
       ])
       setRequirements(defs); setDeliverables(items); setSelectedIds(defs.items.map(item => item.deliverableId))
-      if (proj) setProjectMeta({ code: proj.code, title: proj.title })
+      setLockedPackage(locked)
+      if (proj) setProjectMeta({ code: proj.code, title: proj.title, status: proj.status })
       setError(null)
     }
     catch (reason) { setError(message(reason)) }
     finally { setLoading(false) }
   }, [projectId])
   useEffect(() => { void load() }, [load])
+
+  const normalizedStatus = (projectMeta?.status ?? '').toUpperCase()
+  const isProjectFinalized = normalizedStatus === 'COMPLETED' || normalizedStatus === 'ARCHIVED'
+  const isPackageLocked = Boolean(lockedPackage)
+  const canEditRequirements = !isProjectFinalized && !isPackageLocked && (!normalizedStatus || normalizedStatus === 'ACTIVE')
+
   const createDeliverableItem = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (!canEditRequirements) return
     const trimmed = newTitle.trim()
     if (!trimmed) { setError('Vui lòng nhập tên hạng mục cần nộp.'); return }
     setCreating(true); setSuccess(null); setError(null)
@@ -995,12 +1051,99 @@ export function FinalRequirementsPage() {
     }
   }
   const save = async () => {
+    if (!canEditRequirements) return
     if (!requirements || selectedIds.length === 0) { setError('Chọn ít nhất một hạng mục bắt buộc.'); return }
     setBusy(true); setSuccess(null); setError(null)
     try { await api.configureFinalRequirements(projectId, selectedIds, requirements.concurrencyToken); await load(); setSuccess('Đã lưu bộ yêu cầu bàn giao.') }
     catch (reason) { if (reason instanceof HttpError && reason.status === 409) await load(); setError(message(reason)) }
     finally { setBusy(false) }
   }
+  const handleDeleteDeliverable = async (item: Deliverable) => {
+    if (!canEditRequirements || deletingId !== null) return
+    const decision = await requestConfirmation({
+      title: `Xóa hạng mục "${item.title}"?`,
+      description: 'Chỉ có thể xóa hạng mục chưa có phiên bản nộp nào (v0). Thao tác này sẽ gỡ hạng mục khỏi đồ án và khỏi danh sách sinh viên nhìn thấy.',
+      confirmLabel: 'Xác nhận xóa',
+      danger: true,
+    })
+    if (decision === null) return
+    setDeletingId(item.id); setSuccess(null); setError(null)
+    try {
+      await deleteDeliverable(item.id)
+      await load()
+      setSuccess(`Đã xóa hạng mục chưa nộp "${item.title}" khỏi đồ án.`)
+    } catch (reason) {
+      if (reason instanceof HttpError && reason.status === 409) await load()
+      setError(message(reason))
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
+  const requiredDeliverables = deliverables.filter(item => selectedIds.includes(item.id))
+  const optionalDeliverables = deliverables.filter(item => !selectedIds.includes(item.id))
+
+  const renderRequirementRow = (item: Deliverable, isSelected: boolean) => {
+    const canDeleteItem = canEditRequirements && item.latestVersion === 0 && ['DRAFT', 'OPEN'].includes(item.status)
+    return (
+      <li key={item.id}>
+        <div
+          className={`flex min-h-11 items-center justify-between gap-3 rounded-lg border p-3 text-sm transition-colors ${
+            isSelected
+              ? 'border-status-success-border bg-status-success-bg/35'
+              : 'border-hairline bg-card hover:bg-canvas'
+          }`}
+        >
+          <label className={`flex min-w-0 flex-1 items-start gap-3 ${canEditRequirements ? 'cursor-pointer' : 'cursor-default'}`}>
+            <input
+              type="checkbox"
+              checked={isSelected}
+              disabled={!canEditRequirements || busy || creating || deletingId !== null}
+              onChange={event => setSelectedIds(current => event.target.checked ? [...current, item.id] : current.filter(id => id !== item.id))}
+              className="mt-1 h-4 w-4 shrink-0 rounded border-hairline text-primary focus:ring-primary"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-ink">{item.title}</span>
+                {isSelected ? (
+                  <span className="inline-flex items-center rounded-full border border-status-success-border bg-card px-2 py-0.5 text-[11px] font-semibold text-status-success-text">
+                    Bắt buộc cuối kỳ
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center rounded-full border border-hairline bg-canvas px-2 py-0.5 text-[11px] font-medium text-ink-muted">
+                    {item.isSupervisorCreated ? 'Khoa / GVHD tạo' : 'Nhóm / AI tạo'}
+                  </span>
+                )}
+              </span>
+              {item.description ? <span className="mt-0.5 block whitespace-pre-line text-xs text-ink-muted line-clamp-2">{item.description}</span> : null}
+            </span>
+          </label>
+          <div className="flex shrink-0 items-center gap-2">
+            <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+              item.latestVersion > 0
+                ? 'border-status-success-border bg-status-success-bg text-status-success-text'
+                : 'border-hairline bg-canvas text-ink-muted'
+            }`}>
+              {item.latestVersion > 0 ? `Đã nộp v${item.latestVersion}` : 'Chưa nộp (v0)'}
+            </span>
+            {canDeleteItem && (
+              <button
+                type="button"
+                disabled={busy || creating || deletingId !== null}
+                aria-label={`Xóa hạng mục ${item.title}`}
+                onClick={() => void handleDeleteDeliverable(item)}
+                className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-status-error-border bg-card px-2.5 py-1 text-xs font-semibold text-status-error-text transition-colors hover:bg-status-error-bg disabled:opacity-50"
+              >
+                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">delete</span>
+                <span>{deletingId === item.id ? 'Đang xóa…' : 'Xóa'}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </li>
+    )
+  }
+
   return (
     <WorkspacePage
       className="space-y-5"
@@ -1008,8 +1151,16 @@ export function FinalRequirementsPage() {
       eyebrow={projectMeta?.code ?? 'Cấu hình bàn giao'}
       backTo="/department/portfolio"
       backLabel="Danh mục đồ án"
-      description={projectMeta ? `${projectMeta.title} · Trưởng bộ môn / Khoa tạo hạng mục cần nộp và cấu hình yêu cầu bàn giao cuối kỳ cho nhóm.` : 'Tạo hạng mục cần nộp và cấu hình yêu cầu bàn giao cuối kỳ cho nhóm.'}
+      description={projectMeta ? `${projectMeta.title} · Chọn các hạng mục bắt buộc nộp khi bàn giao cuối kỳ và quản lý các hạng mục chưa nộp.` : 'Tạo hạng mục cần nộp và cấu hình yêu cầu bàn giao cuối kỳ cho nhóm.'}
+      action={
+        isProjectFinalized && Number.isInteger(projectId) && projectId > 0 ? (
+          <ButtonLink to={`/department/projects/${projectId}/result`} variant="primary" icon="verified">
+            Xem kết quả đã công bố
+          </ButtonLink>
+        ) : undefined
+      }
     >
+      {confirmationDialog}
       {error && (
         <InlineAlert
           tone="error"
@@ -1024,128 +1175,177 @@ export function FinalRequirementsPage() {
           <span>{success}</span>
         </p>
       )}
+      {!loading && !canEditRequirements && (
+        <InlineAlert
+          tone="success"
+          action={
+            <Link
+              to={isProjectFinalized ? `/department/projects/${projectId}/result` : `/department/projects/${projectId}/final-submission`}
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover"
+            >
+              <span>{isProjectFinalized ? 'Xem kết quả đã công bố' : 'Xem gói đã khóa'}</span>
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
+            </Link>
+          }
+        >
+          {isProjectFinalized ? (
+            <>
+              <strong>Đồ án đã hoàn thành &amp; công bố kết quả:</strong> Bộ yêu cầu bàn giao đã chốt và chuyển sang chế độ chỉ xem, không thể thêm, xóa hay chỉnh sửa.
+            </>
+          ) : (
+            <>
+              <strong>Gói bàn giao cuối đã được khóa:</strong> Không thể thay đổi danh sách yêu cầu bàn giao sau khi nhóm đã chốt nộp gói cuối kỳ.
+            </>
+          )}
+        </InlineAlert>
+      )}
       {loading && <ListLoading label="Đang tải yêu cầu…" />}
       {!loading && requirements && (
         <>
-          <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs space-y-4">
-            <div>
-              <h2 className="font-semibold text-ink">Tạo hạng mục cần nộp mới</h2>
-              <p className="mt-1 text-xs text-ink-muted">
-                Hạng mục tạo tại đây sẽ xuất hiện trực tiếp trong trang <strong>Bàn giao cuối kỳ</strong> của sinh viên để nhóm tải tệp lên cùng với hồ sơ Chấm nguội và gửi GVHD Chính ký khóa.
-              </p>
+          {canEditRequirements && (
+            <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs space-y-4">
+              <div>
+                <h2 className="font-semibold text-ink">Tạo hạng mục cần nộp mới</h2>
+                <p className="mt-1 text-xs text-ink-muted">
+                  Hạng mục tạo tại đây sẽ xuất hiện trực tiếp trong trang <strong>Bàn giao cuối kỳ</strong> của sinh viên để nhóm tải tệp lên cùng với hồ sơ Chấm nguội và gửi GVHD Chính ký khóa.
+                </p>
+              </div>
+              <form className="space-y-3" onSubmit={e => void createDeliverableItem(e)}>
+                <div className="grid gap-3 md:grid-cols-3">
+                  <label className="block text-xs font-semibold text-ink-soft md:col-span-2">
+                    Tên hạng mục cần nộp *
+                    <input
+                      type="text"
+                      required
+                      maxLength={200}
+                      value={newTitle}
+                      disabled={creating || busy}
+                      onChange={e => setNewTitle(e.target.value)}
+                      placeholder="Ví dụ: Báo cáo khóa luận tổng hợp, Mã nguồn & tài liệu triển khai, Slide bảo vệ..."
+                      className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                    />
+                  </label>
+                  <label className="block text-xs font-semibold text-ink-soft">
+                    Loại sản phẩm
+                    <select
+                      value={newType}
+                      disabled={creating || busy}
+                      onChange={e => setNewType(e.target.value)}
+                      className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                    >
+                      <option value="REPORT">Báo cáo (REPORT)</option>
+                      <option value="CODE">Mã nguồn (CODE)</option>
+                      <option value="SLIDE">Slide thuyết trình (SLIDE)</option>
+                      <option value="DOCUMENT">Tài liệu kỹ thuật (DOCUMENT)</option>
+                      <option value="OTHER">Khác (OTHER)</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="grid gap-3 md:grid-cols-3">
+                  <label className="block text-xs font-semibold text-ink-soft md:col-span-2">
+                    Mô tả hướng dẫn (tùy chọn)
+                    <input
+                      type="text"
+                      maxLength={2000}
+                      value={newDescription}
+                      disabled={creating || busy}
+                      onChange={e => setNewDescription(e.target.value)}
+                      placeholder="Yêu cầu định dạng tệp, nội dung bắt buộc phải có..."
+                      className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                    />
+                  </label>
+                  <label className="block text-xs font-semibold text-ink-soft">
+                    Hạn nộp (tùy chọn)
+                    <input
+                      type="datetime-local"
+                      value={newDueAt}
+                      disabled={creating || busy}
+                      onChange={e => setNewDueAt(e.target.value)}
+                      className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                    />
+                  </label>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-ink-soft">
+                    <input
+                      type="checkbox"
+                      checked={markNewAsRequired}
+                      disabled={creating || busy}
+                      onChange={e => setMarkNewAsRequired(e.target.checked)}
+                      className="h-4 w-4 rounded border-hairline text-primary focus:ring-primary"
+                    />
+                    <span>Tự động đánh dấu là hạng mục bắt buộc bàn giao cuối kỳ</span>
+                  </label>
+                  <Button type="submit" icon="add" disabled={creating || busy || !newTitle.trim()}>
+                    {creating ? 'Đang tạo…' : 'Tạo hạng mục cần nộp'}
+                  </Button>
+                </div>
+              </form>
+            </section>
+          )}
+
+          <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-semibold text-ink">Cấu hình hạng mục bắt buộc bàn giao</h2>
+                <p className="mt-0.5 text-xs text-ink-muted">
+                  Sinh viên chỉ bắt buộc nộp các mục được tích chọn bên dưới khi khóa gói bàn giao cuối kỳ.
+                </p>
+              </div>
+              <span className="inline-flex items-center rounded-full border border-primary/25 bg-primary-subtle px-3 py-1 font-mono text-xs font-semibold text-primary">
+                Đã chọn {selectedIds.length} / {deliverables.length} bắt buộc
+              </span>
             </div>
-            <form className="space-y-3" onSubmit={e => void createDeliverableItem(e)}>
-              <div className="grid gap-3 md:grid-cols-3">
-                <label className="block text-xs font-semibold text-ink-soft md:col-span-2">
-                  Tên hạng mục cần nộp *
-                  <input
-                    type="text"
-                    required
-                    maxLength={200}
-                    value={newTitle}
-                    disabled={creating || busy}
-                    onChange={e => setNewTitle(e.target.value)}
-                    placeholder="Ví dụ: Báo cáo khóa luận tổng hợp, Mã nguồn & tài liệu triển khai, Slide bảo vệ..."
-                    className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-                  />
-                </label>
-                <label className="block text-xs font-semibold text-ink-soft">
-                  Loại sản phẩm
-                  <select
-                    value={newType}
-                    disabled={creating || busy}
-                    onChange={e => setNewType(e.target.value)}
-                    className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-                  >
-                    <option value="REPORT">Báo cáo (REPORT)</option>
-                    <option value="CODE">Mã nguồn (CODE)</option>
-                    <option value="SLIDE">Slide thuyết trình (SLIDE)</option>
-                    <option value="DOCUMENT">Tài liệu kỹ thuật (DOCUMENT)</option>
-                    <option value="OTHER">Khác (OTHER)</option>
-                  </select>
-                </label>
+
+            {deliverables.length === 0 ? (
+              <p className="text-sm text-ink-muted">Đồ án chưa có hạng mục cần nộp. Sử dụng biểu mẫu phía trên để tạo hạng mục đầu tiên.</p>
+            ) : (
+              <div className="space-y-5">
+                <div className="space-y-2">
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-status-success-text">
+                    Đang yêu cầu bắt buộc bàn giao ({requiredDeliverables.length})
+                  </h3>
+                  {requiredDeliverables.length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-hairline bg-canvas/50 p-3 text-xs text-ink-muted">
+                      Chưa chọn hạng mục nào bắt buộc bàn giao cuối kỳ. Hãy tích chọn ít nhất 1 hạng mục bên dưới hoặc tạo mới.
+                    </p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {requiredDeliverables.map(item => renderRequirementRow(item, true))}
+                    </ul>
+                  )}
+                </div>
+
+                {optionalDeliverables.length > 0 && (
+                  <div className="space-y-2 border-t border-hairline pt-4">
+                    <div>
+                      <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">
+                        Hạng mục thực hiện khác của nhóm / AI tạo ({optionalDeliverables.length})
+                      </h3>
+                      <p className="mt-0.5 text-xs text-ink-muted">
+                        Các mục dưới đây không bắt buộc khi nộp gói cuối kỳ (vẫn nằm trong mục Hạng mục cần nộp của nhóm).
+                        {canEditRequirements ? ' Tích chọn nếu muốn bắt buộc nộp, hoặc bấm Xóa đối với mục thừa chưa có tệp (v0).' : ''}
+                      </p>
+                    </div>
+                    <ul className="space-y-2">
+                      {optionalDeliverables.map(item => renderRequirementRow(item, false))}
+                    </ul>
+                  </div>
+                )}
               </div>
-              <div className="grid gap-3 md:grid-cols-3">
-                <label className="block text-xs font-semibold text-ink-soft md:col-span-2">
-                  Mô tả hướng dẫn (tùy chọn)
-                  <input
-                    type="text"
-                    maxLength={2000}
-                    value={newDescription}
-                    disabled={creating || busy}
-                    onChange={e => setNewDescription(e.target.value)}
-                    placeholder="Yêu cầu định dạng tệp, nội dung bắt buộc phải có..."
-                    className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-                  />
-                </label>
-                <label className="block text-xs font-semibold text-ink-soft">
-                  Hạn nộp (tùy chọn)
-                  <input
-                    type="datetime-local"
-                    value={newDueAt}
-                    disabled={creating || busy}
-                    onChange={e => setNewDueAt(e.target.value)}
-                    className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-                  />
-                </label>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-ink-soft">
-                  <input
-                    type="checkbox"
-                    checked={markNewAsRequired}
-                    disabled={creating || busy}
-                    onChange={e => setMarkNewAsRequired(e.target.checked)}
-                    className="h-4 w-4 rounded border-hairline text-primary focus:ring-primary"
-                  />
-                  <span>Tự động đánh dấu là hạng mục bắt buộc bàn giao cuối kỳ</span>
-                </label>
-                <Button type="submit" icon="add" disabled={creating || busy || !newTitle.trim()}>
-                  {creating ? 'Đang tạo…' : 'Tạo hạng mục cần nộp'}
+            )}
+
+            {canEditRequirements && (
+              <div className="border-t border-hairline pt-4">
+                <Button
+                  type="button"
+                  disabled={busy || creating || deletingId !== null || !requirements || selectedIds.length === 0}
+                  onClick={() => void save()}
+                >
+                  {busy ? 'Đang lưu…' : `Lưu yêu cầu (${selectedIds.length} mục bắt buộc)`}
                 </Button>
               </div>
-            </form>
-          </section>
-
-          <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs">
-            <h2 className="font-semibold text-ink">Danh sách hạng mục bắt buộc bàn giao</h2>
-            {deliverables.length === 0 ? (
-              <p className="mt-3 text-sm text-ink-muted">Đồ án chưa có hạng mục cần nộp. Sử dụng biểu mẫu phía trên để tạo hạng mục đầu tiên.</p>
-            ) : (
-              <ul className="mt-3 space-y-2">
-                {deliverables.map(item => (
-                  <li key={item.id}>
-                    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg border border-hairline p-3 text-sm transition-colors hover:bg-canvas">
-                      <span className="flex items-center gap-3">
-                        <input
-                          type="checkbox"
-                          checked={selectedIds.includes(item.id)}
-                          disabled={busy || creating}
-                          onChange={event => setSelectedIds(current => event.target.checked ? [...current, item.id] : current.filter(id => id !== item.id))}
-                          className="h-4 w-4 rounded border-hairline text-primary focus:ring-primary"
-                        />
-                        <span>
-                          <span className="font-medium text-ink-soft">{item.title}</span>
-                          {item.description ? <span className="block text-xs text-ink-muted">{item.description}</span> : null}
-                        </span>
-                      </span>
-                      <span className="shrink-0 rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-xs text-ink-muted">
-                        {item.latestVersion > 0 ? `Đã nộp v${item.latestVersion}` : 'Chưa nộp'}
-                      </span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
             )}
-            <div className="mt-4">
-              <Button
-                type="button"
-                disabled={busy || creating || !requirements || selectedIds.length === 0}
-                onClick={() => void save()}
-              >
-                {busy ? 'Đang lưu…' : 'Lưu yêu cầu'}
-              </Button>
-            </div>
           </section>
 
           <InlineColdSubmissionSection

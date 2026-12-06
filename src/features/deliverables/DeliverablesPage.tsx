@@ -10,9 +10,10 @@ import { getFileSafePreview } from '../../services/api/office-preview.api'
 import { fetchFileViaPreviewToken } from '../files/project-files-api'
 import { displayLabel } from '../../components/ui/display-label'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import * as api from '../../services/api/deliverables.api'
 import { getProjectMilestones } from '../../services/api/milestones.api'
+import { getFinalRequirements } from '../final-submission/final-submission-api'
 import type { MilestoneDto, PagedResult, ProjectMajorDto, TeamMemberDto } from '../../types/backend'
 import { ExIcon, ExPagination, ExState, ExecutionPage } from '../execution/execution-ui'
 import { useExecutionAccess } from '../execution/context/ExecutionAccessContext'
@@ -72,6 +73,8 @@ function DeliverablesView() {
   const deliverableType = params.get('deliverableType')?.trim() || undefined
   const search = params.get('search')?.trim() || undefined
   const [sortBy, setSortBy] = useState<DeliverableSort>('default')
+  const [requirementFilter, setRequirementFilter] = useState<'ALL' | 'REQUIRED' | 'INTERNAL'>('ALL')
+  const [requiredDeliverableIds, setRequiredDeliverableIds] = useState<Set<number>>(() => new Set())
   const [knownTypes, setKnownTypes] = useState<string[]>([])
   const [milestones, setMilestones] = useState<MilestoneDto[]>([])
   const [data, setData] = useState<PagedResult<Deliverable> | null>(null)
@@ -164,6 +167,13 @@ function DeliverablesView() {
     void getProjectMilestones(project.id, controller.signal)
       .then(list => { if (!controller.signal.aborted) setMilestones(list ?? []) })
       .catch(() => { if (!controller.signal.aborted) setMilestones([]) })
+    void getFinalRequirements(project.id)
+      .then(req => {
+        if (!controller.signal.aborted) {
+          setRequiredDeliverableIds(new Set((req?.items ?? []).map(i => i.deliverableId)))
+        }
+      })
+      .catch(() => { if (!controller.signal.aborted) setRequiredDeliverableIds(new Set()) })
     return () => controller.abort()
   }, [project.id])
 
@@ -219,6 +229,7 @@ function DeliverablesView() {
 
   function clearAll() {
     setSortBy('default')
+    setRequirementFilter('ALL')
     setParams({})
   }
 
@@ -379,26 +390,43 @@ function DeliverablesView() {
   }, [knownTypes, deliverableType])
 
   const sortedItems = useMemo(() => {
-    const items = data?.items ?? []
-    if (sortBy === 'default') return items
+    const rawItems = data?.items ?? []
+    const items = requirementFilter === 'REQUIRED'
+      ? rawItems.filter(item => requiredDeliverableIds.has(item.id))
+      : requirementFilter === 'INTERNAL'
+        ? rawItems.filter(item => !requiredDeliverableIds.has(item.id))
+        : rawItems
+    if (sortBy === 'default') {
+      if (requiredDeliverableIds.size === 0) return items
+      return [...items].sort((a, b) => Number(requiredDeliverableIds.has(b.id)) - Number(requiredDeliverableIds.has(a.id)))
+    }
     return [...items].sort((a, b) => {
       if (sortBy === 'due_asc') return utcTimestamp(a.dueAt) - utcTimestamp(b.dueAt)
       if (sortBy === 'title_asc') return a.title.localeCompare(b.title, 'vi-VN')
       if (sortBy === 'version_desc') return b.latestVersion - a.latestVersion
       return 0
     })
-  }, [data, sortBy])
+  }, [data, sortBy, requirementFilter, requiredDeliverableIds])
 
   const activeChips = useMemo<FilterChipItem[]>(() => {
     const chips: FilterChipItem[] = []
     if (search) chips.push({ id: 'search', label: 'Từ khóa', value: search })
     if (status) chips.push({ id: 'status', label: 'Trạng thái', value: statusLabel[status] })
     if (deliverableType) chips.push({ id: 'deliverableType', label: 'Loại', value: displayLabel(deliverableType) })
+    if (requirementFilter !== 'ALL') {
+      chips.push({
+        id: 'requirementFilter',
+        label: 'Phân loại',
+        value: requirementFilter === 'REQUIRED' ? 'Bắt buộc bàn giao cuối kỳ' : 'Hạng mục nhóm / AI tạo',
+      })
+    }
     return chips
-  }, [search, status, deliverableType])
+  }, [search, status, deliverableType, requirementFilter])
 
   const hasActiveFilters = activeChips.length > 0 || sortBy !== 'default'
   const pageDeliverables = data?.items ?? []
+  const requiredOnPageCount = pageDeliverables.filter(item => requiredDeliverableIds.has(item.id)).length
+  const internalOnPageCount = pageDeliverables.length - requiredOnPageCount
   const submittedCount = pageDeliverables.filter((item) => item.status === 'SUBMITTED').length
   const acceptedCount = pageDeliverables.filter((item) => item.status === 'ACCEPTED' || item.status === 'CLOSED').length
   const rejectedCount = pageDeliverables.filter((item) => item.status === 'REJECTED').length
@@ -551,7 +579,54 @@ function DeliverablesView() {
         />
       </div>
 
+      {requiredDeliverableIds.size > 0 && (
+        <div
+          role="status"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-status-warning-border bg-status-warning-bg/70 px-4 py-3 text-xs text-status-warning-text"
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="material-symbols-outlined shrink-0 text-[18px]" aria-hidden="true">fact_check</span>
+            <span>
+              Bộ môn đang yêu cầu <strong>{requiredDeliverableIds.size} hạng mục bắt buộc</strong> cho bàn giao cuối kỳ (đã gắn nhãn và đưa lên đầu). Các mục còn lại là tài liệu thực hiện nội bộ của nhóm / AI tạo, không bắt buộc nộp khi bàn giao cuối.
+            </span>
+          </div>
+          {actor === 'student' && (
+            <Link
+              to="/project/final-submission"
+              className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover"
+            >
+              <span>Đi tới Bàn giao cuối kỳ</span>
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
+            </Link>
+          )}
+        </div>
+      )}
+
       <section className="ex-panel" aria-label="Danh sách hạng mục cần nộp">
+        {requiredDeliverableIds.size > 0 && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-hairline px-4 py-2.5 text-xs" role="group" aria-label="Lọc theo yêu cầu bàn giao">
+            <span className="font-semibold text-ink-muted">Phân loại:</span>
+            {([
+              ['ALL', `Tất cả (${pageDeliverables.length})`],
+              ['REQUIRED', `Bắt buộc bàn giao cuối kỳ (${requiredOnPageCount})`],
+              ['INTERNAL', `Hạng mục nhóm / AI tạo (${internalOnPageCount})`],
+            ] as const).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={requirementFilter === key}
+                onClick={() => setRequirementFilter(key)}
+                className={`inline-flex min-h-8 items-center rounded-full border px-3 py-1 font-semibold transition-colors ${
+                  requirementFilter === key
+                    ? 'border-primary bg-primary-subtle text-primary'
+                    : 'border-hairline bg-canvas text-ink-soft hover:border-primary/40 hover:text-primary'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         <FilterToolbar
           embedded
           tabs={[
@@ -581,7 +656,10 @@ function DeliverablesView() {
             ],
           }}
           activeChips={activeChips}
-          onRemoveChip={(id) => updateParam(id, '')}
+          onRemoveChip={(id) => {
+            if (id === 'requirementFilter') setRequirementFilter('ALL')
+            else updateParam(id, '')
+          }}
           hasActiveFilters={hasActiveFilters}
           onClearAll={clearAll}
           resultSummary={data ? `${sortedItems.length} / ${data.totalCount} hạng mục` : undefined}
@@ -619,9 +697,15 @@ function DeliverablesView() {
                   <div className="deliverable-main">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2>{item.title}</h2>
+                      {requiredDeliverableIds.has(item.id) && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-status-warning-border bg-status-warning-bg px-2.5 py-0.5 text-xs font-bold text-status-warning-text">
+                          <span className="material-symbols-outlined text-[13px]" aria-hidden="true">star</span>
+                          Bắt buộc bàn giao cuối kỳ
+                        </span>
+                      )}
                       {item.isSupervisorCreated && (
                         <span className="inline-flex items-center rounded-full border border-primary/25 bg-primary-subtle px-2 py-0.5 text-xs font-semibold text-primary">
-                          Yêu cầu GVHD
+                          Khoa / GVHD yêu cầu
                         </span>
                       )}
                       {scopeBadge && (

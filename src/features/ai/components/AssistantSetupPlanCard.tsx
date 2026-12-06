@@ -295,7 +295,7 @@ export function AssistantProjectSetupCard({
     plan.milestones.map(m => ({ ...m, selected: true })),
   )
   const [deliverables, setDeliverables] = useState<Selectable<AssistantSetupDeliverable>[]>(() =>
-    plan.deliverables.map(d => ({ ...d, selected: true })),
+    plan.deliverables.map(d => ({ ...d, selected: false })),
   )
   const [tasks, setTasks] = useState<Selectable<AssistantSetupTask>[]>(() =>
     plan.tasks.map(t => ({
@@ -520,7 +520,11 @@ export function AssistantProjectSetupCard({
 
       {tab === 'deliverables' && (
         <div className="assistant-setup-list">
-          {deliverables.length === 0 && <p className="assistant-setup-empty">Không có hạng mục tài liệu nào trong đề xuất này.</p>}
+          <p className="assistant-setup-empty">
+            {deliverables.length === 0
+              ? 'Không tạo thêm hạng mục cần nộp tự động — các hạng mục bắt buộc bàn giao cuối kỳ do Khoa/Bộ môn cấu hình tại mục Yêu cầu bàn giao.'
+              : 'Mặc định không chọn tự động để tránh tạo nhiều mục thừa bên Hạng mục cần nộp. Chỉ tích chọn nếu nhóm muốn tạo thêm hạng mục theo dõi nội bộ.'}
+          </p>
           {deliverables.map((del, idx) => (
             <article key={del.tempKey || idx} className={`assistant-setup-item ${del.selected ? '' : 'is-muted'}`}>
               <label className="assistant-setup-check">

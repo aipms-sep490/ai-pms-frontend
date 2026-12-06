@@ -57,6 +57,7 @@ it('lets leader preview, edit criteria, toggle items and apply project setup in 
   expect(await screen.findByText('Đã thiết lập tự động vào đồ án')).toBeTruthy()
   expect(mocks.applyProjectAiSetup).toHaveBeenCalledWith(9, expect.objectContaining({
     runId: 55,
+    deliverables: [],
     tasks: [expect.objectContaining({ tempKey: 'T1', acceptanceCriteria: ['Script idempotent', 'Có ràng buộc khóa ngoại'] })],
   }))
 
