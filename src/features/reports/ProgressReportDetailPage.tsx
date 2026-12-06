@@ -86,7 +86,15 @@ export function ProgressReportDetailPage({ create = false }: { create?: boolean 
 function ReportDetailView({ access, create, id }: { access: ExecutionAccess; create: boolean; id: number }) {
   const { project, actor, canManageStructure, executionCapabilities, routeBase } = access
   const readOnly = Boolean(access.readOnly)
-  const canCreate = actor === 'student' && executionCapabilities?.get('create_progress_report').allowed === true
+  const createReportCap = executionCapabilities?.get('create_progress_report')
+  const canCreate = actor === 'student' && createReportCap?.allowed === true
+  const createReportBlockedMessage = project.status === 'FINAL_SUBMISSION'
+    ? 'Đồ án đã khóa bàn giao cuối kỳ (FINAL_SUBMISSION) nên tạm khóa tạo báo cáo tiến độ mới. Nếu cần tiếp tục thực hiện, Khoa/Bộ môn cần mở lại hồ sơ (Reopen) tại trang Gói bàn giao cuối.'
+    : project.status === 'COMPLETED' || project.status === 'ARCHIVED'
+      ? 'Đồ án đã kết thúc giai đoạn thực hiện nên không thể tạo báo cáo tiến độ mới.'
+      : readOnly || project.status !== 'ACTIVE' || createReportCap?.reasons.includes('PROJECT_NOT_ACTIVE')
+        ? 'Đồ án hiện chưa ở trạng thái Đang thực hiện (ACTIVE) nên chưa thể tạo báo cáo tiến độ mới.'
+        : 'Bạn chưa thể tạo báo cáo tiến độ cho đồ án này.'
   const navigate = useNavigate()
   const assistant = useAssistantActionDraft(project.id, 'WEEKLY_REPORT')
   const [report, setReport] = useState<ReportDetail | null>(null)
@@ -441,7 +449,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
       ) : loadError ? (
         <ReportError message={loadError} retry={() => setRevision((value) => value + 1)} />
       ) : create && !canCreate ? (
-        <ReportError message="Bạn chưa thể tạo báo cáo tiến độ cho đồ án này." />
+        <ReportError message={createReportBlockedMessage} />
       ) : (
         <>
           {report && (
