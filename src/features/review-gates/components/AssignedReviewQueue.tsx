@@ -1,5 +1,7 @@
 import { useId, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import type { AssignedReviewItem } from '../types/review-gates.types'
+import { formatSessionRoleShort } from '../api/online-gate-schedule-api'
 import { Button } from '../../../components/ui/Button'
 import { DocumentPreviewModal } from '../../../components/ui/DocumentPreviewModal'
 import { EntityIdentityStrip } from '../../../components/ui/EntityIdentityStrip'
@@ -417,6 +419,68 @@ export function AssignedReviewQueue({
                 { icon: 'event', label: 'Hạn thẩm định', value: dateTimeLabel(selectedItem.dueAt) },
                 { icon: 'fact_check', label: 'Trạng thái', value: queueStatusLabel[selectedItem.status] ?? displayLabel(selectedItem.status) },
               ]} />
+
+              {/* Scheduled Review Gate Session (Online LiveKit or Offline Room) */}
+              {selectedItem.scheduledSession && (
+                <div className="rounded-xl border border-primary/25 bg-primary-subtle/50 p-4 text-xs space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 font-bold text-primary">
+                      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                        {selectedItem.scheduledSession.mode === 'ONLINE' ? 'videocam' : 'meeting_room'}
+                      </span>
+                      <span>
+                        {selectedItem.scheduledSession.mode === 'ONLINE'
+                          ? `Lịch họp thẩm định trực tuyến (LiveKit) · ${selectedItem.gateCode}`
+                          : `Lịch thẩm định trực tiếp · ${selectedItem.gateCode}${selectedItem.scheduledSession.roomCode ? ` (Phòng ${selectedItem.scheduledSession.roomCode})` : ''}`}
+                      </span>
+                    </div>
+                    <StatusBadge
+                      tone={selectedItem.scheduledSession.meetingStatus === 'COMPLETED' ? 'success' : 'info'}
+                      label={selectedItem.scheduledSession.mode === 'ONLINE'
+                        ? (selectedItem.scheduledSession.meetingStatus === 'COMPLETED' ? 'Đã hoàn tất' : 'Phòng LiveKit sẵn sàng')
+                        : 'Trực tiếp tại trường'}
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="space-y-1 text-ink-soft">
+                      <div>
+                        Thời gian:{' '}
+                        <strong className="text-ink">
+                          {dateTimeLabel(selectedItem.scheduledSession.scheduledStartAt)} → {dateTimeLabel(selectedItem.scheduledSession.scheduledEndAt)}
+                        </strong>
+                      </div>
+                      {selectedItem.scheduledSession.reviewers.length > 0 && (
+                        <div>
+                          Hội đồng phản biện:{' '}
+                          <strong className="text-ink">
+                            {selectedItem.scheduledSession.reviewers
+                              .map(r => `${r.fullName} (${formatSessionRoleShort(r.sessionRole)})`)
+                              .join(' · ')}
+                          </strong>
+                        </div>
+                      )}
+                    </div>
+                    {selectedItem.scheduledSession.mode === 'ONLINE' && selectedItem.scheduledSession.meetingId && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          to={`/review/projects/${selectedItem.projectId}/meetings/${selectedItem.scheduledSession.meetingId}/video`}
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-primary-hover"
+                        >
+                          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">videocam</span>
+                          <span>Vào phòng họp Online</span>
+                        </Link>
+                        <Link
+                          to={`/review/projects/${selectedItem.projectId}/meetings/${selectedItem.scheduledSession.meetingId}`}
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:bg-canvas"
+                        >
+                          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">description</span>
+                          <span>Chi tiết &amp; Biên bản</span>
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* Feedback & Error alerts */}
               {actionError && (

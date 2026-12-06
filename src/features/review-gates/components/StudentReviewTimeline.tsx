@@ -1,6 +1,8 @@
 import { Table, TableHead } from '../../../components/ui/Table'
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
+import { formatSessionRoleShort } from '../api/online-gate-schedule-api'
 import type { DefenseReadinessSummary, GateStatus, StudentGateRequirement, StudentReviewTimelineDto } from '../types/review-gates.types'
 import { ReviewSubmissionModal, type ReviewSubmissionPayload } from './ReviewSubmissionModal'
 import { EvidenceDownloadButton } from './EvidenceDownloadButton'
@@ -608,6 +610,66 @@ export function StudentReviewTimeline({
               </div>
             </div>
           </div>
+
+          {/* Scheduled Online / Offline Review Gate Session Card */}
+          {selectedGate.scheduledSession && (
+            <div className="rounded-xl border border-primary/25 bg-primary-subtle/50 p-3.5 text-xs space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-bold text-primary">
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                    {selectedGate.scheduledSession.mode === 'ONLINE' ? 'videocam' : 'meeting_room'}
+                  </span>
+                  <span>
+                    {selectedGate.scheduledSession.mode === 'ONLINE'
+                      ? `Lịch họp thẩm định trực tuyến (LiveKit) · ${selectedGate.code}`
+                      : `Lịch thẩm định trực tiếp · ${selectedGate.code}${selectedGate.scheduledSession.roomCode ? ` (Phòng ${selectedGate.scheduledSession.roomCode})` : ''}`}
+                  </span>
+                </div>
+                <span className="rounded-full border border-primary/20 bg-card px-2.5 py-0.5 text-xs font-semibold text-primary">
+                  {dateTimeLabel(selectedGate.scheduledSession.scheduledStartAt)} → {dateTimeLabel(selectedGate.scheduledSession.scheduledEndAt)}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="text-ink-soft">
+                  {selectedGate.scheduledSession.reviewers.length > 0 && (
+                    <span>
+                      Hội đồng phản biện:{' '}
+                      <strong className="text-ink">
+                        {selectedGate.scheduledSession.reviewers
+                          .map(r => `${r.fullName} (${formatSessionRoleShort(r.sessionRole)})`)
+                          .join(' · ')}
+                      </strong>
+                    </span>
+                  )}
+                </div>
+                {selectedGate.scheduledSession.mode === 'ONLINE' && selectedGate.scheduledSession.meetingId && (() => {
+                  const mid = selectedGate.scheduledSession.meetingId
+                  const meetingBase = viewerRole === 'student'
+                    ? `/project/meetings/${mid}`
+                    : viewerRole === 'lecturer'
+                    ? `/supervisor/projects/${timeline.projectId}/meetings/${mid}`
+                    : `/review/projects/${timeline.projectId}/meetings/${mid}`
+                  return (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        to={`${meetingBase}/video`}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-primary-hover"
+                      >
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">videocam</span>
+                        <span>Vào phòng họp Online</span>
+                      </Link>
+                      <Link
+                        to={meetingBase}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:bg-canvas"
+                      >
+                        <span>Chi tiết cuộc họp</span>
+                      </Link>
+                    </div>
+                  )
+                })()}
+              </div>
+            </div>
+          )}
 
           {/* Green confirmation banner once package is submitted and waiting for reviewers */}
           {selectedGate.status === 'IN_REVIEW' && (

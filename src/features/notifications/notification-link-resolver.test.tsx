@@ -28,6 +28,7 @@ const cases: Array<[string[], string, Partial<Record<string, string>>]> = [
   [['DEFENSE_SCHEDULED', 'DEFENSE_CANCELLED', 'DEFENSE_SCHEDULE_CHANGED'], 'DEFENSE_SESSION', { STUDENT: '/project/defense', LECTURER: '/lecturer/defense-sessions/17' }],
   [['DEFENSE_STANDBY_SWAPPED'], 'DEFENSE_SESSION', { STUDENT: '/project/defense', LECTURER: '/lecturer/defense-sessions/17', DEPARTMENT_STAFF: '/department/portfolio' }],
   [['REVIEW_GATE_3_SCHEDULED', 'REVIEW_GATE_3_SCHEDULE_CHANGED'], 'GATE_SESSION_SCRIPT', { STUDENT: '/project/timeline', LECTURER: '/review/gate-assignments', DEPARTMENT_STAFF: '/department/projects/progress-matrix' }],
+  [['REVIEW_GATE_ONLINE_SCHEDULED', 'REVIEW_GATE_ONLINE_SCHEDULE_CHANGED', 'REVIEW_GATE_ONLINE_CANCELLED'], 'GATE_SESSION_SCRIPT', { STUDENT: '/project/timeline', LECTURER: '/review/gate-assignments', DEPARTMENT_STAFF: '/department/projects/progress-matrix?tab=online-schedule' }],
   [['EVALUATOR_ASSIGNED', 'COLD_EVALUATOR_ASSIGNED'], 'EVALUATION_ASSIGNMENT', { LECTURER: '/evaluator/assignments/17' }],
   [['EVALUATION_FINALIZED'], 'EVALUATION', { DEPARTMENT_STAFF: '/department/portfolio' }],
   [['APPEAL_REQUESTED', 'APPEAL_REVIEWER_ASSIGNED', 'APPEAL_REVIEWED', 'APPEAL_DECIDED'], 'PROJECT', { STUDENT: '/project/result', LECTURER: '/review/projects/17/corrections', DEPARTMENT_STAFF: '/review/projects/17/corrections' }],

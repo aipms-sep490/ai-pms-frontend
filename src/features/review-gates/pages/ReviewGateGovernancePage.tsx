@@ -27,6 +27,7 @@ import type {
 import { ReviewGateBuilder } from '../components/ReviewGateBuilder'
 import { GateWorkbookPanel } from '../components/GateWorkbookPanel'
 import { ProjectProgressMatrix } from '../components/ProjectProgressMatrix'
+import { OnlineGateSchedulerPanel } from '../components/OnlineGateSchedulerPanel'
 import { DepartmentDeadlineRequestsPanel } from '../components/DepartmentDeadlineRequestsPanel'
 import { ChecklistTemplateManagementPanel } from '../components/ChecklistTemplateManagementPanel'
 import { ProjectChecklistPanel } from '../components/ProjectChecklistPanel'
@@ -114,10 +115,11 @@ const gateDecisionLabels: Record<'PASSED' | 'REVISION_REQUIRED' | 'IN_REVIEW', s
   IN_REVIEW: 'Đang thẩm định',
 }
 
-type GovernanceTab = 'overview' | 'builder' | 'matrix' | 'deadlines' | 'hybrid' | 'defense' | 'checklists'
+type GovernanceTab = 'overview' | 'builder' | 'matrix' | 'online-schedule' | 'deadlines' | 'hybrid' | 'defense' | 'checklists'
 
 function defaultTabForLocation(pathname: string, search: string): GovernanceTab {
   const tabParam = new URLSearchParams(search).get('tab')?.toLowerCase()
+  if (tabParam === 'online-schedule') return 'online-schedule'
   if (tabParam === 'deadlines') return 'deadlines'
   if (tabParam === 'matrix') return 'matrix'
   if (tabParam === 'checklists') return 'checklists'
@@ -140,6 +142,7 @@ export function ReviewGateGovernancePage() {
   const { requestConfirmation, confirmationDialog } = useActionConfirmation()
   const [dirtyTemplateIds, setDirtyTemplateIds] = useState<Set<string>>(() => new Set())
   const [selectedProjectId, setSelectedProjectId] = useState<string>('')
+  const [selectedSchedulePeriodId, setSelectedSchedulePeriodId] = useState<number | null>(null)
   const [checklistGateCode, setChecklistGateCode] = useState<'G1' | 'G2' | 'G3'>('G3')
   const [matrixProjects, setMatrixProjects] = useState<ProjectReviewMatrixRow[]>([])
   const [deadlineRequests, setDeadlineRequests] = useState<GateDeadlineChangeRequestDto[]>([])
@@ -533,6 +536,25 @@ export function ReviewGateGovernancePage() {
       : 'Tất cả kỳ học'
   }, [periodId, academicContext])
 
+  const availableSchedulePeriods = useMemo(
+    () => academicContext?.academic?.periods ?? [],
+    [academicContext?.academic?.periods],
+  )
+
+  const resolvedSchedulePeriodId = useMemo(() => {
+    if (periodId && /^\d+$/.test(periodId)) return Number(periodId)
+    if (selectedSchedulePeriodId && availableSchedulePeriods.some(p => p.id === selectedSchedulePeriodId)) {
+      return selectedSchedulePeriodId
+    }
+    const activePeriod = availableSchedulePeriods.find(p => p.status === 'ACTIVE') ?? availableSchedulePeriods[0]
+    return activePeriod?.id ?? null
+  }, [periodId, selectedSchedulePeriodId, availableSchedulePeriods])
+
+  const resolvedSchedulePeriod = useMemo(
+    () => availableSchedulePeriods.find(p => p.id === resolvedSchedulePeriodId) ?? null,
+    [availableSchedulePeriods, resolvedSchedulePeriodId],
+  )
+
   const resolvedPeriodCaption = useMemo(() => {
     return academicContext?.academic?.selectedSemester?.name || 'Phạm vi cấu hình cổng thẩm định.'
   }, [academicContext])
@@ -634,6 +656,10 @@ export function ReviewGateGovernancePage() {
           <span className="material-symbols-outlined ui-workspace-tab-icon" aria-hidden="true">grid_view</span>
           <span>Ma trận tiến độ</span>
           <span className="ui-workspace-tab-count" aria-hidden="true">{matrixProjects.length}</span>
+        </button>
+        <button type="button" aria-pressed={activeTab === 'online-schedule'} onClick={() => setActiveTab('online-schedule')} className={`ui-workspace-tab ${activeTab === 'online-schedule' ? 'is-active' : ''}`}>
+          <span className="material-symbols-outlined ui-workspace-tab-icon" aria-hidden="true">videocam</span>
+          <span>Lịch họp Online (G1–G3)</span>
         </button>
         <button type="button" aria-pressed={activeTab === 'deadlines'} onClick={() => setActiveTab('deadlines')} className={`ui-workspace-tab ${activeTab === 'deadlines' ? 'is-active' : ''}`}>
           <span className="material-symbols-outlined ui-workspace-tab-icon" aria-hidden="true">schedule</span>
@@ -1391,6 +1417,42 @@ export function ReviewGateGovernancePage() {
               </p>
             )}
           </section>
+        </div>
+      )}
+
+      {activeTab === 'online-schedule' && (
+        <div className="space-y-4">
+          {availableSchedulePeriods.length > 1 && !periodId && (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-hairline bg-card p-3.5 text-xs">
+              <label htmlFor="online-gate-period-select" className="font-semibold text-ink">
+                Kỳ đồ án áp dụng:
+              </label>
+              <select
+                id="online-gate-period-select"
+                value={resolvedSchedulePeriodId ?? ''}
+                onChange={e => setSelectedSchedulePeriodId(Number(e.target.value) || null)}
+                className="min-h-9 rounded-lg border border-hairline bg-canvas px-3 text-xs font-medium text-ink"
+              >
+                {availableSchedulePeriods.map(p => (
+                  <option key={p.id} value={p.id}>
+                    {p.code} · {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {resolvedSchedulePeriodId ? (
+            <OnlineGateSchedulerPanel
+              key={resolvedSchedulePeriodId}
+              periodId={resolvedSchedulePeriodId}
+              periodLabel={resolvedSchedulePeriod ? `${resolvedSchedulePeriod.code} · ${resolvedSchedulePeriod.name}` : resolvedPeriodLabel}
+              onPublished={refreshDataSilently}
+            />
+          ) : (
+            <div className="rounded-xl border border-hairline bg-card p-6 text-center text-xs text-ink-muted">
+              Chưa xác định được Kỳ đồ án đang hoạt động để xếp lịch họp Online. Vui lòng chọn học kỳ ở thanh điều hướng hoặc mở từ trang Quản trị kỳ đồ án.
+            </div>
+          )}
         </div>
       )}
 

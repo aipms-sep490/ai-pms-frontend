@@ -40,7 +40,7 @@ export function safeMeetingUrl(value: string | null): string | null {
 export function canManageMeeting(access: ExecutionAccess, meeting: MeetingDetail): boolean {
   // SupervisorExecutionRoute verifies the current primary assignment and marks
   // completed projects read-only. The endpoint rechecks state and authority.
-  return !access.readOnly && (access.actor === 'supervisor' || access.canManageStructure || access.currentUserId === meeting.createdBy)
+  return !access.readOnly && (access.actor === 'supervisor' || access.actor === 'reviewer' || access.canManageStructure || access.currentUserId === meeting.createdBy)
 }
 export function meetingError(reason: unknown): string {
   if (reason instanceof HttpError) {

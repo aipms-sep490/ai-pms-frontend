@@ -47,7 +47,7 @@ export function ProjectEvidenceLedgerPage() {
 /** Listing is read-only; review decisions are written via BE-13 (project-evidence/{id}/reviews).
  * `actor` is presentation-only (hides the review toggle for students, who have no
  * review-history API access at all) — the server remains the sole review authority. */
-interface LedgerProps { projectId: number; projectLabel?: string; routeBase: string; majors?: { majorId: number; majorName: string }[]; lockedMajorId?: number; actor?: 'student' | 'supervisor' | 'mentor' }
+interface LedgerProps { projectId: number; projectLabel?: string; routeBase: string; majors?: { majorId: number; majorName: string }[]; lockedMajorId?: number; actor?: 'student' | 'supervisor' | 'mentor' | 'reviewer' }
 export function ProjectEvidenceLedger(props: LedgerProps) {
   return <EvidenceLedger key={`${props.projectId}:${props.routeBase}:${props.lockedMajorId ?? ''}`} {...props} />
 }
@@ -204,7 +204,7 @@ function EvidenceLedger({ projectId, projectLabel, routeBase, majors = [], locke
   </WorkspacePage>
 }
 
-function EvidenceList({ items, majorMap, routeBase, actor, onReviewed }: { items: ProjectEvidence[]; majorMap: Record<number, string>; routeBase: string; actor?: 'student' | 'supervisor' | 'mentor'; onReviewed: () => void }) {
+function EvidenceList({ items, majorMap, routeBase, actor, onReviewed }: { items: ProjectEvidence[]; majorMap: Record<number, string>; routeBase: string; actor?: 'student' | 'supervisor' | 'mentor' | 'reviewer'; onReviewed: () => void }) {
   const [previewTarget, setPreviewTarget] = useState<{ fileName: string; apiPath: string } | null>(null)
   const downloadApiPath = async (apiPath: string, fileName: string) => {
     const blob = await httpGetBlob(apiPath.startsWith('/api/v1/') ? apiPath.slice('/api/v1'.length) : apiPath)

@@ -9,7 +9,7 @@ export interface ExecutionAccess {
   retryTeam?: () => void
   supervisor?: SupervisorAssignmentDto | null
   currentUserId?: number
-  actor: 'student' | 'supervisor' | 'mentor'
+  actor: 'student' | 'supervisor' | 'mentor' | 'reviewer'
   /** Advisory UX only. Backend remains the authorization authority. */
   canManageStructure: boolean
   /** Explains a frozen project in the UI; backend capabilities still authorize every write. */

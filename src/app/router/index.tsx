@@ -3,6 +3,7 @@ import { RouteErrorBoundary, RouteFrame } from './RouteFrame'
 import { AppLayout } from '../layouts/AppLayout'
 import { HomeRedirect, RoleRoute } from '../../features/auth/components/RoleRoute'
 import { SupervisorExecutionRoute } from '../../features/supervisors/components/SupervisorExecutionRoute'
+import { ReviewerMeetingRoute } from '../../features/review-gates/components/ReviewerMeetingRoute'
 import { MentorExecutionRoute } from '../../features/mentors/components/MentorExecutionRoute'
 import { ActiveStudentProjectRoute } from '../../features/projects/components/ActiveStudentProjectRoute'
 import { NotFoundPage } from '../pages/NotFoundPage'
@@ -194,6 +195,10 @@ export const appRouter = createBrowserRouter([{ element: <RouteFrame />, errorEl
         element: <RoleRoute allowed={['lecturer', 'department']} />,
         children: [
           { path: 'review/gate-assignments', element: <AssignedGateReviewPage /> },
+          { element: <ReviewerMeetingRoute />, children: [
+            { path: 'review/projects/:projectId/meetings/:meetingId/video', element: <MeetingVideoRoomPage /> },
+            { path: 'review/projects/:projectId/meetings/:meetingId', element: <MeetingDetailPage /> },
+          ] },
         ],
       },
       {

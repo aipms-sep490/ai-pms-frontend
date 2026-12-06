@@ -45,7 +45,7 @@ export function WeeklyAssessmentsPage() {
 function WeeklyAssessmentsBody({ projectId, projectCode, projectTitle, routeBase, members, actor, currentUserId }: {
   projectId: number; projectCode?: string | null; projectTitle: string; routeBase: string
   members: { userId: number; fullName: string }[]
-  actor?: 'student' | 'supervisor' | 'mentor'
+  actor?: 'student' | 'supervisor' | 'mentor' | 'reviewer'
   currentUserId?: number
 }) {
   const [weeks, setWeeks] = useState<WeeklyAssessmentWeek[] | null>(null)

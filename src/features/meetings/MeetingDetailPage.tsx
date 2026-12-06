@@ -93,7 +93,7 @@ function MeetingDetailView({ id }: { id: number }) {
   const writableNotes = meeting?.status === 'SCHEDULED' || meeting?.status === 'COMPLETED'
   const notesLocked = Boolean(collaboration?.notesLockedAt)
   const notesEditable = writableNotes && !notesLocked
-  const candidates = useMeetingCandidates(project.id, project.teamId, manage && meeting?.status !== 'CANCELLED')
+  const candidates = useMeetingCandidates(project.id, project.teamId, manage && access.actor !== 'reviewer' && project.teamId > 0 && meeting?.status !== 'CANCELLED')
   const disabled = busy || needsRefresh
 
   useEffect(() => {
@@ -338,8 +338,8 @@ function MeetingDetailView({ id }: { id: number }) {
     <MeetingShell
       title={meeting && !loadError ? meeting.title : 'Chi tiết cuộc họp'}
       projectTitle={project.title}
-      backTo={`${routeBase}/meetings`}
-      backLabel="Danh sách cuộc họp"
+      backTo={access.actor === 'reviewer' ? '/review/gate-assignments' : `${routeBase}/meetings`}
+      backLabel={access.actor === 'reviewer' ? 'Hàng đợi thẩm định' : 'Danh sách cuộc họp'}
       description="Theo dõi thời gian, mở phòng họp trực tuyến, ghi biên bản và chốt đầu việc sau họp."
     >
       <MeetingUnsavedNotice dirty={dirty} busy={busy} />

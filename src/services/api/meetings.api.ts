@@ -64,5 +64,15 @@ export async function getMeetingCandidates(projectId: number, teamId: number, si
     totalPages = assignments.totalPages
     page += 1
   } while (page <= totalPages)
+  try {
+    const reviewers = await httpGet<MeetingCandidate[]>(`/projects/${projectId}/meetings/reviewer-candidates`, signal)
+    for (const reviewer of reviewers) {
+      if (!candidates.has(reviewer.userId)) {
+        candidates.set(reviewer.userId, reviewer)
+      }
+    }
+  } catch {
+    // Keep team + supervisor candidates if reviewer lookup is unavailable.
+  }
   return { candidates: [...candidates.values()], notice }
 }

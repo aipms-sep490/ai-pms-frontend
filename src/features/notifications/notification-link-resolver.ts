@@ -96,6 +96,11 @@ const gate3Schedule: Rule = { entities: ['GATE_SESSION_SCRIPT'], targets: {
   lecturer: { url: '/review/gate-assignments', label: 'Xem lịch cổng kiểm duyệt 3 được phân công' },
   department: { url: '/department/projects/progress-matrix', label: 'Xem tiến trình cổng kiểm duyệt 3' },
 } }
+const gateOnlineSchedule: Rule = { entities: ['GATE_SESSION_SCRIPT', 'PROJECT_GATE'], targets: {
+  student: { url: '/project/timeline', label: 'Xem lịch họp trực tuyến Review Gate' },
+  lecturer: { url: '/review/gate-assignments', label: 'Mở lịch họp thẩm định trực tuyến' },
+  department: { url: '/department/projects/progress-matrix?tab=online-schedule', label: 'Quản lý lịch họp trực tuyến G1–G3' },
+} }
 const appeal: Rule = { entities: ['PROJECT'], feature: 'resultCorrectionEnabled', targets: {
   student: { url: '/project/result', label: 'Xem yêu cầu phúc khảo' },
   lecturer: id => ({ url: `/review/projects/${id}/corrections`, label: 'Xem yêu cầu phúc khảo' }),
@@ -224,6 +229,7 @@ const rules: Record<string, Rule | null> = {
   DEFENSE_SCHEDULED: defense, DEFENSE_CANCELLED: defense, DEFENSE_SCHEDULE_CHANGED: defense,
   DEFENSE_STANDBY_SWAPPED: defenseStandby,
   REVIEW_GATE_3_SCHEDULED: gate3Schedule, REVIEW_GATE_3_SCHEDULE_CHANGED: gate3Schedule, REVIEW_GATE_3_CHANGED: gate3Schedule,
+  REVIEW_GATE_ONLINE_SCHEDULED: gateOnlineSchedule, REVIEW_GATE_ONLINE_SCHEDULE_CHANGED: gateOnlineSchedule, REVIEW_GATE_ONLINE_CANCELLED: gateOnlineSchedule,
   EVALUATOR_ASSIGNED: { entities: ['EVALUATION_ASSIGNMENT'], targets: {
     lecturer: id => ({ url: `/evaluator/assignments/${id}`, label: 'Xem phân công đánh giá' }),
   } },

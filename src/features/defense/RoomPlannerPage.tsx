@@ -14,6 +14,7 @@ import { AcademicWorkflowContext } from '../../app/context/academic-workflow-con
 import { RoomFloorPlan } from './RoomFloorPlan'
 import { DefenseChangeRequestsPanel } from './DefenseChangeRequestsPanel'
 import { Gate3ScheduleChangePanel } from './Gate3ScheduleChangePanel'
+import { OnlineGateSchedulerPanel } from '../review-gates/components/OnlineGateSchedulerPanel'
 import { RoomCatalogPanel } from './RoomCatalogPanel'
 import { PeriodCalendarPanel } from './PeriodCalendarPanel'
 import {
@@ -135,7 +136,7 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
   const academicContext = useContext(AcademicWorkflowContext)
   const periodMeta = academicContext?.academic?.periods.find(p => p.id === periodId) ?? null
   const [sectionTab, setSectionTab] = useState<'auto' | 'published' | 'config'>('auto')
-  const [targetGate, setTargetGate] = useState<'R3' | 'R4'>('R4')
+  const [targetGate, setTargetGate] = useState<'ONLINE_G1_G3' | 'R3' | 'R4'>('R4')
   const [publishedSearch, setPublishedSearch] = useState('')
   const [publishedRoomFilter, setPublishedRoomFilter] = useState('ALL')
   const [rooms, setRooms] = useState<RoomDto[]>([])
@@ -171,7 +172,7 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
   }, [roomsRevision])
 
   useEffect(() => {
-    if (!Number.isSafeInteger(periodId) || periodId < 1) return
+    if (!Number.isSafeInteger(periodId) || periodId < 1 || targetGate === 'ONLINE_G1_G3') return
     const controller = new AbortController()
     const request = ++publishedRequestVersion.current
     readPublished(periodId, targetGate, controller.signal).then(rows => {
@@ -187,10 +188,10 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
     return () => controller.abort()
   }, [periodId, targetGate, publishedRevision])
 
-  const changeGate = (gate: 'R3' | 'R4') => {
+  const changeGate = (gate: 'ONLINE_G1_G3' | 'R3' | 'R4') => {
     setTargetGate(gate)
     setPublished([])
-    setPublishedLoading(true)
+    setPublishedLoading(gate !== 'ONLINE_G1_G3')
     setPublishedError('')
     setEditingGate3(null)
     setPreview(null)
@@ -359,6 +360,7 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
     const request = ++requestVersion.current
     let applied = false
     try {
+      if (targetGate === 'ONLINE_G1_G3') return
       if (targetGate === 'R3') {
         await applyGate3Schedule(periodId, {
           allocations: preview.allocations,
@@ -431,7 +433,7 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
       size="wide"
       backTo="/academic/governance"
       backLabel="Học kỳ & kỳ đồ án"
-      title={`Phòng & lập lịch ${targetGate === 'R3' ? 'Gate 3 (Thẩm định chuyên môn)' : 'Gate 4 (Hội đồng bảo vệ)'}`}
+      title={`Phòng & lập lịch ${targetGate === 'ONLINE_G1_G3' ? 'Gate 1–3 (Họp Online LiveKit)' : targetGate === 'R3' ? 'Gate 3 (Thẩm định chuyên môn)' : 'Gate 4 (Hội đồng bảo vệ)'}`}
       eyebrow="Điều phối phòng và lịch trình"
       description={periodMeta
         ? `${periodMeta.code} · ${periodMeta.name} — Chọn phòng mọi tầng đang hoạt động (ca 45p đơn ngành / 60p liên ngành), loại trừ ca nếu cần, rồi xem trước và duyệt công bố.`
@@ -474,6 +476,18 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
             >
               Gate 3 · Lập lịch thẩm định chuyên môn (Trực tiếp)
             </button>
+            <button
+              type="button"
+              aria-pressed={targetGate === 'ONLINE_G1_G3'}
+              onClick={() => changeGate('ONLINE_G1_G3')}
+              className={`min-h-11 rounded-lg px-4 text-sm font-bold transition-colors ${
+                targetGate === 'ONLINE_G1_G3'
+                  ? 'bg-primary text-white shadow-xs'
+                  : 'border border-hairline bg-card text-ink-muted hover:bg-canvas'
+              }`}
+            >
+              Gate 1–3 · Xếp lịch họp Online (LiveKit)
+            </button>
           </div>
           {env.campusMapEnabled && (
             <Link
@@ -486,6 +500,13 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
           )}
         </div>
 
+        {targetGate === 'ONLINE_G1_G3' ? (
+          <OnlineGateSchedulerPanel
+            periodId={periodId}
+            periodLabel={periodMeta ? `${periodMeta.code} · ${periodMeta.name}` : undefined}
+          />
+        ) : (
+        <>
         <WorkspaceTabs
           ariaLabel="Khu vực lập lịch phòng"
           activeId={sectionTab}
@@ -986,6 +1007,8 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
             <PeriodCalendarPanel periodId={periodId} onChanged={() => { setPreview(null); setConfirmPartial(false); setSuccess('') }} />
             {!loading && !error && <RoomCatalogPanel rooms={rooms} onChanged={refreshRooms} />}
           </div>
+        )}
+        </>
         )}
       </fieldset>
     </WorkspacePage>

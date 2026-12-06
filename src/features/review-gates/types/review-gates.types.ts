@@ -160,6 +160,23 @@ export interface GateReviewerSummaryFeedback {
   decidedAt?: string | null
 }
 
+export interface GateScheduledSessionReviewer {
+  userId: number
+  fullName: string
+  sessionRole: string
+}
+
+export interface GateScheduledSessionSummary {
+  scriptId: number
+  mode: 'ONLINE' | 'OFFLINE' | string
+  meetingId?: number | null
+  meetingStatus?: string | null
+  roomCode?: string | null
+  scheduledStartAt: string
+  scheduledEndAt: string
+  reviewers: GateScheduledSessionReviewer[]
+}
+
 export interface StudentGateInstance {
   weight?: number
   gateInstanceId: string
@@ -180,6 +197,7 @@ export interface StudentGateInstance {
   blockingReasons: Array<{ code: string; requirementCode?: string; message: string }>
   requirements: StudentGateRequirement[]
   reviewerFeedbacks?: GateReviewerSummaryFeedback[] | null
+  scheduledSession?: GateScheduledSessionSummary | null
 }
 
 export interface DisciplineBranchProgress {
@@ -264,6 +282,7 @@ export interface AssignedReviewItem {
   latestPackageId?: number | null
   gateInstanceId?: number | null
   gateStatus?: GateStatus | string | null
+  scheduledSession?: GateScheduledSessionSummary | null
 }
 
 export interface VerifyEvidenceRequest {
