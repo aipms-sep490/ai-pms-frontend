@@ -326,3 +326,22 @@
 .report-evidence-dropzone p { margin: 4px 0 0; font-size: 12px; color: var(--color-ink-muted); line-height: 1.5; }
 .report-evidence-jump-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin: 12px 0; min-height: 36px; padding: 6px 12px; border-radius: 8px; border: 1px solid color-mix(in oklab, var(--color-primary) 32%, var(--color-hairline)); background: var(--color-primary-subtle); color: var(--color-primary); font-size: 12.5px; font-weight: 650; cursor: pointer; }
 .report-evidence-jump-btn:hover { background: color-mix(in oklab, var(--color-primary) 14%, var(--color-card)); }
+.report-evidence-head-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.report-evidence-count.has-minutes { background: var(--color-primary-subtle); border-color: color-mix(in oklab, var(--color-primary) 30%, transparent); color: var(--color-primary); }
+.report-evidence-minutes-section { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--color-hairline); }
+.report-evidence-minutes-head { display: grid; gap: 2px; }
+.report-evidence-minutes-head h3 { margin: 0; display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700; color: var(--color-ink); }
+.report-evidence-minutes-head h3 > span:first-child { color: var(--color-primary); }
+.report-evidence-minutes-head small { font-size: 12px; color: var(--color-ink-muted); }
+.report-evidence-file-card.is-minutes { border-color: color-mix(in oklab, var(--color-primary) 26%, var(--color-hairline)); background: color-mix(in oklab, var(--color-primary-subtle) 30%, var(--color-canvas)); }
+.report-evidence-file-icon--minutes { background: var(--color-primary-subtle); border-color: color-mix(in oklab, var(--color-primary) 28%, transparent); color: var(--color-primary); }
+.report-evidence-minutes-preview { margin: 6px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--color-ink-soft); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.report-evidence-src-pill.src-meeting-minutes { background: var(--color-primary-subtle); border-color: color-mix(in oklab, var(--color-primary) 28%, transparent); color: var(--color-primary); }
+.report-evidence-lock-pill { display: inline-flex; padding: 1px 7px; border-radius: 9999px; font-size: 12px; font-weight: 650; background: var(--color-status-warning-bg); border: 1px solid var(--color-status-warning-border); color: var(--color-status-warning-text); }
+.report-evidence-bundled-pill { display: inline-flex; padding: 1px 7px; border-radius: 9999px; font-size: 12px; font-weight: 650; background: var(--color-primary-subtle); border: 1px solid color-mix(in oklab, var(--color-primary) 24%, transparent); color: var(--color-primary); }
+.report-evidence-candidate-snippet { display: -webkit-box; margin-top: 3px; font-size: 12px; line-height: 1.45; color: var(--color-ink-muted); -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.report-evidence-minutes-hint { margin: 0; font-size: 12px; color: var(--color-ink-muted); line-height: 1.5; }
+.report-minutes-modal { width: min(780px, calc(100vw - 32px)); }
+.report-minutes-modal-body { display: grid; gap: 12px; }
+.report-minutes-modal-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.report-minutes-modal-pre { margin: 0; padding: 14px 16px; border-radius: 10px; border: 1px solid var(--color-hairline); background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 60vh; overflow-y: auto; }

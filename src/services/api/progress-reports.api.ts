@@ -61,6 +61,23 @@ export interface ProgressReportEvidenceCandidate {
   inReportWindow: boolean
 }
 
+export interface ProgressReportMeetingMinutes {
+  meetingId: number
+  title: string
+  status: string
+  startAt: string
+  endAt?: string | null
+  inReportWindow: boolean
+  isLocked: boolean
+  sourceLabel: string
+  suggestedFileName: string
+  summaryPreview: string
+  fullMinutesText: string
+  estimatedSizeBytes: number
+  updatedAt: string
+  includedInBundle?: boolean
+}
+
 export interface ProgressReportEvidenceResponse {
   reportId: number
   projectId: number
@@ -68,6 +85,7 @@ export interface ProgressReportEvidenceResponse {
   periodEnd: string
   candidates: ProgressReportEvidenceCandidate[]
   attachedFiles: ProjectFile[]
+  meetingMinutes?: ProgressReportMeetingMinutes[]
 }
 
 export interface BundleProgressReportEvidenceRequest {
@@ -75,6 +93,7 @@ export interface BundleProgressReportEvidenceRequest {
   bundleFileName?: string | null
   includeReportSummary?: boolean
   replacePreviousBundles?: boolean
+  meetingIds?: number[]
 }
 
 export interface BundleProgressReportEvidenceResult {

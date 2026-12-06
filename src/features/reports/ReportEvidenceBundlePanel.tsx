@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
+import { Link } from 'react-router-dom'
 import * as reportApi from '../../services/api/progress-reports.api'
-import type { ProgressReportEvidenceCandidate } from '../../services/api/progress-reports.api'
+import type {
+  ProgressReportEvidenceCandidate,
+  ProgressReportMeetingMinutes,
+} from '../../services/api/progress-reports.api'
 import {
   deleteProjectFile,
   fetchFileViaPreviewToken,
@@ -10,6 +14,7 @@ import {
   type ProjectFile,
 } from '../files/project-files-api'
 import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal'
+import { Modal } from '../../components/ui/Modal'
 import { humanizeHttpError } from '../../services/http/humanize-http-error'
 import { formatReportDate, type ReportDetail } from './report-types'
 import type { ExecutionAccess } from '../execution/context/ExecutionAccessContext'
@@ -53,8 +58,22 @@ function fileIconName(fileName: string, contentType?: string): string {
   return 'description'
 }
 
-function isGeneratedBundle(file: ProjectFile): boolean {
-  return file.fileName.toLowerCase().startsWith('minhchung_baocao_') && file.fileName.toLowerCase().endsWith('.zip')
+function getBundleBadgeLabel(file: ProjectFile): string | null {
+  const lower = file.fileName.toLowerCase()
+  if (!lower.endsWith('.zip')) return null
+  if (lower.startsWith('minhchung_baocao_')) return 'Gói minh chứng tuần'
+  if (lower.startsWith('bienbancuochop_baocao_')) return 'Gói biên bản cuộc họp'
+  return null
+}
+
+function downloadMinutesTextFile(minutes: ProgressReportMeetingMinutes): void {
+  const blob = new Blob(['\uFEFF', minutes.fullMinutesText], { type: 'text/plain;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = minutes.suggestedFileName || `BienBan_CuocHop_${minutes.meetingId}.txt`
+  anchor.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
 interface PreviewTarget {
@@ -69,19 +88,25 @@ export function ReportEvidenceBundlePanel({
   actor,
   editable,
   disabled = false,
+  routeBase,
   onAttachmentsCountChange,
+  onMeetingMinutesCountChange,
 }: {
   report: ReportDetail
   actor: ExecutionAccess['actor']
   editable: boolean
   disabled?: boolean
+  routeBase?: string
   onAttachmentsCountChange?: (count: number) => void
+  onMeetingMinutesCountChange?: (count: number) => void
 }) {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [attachedFiles, setAttachedFiles] = useState<ProjectFile[]>([])
   const [candidates, setCandidates] = useState<ProgressReportEvidenceCandidate[]>([])
+  const [meetingMinutes, setMeetingMinutes] = useState<ProgressReportMeetingMinutes[]>([])
   const [selectedIds, setSelectedIds] = useState<number[]>([])
+  const [selectedMeetingIds, setSelectedMeetingIds] = useState<number[]>([])
   const [mode, setMode] = useState<'bundle' | 'upload'>('bundle')
   const [includeSummary, setIncludeSummary] = useState(true)
   const [replaceOldBundle, setReplaceOldBundle] = useState(true)
@@ -90,6 +115,8 @@ export function ReportEvidenceBundlePanel({
   const [warnings, setWarnings] = useState<string[]>([])
   const [actionError, setActionError] = useState('')
   const [previewTarget, setPreviewTarget] = useState<PreviewTarget | null>(null)
+  const [previewMinutes, setPreviewMinutes] = useState<ProgressReportMeetingMinutes | null>(null)
+  const [copiedMinutesId, setCopiedMinutesId] = useState<number | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const initializedSelectionForReport = useRef<number | null>(null)
 
@@ -105,16 +132,32 @@ export function ReportEvidenceBundlePanel({
       if (signal?.aborted || !data) return
       const files = Array.isArray(data.attachedFiles) ? data.attachedFiles : []
       const cands = Array.isArray(data.candidates) ? data.candidates : []
+      const minutes = Array.isArray(data.meetingMinutes) ? data.meetingMinutes : []
       setAttachedFiles(files)
       setCandidates(cands)
+      setMeetingMinutes(minutes)
       onAttachmentsCountChange?.(files.length)
+      const activePeriodMinutesCount = editable
+        ? minutes.filter(m => m.inReportWindow || m.includedInBundle).length
+        : minutes.length
+      onMeetingMinutesCountChange?.(activePeriodMinutesCount)
+
       if (initializedSelectionForReport.current !== report.id) {
         initializedSelectionForReport.current = report.id
-        const inWindow = cands.filter(c => c.inReportWindow).map(c => c.fileId)
-        setSelectedIds(inWindow.length > 0 ? inWindow : cands.slice(0, 10).map(c => c.fileId))
+        const inWindowFiles = cands.filter(c => c.inReportWindow).map(c => c.fileId)
+        const inWindowMinutes = minutes.filter(m => m.inReportWindow).map(m => m.meetingId)
+        if (inWindowFiles.length > 0 || inWindowMinutes.length > 0) {
+          setSelectedIds(inWindowFiles)
+          setSelectedMeetingIds(inWindowMinutes)
+        } else {
+          setSelectedIds(cands.slice(0, 10).map(c => c.fileId))
+          setSelectedMeetingIds(minutes.slice(0, 5).map(m => m.meetingId))
+        }
       } else {
-        const validSet = new Set(cands.map(c => c.fileId))
-        setSelectedIds(prev => prev.filter(id => validSet.has(id)))
+        const validFileSet = new Set(cands.map(c => c.fileId))
+        const validMeetingSet = new Set(minutes.map(m => m.meetingId))
+        setSelectedIds(prev => prev.filter(id => validFileSet.has(id)))
+        setSelectedMeetingIds(prev => prev.filter(id => validMeetingSet.has(id)))
       }
     } catch (reason) {
       if (!signal?.aborted) {
@@ -123,7 +166,7 @@ export function ReportEvidenceBundlePanel({
     } finally {
       if (!signal?.aborted) setLoading(false)
     }
-  }, [report.id, onAttachmentsCountChange])
+  }, [report.id, editable, onAttachmentsCountChange, onMeetingMinutesCountChange])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -133,27 +176,61 @@ export function ReportEvidenceBundlePanel({
 
   const inWindowCandidates = useMemo(() => candidates.filter(c => c.inReportWindow), [candidates])
   const otherCandidates = useMemo(() => candidates.filter(c => !c.inReportWindow), [candidates])
+  const inWindowMinutes = useMemo(() => meetingMinutes.filter(m => m.inReportWindow), [meetingMinutes])
+  const otherMinutes = useMemo(() => meetingMinutes.filter(m => !m.inReportWindow), [meetingMinutes])
+  const totalSelectableCount = candidates.length + meetingMinutes.length
+  const totalSelectedCount = selectedIds.length + selectedMeetingIds.length
+  const inWindowTotalCount = inWindowCandidates.length + inWindowMinutes.length
+  const otherTotalCount = otherCandidates.length + otherMinutes.length
+
   const selectedTotalBytes = useMemo(() => {
-    const selectedSet = new Set(selectedIds)
-    return candidates.filter(c => selectedSet.has(c.fileId)).reduce((sum, c) => sum + c.sizeBytes, 0)
-  }, [candidates, selectedIds])
+    const selectedFileSet = new Set(selectedIds)
+    const selectedMeetingSet = new Set(selectedMeetingIds)
+    const fileBytes = candidates.filter(c => selectedFileSet.has(c.fileId)).reduce((sum, c) => sum + c.sizeBytes, 0)
+    const minutesBytes = meetingMinutes.filter(m => selectedMeetingSet.has(m.meetingId)).reduce((sum, m) => sum + m.estimatedSizeBytes, 0)
+    return fileBytes + minutesBytes
+  }, [candidates, meetingMinutes, selectedIds, selectedMeetingIds])
 
   const toggleCandidate = (fileId: number) => {
     setSelectedIds(prev => prev.includes(fileId) ? prev.filter(id => id !== fileId) : [...prev, fileId])
   }
 
+  const toggleMeetingMinutes = (meetingId: number) => {
+    setSelectedMeetingIds(prev => prev.includes(meetingId) ? prev.filter(id => id !== meetingId) : [...prev, meetingId])
+  }
+
+  const handleSelectInWindow = () => {
+    setSelectedIds(inWindowCandidates.map(c => c.fileId))
+    setSelectedMeetingIds(inWindowMinutes.map(m => m.meetingId))
+  }
+
+  const handleSelectAll = () => {
+    const pickedMeetings = meetingMinutes.slice(0, 50).map(m => m.meetingId)
+    const remainingSlots = Math.max(0, 50 - pickedMeetings.length)
+    const pickedFiles = candidates.slice(0, remainingSlots).map(c => c.fileId)
+    setSelectedMeetingIds(pickedMeetings)
+    setSelectedIds(pickedFiles)
+  }
+
+  const handleClearSelection = () => {
+    setSelectedIds([])
+    setSelectedMeetingIds([])
+  }
+
   const handleBundle = async () => {
-    if (!editable || working || disabled || selectedIds.length === 0) return
+    if (!editable || working || disabled || totalSelectedCount === 0) return
     setWorking(true)
     setActionError('')
     setStatusMessage('')
     setWarnings([])
     try {
-      const res = await reportApi.bundleProgressReportEvidence(report.id, {
+      const payload: reportApi.BundleProgressReportEvidenceRequest = {
         fileIds: selectedIds,
         includeReportSummary: includeSummary,
         replacePreviousBundles: replaceOldBundle,
-      })
+        ...(selectedMeetingIds.length > 0 ? { meetingIds: selectedMeetingIds } : {}),
+      }
+      const res = await reportApi.bundleProgressReportEvidence(report.id, payload)
       setStatusMessage(
         `Đã gom ${res.includedFileCount} minh chứng thành tệp "${res.bundleFile.fileName}" và đính kèm vào báo cáo.`
         + (res.replacedPreviousCount > 0 ? ' Gói cũ đã được cập nhật thay thế.' : ''),
@@ -161,7 +238,7 @@ export function ReportEvidenceBundlePanel({
       setWarnings(res.warnings ?? [])
       await loadEvidence()
     } catch (reason) {
-      setActionError(humanizeHttpError(reason, 'Chưa gom được gói minh chứng tuần. Hãy kiểm tra lại các tệp đã chọn.'))
+      setActionError(humanizeHttpError(reason, 'Chưa gom được gói minh chứng tuần. Hãy kiểm tra lại các mục đã chọn.'))
     } finally {
       setWorking(false)
     }
@@ -211,6 +288,18 @@ export function ReportEvidenceBundlePanel({
     }
   }
 
+  const handleCopyMinutes = async (minutes: ProgressReportMeetingMinutes) => {
+    try {
+      await navigator.clipboard?.writeText(minutes.fullMinutesText)
+      setCopiedMinutesId(minutes.meetingId)
+      window.setTimeout(() => {
+        setCopiedMinutesId(current => (current === minutes.meetingId ? null : current))
+      }, 2000)
+    } catch {
+      // Clipboard unavailable in restricted context.
+    }
+  }
+
   const periodRange = `${formatReportDate(report.periodStart)} – ${formatReportDate(report.periodEnd)}`
 
   return (
@@ -223,19 +312,26 @@ export function ReportEvidenceBundlePanel({
         <div>
           <h2 id="report-evidence-heading">
             <span className="material-symbols-outlined text-[20px]" aria-hidden="true">folder_zip</span>
-            <span>Hồ sơ minh chứng tuần đính kèm</span>
+            <span>Hồ sơ minh chứng &amp; biên bản cuộc họp tuần</span>
           </h2>
           <p className="report-editor-subtitle">
             {editable
-              ? `Gom các minh chứng phát sinh trong kỳ (${periodRange}) thành 1 tệp (.zip) hoặc tải tệp tổng hợp để gửi kèm báo cáo cho GVHD xem và nhận xét.`
+              ? `Gom tệp minh chứng và biên bản cuộc họp trong kỳ (${periodRange}) thành 1 tệp (.zip) hoặc tải tệp tổng hợp để gửi kèm báo cáo cho GVHD xem và nhận xét.`
               : actor === 'supervisor' || actor === 'mentor'
-                ? 'Tệp minh chứng nhóm đã đính kèm cùng báo cáo tuần để bạn đối chiếu và nhận xét.'
-                : 'Tệp minh chứng đã đính kèm cùng báo cáo tuần (đã khóa cùng báo cáo sau khi nộp).'}
+                ? 'Tệp minh chứng và biên bản cuộc họp trong kỳ nhóm gửi kèm báo cáo tuần để bạn đối chiếu và nhận xét.'
+                : 'Tệp minh chứng và biên bản cuộc họp đã đính kèm cùng báo cáo tuần (đã khóa sau khi nộp).'}
           </p>
         </div>
-        <span className={`report-evidence-count ${attachedFiles.length > 0 ? 'has-files' : ''}`}>
-          {attachedFiles.length} tệp đính kèm
-        </span>
+        <div className="report-evidence-head-badges">
+          {meetingMinutes.length > 0 && (
+            <span className="report-evidence-count has-minutes">
+              {editable ? inWindowMinutes.length : meetingMinutes.length} biên bản họp
+            </span>
+          )}
+          <span className={`report-evidence-count ${attachedFiles.length > 0 ? 'has-files' : ''}`}>
+            {attachedFiles.length} tệp đính kèm
+          </span>
+        </div>
       </div>
 
       {statusMessage && <p role="status" className="report-notice report-notice--success report-evidence-alert">{statusMessage}</p>}
@@ -265,16 +361,16 @@ export function ReportEvidenceBundlePanel({
                 <span className="material-symbols-outlined" aria-hidden="true">attach_file</span>
                 <p>
                   {editable
-                    ? 'Chưa có tệp minh chứng nào đính kèm. Hãy gom các minh chứng tuần thành 1 tệp (.zip) hoặc tải tệp từ máy bên dưới.'
+                    ? 'Chưa có tệp minh chứng nào đính kèm. Hãy gom các minh chứng & biên bản cuộc họp tuần thành 1 tệp (.zip) hoặc tải tệp từ máy bên dưới.'
                     : 'Báo cáo tuần này chưa có tệp minh chứng đính kèm.'}
                 </p>
               </div>
             ) : (
               <ul className="report-evidence-file-list" aria-label="Tệp minh chứng đã đính kèm">
                 {attachedFiles.map(file => {
-                  const bundle = isGeneratedBundle(file)
+                  const bundleBadge = getBundleBadgeLabel(file)
                   return (
-                    <li key={file.id} className={`report-evidence-file-card ${bundle ? 'is-bundle' : ''}`}>
+                    <li key={file.id} className={`report-evidence-file-card ${bundleBadge ? 'is-bundle' : ''}`}>
                       <div className="report-evidence-file-main">
                         <span className="report-evidence-file-icon material-symbols-outlined" aria-hidden="true">
                           {fileIconName(file.fileName, file.contentType)}
@@ -282,7 +378,7 @@ export function ReportEvidenceBundlePanel({
                         <div className="min-w-0">
                           <div className="report-evidence-file-title-row">
                             <strong className="truncate">{file.fileName}</strong>
-                            {bundle && <span className="report-evidence-bundle-pill">Gói minh chứng tuần</span>}
+                            {bundleBadge && <span className="report-evidence-bundle-pill">{bundleBadge}</span>}
                           </div>
                           <small>
                             {formatBytes(file.sizeBytes)}
@@ -333,6 +429,71 @@ export function ReportEvidenceBundlePanel({
             )}
           </div>
 
+          {/* 1b. Read-only Meeting Minutes List (visible to Supervisors/Mentors AND Students on submitted/reviewed reports) */}
+          {!editable && meetingMinutes.length > 0 && (
+            <div id="report-meeting-minutes-section" className="report-evidence-minutes-section">
+              <div className="report-evidence-minutes-head">
+                <h3>
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">event_note</span>
+                  <span>Biên bản cuộc họp trong kỳ báo cáo ({meetingMinutes.length})</span>
+                </h3>
+                <small>Gửi trực tiếp từ biên bản sau cuộc họp của nhóm để GVHD xem ngay không cần giải nén.</small>
+              </div>
+              <ul className="report-evidence-file-list" aria-label="Biên bản cuộc họp trong kỳ báo cáo">
+                {meetingMinutes.map(minutes => (
+                  <li key={minutes.meetingId} className="report-evidence-file-card is-minutes">
+                    <div className="report-evidence-file-main">
+                      <span className="report-evidence-file-icon report-evidence-file-icon--minutes material-symbols-outlined" aria-hidden="true">
+                        assignment
+                      </span>
+                      <div className="min-w-0">
+                        <div className="report-evidence-file-title-row">
+                          <strong className="truncate">{minutes.title}</strong>
+                          <span className="report-evidence-src-pill src-meeting-minutes">{minutes.sourceLabel}</span>
+                          {minutes.isLocked && <span className="report-evidence-lock-pill">Đã khóa</span>}
+                          {minutes.includedInBundle && <span className="report-evidence-window-pill">Đã gồm trong gói ZIP</span>}
+                        </div>
+                        <small>
+                          {formatDateTimeVn(minutes.startAt)} · {formatBytes(minutes.estimatedSizeBytes)}
+                        </small>
+                        {minutes.summaryPreview && (
+                          <p className="report-evidence-minutes-preview">{minutes.summaryPreview}</p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="report-evidence-file-actions">
+                      <button
+                        type="button"
+                        className="report-button report-button--secondary report-evidence-btn-sm"
+                        onClick={() => setPreviewMinutes(minutes)}
+                      >
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">visibility</span>
+                        <span>Xem biên bản</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="report-button report-button--secondary report-evidence-btn-sm"
+                        onClick={() => downloadMinutesTextFile(minutes)}
+                      >
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
+                        <span>Tải (.txt)</span>
+                      </button>
+                      {routeBase && (
+                        <Link
+                          to={`${routeBase}/meetings/${minutes.meetingId}`}
+                          className="report-button report-button--secondary report-evidence-btn-sm"
+                        >
+                          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">open_in_new</span>
+                          <span>Mở cuộc họp</span>
+                        </Link>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* 2. Student Builder / Uploader (only when DRAFT & Student) */}
           {editable && (
             <div className="report-evidence-builder">
@@ -361,56 +522,68 @@ export function ReportEvidenceBundlePanel({
 
               {mode === 'bundle' ? (
                 <div className="report-evidence-bundler">
-                  {candidates.length === 0 ? (
+                  {totalSelectableCount === 0 ? (
                     <div className="report-evidence-empty">
                       <span className="material-symbols-outlined" aria-hidden="true">folder_open</span>
                       <p>
-                        Chưa có tệp minh chứng nào trong Công việc, Hạng mục nộp hoặc Cuộc họp của đồ án để gom.
-                        Bạn có thể chuyển sang tab <strong>Tải lên 1 tệp từ máy tính</strong> hoặc đính kèm minh chứng trong từng Công việc trước.
+                        Chưa có tệp minh chứng hoặc biên bản cuộc họp nào trong đồ án để gom.
+                        Bạn có thể chuyển sang tab <strong>Tải lên 1 tệp từ máy tính</strong> hoặc lưu biên bản sau cuộc họp / đính kèm minh chứng trong từng Công việc trước.
                       </p>
                     </div>
                   ) : (
                     <>
                       <div className="report-evidence-toolbar">
                         <span className="report-evidence-selection-info">
-                          Đã chọn <strong>{selectedIds.length}/{candidates.length}</strong> tệp ({formatBytes(selectedTotalBytes)})
+                          Đã chọn <strong>{totalSelectedCount}/{totalSelectableCount}</strong> mục
+                          {selectedMeetingIds.length > 0 ? ` (gồm ${selectedMeetingIds.length} biên bản cuộc họp)` : ''}
+                          {' '}({formatBytes(selectedTotalBytes)})
                         </span>
                         <div className="report-evidence-quick-select">
-                          {inWindowCandidates.length > 0 && (
+                          {inWindowTotalCount > 0 && (
                             <button
                               type="button"
                               className="report-evidence-link-btn"
                               disabled={working || disabled}
-                              onClick={() => setSelectedIds(inWindowCandidates.map(c => c.fileId))}
+                              onClick={handleSelectInWindow}
                             >
-                              Chọn trong tuần ({inWindowCandidates.length})
+                              Chọn trong tuần ({inWindowTotalCount})
                             </button>
                           )}
                           <button
                             type="button"
                             className="report-evidence-link-btn"
                             disabled={working || disabled}
-                            onClick={() => setSelectedIds(candidates.slice(0, 50).map(c => c.fileId))}
+                            onClick={handleSelectAll}
                           >
                             Chọn tất cả
                           </button>
                           <button
                             type="button"
                             className="report-evidence-link-btn"
-                            disabled={working || disabled || selectedIds.length === 0}
-                            onClick={() => setSelectedIds([])}
+                            disabled={working || disabled || totalSelectedCount === 0}
+                            onClick={handleClearSelection}
                           >
                             Bỏ chọn
                           </button>
                         </div>
                       </div>
 
-                      {inWindowCandidates.length > 0 ? (
-                        <div className="report-evidence-group">
+                      {inWindowTotalCount > 0 ? (
+                        <div id="report-meeting-minutes-section" className="report-evidence-group">
                           <p className="report-evidence-group-title">
-                            Minh chứng phát sinh trong kỳ {periodRange} ({inWindowCandidates.length})
+                            Minh chứng &amp; biên bản phát sinh trong kỳ {periodRange} ({inWindowTotalCount})
                           </p>
                           <ul className="report-evidence-candidate-list">
+                            {inWindowMinutes.map(minutes => (
+                              <MeetingMinutesRow
+                                key={`minutes-${minutes.meetingId}`}
+                                minutes={minutes}
+                                checked={selectedMeetingIds.includes(minutes.meetingId)}
+                                disabled={working || disabled}
+                                onToggle={() => toggleMeetingMinutes(minutes.meetingId)}
+                                onPreview={() => setPreviewMinutes(minutes)}
+                              />
+                            ))}
                             {inWindowCandidates.map(cand => (
                               <CandidateRow
                                 key={cand.fileId}
@@ -430,16 +603,26 @@ export function ReportEvidenceBundlePanel({
                         </div>
                       ) : (
                         <p className="report-help">
-                          Chưa có tệp mới tải lên đúng khoảng thời gian {periodRange}. Bạn có thể chọn minh chứng sẵn có của đồ án bên dưới.
+                          Chưa có tệp hoặc biên bản cuộc họp mới trong khoảng thời gian {periodRange}. Bạn có thể chọn minh chứng sẵn có của đồ án bên dưới.
                         </p>
                       )}
 
-                      {otherCandidates.length > 0 && (
-                        <details className="report-evidence-other-group" open={inWindowCandidates.length === 0}>
+                      {otherTotalCount > 0 && (
+                        <details className="report-evidence-other-group" open={inWindowTotalCount === 0}>
                           <summary>
-                            Minh chứng khác của đồ án ({otherCandidates.length})
+                            Minh chứng &amp; biên bản khác của đồ án ({otherTotalCount})
                           </summary>
                           <ul className="report-evidence-candidate-list">
+                            {otherMinutes.map(minutes => (
+                              <MeetingMinutesRow
+                                key={`minutes-${minutes.meetingId}`}
+                                minutes={minutes}
+                                checked={selectedMeetingIds.includes(minutes.meetingId)}
+                                disabled={working || disabled}
+                                onToggle={() => toggleMeetingMinutes(minutes.meetingId)}
+                                onPreview={() => setPreviewMinutes(minutes)}
+                              />
+                            ))}
                             {otherCandidates.map(cand => (
                               <CandidateRow
                                 key={cand.fileId}
@@ -480,18 +663,24 @@ export function ReportEvidenceBundlePanel({
                         </label>
                       </div>
 
+                      {inWindowMinutes.length > 0 && (
+                        <p className="report-help report-evidence-minutes-hint">
+                          Biên bản cuộc họp trong kỳ sẽ được đóng gói vào thư mục <code>03_CuocHop/</code> trong tệp ZIP — và nếu chưa gom thủ công, hệ thống vẫn tự động gửi kèm cho GVHD chính khi trưởng nhóm bấm <strong>Nộp cho GVHD</strong>.
+                        </p>
+                      )}
+
                       <div className="report-evidence-submit-row">
                         <button
                           type="button"
                           className="report-button"
-                          disabled={working || disabled || selectedIds.length === 0}
+                          disabled={working || disabled || totalSelectedCount === 0}
                           onClick={() => void handleBundle()}
                         >
                           <span className="material-symbols-outlined text-[18px]" aria-hidden="true">archive</span>
                           <span>
                             {working
                               ? 'Đang đóng gói minh chứng…'
-                              : `Gom ${selectedIds.length} minh chứng thành 1 tệp & đính kèm`}
+                              : `Gom ${totalSelectedCount} minh chứng thành 1 tệp & đính kèm`}
                           </span>
                         </button>
                       </div>
@@ -553,7 +742,100 @@ export function ReportEvidenceBundlePanel({
           })}
         />
       )}
+
+      <Modal
+        open={Boolean(previewMinutes)}
+        title={previewMinutes ? `Biên bản cuộc họp: ${previewMinutes.title}` : 'Biên bản cuộc họp'}
+        description={
+          previewMinutes
+            ? `${previewMinutes.sourceLabel} · ${formatDateTimeVn(previewMinutes.startAt)} · ${previewMinutes.suggestedFileName}`
+            : undefined
+        }
+        onClose={() => setPreviewMinutes(null)}
+        className="report-minutes-modal"
+      >
+        {previewMinutes && (
+          <div className="report-minutes-modal-body">
+            <div className="report-minutes-modal-actions">
+              <button
+                type="button"
+                className="report-button report-button--secondary report-evidence-btn-sm"
+                onClick={() => void handleCopyMinutes(previewMinutes)}
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">content_copy</span>
+                <span>{copiedMinutesId === previewMinutes.meetingId ? 'Đã sao chép ✓' : 'Sao chép nội dung'}</span>
+              </button>
+              <button
+                type="button"
+                className="report-button report-button--secondary report-evidence-btn-sm"
+                onClick={() => downloadMinutesTextFile(previewMinutes)}
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
+                <span>Tải biên bản (.txt)</span>
+              </button>
+              {routeBase && (
+                <Link
+                  to={`${routeBase}/meetings/${previewMinutes.meetingId}`}
+                  className="report-button report-button--secondary report-evidence-btn-sm"
+                  onClick={() => setPreviewMinutes(null)}
+                >
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">open_in_new</span>
+                  <span>Mở chi tiết cuộc họp</span>
+                </Link>
+              )}
+            </div>
+            <pre className="report-minutes-modal-pre">{previewMinutes.fullMinutesText}</pre>
+          </div>
+        )}
+      </Modal>
     </section>
+  )
+}
+
+function MeetingMinutesRow({
+  minutes,
+  checked,
+  disabled,
+  onToggle,
+  onPreview,
+}: {
+  minutes: ProgressReportMeetingMinutes
+  checked: boolean
+  disabled: boolean
+  onToggle: () => void
+  onPreview: () => void
+}) {
+  return (
+    <li className={`report-evidence-candidate is-meeting-minutes ${checked ? 'is-selected' : ''}`}>
+      <label className="report-evidence-candidate-label">
+        <input type="checkbox" checked={checked} disabled={disabled} onChange={onToggle} />
+        <span className="min-w-0 flex-1">
+          <span className="report-evidence-candidate-top">
+            <span className="report-evidence-src-pill src-meeting-minutes">
+              {minutes.sourceLabel}
+            </span>
+            {minutes.inReportWindow && <span className="report-evidence-window-pill">Trong tuần</span>}
+            {minutes.includedInBundle && <span className="report-evidence-bundled-pill">Đã gồm trong gói</span>}
+            <strong className="truncate">{minutes.title}</strong>
+          </span>
+          <small className="report-evidence-candidate-meta">
+            {formatDateTimeVn(minutes.startAt)} · {minutes.suggestedFileName} · {formatBytes(minutes.estimatedSizeBytes)}
+          </small>
+          {minutes.summaryPreview && (
+            <span className="report-evidence-candidate-snippet">{minutes.summaryPreview}</span>
+          )}
+        </span>
+      </label>
+      <button
+        type="button"
+        className="report-evidence-preview-icon"
+        aria-label={`Xem biên bản ${minutes.title}`}
+        title="Xem đầy đủ biên bản cuộc họp"
+        onClick={onPreview}
+      >
+        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>
+      </button>
+    </li>
   )
 }
 

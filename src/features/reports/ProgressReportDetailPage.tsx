@@ -116,8 +116,12 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
   const [feedback, setFeedback] = useState('')
   const [draftProgress, setDraftProgress] = useState<ReportEditorDraftState | null>(null)
   const [attachmentCount, setAttachmentCount] = useState<number>(0)
+  const [meetingMinutesCount, setMeetingMinutesCount] = useState<number>(0)
   const handleAttachmentsCountChange = useCallback((count: number) => {
     setAttachmentCount(count)
+  }, [])
+  const handleMeetingMinutesCountChange = useCallback((count: number) => {
+    setMeetingMinutesCount(count)
   }, [])
   const handleEditorDirty = useCallback((value: boolean) => {
     setDirty(value)
@@ -478,6 +482,16 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                     <span className="material-symbols-outlined text-[15px]" aria-hidden="true">attach_file</span>
                     <span>{attachmentCount} tệp minh chứng</span>
                   </button>
+                  {meetingMinutesCount > 0 && (
+                    <button
+                      type="button"
+                      className="report-meta-chip"
+                      onClick={() => (document.getElementById('report-meeting-minutes-section') ?? document.getElementById('report-evidence-section'))?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                    >
+                      <span className="material-symbols-outlined text-[15px]" aria-hidden="true">event_note</span>
+                      <span>{meetingMinutesCount} biên bản cuộc họp</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="report-meta-chip"
@@ -645,7 +659,9 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                   actor={actor}
                   editable={actor === 'student' && report.status === 'DRAFT'}
                   disabled={busy}
+                  routeBase={routeBase}
                   onAttachmentsCountChange={handleAttachmentsCountChange}
+                  onMeetingMinutesCountChange={handleMeetingMinutesCountChange}
                 />
               )}
             </div>
@@ -731,6 +747,12 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                                 : 'Tệp minh chứng tuần (chưa đính kèm)'}
                             </span>
                           </li>
+                          {meetingMinutesCount > 0 && (
+                            <li className="is-done">
+                              <span aria-hidden="true">✓</span>
+                              <span>Biên bản cuộc họp trong kỳ ({meetingMinutesCount} biên bản — tự động gửi kèm GVHD)</span>
+                            </li>
+                          )}
                         </ul>
                         {actor === 'student' && (
                           <button
@@ -758,9 +780,13 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                             {confirmSubmit ? (
                               <div className="report-confirm" role="group" aria-label="Xác nhận nộp báo cáo">
                                 <p>
-                                  {attachmentCount > 0
-                                    ? `Báo cáo sẽ được nộp kèm ${attachmentCount} tệp minh chứng. Sau khi nộp, cả nhóm không thể sửa nội dung hay tệp đính kèm.`
-                                    : 'Lưu ý: Báo cáo chưa có tệp minh chứng đính kèm. Sau khi nộp, cả nhóm không thể sửa nội dung hay bổ sung tệp. Bạn vẫn muốn nộp?'}
+                                  {attachmentCount > 0 && meetingMinutesCount > 0
+                                    ? `Báo cáo sẽ được nộp kèm ${attachmentCount} tệp minh chứng và ${meetingMinutesCount} biên bản cuộc họp trong kỳ. Sau khi nộp, cả nhóm không thể sửa nội dung hay tệp đính kèm.`
+                                    : attachmentCount > 0
+                                      ? `Báo cáo sẽ được nộp kèm ${attachmentCount} tệp minh chứng. Sau khi nộp, cả nhóm không thể sửa nội dung hay tệp đính kèm.`
+                                      : meetingMinutesCount > 0
+                                        ? `Hệ thống sẽ tự động đính kèm ${meetingMinutesCount} biên bản cuộc họp trong kỳ khi nộp cho GVHD. Sau khi nộp, cả nhóm không thể sửa nội dung hay bổ sung tệp. Bạn xác nhận nộp?`
+                                        : 'Lưu ý: Báo cáo chưa có tệp minh chứng đính kèm. Sau khi nộp, cả nhóm không thể sửa nội dung hay bổ sung tệp. Bạn vẫn muốn nộp?'}
                                 </p>
                                 <button className="report-button" disabled={busy} onClick={() => void submit()}>
                                   {busy ? 'Đang nộp…' : 'Xác nhận nộp'}

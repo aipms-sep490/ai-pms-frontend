@@ -941,4 +941,91 @@ describe('Report list', () => {
     expect(screen.queryByRole('button', { name: /Gom .* minh chứng/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Xóa tệp/ })).toBeNull()
   })
+
+  it('includes post-meeting minutes in weekly evidence bundling and renders readable minutes for primary supervisor', async () => {
+    const meetingMinutes = {
+      meetingId: 90019,
+      title: 'Họp nhóm đồ án TripMate AI',
+      status: 'SCHEDULED',
+      startAt: '2026-09-17T07:47:00Z',
+      endAt: '2026-09-17T09:46:00Z',
+      inReportWindow: true,
+      isLocked: false,
+      sourceLabel: 'Biên bản cuộc họp',
+      suggestedFileName: 'BienBan_20260917_Hop_nhom_do_an_TripMate_AI_M90019.txt',
+      summaryPreview: 'Đã thống nhất phạm vi hệ thống và phân công kiểm thử G1.',
+      fullMinutesText: 'BIÊN BẢN CUỘC HỌP\nĐã thống nhất phạm vi hệ thống và phân công kiểm thử G1.',
+      estimatedSizeBytes: 1438,
+      updatedAt: '2026-09-17T07:56:00Z',
+      includedInBundle: false,
+    }
+    const bundleFile = {
+      id: 902,
+      parentType: 'REPORT',
+      parentId: 17,
+      fileName: 'MinhChung_BaoCao_20260914_20260920.zip',
+      contentType: 'application/zip',
+      sizeBytes: 12000,
+      uploadedBy: 2,
+      uploadedByName: 'Nguyễn Minh Anh',
+      createdAt: '2026-09-20T09:00:00Z',
+      canDelete: true,
+    }
+
+    api.getProgressReportEvidence
+      .mockResolvedValueOnce({
+        reportId: 17,
+        projectId: 9,
+        periodStart: '2026-09-14',
+        periodEnd: '2026-09-20',
+        candidates: [],
+        attachedFiles: [],
+        meetingMinutes: [meetingMinutes],
+      })
+      .mockResolvedValueOnce({
+        reportId: 17,
+        projectId: 9,
+        periodStart: '2026-09-14',
+        periodEnd: '2026-09-20',
+        candidates: [],
+        attachedFiles: [bundleFile],
+        meetingMinutes: [{ ...meetingMinutes, includedInBundle: true }],
+      })
+    api.bundleProgressReportEvidence.mockResolvedValueOnce({
+      bundleFile,
+      includedFileCount: 1,
+      replacedPreviousCount: 0,
+      warnings: [],
+    })
+
+    // 1. Draft student sees post-meeting minutes pre-selected even with 0 uploaded task files and bundles it
+    mount({ leader: true })
+    expect(await screen.findByText('Họp nhóm đồ án TripMate AI')).toBeTruthy()
+    const bundleBtn = await screen.findByRole('button', { name: /Gom 1 minh chứng thành 1 tệp/ })
+    fireEvent.click(bundleBtn)
+
+    await waitFor(() => expect(api.bundleProgressReportEvidence).toHaveBeenCalledWith(17, {
+      fileIds: [],
+      meetingIds: [90019],
+      includeReportSummary: true,
+      replacePreviousBundles: true,
+    }))
+
+    // 2. Primary supervisor viewing submitted report sees the meeting minutes card and can preview full text
+    cleanup()
+    api.getProgressReport.mockResolvedValueOnce({ ...draft, status: 'SUBMITTED', attachmentCount: 1 })
+    api.getProgressReportEvidence.mockResolvedValueOnce({
+      reportId: 17,
+      projectId: 9,
+      periodStart: '2026-09-14',
+      periodEnd: '2026-09-20',
+      candidates: [],
+      attachedFiles: [{ ...bundleFile, canDelete: false }],
+      meetingMinutes: [{ ...meetingMinutes, includedInBundle: true }],
+    })
+    mount({ actor: 'supervisor' })
+    expect(await screen.findByText(/Biên bản cuộc họp trong kỳ báo cáo \(1\)/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Xem biên bản/ }))
+    expect(await screen.findByText(/BIÊN BẢN CUỘC HỌP/)).toBeTruthy()
+  })
 })
