@@ -988,6 +988,7 @@ export function FinalRequirementsPage() {
   const [markNewAsRequired, setMarkNewAsRequired] = useState(true)
   const [creating, setCreating] = useState(false)
   const [deletingId, setDeletingId] = useState<number | null>(null)
+  const [showOptionalWhenReadOnly, setShowOptionalWhenReadOnly] = useState(false)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -1152,13 +1153,6 @@ export function FinalRequirementsPage() {
       backTo="/department/portfolio"
       backLabel="Danh mục đồ án"
       description={projectMeta ? `${projectMeta.title} · Chọn các hạng mục bắt buộc nộp khi bàn giao cuối kỳ và quản lý các hạng mục chưa nộp.` : 'Tạo hạng mục cần nộp và cấu hình yêu cầu bàn giao cuối kỳ cho nhóm.'}
-      action={
-        isProjectFinalized && Number.isInteger(projectId) && projectId > 0 ? (
-          <ButtonLink to={`/department/projects/${projectId}/result`} variant="primary" icon="verified">
-            Xem kết quả đã công bố
-          </ButtonLink>
-        ) : undefined
-      }
     >
       {confirmationDialog}
       {error && (
@@ -1292,8 +1286,8 @@ export function FinalRequirementsPage() {
                   Sinh viên chỉ bắt buộc nộp các mục được tích chọn bên dưới khi khóa gói bàn giao cuối kỳ.
                 </p>
               </div>
-              <span className="inline-flex items-center rounded-full border border-primary/25 bg-primary-subtle px-3 py-1 font-mono text-xs font-semibold text-primary">
-                Đã chọn {selectedIds.length} / {deliverables.length} bắt buộc
+              <span className="inline-flex items-center rounded-full border border-status-success-border bg-status-success-bg px-3 py-1 font-mono text-xs font-semibold text-status-success-text">
+                {selectedIds.length} hạng mục bắt buộc{optionalDeliverables.length > 0 ? ` · ${optionalDeliverables.length} không bắt buộc` : ''}
               </span>
             </div>
 
@@ -1318,18 +1312,44 @@ export function FinalRequirementsPage() {
 
                 {optionalDeliverables.length > 0 && (
                   <div className="space-y-2 border-t border-hairline pt-4">
-                    <div>
-                      <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">
-                        Hạng mục thực hiện khác của nhóm / AI tạo ({optionalDeliverables.length})
-                      </h3>
-                      <p className="mt-0.5 text-xs text-ink-muted">
-                        Các mục dưới đây không bắt buộc khi nộp gói cuối kỳ (vẫn nằm trong mục Hạng mục cần nộp của nhóm).
-                        {canEditRequirements ? ' Tích chọn nếu muốn bắt buộc nộp, hoặc bấm Xóa đối với mục thừa chưa có tệp (v0).' : ''}
-                      </p>
-                    </div>
-                    <ul className="space-y-2">
-                      {optionalDeliverables.map(item => renderRequirementRow(item, false))}
-                    </ul>
+                    {!canEditRequirements ? (
+                      <>
+                        <button
+                          type="button"
+                          aria-expanded={showOptionalWhenReadOnly}
+                          onClick={() => setShowOptionalWhenReadOnly(prev => !prev)}
+                          className="flex w-full items-center justify-between gap-2 rounded-lg border border-dashed border-hairline bg-canvas/40 px-3.5 py-2.5 text-left text-xs font-semibold text-ink-soft hover:border-primary/40 hover:text-primary"
+                        >
+                          <span>
+                            {showOptionalWhenReadOnly
+                              ? `Ẩn ${optionalDeliverables.length} hạng mục thực hiện khác của nhóm / AI tạo (không bắt buộc)`
+                              : `Xem ${optionalDeliverables.length} hạng mục thực hiện khác của nhóm / AI tạo (không bắt buộc bàn giao cuối)`}
+                          </span>
+                          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                            {showOptionalWhenReadOnly ? 'expand_less' : 'expand_more'}
+                          </span>
+                        </button>
+                        {showOptionalWhenReadOnly && (
+                          <ul className="space-y-2">
+                            {optionalDeliverables.map(item => renderRequirementRow(item, false))}
+                          </ul>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <div>
+                          <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">
+                            Hạng mục thực hiện khác của nhóm / AI tạo ({optionalDeliverables.length})
+                          </h3>
+                          <p className="mt-0.5 text-xs text-ink-muted">
+                            Các mục dưới đây không bắt buộc khi nộp gói cuối kỳ (vẫn nằm trong mục Hạng mục cần nộp của nhóm). Tích chọn nếu muốn bắt buộc nộp, hoặc bấm Xóa đối với mục thừa chưa có tệp (v0).
+                          </p>
+                        </div>
+                        <ul className="space-y-2">
+                          {optionalDeliverables.map(item => renderRequirementRow(item, false))}
+                        </ul>
+                      </>
+                    )}
                   </div>
                 )}
               </div>

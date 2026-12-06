@@ -133,7 +133,7 @@ describe('StudentFinalSubmissionPage', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText('Đã chọn 1 / 2 bắt buộc')).toBeTruthy()
+    expect(await screen.findByText('1 hạng mục bắt buộc · 1 không bắt buộc')).toBeTruthy()
     expect(screen.getByText('Đang yêu cầu bắt buộc bàn giao (1)')).toBeTruthy()
     expect(screen.getByText('Hạng mục thực hiện khác của nhóm / AI tạo (1)')).toBeTruthy()
     // v1 submitted deliverable has no Delete button, while v0 unsubmitted deliverable has Delete
