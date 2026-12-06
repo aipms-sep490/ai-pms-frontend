@@ -322,11 +322,34 @@ export interface CreateReviewGateAssignmentRequest {
   sessionRole?: 'CHAIR' | 'SECRETARY' | 'MEMBER' | string
   replacingReviewerId?: number | null
   replacementReason?: string | null
+  applyToAllGates?: boolean
+}
+
+export interface GatePanelReviewerInput {
+  reviewerId: number
+  scope: string
+  majorId?: number | null
+  studentId?: number | null
+  sessionRole?: 'CHAIR' | 'SECRETARY' | 'MEMBER' | string
+}
+
+export interface AssignGatePanelRequest {
+  reviewers: GatePanelReviewerInput[]
+  gateCodes?: string[] | null
+  applyToAllOpenGates?: boolean
+}
+
+export interface AssignGatePanelResult {
+  projectId: number
+  appliedGateCodes: string[]
+  skippedClosedGateCodes: string[]
+  assignments: AssignedReviewItem[]
 }
 
 export interface RevokeReviewGateAssignmentRequest {
   concurrencyToken: string
   reason: string
+  revokeAcrossUnfinishedGates?: boolean
 }
 
 export interface ReopenReviewGateRequest {

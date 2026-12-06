@@ -6,6 +6,8 @@ import { safeEvidenceLink } from '../utils/evidence-link'
 import type { GateSessionScript } from '../types/gate-session-script.types'
 import type {
   AssignedReviewItem,
+  AssignGatePanelRequest,
+  AssignGatePanelResult,
   CreateReviewGateAssignmentRequest,
   DefenseReadinessSummary,
   GateAssignmentSummary,
@@ -277,6 +279,13 @@ export async function getGateReviewerCandidates(
 
 export async function assignGateReviewer(body: CreateReviewGateAssignmentRequest): Promise<AssignedReviewItem> {
   return httpPost<AssignedReviewItem>('/review-gates/assignments', body)
+}
+
+export async function assignGatePanel(
+  projectId: string | number,
+  body: AssignGatePanelRequest,
+): Promise<AssignGatePanelResult> {
+  return httpPost<AssignGatePanelResult>(`/projects/${encodeURIComponent(projectId)}/review-gates/panel-assignments`, body)
 }
 
 export async function revokeGateReviewer(

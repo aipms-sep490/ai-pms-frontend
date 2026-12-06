@@ -105,8 +105,8 @@ describe('GateCoordinationDrawer (TK-W2-08)', () => {
     await screen.findByText('ThS. Phản biện IT')
     expect(screen.getByText(/ThS. Phản biện MKT.*Hội đồng cố định/)).toBeTruthy()
 
-    // 1. Assign reviewer
-    fireEvent.click(screen.getByRole('button', { name: 'Gán phản biện' }))
+    // 1. Assign reviewer (default applies across all 3 unfinished gates G1–G3)
+    fireEvent.click(screen.getByRole('button', { name: 'Gán phản biện (G1–G3)' }))
     await waitFor(() => {
       expect(reviewGatesApi.assignGateReviewer).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -116,6 +116,7 @@ describe('GateCoordinationDrawer (TK-W2-08)', () => {
           scope: 'MAJOR_SPECIFIC',
           majorId: 1,
           concurrencyToken: 'gate-tok-1',
+          applyToAllGates: true,
         }),
       )
     })
@@ -263,5 +264,57 @@ describe('GateCoordinationDrawer (TK-W2-08)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Mở form phủ quyết / điều chỉnh' }))
     expect(await screen.findByRole('button', { name: 'Ghi nhận quyết định chuyên ngành' })).toBeTruthy()
+  })
+
+  it('allows single-major department head to assign BOTH reviewers across all 3 gates (G1–G3 including LOCKED) in one click', async () => {
+    const singleMajorProject = {
+      projectId: '88',
+      projectCode: 'PRJ-088',
+      projectName: 'Hệ thống quản lý ký túc xá',
+      major: 'Kỹ thuật phần mềm',
+      dept: 'CNTT',
+      taskProgress: 20,
+      mode: 'SINGLE_MAJOR' as const,
+      gateStatuses: { G1: 'PLANNED' as const, G2: 'LOCKED' as const, G3: 'LOCKED' as const },
+    }
+    vi.mocked(projectsApi.getProject).mockResolvedValue({
+      id: 88,
+      majors: [{ majorId: 1, majorName: 'Kỹ thuật phần mềm', departmentId: 10 }],
+    } as never)
+    vi.mocked(reviewGatesApi.getGateAssignments).mockResolvedValue([])
+    vi.mocked(reviewGatesApi.getGateReviewerCandidates).mockResolvedValue({
+      items: [
+        { userId: 401, fullName: 'TS. Phản biện A', email: 'pba@aipms.edu.vn', isOnFixedProjectPanel: false },
+        { userId: 402, fullName: 'ThS. Phản biện B', email: 'pbb@aipms.edu.vn', isOnFixedProjectPanel: false },
+      ],
+      totalCount: 2,
+      page: 1,
+      pageSize: 30,
+    } as never)
+    vi.mocked(reviewGatesApi.assignGatePanel).mockResolvedValue({
+      projectId: 88,
+      appliedGateCodes: ['G1', 'G2', 'G3'],
+      skippedClosedGateCodes: [],
+      assignments: [],
+    } as never)
+
+    render(<GateCoordinationDrawer project={singleMajorProject} selectedGateCode="G2" />)
+
+    // Even when viewing LOCKED gate G2, both slots are ready & button is enabled to assign 2 reviewers for G1–G3 at once
+    const assignBtn = await screen.findByRole('button', { name: 'Phân công 2 phản biện (G1–G3)' })
+    expect((assignBtn as HTMLButtonElement).disabled).toBe(false)
+
+    fireEvent.click(assignBtn)
+    await waitFor(() => {
+      expect(reviewGatesApi.assignGatePanel).toHaveBeenCalledWith('88', {
+        reviewers: [
+          { reviewerId: 401, scope: 'COMMON', majorId: null, studentId: null, sessionRole: 'MEMBER' },
+          { reviewerId: 402, scope: 'COMMON', majorId: null, studentId: null, sessionRole: 'MEMBER' },
+        ],
+        gateCodes: undefined,
+        applyToAllOpenGates: true,
+      })
+    })
+    expect(await screen.findByText(/Đã phân công 2 phản biện \(TS\. Phản biện A và ThS\. Phản biện B\) cho các cổng G1, G2, G3 thành công\./)).toBeTruthy()
   })
 })

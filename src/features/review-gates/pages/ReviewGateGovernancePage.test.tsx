@@ -11,6 +11,7 @@ const gateCoordMocks = vi.hoisted(() => ({
   getGateAssignments: vi.fn(),
   getGateReviewerCandidates: vi.fn(),
   assignGateReviewer: vi.fn(),
+  assignGatePanel: vi.fn(),
 }))
 const blueprintMocks = vi.hoisted(() => ({
   listAcademicBlueprints: vi.fn(),
@@ -50,6 +51,7 @@ vi.mock('../api/review-gates-api', async () => {
     getGateAssignments: (...args: unknown[]) => gateCoordMocks.getGateAssignments(...args),
     getGateReviewerCandidates: (...args: unknown[]) => gateCoordMocks.getGateReviewerCandidates(...args),
     assignGateReviewer: (...args: unknown[]) => gateCoordMocks.assignGateReviewer(...args),
+    assignGatePanel: (...args: unknown[]) => gateCoordMocks.assignGatePanel(...args),
     getGateRoundScopeConsensus: () => Promise.resolve(null),
   }
 })
@@ -61,6 +63,7 @@ describe('ReviewGateGovernancePage (Academic Review Gates Vertical Slice)', () =
     gateCoordMocks.getGateAssignments.mockResolvedValue([])
     gateCoordMocks.getGateReviewerCandidates.mockResolvedValue({ items: [], totalCount: 0, page: 1, pageSize: 30 })
     gateCoordMocks.assignGateReviewer.mockResolvedValue({})
+    gateCoordMocks.assignGatePanel.mockResolvedValue({ projectId: 110012, appliedGateCodes: ['G2', 'G3'], skippedClosedGateCodes: ['G1'], assignments: [] })
     blueprintMocks.listAcademicBlueprints.mockResolvedValue([])
     blueprintMocks.listDepartmentGateDeadlineChangeRequests.mockResolvedValue([])
   })
@@ -360,7 +363,7 @@ describe('ReviewGateGovernancePage (Academic Review Gates Vertical Slice)', () =
     expect(await screen.findByText('1. Hội đồng Phản biện (G2)')).toBeTruthy()
     await screen.findByText(/TS\. Vũ Đức Minh.*Hội đồng cố định/)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Gán phản biện' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Gán phản biện (G2–G3)' }))
 
     await waitFor(() => {
       expect(gateCoordMocks.assignGateReviewer).toHaveBeenCalledWith(
@@ -368,12 +371,13 @@ describe('ReviewGateGovernancePage (Academic Review Gates Vertical Slice)', () =
           projectId: '110012',
           gateCode: 'G2',
           reviewerId: 501,
+          applyToAllGates: true,
         }),
       )
     })
 
     // Drawer MUST remain open and display the success confirmation banner after background matrix refresh!
-    expect(await screen.findByText(/Đã phân công TS\. Vũ Đức Minh vào Hội đồng Phản biện cổng G2 thành công\./)).toBeTruthy()
+    expect(await screen.findByText(/Đã phân công TS\. Vũ Đức Minh vào Hội đồng Phản biện cho các cổng G2, G3 thành công\./)).toBeTruthy()
     expect(screen.getByText('1. Hội đồng Phản biện (G2)')).toBeTruthy()
     await waitFor(() => {
       expect(matrixRefreshSpy.mock.calls.length).toBeGreaterThanOrEqual(2)

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useInRouterContext } from 'react-router-dom'
+import { AcademicWorkflowContext } from '../../../app/context/academic-workflow-context'
 import { Button } from '../../../components/ui/Button'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import type { BadgeTone } from '../../../components/ui/status-badge-tone'
@@ -8,6 +9,7 @@ import { getProject } from '../../../services/api/projects.api'
 import { HttpError } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import {
+  assignGatePanel,
   assignGateReviewer,
   getGateAssignments,
   getGateReviewerCandidates,
@@ -94,7 +96,22 @@ export function GateCoordinationDrawer({
   onSelectGateCode,
   onChanged,
 }: GateCoordinationDrawerProps) {
-  const gateCodes = useMemo(() => Object.keys(project.gateStatuses), [project.gateStatuses])
+  const academicContext = useContext(AcademicWorkflowContext)
+  const actorDepartmentIds = useMemo(
+    () => new Set((academicContext?.academic?.departments ?? []).map(d => d.id)),
+    [academicContext?.academic?.departments],
+  )
+  const gateCodes = useMemo(
+    () => Object.keys(project.gateStatuses).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+    [project.gateStatuses],
+  )
+  const openGateCodes = useMemo(
+    () => gateCodes.filter(code => {
+      const st = project.gateStatuses[code]
+      return st !== 'PASSED' && st !== 'FAILED'
+    }),
+    [gateCodes, project.gateStatuses],
+  )
   const [internalGateCode, setInternalGateCode] = useState<string>(gateCodes[0] || 'G1')
   const isControlled = controlledGateCode !== undefined
   const selectedGateCode = isControlled && controlledGateCode ? controlledGateCode : internalGateCode
@@ -117,16 +134,21 @@ export function GateCoordinationDrawer({
   }, [notice, error])
 
   const [assignments, setAssignments] = useState<GateAssignmentSummary[]>([])
+  const [assignmentsByGate, setAssignmentsByGate] = useState<Record<string, GateAssignmentSummary[]>>({})
   const [candidates, setCandidates] = useState<GateReviewerCandidate[]>([])
-  const [majors, setMajors] = useState<Array<{ majorId: number; majorName: string }>>([])
+  const [majors, setMajors] = useState<Array<{ majorId: number; majorName: string; departmentId?: number | null }>>([])
   const [selectedMajorId, setSelectedMajorId] = useState<string>('')
   const [selectedReviewerId, setSelectedReviewerId] = useState<string>('')
   const [sessionRole, setSessionRole] = useState<'MEMBER' | 'CHAIR' | 'SECRETARY'>('MEMBER')
+  const [secondReviewerId, setSecondReviewerId] = useState<string | null>(null)
+  const [secondSessionRole, setSecondSessionRole] = useState<'MEMBER' | 'CHAIR' | 'SECRETARY'>('MEMBER')
+  const [applyToAllGates, setApplyToAllGates] = useState<boolean>(true)
   const [candidateSearch, setCandidateSearch] = useState('')
   const [showAssignFormWhenFull, setShowAssignFormWhenFull] = useState(false)
 
   const [revokingId, setRevokingId] = useState<number | null>(null)
   const [revokeReason, setRevokeReason] = useState('')
+  const [revokeAcrossUnfinishedGates, setRevokeAcrossUnfinishedGates] = useState<boolean>(true)
 
   const [consensus, setConsensus] = useState<GateRoundConsensus | null>(null)
   const [scopeChoice, setScopeChoice] = useState('')
@@ -154,22 +176,39 @@ export function GateCoordinationDrawer({
     setLoading(true)
     setError(null)
     try {
-      const [projDetail, cap, timeline, assignList] = await Promise.all([
+      const codesToFetch = gateCodes.includes(selectedGateCode) ? gateCodes : [selectedGateCode, ...gateCodes]
+      const [projDetail, cap, timeline, allGateAssignments] = await Promise.all([
         getProject(Number(project.projectId)).catch(() => null),
         getReviewGateOverrideCapability(project.projectId).catch(() => ({ canOverrideGate: false })),
         getStudentReviewTimeline(project.projectId).catch(() => null),
-        getGateAssignments(project.projectId, selectedGateCode).catch(() => []),
+        Promise.all(
+          codesToFetch.map(async code => [code, await getGateAssignments(project.projectId, code).catch(() => [])] as const),
+        ),
       ])
 
-      const projectMajors = projDetail?.majors?.map(m => ({ majorId: m.majorId, majorName: m.majorName })) ?? []
+      const projectMajors = projDetail?.majors?.map(m => ({
+        majorId: m.majorId,
+        majorName: m.majorName,
+        departmentId: m.departmentId ?? null,
+      })) ?? []
       setMajors(projectMajors)
-      const defaultMajor = projectMajors[0]?.majorId ? String(projectMajors[0].majorId) : ''
+      const deptMatchedMajor = actorDepartmentIds.size > 0
+        ? projectMajors.find(m => m.departmentId != null && actorDepartmentIds.has(m.departmentId))
+        : undefined
+      const defaultMajor = (deptMatchedMajor ?? projectMajors[0])?.majorId
+        ? String((deptMatchedMajor ?? projectMajors[0]).majorId)
+        : ''
       setSelectedMajorId(prev => (prev && projectMajors.some(m => String(m.majorId) === prev) ? prev : defaultMajor))
 
       setCanOverrideGate(cap.canOverrideGate)
       const matchedGate = timeline?.gates.find(g => g.code === selectedGateCode) ?? null
       setGateInstance(matchedGate)
-      setAssignments(assignList)
+      const byGate: Record<string, GateAssignmentSummary[]> = {}
+      for (const [code, list] of allGateAssignments) {
+        byGate[code] = list
+      }
+      setAssignmentsByGate(byGate)
+      setAssignments(byGate[selectedGateCode] ?? [])
 
       if (project.mode === 'INTERDISCIPLINARY') {
         const roundConsensus = await getGateRoundScopeConsensus(project.projectId, selectedGateCode).catch(() => null)
@@ -182,13 +221,14 @@ export function GateCoordinationDrawer({
     } finally {
       setLoading(false)
     }
-  }, [isNumericProject, project.mode, project.projectId, selectedGateCode])
+  }, [actorDepartmentIds, gateCodes, isNumericProject, project.mode, project.projectId, selectedGateCode])
 
   useEffect(() => {
     setShowAssignFormWhenFull(false)
     setShowConsensusFormWhenPassed(false)
     setRevokingId(null)
     setRevokeReason('')
+    setRevokeAcrossUnfinishedGates(true)
     void loadGateData()
   }, [loadGateData])
 
@@ -258,9 +298,20 @@ export function GateCoordinationDrawer({
       .then(res => {
         if (!active) return
         setCandidates(res.items)
-        setSelectedReviewerId(prev =>
-          res.items.some(c => String(c.userId) === prev) ? prev : (res.items[0] ? String(res.items[0].userId) : ''),
-        )
+        let resolvedFirst = ''
+        setSelectedReviewerId(prev => {
+          resolvedFirst = res.items.some(c => String(c.userId) === prev)
+            ? prev
+            : (res.items[0] ? String(res.items[0].userId) : '')
+          return resolvedFirst
+        })
+        setSecondReviewerId(prev => {
+          if (prev === '') return ''
+          const first = resolvedFirst || (res.items[0] ? String(res.items[0].userId) : '')
+          if (prev && prev !== first && res.items.some(c => String(c.userId) === prev)) return prev
+          const fallbackSecond = res.items.find(c => String(c.userId) !== first)
+          return fallbackSecond ? String(fallbackSecond.userId) : ''
+        })
       })
       .catch(() => {
         if (active) setCandidates([])
@@ -275,28 +326,63 @@ export function GateCoordinationDrawer({
     }
     const reviewerIdNum = Number(selectedReviewerId)
     const selectedCandidate = candidates.find(c => c.userId === reviewerIdNum)
+    const activeCount = assignments.filter(a => a.status !== 'REVOKED').length
+    const canAssignTwo = project.mode === 'SINGLE_MAJOR' && activeCount === 0
+    const secondIdNum = canAssignTwo && secondReviewerId ? Number(secondReviewerId) : null
+    if (secondIdNum && secondIdNum === reviewerIdNum) {
+      setError('Vui lòng chọn 2 giảng viên khác nhau cho Hội đồng Phản biện.')
+      return
+    }
+    const effectiveApplyAll = applyToAllGates && openGateCodes.length > 1
     const wasAlreadyAssigned = assignments.some(a => a.status !== 'REVOKED' && a.reviewerId === reviewerIdNum)
     const majorNum = project.mode === 'INTERDISCIPLINARY' && selectedMajorId ? Number(selectedMajorId) : null
     setBusy(true)
     setError(null)
     setNotice(null)
     try {
-      await assignGateReviewer({
-        projectId: project.projectId,
-        gateCode: selectedGateCode,
-        reviewerId: reviewerIdNum,
-        scope: majorNum ? 'MAJOR_SPECIFIC' : 'COMMON',
-        majorId: majorNum,
-        studentId: null,
-        concurrencyToken: gateInstance?.concurrencyToken ?? null,
-        sessionRole,
-      })
-      const reviewerLabel = selectedCandidate?.fullName ?? 'phản biện'
-      setNotice(
-        wasAlreadyAssigned
-          ? `Đã cập nhật phân công của ${reviewerLabel} cho cổng ${selectedGateCode}.`
-          : `Đã phân công ${reviewerLabel} vào Hội đồng Phản biện cổng ${selectedGateCode} thành công.`,
-      )
+      if (secondIdNum) {
+        const secondCandidate = candidates.find(c => c.userId === secondIdNum)
+        const result = await assignGatePanel(project.projectId, {
+          reviewers: [
+            { reviewerId: reviewerIdNum, scope: 'COMMON', majorId: null, studentId: null, sessionRole },
+            { reviewerId: secondIdNum, scope: 'COMMON', majorId: null, studentId: null, sessionRole: secondSessionRole },
+          ],
+          gateCodes: effectiveApplyAll ? undefined : [selectedGateCode],
+          applyToAllOpenGates: effectiveApplyAll,
+        })
+        const appliedLabel = result?.appliedGateCodes?.length
+          ? result.appliedGateCodes.join(', ')
+          : (effectiveApplyAll ? openGateCodes.join(', ') : selectedGateCode)
+        const firstLabel = selectedCandidate?.fullName ?? 'Phản biện 1'
+        const secondLabel = secondCandidate?.fullName ?? 'Phản biện 2'
+        setNotice(`Đã phân công 2 phản biện (${firstLabel} và ${secondLabel}) cho các cổng ${appliedLabel} thành công.`)
+      } else {
+        await assignGateReviewer({
+          projectId: project.projectId,
+          gateCode: selectedGateCode,
+          reviewerId: reviewerIdNum,
+          scope: majorNum ? 'MAJOR_SPECIFIC' : 'COMMON',
+          majorId: majorNum,
+          studentId: null,
+          concurrencyToken: gateInstance?.concurrencyToken ?? null,
+          sessionRole,
+          applyToAllGates: effectiveApplyAll,
+        })
+        const reviewerLabel = selectedCandidate?.fullName ?? 'phản biện'
+        if (effectiveApplyAll) {
+          setNotice(
+            wasAlreadyAssigned
+              ? `Đã đồng bộ phân công của ${reviewerLabel} cho các cổng ${openGateCodes.join(', ')}.`
+              : `Đã phân công ${reviewerLabel} vào Hội đồng Phản biện cho các cổng ${openGateCodes.join(', ')} thành công.`,
+          )
+        } else {
+          setNotice(
+            wasAlreadyAssigned
+              ? `Đã cập nhật phân công của ${reviewerLabel} cho cổng ${selectedGateCode}.`
+              : `Đã phân công ${reviewerLabel} vào Hội đồng Phản biện cổng ${selectedGateCode} thành công.`,
+          )
+        }
+      }
       setCandidateSearch('')
       setShowAssignFormWhenFull(false)
       await loadGateData()
@@ -308,11 +394,55 @@ export function GateCoordinationDrawer({
     }
   }
 
+  async function handleSyncCurrentPanelToAllGates() {
+    const currentActive = assignments.filter(a => a.status !== 'REVOKED')
+    if (currentActive.length === 0 || openGateCodes.length <= 1) return
+    const syncable = project.mode === 'INTERDISCIPLINARY' && actorDepartmentIds.size > 0
+      ? currentActive.filter(a => {
+          const majorMeta = majors.find(m => m.majorId === a.majorId)
+          return majorMeta?.departmentId == null || actorDepartmentIds.has(majorMeta.departmentId)
+        })
+      : currentActive
+    if (syncable.length === 0) {
+      setError('Không có phản biện thuộc thẩm quyền Khoa của bạn để đồng bộ.')
+      return
+    }
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const result = await assignGatePanel(project.projectId, {
+        reviewers: syncable.map(a => ({
+          reviewerId: a.reviewerId,
+          scope: a.scope,
+          majorId: a.majorId ?? null,
+          studentId: a.studentId ?? null,
+          sessionRole: a.sessionRole,
+        })),
+        applyToAllOpenGates: true,
+      })
+      const appliedLabel = result?.appliedGateCodes?.length ? result.appliedGateCodes.join(', ') : openGateCodes.join(', ')
+      setNotice(`Đã đồng bộ Hội đồng Phản biện sang toàn bộ các cổng ${appliedLabel} thành công.`)
+      await loadGateData()
+      await onChanged?.()
+    } catch (err) {
+      setError(humanizeHttpError(err, 'Không thể đồng bộ Hội đồng Phản biện sang các cổng còn lại.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function handleRevoke(item: GateAssignmentSummary) {
     if (revokeReason.trim().length < 5) {
       setError('Vui lòng nhập lý do thu hồi phân công (tối thiểu 5 ký tự).')
       return
     }
+    const reviewerOpenGates = openGateCodes.filter(code =>
+      (assignmentsByGate[code] ?? []).some(
+        a => a.reviewerId === item.reviewerId && a.status !== 'REVOKED' && a.status !== 'DECIDED',
+      ),
+    )
+    const shouldRevokeAll = revokeAcrossUnfinishedGates && reviewerOpenGates.length > 1
     setBusy(true)
     setError(null)
     setNotice(null)
@@ -320,10 +450,15 @@ export function GateCoordinationDrawer({
       await revokeGateReviewer(item.id, {
         concurrencyToken: item.concurrencyToken,
         reason: revokeReason.trim(),
+        revokeAcrossUnfinishedGates: shouldRevokeAll,
       })
       setRevokingId(null)
       setRevokeReason('')
-      setNotice(`Đã thu hồi phân công của ${item.reviewerName}.`)
+      setNotice(
+        shouldRevokeAll
+          ? `Đã thu hồi phân công của ${item.reviewerName} trên các cổng ${reviewerOpenGates.join(', ')}.`
+          : `Đã thu hồi phân công của ${item.reviewerName}.`,
+      )
       await loadGateData()
       await onChanged?.()
     } catch (err) {
@@ -457,6 +592,27 @@ export function GateCoordinationDrawer({
   const gateStatus = gateInstance?.status ?? project.gateStatuses[selectedGateCode]
   const isGateLocked = gateStatus === 'PASSED' || gateStatus === 'FAILED'
   const isPanelFull = activeAssignments.length >= 2
+  const canAssignTwoAtOnce = project.mode === 'SINGLE_MAJOR' && activeAssignments.length === 0
+  const secondSlotCandidates = candidates.filter(c => String(c.userId) !== selectedReviewerId)
+  const effectiveApplyAll = applyToAllGates && openGateCodes.length > 1
+  const openGateRangeLabel = openGateCodes.length > 1
+    ? `${openGateCodes[0]}–${openGateCodes[openGateCodes.length - 1]}`
+    : selectedGateCode
+  const hasUnsyncedOpenGates = openGateCodes.length > 1 && activeAssignments.some(item => {
+    const canManageItem = project.mode !== 'INTERDISCIPLINARY'
+      || actorDepartmentIds.size === 0
+      || (() => {
+        const majorMeta = majors.find(m => m.majorId === item.majorId)
+        return majorMeta?.departmentId == null || actorDepartmentIds.has(majorMeta.departmentId)
+      })()
+    if (!canManageItem) return false
+    return openGateCodes.some(
+      code => !(assignmentsByGate[code] ?? []).some(a => a.reviewerId === item.reviewerId && a.status !== 'REVOKED'),
+    )
+  })
+  const assignButtonLabel = canAssignTwoAtOnce && secondReviewerId
+    ? (effectiveApplyAll ? `Phân công 2 phản biện (${openGateRangeLabel})` : `Phân công 2 phản biện (${selectedGateCode})`)
+    : (effectiveApplyAll ? `Gán phản biện (${openGateRangeLabel})` : 'Gán phản biện')
   const passedReviewersCount = activeAssignments.filter(a => a.latestDecision === 'PASSED').length
   const currentRound = consensus?.roundNumber ?? gateInstance?.latestRoundNumber ?? 1
   const passedScopesCount = consensusScopeOptions.filter(
@@ -564,12 +720,12 @@ export function GateCoordinationDrawer({
 
         {gateStatus === 'LOCKED' && (
           <div className="rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs font-medium text-status-warning-text">
-            Cổng {selectedGateCode} chưa mở do cổng trước chưa đạt. Chưa thể phân công hoặc mở chấm cổng này.
+            Cổng {selectedGateCode} chưa mở do cổng trước chưa đạt. Bạn vẫn có thể phân công trước Hội đồng Phản biện cố định cho cả 3 cổng ({openGateCodes.join(', ')}); Phản biện chỉ được chấm sau khi cổng mở và nhóm gửi hồ sơ.
           </div>
         )}
         {gateStatus === 'PLANNED' && (
           <div className="rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs text-status-warning-text">
-            Nhóm sinh viên chưa bấm <strong>Gửi hồ sơ thẩm định</strong> (chưa đóng băng gói hồ sơ). Bạn có thể phân công trước hội đồng cố định, nhưng Phản biện chỉ được chấm sau khi nhóm nộp hồ sơ cổng.
+            Nhóm sinh viên chưa bấm <strong>Gửi hồ sơ thẩm định</strong> (chưa đóng băng gói hồ sơ). Bạn có thể phân công trước hội đồng cố định cho cả 3 cổng, nhưng Phản biện chỉ được chấm sau khi nhóm nộp hồ sơ cổng.
           </div>
         )}
 
@@ -579,6 +735,11 @@ export function GateCoordinationDrawer({
               const statusMeta = reviewStatusMeta(item.latestDecision ?? item.status)
               const roleLabel = SESSION_ROLE_LABELS[item.sessionRole] ?? item.sessionRole
               const scopeLabel = item.majorName || ASSIGNMENT_SCOPE_LABELS[item.scope] || item.scope
+              const reviewerOpenGates = openGateCodes.filter(code =>
+                (assignmentsByGate[code] ?? []).some(
+                  a => a.reviewerId === item.reviewerId && a.status !== 'REVOKED' && a.status !== 'DECIDED',
+                ),
+              )
               return (
                 <li key={item.id} className="rounded-xl border border-hairline bg-canvas p-3 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -591,6 +752,27 @@ export function GateCoordinationDrawer({
                         <span className="block text-xs text-ink-muted">
                           {scopeLabel} · {roleLabel}
                         </span>
+                        {gateCodes.length > 1 && (
+                          <div className="mt-1 flex flex-wrap items-center gap-1" aria-label={`Phủ cổng của ${item.reviewerName}`}>
+                            {gateCodes.map(code => {
+                              const assignedOnCode = (assignmentsByGate[code] ?? []).some(
+                                a => a.reviewerId === item.reviewerId && a.status !== 'REVOKED',
+                              )
+                              return (
+                                <span
+                                  key={code}
+                                  className={`inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-semibold border ${
+                                    assignedOnCode
+                                      ? 'border-status-success-border bg-status-success-bg text-status-success-text'
+                                      : 'border-hairline bg-card text-ink-muted'
+                                  }`}
+                                >
+                                  {code}{assignedOnCode ? ' ✓' : ''}
+                                </span>
+                              )
+                            })}
+                          </div>
+                        )}
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -602,6 +784,7 @@ export function GateCoordinationDrawer({
                           onClick={() => {
                             setRevokingId(revokingId === item.id ? null : item.id)
                             setRevokeReason('')
+                            setRevokeAcrossUnfinishedGates(true)
                           }}
                           className="min-h-8 rounded-lg border border-status-error-border bg-card px-2.5 py-1 text-xs font-semibold text-status-error-text transition-colors hover:bg-status-error-bg disabled:opacity-50"
                         >
@@ -616,18 +799,33 @@ export function GateCoordinationDrawer({
                     </p>
                   )}
                   {revokingId === item.id && (
-                    <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-2.5">
-                      <input
-                        type="text"
-                        aria-label={`Lý do thu hồi ${item.reviewerName}`}
-                        value={revokeReason}
-                        onChange={e => setRevokeReason(e.target.value)}
-                        placeholder="Nhập lý do thu hồi phân công (tối thiểu 5 ký tự)..."
-                        className="min-h-9 flex-1 rounded-lg border border-line-strong bg-card px-2.5 py-1 text-xs text-ink"
-                      />
-                      <Button size="sm" variant="danger" disabled={busy} onClick={() => void handleRevoke(item)}>
-                        Xác nhận thu hồi
-                      </Button>
+                    <div className="space-y-2 border-t border-hairline pt-2.5">
+                      {reviewerOpenGates.length > 1 && (
+                        <label className="flex items-center gap-2 text-xs text-ink-soft cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={revokeAcrossUnfinishedGates}
+                            onChange={e => setRevokeAcrossUnfinishedGates(e.target.checked)}
+                            className="h-3.5 w-3.5 rounded border-line-strong text-primary"
+                          />
+                          <span>
+                            Thu hồi đồng thời trên các cổng chưa chấm (<strong>{reviewerOpenGates.join(', ')}</strong>)
+                          </span>
+                        </label>
+                      )}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="text"
+                          aria-label={`Lý do thu hồi ${item.reviewerName}`}
+                          value={revokeReason}
+                          onChange={e => setRevokeReason(e.target.value)}
+                          placeholder="Nhập lý do thu hồi phân công (tối thiểu 5 ký tự)..."
+                          className="min-h-9 flex-1 rounded-lg border border-line-strong bg-card px-2.5 py-1 text-xs text-ink"
+                        />
+                        <Button size="sm" variant="danger" disabled={busy} onClick={() => void handleRevoke(item)}>
+                          Xác nhận thu hồi
+                        </Button>
+                      </div>
                     </div>
                   )}
                 </li>
@@ -636,7 +834,18 @@ export function GateCoordinationDrawer({
           </ul>
         ) : (
           <div className="rounded-xl border border-dashed border-line-strong bg-canvas px-3.5 py-3 text-xs text-ink-muted">
-            Chưa có phản biện nào được phân công cho cổng {selectedGateCode}. Chọn ứng viên bên dưới để gán.
+            Chưa có phản biện nào được phân công cho cổng {selectedGateCode}. Chọn ứng viên bên dưới để phân công 1 lần cho cả {openGateCodes.length > 1 ? `${openGateCodes.length} cổng (${openGateCodes.join(', ')})` : `cổng ${selectedGateCode}`}.
+          </div>
+        )}
+
+        {hasUnsyncedOpenGates && !isGateLocked && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary-subtle/50 px-3 py-2 text-xs text-ink">
+            <span>
+              Hội đồng hiện tại chưa được đồng bộ hết sang các cổng <strong>{openGateCodes.join(', ')}</strong>.
+            </span>
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void handleSyncCurrentPanelToAllGates()}>
+              Đồng bộ cho cả {openGateRangeLabel}
+            </Button>
           </div>
         )}
 
@@ -660,7 +869,11 @@ export function GateCoordinationDrawer({
         ) : (
           <div className="space-y-3 rounded-xl border border-hairline bg-canvas p-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-ink">Phân công thêm phản biện</span>
+              <span className="text-xs font-bold text-ink">
+                {canAssignTwoAtOnce
+                  ? 'Phân công Hội đồng Phản biện (1 lần cho cả 3 cổng)'
+                  : 'Phân công thêm phản biện'}
+              </span>
               {isPanelFull && (
                 <button
                   type="button"
@@ -671,36 +884,23 @@ export function GateCoordinationDrawer({
                 </button>
               )}
             </div>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {project.mode === 'INTERDISCIPLINARY' && majors.length > 0 && (
-                <label className="block space-y-1">
-                  <span className="text-xs font-semibold text-ink-soft">Chuyên ngành phản biện</span>
-                  <select
-                    value={selectedMajorId}
-                    onChange={e => setSelectedMajorId(e.target.value)}
-                    className="min-h-9 w-full rounded-lg border border-line-strong bg-card px-2.5 py-1 text-xs text-ink"
-                  >
-                    {majors.map(m => (
-                      <option key={m.majorId} value={String(m.majorId)}>
-                        {m.majorName}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <label className="block space-y-1">
-                <span className="text-xs font-semibold text-ink-soft">Vai trò trong phiên</span>
-                <select
-                  value={sessionRole}
-                  onChange={e => setSessionRole(e.target.value as 'MEMBER' | 'CHAIR' | 'SECRETARY')}
-                  className="min-h-9 w-full rounded-lg border border-line-strong bg-card px-2.5 py-1 text-xs text-ink"
-                >
-                  <option value="MEMBER">Ủy viên phản biện</option>
-                  <option value="CHAIR">Chủ tọa</option>
-                  <option value="SECRETARY">Thư ký</option>
-                </select>
+            {openGateCodes.length > 1 && (
+              <label className="flex items-start gap-2 rounded-lg border border-primary/20 bg-primary-subtle/40 px-3 py-2 text-xs text-ink cursor-pointer">
+                <input
+                  type="checkbox"
+                  aria-label="Áp dụng đồng thời cho tất cả các cổng G1–G3 chưa kết thúc"
+                  checked={applyToAllGates}
+                  onChange={e => setApplyToAllGates(e.target.checked)}
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded border-line-strong text-primary"
+                />
+                <span>
+                  <strong>Áp dụng 1 lần cho cả {openGateCodes.length} cổng ({openGateCodes.join(', ')})</strong>
+                  <span className="block text-ink-muted">
+                    Gán cố định Hội đồng Phản biện cho các cổng chưa kết thúc (kể cả cổng chưa mở); bỏ chọn nếu chỉ muốn gán riêng cổng {selectedGateCode}.
+                  </span>
+                </span>
               </label>
-            </div>
+            )}
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-ink-soft">Tìm ứng viên phản biện</span>
               <input
@@ -711,32 +911,150 @@ export function GateCoordinationDrawer({
                 className="min-h-9 w-full rounded-lg border border-line-strong bg-card px-2.5 py-1 text-xs text-ink"
               />
             </label>
-            {isSelectedCandidateAlreadyAssigned && selectedCandidate && (
-              <div className="rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs text-status-warning-text">
-                <strong>{selectedCandidate.fullName}</strong> đã có trong Hội đồng Phản biện cổng {selectedGateCode}. Nếu muốn phân công phản biện thứ hai, hãy chọn chuyên ngành khác hoặc giảng viên khác.
+            {canAssignTwoAtOnce ? (
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_170px]">
+                  <label className="block space-y-1">
+                    <span className="text-xs font-semibold text-ink-soft">Phản biện 1 (bắt buộc)</span>
+                    <select
+                      aria-label="Ứng viên phản biện 1"
+                      value={selectedReviewerId}
+                      onChange={e => {
+                        const nextFirst = e.target.value
+                        setSelectedReviewerId(nextFirst)
+                        if (secondReviewerId && secondReviewerId === nextFirst) {
+                          const alt = candidates.find(c => String(c.userId) !== nextFirst)
+                          setSecondReviewerId(alt ? String(alt.userId) : '')
+                        }
+                      }}
+                      className="min-h-9 w-full rounded-lg border border-line-strong bg-card px-2.5 py-1 text-xs text-ink"
+                    >
+                      {candidates.length === 0 ? (
+                        <option value="">Không có ứng viên phù hợp (hoặc bị loại do xung đột lợi ích)</option>
+                      ) : (
+                        candidates.map(c => (
+                          <option key={c.userId} value={String(c.userId)}>
+                            {c.fullName} ({c.email}){c.isOnFixedProjectPanel ? ' ★ Hội đồng cố định' : ''}
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-xs font-semibold text-ink-soft">Vai trò phiên 1</span>
+                    <select
+                      aria-label="Vai trò phiên phản biện 1"
+                      value={sessionRole}
+                      onChange={e => setSessionRole(e.target.value as 'MEMBER' | 'CHAIR' | 'SECRETARY')}
+                      className="min-h-9 w-full rounded-lg border border-line-strong bg-card px-2.5 py-1 text-xs text-ink"
+                    >
+                      <option value="MEMBER">Ủy viên phản biện</option>
+                      <option value="CHAIR">Chủ tọa</option>
+                      <option value="SECRETARY">Thư ký</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_170px]">
+                  <label className="block space-y-1">
+                    <span className="text-xs font-semibold text-ink-soft">Phản biện 2 (gán cùng lúc)</span>
+                    <select
+                      aria-label="Ứng viên phản biện 2"
+                      value={secondReviewerId ?? ''}
+                      onChange={e => setSecondReviewerId(e.target.value)}
+                      className="min-h-9 w-full rounded-lg border border-line-strong bg-card px-2.5 py-1 text-xs text-ink"
+                    >
+                      <option value="">— Chỉ phân công 1 phản biện trước —</option>
+                      {secondSlotCandidates.map(c => (
+                        <option key={c.userId} value={String(c.userId)}>
+                          {c.fullName} ({c.email}){c.isOnFixedProjectPanel ? ' ★ Hội đồng cố định' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-xs font-semibold text-ink-soft">Vai trò phiên 2</span>
+                    <select
+                      aria-label="Vai trò phiên phản biện 2"
+                      value={secondSessionRole}
+                      disabled={!secondReviewerId}
+                      onChange={e => setSecondSessionRole(e.target.value as 'MEMBER' | 'CHAIR' | 'SECRETARY')}
+                      className="min-h-9 w-full rounded-lg border border-line-strong bg-card px-2.5 py-1 text-xs text-ink disabled:opacity-50"
+                    >
+                      <option value="MEMBER">Ủy viên phản biện</option>
+                      <option value="CHAIR">Chủ tọa</option>
+                      <option value="SECRETARY">Thư ký</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="flex justify-end">
+                  <Button size="sm" disabled={busy || !selectedReviewerId} onClick={() => void handleAssign()}>
+                    {assignButtonLabel}
+                  </Button>
+                </div>
               </div>
-            )}
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                aria-label="Ứng viên phản biện hợp lệ"
-                value={selectedReviewerId}
-                onChange={e => setSelectedReviewerId(e.target.value)}
-                className="min-h-9 flex-1 rounded-lg border border-line-strong bg-card px-2.5 py-1 text-xs text-ink"
-              >
-                {candidates.length === 0 ? (
-                  <option value="">Không có ứng viên phù hợp (hoặc bị loại do xung đột lợi ích)</option>
-                ) : (
-                  candidates.map(c => (
-                    <option key={c.userId} value={String(c.userId)}>
-                      {c.fullName} ({c.email}){c.isOnFixedProjectPanel ? ' ★ Hội đồng cố định' : ''}{assignedReviewerIds.has(c.userId) ? ' · Đã gán cổng này' : ''}
-                    </option>
-                  ))
+            ) : (
+              <>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {project.mode === 'INTERDISCIPLINARY' && majors.length > 0 && (
+                    <label className="block space-y-1">
+                      <span className="text-xs font-semibold text-ink-soft">Chuyên ngành phản biện</span>
+                      <select
+                        value={selectedMajorId}
+                        onChange={e => setSelectedMajorId(e.target.value)}
+                        className="min-h-9 w-full rounded-lg border border-line-strong bg-card px-2.5 py-1 text-xs text-ink"
+                      >
+                        {majors.map(m => {
+                          const isOtherDept = actorDepartmentIds.size > 0 && m.departmentId != null && !actorDepartmentIds.has(m.departmentId)
+                          return (
+                            <option key={m.majorId} value={String(m.majorId)}>
+                              {m.majorName}{isOtherDept ? ' (Khoa phối hợp)' : ''}
+                            </option>
+                          )
+                        })}
+                      </select>
+                    </label>
+                  )}
+                  <label className="block space-y-1">
+                    <span className="text-xs font-semibold text-ink-soft">Vai trò trong phiên</span>
+                    <select
+                      value={sessionRole}
+                      onChange={e => setSessionRole(e.target.value as 'MEMBER' | 'CHAIR' | 'SECRETARY')}
+                      className="min-h-9 w-full rounded-lg border border-line-strong bg-card px-2.5 py-1 text-xs text-ink"
+                    >
+                      <option value="MEMBER">Ủy viên phản biện</option>
+                      <option value="CHAIR">Chủ tọa</option>
+                      <option value="SECRETARY">Thư ký</option>
+                    </select>
+                  </label>
+                </div>
+                {isSelectedCandidateAlreadyAssigned && selectedCandidate && (
+                  <div className="rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs text-status-warning-text">
+                    <strong>{selectedCandidate.fullName}</strong> đã có trong Hội đồng Phản biện cổng {selectedGateCode}. Nếu muốn phân công phản biện thứ hai, hãy chọn chuyên ngành khác hoặc giảng viên khác.
+                  </div>
                 )}
-              </select>
-              <Button size="sm" disabled={busy || !selectedReviewerId || gateStatus === 'LOCKED'} onClick={() => void handleAssign()}>
-                Gán phản biện
-              </Button>
-            </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    aria-label="Ứng viên phản biện hợp lệ"
+                    value={selectedReviewerId}
+                    onChange={e => setSelectedReviewerId(e.target.value)}
+                    className="min-h-9 flex-1 rounded-lg border border-line-strong bg-card px-2.5 py-1 text-xs text-ink"
+                  >
+                    {candidates.length === 0 ? (
+                      <option value="">Không có ứng viên phù hợp (hoặc bị loại do xung đột lợi ích)</option>
+                    ) : (
+                      candidates.map(c => (
+                        <option key={c.userId} value={String(c.userId)}>
+                          {c.fullName} ({c.email}){c.isOnFixedProjectPanel ? ' ★ Hội đồng cố định' : ''}{assignedReviewerIds.has(c.userId) ? ' · Đã gán cổng này' : ''}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                  <Button size="sm" disabled={busy || !selectedReviewerId} onClick={() => void handleAssign()}>
+                    {assignButtonLabel}
+                  </Button>
+                </div>
+              </>
+            )}
           </div>
         )}
       </section>

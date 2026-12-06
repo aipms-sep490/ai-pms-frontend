@@ -378,8 +378,12 @@ export function AssignedReviewQueue({
                       <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-hairline pt-2 text-xs">
                         <span className="text-ink-muted">Hạn: {dateTimeLabel(item.dueAt)}</span>
                         <StatusBadge
-                          tone={itemStatusTone(item.status)}
-                          label={queueStatusLabel[item.status] ?? displayLabel(item.status)}
+                          tone={item.gateStatus === 'LOCKED' && item.status !== 'DECIDED' ? 'neutral' : itemStatusTone(item.status)}
+                          label={
+                            item.gateStatus === 'LOCKED' && item.status !== 'DECIDED'
+                              ? 'Chờ cổng trước'
+                              : (queueStatusLabel[item.status] ?? displayLabel(item.status))
+                          }
                         />
                       </div>
                     </button>
@@ -456,7 +460,15 @@ export function AssignedReviewQueue({
                 <div role="status" className="flex items-start gap-2 rounded-lg border border-status-warning-border bg-status-warning-bg p-3 text-xs font-semibold text-status-warning-text">
                   <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">hourglass_top</span>
                   <span>
-                    Nhóm sinh viên chưa bấm <strong>Gửi hồ sơ thẩm định</strong> để đóng băng gói minh chứng cho cổng {selectedItem.gateCode}. Các nút xác minh minh chứng và kết luận sẽ mở khi cổng chuyển sang trạng thái Đang thẩm định.
+                    {selectedItem.gateStatus === 'LOCKED' ? (
+                      <>
+                        Cổng {selectedItem.gateCode} chưa mở do cổng trước chưa đạt. Bạn đã được phân công sẵn vào <strong>Hội đồng Phản biện cố định</strong> — các nút xác minh minh chứng và kết luận sẽ tự mở khi cổng trước đạt và nhóm gửi hồ sơ.
+                      </>
+                    ) : (
+                      <>
+                        Nhóm sinh viên chưa bấm <strong>Gửi hồ sơ thẩm định</strong> để đóng băng gói minh chứng cho cổng {selectedItem.gateCode}. Các nút xác minh minh chứng và kết luận sẽ mở khi cổng chuyển sang trạng thái Đang thẩm định.
+                      </>
+                    )}
                   </span>
                 </div>
               )}
