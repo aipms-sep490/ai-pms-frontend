@@ -185,4 +185,31 @@ describe('ColdTemplateManagementPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tạo template' }))
     await waitFor(() => expect(api.createColdTemplate).toHaveBeenCalledWith({ majorId: null, scope: 'COMMON', projectPeriodId: 34, name: 'Bộ chung', reports: [{ code: 'OVERVIEW', name: 'Tổng quan', required: true }] }))
   })
+
+  it('auto-loads existing templates on initial page open instead of showing an empty white panel', async () => {
+    const common: ColdTemplate = {
+      id: 7, majorId: null, scope: 'COMMON', projectPeriodId: 34, name: 'Bộ chung liên ngành', version: 1,
+      reports: [{ code: 'FINAL_REPORT', name: 'Báo cáo tổng hợp', required: true }],
+    }
+    api.getColdTemplates.mockImplementation((major: number | null, period: number) => {
+      if (major === null && period === 34) return Promise.resolve({ items: [common], page: 1, pageSize: 50, totalCount: 1, totalPages: 1 })
+      if (major === 12 && period === 34) return Promise.resolve({ items: [template], page: 1, pageSize: 50, totalCount: 1, totalPages: 1 })
+      return Promise.resolve({ items: [], page: 1, pageSize: 50, totalCount: 0, totalPages: 0 })
+    })
+
+    render(<ColdTemplateManagementPage />)
+
+    expect(await screen.findByText('Bộ chung liên ngành (v1)', { selector: 'p' })).toBeTruthy()
+    expect(screen.getByText('Marketing research reports (v1)', { selector: 'p' })).toBeTruthy()
+  })
+
+  it('shows a helpful empty state with quick creation actions when no templates exist yet on initial open', async () => {
+    api.getColdTemplates.mockResolvedValue({ items: [], page: 1, pageSize: 50, totalCount: 0, totalPages: 0 })
+
+    render(<ColdTemplateManagementPage />)
+
+    expect(await screen.findByText('Chưa có mẫu báo cáo chấm nguội nào trong học kỳ hiện tại')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo mẫu thủ công' }))
+    expect((screen.getByLabelText('Tên template') as HTMLInputElement).disabled).toBe(false)
+  })
 })

@@ -81,6 +81,7 @@ export function ColdTemplateManagementPage() {
   const [allOrgMajors, setAllOrgMajors] = useState<Array<{ id: number; name: string; code: string }>>([])
   const [availablePeriods, setPeriods] = useState<ColdPeriodOption[]>([])
   const [availableProjects, setProjects] = useState<Array<{ id: number; title: string; code: string; majors?: Array<{ majorId: number; majorCode?: string; majorName?: string }> }>>([])
+  const [catalogLoaded, setCatalogLoaded] = useState(false)
   const [catalogError, setCatalogError] = useState('')
   useEffect(() => {
     let active = true
@@ -92,7 +93,8 @@ export function ColdTemplateManagementPage() {
       setMajors(allDepts.filter(d => !currentDepartment || d.department.id === currentDepartment.id).flatMap(d => d.majors))
       setPeriods(periods.filter(p => p.periodType === 'EVALUATION' || p.periodType === 'FINAL_SUBMISSION'))
       setProjects(projects)
-    }).catch(() => { if (active) setCatalogError('Chưa tải được danh sách ngành và giai đoạn. Hãy tải lại trang.') })
+      setCatalogLoaded(true)
+    }).catch(() => { if (active) { setCatalogError('Chưa tải được danh sách ngành và giai đoạn. Hãy tải lại trang.'); setCatalogLoaded(true) } })
     return () => { active = false }
   }, [session, currentDepartment])
 
@@ -125,8 +127,12 @@ export function ColdTemplateManagementPage() {
 
   const [majorId, setMajorId] = useState('')
   const [templateScope, setTemplateScope] = useState<'COMMON' | 'MAJOR_SPECIFIC'>('MAJOR_SPECIFIC')
+  const [scopeFilterActive, setScopeFilterActive] = useState(false)
   const [projectPeriodId, setProjectPeriodId] = useState('')
   const [templates, setTemplates] = useState<ColdTemplate[] | null>(null)
+  const [overviewTemplates, setOverviewTemplates] = useState<ColdTemplate[]>([])
+  const [overviewLoaded, setOverviewLoaded] = useState(false)
+  const [autoLoading, setAutoLoading] = useState(false)
   const [templateChoices, setTemplateChoices] = useState<ColdTemplate[]>([])
   const [loading, setLoading] = useState(false)
   const [listError, setListError] = useState('')
@@ -194,10 +200,71 @@ export function ColdTemplateManagementPage() {
     return () => { active = false }
   }, [applyPeriodId, projectPeriodId, applyProjectMajorIds, allOrgMajors, availableMajors, session])
 
+  // Auto-load all existing COMMON & department MAJOR_SPECIFIC templates for current semester periods on initial open
+  useEffect(() => {
+    if (!session || !catalogLoaded) return
+    const periodsToScan = (currentSemesterPeriods.length > 0 ? currentSemesterPeriods : availablePeriods).slice(0, 6)
+    if (periodsToScan.length === 0) {
+      setOverviewTemplates([])
+      setOverviewLoaded(true)
+      return
+    }
+    let active = true
+    setAutoLoading(true)
+    const majorTargets: Array<number | null> = [null, ...Array.from(new Set(availableMajors.map(m => m.id)))]
+    const requests = periodsToScan.flatMap(p =>
+      majorTargets.map(m => Promise.resolve(getColdTemplates(m, p.id, 1, 50)).catch(() => null)),
+    )
+    void Promise.all(requests).then(results => {
+      if (!active) return
+      const byId = new Map<number, ColdTemplate>()
+      for (const res of results) {
+        for (const item of res?.items ?? []) {
+          if (item && typeof item.id === 'number') byId.set(item.id, item)
+        }
+      }
+      const loaded = [...byId.values()]
+      setOverviewTemplates(loaded)
+      setOverviewLoaded(true)
+      if (loaded.length > 0) {
+        setTemplateChoices(current => {
+          const merged = new Map(current.map(item => [item.id, item]))
+          for (const item of loaded) merged.set(item.id, item)
+          return [...merged.values()]
+        })
+      }
+    }).finally(() => {
+      if (active) setAutoLoading(false)
+    })
+    return () => { active = false }
+  }, [session, catalogLoaded, currentSemesterPeriods, availablePeriods, availableMajors])
+
+  const majorNameById = useMemo(
+    () => new Map([...allOrgMajors, ...availableMajors].map(m => [m.id, `${m.name} (${m.code})`])),
+    [allOrgMajors, availableMajors],
+  )
+  const periodNameById = useMemo(
+    () => new Map(availablePeriods.map(p => [p.id, formatPeriodOption(p)])),
+    [availablePeriods],
+  )
+
+  const activeTemplateSource = useMemo(() => {
+    if (templates !== null) return templates
+    return overviewTemplates.filter(tmpl => {
+      if (scopeFilterActive) {
+        if (templateScope === 'COMMON' && tmpl.majorId != null && tmpl.scope !== 'COMMON') return false
+        if (templateScope === 'MAJOR_SPECIFIC' && (tmpl.majorId == null || tmpl.scope === 'COMMON')) return false
+      }
+      if (templateScope === 'MAJOR_SPECIFIC' && majorId && tmpl.majorId !== Number(majorId)) return false
+      if (projectPeriodId && tmpl.projectPeriodId !== Number(projectPeriodId)) return false
+      return true
+    })
+  }, [templates, overviewTemplates, scopeFilterActive, templateScope, majorId, projectPeriodId])
+
   const filteredTemplates = useMemo(() => {
-    if (!templates) return null
+    if (templates === null && !overviewLoaded && overviewTemplates.length === 0) return null
     const q = templateFilterText.trim().toLowerCase()
-    const filtered = templates.filter(tmpl => {
+    const filtered = activeTemplateSource.filter(tmpl => {
       if (reportRequirementFilter === 'HAS_REQUIRED' && !tmpl.reports.some(r => r.required)) return false
       if (reportRequirementFilter === 'OPTIONAL_ONLY' && tmpl.reports.some(r => r.required)) return false
       if (q && !(tmpl.name.toLowerCase().includes(q) || tmpl.reports.some(r => r.code.toLowerCase().includes(q) || r.name.toLowerCase().includes(q)))) {
@@ -208,9 +275,9 @@ export function ColdTemplateManagementPage() {
     return [...filtered].sort((a, b) => {
       if (templateSortBy === 'name_asc') return a.name.localeCompare(b.name, 'vi')
       if (templateSortBy === 'reports_desc') return b.reports.length - a.reports.length
-      return b.version - a.version
+      return b.version - a.version || b.id - a.id
     })
-  }, [templates, templateFilterText, reportRequirementFilter, templateSortBy])
+  }, [templates, overviewLoaded, overviewTemplates.length, activeTemplateSource, templateFilterText, reportRequirementFilter, templateSortBy])
 
   const templatePager = useClientPagination(filteredTemplates ?? [], 10)
   const templateChips: ActiveFilterChip[] = useMemo(() => {
@@ -241,6 +308,13 @@ export function ColdTemplateManagementPage() {
     try {
       const result = await getColdTemplates(major, period, 1, 50)
       setTemplates(result.items)
+      if (result.items.length > 0) {
+        setOverviewTemplates(current => {
+          const merged = new Map(current.map(item => [item.id, item]))
+          for (const item of result.items) merged.set(item.id, item)
+          return [...merged.values()]
+        })
+      }
       setTemplateChoices(current => [...current.filter(item => item.projectPeriodId === period && !result.items.some(next => next.id === item.id)), ...result.items])
     } catch (reason) {
       setListError(errorMessage(reason))
@@ -279,6 +353,7 @@ export function ColdTemplateManagementPage() {
     try {
       const created = await createColdTemplate({ majorId: major, scope: templateScope, projectPeriodId: period, name: name.trim(), reports: cleanRows })
       setTemplates((current) => [created, ...(current ?? [])])
+      setOverviewTemplates((current) => [created, ...current.filter(item => item.id !== created.id)])
       setTemplateChoices(current => [...current.filter(item => item.id !== created.id && item.projectPeriodId === period), created])
       setName('')
       setRows([emptyRow()])
@@ -413,7 +488,7 @@ export function ColdTemplateManagementPage() {
                   aria-label="Phạm vi template"
                   className="ft-select"
                   value={templateScope}
-                  onChange={event => { setTemplateScope(event.target.value as 'COMMON' | 'MAJOR_SPECIFIC'); setTemplates(null) }}
+                  onChange={event => { setTemplateScope(event.target.value as 'COMMON' | 'MAJOR_SPECIFIC'); setScopeFilterActive(true); setTemplates(null) }}
                 >
                   <option value="MAJOR_SPECIFIC">Theo ngành</option>
                   <option value="COMMON">Chung</option>
@@ -426,7 +501,7 @@ export function ColdTemplateManagementPage() {
                   className="ft-select"
                   value={majorId}
                   disabled={templateScope === 'COMMON'}
-                  onChange={(event) => setMajorId(event.target.value)}
+                  onChange={(event) => { setMajorId(event.target.value); setTemplates(null) }}
                 >
                   <option value="">-- Chọn ngành --</option>
                   {availableMajors.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.code})</option>)}
@@ -482,19 +557,104 @@ export function ColdTemplateManagementPage() {
           onRemoveChip={id => { if (id === 'reportRequirement') setReportRequirementFilter('ALL') }}
           onClearAll={clearTemplateLocalFilters}
           hasActiveFilters={hasTemplateLocalFilters}
-          resultSummary={templates ? `${filteredTemplates?.length ?? 0} / ${templates.length} mẫu` : undefined}
+          resultSummary={filteredTemplates ? `${filteredTemplates.length} / ${activeTemplateSource.length} mẫu` : undefined}
           pagination={templatePager.showPagination ? { page: templatePager.page, pages: templatePager.pages, total: templatePager.total, pageSize: templatePager.pageSize, busy: loading, onPage: templatePager.setPage } : undefined}
         />
 
-        {loading && <p role="status" className="text-sm text-ink-muted">Đang tải danh sách mẫu…</p>}
+        {(loading || (autoLoading && templates === null && overviewTemplates.length === 0)) && (
+          <p role="status" className="text-sm text-ink-muted">Đang tải danh sách mẫu…</p>
+        )}
         {listError && <p role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg p-3 text-sm text-status-error-text">{listError}</p>}
-        {templates && templates.length === 0 && (
+        {!loading && templates !== null && templates.length === 0 && (
           <p className="rounded-lg border border-hairline bg-canvas p-3 text-sm text-ink-muted">
             Chưa có template cho phạm vi/giai đoạn này.
           </p>
         )}
-        {templates && templates.length > 0 && (
+        {!loading && !autoLoading && templates === null && overviewLoaded && activeTemplateSource.length === 0 && (
+          <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-hairline bg-canvas/50 px-5 py-10 text-center">
+            <span className="material-symbols-outlined text-[32px] text-ink-muted" aria-hidden="true">inventory_2</span>
+            <p className="mt-2 text-sm font-semibold text-ink">
+              {availablePeriods.length === 0
+                ? 'Chưa có giai đoạn Đánh giá / Bàn giao cuối kỳ để tra cứu mẫu'
+                : overviewTemplates.length === 0
+                  ? 'Chưa có mẫu báo cáo chấm nguội nào trong học kỳ hiện tại'
+                  : 'Không có mẫu nào khớp phạm vi/giai đoạn đang chọn'}
+            </p>
+            <p className="mt-1 max-w-md text-xs text-ink-muted">
+              {availablePeriods.length === 0
+                ? 'Hãy thiết lập ít nhất một giai đoạn loại Đánh giá hoặc Bàn giao cuối kỳ trong mục Học kỳ và kỳ đồ án.'
+                : overviewTemplates.length === 0
+                  ? 'Chọn ngành và giai đoạn ở thanh lọc phía trên rồi bấm “Chỉnh sửa” ở Bước 2, hoặc dùng AI để soạn nhanh bộ đầu mục báo cáo.'
+                  : 'Thử chọn lại ngành/giai đoạn khác, hoặc tạo phiên bản mẫu mới ở Bước 2.'}
+            </p>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              {(majorId || projectPeriodId || scopeFilterActive) && overviewTemplates.length > 0 && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setMajorId('')
+                    setProjectPeriodId('')
+                    setScopeFilterActive(false)
+                    setTemplates(null)
+                  }}
+                >
+                  Hiện tất cả ({overviewTemplates.length} mẫu)
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="secondary"
+                icon="edit"
+                onClick={() => {
+                  if (!projectPeriodId && currentSemesterPeriods[0]) {
+                    setProjectPeriodId(String(currentSemesterPeriods[0].id))
+                  }
+                  if (templateScope === 'MAJOR_SPECIFIC' && !majorId && availableMajors[0]) {
+                    setMajorId(String(availableMajors[0].id))
+                  }
+                  setCreateMode('edit')
+                }}
+              >
+                Tạo mẫu thủ công
+              </Button>
+              {env.academicAiAssistantEnabled && (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  icon="auto_awesome"
+                  onClick={() => { setAiColdError(''); setAiColdOpen(true) }}
+                >
+                  Soạn mẫu bằng AI
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+        {!loading && activeTemplateSource.length > 0 && (
           <div className="space-y-3 pt-1">
+            {templates === null && (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+                <span>
+                  Đang hiển thị <strong className="text-ink">{activeTemplateSource.length}</strong> mẫu hiện có trong học kỳ
+                  {(majorId || projectPeriodId || scopeFilterActive) ? ' (đang lọc nhanh)' : ' (cả Chung & theo ngành của Khoa)'}.
+                </span>
+                {(majorId || projectPeriodId || scopeFilterActive) && (
+                  <button
+                    type="button"
+                    className="font-semibold text-primary hover:underline"
+                    onClick={() => {
+                      setMajorId('')
+                      setProjectPeriodId('')
+                      setScopeFilterActive(false)
+                      setTemplates(null)
+                    }}
+                  >
+                    Xem tất cả ({overviewTemplates.length})
+                  </button>
+                )}
+              </div>
+            )}
             {templatePager.paginatedItems.length === 0 ? (
               <div className="rounded-lg border border-hairline bg-canvas p-4 text-center text-sm text-ink-muted">
                 <p>Không có mẫu nào khớp bộ lọc hiện tại.</p>
@@ -503,14 +663,21 @@ export function ColdTemplateManagementPage() {
             ) : (
               <>
                 <ul className="space-y-3">
-                  {templatePager.paginatedItems.map((template) => (
+                  {templatePager.paginatedItems.map((template) => {
+                    const isCommonTemplate = template.majorId == null || template.scope === 'COMMON'
+                    const majorLabel = template.majorId != null ? majorNameById.get(template.majorId) : null
+                    const periodLabel = periodNameById.get(template.projectPeriodId)
+                    return (
                     <li key={template.id} className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-hairline bg-canvas p-4 transition-shadow hover:shadow-xs">
-                      <div className="space-y-2">
+                      <div className="min-w-0 flex-1 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="font-semibold text-ink">{template.name} (v{template.version})</p>
                           <StatusBadge tone="info" label={`v${template.version}`} />
-                          <StatusBadge tone="neutral" label={template.scope === 'COMMON' ? 'Chung' : 'Theo ngành'} />
+                          <StatusBadge tone="neutral" label={isCommonTemplate ? 'Chung' : (majorLabel ? `Ngành · ${majorLabel}` : 'Theo ngành')} />
                         </div>
+                        {periodLabel && (
+                          <p className="text-[11px] font-medium text-ink-muted">Giai đoạn: {periodLabel}</p>
+                        )}
                         <ul className="space-y-1 text-xs text-ink-soft">
                           {template.reports.map((report) => (
                             <li key={report.code} className="flex items-center gap-2">
@@ -526,13 +693,14 @@ export function ColdTemplateManagementPage() {
                         className="inline-flex min-h-10 items-center gap-1 whitespace-nowrap rounded-lg border border-primary bg-card px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                         onClick={() => {
                           addTargetRow(template)
-                          if (!applyPeriodId && projectPeriodId) setApplyPeriodId(projectPeriodId)
+                          if (!applyPeriodId) setApplyPeriodId(String(template.projectPeriodId))
                         }}
                       >
                         + Chọn để áp dụng
                       </button>
                     </li>
-                  ))}
+                    )
+                  })}
                 </ul>
                 {templatePager.showPagination && (
                   <Pagination
