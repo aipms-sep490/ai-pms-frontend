@@ -17,8 +17,11 @@ import {
   confirmDefenseCommittee,
   getDefenseCommitteeCandidates,
   getDefenseCommittees,
+  getDefenseRoomSuggestions,
   getProjectDefenseSessions,
   scheduleDefense,
+  type DefenseRoomSuggestion,
+  type DefenseRoomSuggestionsResponse,
 } from './defense-api'
 import type {
   CommitteeMember,
@@ -48,17 +51,69 @@ export const formatRange = (start: string, end: string) => {
 
 function mapConflictReason(reason: unknown, fallback: string): string {
   if (reason instanceof HttpError) {
-    const code = (reason.message || '').toUpperCase()
+    const code = `${reason.problem?.code ?? reason.problem?.errorCode ?? ''} ${reason.message || ''}`.toUpperCase()
     if (code.includes('DEFENSE_SCHEDULE_CONFLICT')) return 'Xung đột lịch: Đồ án, phòng hoặc giảng viên đã có lịch bảo vệ trùng giờ.'
     if (code.includes('DEFENSE_ALREADY_SCHEDULED')) return 'Đồ án đã có lịch bảo vệ đang hoạt động. Cần hủy lịch trước khi xếp lịch mới.'
     if (code.includes('DEFENSE_MAJOR_COVERAGE_REQUIRED')) return 'Hội đồng phải bao quát đầy đủ tất cả các chuyên ngành trong phạm vi đồ án.'
     if (code.includes('DEFENSE_MEMBER_NOT_QUALIFIED')) return 'Giảng viên chưa đủ điều kiện chuyên môn hoặc không thuộc khoa phụ trách ngành.'
-    if (code.includes('DEFENSE_SUPERVISOR_CONFLICT')) return 'Giảng viên đang hướng dẫn nhóm này nên không thể tham gia hội đồng chấm bảo vệ.'
+    if (code.includes('DEFENSE_SUPERVISOR_CONFLICT') || code.includes('EVALUATOR_ROLE_CONFLICT')) return 'Giảng viên đang hướng dẫn nhóm này nên không thể tham gia hội đồng chấm bảo vệ.'
     if (code.includes('DEFENSE_SCHEDULE_BUSY')) return 'Hệ thống đang xử lý lịch bảo vệ khác; vui lòng thử lại sau giây lát.'
+    if (code.includes('DEFENSE_COMMITTEE_REQUIRED')) return 'Cần xác nhận hội đồng bảo vệ trước khi xếp lịch phòng.'
+    if (code.includes('DEFENSE_COMMITTEE_IN_USE')) return 'Hội đồng hiện tại đang có lịch bảo vệ hoặc phân công chấm nguội hoạt động.'
+    if (code.includes('FINAL_PACKAGE_REQUIRED')) return 'Cần khóa gói hồ sơ nộp cuối kỳ (FINAL_SUBMISSION) trước khi xác nhận hội đồng.'
+    if (code.includes('REVIEW_GATE_3_NOT_PASSED')) return 'Đồ án cần đạt Cổng kiểm duyệt G3 (PASSED) trước khi xếp lịch bảo vệ.'
+    if (code.includes('DEFENSE_OUTSIDE_GATE_WINDOW')) return 'Thời gian xếp lịch nằm ngoài khung thời gian bảo vệ của đợt đánh giá.'
+    if (code.includes('DEFENSE_GATE_WINDOW_REQUIRED')) return 'Đợt đánh giá chưa cấu hình khung thời gian bảo vệ hợp lệ.'
+    if (code.includes('DEFENSE_ROOM_UNAVAILABLE')) return 'Phòng đã chọn hiện không ở trạng thái hoạt động (ACTIVE).'
     if (reason.status === 403) return 'Bạn không có quyền quản lý lịch bảo vệ hoặc hội đồng của đồ án này.'
     if (reason.status === 409) return reason.message || 'Xung đột phiên làm việc hoặc xung đột lịch bảo vệ. Hãy thử lại.'
   }
   return fallback
+}
+
+function addMinutesLocal(localIso: string, minutes: number): string {
+  const parsed = Date.parse(`${localIso}+07:00`)
+  if (!Number.isFinite(parsed)) return ''
+  return localDateTime(new Date(parsed + minutes * 60_000).toISOString())
+}
+
+function clusterLabel(cluster?: string | null): string | null {
+  switch ((cluster ?? '').trim().toUpperCase()) {
+    case 'INTERDISCIPLINARY': return 'Liên ngành'
+    case 'IT': return 'Cụm IT'
+    case 'MKT': return 'Cụm MKT'
+    case 'GENERAL': return 'Dùng chung'
+    default: return null
+  }
+}
+
+function equipmentLabel(tag: string): string {
+  switch (tag.trim().toLowerCase()) {
+    case 'projector_4k': return 'Máy chiếu 4K'
+    case 'projector_hd': return 'Máy chiếu HD'
+    case 'audio_system': return 'Âm thanh'
+    case 'led_75': return 'Màn hình LED 75"'
+    case 'wifi6': return 'Wi-Fi 6'
+    case 'video_conf': return 'Họp trực tuyến'
+    case 'whiteboard': return 'Bảng trắng'
+    case 'smart_board': return 'Bảng thông minh'
+    case 'smart_tv': return 'Smart TV'
+    case 'pc_lab': return 'Phòng máy'
+    case 'gpu_workstation': return 'Máy trạm GPU'
+    default: return tag
+  }
+}
+
+function formatDateOnlyVn(iso?: string | null): string {
+  if (!iso) return ''
+  const parsed = new Date(iso)
+  if (Number.isNaN(parsed.getTime())) return iso
+  return new Intl.DateTimeFormat('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'Asia/Ho_Chi_Minh',
+  }).format(parsed)
 }
 
 
@@ -282,10 +337,11 @@ export function DefenseManagementPanel({
   const [memberRows, setMemberRows] = useState<{ userId: string; majorId: string; role: 'MEMBER' | 'CHAIR' | 'SECRETARY' }[]>([{ userId: '', majorId: '', role: 'MEMBER' }])
   const [creatingCommittee, setCreatingCommittee] = useState(false)
   const [createCommitteeError, setCreateCommitteeError] = useState('')
+  const [createCommitteeSuccess, setCreateCommitteeSuccess] = useState('')
   const [confirmingCommitteeId, setConfirmingCommitteeId] = useState<number | null>(null)
   const [confirmCommitteeError, setConfirmCommitteeError] = useState('')
 
-  // Schedule defense state
+  // Schedule defense & room suggestions state
   const [selectedCommitteeId, setSelectedCommitteeId] = useState('')
   const [startAt, setStartAt] = useState('')
   const [endAt, setEndAt] = useState('')
@@ -293,13 +349,23 @@ export function DefenseManagementPanel({
   const [scheduling, setScheduling] = useState(false)
   const [scheduleError, setScheduleError] = useState('')
   const [scheduleSuccess, setScheduleSuccess] = useState('')
+  const [roomSuggestions, setRoomSuggestions] = useState<DefenseRoomSuggestionsResponse | null>(null)
+  const [loadingRooms, setLoadingRooms] = useState(false)
+  const [roomSuggestionsError, setRoomSuggestionsError] = useState('')
+  const [roomsRevision, setRoomsRevision] = useState(0)
+  const [showAllAvailableRooms, setShowAllAvailableRooms] = useState(false)
 
   useEffect(() => {
     let active = true
     setLoadingCommittees(true)
     getDefenseCommittees(projectId)
       .then((res) => {
-        if (active) setCommittees(res.items)
+        if (!active) return
+        setCommittees(res.items)
+        const confirmed = res.items.find(c => c.status === 'CONFIRMED')
+        if (confirmed) {
+          setSelectedCommitteeId(current => current || String(confirmed.id))
+        }
       })
       .catch((err) => {
         if (active) setCommitteeError(mapConflictReason(err, 'Chưa tải được danh sách hội đồng.'))
@@ -309,6 +375,40 @@ export function DefenseManagementPanel({
       })
     return () => { active = false }
   }, [projectId])
+
+  useEffect(() => {
+    if (hasScheduledSession || typeof getDefenseRoomSuggestions !== 'function') return
+    const controller = new AbortController()
+    const hasBothTimes = Boolean(startAt && endAt)
+    const startMs = hasBothTimes ? Date.parse(`${startAt}+07:00`) : NaN
+    const endMs = hasBothTimes ? Date.parse(`${endAt}+07:00`) : NaN
+    const validWindow = hasBothTimes && Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs
+
+    const params: { startAt?: string; endAt?: string; committeeId?: number } = {}
+    if (validWindow) {
+      params.startAt = toUtcDateTime(startAt) ?? undefined
+      params.endAt = toUtcDateTime(endAt) ?? undefined
+    }
+    if (selectedCommitteeId && Number(selectedCommitteeId) > 0) {
+      params.committeeId = Number(selectedCommitteeId)
+    }
+
+    setLoadingRooms(true)
+    setRoomSuggestionsError('')
+    getDefenseRoomSuggestions(projectId, params, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted && res) setRoomSuggestions(res)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setRoomSuggestionsError('Chưa tải được gợi ý phòng trống lúc này. Bạn vẫn có thể nhập mã phòng trực tiếp.')
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingRooms(false)
+      })
+    return () => controller.abort()
+  }, [projectId, hasScheduledSession, startAt, endAt, selectedCommitteeId, roomsRevision])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -344,7 +444,7 @@ export function DefenseManagementPanel({
     setMemberRows((curr) => curr.filter((_, i) => i !== idx))
   }
 
-  async function handleCreateCommittee() {
+  async function handleCreateCommittee(confirmImmediately = false) {
     if (!committeeName.trim()) return
     const members: CommitteeMember[] = memberRows.map((r) => ({ userId: Number(r.userId), majorId: Number(r.majorId), role: r.role }))
 
@@ -361,14 +461,35 @@ export function DefenseManagementPanel({
 
     setCreatingCommittee(true)
     setCreateCommitteeError('')
+    setCreateCommitteeSuccess('')
     try {
       const created = await createDefenseCommittee(projectId, {
         name: committeeName.trim(),
         members,
       })
-      setCommittees((curr) => [...curr, created])
       setCommitteeName('')
       setMemberRows([{ userId: '', majorId: '', role: 'MEMBER' }])
+
+      if (confirmImmediately && created.concurrencyToken && !hasScheduledSession) {
+        try {
+          const confirmed = await confirmDefenseCommittee(created.id, created.concurrencyToken)
+          setCommittees(current => [
+            ...current.map(item => item.status === 'CONFIRMED' ? { ...item, status: 'SUPERSEDED' as const, grantsEvaluatorAuthority: false } : item),
+            confirmed,
+          ])
+          setSelectedCommitteeId(String(confirmed.id))
+          setCreateCommitteeSuccess('Đã tạo và xác nhận hội đồng. Bạn có thể chọn khung giờ và gắn phòng còn trống ngay bên cạnh.')
+          setRoomsRevision(v => v + 1)
+          return
+        } catch (confirmErr) {
+          setCommittees((curr) => [...curr, created])
+          setCreateCommitteeError(`Đã tạo bản nháp hội đồng, nhưng chưa thể xác nhận ngay: ${mapConflictReason(confirmErr, 'Hãy kiểm tra điều kiện xác nhận hội đồng.')}`)
+          return
+        }
+      }
+
+      setCommittees((curr) => [...curr, created])
+      setCreateCommitteeSuccess('Đã tạo bản nháp hội đồng. Nhấn "Xác nhận hội đồng" để mở xếp lịch phòng và phân công chấm.')
     } catch (err) {
       setCreateCommitteeError(mapConflictReason(err, 'Không thể tạo hội đồng bảo vệ.'))
     } finally {
@@ -384,12 +505,40 @@ export function DefenseManagementPanel({
       setCommittees(current => current.map(item => item.id === confirmed.id ? confirmed
         : item.status === 'CONFIRMED' ? { ...item, status: 'SUPERSEDED', grantsEvaluatorAuthority: false } : item))
       setSelectedCommitteeId(String(confirmed.id))
+      setRoomsRevision(v => v + 1)
     } catch (error) {
       setConfirmCommitteeError(mapConflictReason(error, 'Không thể xác nhận hội đồng.'))
     } finally {
       setConfirmingCommitteeId(null)
     }
   }
+
+  function handleStartAtChange(nextStart: string) {
+    setStartAt(nextStart)
+    setScheduleError('')
+    if (!nextStart) return
+    const defaultDuration = roomSuggestions?.isInterdisciplinary ? 60 : 45
+    const nextStartMs = Date.parse(`${nextStart}+07:00`)
+    const currentEndMs = endAt ? Date.parse(`${endAt}+07:00`) : NaN
+    if (!endAt || !Number.isFinite(currentEndMs) || (Number.isFinite(nextStartMs) && currentEndMs <= nextStartMs)) {
+      const autoEnd = addMinutesLocal(nextStart, defaultDuration)
+      if (autoEnd) setEndAt(autoEnd)
+    }
+  }
+
+  function applyDurationPreset(minutes: number) {
+    if (!startAt) return
+    const nextEnd = addMinutesLocal(startAt, minutes)
+    if (nextEnd) {
+      setEndAt(nextEnd)
+      setScheduleError('')
+    }
+  }
+
+  const suggestedAvailableRooms: DefenseRoomSuggestion[] = (roomSuggestions?.rooms ?? []).filter(r => r.isAvailable)
+  const suggestedBusyRooms: DefenseRoomSuggestion[] = (roomSuggestions?.rooms ?? []).filter(r => !r.isAvailable)
+  const visibleAvailableRooms = showAllAvailableRooms ? suggestedAvailableRooms : suggestedAvailableRooms.slice(0, 6)
+  const normalizedSelectedRoom = room.trim() ? normalizeDefenseRoom(room) : ''
 
   async function handleScheduleDefense() {
     const cId = Number(selectedCommitteeId)
@@ -538,15 +687,28 @@ export function DefenseManagementPanel({
             </button>
           </div>
           {createCommitteeError && <p role="alert" className="text-xs text-status-error-text">{createCommitteeError}</p>}
-          <button
-            type="button"
-            className="min-h-11 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
-            disabled={creatingCommittee || candidateState !== 'ready' || !committeeName.trim()}
-            onClick={() => void handleCreateCommittee()}
-          >
-            {creatingCommittee ? 'Đang tạo…' : 'Tạo hội đồng'}
-          </button>
-          <p className="text-xs text-ink-muted">Sau khi khóa hồ sơ nộp cuối, xác nhận hội đồng rồi phân công thành viên chấm nguội theo ngành. Hội đồng chỉ chấm điểm khi có phân công bộ tiêu chí tương ứng.</p>
+          {createCommitteeSuccess && <p role="status" className="text-xs text-status-success-text">{createCommitteeSuccess}</p>}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="min-h-11 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
+              disabled={creatingCommittee || candidateState !== 'ready' || !committeeName.trim()}
+              onClick={() => void handleCreateCommittee(false)}
+            >
+              {creatingCommittee ? 'Đang tạo…' : 'Tạo hội đồng'}
+            </button>
+            {!hasScheduledSession && (
+              <button
+                type="button"
+                className="min-h-11 rounded-lg border border-primary bg-primary-subtle px-4 py-2 text-xs font-semibold text-primary hover:bg-primary/15 disabled:opacity-50"
+                disabled={creatingCommittee || candidateState !== 'ready' || !committeeName.trim()}
+                onClick={() => void handleCreateCommittee(true)}
+              >
+                {creatingCommittee ? 'Đang xử lý…' : 'Tạo & xác nhận ngay để xếp phòng'}
+              </button>
+            )}
+          </div>
+          <p className="text-xs text-ink-muted">Sau khi tạo và xác nhận hội đồng, Khoa có thể xếp lịch gắn phòng bảo vệ ngay (không cần chờ chấm nguội hoàn tất) và song song phân công chấm điểm.</p>
           {committees.some(c => c.status === 'CONFIRMED') && (
             <div className="pt-1">
               <Link
@@ -563,14 +725,28 @@ export function DefenseManagementPanel({
 
       {/* Xếp lịch bảo vệ (Tùy chọn theo POL-06) */}
       {(env.roomPlannerEnabled || env.defenseScheduleEnabled || hasScheduledSession) ? (
-      <section className="space-y-3 rounded-xl border border-hairline bg-card p-5 shadow-xs">
-        <h3 className="text-sm font-bold text-ink">Xếp lịch phòng bảo vệ (Tùy chọn)</h3>
+      <section className="space-y-3.5 rounded-xl border border-hairline bg-card p-5 shadow-xs">
+        <div className="space-y-1">
+          <h3 className="text-sm font-bold text-ink">Xếp lịch &amp; gắn phòng bảo vệ</h3>
+          <p className="text-xs text-ink-muted">
+            Chọn thời gian để hệ thống tự gợi ý phòng còn trống phù hợp (không cần đợi chấm nguội hoàn tất).
+          </p>
+        </div>
         {hasScheduledSession ? (
           <p className="text-xs text-ink-muted">
             Đồ án hiện đã có lịch bảo vệ được xếp. Hãy hủy lịch hiện tại nếu cần xếp lại lịch mới.
           </p>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-3.5">
+            {roomSuggestions?.windowStart && roomSuggestions?.windowEnd && (
+              <p className="rounded-lg border border-hairline bg-canvas px-3 py-2 text-xs text-ink-soft">
+                <span className="font-semibold text-ink">Khung lịch đợt đánh giá:</span>{' '}
+                {formatDateOnlyVn(roomSuggestions.windowStart)} – {formatDateOnlyVn(roomSuggestions.windowEnd)}
+                {' · '}
+                {roomSuggestions.isInterdisciplinary ? 'Đồ án liên ngành (gợi ý 60 phút)' : 'Đồ án đơn ngành (gợi ý 45 phút)'}
+                {' · '}Nhu cầu {roomSuggestions.requiredSeats} chỗ
+              </p>
+            )}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="text-xs text-ink-soft">
                 Chọn hội đồng bảo vệ
@@ -593,7 +769,7 @@ export function DefenseManagementPanel({
                 <input
                   className="mt-1 block min-h-11 w-full rounded-lg border border-hairline bg-card px-3 text-sm text-ink"
                   value={room}
-                  placeholder="vd: A1.01 hoặc Online Meet"
+                  placeholder="Chọn phòng trống bên dưới hoặc nhập mã phòng"
                   disabled={scheduling}
                   onChange={(e) => setRoom(e.target.value)}
                 />
@@ -606,7 +782,7 @@ export function DefenseManagementPanel({
                   className="mt-1 block min-h-11 w-full rounded-lg border border-hairline bg-card px-3 text-sm text-ink"
                   value={startAt}
                   disabled={scheduling}
-                  onChange={(e) => setStartAt(e.target.value)}
+                  onChange={(e) => handleStartAtChange(e.target.value)}
                 />
               </label>
               <label className="text-xs text-ink-soft">
@@ -621,6 +797,143 @@ export function DefenseManagementPanel({
                 />
               </label>
             </div>
+
+            {startAt && (
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <span className="text-ink-muted">Thời lượng nhanh:</span>
+                {[45, 60, 90].map(mins => (
+                  <button
+                    key={mins}
+                    type="button"
+                    disabled={scheduling}
+                    className="rounded-md border border-hairline bg-canvas px-2.5 py-1 text-xs font-semibold text-ink-soft hover:border-primary hover:text-primary"
+                    onClick={() => applyDurationPreset(mins)}
+                  >
+                    +{mins} phút
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {roomSuggestions?.committeeHasConflict && roomSuggestions.committeeConflictMessage && (
+              <p role="alert" className="rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs font-medium text-status-warning-text">
+                {roomSuggestions.committeeConflictMessage}
+              </p>
+            )}
+
+            {/* Gợi ý phòng còn trống */}
+            <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-ink">
+                  {roomSuggestions?.hasTimeFilter
+                    ? `Gợi ý phòng còn trống (${suggestedAvailableRooms.length} phòng)`
+                    : `Phòng khả dụng (${suggestedAvailableRooms.length} phòng)`}
+                </span>
+                <button
+                  type="button"
+                  className="text-xs font-semibold text-primary hover:underline disabled:opacity-50"
+                  disabled={loadingRooms}
+                  onClick={() => setRoomsRevision(v => v + 1)}
+                >
+                  {loadingRooms ? 'Đang kiểm tra…' : 'Làm mới phòng trống'}
+                </button>
+              </div>
+              {!roomSuggestions?.hasTimeFilter && (
+                <p className="text-[11px] text-ink-muted">
+                  Chọn <strong>Thời gian bắt đầu</strong> và <strong>Thời gian kết thúc</strong> để tự động loại các phòng đã trùng lịch bảo vệ hoặc cổng kiểm duyệt.
+                </p>
+              )}
+              {roomSuggestionsError && <p className="text-xs text-status-warning-text">{roomSuggestionsError}</p>}
+              {!loadingRooms && roomSuggestions && suggestedAvailableRooms.length === 0 && (
+                <p className="text-xs text-status-warning-text">
+                  Không còn phòng trống nào trong khung giờ đã chọn. Hãy đổi sang khung giờ khác hoặc kiểm tra danh sách phòng đang bận bên dưới.
+                </p>
+              )}
+              {visibleAvailableRooms.length > 0 && (
+                <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Danh sách phòng còn trống gợi ý">
+                  {visibleAvailableRooms.map((item) => {
+                    const selected = normalizedSelectedRoom === item.code.toUpperCase()
+                    const cluster = clusterLabel(item.roomClusterType)
+                    return (
+                      <li key={item.roomId}>
+                        <button
+                          type="button"
+                          disabled={scheduling}
+                          onClick={() => {
+                            setRoom(item.code)
+                            setScheduleError('')
+                          }}
+                          className={`flex w-full flex-col items-start gap-1 rounded-lg border p-2.5 text-left transition-colors ${
+                            selected
+                              ? 'border-primary bg-primary-subtle ring-1 ring-primary'
+                              : 'border-hairline bg-card hover:border-primary/60 hover:bg-primary-subtle/30'
+                          }`}
+                        >
+                          <div className="flex w-full items-center justify-between gap-1.5">
+                            <strong className="text-xs font-bold text-ink">{item.code}</strong>
+                            <div className="flex items-center gap-1">
+                              {selected && (
+                                <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-white">
+                                  Đã chọn
+                                </span>
+                              )}
+                              {!selected && item.isRecommended && (
+                                <span className="rounded-full border border-status-success-border bg-status-success-bg px-2 py-0.5 text-[10px] font-bold text-status-success-text">
+                                  Đề xuất
+                                </span>
+                              )}
+                              {!selected && !item.isRecommended && roomSuggestions?.hasTimeFilter && (
+                                <span className="rounded-full border border-hairline bg-canvas px-2 py-0.5 text-[10px] font-semibold text-ink-soft">
+                                  Còn trống
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <span className="text-[11px] text-ink-muted">
+                            {item.building}{item.floor > 0 ? ` · Tầng ${item.floor}` : ''} · {item.capacity} chỗ{cluster ? ` · ${cluster}` : ''}
+                          </span>
+                          {item.matchReason && (
+                            <span className="text-[11px] font-medium text-primary">{item.matchReason}</span>
+                          )}
+                          {item.equipmentTags && item.equipmentTags.length > 0 && (
+                            <span className="text-[10px] text-ink-muted">
+                              {item.equipmentTags.slice(0, 3).map(equipmentLabel).join(' · ')}
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+              {suggestedAvailableRooms.length > 6 && (
+                <button
+                  type="button"
+                  className="text-xs font-semibold text-primary hover:underline"
+                  onClick={() => setShowAllAvailableRooms(v => !v)}
+                >
+                  {showAllAvailableRooms
+                    ? 'Thu gọn danh sách phòng'
+                    : `Xem thêm ${suggestedAvailableRooms.length - 6} phòng còn trống khác`}
+                </button>
+              )}
+              {suggestedBusyRooms.length > 0 && (
+                <details className="pt-1 text-xs text-ink-muted">
+                  <summary className="cursor-pointer font-medium hover:text-ink">
+                    {suggestedBusyRooms.length} phòng đang bận trong khung giờ này
+                  </summary>
+                  <ul className="mt-1.5 space-y-1 pl-2">
+                    {suggestedBusyRooms.map(busyRoom => (
+                      <li key={busyRoom.roomId} className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
+                        <span className="font-semibold text-ink-soft">{busyRoom.code} ({busyRoom.building})</span>
+                        <span className="text-status-error-text">{busyRoom.conflictReason ?? 'Đang bận'}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
+
             {scheduleError && <p role="alert" className="text-xs text-status-error-text">{scheduleError}</p>}
             {scheduleSuccess && <p role="status" className="text-xs text-status-success-text">{scheduleSuccess}</p>}
             <button

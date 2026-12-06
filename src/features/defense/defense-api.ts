@@ -33,6 +33,45 @@ export const createDefenseCommittee = (projectId: number, body: CreateCommitteeR
 export const confirmDefenseCommittee = (id: number, concurrencyToken: string) =>
   httpPost<DefenseCommittee>(`/defense-committees/${id}/confirm`, { concurrencyToken })
 
+export interface DefenseRoomSuggestion {
+  roomId: number
+  code: string
+  building: string
+  floor: number
+  capacity: number
+  roomClusterType?: 'IT' | 'MKT' | 'INTERDISCIPLINARY' | 'GENERAL' | string | null
+  equipmentTags?: string[]
+  isAvailable: boolean
+  isRecommended: boolean
+  matchReason?: string | null
+  conflictReason?: string | null
+}
+
+export interface DefenseRoomSuggestionsResponse {
+  projectId: number
+  isInterdisciplinary: boolean
+  requiredSeats: number
+  windowStart?: string | null
+  windowEnd?: string | null
+  hasTimeFilter: boolean
+  committeeHasConflict: boolean
+  committeeConflictMessage?: string | null
+  rooms: DefenseRoomSuggestion[]
+}
+
+export const getDefenseRoomSuggestions = (
+  projectId: number,
+  params?: { startAt?: string; endAt?: string; committeeId?: number },
+  signal?: AbortSignal,
+) => {
+  const qs = new URLSearchParams()
+  if (params?.startAt) qs.set('startAt', params.startAt)
+  if (params?.endAt) qs.set('endAt', params.endAt)
+  if (params?.committeeId) qs.set('committeeId', String(params.committeeId))
+  const query = qs.toString() ? `?${qs.toString()}` : ''
+  return httpGet<DefenseRoomSuggestionsResponse>(`/projects/${projectId}/defense-room-suggestions${query}`, signal)
+}
+
 // Room catalog (BE-16-02)
 export interface RoomDto {
   id: number

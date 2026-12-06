@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   getProjectDefenseSessions: vi.fn(),
   getDefenseCommittees: vi.fn(),
   getDefenseCommitteeCandidates: vi.fn(),
+  getDefenseRoomSuggestions: vi.fn(),
   createDefenseCommittee: vi.fn(),
   confirmDefenseCommittee: vi.fn(),
   scheduleDefense: vi.fn(),
@@ -22,6 +23,7 @@ vi.mock('./defense-api', () => ({
   getProjectDefenseSessions: mocks.getProjectDefenseSessions,
   getDefenseCommittees: mocks.getDefenseCommittees,
   getDefenseCommitteeCandidates: mocks.getDefenseCommitteeCandidates,
+  getDefenseRoomSuggestions: mocks.getDefenseRoomSuggestions,
   createDefenseCommittee: mocks.createDefenseCommittee,
   confirmDefenseCommittee: mocks.confirmDefenseCommittee,
   scheduleDefense: mocks.scheduleDefense,
@@ -47,6 +49,17 @@ beforeEach(() => {
     { userId: 11, fullName: 'Giảng viên độc lập', majorId: 1, majorName: 'KTPM', canAssign: true, blockReason: null },
     { userId: 12, fullName: 'Giảng viên hướng dẫn', majorId: 1, majorName: 'KTPM', canAssign: false, blockReason: 'SUPERVISOR_CONFLICT' },
   ], page: 1, pageSize: 100, totalCount: 2 })
+  mocks.getDefenseRoomSuggestions.mockResolvedValue({
+    projectId: 9,
+    isInterdisciplinary: true,
+    requiredSeats: 8,
+    windowStart: '2026-12-01T00:00:00Z',
+    windowEnd: '2027-01-31T23:59:59Z',
+    hasTimeFilter: false,
+    committeeHasConflict: false,
+    committeeConflictMessage: null,
+    rooms: [],
+  })
 })
 afterEach(() => { cleanup(); vi.resetAllMocks() })
 
@@ -266,5 +279,80 @@ describe('ProjectDefensePage', () => {
     expect(await screen.findByText('Chia phòng bảo vệ đang tắt (Tùy chọn)')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Tạo hội đồng' })).toBeTruthy()
     expect(screen.queryByLabelText(/Chọn hội đồng/)).toBeNull()
+  })
+
+  it('creates and confirms a committee in one click, shows available room suggestions, and attaches the chosen room', async () => {
+    const { fireEvent, waitFor } = await import('@testing-library/react')
+    mocks.getProjectDefenseSessions.mockResolvedValue(paged([]))
+    mocks.createDefenseCommittee.mockResolvedValue({
+      id: 21, projectId: 9, name: 'Hội đồng Liên ngành 01', members: [{ userId: 11, majorId: 1, role: 'CHAIR' }], status: 'DRAFT', version: 1, concurrencyToken: 'tok-draft',
+    })
+    mocks.confirmDefenseCommittee.mockResolvedValue({
+      id: 21, projectId: 9, name: 'Hội đồng Liên ngành 01', members: [{ userId: 11, majorId: 1, role: 'CHAIR' }], status: 'CONFIRMED', version: 1, concurrencyToken: 'tok-confirmed', grantsEvaluatorAuthority: true,
+    })
+    mocks.getDefenseRoomSuggestions.mockResolvedValue({
+      projectId: 9,
+      isInterdisciplinary: true,
+      requiredSeats: 8,
+      windowStart: '2026-12-01T00:00:00Z',
+      windowEnd: '2027-01-31T23:59:59Z',
+      hasTimeFilter: true,
+      committeeHasConflict: false,
+      committeeConflictMessage: null,
+      rooms: [
+        {
+          roomId: 10003,
+          code: 'AL-301',
+          building: 'ALPHA',
+          floor: 3,
+          capacity: 24,
+          roomClusterType: 'INTERDISCIPLINARY',
+          equipmentTags: ['projector_4k', 'audio_system'],
+          isAvailable: true,
+          isRecommended: true,
+          matchReason: 'Còn trống · Phù hợp đồ án liên ngành',
+          conflictReason: null,
+        },
+        {
+          roomId: 10004,
+          code: 'AL-302',
+          building: 'ALPHA',
+          floor: 3,
+          capacity: 20,
+          roomClusterType: 'IT',
+          equipmentTags: [],
+          isAvailable: false,
+          isRecommended: false,
+          matchReason: null,
+          conflictReason: 'Phòng đã có lịch bảo vệ trùng khung giờ',
+        },
+      ],
+    })
+    mocks.scheduleDefense.mockResolvedValue({ ...scheduled, id: 99, committeeId: 21, room: 'AL-301' })
+
+    renderManagement()
+    fireEvent.change(await screen.findByPlaceholderText(/Hội đồng bảo vệ/), { target: { value: 'Hội đồng Liên ngành 01' } })
+    fireEvent.change(await screen.findByLabelText('Giảng viên và chuyên ngành 1'), { target: { value: '11:1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo & xác nhận ngay để xếp phòng' }))
+
+    await waitFor(() => expect(mocks.confirmDefenseCommittee).toHaveBeenCalledWith(21, 'tok-draft'))
+    expect((screen.getByLabelText(/Chọn hội đồng/) as HTMLSelectElement).value).toBe('21')
+
+    // Setting start time auto-populates end time (+60m for interdisciplinary) and clicking suggested room selects AL-301
+    fireEvent.change(screen.getByLabelText(/Thời gian bắt đầu/), { target: { value: '2026-12-25T08:00' } })
+    expect((screen.getByLabelText(/Thời gian kết thúc/) as HTMLInputElement).value).toBe('2026-12-25T09:00')
+
+    const suggestedCard = await screen.findByRole('button', { name: /AL-301/ })
+    fireEvent.click(suggestedCard)
+    expect((screen.getByLabelText(/Phòng bảo vệ/) as HTMLInputElement).value).toBe('AL-301')
+    expect(screen.getByText(/1 phòng đang bận trong khung giờ này/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận xếp lịch bảo vệ' }))
+    await waitFor(() => expect(mocks.scheduleDefense).toHaveBeenCalledWith(9, {
+      committeeId: 21,
+      startAt: '2026-12-25T01:00:00.000Z',
+      endAt: '2026-12-25T02:00:00.000Z',
+      room: 'AL-301',
+    }))
   })
 });
