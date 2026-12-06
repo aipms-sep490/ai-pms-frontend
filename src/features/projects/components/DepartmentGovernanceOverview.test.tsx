@@ -90,3 +90,32 @@ it('shows scored Review Gate statuses and 20% process score completion on Stage 
   expect(screen.getByText(/G3: Đã đạt/)).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Xem điểm quá trình 20% (G1–G3)' }).getAttribute('href')).toBe('/department/projects/9/review-gates#process-scores')
 })
+
+it('shows 6/6 completed stages, active evaluator counts, and a green completion banner for COMPLETED published projects', () => {
+  const completed: ProjectGovernance = {
+    projectId: 110018,
+    projectStatus: 'COMPLETED',
+    leadDepartment: { departmentId: 1, name: '[TEST] Khoa Công nghệ thông tin' },
+    participatingDepartments: [{ departmentId: 2, name: '[TEST] Khoa Quản trị kinh doanh' }],
+    actorScope: { departmentId: 1, isAdmin: false },
+    allowedActions: ['READ_GOVERNANCE'],
+    blockers: ['PROJECT_READ_ONLY'],
+    academicScopeProvenance: 'FROZEN_REGISTRATION_SNAPSHOT',
+    finalSubmissionStatus: 'LOCKED',
+    resultPublicationStatus: 'PUBLISHED',
+    readiness: { canSubmitFinal: false, canEvaluate: false, canPublishResult: false, isProjectActive: false, hasPrimarySupervisor: true },
+    evaluators: [
+      { assignmentId: 1, evaluatorId: 11, evaluationType: 'LECTURER', scope: 'COMMON', majorId: null, studentId: null, status: 'ACTIVE' },
+      { assignmentId: 2, evaluatorId: 12, evaluationType: 'COMMITTEE', scope: 'COMMON', majorId: null, studentId: null, status: 'ACTIVE' },
+      { assignmentId: 3, evaluatorId: 13, evaluationType: 'LECTURER', scope: 'COMMON', majorId: null, studentId: null, status: 'REVOKED' },
+    ],
+  }
+  render(<MemoryRouter><DepartmentGovernanceOverview governance={completed} /></MemoryRouter>)
+
+  expect(screen.getByText('Đồ án đã hoàn thành & công bố kết quả cho sinh viên')).toBeTruthy()
+  expect(screen.queryByText('Điều kiện cần xử lý')).toBeNull()
+  expect(screen.queryByText('Chưa sẵn sàng')).toBeNull()
+  expect(screen.getByText('6/6')).toBeTruthy()
+  expect(screen.getByText('2 phân công hiệu lực · 1 đã thu hồi')).toBeTruthy()
+  expect(screen.getByRole('link', { name: /Xem kết quả đã công bố/ }).getAttribute('href')).toBe('/department/projects/110018/result')
+})

@@ -12,6 +12,7 @@ vi.mock('../capabilities/capabilities-api', async () => ({ ...await vi.importAct
 const api = vi.hoisted(() => ({
   getProject: vi.fn(), getProjectPeriods: vi.fn(), getProjectEvaluationAssignments: vi.fn(), getTeam: vi.fn(),
   assignEvaluator: vi.fn(), revokeEvaluator: vi.fn(), getEligibleEvaluators: vi.fn(), getEvaluationSchemes: vi.fn(),
+  getDefenseCommittees: vi.fn(),
 }))
 const namesApi = vi.hoisted(() => ({ getReviewDetail: vi.fn() }))
 vi.mock('../projects/api/project-review-api', () => namesApi)
@@ -21,6 +22,7 @@ vi.mock('../../services/api/evaluations.api', () => ({
   getProjectEvaluationAssignments: api.getProjectEvaluationAssignments,
   assignEvaluator: api.assignEvaluator, revokeEvaluator: api.revokeEvaluator, getEligibleEvaluators: api.getEligibleEvaluators, getEvaluationSchemes: api.getEvaluationSchemes,
 }))
+vi.mock('../defense/defense-api', () => ({ getDefenseCommittees: api.getDefenseCommittees }))
 vi.mock('../../services/api/teams.api', () => ({ getTeam: api.getTeam }))
 
 const auth: AuthSessionContextValue = {
@@ -48,6 +50,7 @@ beforeEach(() => {
   api.getProjectEvaluationAssignments.mockResolvedValue({ items: [], page: 1, pageSize: 100, totalCount: 0 })
   api.getEligibleEvaluators.mockResolvedValue({ items: [], page: 1, pageSize: 100, totalCount: 0 })
   api.getEvaluationSchemes.mockResolvedValue([])
+  api.getDefenseCommittees.mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0 })
   namesApi.getReviewDetail.mockResolvedValue({ latestSubmission: { evidence: { members: [] } } })
 })
 afterEach(cleanup)
@@ -302,5 +305,61 @@ describe('EvaluatorAssignmentManagementPage', () => {
     expect(screen.queryByRole('heading', { name: 'Phân công mới' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Mở biểu mẫu phân công mới/ }))
     expect(screen.getByRole('heading', { name: 'Phân công mới' })).toBeTruthy()
+  })
+
+  it('shows published completion state, confirmed committee count, and interactive read-only component filtering for COMPLETED projects', async () => {
+    capabilitiesApi.getMyCapabilities.mockResolvedValue({
+      ...projectCapabilities(2, false),
+      projectStatus: 'COMPLETED',
+      actions: [
+        { code: 'manage_evaluation_scheme', allowed: false, reasons: ['PROJECT_NOT_FINAL_SUBMISSION'] },
+        { code: 'manage_evaluators', allowed: false, reasons: ['PROJECT_NOT_FINAL_SUBMISSION'] },
+        { code: 'publish_project_result', allowed: false, reasons: ['PROJECT_NOT_FINAL_SUBMISSION', 'ALREADY_PUBLISHED'] },
+      ],
+    })
+    api.getProject.mockResolvedValue({ id: 2, teamId: 10, status: 'COMPLETED', majors: [] })
+    api.getProjectPeriods.mockResolvedValue({ items: [{ id: 7, name: 'Đợt bảo vệ', semesterName: 'Fall 2026', periodType: 'EVALUATION', status: 'ACTIVE', rubricId: 4 }], page: 1, pageSize: 100, totalCount: 1 })
+    api.getDefenseCommittees.mockResolvedValue({
+      items: [{
+        id: 50,
+        projectId: 2,
+        name: 'HOI DONG 1',
+        status: 'CONFIRMED',
+        members: [
+          { id: 1, userId: 6, fullName: 'GV Cold', majorId: 1, role: 'MEMBER' },
+          { id: 2, userId: 7, fullName: 'GV Defense', majorId: 2, role: 'CHAIR' },
+        ],
+      }],
+      page: 1, pageSize: 20, totalCount: 1,
+    })
+    api.getEvaluationSchemes.mockResolvedValue([{
+      id: 31, rootId: 31, version: 1, projectId: 2, projectPeriodId: 7, name: 'Scheme Fall', status: 'PUBLISHED', passThreshold: 5, concurrencyToken: 'scheme-token', policyVersionId: 6, calculationRule: 'RULE', students: [],
+      components: [
+        { id: 42, name: 'Chung — Chấm nguội', scope: 'COMMON', stage: 'COLD', majorId: null, rubricId: 4, projectWeightPercent: 40, studentWeightPercent: 40, requiredEvaluators: 1 },
+        { id: 43, name: 'Chung — Bảo vệ', scope: 'COMMON', stage: 'DEFENSE', majorId: null, rubricId: 4, projectWeightPercent: 60, studentWeightPercent: 60, requiredEvaluators: 1 },
+      ],
+    }])
+    api.getProjectEvaluationAssignments.mockResolvedValue({
+      items: [
+        { id: 8, projectId: 2, evaluatorId: 6, rubricId: 4, projectPeriodId: 7, departmentId: 1, evaluationType: 'LECTURER', status: 'ACTIVE', assignedBy: 3, assignedAt: '2026-12-03T08:00:00Z', revokedAt: null, concurrencyToken: 't1', scope: 'COMMON', majorId: null, studentId: null, componentId: 42, policyVersionId: 6, hasFinalizedEvaluation: true },
+        { id: 9, projectId: 2, evaluatorId: 7, rubricId: 4, projectPeriodId: 7, departmentId: 2, evaluationType: 'COMMITTEE', status: 'ACTIVE', assignedBy: 3, assignedAt: '2026-12-03T08:01:00Z', revokedAt: null, concurrencyToken: 't2', scope: 'COMMON', majorId: null, studentId: null, componentId: 43, policyVersionId: 6, hasFinalizedEvaluation: true },
+      ],
+      page: 1, pageSize: 100, totalCount: 2,
+    })
+
+    renderPage()
+
+    expect(await screen.findByText('Đã hoàn tất chấm điểm & công bố kết quả cho sinh viên')).toBeTruthy()
+    expect(screen.queryByText(/Đồ án chưa đến trạng thái đánh giá hồ sơ bàn giao/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Tải lại quyền thao tác' })).toBeNull()
+    expect(screen.queryByText(/Rà soát & Công bố kết quả/)).toBeNull()
+    expect(screen.getByText('2 thành viên')).toBeTruthy()
+    expect(screen.getAllByRole('link', { name: /Xem kết quả đã công bố/ }).length).toBeGreaterThanOrEqual(2)
+
+    // Clicking a coverage card in read-only mode filters the assignment list below
+    fireEvent.click(screen.getByRole('button', { name: /Chung — Chấm nguội/ }))
+    expect(screen.getByText('1 / 2 phân công')).toBeTruthy()
+    expect(screen.getByText(/GV Cold/)).toBeTruthy()
+    expect(screen.queryByText(/GV Defense/)).toBeNull()
   })
 })

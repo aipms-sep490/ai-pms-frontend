@@ -24,6 +24,9 @@ const REASON_LABELS: Record<string, string> = {
   ACADEMIC_COMPONENT_SCOPE_REQUIRED: 'Bạn chưa có quyền quản lý thành phần đánh giá trong phạm vi này.',
   ACADEMIC_SCOPE_UNKNOWN_OR_INACTIVE: 'Phạm vi học thuật chưa xác minh hoặc không còn hiệu lực.',
   PROJECT_NOT_FINAL_SUBMISSION: 'Đồ án chưa đến trạng thái đánh giá hồ sơ bàn giao.',
+  PROJECT_COMPLETED: 'Đồ án đã hoàn thành và công bố kết quả chính thức; dữ liệu đang ở chế độ chỉ xem.',
+  PROJECT_ARCHIVED: 'Đồ án đã được lưu trữ; dữ liệu đang ở chế độ chỉ xem.',
+  ALREADY_PUBLISHED: 'Kết quả đồ án đã được công bố chính thức.',
   FINAL_PACKAGE_REQUIRED: 'Cần hồ sơ bàn giao đã khóa trước khi đánh giá.',
   EVALUATION_WINDOW_CLOSED: 'Đợt đánh giá chưa mở hoặc đã kết thúc.',
   PUBLISHED_SCHEME_REQUIRED: 'Cần phương án đánh giá đã công bố đúng đợt.',
@@ -31,6 +34,12 @@ const REASON_LABELS: Record<string, string> = {
   DEMO_SCHEME_NOT_OFFICIAL: 'Phương án minh họa không được công bố kết quả chính thức.',
 }
 
-/** Human-readable Vietnamese label for a blocked-reason code, with a safe fallback. */
-export const describeReason = (code: CapabilityReasonCode): string =>
-  REASON_LABELS[code] ?? 'Bạn chưa đủ điều kiện thực hiện thao tác này.'
+/** Human-readable Vietnamese label for a blocked-reason code, with project-state awareness. */
+export const describeReason = (code: CapabilityReasonCode, projectStatus?: string | null): string => {
+  const normalizedStatus = (projectStatus ?? '').toUpperCase()
+  if (code === 'PROJECT_NOT_FINAL_SUBMISSION') {
+    if (normalizedStatus === 'COMPLETED') return REASON_LABELS.PROJECT_COMPLETED
+    if (normalizedStatus === 'ARCHIVED') return REASON_LABELS.PROJECT_ARCHIVED
+  }
+  return REASON_LABELS[code] ?? 'Bạn chưa đủ điều kiện thực hiện thao tác này.'
+}

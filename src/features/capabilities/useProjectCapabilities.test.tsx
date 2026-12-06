@@ -88,4 +88,19 @@ describe('useProjectCapabilities', () => {
     expect(result.current.data).toBeNull()
     expect(result.current.can('manage_evaluators')).toBe(false)
   })
+  it('explains COMPLETED and ARCHIVED projects accurately instead of claiming not yet at final submission', async () => {
+    mocks.getMyCapabilities.mockResolvedValue({
+      ...projectCapabilities(9, false),
+      projectStatus: 'COMPLETED',
+      actions: [
+        { code: 'manage_evaluators', allowed: false, reasons: ['PROJECT_NOT_FINAL_SUBMISSION'] },
+        { code: 'publish_project_result', allowed: false, reasons: ['PROJECT_NOT_FINAL_SUBMISSION', 'ALREADY_PUBLISHED'] },
+      ],
+    })
+    const { result } = renderHook(() => useProjectCapabilities(9))
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.reasonLabel('manage_evaluators')).toContain('đã hoàn thành')
+    expect(result.current.reasonLabel('manage_evaluators')).not.toContain('chưa đến trạng thái')
+    expect(result.current.reasonLabel('publish_project_result')).toContain('đã được công bố chính thức')
+  })
 })

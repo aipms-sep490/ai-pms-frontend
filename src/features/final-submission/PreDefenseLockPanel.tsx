@@ -13,6 +13,7 @@ import * as checklistApi from '../review-gates/api/project-checklists-api'
 interface PreDefenseLockPanelProps {
   projectId: number
   mode: 'supervisor' | 'department'
+  projectStatus?: string | null
   onChanged?: () => void
 }
 
@@ -35,7 +36,7 @@ const statusMeta: Record<checklistApi.PreDefenseLockStatusDto['lockWorkflowStatu
   LOCKED: { label: 'Đã khóa Final + Cold', tone: 'success' },
 }
 
-export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLockPanelProps) {
+export function PreDefenseLockPanel({ projectId, mode, projectStatus, onChanged }: PreDefenseLockPanelProps) {
   const inRouter = useInRouterContext()
   const { requestConfirmation, confirmationDialog } = useActionConfirmation()
   const [status, setStatus] = useState<checklistApi.PreDefenseLockStatusDto | null>(null)
@@ -43,6 +44,7 @@ export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLo
   const [busy, setBusy] = useState(false)
   const [notes, setNotes] = useState('')
   const [reason, setReason] = useState('')
+  const [copiedSha, setCopiedSha] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -179,8 +181,18 @@ export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLo
     )
   }
   const badge = statusMeta[status.lockWorkflowStatus] ?? statusMeta.OPEN
+  const normalizedProjectStatus = (projectStatus ?? status.projectStatus ?? '').toUpperCase()
+  const isProjectFinalized = normalizedProjectStatus === 'COMPLETED' || normalizedProjectStatus === 'ARCHIVED'
   const draftFileCount = (status.draftItems ?? []).reduce((sum, item) => sum + (item.files?.length ?? 0), 0)
   const shaFileCount = status.manifestFileCount ?? draftFileCount
+
+  const handleCopySha = () => {
+    if (!status.coldManifestSha256) return
+    void navigator.clipboard?.writeText(status.coldManifestSha256).then(() => {
+      setCopiedSha(true)
+      window.setTimeout(() => setCopiedSha(false), 2000)
+    }).catch(() => undefined)
+  }
 
   return (
     <div className="space-y-4">
@@ -236,9 +248,21 @@ export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLo
         </div>
 
         {status.coldManifestSha256 && (
-          <p className="rounded-lg border border-hairline bg-canvas px-3 py-2 font-mono text-xs text-ink-soft break-all">
-            <strong>ColdManifest SHA-256:</strong> {status.coldManifestSha256}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-canvas px-3 py-2">
+            <p className="min-w-0 flex-1 font-mono text-xs text-ink-soft break-all">
+              <strong>ColdManifest SHA-256:</strong> {status.coldManifestSha256}
+            </p>
+            <button
+              type="button"
+              onClick={handleCopySha}
+              className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-hairline bg-card px-2.5 py-1 text-xs font-semibold text-ink-soft transition-colors hover:border-primary/35 hover:text-primary"
+            >
+              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                {copiedSha ? 'check' : 'content_copy'}
+              </span>
+              <span>{copiedSha ? 'Đã sao chép' : 'Sao chép'}</span>
+            </button>
+          </div>
         )}
         {status.forceLockReason && (
           <p className="rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs text-status-warning-text">
@@ -284,7 +308,15 @@ export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLo
 
         {mode === 'supervisor' && status.lockWorkflowStatus === 'LOCKED' && (
           <InlineAlert tone="success">
-            <strong>Đã duyệt &amp; ký khóa thành công:</strong> Toàn bộ Hạng mục bàn giao và Hồ sơ Chấm nguội đã được đóng băng và tự động chuyển sang Khoa/Bộ môn để phân công người chấm.
+            {isProjectFinalized ? (
+              <>
+                <strong>Đồ án đã hoàn thành &amp; công bố kết quả:</strong> Toàn bộ Hạng mục bàn giao và Hồ sơ Chấm nguội đã được chốt và lưu trữ bất biến.
+              </>
+            ) : (
+              <>
+                <strong>Đã duyệt &amp; ký khóa thành công:</strong> Toàn bộ Hạng mục bàn giao và Hồ sơ Chấm nguội đã được đóng băng và tự động chuyển sang Khoa/Bộ môn để phân công người chấm.
+              </>
+            )}
           </InlineAlert>
         )}
 
@@ -293,20 +325,40 @@ export function PreDefenseLockPanel({ projectId, mode, onChanged }: PreDefenseLo
             tone="success"
             action={inRouter ? (
               <Link
-                to={`/department/projects/${projectId}/evaluators`}
+                to={isProjectFinalized ? `/department/projects/${projectId}/result` : `/department/projects/${projectId}/evaluators`}
                 className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90"
               >
-                <span>Phân công người chấm ngay</span>
+                <span>{isProjectFinalized ? 'Xem kết quả đã công bố' : 'Phân công người chấm ngay'}</span>
                 <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
               </Link>
             ) : undefined}
           >
-            <strong>Hồ sơ đã sẵn sàng chấm điểm:</strong> Gói bàn giao cuối kỳ và hồ sơ Chấm nguội đã được khóa. Khoa/Bộ môn có thể tiến hành phân công giám khảo Chấm nguội và Hội đồng bảo vệ ngay.
+            {isProjectFinalized ? (
+              <>
+                <strong>Đồ án đã hoàn thành &amp; công bố kết quả:</strong> Gói bàn giao cuối kỳ và hồ sơ Chấm nguội đã được khóa và lưu trữ bất biến để đối chiếu học vụ.
+              </>
+            ) : (
+              <>
+                <strong>Hồ sơ đã sẵn sàng chấm điểm:</strong> Gói bàn giao cuối kỳ và hồ sơ Chấm nguội đã được khóa. Khoa/Bộ môn có thể tiến hành phân công giám khảo Chấm nguội và Hội đồng bảo vệ ngay.
+              </>
+            )}
           </InlineAlert>
         )}
 
-        {mode === 'department' && (
+        {mode === 'department' && !isProjectFinalized && (
           <div className="space-y-3 rounded-lg border border-hairline bg-canvas/50 p-4">
+            <div className="space-y-0.5">
+              <p className="text-xs font-bold uppercase tracking-wide text-ink-soft">
+                {status.lockWorkflowStatus === 'LOCKED'
+                  ? 'Thao tác ngoại lệ · Mở lại hồ sơ (Reopen)'
+                  : 'Thao tác ngoại lệ · Khóa cưỡng chế (Force-Lock)'}
+              </p>
+              <p className="text-xs text-ink-muted">
+                {status.lockWorkflowStatus === 'LOCKED'
+                  ? 'Chỉ mở lại được khi chưa phát sinh bất kỳ phân công người chấm hoặc phiếu đánh giá nào.'
+                  : 'Chỉ dùng khi quá hạn nộp cuối hoặc GVHD Chính vắng mặt để kịp tiến độ chấm nguội.'}
+              </p>
+            </div>
             <label className="block text-xs font-semibold text-ink-soft">
               Lý do nghiệp vụ (bắt buộc cho Force-Lock / Reopen)
               <input

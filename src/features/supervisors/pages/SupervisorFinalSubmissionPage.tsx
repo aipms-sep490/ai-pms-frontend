@@ -10,7 +10,7 @@ export function SupervisorFinalSubmissionPage() {
       <FinalSubmissionViewerPage
         backTo={`${routeBase}/workspace`}
         backLabel="Tổng quan đồ án"
-        topPanel={reload => <PreDefenseLockPanel projectId={project.id} mode="supervisor" onChanged={reload} />}
+        topPanel={reload => <PreDefenseLockPanel projectId={project.id} mode="supervisor" projectStatus={project.status} onChanged={reload} />}
       />
     </div>
   )

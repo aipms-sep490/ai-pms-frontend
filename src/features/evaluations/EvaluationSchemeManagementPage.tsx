@@ -433,11 +433,24 @@ function EvaluationSchemeEditor({ projectId }: { projectId: number }) {
     }))
   }, [components])
 
+  const normalizedProjectStatus = (project?.status ?? capabilities.data?.projectStatus ?? '').toUpperCase()
+  const isProjectFinalized = normalizedProjectStatus === 'COMPLETED' || normalizedProjectStatus === 'ARCHIVED'
   const editable = canManage && !conflicted && project !== null && (creating || selected?.status === 'DRAFT')
-  return <WorkspacePage size="wide" className="space-y-5 evaluation-scheme-page academic-capability-page" title="Phương án đánh giá" eyebrow="Đánh giá đồ án" backTo={paths.admin ? '/admin/access' : '/department/portfolio'} backLabel={paths.admin ? 'Quản trị hệ thống' : 'Danh mục đồ án'} description={displayCanManage ? 'Thiết lập các thành phần, trọng số và ngưỡng đạt trước khi phân công người chấm.' : 'Theo dõi các thành phần, trọng số và ngưỡng đạt đã ghi nhận.'} action={<><ButtonLink to={paths.evaluators}>{capabilities.can('manage_evaluators') ? 'Phân công người chấm' : 'Xem phân công người chấm'}</ButtonLink>{displayCanManage && <><Button variant="secondary" disabled={busy || loading || !project || !canManage} onClick={() => { setBulkOpen(true); setBulkError(null); setBulkResult(null); setBulkTrack((project?.majors?.length ?? 0) >= 2 ? 'IT_MKT' : 'IT_ONLY') }} icon="dynamic_feed">Áp dụng hàng loạt theo Lộ trình</Button><Button disabled={busy || loading || conflicted || !project || !canManage} onClick={startDraft} icon="add">Tạo bản nháp</Button></>}</>}>
+  return <WorkspacePage size="wide" className="space-y-5 evaluation-scheme-page academic-capability-page" title="Phương án đánh giá" eyebrow="Đánh giá đồ án" backTo={paths.admin ? '/admin/access' : '/department/portfolio'} backLabel={paths.admin ? 'Quản trị hệ thống' : 'Danh mục đồ án'} description={displayCanManage ? 'Thiết lập các thành phần, trọng số và ngưỡng đạt trước khi phân công người chấm.' : 'Theo dõi các thành phần, trọng số và ngưỡng đạt đã ghi nhận.'} action={<><ButtonLink to={paths.evaluators}>{capabilities.can('manage_evaluators') ? 'Phân công người chấm' : 'Xem phân công người chấm'}</ButtonLink>{isProjectFinalized && <ButtonLink to={paths.result} variant="primary" icon="verified">Xem kết quả đã công bố</ButtonLink>}{displayCanManage && <><Button variant="secondary" disabled={busy || loading || !project || !canManage} onClick={() => { setBulkOpen(true); setBulkError(null); setBulkResult(null); setBulkTrack((project?.majors?.length ?? 0) >= 2 ? 'IT_MKT' : 'IT_ONLY') }} icon="dynamic_feed">Áp dụng hàng loạt theo Lộ trình</Button><Button disabled={busy || loading || conflicted || !project || !canManage} onClick={startDraft} icon="add">Tạo bản nháp</Button></>}</>}>
     
     {confirmationDialog}
-    <ResourcePermissionNotice loading={capabilities.loading} error={capabilities.error} allowed={canManage} reason={capabilities.reasonLabel('manage_evaluation_scheme')} onRetry={capabilities.retry} />
+    {isProjectFinalized && !capabilities.loading && !capabilities.error ? (
+      <section role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-status-success-border bg-status-success-bg p-4 text-sm text-status-success-text">
+        <div className="flex items-center gap-2.5">
+          <span className="material-symbols-outlined text-[20px]" aria-hidden="true">verified</span>
+          <span>
+            <strong>Đồ án đã hoàn thành &amp; công bố kết quả:</strong> Phương án đánh giá được khóa bất biến ở chế độ chỉ xem để đối chiếu học vụ.
+          </span>
+        </div>
+      </section>
+    ) : (
+      <ResourcePermissionNotice loading={capabilities.loading} error={capabilities.error} allowed={canManage} reason={capabilities.reasonLabel('manage_evaluation_scheme')} onRetry={capabilities.retry} />
+    )}
     {conflict && <SchemeConflictReview conflict={conflict} periods={periods} rubrics={rubrics} project={project} busy={busy || loading} canManage={canManage} onReload={() => void load()} onUseServer={useServer} onKeepDraft={keepDraft} />}
     {error && <div ref={errorSummary} tabIndex={-1} role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg p-4 text-sm text-status-error-text">{error} <button type="button" className="min-h-11 font-semibold underline" onClick={() => void load()}>Tải lại</button></div>}
     {notice && (

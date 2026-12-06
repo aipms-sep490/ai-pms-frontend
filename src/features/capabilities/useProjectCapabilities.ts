@@ -51,8 +51,9 @@ export function useProjectCapabilities(projectId: number | undefined): UseProjec
     data, loading: valid && !current, error: current?.error ?? null, can, reasonsFor, retry,
     reasonLabel: code => {
       if (can(code)) return null
-      const first = reasonsFor(code)[0]
-      return first ? describeReason(first) : 'Hệ thống chưa cấp quyền thực hiện thao tác này.'
+      const reasons = reasonsFor(code)
+      const first = reasons.includes('ALREADY_PUBLISHED') ? 'ALREADY_PUBLISHED' : reasons[0]
+      return first ? describeReason(first, data?.projectStatus) : 'Hệ thống chưa cấp quyền thực hiện thao tác này.'
     },
   }
 }

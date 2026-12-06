@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { HttpError } from '../../services/http/http-client'
 import * as checklistApi from '../review-gates/api/project-checklists-api'
 import { PreDefenseLockPanel } from './PreDefenseLockPanel'
@@ -175,5 +176,27 @@ describe('PreDefenseLockPanel', () => {
 
     expect(await screen.findByText(/Chờ GVHD ký khóa/i)).toBeTruthy()
     expect(mockedApi.getPreDefenseLockStatus).toHaveBeenCalledTimes(2)
+  })
+
+  it('hides Force-Lock/Reopen controls and directs department staff to published results when project is COMPLETED', async () => {
+    mockedApi.getPreDefenseLockStatus.mockResolvedValue({
+      ...baseStatus,
+      projectStatus: 'COMPLETED',
+      lockWorkflowStatus: 'LOCKED',
+      forceLockReason: 'OK',
+      coldManifestSha256: 'd'.repeat(64),
+    })
+
+    render(
+      <MemoryRouter>
+        <PreDefenseLockPanel projectId={12} mode="department" projectStatus="COMPLETED" />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText(/Đồ án đã hoàn thành & công bố kết quả/i)).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Xem kết quả đã công bố/i }).getAttribute('href')).toBe('/department/projects/12/result')
+    expect(screen.queryByRole('link', { name: /Phân công người chấm ngay/i })).toBeNull()
+    expect(screen.queryByLabelText(/Lý do nghiệp vụ/i)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Mở lại hồ sơ/i })).toBeNull()
   })
 })

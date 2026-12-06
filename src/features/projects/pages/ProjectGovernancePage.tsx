@@ -16,6 +16,7 @@ import { forceActivateProject } from '../../working-agreement/working-agreement-
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '../../../components/ui/Button'
+import { ButtonLink } from '../../../components/ui/ButtonLink'
 import { useParams } from 'react-router-dom'
 import { AcademicWorkflowContext } from '../../../app/context/academic-workflow-context'
 import { listRubrics, type Rubric, type RubricCriterion } from '../../evaluations/rubrics-api'
@@ -443,6 +444,13 @@ export function ProjectGovernancePage() {
   const evidenceChips: ActiveFilterChip[] = []
   if (evidenceStatusFilter !== 'ALL') evidenceChips.push({ id: 'status', label: 'Xác minh', value: displayLabel(evidenceStatusFilter) })
 
+  const isProjectFinalized = Boolean(
+    data && ['COMPLETED', 'ARCHIVED'].includes((data.governance.projectStatus ?? '').toUpperCase()),
+  )
+  const isProjectArchived = Boolean(
+    data && (data.governance.projectStatus ?? '').toUpperCase() === 'ARCHIVED',
+  )
+
   return (
     <WorkspacePage
       size="wide"
@@ -455,6 +463,16 @@ export function ProjectGovernancePage() {
       action={
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" disabled={loading || busy} onClick={() => void load()} />
+          {isProjectFinalized && Number.isInteger(projectId) && projectId > 0 && (
+            <>
+              <ButtonLink to={`/department/projects/${projectId}/archive-view`} variant="secondary" icon="inventory">
+                Hồ sơ lưu trữ
+              </ButtonLink>
+              <ButtonLink to={`/department/projects/${projectId}/result`} variant="primary" icon="verified">
+                Xem kết quả đã công bố
+              </ButtonLink>
+            </>
+          )}
           {canManage && (
             <>
               <Button icon="event_repeat" variant="secondary" disabled={busy} onClick={() => { setEditingCycle(null); setCycleModalOpen(true) }}>
@@ -490,7 +508,17 @@ export function ProjectGovernancePage() {
               { icon: 'event_repeat', label: 'Lịch nộp báo cáo', value: data.totals.cycles, hero: true, caption: 'Các kỳ báo cáo đã thiết lập cho đồ án.' },
               { icon: 'task_alt', label: 'Công việc sau trao đổi', value: data.totals.actions, tone: 'info', caption: 'Đầu việc hành động từ họp và báo cáo.' },
               { icon: 'fact_check', label: 'Minh chứng học thuật', value: data.totals.evidence, tone: 'success', caption: 'Tài liệu đối chiếu trong sổ minh chứng.' },
-              { icon: 'admin_panel_settings', label: 'Quyền điều phối', value: canManage ? 'Chủ trì' : 'Chỉ xem', tone: canManage ? 'success' : 'neutral', caption: canManage ? 'Bộ môn chủ trì có quyền thiết lập.' : 'Chế độ theo dõi theo phạm vi.' },
+              {
+                icon: isProjectFinalized ? 'verified' : 'admin_panel_settings',
+                label: isProjectFinalized ? 'Trạng thái hồ sơ' : 'Quyền điều phối',
+                value: isProjectFinalized ? (isProjectArchived ? 'Đã lưu trữ' : 'Đã hoàn thành') : canManage ? 'Chủ trì' : 'Chỉ xem',
+                tone: isProjectFinalized || canManage ? 'success' : 'neutral',
+                caption: isProjectFinalized
+                  ? 'Đồ án đã kết thúc; dữ liệu ở chế độ chỉ xem.'
+                  : canManage
+                    ? 'Bộ môn chủ trì có quyền thiết lập.'
+                    : 'Chế độ theo dõi theo phạm vi.',
+              },
             ]}
           />
           <DepartmentGovernanceOverview
@@ -519,7 +547,7 @@ export function ProjectGovernancePage() {
               </Button>
             </section>
           )}
-          {!canManage && (
+          {!canManage && !isProjectFinalized && (
             <p className="rounded-lg border border-status-warning-border bg-status-warning-bg p-4 text-sm text-status-warning-text" role="status">
               {api.governanceReadOnlyReason(data.governance, data.project.academicScope?.leadDepartmentId)}
             </p>

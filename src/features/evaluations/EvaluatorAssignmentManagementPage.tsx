@@ -122,6 +122,7 @@ export function EvaluatorAssignmentManagementPage() {
   const identities = useProjectStudentNames(projectId, session?.accessToken)
   const studentNames = identities.names
   const [majorNames, setMajorNames] = useState<Record<number, string>>({})
+  const [projectStatus, setProjectStatus] = useState<string | null>(null)
   const [evaluatorNames, setEvaluatorNames] = useState<Record<number, string>>({})
   const [periods, setPeriods] = useState<ProjectPeriod[]>([])
   const [schemes, setSchemes] = useState<EvaluationScheme[]>([])
@@ -132,6 +133,7 @@ export function EvaluatorAssignmentManagementPage() {
   const [listSearch, setListSearch] = useState('')
   const [stageFilter, setStageFilter] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
+  const [componentFilter, setComponentFilter] = useState('')
   const [selectedEvaluatorIds, setSelectedEvaluatorIds] = useState<number[]>([])
   const [assignProgress, setAssignProgress] = useState<{ done: number; total: number } | null>(null)
   const [evaluatorFilter, setEvaluatorFilter] = useState('')
@@ -177,6 +179,7 @@ export function EvaluatorAssignmentManagementPage() {
       ])
       if (!project.id) throw new Error('Project missing')
       const evalPeriods = options.filter(item => item.periodType === 'EVALUATION')
+      setProjectStatus(project.status ?? null)
       setMajorNames(Object.fromEntries((project.majors ?? []).map(m => [m.majorId, m.majorName])))
       setPeriods(evalPeriods)
       setSchemes(schemeOptions)
@@ -195,7 +198,7 @@ export function EvaluatorAssignmentManagementPage() {
   useEffect(() => { void load() }, [load])
 
   useEffect(() => {
-    if (!session || !canManage || paths.admin || !Number.isInteger(projectId) || projectId < 1) {
+    if (!session || paths.admin || !Number.isInteger(projectId) || projectId < 1) {
       setCommittees(null)
       setColdProgress(null)
       return
@@ -203,7 +206,7 @@ export function EvaluatorAssignmentManagementPage() {
     const controller = new AbortController()
     void Promise.allSettled([
       getDefenseCommittees(projectId, 1, 20, controller.signal),
-      getColdProgress(projectId, controller.signal),
+      canManage ? getColdProgress(projectId, controller.signal) : Promise.resolve(null),
     ]).then(([committeeResult, coldResult]) => {
       if (controller.signal.aborted) return
       const loadedCommittees = committeeResult.status === 'fulfilled' ? committeeResult.value.items : null
@@ -445,6 +448,9 @@ export function EvaluatorAssignmentManagementPage() {
   const totalRequiredSlots = coverageRows.reduce((sum, r) => sum + r.required, 0)
   const totalAssignedSlots = coverageRows.reduce((sum, r) => sum + Math.min(r.assigned, r.required), 0)
   const canPublishResult = capabilities.can('publish_project_result')
+  const normalizedProjectStatus = (projectStatus ?? capabilities.data?.projectStatus ?? '').toUpperCase()
+  const isProjectFinalized = normalizedProjectStatus === 'COMPLETED' || normalizedProjectStatus === 'ARCHIVED'
+  const isResultPublished = isProjectFinalized || capabilities.reasonsFor('publish_project_result').includes('ALREADY_PUBLISHED')
   const finalizedAssignmentsCount = useMemo(
     () => activeAssignments.filter((item) => Boolean(item.hasFinalizedEvaluation)).length,
     [activeAssignments],
@@ -452,7 +458,7 @@ export function EvaluatorAssignmentManagementPage() {
   const allRequiredAssigned = totalRequiredSlots > 0 && coverageGaps.length === 0
   const allActiveFinalized = activeAssignments.length > 0 && finalizedAssignmentsCount === activeAssignments.length
   const allScoringDone = allRequiredAssigned && allActiveFinalized
-  const showPublishCallout = canPublishResult || (!readOnly && allScoringDone)
+  const showPublishCallout = isResultPublished || canPublishResult || (!readOnly && allScoringDone)
   const activeSchemeMeta = publishedComponents[0]?.scheme ?? null
   const hasColdComponent = publishedComponents.some(c => c.component.stage === 'COLD')
   const hasDefenseOrColdComponent = publishedComponents.some(c => c.component.stage === 'COLD' || c.component.stage === 'DEFENSE')
@@ -541,6 +547,7 @@ export function EvaluatorAssignmentManagementPage() {
     const q = listSearch.trim().toLowerCase()
     return assignments.filter(item => {
       const comp = item.componentId ? componentById.get(item.componentId) : undefined
+      if (componentFilter && String(item.componentId ?? '') !== componentFilter) return false
       if (stageFilter && comp?.stage !== stageFilter) return false
       if (roleFilter && item.evaluationType !== roleFilter) return false
       if (q) {
@@ -552,17 +559,25 @@ export function EvaluatorAssignmentManagementPage() {
       }
       return true
     })
-  }, [assignments, componentById, stageFilter, roleFilter, listSearch, evaluatorNames, studentNames, periods])
+  }, [assignments, componentById, componentFilter, stageFilter, roleFilter, listSearch, evaluatorNames, studentNames, periods])
 
   const assignmentPager = useClientPagination(visibleAssignments, 10)
 
-  const hasListFilters = Boolean(listSearch.trim() || assignmentStatus !== 'ALL' || stageFilter || roleFilter)
+  const hasListFilters = Boolean(listSearch.trim() || assignmentStatus !== 'ALL' || stageFilter || roleFilter || componentFilter)
   const listChips: ActiveFilterChip[] = []
   if (assignmentStatus !== 'ALL') listChips.push({ id: 'status', label: 'Trạng thái', value: assignmentStatus === 'ACTIVE' ? 'Đang hiệu lực' : 'Đã thu hồi' })
+  if (componentFilter) {
+    const compName = componentById.get(Number(componentFilter))?.name ?? `#${componentFilter}`
+    listChips.push({ id: 'component', label: 'Thành phần', value: compName })
+  }
   if (stageFilter) listChips.push({ id: 'stage', label: 'Giai đoạn', value: evaluationStageLabel(stageFilter) })
   if (roleFilter) listChips.push({ id: 'role', label: 'Vai trò', value: displayLabel(roleFilter) })
 
   const handleSelectComponentCard = (nextComponentId: number) => {
+    if (!canManage) {
+      setComponentFilter(current => (current === String(nextComponentId) ? '' : String(nextComponentId)))
+      return
+    }
     const nextComp = publishedComponents.find(entry => entry.component.id === nextComponentId)?.component
     setComponentId(String(nextComponentId))
     setStudentId('')
@@ -582,10 +597,16 @@ export function EvaluatorAssignmentManagementPage() {
       eyebrow="Đánh giá đồ án"
       backTo={paths.admin ? '/admin/access' : '/department/portfolio'}
       backLabel={paths.admin ? 'Quản trị hệ thống' : 'Danh mục đồ án'}
-      description={readOnly ? 'Theo dõi phân công theo dữ liệu học vụ đã ghi nhận.' : 'Chọn thành phần chấm và phân công giảng viên đủ điều kiện từ Hội đồng bảo vệ.'}
+      description={
+        isResultPublished
+          ? 'Toàn bộ phân công và kết quả chấm điểm đã chốt sau khi công bố điểm cho sinh viên.'
+          : readOnly
+            ? 'Theo dõi phân công theo dữ liệu học vụ đã ghi nhận.'
+            : 'Chọn thành phần chấm và phân công giảng viên đủ điều kiện từ Hội đồng bảo vệ.'
+      }
       action={
         <div className="flex flex-wrap items-center gap-2">
-          {!paths.admin && (
+          {!paths.admin && !isResultPublished && (
             <ButtonLink to={`/department/projects/${projectId}/defense`} variant="secondary" icon="groups">
               Hội đồng bảo vệ
             </ButtonLink>
@@ -595,19 +616,32 @@ export function EvaluatorAssignmentManagementPage() {
               Hồ sơ COLD
             </ButtonLink>
           )}
-          <ButtonLink to={paths.scheme} variant={showPublishCallout ? 'secondary' : 'primary'} icon="schema">
-            Phương án đánh giá
-          </ButtonLink>
+          {!paths.admin && isResultPublished && (
+            <ButtonLink to={`/department/projects/${projectId}/archive-view`} variant="secondary" icon="inventory">
+              Hồ sơ lưu trữ
+            </ButtonLink>
+          )}
+          {(paths.admin || !isResultPublished) && (
+            <ButtonLink to={paths.scheme} variant={showPublishCallout ? 'secondary' : 'primary'} icon="schema">
+              Phương án đánh giá
+            </ButtonLink>
+          )}
           {showPublishCallout && (
             <ButtonLink to={paths.result} variant="primary" icon="verified">
-              {canPublishResult ? 'Công bố kết quả' : 'Kiểm tra & Công bố kết quả'}
+              {isResultPublished
+                ? 'Xem kết quả đã công bố'
+                : canPublishResult
+                  ? 'Công bố kết quả'
+                  : 'Kiểm tra & Công bố kết quả'}
             </ButtonLink>
           )}
         </div>
       }
     >
-    {readOnly && !capabilities.loading && <p role="status" className="rounded-lg border border-hairline bg-canvas p-3 text-sm text-ink-muted">Chế độ theo dõi: bộ môn phụ trách thực hiện phân công và thu hồi người chấm.</p>}
-    <ResourcePermissionNotice loading={capabilities.loading} error={capabilities.error} allowed={canManage} reason={capabilities.reasonLabel('manage_evaluators')} onRetry={capabilities.retry} />
+    {readOnly && !capabilities.loading && !isResultPublished && <p role="status" className="rounded-lg border border-hairline bg-canvas p-3 text-sm text-ink-muted">Chế độ theo dõi: bộ môn phụ trách thực hiện phân công và thu hồi người chấm.</p>}
+    {(!isResultPublished || Boolean(capabilities.error) || capabilities.loading) && (
+      <ResourcePermissionNotice loading={capabilities.loading} error={capabilities.error} allowed={canManage} reason={capabilities.reasonLabel('manage_evaluators')} onRetry={capabilities.retry} />
+    )}
 
     {error && <div ref={errorSummary} tabIndex={-1} role="alert" aria-labelledby="assignment-error-title" className="rounded-xl border border-status-error-border bg-status-error-bg p-4 text-sm text-status-error-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"><p id="assignment-error-title" className="font-semibold">Chưa thể hoàn tất thao tác</p><p className="mt-1">{error}</p><button type="button" className="mt-2 min-h-11 font-semibold underline underline-offset-4" onClick={() => void load()}>Tải lại dữ liệu</button></div>}
 
@@ -664,7 +698,13 @@ export function EvaluatorAssignmentManagementPage() {
                 label: 'Hội đồng bảo vệ',
                 value: committees === null ? '—' : confirmedCommittee ? `${confirmedCommittee.members.length} thành viên` : 'Chưa xác nhận',
                 tone: confirmedCommittee ? 'success' : committees !== null ? 'warning' : 'neutral',
-                caption: confirmedCommittee ? 'Sẵn sàng chọn giảng viên chấm.' : committees !== null ? 'Cần xác nhận trước khi phân công.' : 'Trạng thái Hội đồng bảo vệ.',
+                caption: confirmedCommittee
+                  ? (isResultPublished
+                    ? `${confirmedCommittee.name || 'Hội đồng bảo vệ'} · Đã xác nhận.`
+                    : 'Sẵn sàng chọn giảng viên chấm.')
+                  : committees !== null
+                    ? 'Cần xác nhận trước khi phân công.'
+                    : 'Trạng thái Hội đồng bảo vệ.',
               },
             ]}
           />
@@ -672,7 +712,7 @@ export function EvaluatorAssignmentManagementPage() {
 
         {showPublishCallout && (
           <section
-            aria-label="Sẵn sàng công bố kết quả đánh giá"
+            aria-label={isResultPublished ? 'Đồ án đã công bố kết quả đánh giá' : 'Sẵn sàng công bố kết quả đánh giá'}
             className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-status-success-border bg-status-success-bg p-5 shadow-xs"
           >
             <div className="flex min-w-0 flex-1 items-start gap-3">
@@ -685,20 +725,29 @@ export function EvaluatorAssignmentManagementPage() {
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="font-heading text-base font-bold text-status-success-text">
-                    {canPublishResult
-                      ? 'Đã chốt điểm xong — Sẵn sàng công bố kết quả'
-                      : `Đã chốt điểm ${finalizedAssignmentsCount}/${activeAssignments.length} phiếu giám khảo`}
+                    {isResultPublished
+                      ? 'Đã hoàn tất chấm điểm & công bố kết quả cho sinh viên'
+                      : canPublishResult
+                        ? 'Đã chốt điểm xong — Sẵn sàng công bố kết quả'
+                        : `Đã chốt điểm ${finalizedAssignmentsCount}/${activeAssignments.length} phiếu giám khảo`}
                   </h2>
                   {activeAssignments.length > 0 && (
                     <span className="inline-flex items-center rounded-full border border-status-success-border bg-card px-2.5 py-0.5 font-mono text-xs font-bold text-status-success-text">
                       {finalizedAssignmentsCount}/{activeAssignments.length} phiếu đã chốt
                     </span>
                   )}
+                  {isResultPublished && (
+                    <span className="inline-flex items-center rounded-full border border-status-success-border bg-card px-2.5 py-0.5 text-xs font-semibold text-status-success-text">
+                      {normalizedProjectStatus === 'ARCHIVED' ? 'Đã lưu trữ' : 'Đã công bố'}
+                    </span>
+                  )}
                 </div>
                 <p className="text-sm text-status-success-text">
-                  {canPublishResult
-                    ? 'Toàn bộ phiếu đánh giá đã hoàn tất chốt điểm. Mở trang Kết quả để rà soát bảng điểm tổng hợp và bấm Công bố chính thức cho sinh viên.'
-                    : capabilities.reasonLabel('publish_project_result') || 'Toàn bộ giám khảo đã chốt phiếu chấm. Mở trang Kết quả để kiểm tra điều kiện cuối trước khi công bố.'}
+                  {isResultPublished
+                    ? 'Toàn bộ giám khảo đã chốt điểm và kết quả đã được công bố chính thức. Danh sách phân công bên dưới đang ở chế độ chỉ xem để đối chiếu và lưu trữ.'
+                    : canPublishResult
+                      ? 'Toàn bộ phiếu đánh giá đã hoàn tất chốt điểm. Mở trang Kết quả để rà soát bảng điểm tổng hợp và bấm Công bố chính thức cho sinh viên.'
+                      : capabilities.reasonLabel('publish_project_result') || 'Toàn bộ giám khảo đã chốt phiếu chấm. Mở trang Kết quả để kiểm tra điều kiện cuối trước khi công bố.'}
                 </p>
               </div>
             </div>
@@ -706,8 +755,16 @@ export function EvaluatorAssignmentManagementPage() {
               to={paths.result}
               className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">publish</span>
-              <span>{canPublishResult ? 'Đi tới Công bố kết quả' : 'Rà soát & Công bố kết quả'}</span>
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                {isResultPublished ? 'verified' : 'publish'}
+              </span>
+              <span>
+                {isResultPublished
+                  ? 'Xem kết quả đã công bố'
+                  : canPublishResult
+                    ? 'Đi tới Công bố kết quả'
+                    : 'Rà soát & Công bố kết quả'}
+              </span>
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
             </Link>
           </section>
@@ -797,7 +854,9 @@ export function EvaluatorAssignmentManagementPage() {
                     {activeSchemeMeta && (
                       <p className="text-xs text-ink-muted">
                         Phương án: <strong className="font-medium text-ink-soft">{activeSchemeMeta.name} v{activeSchemeMeta.version}</strong>
-                        {canManage ? ' · Nhấn vào một thẻ bên dưới để chọn nhanh thành phần cần phân công.' : ''}
+                        {canManage
+                          ? ' · Nhấn vào một thẻ bên dưới để chọn nhanh thành phần cần phân công.'
+                          : ' · Nhấn vào một thẻ bên dưới để lọc danh sách giám khảo của thành phần đó.'}
                       </p>
                     )}
                   </div>
@@ -814,20 +873,20 @@ export function EvaluatorAssignmentManagementPage() {
 
                 <div className="mt-3.5 grid gap-3 md:grid-cols-2">
                   {coverageRows.map(({ component, assigned, required, complete }) => {
-                    const isSelected = String(component.id) === componentId
+                    const isSelected = canManage ? String(component.id) === componentId : String(component.id) === componentFilter
                     const pct = required > 0 ? Math.min(100, Math.round((assigned / required) * 100)) : 100
                     const majorDisplay = component.majorId ? (majorNames[component.majorId] || majorChoiceLabel(component.majorId)) : null
                     return (
                       <button
                         key={component.id}
                         type="button"
-                        disabled={!canManage}
-                        onClick={() => canManage && handleSelectComponentCard(component.id)}
-                        className={`group flex flex-col justify-between rounded-xl border p-3.5 text-left transition-all ${
+                        aria-pressed={!canManage ? isSelected : undefined}
+                        onClick={() => handleSelectComponentCard(component.id)}
+                        className={`group flex flex-col justify-between rounded-xl border p-3.5 text-left transition-all cursor-pointer ${
                           isSelected
                             ? 'border-primary bg-primary-subtle/40 ring-1 ring-primary/30'
                             : 'border-hairline bg-canvas/40 hover:border-primary/50 hover:bg-card'
-                        } ${!canManage ? 'cursor-default' : 'cursor-pointer'}`}
+                        }`}
                       >
                         <div className="space-y-1.5">
                           <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -853,16 +912,16 @@ export function EvaluatorAssignmentManagementPage() {
                               style={{ width: `${pct}%` }}
                             />
                           </div>
-                          {canManage && (
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="text-ink-muted">
-                                {component.projectWeightPercent > 0 ? `Trọng số đồ án ${component.projectWeightPercent}%` : `Trọng số SV ${component.studentWeightPercent}%`}
-                              </span>
-                              <span className={`font-semibold ${isSelected ? 'text-primary' : 'text-ink-soft group-hover:text-primary'}`}>
-                                {isSelected ? 'Đang chọn ✓' : complete ? 'Xem chi tiết →' : 'Phân công ngay →'}
-                              </span>
-                            </div>
-                          )}
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="text-ink-muted">
+                              {component.projectWeightPercent > 0 ? `Trọng số đồ án ${component.projectWeightPercent}%` : `Trọng số SV ${component.studentWeightPercent}%`}
+                            </span>
+                            <span className={`font-semibold ${isSelected ? 'text-primary' : 'text-ink-soft group-hover:text-primary'}`}>
+                              {canManage
+                                ? (isSelected ? 'Đang chọn ✓' : complete ? 'Xem chi tiết →' : 'Phân công ngay →')
+                                : (isSelected ? 'Đang lọc danh sách ✓' : 'Lọc người chấm ↓')}
+                            </span>
+                          </div>
                         </div>
                       </button>
                     )
@@ -923,10 +982,11 @@ export function EvaluatorAssignmentManagementPage() {
                 activeChips={listChips}
                 onRemoveChip={id => {
                   if (id === 'status') setAssignmentStatus('ALL')
+                  if (id === 'component') setComponentFilter('')
                   if (id === 'stage') setStageFilter('')
                   if (id === 'role') setRoleFilter('')
                 }}
-                onClearAll={() => { setListSearch(''); setAssignmentStatus('ALL'); setStageFilter(''); setRoleFilter('') }}
+                onClearAll={() => { setListSearch(''); setAssignmentStatus('ALL'); setComponentFilter(''); setStageFilter(''); setRoleFilter('') }}
                 hasActiveFilters={hasListFilters}
                 pagination={assignmentPager.showPagination ? { page: assignmentPager.page, pages: assignmentPager.pages, total: assignmentPager.total, pageSize: assignmentPager.pageSize, busy, onPage: assignmentPager.setPage } : undefined}
               />
@@ -962,7 +1022,7 @@ export function EvaluatorAssignmentManagementPage() {
                           <div className="flex flex-wrap items-center gap-2">
                             <StatusBadge tone={item.status === 'ACTIVE' ? 'success' : 'neutral'} label={item.status === 'ACTIVE' ? 'Đang hiệu lực' : 'Đã thu hồi'} />
                             {item.hasFinalizedEvaluation && (
-                              <StatusBadge tone="info" label="Đã chốt điểm (không thể thu hồi)" />
+                              <StatusBadge tone="info" label={isResultPublished ? 'Đã chốt điểm' : 'Đã chốt điểm (không thể thu hồi)'} />
                             )}
                             {canManage && item.status === 'ACTIVE' && (
                               <>
@@ -1531,39 +1591,62 @@ export function EvaluatorAssignmentManagementPage() {
 
     <div
       className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 shadow-xs ${
-        showPublishCallout
+        showPublishCallout && !isResultPublished
           ? 'border-status-success-border bg-status-success-bg'
           : 'border-hairline bg-card'
       }`}
     >
       <div className="min-w-0 text-sm">
-        <p className={`font-semibold ${showPublishCallout ? 'text-status-success-text' : 'text-ink'}`}>
-          {canPublishResult
-            ? 'Đồ án đã sẵn sàng công bố kết quả chính thức'
-            : allScoringDone
-              ? `Đã chốt điểm ${finalizedAssignmentsCount}/${activeAssignments.length} lượt chấm giám khảo`
-              : activeAssignments.length > 0
-                ? `Tiến độ chốt điểm giám khảo: ${finalizedAssignmentsCount}/${activeAssignments.length} lượt đã chốt`
-                : 'Kết quả đánh giá đồ án'}
+        <p className={`font-semibold ${showPublishCallout && !isResultPublished ? 'text-status-success-text' : 'text-ink'}`}>
+          {isResultPublished
+            ? 'Đồ án đã hoàn thành & công bố kết quả chính thức'
+            : canPublishResult
+              ? 'Đồ án đã sẵn sàng công bố kết quả chính thức'
+              : allScoringDone
+                ? `Đã chốt điểm ${finalizedAssignmentsCount}/${activeAssignments.length} lượt chấm giám khảo`
+                : activeAssignments.length > 0
+                  ? `Tiến độ chốt điểm giám khảo: ${finalizedAssignmentsCount}/${activeAssignments.length} lượt đã chốt`
+                  : 'Kết quả đánh giá đồ án'}
         </p>
-        <p className={`mt-0.5 text-xs ${showPublishCallout ? 'text-status-success-text' : 'text-ink-muted'}`}>
-          {canPublishResult
-            ? 'Mở trang Kết quả để xem bảng điểm tổng hợp từng sinh viên và bấm Công bố chính thức.'
-            : 'Chuyển sang trang Kết quả để theo dõi tổng điểm và điều kiện công bố.'}
+        <p className={`mt-0.5 text-xs ${showPublishCallout && !isResultPublished ? 'text-status-success-text' : 'text-ink-muted'}`}>
+          {isResultPublished
+            ? 'Toàn bộ điểm đánh giá đã được công bố tới sinh viên. Mở trang Kết quả hoặc Hồ sơ lưu trữ để đối chiếu.'
+            : canPublishResult
+              ? 'Mở trang Kết quả để xem bảng điểm tổng hợp từng sinh viên và bấm Công bố chính thức.'
+              : 'Chuyển sang trang Kết quả để theo dõi tổng điểm và điều kiện công bố.'}
         </p>
       </div>
-      <Link
-        to={paths.result}
-        className={
-          showPublishCallout
-            ? 'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-xs transition-all hover:bg-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
-            : 'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-hairline bg-card px-4 py-2.5 text-sm font-semibold text-ink-soft transition-all hover:bg-canvas'
-        }
-      >
-        {showPublishCallout && <span className="material-symbols-outlined text-[18px]" aria-hidden="true">publish</span>}
-        <span>{canPublishResult ? 'Công bố kết quả' : showPublishCallout ? 'Kiểm tra & Công bố kết quả' : 'Xem kết quả'}</span>
-        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
-      </Link>
+      <div className="flex flex-wrap items-center gap-2">
+        {!paths.admin && isResultPublished && (
+          <Link
+            to={`/department/projects/${projectId}/archive-view`}
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-hairline bg-canvas px-4 py-2.5 text-sm font-semibold text-ink-soft transition-colors hover:border-primary/40 hover:text-primary"
+          >
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">inventory</span>
+            <span>Hồ sơ lưu trữ</span>
+          </Link>
+        )}
+        <Link
+          to={paths.result}
+          className={
+            showPublishCallout && !isResultPublished
+              ? 'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-xs transition-all hover:bg-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+              : 'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-hairline bg-card px-4 py-2.5 text-sm font-semibold text-ink-soft transition-all hover:border-primary/40 hover:text-primary'
+          }
+        >
+          {showPublishCallout && !isResultPublished && <span className="material-symbols-outlined text-[18px]" aria-hidden="true">publish</span>}
+          <span>
+            {isResultPublished
+              ? 'Xem kết quả đã công bố'
+              : canPublishResult
+                ? 'Công bố kết quả'
+                : showPublishCallout
+                  ? 'Kiểm tra & Công bố kết quả'
+                  : 'Xem kết quả'}
+          </span>
+          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+        </Link>
+      </div>
     </div>
   </WorkspacePage>
 )

@@ -7,6 +7,7 @@ import { downloadDeliverableFile, getDeliverables, getDeliverableVersions, submi
 import { HttpError } from '../../services/http/http-client'
 import { hasMappedHttpErrorCode, humanizeHttpError } from '../../services/http/humanize-http-error'
 import { Button } from '../../components/ui/Button'
+import { ButtonLink } from '../../components/ui/ButtonLink'
 import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal'
 import { getFileSafePreview } from '../../services/api/office-preview.api'
 import { InlineAlert } from '../../components/ui/InlineAlert'
@@ -343,7 +344,7 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
     {loading && <ListLoading label="Đang tải hồ sơ bàn giao…" />}
     {!loading && loaded && locked && (
       <div className="space-y-5">
-        <LockedPackageView projectId={projectId} packageData={locked} lockStatus={lockStatus} />
+        <LockedPackageView projectId={projectId} packageData={locked} lockStatus={lockStatus} projectStatus={projectStatus} />
         <InlineColdSubmissionSection projectId={projectId} mode="readonly" fullPageLink="/project/cold-reports" />
       </div>
     )}
@@ -544,10 +545,24 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
   </WorkspacePage>
 }
 
-export function LockedPackageView({ projectId, packageData, lockStatus }: { projectId: number; packageData: LockedFinalSubmission; lockStatus?: PreDefenseLockStatusDto | null }) {
+export function LockedPackageView({
+  projectId,
+  packageData,
+  lockStatus,
+  projectStatus,
+  hideLockMetadata = false,
+}: {
+  projectId: number
+  packageData: LockedFinalSubmission
+  lockStatus?: PreDefenseLockStatusDto | null
+  projectStatus?: string | null
+  hideLockMetadata?: boolean
+}) {
   const [error, setError] = useState<string | null>(null)
   const [downloadingId, setDownloadingId] = useState<number | null>(null)
   const [previewFile, setPreviewFile] = useState<{ id: number; fileName: string; contentType?: string; sizeBytes?: number } | null>(null)
+  const normalizedProjectStatus = (projectStatus ?? lockStatus?.projectStatus ?? '').toUpperCase()
+  const isProjectFinalized = normalizedProjectStatus === 'COMPLETED' || normalizedProjectStatus === 'ARCHIVED'
   const download = async (fileId: number, fileName: string) => {
     setDownloadingId(fileId)
     try {
@@ -567,23 +582,25 @@ export function LockedPackageView({ projectId, packageData, lockStatus }: { proj
           <h2 className="font-semibold text-ink">Gói đã khóa và nộp</h2>
         </div>
         <span className="inline-flex items-center rounded-full border border-status-success-border bg-status-success-bg px-2.5 py-0.5 text-xs font-semibold text-status-success-text">
-          Đã khóa
+          {isProjectFinalized ? 'Đã hoàn tất & lưu trữ' : 'Đã khóa'}
         </span>
       </div>
       <p className="mt-1.5 text-sm text-ink-soft">
         Nộp lúc {formatDate(packageData.submittedAt)} · hạn {formatDate(packageData.deadline)} · {packageData.items.length > 0 ? `${packageData.items.length} phiên bản sản phẩm` : 'Chốt cùng hồ sơ Chấm nguội'}
       </p>
       <p className="mt-1 text-xs font-medium text-status-success-text">
-        {lockStatus?.lockedBySupervisorId && !lockStatus?.forceLockReason
-          ? 'Bản bàn giao đã được GVHD Chính duyệt & ký khóa · Tự động chuyển sang Khoa/Bộ môn để phân công người chấm.'
-          : 'Bản bàn giao đã chốt · Không có thao tác sửa, xóa hoặc nộp lại.'}
+        {isProjectFinalized
+          ? 'Bản bàn giao đã chốt · Đồ án đã hoàn thành và công bố kết quả chính thức; hồ sơ chỉ được xem.'
+          : lockStatus?.lockedBySupervisorId && !lockStatus?.forceLockReason
+            ? 'Bản bàn giao đã được GVHD Chính duyệt & ký khóa · Tự động chuyển sang Khoa/Bộ môn để phân công người chấm.'
+            : 'Bản bàn giao đã chốt · Không có thao tác sửa, xóa hoặc nộp lại.'}
       </p>
-      {lockStatus?.coldManifestSha256 && (
+      {!hideLockMetadata && lockStatus?.coldManifestSha256 && (
         <p className="mt-2 rounded-lg border border-hairline bg-canvas px-3 py-2 font-mono text-xs text-ink-soft break-all">
           <strong>ColdManifest SHA-256:</strong> {lockStatus.coldManifestSha256}
         </p>
       )}
-      {lockStatus?.forceLockReason && (
+      {!hideLockMetadata && lockStatus?.forceLockReason && (
         <p className="mt-2 rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs text-status-warning-text">
           <strong>Khóa cưỡng chế bởi Khoa chủ trì:</strong> {lockStatus.forceLockReason}
         </p>
@@ -804,7 +821,7 @@ export function FinalSubmissionViewerPage({
   const location = useLocation()
   const assignmentReturn = location.pathname.startsWith('/evaluator/') && typeof location.state?.assignmentReturn === 'string' && /^\/evaluator\/assignments\/[1-9]\d*$/.test(location.state.assignmentReturn) ? location.state.assignmentReturn : null
   const projectId = Number(useParams().projectId)
-  const [projectMeta, setProjectMeta] = useState<{ code: string; title: string } | null>(null)
+  const [projectMeta, setProjectMeta] = useState<{ code: string; title: string; status?: string | null } | null>(null)
   const [packageData, setPackageData] = useState<LockedFinalSubmission | null>(null)
   const [lockStatus, setLockStatus] = useState<PreDefenseLockStatusDto | null>(null)
   const [loading, setLoading] = useState(true)
@@ -820,11 +837,17 @@ export function FinalSubmissionViewerPage({
       ])
       setPackageData(result)
       setLockStatus(status)
-      if (proj) setProjectMeta({ code: proj.code, title: proj.title })
+      if (proj) setProjectMeta({ code: proj.code, title: proj.title, status: proj.status })
     } catch (reason) { setError(message(reason)) }
     finally { setLoading(false) }
   }, [projectId])
   useEffect(() => { void load() }, [load])
+  const effectiveProjectStatus = projectMeta?.status ?? lockStatus?.projectStatus ?? null
+  const isProjectFinalized = ['COMPLETED', 'ARCHIVED'].includes((effectiveProjectStatus ?? '').toUpperCase())
+  const isDepartmentRoute = location.pathname.startsWith('/department/')
+  const hasLockPanelAbove = Boolean(
+    (departmentLeadActions && Number.isInteger(projectId) && projectId > 0) || topPanel,
+  )
   return (
     <WorkspacePage
       className="space-y-5"
@@ -833,11 +856,34 @@ export function FinalSubmissionViewerPage({
       backTo={assignmentReturn ?? backTo}
       backLabel={assignmentReturn ? 'Quay lại chấm điểm' : backLabel}
       description={projectMeta ? `${projectMeta.title} · Nội dung và tệp trong bản bàn giao đã chốt.` : 'Nội dung và tệp trong bản bàn giao đã chốt.'}
+      action={
+        isDepartmentRoute && Number.isInteger(projectId) && projectId > 0 ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {isProjectFinalized ? (
+              <>
+                <ButtonLink to={`/department/projects/${projectId}/archive-view`} variant="secondary" icon="inventory">
+                  Hồ sơ lưu trữ
+                </ButtonLink>
+                <ButtonLink to={`/department/projects/${projectId}/result`} variant="primary" icon="verified">
+                  Xem kết quả đã công bố
+                </ButtonLink>
+              </>
+            ) : (
+              <Button variant="secondary" size="sm" icon="refresh" aria-label="Làm mới" disabled={loading} onClick={() => void load()} />
+            )}
+          </div>
+        ) : undefined
+      }
     >
       {scopeNotice && <InlineAlert tone="info">{scopeNotice}</InlineAlert>}
       {typeof topPanel === 'function' ? topPanel(() => { void load() }) : topPanel}
       {departmentLeadActions && Number.isInteger(projectId) && projectId > 0 && (
-        <PreDefenseLockPanel projectId={projectId} mode="department" onChanged={() => void load()} />
+        <PreDefenseLockPanel
+          projectId={projectId}
+          mode="department"
+          projectStatus={effectiveProjectStatus}
+          onChanged={() => void load()}
+        />
       )}
       {loading && <ListLoading label="Đang tải gói bàn giao đã khóa…" />}
       {error && (
@@ -858,7 +904,15 @@ export function FinalSubmissionViewerPage({
           <p className="mt-1 text-sm text-ink-muted">Đồ án chưa chốt gói bàn giao cuối kỳ.</p>
         </section>
       )}
-      {!loading && packageData && <LockedPackageView projectId={projectId} packageData={packageData} lockStatus={lockStatus} />}
+      {!loading && packageData && (
+        <LockedPackageView
+          projectId={projectId}
+          packageData={packageData}
+          lockStatus={lockStatus}
+          projectStatus={effectiveProjectStatus}
+          hideLockMetadata={hasLockPanelAbove}
+        />
+      )}
       {!loading && !error && Number.isInteger(projectId) && projectId > 0 && (packageData || lockStatus) && (
         <InlineColdSubmissionSection
           projectId={projectId}
