@@ -159,13 +159,13 @@ it('displays and edits 5-axis taxonomy, labels, and storyPoints on setup tasks b
   }))
 })
 
-it('loads project team members, allows toggling and auto-balancing assignees, and submits assigneeUserIds', async () => {
+it('auto-assigns on load, hides cross-major members on single-major tasks, and assigns 2 different-major members on dual-major tasks', async () => {
   mocks.getProject.mockResolvedValue({
     id: 9,
     teamId: 42,
     majors: [
-      { id: 1, majorId: 10, majorCode: 'SE', majorName: 'Software Engineering' },
-      { id: 2, majorId: 20, majorCode: 'MKT', majorName: 'Marketing' },
+      { id: 1, majorId: 10, majorCode: 'TEST-SE', majorName: '[TEST] Kỹ thuật phần mềm' },
+      { id: 2, majorId: 20, majorCode: 'TEST-MKT', majorName: '[TEST] Marketing' },
     ],
   })
   mocks.getTeam.mockResolvedValue({
@@ -174,54 +174,63 @@ it('loads project team members, allows toggling and auto-balancing assignees, an
       { userId: 101, fullName: 'Nguyễn Quang Khải', majorId: 10, isEligibleStudent: true, isLeader: true },
       { userId: 102, fullName: 'Võ Văn Tín', majorId: 10, isEligibleStudent: true, isLeader: false },
       { userId: 103, fullName: 'Trần Thảo Vy', majorId: 20, isEligibleStudent: true, isLeader: false },
+      { userId: 104, fullName: 'Vũ Hà My', majorId: 20, isEligibleStudent: true, isLeader: false },
     ],
   })
   mocks.applyProjectAiSetup.mockResolvedValue({
-    projectId: 9, replay: false, milestonesCreated: 1, deliverablesCreated: 0, tasksCreated: 2,
-    taskCriteriaCreated: 2, dependenciesCreated: 0, items: [], warnings: [],
+    projectId: 9, replay: false, milestonesCreated: 1, deliverablesCreated: 0, tasksCreated: 3,
+    taskCriteriaCreated: 3, dependenciesCreated: 0, items: [], warnings: [],
   })
 
-  const unassignedPlan: AssistantProjectSetupPlan = {
-    summary: 'Kế hoạch chưa gán người phụ trách',
+  const mixedPlan: AssistantProjectSetupPlan = {
+    summary: 'Kế hoạch liên ngành cần tự phân công chuẩn theo ngành',
     milestones: projectPlan.milestones,
     deliverables: [],
     tasks: [
-      { tempKey: 'T1', title: 'Xây dựng API', description: 'REST API', priority: 'HIGH', milestoneRef: 'M1', assigneeNames: [], primaryMajorName: 'Software Engineering', acceptanceCriteria: ['Pass test'], dependsOnRefs: [] },
-      { tempKey: 'T2', title: 'Chiến dịch Marketing', description: 'Kế hoạch kênh', priority: 'MEDIUM', milestoneRef: 'M1', assigneeNames: [], primaryMajorName: 'Marketing', acceptanceCriteria: ['Có KPI'], dependsOnRefs: [] },
+      { tempKey: 'T1', title: 'Xây dựng API', description: 'REST API', priority: 'HIGH', milestoneRef: 'M1', assigneeNames: [], primaryMajorName: '[TEST] Kỹ thuật phần mềm', acceptanceCriteria: ['Pass test'], dependsOnRefs: [] },
+      { tempKey: 'T2', title: 'Chiến dịch Marketing', description: 'Kế hoạch kênh', priority: 'MEDIUM', milestoneRef: 'M1', assigneeNames: [], primaryMajorName: '[TEST] Marketing', acceptanceCriteria: ['Có KPI'], dependsOnRefs: [] },
+      { tempKey: 'T3', title: 'Gắn tracking landing page', description: 'Phối hợp IT + MKT', priority: 'HIGH', milestoneRef: 'M1', assigneeNames: ['Nguyễn Quang Khải', 'Võ Văn Tín'], primaryMajorName: '[TEST] Kỹ thuật phần mềm', supportingMajorNames: ['[TEST] Marketing'], acceptanceCriteria: ['Bắn GA4'], dependsOnRefs: [] },
     ],
     warnings: [],
   }
 
-  render(<AssistantProjectSetupCard projectId={9} runId={88} plan={unassignedPlan} canApply />)
+  render(<AssistantProjectSetupCard projectId={9} runId={88} plan={mixedPlan} canApply />)
 
-  // Wait for team members workload bar & interactive member chips
+  // Wait for team members load + automatic assignment (no manual click needed!)
   expect(await screen.findByLabelText('Phân bổ công việc theo thành viên')).toBeTruthy()
-  expect(screen.getAllByText('Chưa phân công').length).toBe(2)
+  expect(screen.queryByText('Chưa phân công')).toBeNull()
 
-  // Click auto-balance -> matches SE member to T1 and MKT member to T2
-  fireEvent.click(screen.getByRole('button', { name: 'Tự chia đều thành viên' }))
-
-  // Also add Võ Văn Tín onto Task 1 manually
+  // Pure IT task (T1): ONLY SE members shown; MKT members hidden!
   const task1Group = screen.getByRole('group', { name: 'Phân công công việc 1' })
-  const tinChip = Array.from(task1Group.querySelectorAll('button')).find(b => b.textContent?.includes('Võ Văn Tín'))
-  expect(tinChip).toBeTruthy()
-  fireEvent.click(tinChip!)
+  const task1Labels = Array.from(task1Group.querySelectorAll('button')).map(b => b.textContent ?? '')
+  expect(task1Labels.some(t => t.includes('Nguyễn Quang Khải'))).toBe(true)
+  expect(task1Labels.some(t => t.includes('Võ Văn Tín'))).toBe(true)
+  expect(task1Labels.some(t => t.includes('Trần Thảo Vy'))).toBe(false)
+  expect(task1Labels.some(t => t.includes('Vũ Hà My'))).toBe(false)
+
+  // Pure MKT task (T2): ONLY MKT members shown; SE members hidden!
+  const task2Group = screen.getByRole('group', { name: 'Phân công công việc 2' })
+  const task2Labels = Array.from(task2Group.querySelectorAll('button')).map(b => b.textContent ?? '')
+  expect(task2Labels.some(t => t.includes('Trần Thảo Vy'))).toBe(true)
+  expect(task2Labels.some(t => t.includes('Vũ Hà My'))).toBe(true)
+  expect(task2Labels.some(t => t.includes('Nguyễn Quang Khải'))).toBe(false)
+  expect(task2Labels.some(t => t.includes('Võ Văn Tín'))).toBe(false)
+
+  // Dual-major task (T3): BOTH SE and MKT members shown, auto-normalized from 2 SE -> 1 SE + 1 MKT!
+  const task3Group = screen.getByRole('group', { name: 'Phân công công việc 3' })
+  const task3Buttons = Array.from(task3Group.querySelectorAll('button'))
+  expect(task3Buttons.length).toBe(4)
 
   fireEvent.click(screen.getByRole('button', { name: 'Tự động áp dụng vào đồ án' }))
   expect(await screen.findByText('Đã thiết lập tự động vào đồ án')).toBeTruthy()
 
-  expect(mocks.applyProjectAiSetup).toHaveBeenCalledWith(9, expect.objectContaining({
-    tasks: [
-      expect.objectContaining({
-        tempKey: 'T1',
-        assigneeNames: ['Nguyễn Quang Khải', 'Võ Văn Tín'],
-        assigneeUserIds: [101, 102],
-      }),
-      expect.objectContaining({
-        tempKey: 'T2',
-        assigneeNames: ['Trần Thảo Vy'],
-        assigneeUserIds: [103],
-      }),
-    ],
-  }))
+  const submittedTasks = mocks.applyProjectAiSetup.mock.calls[0][1].tasks as Array<{ tempKey: string; assigneeUserIds: number[] }>
+  const t1 = submittedTasks.find(t => t.tempKey === 'T1')!
+  const t2 = submittedTasks.find(t => t.tempKey === 'T2')!
+  const t3 = submittedTasks.find(t => t.tempKey === 'T3')!
+  expect(t1.assigneeUserIds.every(id => [101, 102].includes(id))).toBe(true)
+  expect(t2.assigneeUserIds.every(id => [103, 104].includes(id))).toBe(true)
+  expect(t3.assigneeUserIds).toHaveLength(2)
+  expect(t3.assigneeUserIds.some(id => [101, 102].includes(id))).toBe(true)
+  expect(t3.assigneeUserIds.some(id => [103, 104].includes(id))).toBe(true)
 })

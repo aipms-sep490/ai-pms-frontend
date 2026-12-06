@@ -51,18 +51,67 @@ const matchMemberByName = (members: readonly TeamMemberDto[], rawName: string): 
   return byFolded.length === 1 ? byFolded[0] : undefined
 }
 
+const stripPrefixTag = (value: string) =>
+  foldText(value).replace(/^\[[^\]]+\]\s*/, '').trim()
+
+const detectDiscipline = (text?: string | null): 'IT' | 'MKT' | null => {
+  if (!text?.trim()) return null
+  const folded = stripPrefixTag(text)
+  if (/(marketing|\bmkt\b|digital|brand|truyen thong|kinh doanh|thi truong)/.test(folded)) return 'MKT'
+  if (/(software|phan mem|\bse\b|\bit\b|\bai\b|cong nghe thong tin|an toan thong tin|\bia\b|tri tue nhan tao|he thong thong tin|khoa hoc may tinh|ky thuat)/.test(folded)) return 'IT'
+  return null
+}
+
 const resolveMajorIdByName = (majors: readonly ProjectMajorDto[], rawName?: string | null): number | null => {
-  if (!rawName?.trim()) return null
+  if (!rawName?.trim() || majors.length === 0) return null
   const norm = normalizeText(rawName)
   const folded = foldText(rawName)
+  const stripped = stripPrefixTag(rawName)
   const matched = majors.find(
     m =>
       normalizeText(m.majorName) === norm ||
       normalizeText(m.majorCode) === norm ||
       foldText(m.majorName) === folded ||
-      foldText(m.majorCode) === folded,
+      foldText(m.majorCode) === folded ||
+      stripPrefixTag(m.majorName) === stripped ||
+      stripPrefixTag(m.majorCode) === stripped,
   )
-  return matched?.majorId ?? null
+  if (matched) return matched.majorId
+
+  const targetDiscipline = detectDiscipline(rawName)
+  if (targetDiscipline) {
+    const byDiscipline = majors.filter(
+      m => detectDiscipline(m.majorName) === targetDiscipline || detectDiscipline(m.majorCode) === targetDiscipline,
+    )
+    if (byDiscipline.length === 1) return byDiscipline[0].majorId
+  }
+  return null
+}
+
+const getTaskMajorScope = (task: AssistantSetupTask, majors: readonly ProjectMajorDto[]) => {
+  const primaryMajorId = resolveMajorIdByName(majors, task.primaryMajorName)
+  const supportingMajorIds = [...new Set(
+    (task.supportingMajorNames ?? [])
+      .map(name => resolveMajorIdByName(majors, name))
+      .filter((id): id is number => id != null && id !== primaryMajorId),
+  )]
+  const allowedMajorIds = [
+    ...(primaryMajorId != null ? [primaryMajorId] : []),
+    ...supportingMajorIds,
+  ]
+  return { primaryMajorId, supportingMajorIds, allowedMajorIds }
+}
+
+const getEligibleMembersForTask = (
+  task: AssistantSetupTask,
+  members: readonly TeamMemberDto[],
+  majors: readonly ProjectMajorDto[],
+): TeamMemberDto[] => {
+  if (members.length === 0) return []
+  const { allowedMajorIds } = getTaskMajorScope(task, majors)
+  if (allowedMajorIds.length === 0) return [...members]
+  const scoped = members.filter(m => m.majorId != null && allowedMajorIds.includes(m.majorId))
+  return scoped.length > 0 ? scoped : [...members]
 }
 
 const resolveTaskMemberIds = (task: AssistantSetupTask, members: readonly TeamMemberDto[]): number[] => {
@@ -76,6 +125,133 @@ const resolveTaskMemberIds = (task: AssistantSetupTask, members: readonly TeamMe
     .map(name => matchMemberByName(members, name)?.userId)
     .filter((id): id is number => typeof id === 'number')
   return [...new Set(matchedIds)]
+}
+
+const normalizeAndAutoAssignTasks = <T extends AssistantSetupTask & { selected: boolean }>(
+  tasks: readonly T[],
+  members: readonly TeamMemberDto[],
+  majors: readonly ProjectMajorDto[],
+  forceRebalance: boolean,
+): T[] => {
+  if (members.length === 0) return [...tasks]
+  const memberById = new Map(members.map(m => [m.userId, m]))
+  const loadById = new Map<number, number>(members.map(m => [m.userId, 0]))
+  const orderById = new Map<number, number>(members.map((m, idx) => [m.userId, idx]))
+
+  const pickLeastLoaded = (pool: readonly TeamMemberDto[], exclude?: Set<number>): TeamMemberDto | undefined => {
+    const candidates = exclude ? pool.filter(m => !exclude.has(m.userId)) : [...pool]
+    if (candidates.length === 0) return undefined
+    return [...candidates].sort(
+      (a, b) =>
+        (loadById.get(a.userId) ?? 0) - (loadById.get(b.userId) ?? 0) ||
+        (orderById.get(a.userId) ?? 0) - (orderById.get(b.userId) ?? 0),
+    )[0]
+  }
+
+  const scopes = tasks.map(t => {
+    const { primaryMajorId, supportingMajorIds } = getTaskMajorScope(t, majors)
+    const primaryPool = primaryMajorId != null ? members.filter(m => m.majorId === primaryMajorId) : []
+    const supportingPools = supportingMajorIds
+      .map(mid => members.filter(m => m.majorId === mid))
+      .filter(pool => pool.length > 0)
+    return { primaryPool, supportingPools }
+  })
+
+  // Pass 1: Keep valid in-scope assignees (unless forceRebalance) and tally initial member load.
+  const keptIdsPerTask: number[][] = tasks.map((task, idx) => {
+    if (forceRebalance && task.selected) return []
+    const rawIds = resolveTaskMemberIds(task, members)
+    const { primaryPool, supportingPools } = scopes[idx]
+    const kept: number[] = []
+    const seen = new Set<number>()
+
+    if (supportingPools.length > 0) {
+      if (primaryPool.length > 0) {
+        const primarySet = new Set(primaryPool.map(m => m.userId))
+        const hit = rawIds.find(id => primarySet.has(id))
+        if (hit != null && !seen.has(hit)) {
+          kept.push(hit); seen.add(hit)
+          loadById.set(hit, (loadById.get(hit) ?? 0) + 1)
+        }
+      }
+      for (const suppPool of supportingPools) {
+        const suppSet = new Set(suppPool.map(m => m.userId))
+        const hit = rawIds.find(id => suppSet.has(id) && !seen.has(id))
+        if (hit != null && !seen.has(hit)) {
+          kept.push(hit); seen.add(hit)
+          loadById.set(hit, (loadById.get(hit) ?? 0) + 1)
+        }
+      }
+    } else if (primaryPool.length > 0) {
+      const primarySet = new Set(primaryPool.map(m => m.userId))
+      for (const id of rawIds) {
+        if (primarySet.has(id) && !seen.has(id)) {
+          kept.push(id); seen.add(id)
+          loadById.set(id, (loadById.get(id) ?? 0) + 1)
+        }
+      }
+    } else {
+      for (const id of rawIds) {
+        if (!seen.has(id)) {
+          kept.push(id); seen.add(id)
+          loadById.set(id, (loadById.get(id) ?? 0) + 1)
+        }
+      }
+    }
+    return kept
+  })
+
+  // Pass 2: Auto-fill missing major slots so single-major tasks get 1 same-major member
+  // and dual-major tasks always get 2 members from 2 different majors.
+  return tasks.map((task, idx) => {
+    if (forceRebalance && !task.selected) return task
+    const { primaryPool, supportingPools } = scopes[idx]
+    const assigned = [...keptIdsPerTask[idx]]
+    const seen = new Set(assigned)
+
+    if (supportingPools.length > 0) {
+      if (primaryPool.length > 0) {
+        const primarySet = new Set(primaryPool.map(m => m.userId))
+        if (!assigned.some(id => primarySet.has(id))) {
+          const chosen = pickLeastLoaded(primaryPool, seen)
+          if (chosen) {
+            assigned.unshift(chosen.userId)
+            seen.add(chosen.userId)
+            loadById.set(chosen.userId, (loadById.get(chosen.userId) ?? 0) + 1)
+          }
+        }
+      }
+      for (const suppPool of supportingPools) {
+        const suppSet = new Set(suppPool.map(m => m.userId))
+        if (!assigned.some(id => suppSet.has(id))) {
+          const chosen = pickLeastLoaded(suppPool, seen)
+          if (chosen) {
+            assigned.push(chosen.userId)
+            seen.add(chosen.userId)
+            loadById.set(chosen.userId, (loadById.get(chosen.userId) ?? 0) + 1)
+          }
+        }
+      }
+    }
+
+    if (assigned.length === 0) {
+      const pool = primaryPool.length > 0 ? primaryPool : members
+      const chosen = pickLeastLoaded(pool)
+      if (chosen) {
+        assigned.push(chosen.userId)
+        seen.add(chosen.userId)
+        loadById.set(chosen.userId, (loadById.get(chosen.userId) ?? 0) + 1)
+      }
+    }
+
+    return {
+      ...task,
+      assigneeUserIds: assigned,
+      assigneeNames: assigned
+        .map(id => memberById.get(id)?.fullName)
+        .filter((name): name is string => Boolean(name)),
+    }
+  })
 }
 
 const FALLBACK_SETUP_LABELS: Array<{ slug: string; name: string }> = [
@@ -150,25 +326,15 @@ export function AssistantProjectSetupCard({
       void services.project.getProject(projectId)
         .then(async project => {
           if (controller.signal.aborted || !project) return
-          if (Array.isArray(project.majors)) setProjectMajors(project.majors)
+          const loadedMajors = Array.isArray(project.majors) ? project.majors : []
+          setProjectMajors(loadedMajors)
           if (project.teamId && typeof services?.team?.getTeam === 'function') {
             const team = await services.team.getTeam(project.teamId).catch(() => null)
             if (controller.signal.aborted || !team || !Array.isArray(team.members)) return
             const activeMembers = team.members.filter(m => Boolean(m?.fullName?.trim()))
             setTeamMembers(activeMembers)
             if (activeMembers.length > 0) {
-              const memberById = new Map(activeMembers.map(m => [m.userId, m]))
-              setTasks(prev => prev.map(task => {
-                const resolvedIds = resolveTaskMemberIds(task, activeMembers)
-                if (resolvedIds.length === 0) return task
-                return {
-                  ...task,
-                  assigneeUserIds: resolvedIds,
-                  assigneeNames: resolvedIds
-                    .map(id => memberById.get(id)?.fullName)
-                    .filter((name): name is string => Boolean(name)),
-                }
-              }))
+              setTasks(prev => normalizeAndAutoAssignTasks(prev, activeMembers, loadedMajors, false))
             }
           }
         })
@@ -191,7 +357,8 @@ export function AssistantProjectSetupCard({
     const memberById = new Map(teamMembers.map(m => [m.userId, m]))
     setTasks(list => list.map((task, i) => {
       if (i !== taskIdx) return task
-      const currentIds = resolveTaskMemberIds(task, teamMembers)
+      const eligible = getEligibleMembersForTask(task, teamMembers, projectMajors)
+      const currentIds = resolveTaskMemberIds(task, eligible)
       const nextIds = currentIds.includes(member.userId)
         ? currentIds.filter(id => id !== member.userId)
         : [...currentIds, member.userId]
@@ -208,27 +375,7 @@ export function AssistantProjectSetupCard({
   const autoBalanceAssignees = () => {
     if (teamMembers.length === 0) return
     resetIdempotency()
-    const loadById = new Map<number, number>(teamMembers.map(m => [m.userId, 0]))
-    const orderById = new Map<number, number>(teamMembers.map((m, idx) => [m.userId, idx]))
-    setTasks(list => list.map(task => {
-      if (!task.selected) return task
-      const targetMajorId = resolveMajorIdByName(projectMajors, task.primaryMajorName)
-      const majorPool = targetMajorId != null
-        ? teamMembers.filter(m => m.majorId === targetMajorId)
-        : []
-      const pool = majorPool.length > 0 ? majorPool : teamMembers
-      const chosen = [...pool].sort((a, b) =>
-        (loadById.get(a.userId) ?? 0) - (loadById.get(b.userId) ?? 0)
-        || (orderById.get(a.userId) ?? 0) - (orderById.get(b.userId) ?? 0),
-      )[0]
-      if (!chosen) return task
-      loadById.set(chosen.userId, (loadById.get(chosen.userId) ?? 0) + 1)
-      return {
-        ...task,
-        assigneeUserIds: [chosen.userId],
-        assigneeNames: [chosen.fullName],
-      }
-    }))
+    setTasks(list => normalizeAndAutoAssignTasks(list, teamMembers, projectMajors, true))
   }
 
   const selectedMs = milestones.filter(m => m.selected)
@@ -456,30 +603,37 @@ export function AssistantProjectSetupCard({
                 {task.storyPoints != null && <span>{task.storyPoints} SP</span>}
                 {task.dependsOnRefs.length > 0 && <span>Sau: {task.dependsOnRefs.join(', ')}</span>}
               </div>
-              {teamMembers.length > 0 && (
-                <div className="assistant-quick-assignees mt-1" role="group" aria-label={`Phân công công việc ${idx + 1}`}>
-                  <span className="assistant-quick-assignees-label">Người phụ trách</span>
-                  <div className="assistant-quick-assignee-chips">
-                    {teamMembers.map(member => {
-                      const activeIds = resolveTaskMemberIds(task, teamMembers)
-                      const active = activeIds.includes(member.userId)
-                      const majorCode = member.majorId != null && projectMajors.length > 1 ? majorCodeById.get(member.majorId) : null
-                      return (
-                        <button
-                          key={member.userId}
-                          type="button"
-                          aria-pressed={active}
-                          disabled={busy || !task.selected}
-                          className={`assistant-quick-assignee-chip${active ? ' is-selected' : ''}`}
-                          onClick={() => toggleTaskAssignee(idx, member)}
-                        >
-                          {active ? '✓ ' : ''}{member.fullName}{majorCode ? ` (${majorCode})` : ''}
-                        </button>
-                      )
-                    })}
+              {teamMembers.length > 0 && (() => {
+                const eligibleMembers = getEligibleMembersForTask(task, teamMembers, projectMajors)
+                const activeIds = resolveTaskMemberIds(task, eligibleMembers)
+                const { supportingMajorIds } = getTaskMajorScope(task, projectMajors)
+                const isDualMajorTask = supportingMajorIds.length > 0
+                return (
+                  <div className="assistant-quick-assignees mt-1" role="group" aria-label={`Phân công công việc ${idx + 1}`}>
+                    <span className="assistant-quick-assignees-label">
+                      Người phụ trách{isDualMajorTask ? ' (liên ngành — chọn theo 2 ngành)' : task.primaryMajorName ? ` (${task.primaryMajorName})` : ''}
+                    </span>
+                    <div className="assistant-quick-assignee-chips">
+                      {eligibleMembers.map(member => {
+                        const active = activeIds.includes(member.userId)
+                        const majorCode = member.majorId != null && isDualMajorTask ? majorCodeById.get(member.majorId) : null
+                        return (
+                          <button
+                            key={member.userId}
+                            type="button"
+                            aria-pressed={active}
+                            disabled={busy || !task.selected}
+                            className={`assistant-quick-assignee-chip${active ? ' is-selected' : ''}`}
+                            onClick={() => toggleTaskAssignee(idx, member)}
+                          >
+                            {active ? '✓ ' : ''}{member.fullName}{majorCode ? ` (${majorCode})` : ''}
+                          </button>
+                        )
+                      })}
+                    </div>
                   </div>
-                </div>
-              )}
+                )
+              })()}
               <div className="assistant-quick-task-row mt-1.5">
                 <label className="assistant-setup-sublabel">
                   Nhóm hạng mục

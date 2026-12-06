@@ -273,7 +273,17 @@ export function AssistantDraftCard({
     setAssigneeUserIds(current => current.includes(userId) ? current.filter(id => id !== userId) : [...current, userId])
   }
   const toggleQuickSupportingMajor = (majorId: number) => {
-    setSupportingMajorIds(current => current.includes(majorId) ? current.filter(id => id !== majorId) : [...current, majorId])
+    setSupportingMajorIds(current => {
+      const next = current.includes(majorId) ? current.filter(id => id !== majorId) : [...current, majorId]
+      if (projectMajors.length > 1 && primaryMajorId) {
+        const allowed = new Set<number>([Number(primaryMajorId), ...next])
+        const eligibleIds = new Set(teamMembers.filter(m => m.majorId != null && allowed.has(m.majorId)).map(m => m.userId))
+        if (eligibleIds.size > 0) {
+          setAssigneeUserIds(prev => prev.filter(id => eligibleIds.has(id)))
+        }
+      }
+      return next
+    })
   }
   const toggleQuickLabel = (slug: string) => {
     setSelectedLabels(current => current.includes(slug) ? current.filter(x => x !== slug) : [...current, slug])
@@ -474,7 +484,23 @@ export function AssistantDraftCard({
                     aria-label="Ngành chính công việc"
                     value={primaryMajorId}
                     disabled={loadingMs || creatingTask}
-                    onChange={e => setPrimaryMajorId(e.target.value ? Number(e.target.value) : '')}
+                    onChange={e => {
+                      const nextPrimary = e.target.value ? Number(e.target.value) : ''
+                      setPrimaryMajorId(nextPrimary)
+                      const nextSupporting = typeof nextPrimary === 'number'
+                        ? supportingMajorIds.filter(id => id !== nextPrimary)
+                        : supportingMajorIds
+                      if (nextSupporting.length !== supportingMajorIds.length) {
+                        setSupportingMajorIds(nextSupporting)
+                      }
+                      if (projectMajors.length > 1 && typeof nextPrimary === 'number') {
+                        const allowed = new Set<number>([nextPrimary, ...nextSupporting])
+                        const eligibleIds = new Set(teamMembers.filter(m => m.majorId != null && allowed.has(m.majorId)).map(m => m.userId))
+                        if (eligibleIds.size > 0) {
+                          setAssigneeUserIds(prev => prev.filter(id => eligibleIds.has(id)))
+                        }
+                      }
+                    }}
                   >
                     <option value="">{isInterdisciplinary ? '— Chọn ngành chính —' : 'Chưa phân loại'}</option>
                     {projectMajors.map(m => <option key={m.majorId} value={m.majorId}>{m.majorName}</option>)}
@@ -627,28 +653,38 @@ export function AssistantDraftCard({
                   </div>
                 </div>
               )}
-              {teamMembers.length > 0 && (
-                <div className="assistant-quick-assignees">
-                  <span className="assistant-quick-assignees-label">Người phụ trách</span>
-                  <div className="assistant-quick-assignee-chips">
-                    {teamMembers.map(member => {
-                      const active = assigneeUserIds.includes(member.userId)
-                      return (
-                        <button
-                          key={member.userId}
-                          type="button"
-                          aria-pressed={active}
-                          disabled={loadingMs || creatingTask}
-                          className={`assistant-quick-assignee-chip${active ? ' is-selected' : ''}`}
-                          onClick={() => toggleQuickAssignee(member.userId)}
-                        >
-                          {active ? '✓ ' : ''}{member.fullName}
-                        </button>
-                      )
-                    })}
+              {teamMembers.length > 0 && (() => {
+                const allowedMajorIds = new Set<number>([
+                  ...(primaryMajorId ? [Number(primaryMajorId)] : []),
+                  ...supportingMajorIds,
+                ])
+                const scopedMembers = projectMajors.length > 1 && allowedMajorIds.size > 0
+                  ? teamMembers.filter(m => m.majorId != null && allowedMajorIds.has(m.majorId))
+                  : teamMembers
+                const visibleMembers = scopedMembers.length > 0 ? scopedMembers : teamMembers
+                return (
+                  <div className="assistant-quick-assignees">
+                    <span className="assistant-quick-assignees-label">Người phụ trách</span>
+                    <div className="assistant-quick-assignee-chips">
+                      {visibleMembers.map(member => {
+                        const active = assigneeUserIds.includes(member.userId)
+                        return (
+                          <button
+                            key={member.userId}
+                            type="button"
+                            aria-pressed={active}
+                            disabled={loadingMs || creatingTask}
+                            className={`assistant-quick-assignee-chip${active ? ' is-selected' : ''}`}
+                            onClick={() => toggleQuickAssignee(member.userId)}
+                          >
+                            {active ? '✓ ' : ''}{member.fullName}
+                          </button>
+                        )
+                      })}
+                    </div>
                   </div>
-                </div>
-              )}
+                )
+              })()}
               {criteriaText.trim().length > 0 && (
                 <label className="assistant-setup-sublabel">
                   Tiêu chí nghiệm thu (mỗi dòng 1 tiêu chí)
