@@ -16,6 +16,7 @@ export interface ProjectMajorDto {
   majorId: number
   majorCode: string
   majorName: string
+  departmentId?: number | null
 }
 
 export interface ProjectTagDto {
