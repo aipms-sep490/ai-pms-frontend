@@ -18,7 +18,11 @@ const api = vi.hoisted(() => ({
   lockColdChecklist: vi.fn(),
   getColdSubmissionHistory: vi.fn(),
 }))
+const projectsApi = vi.hoisted(() => ({
+  getProject: vi.fn(),
+}))
 vi.mock('../../services/api/cold.api', () => api)
+vi.mock('../../services/api/projects.api', () => projectsApi)
 
 const draftSubmission: ColdSubmission = {
   id: 501, checklistItemId: 1, projectId: 9, reportType: 'SOFTWARE_REQUIREMENT', scope: 'MAJOR_SPECIFIC', majorId: 12, studentId: null,
@@ -52,6 +56,7 @@ beforeEach(() => {
     grading: [],
   })
   api.getColdSubmissionHistory.mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 })
+  projectsApi.getProject.mockResolvedValue({ id: 9, code: 'PRJ-09', title: 'Quản lý đồ án', status: 'ACTIVE' })
 })
 afterEach(cleanup)
 
@@ -213,5 +218,104 @@ describe('COLD checklist page', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Nộp báo cáo tiếp theo/ }))
     await waitFor(() => expect(api.saveColdDraft).toHaveBeenCalledWith(1, { expectedLatestVersion: 0 }))
     expect(await screen.findByText(/Kéo thả tệp vào đây hoặc nhấn để chọn tệp/)).toBeTruthy()
+  })
+
+  it('shows completed/published archived state instead of assign-evaluator prompt for COMPLETED department projects', async () => {
+    const lockedItem = {
+      id: 1,
+      templateId: 5,
+      templateVersion: 1,
+      reportType: 'COLD_OVERVIEW_COMMON',
+      name: 'Tổng quan đề tài và phạm vi',
+      required: true,
+      scope: 'COMMON',
+      majorId: null,
+      studentId: null,
+      latest: { ...draftSubmission, status: 'LOCKED', lockedAt: '2026-12-06T10:09:19Z' },
+      canWrite: false,
+    }
+    api.getColdChecklist.mockResolvedValue({
+      ...checklistWith([lockedItem], []),
+      projectId: 110018,
+      status: 'LOCKED',
+      lockedAt: '2026-12-06T10:09:19Z',
+    })
+    api.getColdProgress.mockResolvedValue({
+      projectId: 110018,
+      packageStatus: 'LOCKED',
+      visibleReports: 1,
+      submittedReports: 1,
+      lockedReports: 1,
+      ready: true,
+      blockers: [],
+      grading: [{ componentId: 1, name: 'COLD', scope: 'COMMON', majorId: null, studentId: null, requiredEvaluators: 2, assignedEvaluators: 2, finalizedEvaluators: 2, score: 8.5, contributesToResult: true }],
+    })
+    projectsApi.getProject.mockResolvedValue({
+      id: 110018,
+      code: 'PRJ-110018',
+      title: 'TripMate AI',
+      status: 'COMPLETED',
+    })
+
+    const router = createMemoryRouter([
+      { path: '/department/projects/:projectId/cold-reports', element: <DepartmentColdChecklistPage /> },
+    ], { initialEntries: ['/department/projects/110018/cold-reports'] })
+    render(<RouterProvider router={router} />)
+
+    expect(await screen.findByText('Hồ sơ Chấm nguội đã hoàn tất & lưu trữ bất biến')).toBeTruthy()
+    expect(screen.getByText('Đã hoàn tất & công bố')).toBeTruthy()
+    expect(screen.getByText('Đồ án đã hoàn thành & công bố kết quả')).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Xem kết quả đã công bố/ }).getAttribute('href')).toBe('/department/projects/110018/result')
+    expect(screen.getByRole('link', { name: 'Hồ sơ lưu trữ' }).getAttribute('href')).toBe('/department/projects/110018/archive-view')
+    expect(screen.queryByRole('link', { name: /Phân công người chấm ngay/ })).toBeNull()
+    expect(screen.queryByText(/sẵn sàng chuyển hội đồng chấm/)).toBeNull()
+  })
+
+  it('shows accurate grading-completed state when evaluators finalized COLD scores before project publication', async () => {
+    const lockedItem = {
+      id: 1,
+      templateId: 5,
+      templateVersion: 1,
+      reportType: 'COLD_OVERVIEW_COMMON',
+      name: 'Tổng quan đề tài và phạm vi',
+      required: true,
+      scope: 'COMMON',
+      majorId: null,
+      studentId: null,
+      latest: { ...draftSubmission, status: 'LOCKED', lockedAt: '2026-12-06T10:09:19Z' },
+      canWrite: false,
+    }
+    api.getColdChecklist.mockResolvedValue({
+      ...checklistWith([lockedItem], []),
+      projectId: 110018,
+      status: 'LOCKED',
+      lockedAt: '2026-12-06T10:09:19Z',
+    })
+    api.getColdProgress.mockResolvedValue({
+      projectId: 110018,
+      packageStatus: 'LOCKED',
+      visibleReports: 1,
+      submittedReports: 1,
+      lockedReports: 1,
+      ready: true,
+      blockers: [],
+      grading: [{ componentId: 1, name: 'COLD', scope: 'COMMON', majorId: null, studentId: null, requiredEvaluators: 2, assignedEvaluators: 2, finalizedEvaluators: 2, score: 8.5, contributesToResult: true }],
+    })
+    projectsApi.getProject.mockResolvedValue({
+      id: 110018,
+      code: 'PRJ-110018',
+      title: 'TripMate AI',
+      status: 'FINAL_SUBMISSION',
+    })
+
+    const router = createMemoryRouter([
+      { path: '/department/projects/:projectId/cold-reports', element: <DepartmentColdChecklistPage /> },
+    ], { initialEntries: ['/department/projects/110018/cold-reports'] })
+    render(<RouterProvider router={router} />)
+
+    expect(await screen.findByText('Hồ sơ Chấm nguội đã chấm hoàn tất (2/2 lượt chốt)')).toBeTruthy()
+    expect(screen.getByText('Đã chấm xong')).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Xem điểm & Công bố kết quả/ }).getAttribute('href')).toBe('/department/projects/110018/result')
+    expect(screen.queryByRole('link', { name: /Phân công người chấm ngay/ })).toBeNull()
   })
 })

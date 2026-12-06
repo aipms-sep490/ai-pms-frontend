@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useExecutionAccess } from '../execution/context/ExecutionAccessContext'
 import * as api from '../../services/api/cold.api'
 import type { ColdChecklist, ColdChecklistItem, ColdSubmission } from '../../services/api/cold.api'
+import { getProject } from '../../services/api/projects.api'
 import { HttpError } from '../../services/http/http-client'
 import { coldPackageStatusLabel, coldScopeLabel, formatColdDateTime, formatFileSize } from './cold-types'
 import { coldError, coldNeedsAuthoritativeRefresh } from './cold-errors'
@@ -104,6 +105,7 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, projectStatus
 }) {
   const [checklist, setChecklist] = useState<ColdChecklist | null>(null)
   const [progress, setProgress] = useState<api.ColdProgress | null>(null)
+  const [fetchedProject, setFetchedProject] = useState<{ code?: string; title?: string; status?: string } | null>(null)
   const [loading, setLoading] = useState(true)
   const [notApplied, setNotApplied] = useState(false)
   const [error, setError] = useState('')
@@ -124,11 +126,13 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, projectStatus
     Promise.all([
       api.getColdChecklist(projectId, controller.signal),
       api.getColdProgress ? api.getColdProgress(projectId, controller.signal).catch(() => null) : Promise.resolve(null),
+      projectStatus ? Promise.resolve(null) : getProject(projectId).catch(() => null),
     ])
-      .then(([chk, prog]) => {
+      .then(([chk, prog, proj]) => {
         if (!controller.signal.aborted) {
           setChecklist(chk)
           if (prog) setProgress(prog)
+          if (proj) setFetchedProject({ code: proj.code, title: proj.title, status: proj.status })
         }
       })
       .catch((reason: unknown) => {
@@ -143,7 +147,7 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, projectStatus
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [projectId, revision])
+  }, [projectId, projectStatus, revision])
 
   function reload() { setRevision((value) => value + 1) }
 
@@ -278,21 +282,58 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, projectStatus
     setRequiredFilter('ALL')
   }
 
+  const effectiveProjectStatus = (projectStatus ?? fetchedProject?.status ?? '').toUpperCase()
+  const effectiveProjectCode = projectCode ?? fetchedProject?.code
+  const effectiveProjectTitle = projectCode || !fetchedProject?.title ? projectTitle : fetchedProject.title
+  const isProjectFinalized = effectiveProjectStatus === 'COMPLETED' || effectiveProjectStatus === 'ARCHIVED'
+
+  const gradingRows = progress?.grading ?? []
+  const totalRequiredEvaluators = gradingRows.reduce((sum, g) => sum + Math.max(0, g.requiredEvaluators), 0)
+  const totalAssignedEvaluators = gradingRows.reduce((sum, g) => sum + Math.max(0, g.assignedEvaluators), 0)
+  const totalFinalizedEvaluators = gradingRows.reduce((sum, g) => sum + Math.max(0, g.finalizedEvaluators), 0)
+  const isColdGradingCompleted = Boolean(
+    !isProjectFinalized
+    && checklist?.status === 'LOCKED'
+    && gradingRows.length > 0
+    && totalRequiredEvaluators > 0
+    && gradingRows.every((g) => g.requiredEvaluators > 0 && g.finalizedEvaluators >= g.requiredEvaluators),
+  )
+  const isColdGradingInProgress = Boolean(
+    !isProjectFinalized
+    && !isColdGradingCompleted
+    && checklist?.status === 'LOCKED'
+    && (totalAssignedEvaluators > 0 || totalFinalizedEvaluators > 0),
+  )
+
   const isLocked = checklist?.status === 'LOCKED'
-  const summaryTitle = isLocked
-    ? 'Gói hồ sơ Chấm nguội đã khóa — sẵn sàng chuyển hội đồng chấm'
-    : requiredStats.total > 0
-      ? requiredStats.done >= requiredStats.total
-        ? `Đã hoàn tất ${requiredStats.done}/${requiredStats.total} báo cáo bắt buộc`
-        : `Tiến độ nộp: ${requiredStats.done}/${requiredStats.total} báo cáo bắt buộc`
-      : `Tiến độ nộp: ${statusCounts.SUBMITTED + statusCounts.LOCKED}/${items.length} báo cáo`
+  const packageBadgeLabel = isProjectFinalized
+    ? 'Đã hoàn tất & công bố'
+    : isColdGradingCompleted
+      ? 'Đã chấm xong'
+      : isColdGradingInProgress
+        ? 'Đang chấm nguội'
+        : coldPackageStatusLabel(progress?.packageStatus ?? checklist?.status ?? 'OPEN')
+
+  const summaryTitle = isProjectFinalized
+    ? 'Hồ sơ Chấm nguội đã hoàn tất & lưu trữ bất biến'
+    : isColdGradingCompleted
+      ? `Hồ sơ Chấm nguội đã chấm hoàn tất (${totalFinalizedEvaluators}/${totalRequiredEvaluators} lượt chốt)`
+      : isColdGradingInProgress
+        ? `Đã phân công giám khảo Chấm nguội (${totalFinalizedEvaluators}/${totalRequiredEvaluators} lượt đã chốt)`
+        : isLocked
+          ? 'Gói hồ sơ Chấm nguội đã khóa — sẵn sàng chuyển hội đồng chấm'
+          : requiredStats.total > 0
+            ? requiredStats.done >= requiredStats.total
+              ? `Đã hoàn tất ${requiredStats.done}/${requiredStats.total} báo cáo bắt buộc`
+              : `Tiến độ nộp: ${requiredStats.done}/${requiredStats.total} báo cáo bắt buộc`
+            : `Tiến độ nộp: ${statusCounts.SUBMITTED + statusCounts.LOCKED}/${items.length} báo cáo`
 
   const readyForGrading = Boolean(progress?.ready || isLocked)
 
   return <ColdShell
     title="Chấm nguội theo ngành"
-    projectTitle={projectTitle}
-    eyebrow={projectCode ? `Chấm nguội · ${projectCode}` : `Chấm nguội · ${projectTitle}`}
+    projectTitle={effectiveProjectTitle}
+    eyebrow={effectiveProjectCode ? `Chấm nguội · ${effectiveProjectCode}` : `Chấm nguội · ${effectiveProjectTitle}`}
     backTo={actor === 'student' ? undefined : actor === 'department' ? `${routeBase}/final-submission` : `${routeBase}/workspace`}
     description={actor === 'student' ? 'Tải tệp và nộp đủ các báo cáo bắt buộc trước hạn, sau đó Trưởng nhóm khóa gói để hội đồng chấm.' : 'Theo dõi tiến độ nộp báo cáo chấm nguội của nhóm theo từng ngành và cá nhân.'}
     action={
@@ -352,7 +393,7 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, projectStatus
           <div className="cold-summary-lead">
             <div className="cold-summary-eyebrow">
               <span className={`cold-badge ${isLocked ? 'cold-badge--locked' : 'cold-badge--draft'}`}>
-                {coldPackageStatusLabel(progress?.packageStatus ?? checklist.status)}
+                {packageBadgeLabel}
               </span>
               <span className="cold-deadline-pill">
                 <span className="material-symbols-outlined text-[15px]" aria-hidden="true">schedule</span>
@@ -402,12 +443,43 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, projectStatus
               </Button>
             )}
             {actor === 'department' && (
-              <Link
-                to={`${routeBase}/evaluators`}
-                className={isLocked ? 'cold-button' : 'cold-button cold-button--secondary'}
-              >
-                {isLocked ? 'Phân công người chấm ngay →' : 'Quay lại Phân công người chấm'}
-              </Link>
+              isProjectFinalized ? (
+                <>
+                  <Link
+                    to={`${routeBase}/archive-view`}
+                    className="cold-button cold-button--secondary"
+                  >
+                    Hồ sơ lưu trữ
+                  </Link>
+                  <Link
+                    to={`${routeBase}/result`}
+                    className="cold-button"
+                  >
+                    Xem kết quả đã công bố →
+                  </Link>
+                </>
+              ) : isColdGradingCompleted ? (
+                <Link
+                  to={`${routeBase}/result`}
+                  className="cold-button"
+                >
+                  Xem điểm &amp; Công bố kết quả →
+                </Link>
+              ) : isColdGradingInProgress ? (
+                <Link
+                  to={`${routeBase}/evaluators`}
+                  className="cold-button cold-button--secondary"
+                >
+                  Theo dõi tiến độ chấm →
+                </Link>
+              ) : (
+                <Link
+                  to={`${routeBase}/evaluators`}
+                  className={isLocked ? 'cold-button' : 'cold-button cold-button--secondary'}
+                >
+                  {isLocked ? 'Phân công người chấm ngay →' : 'Quay lại Phân công người chấm'}
+                </Link>
+              )
             )}
           </div>
         </div>
@@ -426,7 +498,13 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, projectStatus
           <span className="cold-metric-item">Đã khóa: <strong>{progress?.lockedReports ?? statusCounts.LOCKED}</strong></span>
           <span className={`cold-metric-pill ${readyForGrading ? 'cold-metric-pill--ready' : 'cold-metric-pill--pending'}`}>
             <span className="material-symbols-outlined text-[15px]" aria-hidden="true">{readyForGrading ? 'verified' : 'pending'}</span>
-            Sẵn sàng chấm: {readyForGrading ? 'Đạt' : 'Chưa đạt'}
+            {isProjectFinalized
+              ? 'Kết quả: Đã chấm & công bố'
+              : isColdGradingCompleted
+                ? `Chấm nguội: Hoàn tất (${totalFinalizedEvaluators}/${totalRequiredEvaluators})`
+                : isColdGradingInProgress
+                  ? `Đang chấm: ${totalFinalizedEvaluators}/${totalRequiredEvaluators} lượt chốt`
+                  : `Sẵn sàng chấm: ${readyForGrading ? 'Đạt' : 'Chưa đạt'}`}
           </span>
         </div>
       </section>
@@ -448,14 +526,26 @@ function ColdChecklistBody({ projectId, projectCode, projectTitle, projectStatus
           <InlineAlert tone={isLocked ? 'success' : 'info'}>
             <div className="space-y-2">
               <p className="font-semibold">
-                {isLocked
-                  ? 'Gói hồ sơ Chấm nguội (COLD) đã khóa (LOCKED)'
-                  : 'Hồ sơ Chấm nguội đang mở — chờ nhóm sinh viên nộp và khóa gói'}
+                {isProjectFinalized
+                  ? 'Đồ án đã hoàn thành & công bố kết quả'
+                  : isColdGradingCompleted
+                    ? 'Hồ sơ Chấm nguội (COLD) đã được chấm hoàn tất'
+                    : isColdGradingInProgress
+                      ? 'Hồ sơ Chấm nguội (COLD) đang được hội đồng chấm điểm'
+                      : isLocked
+                        ? 'Gói hồ sơ Chấm nguội (COLD) đã khóa (LOCKED)'
+                        : 'Hồ sơ Chấm nguội đang mở — chờ nhóm sinh viên nộp và khóa gói'}
               </p>
               <p className="text-xs leading-relaxed">
-                {isLocked
-                  ? 'Toàn bộ minh chứng Chấm nguội đã được chốt bất biến. Bộ môn có thể quay lại màn hình Phân công người chấm để gán giám khảo cho thành phần COLD.'
-                  : 'Sinh viên cần tải tệp và bấm nộp đủ các báo cáo bắt buộc bên dưới, sau đó Trưởng nhóm sinh viên bấm Khóa gói chấm nguội (LOCK). Sau khi gói chuyển sang Đã khóa, Khoa mới có thể phân công người chấm thành phần COLD.'}
+                {isProjectFinalized
+                  ? 'Toàn bộ minh chứng Chấm nguội đã được chấm xong, chốt bất biến và lưu trữ để đối chiếu học vụ.'
+                  : isColdGradingCompleted
+                    ? `Tất cả giám khảo Chấm nguội đã chốt điểm (${totalFinalizedEvaluators}/${totalRequiredEvaluators} lượt). Bộ môn có thể sang màn hình Kết quả để tổng hợp và công bố điểm.`
+                    : isColdGradingInProgress
+                      ? `Đã phân công ${totalAssignedEvaluators}/${totalRequiredEvaluators} giám khảo Chấm nguội (${totalFinalizedEvaluators} lượt đã chốt điểm). Bộ môn có thể theo dõi tiến độ tại màn hình Phân công người chấm.`
+                      : isLocked
+                        ? 'Toàn bộ minh chứng Chấm nguội đã được chốt bất biến. Bộ môn có thể quay lại màn hình Phân công người chấm để gán giám khảo cho thành phần COLD.'
+                        : 'Sinh viên cần tải tệp và bấm nộp đủ các báo cáo bắt buộc bên dưới, sau đó Trưởng nhóm sinh viên bấm Khóa gói chấm nguội (LOCK). Sau khi gói chuyển sang Đã khóa, Khoa mới có thể phân công người chấm thành phần COLD.'}
               </p>
               {!isLocked && monitoringBlockers.length > 0 && (
                 <ul className="list-disc space-y-1 pl-4 text-xs">
