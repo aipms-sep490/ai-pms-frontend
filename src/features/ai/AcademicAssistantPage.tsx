@@ -33,6 +33,7 @@ export function AcademicAssistantPage() {
   const [projects, setProjects] = useState<AssistantProjectOption[]>([])
   const [projectsLoading, setProjectsLoading] = useState(true)
   const [selectedProjectId, setSelectedProjectId] = useState<number | undefined>(urlProjectId ?? journey?.project?.id)
+  const userPickedProjectRef = useRef(Boolean(urlProjectId))
   const [conversations, setConversations] = useState<AssistantConversation[]>([])
   const [convLoading, setConvLoading] = useState(false)
   const [moreHistory, setMoreHistory] = useState(false)
@@ -92,7 +93,15 @@ export function AcademicAssistantPage() {
     setSearchParams(next, { replace: true })
   }
 
+  useEffect(() => {
+    if (userPickedProjectRef.current || selectedProjectId !== undefined) return
+    if (isStudent && !journey?.isLoading && !journey?.error && journey?.project?.id) {
+      setSelectedProjectId(journey.project.id)
+    }
+  }, [isStudent, journey?.isLoading, journey?.error, journey?.project?.id, selectedProjectId])
+
   const handleSelectProject = (nextProjectId?: number) => {
+    userPickedProjectRef.current = true
     setSelectedProjectId(nextProjectId)
     setActiveConvId(null)
     setInspected(null)
@@ -165,8 +174,11 @@ export function AcademicAssistantPage() {
   }
 
   const selectedProject = projects.find(p => p.id === selectedProjectId)
+  const isStudentActiveProject = Boolean(
+    isStudent && selectedProjectId && (journey?.project?.id === selectedProjectId || Boolean(selectedProject)),
+  )
   const routeBase = selectedProjectId
-    ? (isStudent && journey?.project?.id === selectedProjectId
+    ? (isStudentActiveProject
       ? '/project'
       : isLecturer
       ? `/supervisor/projects/${selectedProjectId}`
@@ -177,7 +189,10 @@ export function AcademicAssistantPage() {
 
   const canApplyProjectSetup = Boolean(
     selectedProjectId && (
-      (isStudent && journey?.project?.id === selectedProjectId && journey?.team?.members.some(m => m.userId === session?.user.id && m.isLeader))
+      (isStudentActiveProject && (
+        journey?.team?.members.some(m => m.userId === session?.user.id && m.isLeader)
+        || selectedProject?.roleLabel === 'Trưởng nhóm'
+      ))
       || isLecturer
     ),
   )

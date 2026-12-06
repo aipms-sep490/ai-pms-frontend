@@ -1,12 +1,20 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { StudentJourneyContext } from '../../app/context/StudentJourneyContext'
 import { AssistantDock } from './AssistantDock'
 import { assistantOpenEvent, chatDockExpandedEvent, chatDockStateRequestEvent, floatingPanelEvent } from './assistant-dock-events'
 const state = vi.hoisted(() => ({ session: { user: { id: 1, roles: ['STUDENT'] } } as { user: { id: number; roles: string[] } } | null, enabled: true, riskEnabled: true }))
 vi.mock('../../app/config/env', () => ({ env: { get academicAiAssistantEnabled() { return state.enabled }, get aiProgressRiskEnabled() { return state.riskEnabled }, isMockMode: false } }))
 vi.mock('../auth/context/useAuthSession', () => ({ useAuthSession: () => ({ session: state.session }) }))
-vi.mock('./components/AcademicAssistantPanel', () => ({ AcademicAssistantPanel: ({ projectId }: { projectId?: number }) => <label>Draft {projectId ?? 'general'}<textarea /></label> }))
+vi.mock('./components/AcademicAssistantPanel', () => ({
+  AcademicAssistantPanel: ({ projectId, canApplyProjectSetup, onUseDraft }: { projectId?: number; canApplyProjectSetup?: boolean; onUseDraft?: unknown }) => (
+    <>
+      <label>Draft {projectId ?? 'general'}<textarea /></label>
+      <span data-testid="dock-meta">{`${projectId ?? 'none'}|${Boolean(canApplyProjectSetup)}|${Boolean(onUseDraft)}`}</span>
+    </>
+  ),
+}))
 vi.mock('./components/ProjectProgressAnalysisPanel', () => ({ ProjectProgressAnalysisPanel: ({ projectId }: { projectId: number }) => <section aria-label={`Risk ${projectId}`}>Project risk {projectId}</section> }))
 vi.mock('./components/WorkflowAssistancePanel', () => ({ WorkflowAssistancePanel: ({ projectId }: { projectId: number }) => <section aria-label={`Workflow ${projectId}`}>Workflow support</section> }))
 beforeEach(() => {
@@ -165,4 +173,23 @@ it('renders the M4 blue octopus mascot in the floating launcher and dock header'
   expect(headerMascot).toBeTruthy()
   expect(headerMascot.getAttribute('src')).toBe('/aipms-bot-avatar.png')
   expect(document.querySelector('.assistant-launcher img.assistant-mascot--fab')).toBeNull()
+})
+
+it('binds active student leader project and draft actions even outside /project routes', () => {
+  const journeyValue = {
+    isLoading: false,
+    error: null,
+    semester: { id: 5 },
+    project: { id: 77 },
+    team: { members: [{ userId: 1, isLeader: true }] },
+  } as never
+  render(
+    <StudentJourneyContext.Provider value={journeyValue}>
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <AssistantDock />
+      </MemoryRouter>
+    </StudentJourneyContext.Provider>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Mở trợ lý AI' }))
+  expect(screen.getByTestId('dock-meta').textContent).toBe('77|true|true')
 })

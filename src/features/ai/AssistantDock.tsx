@@ -23,12 +23,14 @@ export function AssistantDock() {
   const roles = session.user.roles.map(role => role.toUpperCase())
   if (!roles.some(role => ['STUDENT', 'LECTURER', 'ADMIN', 'DEPARTMENT_STAFF'].includes(role))) return null
   const routeProject = pathname.match(/^\/(?:supervisor|mentor|department)\/projects\/(\d+)(?:\/|$)/)?.[1]
-  const studentProject = /^\/project(?:\/|$)/.test(pathname) && !journey?.isLoading && !journey?.error ? journey?.project?.id : undefined
+  const hasStudentProject = Boolean(roles.includes('STUDENT') && !journey?.isLoading && !journey?.error && journey?.project?.id)
+  const studentProject = hasStudentProject ? journey?.project?.id : undefined
   const projectId = routeProject ? Number(routeProject) : studentProject
   const scopeKey = `${session.user.id}:${projectId ? journey?.semester?.id ?? 'none' : 'general'}:${projectId ?? 'general'}`
   const pageLabels: Record<string, string> = { tasks: 'Công việc', meetings: 'Cuộc họp', deliverables: 'Minh chứng bàn giao', overview: 'Tổng quan', milestones: 'Mốc tiến độ', evaluations: 'Chấm điểm', results: 'Kết quả', team: 'Nhóm', ai: 'Trợ lý và phân tích', workspace: 'Không gian làm việc', 'cold-reports': 'Chấm nguội', timeline: 'Review Gates', rubrics: 'Bộ tiêu chí' }
   const pageContext = pathname.split('/').map(part => pageLabels[part]).filter(Boolean).join(' / ') || 'Hỏi đáp chung'
-  const routeBase = (pathname === '/project' || pathname.startsWith('/project/')) ? '/project' : pathname.match(/^\/supervisor\/projects\/\d+/)?.[0]
+  const routeBase = pathname.match(/^\/supervisor\/projects\/\d+/)?.[0]
+    ?? ((pathname === '/project' || pathname.startsWith('/project/') || (!routeProject && hasStudentProject)) ? '/project' : undefined)
   const workflowBase = routeBase ?? pathname.match(/^\/department\/projects\/\d+/)?.[0] ?? pathname.match(/^\/mentor\/projects\/\d+\/majors\/\d+/)?.[0]
   const isStudentLeader = Boolean(routeBase === '/project' && journey?.team?.members.some(member => member.userId === session.user.id && member.isLeader))
   const canApplyProjectSetup = Boolean(projectId && (isStudentLeader || pathname.startsWith('/supervisor/projects/')))

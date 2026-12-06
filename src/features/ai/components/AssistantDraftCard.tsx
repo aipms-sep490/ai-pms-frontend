@@ -348,6 +348,11 @@ export function AssistantDraftCard({
     if (draft.kind !== 'TASK') return base
     const cleanedCriteria = criteriaText.split('\n').map(c => c.trim()).filter(Boolean).slice(0, 10)
     if (!quickContextLoaded) {
+      const hasTaskMetadata = Boolean(
+        draft.task || taskCategory || disciplineSubStatus || handoffFlag !== 'NONE'
+        || selectedLabels.length > 0 || storyPoints || startAtInput || cleanedCriteria.length > 0,
+      )
+      if (!hasTaskMetadata) return base
       return {
         ...base,
         task: {

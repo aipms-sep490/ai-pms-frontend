@@ -493,7 +493,7 @@ export function AssistantComposer({
               ? 'Đang nghe giọng nói tiếng Việt…'
               : files.length
               ? 'Nhập câu hỏi về tệp/ảnh đính kèm (hoặc bấm Gửi để phân tích ngay)…'
-              : 'Hỏi trợ lý AI-PMS, gõ / chọn lệnh nhanh, dán ảnh (Ctrl+V)…'
+              : 'Hỏi tự nhiên (tạo lịch họp, tạo task, setup đồ án…), gõ / chọn lệnh nhanh, dán ảnh…'
           }
         />
 
