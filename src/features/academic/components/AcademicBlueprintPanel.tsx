@@ -136,6 +136,7 @@ export function AcademicBlueprintPanel({
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
+  const [modalReadOnly, setModalReadOnly] = useState(false)
   const [editingBlueprint, setEditingBlueprint] = useState<api.AcademicBlueprintDto | null>(null)
   const [rejectingId, setRejectingId] = useState<number | null>(null)
   const [rejectNotes, setRejectNotes] = useState('')
@@ -298,7 +299,7 @@ export function AcademicBlueprintPanel({
             </span>
           </div>
           <p className="text-xs text-ink-soft">
-            Khung lộ trình 4 tháng dùng chung cho mọi đồ án trong cùng đường chạy. Công bố xong sẽ gửi thông báo tới sinh viên và tự động sinh lịch kiểm tra, Sprint &amp; công việc lõi ngay khi đồ án bắt đầu chạy.
+            Khung lộ trình 4 tháng dùng chung cho mọi đồ án trong cùng đường chạy. Công bố xong sẽ gửi thông báo tới sinh viên và tự động sinh lịch kiểm tra, mốc tiến độ &amp; Sprint ngay khi đồ án bắt đầu chạy (task do Trưởng nhóm tự tạo).
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -312,7 +313,7 @@ export function AcademicBlueprintPanel({
           {actorDepartmentId && semesterId > 0 && (
             <button
               type="button"
-              onClick={() => { setEditingBlueprint(null); setModalOpen(true) }}
+              onClick={() => { setEditingBlueprint(null); setModalReadOnly(false); setModalOpen(true) }}
               className="min-h-11 rounded-md bg-primary px-3.5 py-1.5 text-xs font-medium text-white hover:bg-primary-hover"
             >
               Tạo Blueprint
@@ -343,7 +344,7 @@ export function AcademicBlueprintPanel({
               <strong>Công bố &amp; Thông báo sinh viên:</strong> Khi Khoa chủ trì bấm <strong>Công bố</strong>, bản Blueprint được khóa bất biến (bản cũ tự chuyển sang <em>Đã thay thế</em>), mở điều kiện cho kỳ Đăng ký và tự động gửi thông báo tới sinh viên thuộc phạm vi Khoa để nắm lịch G1–G3 và đầu ra bắt buộc.
             </li>
             <li>
-              <strong>Tự động áp dụng khi đồ án chạy:</strong> Khi sinh viên lập nhóm sẽ được tự điền sẵn cấu hình ngành; ngay lúc đồ án được duyệt &amp; chuyển sang Đang thực hiện, hệ thống tự tạo đủ 3 cổng kiểm duyệt (tính ngày làm việc bỏ T7/CN &amp; lễ), Sprint mẫu, công việc lõi (khóa xóa) và gửi thông báo kèm email cho cả nhóm lẫn GVHD.
+              <strong>Tự động áp dụng khi đồ án chạy:</strong> Khi sinh viên lập nhóm sẽ được tự điền sẵn cấu hình ngành; ngay lúc đồ án được duyệt &amp; chuyển sang Đang thực hiện, hệ thống tự tạo đủ 3 cổng kiểm duyệt (tính ngày làm việc bỏ T7/CN &amp; lễ), các mốc tiến độ theo Mẫu mốc, Sprint mẫu và gửi thông báo kèm email cho cả nhóm lẫn GVHD (task do Trưởng nhóm chủ động tạo).
             </li>
           </ol>
         </div>
@@ -458,14 +459,23 @@ export function AcademicBlueprintPanel({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    {(bp.status === 'DRAFT' || bp.status === 'IN_REVIEW') && actorDepartmentId && (
+                    {(bp.status === 'DRAFT' || bp.status === 'IN_REVIEW') && actorDepartmentId ? (
                       <button
                         type="button"
                         disabled={busyId === bp.id}
-                        onClick={() => { setEditingBlueprint(bp); setModalOpen(true) }}
+                        onClick={() => { setEditingBlueprint(bp); setModalReadOnly(false); setModalOpen(true) }}
                         className="min-h-11 rounded-md border border-line-strong bg-card px-3 py-1.5 text-xs font-medium text-ink-soft hover:bg-canvas hover:text-ink"
                       >
                         Chỉnh sửa
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busyId === bp.id}
+                        onClick={() => { setEditingBlueprint(bp); setModalReadOnly(true); setModalOpen(true) }}
+                        className="min-h-11 rounded-md border border-line-strong bg-card px-3 py-1.5 text-xs font-medium text-ink-soft hover:bg-canvas hover:text-ink"
+                      >
+                        Xem chi tiết
                       </button>
                     )}
                     {bp.status === 'DRAFT' && (
@@ -618,15 +628,17 @@ export function AcademicBlueprintPanel({
           </div>
         </div>
       )}
-      {modalOpen && actorDepartmentId && (
+      {modalOpen && (modalReadOnly || actorDepartmentId) && (
         <BlueprintDraftModal
           semesterId={semesterId}
-          leadDepartmentId={editingBlueprint?.leadDepartmentId ?? actorDepartmentId}
+          leadDepartmentId={editingBlueprint?.leadDepartmentId ?? actorDepartmentId ?? 0}
           departments={departments}
           editing={editingBlueprint}
-          onClose={() => { setModalOpen(false); setEditingBlueprint(null) }}
+          readOnly={modalReadOnly}
+          onClose={() => { setModalOpen(false); setModalReadOnly(false); setEditingBlueprint(null) }}
           onSaved={() => {
             setModalOpen(false)
+            setModalReadOnly(false)
             setEditingBlueprint(null)
             setNotice(editingBlueprint ? 'Đã cập nhật bản nháp Khung kế hoạch học vụ.' : 'Đã tạo bản nháp Khung kế hoạch học vụ mới.')
             void load()

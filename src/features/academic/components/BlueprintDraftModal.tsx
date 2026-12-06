@@ -22,6 +22,7 @@ interface BlueprintDraftModalProps {
   leadDepartmentId: number
   departments?: ReadonlyArray<DepartmentOption>
   editing?: api.AcademicBlueprintDto | null
+  readOnly?: boolean
   onClose: () => void
   onSaved: (saved: api.AcademicBlueprintDto) => void
 }
@@ -63,6 +64,7 @@ export function BlueprintDraftModal({
   leadDepartmentId,
   departments = [],
   editing,
+  readOnly = false,
   onClose,
   onSaved,
 }: BlueprintDraftModalProps) {
@@ -165,6 +167,10 @@ export function BlueprintDraftModal({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
+    if (readOnly) {
+      onClose()
+      return
+    }
     setError(null)
     if (!name.trim()) {
       setError('Vui lòng nhập tên hiển thị cho Khung kế hoạch học vụ.')
@@ -293,12 +299,24 @@ export function BlueprintDraftModal({
         .sort((a, b) => b.versionNumber - a.versionNumber)[0] ?? null
     : null
 
+  const locked = busy || readOnly
+  const modalTitle = readOnly && editing
+    ? `Chi tiết Khung kế hoạch ${editing.code} v${editing.version}`
+    : isEdit
+      ? `Chỉnh sửa Khung kế hoạch ${editing?.code} v${editing?.version}`
+      : 'Tạo bản nháp Khung kế hoạch học vụ'
+  const modalDescription = readOnly
+    ? editing?.status === 'PUBLISHED'
+      ? 'Bản đã công bố (bất biến — chế độ chỉ xem). Nếu cần điều chỉnh, hãy đóng cửa sổ này và bấm "Nhân bản" để tạo phiên bản mới.'
+      : 'Chế độ chỉ xem chi tiết cấu hình khung kế hoạch học vụ.'
+    : 'Thiết lập khung lộ trình chuẩn hóa cho từng loại đồ án. Sau khi công bố, hệ thống sẽ gửi thông báo cho sinh viên và tự động sinh lịch kiểm tra, mốc tiến độ và đợt Sprint ngay khi đồ án bắt đầu chạy.'
+
   return (
     <Modal
       open
       className="max-w-3xl"
-      title={isEdit ? `Chỉnh sửa Khung kế hoạch ${editing?.code} v${editing?.version}` : 'Tạo bản nháp Khung kế hoạch học vụ'}
-      description="Thiết lập khung lộ trình 4 tháng chuẩn hóa cho từng loại đồ án. Sau khi công bố, hệ thống sẽ gửi thông báo cho sinh viên và tự động sinh lịch kiểm tra, đợt Sprint và công việc lõi ngay khi đồ án bắt đầu chạy."
+      title={modalTitle}
+      description={modalDescription}
       busy={busy}
       onClose={onClose}
     >
@@ -309,6 +327,7 @@ export function BlueprintDraftModal({
           </div>
         )}
 
+        <fieldset disabled={locked} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1">
             <span className="font-medium text-ink">Đường chạy học vụ</span>
@@ -625,14 +644,16 @@ export function BlueprintDraftModal({
                 Ngay khi đồ án kích hoạt, hệ thống sẽ tạo sẵn các đợt Sprint và bộ mốc từ <strong>Mẫu mốc tiến độ</strong> đã chọn (hoặc mẫu gắn trên kỳ Thực hiện). Hệ thống <strong>không tạo sẵn công việc (task)</strong> — Trưởng nhóm sẽ tự tạo và phân công task trong từng mốc.
               </p>
             </div>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={addSprint}
-              className="rounded-md border border-hairline bg-card px-2.5 py-1 text-xs font-medium text-ink hover:bg-canvas"
-            >
-              + Thêm Sprint mẫu
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={addSprint}
+                className="rounded-md border border-hairline bg-card px-2.5 py-1 text-xs font-medium text-ink hover:bg-canvas"
+              >
+                + Thêm Sprint mẫu
+              </button>
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -669,17 +690,19 @@ export function BlueprintDraftModal({
                     className="mt-0.5 w-full rounded border border-hairline bg-canvas px-2 py-1"
                   />
                 </label>
-                <div className="sm:col-span-1 flex justify-end">
-                  <button
-                    type="button"
-                    disabled={busy || sprints.length <= 1}
-                    onClick={() => removeSprint(idx)}
-                    aria-label={`Xóa Sprint mẫu ${idx + 1}`}
-                    className="min-h-10 rounded border border-status-error-border px-2.5 py-1 text-xs text-status-error-text hover:bg-status-error-bg disabled:opacity-40"
-                  >
-                    Xóa
-                  </button>
-                </div>
+                {!readOnly && (
+                  <div className="sm:col-span-1 flex justify-end">
+                    <button
+                      type="button"
+                      disabled={busy || sprints.length <= 1}
+                      onClick={() => removeSprint(idx)}
+                      aria-label={`Xóa Sprint mẫu ${idx + 1}`}
+                      className="min-h-10 rounded border border-status-error-border px-2.5 py-1 text-xs text-status-error-text hover:bg-status-error-bg disabled:opacity-40"
+                    >
+                      Xóa
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -716,20 +739,22 @@ export function BlueprintDraftModal({
                   Bắt buộc có tối thiểu 1 sản phẩm chứng minh 2 ngành IT và Marketing thật sự phối hợp với nhau, phủ từ cổng G1–G3 đến cuối kỳ (FINAL).
                 </p>
               </div>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  setIntegrationDeliverables(prev => [
-                    ...prev,
-                    { code: `INT-0${prev.length + 1}`, title: '', stages: ['G1', 'G2', 'G3', 'FINAL'] },
-                  ])
-                  setIntStagesRaw(prev => [...prev, 'G1, G2, G3, FINAL'])
-                }}
-                className="rounded border border-hairline bg-card px-2 py-1 text-xs font-semibold text-primary hover:bg-primary-subtle"
-              >
-                + Thêm đầu ra INT
-              </button>
+              {!readOnly && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setIntegrationDeliverables(prev => [
+                      ...prev,
+                      { code: `INT-0${prev.length + 1}`, title: '', stages: ['G1', 'G2', 'G3', 'FINAL'] },
+                    ])
+                    setIntStagesRaw(prev => [...prev, 'G1, G2, G3, FINAL'])
+                  }}
+                  className="rounded border border-hairline bg-card px-2 py-1 text-xs font-semibold text-primary hover:bg-primary-subtle"
+                >
+                  + Thêm đầu ra INT
+                </button>
+              )}
             </div>
             {integrationDeliverables.map((item, idx) => (
               <div key={idx} className="grid gap-2 rounded border border-hairline bg-card p-2.5 sm:grid-cols-6">
@@ -780,7 +805,7 @@ export function BlueprintDraftModal({
                       }}
                       className="w-full rounded border border-hairline bg-canvas px-2 py-1.5 font-mono"
                     />
-                    {integrationDeliverables.length > 1 && (
+                    {!readOnly && integrationDeliverables.length > 1 && (
                       <button
                         type="button"
                         disabled={busy}
@@ -799,10 +824,17 @@ export function BlueprintDraftModal({
             ))}
           </div>
         )}
+        </fieldset>
 
         <div className="flex justify-end gap-2 border-t border-hairline pt-3">
-          <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>Hủy</Button>
-          <Button type="submit" disabled={busy}>{isEdit ? 'Lưu thay đổi' : 'Tạo bản nháp'}</Button>
+          {readOnly ? (
+            <Button type="button" variant="secondary" onClick={onClose}>Đóng</Button>
+          ) : (
+            <>
+              <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>Hủy</Button>
+              <Button type="submit" disabled={busy}>{isEdit ? 'Lưu thay đổi' : 'Tạo bản nháp'}</Button>
+            </>
+          )}
         </div>
       </form>
     </Modal>

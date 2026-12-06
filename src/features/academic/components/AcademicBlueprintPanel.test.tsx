@@ -301,6 +301,13 @@ describe('AcademicBlueprintPanel', () => {
     expect(await screen.findByText(/Mẫu mốc: Đồ án tốt nghiệp 16 tuần/)).toBeTruthy()
     expect(screen.queryByText(/công việc lõi khóa xóa/)).toBeNull()
 
+    // Published blueprint can be inspected in read-only detail mode
+    fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết' }))
+    expect(await screen.findByText('Chi tiết Khung kế hoạch BP-ITMKT-60004 v1')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Lưu thay đổi' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '+ Thêm Sprint mẫu' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng' }))
+
     fireEvent.click(screen.getByRole('button', { name: 'Tạo Blueprint' }))
     await waitFor(() => expect(screen.getByLabelText('Chọn mẫu mốc tiến độ')).toBeTruthy())
     fireEvent.change(screen.getByPlaceholderText(/VD: Khung kế hoạch/), { target: { value: 'Khung IT không task sẵn' } })
