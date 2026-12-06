@@ -300,7 +300,11 @@ export function SupervisorSelectionPage() {
             ) : (
               <>
                 <ul className="divide-y divide-hairline">
-                  {candidatePager.paginatedItems.map((candidate) => (
+                  {candidatePager.paginatedItems.map((candidate) => {
+                    const effectiveLimit = candidate.profileLimit != null && candidate.profileLimit > 0
+                      ? Math.min(candidate.profileLimit, candidate.semesterLimit)
+                      : candidate.semesterLimit
+                    return (
                     <li key={candidate.id} className="grid gap-3 py-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
                       <div className="flex min-w-0 items-start gap-3">
                         <Avatar name={candidate.fullName} size="md" />
@@ -308,7 +312,7 @@ export function SupervisorSelectionPage() {
                           <div className="flex flex-wrap items-center gap-2">
                             <h3 className="font-semibold text-ink">{candidate.fullName}</h3>
                             <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${candidate.remainingSlots > 0 ? 'border-status-success-border bg-status-success-bg text-status-success-text' : 'border-hairline bg-canvas text-ink-muted'}`}>
-                              Còn {candidate.remainingSlots}/{candidate.semesterLimit} vị trí
+                              Còn {candidate.remainingSlots}/{effectiveLimit} vị trí
                             </span>
                           </div>
                           <p className="mt-0.5 text-xs text-ink-muted">{candidate.departmentName} · Đang hướng dẫn {candidate.activeProjects} đồ án</p>
@@ -320,7 +324,8 @@ export function SupervisorSelectionPage() {
                         {slotOptions.length > 1 ? `Chọn cho ${activeSlot?.label}` : 'Chọn giảng viên'}
                       </Button>
                     </li>
-                  ))}
+                    )
+                  })}
                 </ul>
                 {candidatePager.showPagination && (
                   <div className="mt-3 border-t border-hairline pt-3">
