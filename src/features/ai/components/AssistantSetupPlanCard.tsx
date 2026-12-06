@@ -24,6 +24,59 @@ import {
   TASK_SUB_STATUS_GROUPS,
   type ProjectLabelDto,
 } from '../../../services/api/project-labels.api'
+import { services } from '../../../services/service-gateway'
+import type { ProjectMajorDto, TeamMemberDto } from '../../../types/backend'
+
+const normalizeText = (value: string) =>
+  value.normalize('NFC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('vi')
+
+const foldText = (value: string) =>
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+
+const matchMemberByName = (members: readonly TeamMemberDto[], rawName: string): TeamMemberDto | undefined => {
+  const trimmed = rawName.trim()
+  if (!trimmed) return undefined
+  const norm = normalizeText(trimmed)
+  const exact = members.filter(m => normalizeText(m.fullName) === norm)
+  if (exact.length === 1) return exact[0]
+  if (exact.length > 1) return undefined
+  const folded = foldText(trimmed)
+  const byFolded = members.filter(m => foldText(m.fullName) === folded)
+  return byFolded.length === 1 ? byFolded[0] : undefined
+}
+
+const resolveMajorIdByName = (majors: readonly ProjectMajorDto[], rawName?: string | null): number | null => {
+  if (!rawName?.trim()) return null
+  const norm = normalizeText(rawName)
+  const folded = foldText(rawName)
+  const matched = majors.find(
+    m =>
+      normalizeText(m.majorName) === norm ||
+      normalizeText(m.majorCode) === norm ||
+      foldText(m.majorName) === folded ||
+      foldText(m.majorCode) === folded,
+  )
+  return matched?.majorId ?? null
+}
+
+const resolveTaskMemberIds = (task: AssistantSetupTask, members: readonly TeamMemberDto[]): number[] => {
+  if (members.length === 0) return []
+  const validIds = new Set(members.map(m => m.userId))
+  if (Array.isArray(task.assigneeUserIds) && task.assigneeUserIds.length > 0) {
+    const kept = [...new Set(task.assigneeUserIds.filter(id => validIds.has(id)))]
+    if (kept.length > 0) return kept
+  }
+  const matchedIds = (task.assigneeNames ?? [])
+    .map(name => matchMemberByName(members, name)?.userId)
+    .filter((id): id is number => typeof id === 'number')
+  return [...new Set(matchedIds)]
+}
 
 const FALLBACK_SETUP_LABELS: Array<{ slug: string; name: string }> = [
   { slug: 'documentation', name: 'Documentation' },
@@ -69,9 +122,18 @@ export function AssistantProjectSetupCard({
     plan.deliverables.map(d => ({ ...d, selected: true })),
   )
   const [tasks, setTasks] = useState<Selectable<AssistantSetupTask>[]>(() =>
-    plan.tasks.map(t => ({ ...t, labels: t.labels ?? [], supportingMajorNames: t.supportingMajorNames ?? [], selected: true })),
+    plan.tasks.map(t => ({
+      ...t,
+      assigneeNames: t.assigneeNames ?? [],
+      assigneeUserIds: t.assigneeUserIds ?? null,
+      labels: t.labels ?? [],
+      supportingMajorNames: t.supportingMajorNames ?? [],
+      selected: true,
+    })),
   )
   const [projectLabels, setProjectLabels] = useState<ProjectLabelDto[]>([])
+  const [teamMembers, setTeamMembers] = useState<TeamMemberDto[]>([])
+  const [projectMajors, setProjectMajors] = useState<ProjectMajorDto[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [applied, setApplied] = useState<ApplyProjectSetupResult | null>(null)
@@ -83,6 +145,35 @@ export function AssistantProjectSetupCard({
     void listProjectLabels(projectId, controller.signal)
       .then(items => { if (!controller.signal.aborted && Array.isArray(items)) setProjectLabels(items) })
       .catch(() => { /* Optional project label catalog */ })
+
+    if (typeof services?.project?.getProject === 'function') {
+      void services.project.getProject(projectId)
+        .then(async project => {
+          if (controller.signal.aborted || !project) return
+          if (Array.isArray(project.majors)) setProjectMajors(project.majors)
+          if (project.teamId && typeof services?.team?.getTeam === 'function') {
+            const team = await services.team.getTeam(project.teamId).catch(() => null)
+            if (controller.signal.aborted || !team || !Array.isArray(team.members)) return
+            const activeMembers = team.members.filter(m => Boolean(m?.fullName?.trim()))
+            setTeamMembers(activeMembers)
+            if (activeMembers.length > 0) {
+              const memberById = new Map(activeMembers.map(m => [m.userId, m]))
+              setTasks(prev => prev.map(task => {
+                const resolvedIds = resolveTaskMemberIds(task, activeMembers)
+                if (resolvedIds.length === 0) return task
+                return {
+                  ...task,
+                  assigneeUserIds: resolvedIds,
+                  assigneeNames: resolvedIds
+                    .map(id => memberById.get(id)?.fullName)
+                    .filter((name): name is string => Boolean(name)),
+                }
+              }))
+            }
+          }
+        })
+        .catch(() => { /* Optional project/team context for interactive member picker */ })
+    }
     return () => controller.abort()
   }, [projectId])
 
@@ -90,9 +181,71 @@ export function AssistantProjectSetupCard({
     idempotencyKey.current = makeUuid()
   }
 
+  const majorCodeById = useMemo(
+    () => new Map(projectMajors.map(m => [m.majorId, m.majorCode || m.majorName])),
+    [projectMajors],
+  )
+
+  const toggleTaskAssignee = (taskIdx: number, member: TeamMemberDto) => {
+    resetIdempotency()
+    const memberById = new Map(teamMembers.map(m => [m.userId, m]))
+    setTasks(list => list.map((task, i) => {
+      if (i !== taskIdx) return task
+      const currentIds = resolveTaskMemberIds(task, teamMembers)
+      const nextIds = currentIds.includes(member.userId)
+        ? currentIds.filter(id => id !== member.userId)
+        : [...currentIds, member.userId]
+      return {
+        ...task,
+        assigneeUserIds: nextIds,
+        assigneeNames: nextIds
+          .map(id => memberById.get(id)?.fullName)
+          .filter((name): name is string => Boolean(name)),
+      }
+    }))
+  }
+
+  const autoBalanceAssignees = () => {
+    if (teamMembers.length === 0) return
+    resetIdempotency()
+    const loadById = new Map<number, number>(teamMembers.map(m => [m.userId, 0]))
+    const orderById = new Map<number, number>(teamMembers.map((m, idx) => [m.userId, idx]))
+    setTasks(list => list.map(task => {
+      if (!task.selected) return task
+      const targetMajorId = resolveMajorIdByName(projectMajors, task.primaryMajorName)
+      const majorPool = targetMajorId != null
+        ? teamMembers.filter(m => m.majorId === targetMajorId)
+        : []
+      const pool = majorPool.length > 0 ? majorPool : teamMembers
+      const chosen = [...pool].sort((a, b) =>
+        (loadById.get(a.userId) ?? 0) - (loadById.get(b.userId) ?? 0)
+        || (orderById.get(a.userId) ?? 0) - (orderById.get(b.userId) ?? 0),
+      )[0]
+      if (!chosen) return task
+      loadById.set(chosen.userId, (loadById.get(chosen.userId) ?? 0) + 1)
+      return {
+        ...task,
+        assigneeUserIds: [chosen.userId],
+        assigneeNames: [chosen.fullName],
+      }
+    }))
+  }
+
   const selectedMs = milestones.filter(m => m.selected)
   const selectedDel = deliverables.filter(d => d.selected)
   const selectedTasks = tasks.filter(t => t.selected)
+  const selectedAssignedCount = selectedTasks.filter(t =>
+    (t.assigneeUserIds?.length ?? 0) > 0 || t.assigneeNames.some(n => n.trim().length > 0),
+  ).length
+  const memberTaskCounts = useMemo(() => {
+    const counts = new Map<number, number>(teamMembers.map(m => [m.userId, 0]))
+    for (const task of selectedTasks) {
+      for (const uid of resolveTaskMemberIds(task, teamMembers)) {
+        counts.set(uid, (counts.get(uid) ?? 0) + 1)
+      }
+    }
+    return counts
+  }, [selectedTasks, teamMembers])
   const selectedCriteriaCount = selectedTasks.reduce((sum, t) => sum + t.acceptanceCriteria.filter(c => c.trim()).length, 0)
   const totalSelected = selectedMs.length + selectedDel.length + selectedTasks.length
 
@@ -108,17 +261,23 @@ export function AssistantProjectSetupCard({
           ...rest,
           acceptanceCriteria: rest.acceptanceCriteria.map(c => c.trim()).filter(Boolean),
         })),
-        tasks: selectedTasks.map(({ selected: _s, ...rest }) => ({
-          ...rest,
-          acceptanceCriteria: rest.acceptanceCriteria.map(c => c.trim()).filter(Boolean),
-          assigneeNames: rest.assigneeNames.map(n => n.trim()).filter(Boolean),
-          supportingMajorNames: (rest.supportingMajorNames ?? []).map(n => n.trim()).filter(Boolean),
-          labels: (rest.labels ?? []).map(l => l.trim().toLowerCase()).filter(Boolean),
-          taskCategory: rest.taskCategory?.trim() || null,
-          disciplineSubStatus: rest.disciplineSubStatus?.trim() || null,
-          handoffFlag: rest.handoffFlag?.trim() || 'NONE',
-          storyPoints: rest.storyPoints ?? null,
-        })),
+        tasks: selectedTasks.map(({ selected: _s, ...rest }) => {
+          const resolvedIds = teamMembers.length > 0
+            ? resolveTaskMemberIds(rest, teamMembers)
+            : (rest.assigneeUserIds ?? []).filter(id => Number.isInteger(id) && id > 0)
+          return {
+            ...rest,
+            acceptanceCriteria: rest.acceptanceCriteria.map(c => c.trim()).filter(Boolean),
+            assigneeNames: rest.assigneeNames.map(n => n.trim()).filter(Boolean),
+            assigneeUserIds: resolvedIds.length > 0 ? resolvedIds : null,
+            supportingMajorNames: (rest.supportingMajorNames ?? []).map(n => n.trim()).filter(Boolean),
+            labels: (rest.labels ?? []).map(l => l.trim().toLowerCase()).filter(Boolean),
+            taskCategory: rest.taskCategory?.trim() || null,
+            disciplineSubStatus: rest.disciplineSubStatus?.trim() || null,
+            handoffFlag: rest.handoffFlag?.trim() || 'NONE',
+            storyPoints: rest.storyPoints ?? null,
+          }
+        }),
       })
       setApplied(result)
     } catch (err) {
@@ -243,6 +402,34 @@ export function AssistantProjectSetupCard({
       {tab === 'tasks' && (
         <div className="assistant-setup-list">
           {tasks.length === 0 && <p className="assistant-setup-empty">Chưa có công việc đề xuất.</p>}
+          {teamMembers.length > 0 && tasks.length > 0 && (
+            <div className="assistant-setup-workload-bar" aria-label="Phân bổ công việc theo thành viên">
+              <div className="assistant-setup-workload-pills">
+                {teamMembers.map(member => {
+                  const count = memberTaskCounts.get(member.userId) ?? 0
+                  const majorCode = member.majorId != null && projectMajors.length > 1 ? majorCodeById.get(member.majorId) : null
+                  return (
+                    <span key={member.userId} className="assistant-setup-workload-pill">
+                      {member.fullName}{majorCode ? ` (${majorCode})` : ''}: <strong>{count}</strong>
+                    </span>
+                  )
+                })}
+                {selectedTasks.length > selectedAssignedCount && (
+                  <span className="assistant-setup-workload-pill is-warn">
+                    Chưa phân công: <strong>{selectedTasks.length - selectedAssignedCount}</strong>
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                className="assistant-setup-balance-btn"
+                disabled={busy || selectedTasks.length === 0}
+                onClick={autoBalanceAssignees}
+              >
+                Tự chia đều thành viên
+              </button>
+            </div>
+          )}
           {tasks.map((task, idx) => (
             <article key={task.tempKey || idx} className={`assistant-setup-item ${task.selected ? '' : 'is-muted'}`}>
               <div className="assistant-setup-item-row">
@@ -260,13 +447,39 @@ export function AssistantProjectSetupCard({
               <input aria-label={`Tên công việc ${idx + 1}`} value={task.title} disabled={busy || !task.selected} maxLength={255} onChange={e => { resetIdempotency(); setTasks(list => list.map((x, i) => i === idx ? { ...x, title: e.target.value } : x)) }} />
               {task.description && <p className="assistant-setup-note">{task.description}</p>}
               <div className="assistant-setup-tags">
-                {task.assigneeNames.length > 0 && <span>Phụ trách: {task.assigneeNames.join(', ')}</span>}
+                {task.assigneeNames.length > 0
+                  ? <span>Phụ trách: {task.assigneeNames.join(', ')}</span>
+                  : <span className="assistant-setup-tag-warn">Chưa phân công</span>}
                 {task.primaryMajorName && <span>Ngành chính: {task.primaryMajorName}</span>}
                 {!!task.supportingMajorNames?.length && <span>Hỗ trợ: {task.supportingMajorNames.join(', ')}</span>}
                 {handoffFlagShortLabel(task.handoffFlag) && <span>Cờ: {handoffFlagShortLabel(task.handoffFlag)}</span>}
                 {task.storyPoints != null && <span>{task.storyPoints} SP</span>}
                 {task.dependsOnRefs.length > 0 && <span>Sau: {task.dependsOnRefs.join(', ')}</span>}
               </div>
+              {teamMembers.length > 0 && (
+                <div className="assistant-quick-assignees mt-1" role="group" aria-label={`Phân công công việc ${idx + 1}`}>
+                  <span className="assistant-quick-assignees-label">Người phụ trách</span>
+                  <div className="assistant-quick-assignee-chips">
+                    {teamMembers.map(member => {
+                      const activeIds = resolveTaskMemberIds(task, teamMembers)
+                      const active = activeIds.includes(member.userId)
+                      const majorCode = member.majorId != null && projectMajors.length > 1 ? majorCodeById.get(member.majorId) : null
+                      return (
+                        <button
+                          key={member.userId}
+                          type="button"
+                          aria-pressed={active}
+                          disabled={busy || !task.selected}
+                          className={`assistant-quick-assignee-chip${active ? ' is-selected' : ''}`}
+                          onClick={() => toggleTaskAssignee(idx, member)}
+                        >
+                          {active ? '✓ ' : ''}{member.fullName}{majorCode ? ` (${majorCode})` : ''}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
               <div className="assistant-quick-task-row mt-1.5">
                 <label className="assistant-setup-sublabel">
                   Nhóm hạng mục
@@ -386,7 +599,8 @@ export function AssistantProjectSetupCard({
       <footer className="assistant-setup-footer">
         <p>
           Đã chọn: <strong>{selectedMs.length} mốc</strong> · <strong>{selectedDel.length} tài liệu</strong> ·{' '}
-          <strong>{selectedTasks.length} công việc</strong> ({selectedCriteriaCount} tiêu chí).
+          <strong>{selectedTasks.length} công việc</strong>
+          {selectedTasks.length > 0 ? ` (đã phân công ${selectedAssignedCount}/${selectedTasks.length} · ${selectedCriteriaCount} tiêu chí)` : ` (${selectedCriteriaCount} tiêu chí)`}.
         </p>
         {canApply && projectId ? (
           <button type="button" className="assistant-setup-apply" disabled={busy || totalSelected === 0} onClick={() => void apply()}>

@@ -7,6 +7,8 @@ import { HttpError } from '../../../services/http/http-client'
 const mocks = vi.hoisted(() => ({
   applyProjectAiSetup: vi.fn(),
   applyRubricAiSetup: vi.fn(),
+  getProject: vi.fn(),
+  getTeam: vi.fn(),
 }))
 
 vi.mock('../academic-ai-api', () => ({
@@ -14,7 +16,18 @@ vi.mock('../academic-ai-api', () => ({
   applyRubricAiSetup: mocks.applyRubricAiSetup,
 }))
 
-beforeEach(() => { vi.clearAllMocks() })
+vi.mock('../../../services/service-gateway', () => ({
+  services: {
+    project: { getProject: mocks.getProject },
+    team: { getTeam: mocks.getTeam },
+  },
+}))
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.getProject.mockResolvedValue(null)
+  mocks.getTeam.mockResolvedValue(null)
+})
 afterEach(cleanup)
 
 const projectPlan: AssistantProjectSetupPlan = {
@@ -143,5 +156,72 @@ it('displays and edits 5-axis taxonomy, labels, and storyPoints on setup tasks b
       storyPoints: 5,
       supportingMajorNames: ['Software Engineering'],
     })],
+  }))
+})
+
+it('loads project team members, allows toggling and auto-balancing assignees, and submits assigneeUserIds', async () => {
+  mocks.getProject.mockResolvedValue({
+    id: 9,
+    teamId: 42,
+    majors: [
+      { id: 1, majorId: 10, majorCode: 'SE', majorName: 'Software Engineering' },
+      { id: 2, majorId: 20, majorCode: 'MKT', majorName: 'Marketing' },
+    ],
+  })
+  mocks.getTeam.mockResolvedValue({
+    id: 42,
+    members: [
+      { userId: 101, fullName: 'Nguyễn Quang Khải', majorId: 10, isEligibleStudent: true, isLeader: true },
+      { userId: 102, fullName: 'Võ Văn Tín', majorId: 10, isEligibleStudent: true, isLeader: false },
+      { userId: 103, fullName: 'Trần Thảo Vy', majorId: 20, isEligibleStudent: true, isLeader: false },
+    ],
+  })
+  mocks.applyProjectAiSetup.mockResolvedValue({
+    projectId: 9, replay: false, milestonesCreated: 1, deliverablesCreated: 0, tasksCreated: 2,
+    taskCriteriaCreated: 2, dependenciesCreated: 0, items: [], warnings: [],
+  })
+
+  const unassignedPlan: AssistantProjectSetupPlan = {
+    summary: 'Kế hoạch chưa gán người phụ trách',
+    milestones: projectPlan.milestones,
+    deliverables: [],
+    tasks: [
+      { tempKey: 'T1', title: 'Xây dựng API', description: 'REST API', priority: 'HIGH', milestoneRef: 'M1', assigneeNames: [], primaryMajorName: 'Software Engineering', acceptanceCriteria: ['Pass test'], dependsOnRefs: [] },
+      { tempKey: 'T2', title: 'Chiến dịch Marketing', description: 'Kế hoạch kênh', priority: 'MEDIUM', milestoneRef: 'M1', assigneeNames: [], primaryMajorName: 'Marketing', acceptanceCriteria: ['Có KPI'], dependsOnRefs: [] },
+    ],
+    warnings: [],
+  }
+
+  render(<AssistantProjectSetupCard projectId={9} runId={88} plan={unassignedPlan} canApply />)
+
+  // Wait for team members workload bar & interactive member chips
+  expect(await screen.findByLabelText('Phân bổ công việc theo thành viên')).toBeTruthy()
+  expect(screen.getAllByText('Chưa phân công').length).toBe(2)
+
+  // Click auto-balance -> matches SE member to T1 and MKT member to T2
+  fireEvent.click(screen.getByRole('button', { name: 'Tự chia đều thành viên' }))
+
+  // Also add Võ Văn Tín onto Task 1 manually
+  const task1Group = screen.getByRole('group', { name: 'Phân công công việc 1' })
+  const tinChip = Array.from(task1Group.querySelectorAll('button')).find(b => b.textContent?.includes('Võ Văn Tín'))
+  expect(tinChip).toBeTruthy()
+  fireEvent.click(tinChip!)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Tự động áp dụng vào đồ án' }))
+  expect(await screen.findByText('Đã thiết lập tự động vào đồ án')).toBeTruthy()
+
+  expect(mocks.applyProjectAiSetup).toHaveBeenCalledWith(9, expect.objectContaining({
+    tasks: [
+      expect.objectContaining({
+        tempKey: 'T1',
+        assigneeNames: ['Nguyễn Quang Khải', 'Võ Văn Tín'],
+        assigneeUserIds: [101, 102],
+      }),
+      expect.objectContaining({
+        tempKey: 'T2',
+        assigneeNames: ['Trần Thảo Vy'],
+        assigneeUserIds: [103],
+      }),
+    ],
   }))
 })

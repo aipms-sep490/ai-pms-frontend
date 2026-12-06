@@ -85,6 +85,7 @@ export interface AssistantSetupTask {
   startAt?: string | null
   dueAt?: string | null
   assigneeNames: string[]
+  assigneeUserIds?: number[] | null
   primaryMajorName?: string | null
   supportingMajorNames?: string[] | null
   taskCategory?: string | null
