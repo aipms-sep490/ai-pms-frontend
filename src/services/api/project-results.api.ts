@@ -1,4 +1,8 @@
 import { HttpError, httpGet, httpGetBlob, httpPost, httpPut } from '../http/http-client'
+import type { ExternalResultDto } from './external-portals.api'
+
+export const getExternalResult = (projectId: number, signal?: AbortSignal) =>
+  httpGet<ExternalResultDto>(`/projects/${projectId}/external-result`, signal)
 import type { PagedResult } from '../../types/backend'
 import type { BatchPublishResult, ProjectResult, ResultPolicy, ResultPreview, ResultRevisionSummary, StudentDefenseAbsence, StudentResult } from '../../features/results/result-types'
 
