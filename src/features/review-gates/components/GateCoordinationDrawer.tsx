@@ -635,7 +635,7 @@ export function GateCoordinationDrawer({
                               return (
                                 <span
                                   key={code}
-                                  className={`inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-semibold border ${
+                                  className={`inline-flex items-center rounded px-1.5 py-0.5 text-xs font-semibold border ${
                                     assignedOnCode
                                       ? 'border-status-success-border bg-status-success-bg text-status-success-text'
                                       : 'border-hairline bg-card text-ink-muted'

@@ -1,4 +1,5 @@
 import { HttpError, httpGet, httpGetBlob, httpPatch, httpPost, httpPut } from '../../services/http/http-client'
+import type { ExternalPortalsDto } from '../../services/api/external-portals.api'
 import type { PagedResult } from '../../types/backend'
 
 export interface MentorFinalReviewDto {
@@ -17,6 +18,32 @@ export interface EdunextReceiptDto {
   submissionUrl?: string | null
   receiptCode?: string | null
   submittedAt?: string | null
+}
+
+export interface FinalHandoverLockStatusDto {
+  projectId: number
+  projectStatus: string
+  lockWorkflowStatus: 'OPEN' | 'PENDING_MENTOR_CHECK' | 'PENDING_SUPERVISOR_LOCK' | 'LOCKED' | string
+  lockRequestedBy?: number | null
+  lockRequestedAt?: string | null
+  lockedBySupervisorId?: number | null
+  forceLockedBy?: number | null
+  forceLockReason?: string | null
+  coldManifestSha256?: string | null
+  finalSubmissionId?: number | null
+  coldPackageId?: number | null
+  draftConcurrencyToken?: string | null
+  blockers?: string[] | null
+  hasG3Checklist?: boolean
+  lastReturnReason?: string | null
+  lastReturnedAt?: string | null
+  draftNotes?: string | null
+  activeMemberCount?: number
+  submissionCycle?: number
+  boxVotingStatus?: string | null
+  mentorReviews?: MentorFinalReviewDto[] | null
+  edunextReceipt?: EdunextReceiptDto | null
+  externalPortals?: ExternalPortalsDto | null
 }
 
 export interface FinalPeriod { id: number; name: string; status: string; startAt: string; endAt: string; canPrepareDraft: boolean; blockers: string[] }
@@ -81,10 +108,13 @@ async function optional<T>(request: Promise<T>): Promise<T | null> {
 
 export const getFinalPeriods = (projectId: number, page = 1) => httpGet<PagedResult<FinalPeriod>>(`${root(projectId)}/final-submission-periods?page=${page}&pageSize=100`)
 
+export const getFinalHandoverLockStatus = (projectId: number, signal?: AbortSignal) =>
+  httpGet<FinalHandoverLockStatusDto>(`${root(projectId)}/final-submission/lock-status`, signal)
+
 export const mentorReviewFinalSubmission = (
   projectId: number,
   input: { decision: 'APPROVE_MENTOR_CHECK' | 'RETURN_TO_OPEN'; notes?: string | null; concurrencyToken?: string | null },
-) => httpPost<unknown>(`${root(projectId)}/final-submission/mentor-review`, input)
+) => httpPost<FinalHandoverLockStatusDto>(`${root(projectId)}/final-submission/mentor-review`, input)
 
 export const saveEdunextReceipt = (
   projectId: number,

@@ -1017,7 +1017,7 @@ export function ReviewGateGovernancePage() {
                                 </div>
                               ) : tier === 'ACTIVE_OTHER' && usage ? (
                                 <div className="space-y-1">
-                                  <span className="inline-flex items-center gap-1.5 rounded-full border border-status-info-border bg-status-info-bg px-2.5 py-0.5 text-xs font-semibold text-status-info-text">
+                                  <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary-subtle px-2.5 py-0.5 text-xs font-semibold text-primary">
                                     Dùng ở kỳ khác
                                   </span>
                                   <div className="text-xs text-ink-muted">

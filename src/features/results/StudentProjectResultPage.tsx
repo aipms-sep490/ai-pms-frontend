@@ -80,10 +80,16 @@ function ExternalFapResultPanel({ project }: { project: ProjectDto }) {
   }
 
   if (error) {
-    return <InlineAlert tone="danger" title="Không thể tải kết quả">{error}</InlineAlert>
+    return (
+      <InlineAlert tone="error">
+        <p className="font-semibold">Không thể tải kết quả</p>
+        <p className="mt-0.5">{error}</p>
+      </InlineAlert>
+    )
   }
 
   const fapUrl = data?.fapPortalUrl || 'https://fap.fpt.edu.vn'
+  const syncLabel = data?.connectionStatus === 'SYNCED' ? 'Đã đồng bộ FAP' : 'Chờ kết nối FAP'
 
   return (
     <section className="rounded-2xl border border-hairline bg-card p-8 shadow-xs space-y-5">
@@ -93,13 +99,16 @@ function ExternalFapResultPanel({ project }: { project: ProjectDto }) {
           <h2 className="mt-1 text-xl font-bold text-ink">{project.title}</h2>
         </div>
         <span className="inline-flex items-center whitespace-nowrap rounded-full border border-hairline bg-canvas px-3 py-1 text-xs font-semibold text-ink-soft">
-          {data?.connectionStatus === 'SYNCED' ? 'Đã đồng bộ FAP' : 'Chờ kết nối FAP'}
+          {syncLabel}
         </span>
       </div>
 
-      <InlineAlert tone="info" title="Kết quả tốt nghiệp được công bố trên FAP">
-        {data?.message ||
-          'Điểm số chính thức được Phòng Khảo thí nhập trên Verify và công bố tại cổng FAP của Đại học FPT. AI-PMS không hiển thị điểm số nội bộ.'}
+      <InlineAlert tone="info">
+        <p className="font-semibold">Kết quả tốt nghiệp được công bố trên FAP</p>
+        <p className="mt-1">
+          {data?.message ||
+            'Điểm số chính thức được Phòng Khảo thí nhập trên hệ thống Khảo thí và công bố tại cổng FAP của Đại học FPT. AI-PMS không hiển thị điểm số nội bộ.'}
+        </p>
       </InlineAlert>
 
       <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -112,7 +121,8 @@ function ExternalFapResultPanel({ project }: { project: ProjectDto }) {
           Mở cổng FAP ↗
         </a>
         <span className="text-xs text-ink-muted">
-          Nguồn: {data?.provider ?? 'FAP'} · Trạng thái: {data?.connectionStatus ?? 'NOT_CONNECTED'}
+          Nguồn: {data?.provider ?? 'FAP'} · Trạng thái: {syncLabel}
+          {data?.lastSyncedAt ? ` · Cập nhật: ${new Date(data.lastSyncedAt).toLocaleString('vi-VN')}` : ''}
         </span>
       </div>
     </section>

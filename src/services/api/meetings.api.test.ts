@@ -43,11 +43,17 @@ describe('Meetings HTTP contract', () => {
     const fetch = vi.fn().mockResolvedValueOnce(response({ members: [{ userId: 9, fullName: 'Khang', isLeader: true }] }))
       .mockResolvedValueOnce(response({ items: [{ supervisorUserId: 6, supervisorName: 'GVHD', endedAt: null }, { supervisorUserId: 7, supervisorName: 'Cũ', endedAt: '2026-01-01' }], totalPages: 2 }))
       .mockResolvedValueOnce(response({ items: [{ supervisorUserId: 6, supervisorName: 'GVHD', endedAt: null }, { supervisorUserId: 8, supervisorName: 'GVHD 2', endedAt: null }], totalPages: 2 }))
+      .mockResolvedValueOnce(response([]))
     vi.stubGlobal('fetch', fetch)
     expect((await api.getMeetingCandidates(2, 3)).candidates).toEqual([
       { userId: 9, fullName: 'Khang', role: 'Trưởng nhóm' }, { userId: 6, fullName: 'GVHD', role: 'Giảng viên hướng dẫn' }, { userId: 8, fullName: 'GVHD 2', role: 'Giảng viên hướng dẫn' },
     ])
-    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/v1/teams/3', '/api/v1/projects/2/supervisor-assignments?page=1&pageSize=100', '/api/v1/projects/2/supervisor-assignments?page=2&pageSize=100'])
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      '/api/v1/teams/3',
+      '/api/v1/projects/2/supervisor-assignments?page=1&pageSize=100',
+      '/api/v1/projects/2/supervisor-assignments?page=2&pageSize=100',
+      '/api/v1/projects/2/meetings/reviewer-candidates',
+    ])
   })
   it('propagates conflicts without automatically repeating a mutation', async () => {
     const fetch = vi.fn().mockResolvedValue({ ok: false, status: 409, json: async () => ({ title: 'Conflict' }) })
@@ -84,11 +90,12 @@ describe('Meetings HTTP contract', () => {
   it('continues with current supervisors when the roster endpoint denies access', async () => {
     const fetch = vi.fn().mockResolvedValueOnce({ ok: false, status: 403, json: async () => ({ title: 'Forbidden' }) })
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ items: [{ supervisorUserId: 6, supervisorName: 'GVHD', endedAt: null }], totalPages: 1 }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => [] })
     vi.stubGlobal('fetch', fetch)
     const result = await api.getMeetingCandidates(2, 3)
     expect(result.candidates).toEqual([{ userId: 6, fullName: 'GVHD', role: 'Giảng viên hướng dẫn' }])
     expect(result.notice).toContain('Không thể tải đầy đủ danh sách sinh viên của nhóm')
-    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(fetch).toHaveBeenCalledTimes(3)
   })
   it('does not disguise network failures as an empty roster', async () => {
     const fetch = vi.fn().mockRejectedValue(new TypeError('Offline'))

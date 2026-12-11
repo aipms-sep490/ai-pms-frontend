@@ -295,7 +295,7 @@ export function MilestoneDetailPage() {
               </div>
               <div className="ex-padding ex-stack">
                 <div className="rounded-lg border border-hairline bg-canvas p-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Mô tả & mục tiêu mốc</p>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Mô tả & mục tiêu mốc</p>
                   <p className="ex-prose mt-1.5 whitespace-pre-line text-sm leading-relaxed text-ink">
                     {selected.description?.trim() || 'Chưa có mô tả cho mốc này.'}
                   </p>
