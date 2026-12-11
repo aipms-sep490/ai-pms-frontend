@@ -404,7 +404,7 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
               </span>
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-ink">{item.title}</p>
-                <p className="mt-0.5 text-[11px] text-ink-muted">{item.desc}</p>
+                <p className="mt-0.5 text-xs text-ink-muted">{item.desc}</p>
               </div>
             </li>
           ))}
@@ -464,7 +464,7 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
                     {selectedVerId ? 'check_circle' : 'radio_button_unchecked'}
                   </span>
                   <strong className="text-ink">{item.title}</strong>
-                  <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                  <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${
                     isRequired
                       ? 'border-status-warning-border bg-status-warning-bg text-status-warning-text'
                       : 'border-hairline bg-card text-ink-muted'
@@ -1107,11 +1107,11 @@ export function FinalRequirementsPage() {
               <span className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold text-ink">{item.title}</span>
                 {isSelected ? (
-                  <span className="inline-flex items-center rounded-full border border-status-success-border bg-card px-2 py-0.5 text-[11px] font-semibold text-status-success-text">
+                  <span className="inline-flex items-center rounded-full border border-status-success-border bg-card px-2 py-0.5 text-xs font-semibold text-status-success-text">
                     Bắt buộc cuối kỳ
                   </span>
                 ) : (
-                  <span className="inline-flex items-center rounded-full border border-hairline bg-canvas px-2 py-0.5 text-[11px] font-medium text-ink-muted">
+                  <span className="inline-flex items-center rounded-full border border-hairline bg-canvas px-2 py-0.5 text-xs font-medium text-ink-muted">
                     {item.isSupervisorCreated ? 'Khoa / GVHD tạo' : 'Nhóm / AI tạo'}
                   </span>
                 )}

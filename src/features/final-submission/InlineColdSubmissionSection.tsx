@@ -256,10 +256,10 @@ export function InlineColdSubmissionSection({
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <strong className="text-ink">{item.name}</strong>
-                      <span className="rounded-full border border-hairline bg-card px-2 py-0.5 text-[11px] font-medium text-ink-soft">
+                      <span className="rounded-full border border-hairline bg-card px-2 py-0.5 text-xs font-medium text-ink-soft">
                         {item.required ? 'Bắt buộc' : 'Tùy chọn'}
                       </span>
-                      <span className="rounded-full border border-hairline bg-card px-2 py-0.5 text-[11px] text-ink-muted">
+                      <span className="rounded-full border border-hairline bg-card px-2 py-0.5 text-xs text-ink-muted">
                         {coldScopeLabel(item.scope)}
                       </span>
                     </div>
@@ -329,7 +329,7 @@ export function InlineColdSubmissionSection({
                           >
                             <span className="material-symbols-outlined shrink-0 text-[16px] text-primary" aria-hidden="true">description</span>
                             <span className="truncate">{file.fileName}</span>
-                            <span className="shrink-0 font-mono text-[11px] font-normal text-ink-muted">· {formatBytes(file.sizeBytes)}</span>
+                            <span className="shrink-0 font-mono text-xs font-normal text-ink-muted">· {formatBytes(file.sizeBytes)}</span>
                             <ScanStatusBadge scanStatus={file.scanStatus} scanDetails={file.scanDetails} />
                           </button>
                           <div className="flex shrink-0 items-center gap-1.5">

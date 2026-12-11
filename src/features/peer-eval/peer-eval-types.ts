@@ -1,18 +1,11 @@
-// BE-19b contract — BACKEND_READY (AIPMS.Infrastructure/Services/Projects/PeerEvaluationService.cs).
-// Peer evaluation is evidence only, never an official score. Ratings are scoped to a round's
-// frozen roster snapshot taken when the round opened — not live team membership; a member who
-// joins/leaves after that is only picked up by a new round (see `PEER_ROSTER_CHANGED`).
-// Lifecycle: a round auto-resolves via `mine` when no roundId is given — at most one round can be
-// OPEN at a time. A student's own evidence is NOT_STARTED -> DRAFT (via Save, resumable, partial
-// allowed) -> SUBMITTED (via Submit, requires every other roster member rated, then immutable).
-
-export type PeerRoundStatus = 'SCHEDULED' | 'OPEN' | 'EXPIRED' | 'CLOSED'
-export type MyPeerStatus = 'NO_OPEN_ROUND' | 'NOT_STARTED' | 'DRAFT' | 'SUBMITTED'
+export type PeerRoundStatus = 'SCHEDULED' | 'OPEN' | 'EXPIRED' | 'CLOSED' | 'CLOSED_BY_OVERRIDE' | 'EXEMPT'
+export type MyPeerStatus = 'NO_OPEN_ROUND' | 'NOT_STARTED' | 'DRAFT' | 'SUBMITTED' | 'CLOSED' | 'CLOSED_BY_OVERRIDE' | 'EXEMPT'
 
 export interface PeerRosterMember {
   userId: number
   majorId: number
   fullName: string
+  isWaived?: boolean
 }
 
 export interface PeerRatingInput {
@@ -20,6 +13,12 @@ export interface PeerRatingInput {
   /** 1-5 contribution rating. */
   rating: number
   comment?: string | null
+  /** Champion Box Voting: points out of 100 budget. */
+  allocationPoints?: number | null
+  isChampionVote?: boolean
+  scheduleScore?: number | null
+  qualityScore?: number | null
+  collabScore?: number | null
 }
 
 export interface PeerEvaluationSubmission {
@@ -33,7 +32,6 @@ export interface PeerEvaluationSubmission {
   items: PeerRatingInput[]
 }
 
-/** NO_OPEN_ROUND reports `roundId: null, submission: null` explicitly — never guess a round. */
 export interface MyPeerEvaluation {
   roundId: number | null
   status: MyPeerStatus
@@ -50,11 +48,50 @@ export interface PeerRound {
   closedAt?: string | null
   concurrencyToken: string
   memberCount: number
-  /** Primary-supervisor-only round management (create/close) — not wired by this page. */
   canManage: boolean
-  /** Backend-authoritative: student, a current round member, and no blocking reason. Always gate
-   * the rating form through this, never by re-deriving membership/status client-side. */
   canSubmit: boolean
   reasons: string[]
   roster: PeerRosterMember[]
+  triggerStage?: string
+  votingMode?: string
+  overrideCloseReason?: string | null
+}
+
+export interface BoxVotingSystemMetrics {
+  tasksDone: number
+  tasksTotal: number
+  evidenceCount: number
+  weeklyReportsSubmitted: number
+  meetingAttendancePercent: number
+}
+
+export interface BoxVotingMemberStats {
+  avgAllocationPoints: number
+  championVotesReceived: number
+  avgScheduleScore: number
+  avgQualityScore: number
+  avgCollabScore: number
+  anomalyFlags: string[]
+}
+
+export interface BoxVotingMemberSummary {
+  userId: number
+  fullName: string
+  majorCode: string
+  isWaived: boolean
+  systemMetrics: BoxVotingSystemMetrics
+  boxVoting: BoxVotingMemberStats
+}
+
+export interface BoxVotingSummary {
+  roundId: number
+  projectId: number
+  triggerStage: string
+  votingMode: string
+  status: PeerRoundStatus
+  submittedCount: number
+  activeMemberCount: number
+  pendingVoterNames: string[]
+  championUserIds: number[]
+  members: BoxVotingMemberSummary[]
 }

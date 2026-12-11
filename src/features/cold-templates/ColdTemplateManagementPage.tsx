@@ -676,7 +676,7 @@ export function ColdTemplateManagementPage() {
                           <StatusBadge tone="neutral" label={isCommonTemplate ? 'Chung' : (majorLabel ? `Ngành · ${majorLabel}` : 'Theo ngành')} />
                         </div>
                         {periodLabel && (
-                          <p className="text-[11px] font-medium text-ink-muted">Giai đoạn: {periodLabel}</p>
+                          <p className="text-xs font-medium text-ink-muted">Giai đoạn: {periodLabel}</p>
                         )}
                         <ul className="space-y-1 text-xs text-ink-soft">
                           {template.reports.map((report) => (

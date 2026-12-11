@@ -1,0 +1,501 @@
+import { useContext, useEffect, useState } from 'react'
+import { WorkspacePage } from '../../../components/ui/WorkspacePage'
+import { InlineAlert } from '../../../components/ui/InlineAlert'
+import { StatusBadge } from '../../../components/ui/StatusBadge'
+import { AcademicWorkflowContext } from '../../../app/context'
+import { getProjects } from '../../../services/api/projects.api'
+import { humanizeHttpError } from '../../../services/http/humanize-http-error'
+import {
+  autoSlotStageReviews,
+  listStageReviewSessions,
+  publishStageReviewSession,
+  saveStageReviewSession,
+  type AutoSlotStageReviewsResultDto,
+  type StageReviewSessionDto,
+} from '../../../services/api/stage-reviews.api'
+import { updateDefenseEligibility } from '../../../services/api/external-portals.api'
+import type { ProjectSummaryDto } from '../../../types/backend'
+
+const sessionStatusLabel: Record<string, string> = {
+  DRAFT: 'Bản nháp',
+  PUBLISHED: 'Đã công bố',
+  CANCELLED: 'Đã hủy',
+}
+
+const eligibilityLabel: Record<'ELIGIBLE' | 'NOT_ELIGIBLE' | 'SECOND_DEFENSE', string> = {
+  ELIGIBLE: 'Đủ điều kiện bảo vệ đợt chính',
+  SECOND_DEFENSE: 'Chuyển bảo vệ đợt 2',
+  NOT_ELIGIBLE: 'Không đủ điều kiện bảo vệ',
+}
+
+function toIsoWithVnOffset(localValue: string): string {
+  if (!localValue) return ''
+  return localValue.includes('Z') || /[+-]\d{2}:\d{2}$/.test(localValue) ? localValue : `${localValue}:00+07:00`
+}
+
+export function DepartmentStageReviewsPage() {
+  const workflow = useContext(AcademicWorkflowContext)
+  const periods = workflow?.academic?.periods ?? []
+
+  const [projects, setProjects] = useState<ProjectSummaryDto[]>([])
+  const [projectId, setProjectId] = useState('')
+  const [sessions, setSessions] = useState<StageReviewSessionDto[]>([])
+
+  // Manual schedule form
+  const [gateInstanceId, setGateInstanceId] = useState('')
+  const [mode, setMode] = useState<'ONLINE' | 'OFFLINE'>('ONLINE')
+  const [scheduledStartAt, setScheduledStartAt] = useState('')
+  const [scheduledEndAt, setScheduledEndAt] = useState('')
+  const [roomCode, setRoomCode] = useState('')
+  const [meetingUrl, setMeetingUrl] = useState('')
+
+  // Auto-slot form
+  const [periodId, setPeriodId] = useState(periods[0]?.id ? String(periods[0].id) : '')
+  const [autoStageSequence, setAutoStageSequence] = useState(1)
+  const [autoMode, setAutoMode] = useState<'ONLINE' | 'OFFLINE'>('ONLINE')
+  const [autoStartAt, setAutoStartAt] = useState('')
+  const [autoSlotMinutes, setAutoSlotMinutes] = useState(30)
+  const [autoMeetingUrl, setAutoMeetingUrl] = useState('')
+  const [autoRoomCode, setAutoRoomCode] = useState('')
+  const [autoSlotResult, setAutoSlotResult] = useState<AutoSlotStageReviewsResultDto | null>(null)
+
+  // Defense eligibility form
+  const [eligibility, setEligibility] = useState<'ELIGIBLE' | 'NOT_ELIGIBLE' | 'SECOND_DEFENSE'>('ELIGIBLE')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [feedback, setFeedback] = useState<{ tone: 'success' | 'error' | 'info'; text: string } | null>(null)
+
+  useEffect(() => {
+    if (!periodId && periods[0]?.id) {
+      setPeriodId(String(periods[0].id))
+    }
+  }, [periodId, periods])
+
+  useEffect(() => {
+    let active = true
+    void Promise.resolve(getProjects({ page: 1, pageSize: 100 }))
+      .then((res) => {
+        if (active && Array.isArray(res?.items)) setProjects(res.items)
+      })
+      .catch(() => undefined)
+    return () => { active = false }
+  }, [])
+
+  async function loadSessions(targetProjectId?: number) {
+    const id = targetProjectId ?? Number(projectId)
+    if (!id) return
+    setBusy(true)
+    setFeedback(null)
+    try {
+      const data = await listStageReviewSessions(id)
+      setSessions(data)
+    } catch (err) {
+      setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể tải lịch Review Chặng 1–3.') })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleSaveSession(e: React.FormEvent) {
+    e.preventDefault()
+    if (!projectId.trim() || !gateInstanceId.trim() || !scheduledStartAt || !scheduledEndAt) {
+      setFeedback({ tone: 'error', text: 'Vui lòng nhập đầy đủ đồ án, mã phiên chặng và khung giờ bắt đầu/kết thúc.' })
+      return
+    }
+    setBusy(true)
+    setFeedback(null)
+    try {
+      const existing = sessions.find((s) => s.gateInstanceId === Number(gateInstanceId))
+      await saveStageReviewSession(Number(projectId), {
+        gateInstanceId: Number(gateInstanceId),
+        mode,
+        scheduledStartAt: toIsoWithVnOffset(scheduledStartAt),
+        scheduledEndAt: toIsoWithVnOffset(scheduledEndAt),
+        roomCode: mode === 'OFFLINE' ? roomCode.trim() || null : null,
+        meetingUrl: mode === 'ONLINE' ? meetingUrl.trim() || null : null,
+        concurrencyToken: existing?.concurrencyToken ?? null,
+      })
+      setFeedback({ tone: 'success', text: 'Đã lưu lịch phiên Review Chặng thành công (0 trùng giờ).' })
+      await loadSessions(Number(projectId))
+    } catch (err) {
+      setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể lưu lịch phiên Review Chặng.') })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handlePublish(session: StageReviewSessionDto) {
+    setBusy(true)
+    setFeedback(null)
+    try {
+      await publishStageReviewSession(session.id, session.concurrencyToken)
+      setFeedback({ tone: 'success', text: `Đã công bố lịch phiên Review Chặng ${session.sequence} và đồng bộ lên Lịch.` })
+      await loadSessions(Number(projectId))
+    } catch (err) {
+      setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể công bố phiên Review.') })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleAutoSlot(e: React.FormEvent) {
+    e.preventDefault()
+    if (!periodId.trim()) {
+      setFeedback({ tone: 'error', text: 'Vui lòng chọn hoặc nhập đợt đồ án để xếp lịch tự động.' })
+      return
+    }
+    setBusy(true)
+    setFeedback(null)
+    try {
+      const result = await autoSlotStageReviews(Number(periodId), {
+        stageSequence: autoStageSequence,
+        mode: autoMode,
+        windowStartAt: autoStartAt ? toIsoWithVnOffset(autoStartAt) : null,
+        slotMinutes: autoSlotMinutes,
+        defaultMeetingUrl: autoMode === 'ONLINE' ? autoMeetingUrl.trim() || null : null,
+        defaultRoomCode: autoMode === 'OFFLINE' ? autoRoomCode.trim() || null : null,
+      })
+      setAutoSlotResult(result)
+      setFeedback({
+        tone: result.scheduledCount > 0 ? 'success' : 'info',
+        text: `Xếp lịch tự động Chặng ${result.stageSequence}: đã xếp ${result.scheduledCount} nhóm, bỏ qua ${result.skippedCount} nhóm.`,
+      })
+    } catch (err) {
+      setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể chạy xếp lịch tự động cho Chặng.') })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleUpdateEligibility(e: React.FormEvent) {
+    e.preventDefault()
+    if (!projectId.trim()) return
+    setBusy(true)
+    setFeedback(null)
+    try {
+      await updateDefenseEligibility(Number(projectId), eligibility, note.trim() || null)
+      setFeedback({
+        tone: 'success',
+        text: `Đã chốt điều kiện bảo vệ đồ án #${projectId}: ${eligibilityLabel[eligibility]}.`,
+      })
+    } catch (err) {
+      setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể cập nhật điều kiện bảo vệ.') })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <WorkspacePage
+      className="space-y-5"
+      title="Lịch Review Chặng 1–3 & Điều kiện Bảo vệ"
+      eyebrow="AI-PMS V5.2 · Thẩm định Chặng"
+      description="Xếp lịch Review trực tuyến hoặc trực tiếp cho Chặng 1, Chặng 2, Chặng 3 (tự động kiểm tra 0 trùng giờ, chỉ nhận xét & Đạt/Cần chỉnh sửa) và chốt điều kiện bảo vệ sau Chặng 3."
+    >
+      {feedback && <InlineAlert tone={feedback.tone}>{feedback.text}</InlineAlert>}
+
+      <section className="rounded-xl border border-hairline bg-card p-6 space-y-4">
+        <h2 className="text-base font-bold text-ink">1. Danh sách &amp; Công bố lịch Review Chặng theo Đồ án</h2>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="grid gap-1 text-sm font-medium text-ink min-w-64">
+            Chọn đồ án
+            {projects.length > 0 ? (
+              <select
+                value={projectId}
+                onChange={(e) => setProjectId(e.target.value)}
+                className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+              >
+                <option value="">— Chọn đồ án —</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={String(p.id)}>
+                    {p.code} — {p.title}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="number"
+                min={1}
+                value={projectId}
+                onChange={(e) => setProjectId(e.target.value)}
+                className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                placeholder="Nhập mã số đồ án (VD: 110020)"
+              />
+            )}
+          </label>
+          <button
+            type="button"
+            onClick={() => void loadSessions()}
+            disabled={busy || !projectId.trim()}
+            className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            Tải lịch Chặng 1–3
+          </button>
+        </div>
+
+        {sessions.length > 0 ? (
+          <div className="space-y-2">
+            {sessions.map((s) => (
+              <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline p-4">
+                <div>
+                  <p className="font-semibold text-ink">
+                    Chặng {s.sequence} ({s.gateCode}) · {s.mode === 'OFFLINE' ? 'Trực tiếp' : 'Trực tuyến'}
+                  </p>
+                  <p className="text-xs text-ink-muted">
+                    {new Date(s.scheduledStartAt).toLocaleString('vi-VN')} → {new Date(s.scheduledEndAt).toLocaleString('vi-VN')}
+                    {s.roomCode ? ` · Phòng ${s.roomCode}` : ''}
+                    {s.meetingUrl ? ` · ${s.meetingUrl}` : ''}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <StatusBadge
+                    tone={s.status === 'PUBLISHED' ? 'success' : 'neutral'}
+                    label={sessionStatusLabel[s.status] ?? s.status}
+                  />
+                  {s.status !== 'PUBLISHED' && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handlePublish(s)}
+                      className="min-h-9 rounded-lg border border-hairline px-3 text-xs font-semibold text-primary disabled:opacity-50"
+                    >
+                      Công bố lịch
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-ink-muted">Chưa có phiên Review Chặng 1–3 nào được tải.</p>
+        )}
+
+        <form onSubmit={handleSaveSession} className="pt-4 border-t border-hairline grid gap-4 max-w-2xl">
+          <h3 className="text-sm font-semibold text-ink">Lên lịch hoặc điều chỉnh phiên Review Chặng</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="grid gap-1 text-xs font-medium text-ink">
+              Mã phiên Chặng (Gate Instance)
+              <input
+                type="number"
+                min={1}
+                value={gateInstanceId}
+                onChange={(e) => setGateInstanceId(e.target.value)}
+                className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                placeholder="VD: 501"
+                required
+              />
+            </label>
+            <label className="grid gap-1 text-xs font-medium text-ink">
+              Hình thức tổ chức
+              <select
+                value={mode}
+                onChange={(e) => setMode(e.target.value as 'ONLINE' | 'OFFLINE')}
+                className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+              >
+                <option value="ONLINE">Trực tuyến (Online)</option>
+                <option value="OFFLINE">Trực tiếp tại phòng (Offline)</option>
+              </select>
+            </label>
+            <label className="grid gap-1 text-xs font-medium text-ink">
+              Bắt đầu (Giờ Việt Nam)
+              <input
+                type="datetime-local"
+                value={scheduledStartAt}
+                onChange={(e) => setScheduledStartAt(e.target.value)}
+                className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                required
+              />
+            </label>
+            <label className="grid gap-1 text-xs font-medium text-ink">
+              Kết thúc (Giờ Việt Nam)
+              <input
+                type="datetime-local"
+                value={scheduledEndAt}
+                onChange={(e) => setScheduledEndAt(e.target.value)}
+                className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                required
+              />
+            </label>
+          </div>
+          {mode === 'OFFLINE' ? (
+            <label className="grid gap-1 text-xs font-medium text-ink">
+              Mã phòng tổ chức
+              <input
+                type="text"
+                value={roomCode}
+                onChange={(e) => setRoomCode(e.target.value)}
+                className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                placeholder="VD: DE-302"
+              />
+            </label>
+          ) : (
+            <label className="grid gap-1 text-xs font-medium text-ink">
+              Đường dẫn phòng họp trực tuyến
+              <input
+                type="url"
+                value={meetingUrl}
+                onChange={(e) => setMeetingUrl(e.target.value)}
+                className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                placeholder="https://meet.google.com/..."
+              />
+            </label>
+          )}
+          <div>
+            <button
+              type="submit"
+              disabled={busy || !projectId.trim()}
+              className="min-h-10 rounded-lg border border-primary px-4 text-sm font-semibold text-primary disabled:opacity-50"
+            >
+              Lưu lịch phiên Review
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="rounded-xl border border-hairline bg-card p-6 space-y-4">
+        <h2 className="text-base font-bold text-ink">2. Xếp lịch tự động toàn đợt (Auto-Slot 0 trùng giờ)</h2>
+        <form onSubmit={handleAutoSlot} className="grid gap-4 max-w-2xl">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <label className="grid gap-1 text-xs font-medium text-ink">
+              Đợt đồ án
+              {periods.length > 0 ? (
+                <select
+                  value={periodId}
+                  onChange={(e) => setPeriodId(e.target.value)}
+                  className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                  required
+                >
+                  <option value="">— Chọn đợt —</option>
+                  {periods.map((p) => (
+                    <option key={p.id} value={String(p.id)}>
+                      {p.code} — {p.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="number"
+                  min={1}
+                  value={periodId}
+                  onChange={(e) => setPeriodId(e.target.value)}
+                  className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                  placeholder="Mã đợt đồ án"
+                  required
+                />
+              )}
+            </label>
+            <label className="grid gap-1 text-xs font-medium text-ink">
+              Chặng cần xếp
+              <select
+                value={autoStageSequence}
+                onChange={(e) => setAutoStageSequence(Number(e.target.value))}
+                className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+              >
+                <option value={1}>Chặng 1</option>
+                <option value={2}>Chặng 2</option>
+                <option value={3}>Chặng 3</option>
+              </select>
+            </label>
+            <label className="grid gap-1 text-xs font-medium text-ink">
+              Thời lượng mỗi nhóm (phút)
+              <input
+                type="number"
+                min={15}
+                max={120}
+                value={autoSlotMinutes}
+                onChange={(e) => setAutoSlotMinutes(Number(e.target.value) || 30)}
+                className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+              />
+            </label>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <label className="grid gap-1 text-xs font-medium text-ink">
+              Hình thức mặc định
+              <select
+                value={autoMode}
+                onChange={(e) => setAutoMode(e.target.value as 'ONLINE' | 'OFFLINE')}
+                className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+              >
+                <option value="ONLINE">Trực tuyến</option>
+                <option value="OFFLINE">Trực tiếp</option>
+              </select>
+            </label>
+            <label className="grid gap-1 text-xs font-medium text-ink">
+              Khung giờ bắt đầu (tùy chọn)
+              <input
+                type="datetime-local"
+                value={autoStartAt}
+                onChange={(e) => setAutoStartAt(e.target.value)}
+                className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+              />
+            </label>
+            <label className="grid gap-1 text-xs font-medium text-ink">
+              {autoMode === 'OFFLINE' ? 'Phòng mặc định' : 'Link họp mặc định'}
+              <input
+                type="text"
+                value={autoMode === 'OFFLINE' ? autoRoomCode : autoMeetingUrl}
+                onChange={(e) => (autoMode === 'OFFLINE' ? setAutoRoomCode(e.target.value) : setAutoMeetingUrl(e.target.value))}
+                className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                placeholder={autoMode === 'OFFLINE' ? 'VD: DE-302' : 'https://meet.google.com/...'}
+              />
+            </label>
+          </div>
+          <div>
+            <button
+              type="submit"
+              disabled={busy || !periodId.trim()}
+              className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              Chạy xếp lịch tự động
+            </button>
+          </div>
+        </form>
+        {autoSlotResult && autoSlotResult.warnings.length > 0 && (
+          <InlineAlert tone="warning">
+            <p className="font-semibold">Lưu ý từ bộ xếp lịch ({autoSlotResult.warnings.length})</p>
+            <ul className="mt-1 list-disc pl-5 text-xs space-y-0.5">
+              {autoSlotResult.warnings.map((w, i) => <li key={i}>{w}</li>)}
+            </ul>
+          </InlineAlert>
+        )}
+      </section>
+
+      <section className="rounded-xl border border-hairline bg-card p-6 space-y-4">
+        <h2 className="text-base font-bold text-ink">3. Chốt Điều kiện Bảo vệ sau Chặng 3</h2>
+        <form onSubmit={handleUpdateEligibility} className="grid gap-4 max-w-xl">
+          <label className="grid gap-1 text-sm font-medium text-ink">
+            Kết luận điều kiện bảo vệ
+            <select
+              value={eligibility}
+              onChange={(e) => setEligibility(e.target.value as 'ELIGIBLE' | 'NOT_ELIGIBLE' | 'SECOND_DEFENSE')}
+              className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+            >
+              <option value="ELIGIBLE">Đủ điều kiện bảo vệ đợt chính</option>
+              <option value="SECOND_DEFENSE">Chuyển bảo vệ đợt 2</option>
+              <option value="NOT_ELIGIBLE">Không đủ điều kiện bảo vệ</option>
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm font-medium text-ink">
+            Ghi chú quyết định
+            <input
+              type="text"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+              placeholder="Ghi chú biên bản Chặng 3..."
+            />
+          </label>
+          <div>
+            <button
+              type="submit"
+              disabled={busy || !projectId.trim()}
+              className="min-h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              Cập nhật điều kiện bảo vệ
+            </button>
+          </div>
+        </form>
+      </section>
+    </WorkspacePage>
+  )
+}
