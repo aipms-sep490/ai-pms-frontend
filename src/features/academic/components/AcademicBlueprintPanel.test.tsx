@@ -219,7 +219,7 @@ describe('AcademicBlueprintPanel', () => {
 
     // Positive test: Create modal loads named dropdowns for Gate Template & Rubric and supports adding Sprints
     fireEvent.click(screen.getByRole('button', { name: 'Tạo Blueprint' }))
-    await waitFor(() => expect(screen.getByLabelText('Chọn Mẫu cổng kiểm duyệt (Gate Template)')).toBeTruthy())
+    await waitFor(() => expect(screen.getByLabelText('Chọn Mẫu Chặng đánh giá')).toBeTruthy())
     expect(screen.getByText(/Review Gate chuẩn IT_MKT/)).toBeTruthy()
     expect(screen.getByText(/Rubric chuẩn IT_MKT/)).toBeTruthy()
     expect(screen.queryByText(/Công việc lõi bắt buộc \(khóa xóa\)/)).toBeNull()

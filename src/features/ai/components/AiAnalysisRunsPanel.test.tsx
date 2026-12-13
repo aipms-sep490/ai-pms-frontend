@@ -126,7 +126,7 @@ describe('AiAnalysisRunsPanel', () => {
     }))
     render(<AiAnalysisRunsPanel projectId={9} />)
     fireEvent.click(await screen.findByRole('button', { name: /Rà soát hạng mục theo Rubric/ }))
-    expect(await screen.findByText(/Cần bổ sung \(68%\)/)).toBeTruthy()
+    expect((await screen.findAllByText(/Cần rà soát thêm/)).length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('Kiến trúc hệ thống')).toBeTruthy()
     expect(screen.getByText(/Đã có mô tả tổng quan/)).toBeTruthy()
     expect(screen.getByText(/Chưa đính kèm sơ đồ triển khai/)).toBeTruthy()

@@ -60,7 +60,7 @@ const DEFAULT_ITEMS: EditableChecklistItem[] = [
     trackScope: 'IT',
     majorId: null,
     conditionTag: 'NONE',
-    coreQuestion: 'Mã nguồn, kiểm thử tự động và triển khai thực tế đáp ứng yêu cầu cổng kiểm duyệt.',
+    coreQuestion: 'Mã nguồn, kiểm thử tự động và triển khai thực tế đáp ứng yêu cầu Chặng đánh giá.',
     priority: 'Mandatory',
     weight: 1,
   },
@@ -432,7 +432,7 @@ export function ChecklistTemplateManagementPanel({
               ))}
             </select>
             <select
-              aria-label="Chọn cổng kiểm duyệt"
+              aria-label="Chọn Chặng đánh giá"
               className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
               value={initGateCode}
               onChange={e => setInitGateCode(e.target.value as 'G1' | 'G2' | 'G3')}

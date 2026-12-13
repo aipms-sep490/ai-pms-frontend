@@ -41,22 +41,22 @@ function buildQuickCards(projectId: number | undefined, userRoles: readonly stri
   if (projectId) {
     if (isStaff) {
       return [
-        { icon: 'monitoring', title: 'Tiến độ & cổng thẩm định', detail: 'Hồ sơ, chấm nguội, Review Gates & quá hạn', query: 'Tóm tắt tiến độ tài liệu, chấm nguội, Review Gates, công việc quá hạn và các mốc cần chú ý của đồ án.', mode: 'PROGRESS' },
-        { icon: 'troubleshoot', title: 'Điểm nghẽn & rủi ro trễ hạn', detail: 'Task bị chặn, quá hạn & mức sẵn sàng', query: 'Task nào trong đồ án đang bị chặn, quá hạn, thiếu minh chứng hoặc có rủi ro ảnh hưởng cổng thẩm định?' },
+        { icon: 'monitoring', title: 'Tiến độ & Chặng đánh giá', detail: 'Hồ sơ, Chặng đánh giá & quá hạn', query: 'Tóm tắt tiến độ tài liệu, các Chặng đánh giá, công việc quá hạn và các mốc cần chú ý của đồ án.', mode: 'PROGRESS' },
+        { icon: 'troubleshoot', title: 'Điểm nghẽn & rủi ro trễ hạn', detail: 'Công việc bị chặn, quá hạn & mức sẵn sàng', query: 'Công việc nào trong đồ án đang bị chặn, quá hạn, thiếu minh chứng hoặc có rủi ro ảnh hưởng Chặng đánh giá?' },
         { icon: 'fact_check', title: 'Rà soát báo cáo theo Rubric', detail: 'Đính kèm bài nộp để đối chiếu tiêu chí Khoa', query: 'Nhận xét báo cáo đính kèm theo bộ tiêu chí đã chọn: điểm tốt, minh chứng còn thiếu và cách cải thiện.', mode: 'REPORT_REVIEW' },
         { icon: 'summarize', title: 'Soạn biên bản họp / hội đồng', detail: 'Chuyển ghi chú thành biên bản chuẩn', query: 'Soạn biên bản họp từ ghi chú sau, gồm nội dung, quyết định và việc cần làm: ', mode: 'MEETING_MINUTES' },
       ]
     }
     if (isLecturer) {
       return [
-        { icon: 'description', title: 'Tài liệu & bài nộp nhóm', detail: 'Tiến độ bàn giao, chấm nguội & Gates', query: 'Tài liệu bàn giao, báo cáo chấm nguội và Review Gates của nhóm đã làm đến đâu rồi, mục nào còn thiếu hoặc cần yêu cầu sửa?' },
+        { icon: 'description', title: 'Tài liệu & bài nộp nhóm', detail: 'Tiến độ bàn giao & Chặng đánh giá', query: 'Tài liệu bàn giao và các Chặng đánh giá của nhóm đã làm đến đâu rồi, mục nào còn thiếu hoặc cần yêu cầu sửa?' },
         { icon: 'troubleshoot', title: 'Điểm nghẽn & quá hạn', detail: 'Task bị chặn, trễ hạn & người phụ trách', query: 'Task nào trong đồ án đang bị chặn, quá hạn, thiếu minh chứng hoặc có tác động mở lại ở đâu, ai đang phụ trách?' },
         { icon: 'summarize', title: 'Soạn biên bản buổi họp', detail: 'Tổng hợp quyết định & đầu việc theo dõi', query: 'Soạn biên bản họp từ ghi chú sau, gồm nội dung, quyết định và việc cần làm: ', mode: 'MEETING_MINUTES' },
         { icon: 'fact_check', title: 'Rà soát báo cáo theo Rubric', detail: 'Đính kèm bài nộp SV để đối chiếu tiêu chí', query: 'Nhận xét báo cáo đính kèm theo bộ tiêu chí đã chọn: điểm tốt, minh chứng còn thiếu và cách cải thiện.', mode: 'REPORT_REVIEW' },
       ]
     }
     return [
-      { icon: 'description', title: 'Tài liệu đến đâu rồi?', detail: 'Tiến độ bàn giao, chấm nguội & Gates', query: 'Tài liệu bàn giao, báo cáo chấm nguội và Review Gates của nhóm đã làm đến đâu rồi, mục nào còn thiếu hoặc GVHD yêu cầu sửa?' },
+      { icon: 'description', title: 'Tài liệu đến đâu rồi?', detail: 'Tiến độ bàn giao & Chặng đánh giá', query: 'Tài liệu bàn giao và các Chặng đánh giá của nhóm đã làm đến đâu rồi, mục nào còn thiếu hoặc GVHD yêu cầu sửa?' },
       { icon: 'troubleshoot', title: 'Task bị gì ở đâu?', detail: 'Quá hạn, bị chặn, phản hồi & phụ trách', query: 'Task nào trong đồ án đang bị chặn, quá hạn, thiếu minh chứng hoặc có tác động mở lại ở đâu, ai đang phụ trách?' },
       { icon: 'auto_fix_high', title: 'Tự động setup đồ án', detail: 'Sinh mốc, tiêu chí & task để áp dụng', query: 'Đề xuất và thiết lập giúp nhóm các mốc tiến độ, hạng mục tài liệu kèm tiêu chí đạt yêu cầu và danh sách công việc phù hợp với đồ án này.', mode: 'PROJECT_SETUP' },
       { icon: 'fact_check', title: 'Tiêu chí đánh giá', detail: 'Hiểu rõ rubric & điều kiện chấm', query: 'Rubric và điều kiện đánh giá áp dụng cho ngành của nhóm gồm những tiêu chí nào?' },
@@ -569,7 +569,7 @@ export function AcademicAssistantPanel({
     setDraftKind(value === 'TASK' || value === 'MEETING' ? value : undefined)
     setToolMode(value && value !== 'TASK' && value !== 'MEETING' ? value as AssistantToolMode : undefined)
     const prompts: Record<string, string> = {
-      PROGRESS: 'Tóm tắt tiến độ tài liệu, chấm nguội, Review Gates, công việc quá hạn và các mốc cần chú ý của đồ án.',
+      PROGRESS: 'Tóm tắt tiến độ tài liệu, các Chặng đánh giá, công việc quá hạn và các mốc cần chú ý của đồ án.',
       REPORT_REVIEW: 'Nhận xét báo cáo đính kèm theo bộ tiêu chí đã chọn: điểm tốt, minh chứng còn thiếu và cách cải thiện.',
       PROJECT_SETUP: 'Đề xuất và thiết lập giúp nhóm các mốc tiến độ, hạng mục tài liệu kèm tiêu chí đạt yêu cầu và danh sách công việc phù hợp với đồ án này cho giai đoạn: ',
       RUBRIC_SETUP: 'Thiết lập bộ tiêu chí chấm điểm (Rubric DRAFT tổng 100%) cho chuyên ngành/giai đoạn sau: ',
@@ -1089,7 +1089,7 @@ export function AcademicAssistantPanel({
                 </h3>
                 <p>
                   {toolMode === 'PROGRESS'
-                    ? 'Xem rõ tài liệu, chấm nguội, Review Gates và công việc cần chú ý trong đồ án.'
+                    ? 'Xem rõ tài liệu, các Chặng đánh giá và công việc cần chú ý trong đồ án.'
                     : toolMode === 'REPORT_REVIEW'
                     ? 'Đối chiếu nội dung với bộ tiêu chí đã công bố, kèm góp ý và nguồn tham chiếu.'
                     : toolMode === 'PROJECT_SETUP'

@@ -6,7 +6,7 @@ export const rubricErrors: Record<string, string> = {
   RUBRIC_SCOPE_REQUIRED: 'Bộ tiêu chí có hình thức hoặc giai đoạn thì phải chọn phạm vi.',
   RUBRIC_MAJOR_REQUIRED: 'Phạm vi theo ngành phải chọn ngành.',
   RUBRIC_COMMON_HAS_MAJOR: 'Phạm vi chung không được gán ngành. Bỏ chọn ngành hoặc đổi phạm vi.',
-  RUBRIC_INVALID_STAGE: 'Giai đoạn không hợp lệ. Chọn Trong quá trình, Chấm nguội hoặc Bảo vệ.',
+  RUBRIC_INVALID_STAGE: 'Giai đoạn không hợp lệ. Chọn Chặng đánh giá, Hồ sơ cuối kỳ hoặc Bảo vệ.',
   RUBRIC_INVALID_SCOPE: 'Phạm vi không hợp lệ. Chọn Chung, Theo ngành hoặc Cá nhân.',
   RUBRIC_INVALID_PROJECT_MODE: 'Hình thức đồ án không hợp lệ.',
   RUBRIC_EFFECTIVE_RANGE_INVALID: 'Hiệu lực từ phải trước hiệu lực đến.',

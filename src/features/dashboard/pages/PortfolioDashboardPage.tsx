@@ -17,7 +17,6 @@ import { HttpError } from '../../../services/http/http-client'
 import { exportPortfolio, exportPortfolioCsv, type PortfolioExportFormat, getPortfolioDashboard, type DashboardFilter, type DashboardProject, type PortfolioDashboard } from '../api/dashboard-api'
 import { archiveProject } from '../../projects/api/archive-project'
 import { getReviewActions } from '../../projects/api/project-review-api'
-import { exportDepartmentResultsReconciliation } from '../../../services/api/project-results.api'
 import { env } from '../../../app/config/env'
 import { useActionConfirmation } from '../../../components/ui/useActionConfirmation'
 import { departmentError } from '../../department/hooks/useDepartmentSection'
@@ -69,7 +68,6 @@ export function PortfolioDashboardPage() {
   }, [session?.accessToken])
   const [exporting, setExporting] = useState(false)
   const [exportFormat, setExportFormat] = useState<PortfolioExportFormat>('csv')
-  const [exportingResults, setExportingResults] = useState(false)
   const [archiveTarget, setArchiveTarget] = useState<DashboardProject | null>(null)
   const [archiveReason, setArchiveReason] = useState('')
   const [archivingId, setArchivingId] = useState<number | null>(null)
@@ -123,30 +121,6 @@ export function PortfolioDashboardPage() {
     } catch (reason) {
       setError(reason instanceof HttpError && reason.status === 422 ? 'Danh sách xuất vượt giới hạn 10.000 đồ án. Hãy thu hẹp bộ lọc.' : departmentError(reason).message)
     } finally { exportLock.current = false; setExporting(false) }
-  }
-
-  const downloadResultsReconciliation = async (format: 'xlsx' | 'csv') => {
-    if (exportingResults) return
-    setExportingResults(true); setNotice(null); setError(null)
-    try {
-      const blob = await exportDepartmentResultsReconciliation({
-        semesterId: filter.semesterId,
-        majorId: filter.majorId,
-        format,
-        search: filter.search,
-      })
-      const url = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = `department-results-reconciliation.${format}`
-      anchor.click()
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
-      setNotice(`Đã xuất bảng đối soát điểm toàn Khoa (.${format}) theo bộ lọc hiện tại.`)
-    } catch (reason) {
-      setError(departmentError(reason).message)
-    } finally {
-      setExportingResults(false)
-    }
   }
 
   /** Lazily checks backend archive workflow action on click instead of firing N+1 requests on page mount. */
@@ -275,11 +249,6 @@ export function PortfolioDashboardPage() {
           <Button size="sm" icon="download" disabled={exporting || loading || !data} onClick={() => void download()}>
             {exporting ? 'Đang xuất…' : `Xuất ${exportFormat.toUpperCase()}`}
           </Button>
-          {scope === 'department' && (
-            <Button size="sm" variant="secondary" icon="table_view" disabled={exportingResults || loading || !data} onClick={() => void downloadResultsReconciliation(exportFormat === 'csv' ? 'csv' : 'xlsx')}>
-              {exportingResults ? 'Đang xuất điểm…' : `Đối soát điểm (${exportFormat === 'csv' ? 'CSV' : 'XLSX'})`}
-            </Button>
-          )}
         </div>
       }
     >
@@ -535,27 +504,21 @@ function ProjectRow({ project, archiving, archivingThis, onArchive, readOnly = f
           )}
         </div>
       </div>
-      {readOnly && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Link to={`/admin/projects/${project.id}/evaluation-schemes`} className="inline-flex min-h-10 items-center rounded-lg border border-hairline bg-card px-3 text-xs font-semibold text-primary hover:bg-primary-subtle">Phương án đánh giá</Link>
-          <Link to={`/admin/projects/${project.id}/result`} className="inline-flex min-h-10 items-center rounded-lg border border-hairline bg-card px-3 text-xs font-semibold text-primary hover:bg-primary-subtle">Kết quả</Link>
-        </div>
-      )}
       {!readOnly && (
         <div className="flex flex-wrap items-center gap-2">
           <Link to={`/department/projects/review/${project.id}`} className="inline-flex min-h-10 items-center rounded-lg border border-primary bg-card px-3 text-xs font-semibold text-primary hover:bg-primary-subtle">Xem</Link>
           <Link to={`/department/projects/${project.id}/governance`} className="inline-flex min-h-10 items-center rounded-lg border border-hairline bg-card px-3 text-xs font-semibold text-ink-soft hover:border-primary hover:text-primary">Điều phối</Link>
-          <Link to={`/department/projects/${project.id}/result`} className="inline-flex min-h-10 items-center rounded-lg border border-hairline bg-card px-3 text-xs font-semibold text-ink-soft hover:border-primary hover:text-primary">Kết quả</Link>
+          <Link to={`/department/projects/${project.id}/result`} className="inline-flex min-h-10 items-center rounded-lg border border-hairline bg-card px-3 text-xs font-semibold text-ink-soft hover:border-primary hover:text-primary">Kết quả — FAP</Link>
           <details className="relative">
             <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-1 rounded-lg border border-hairline bg-canvas px-3 text-xs font-semibold text-ink-soft hover:border-primary hover:text-primary">
               Thêm<span className="material-symbols-outlined text-[16px]" aria-hidden="true">expand_more</span>
             </summary>
             <div className="absolute right-0 z-20 mt-1 flex min-w-44 flex-col rounded-xl border border-hairline bg-card p-1.5 shadow-lg">
-              <Link to={`/department/projects/${project.id}/evaluation-schemes`} className="rounded-lg px-3 py-2 text-xs font-semibold text-ink hover:bg-primary-subtle hover:text-primary">Phương án đánh giá</Link>
-              <Link to={`/department/projects/${project.id}/defense`} className="rounded-lg px-3 py-2 text-xs font-semibold text-ink hover:bg-primary-subtle hover:text-primary">Hội đồng bảo vệ</Link>
-              {project.status === 'FINAL_SUBMISSION' && <Link to={`/department/projects/${project.id}/evaluations`} className="rounded-lg px-3 py-2 text-xs font-semibold text-ink hover:bg-primary-subtle hover:text-primary">Người chấm</Link>}
-              <Link to={`/department/projects/${project.id}/files`} className="rounded-lg px-3 py-2 text-xs font-semibold text-ink hover:bg-primary-subtle hover:text-primary">Tệp</Link>
-              {env.aiAdvisoryEnabled && <Link to={`/department/projects/${project.id}/risk`} className="rounded-lg px-3 py-2 text-xs font-semibold text-ink hover:bg-primary-subtle hover:text-primary">Phân tích</Link>}
+              <Link to={`/department/projects/${project.id}/review-gates`} className="rounded-lg px-3 py-2 text-xs font-semibold text-ink hover:bg-primary-subtle hover:text-primary">Tiến trình các Chặng</Link>
+              <Link to="/department/council-proposals" className="rounded-lg px-3 py-2 text-xs font-semibold text-ink hover:bg-primary-subtle hover:text-primary">Đề xuất Hội đồng</Link>
+              <Link to={`/department/projects/${project.id}/final-submission`} className="rounded-lg px-3 py-2 text-xs font-semibold text-ink hover:bg-primary-subtle hover:text-primary">Hồ sơ bàn giao</Link>
+              <Link to={`/department/projects/${project.id}/files`} className="rounded-lg px-3 py-2 text-xs font-semibold text-ink hover:bg-primary-subtle hover:text-primary">Kho tệp</Link>
+              {env.aiAdvisoryEnabled && <Link to={`/department/projects/${project.id}/risk`} className="rounded-lg px-3 py-2 text-xs font-semibold text-ink hover:bg-primary-subtle hover:text-primary">Phân tích rủi ro</Link>}
             </div>
           </details>
           {normalized === 'ARCHIVED' ? (

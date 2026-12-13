@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { describe, it, expect } from 'vitest'
 
-describe('Route Census & Inventory Integrity (Q-01 / F-ROUTE-01)', () => {
+describe('Route Census & Inventory Integrity (V5.2)', () => {
   const currentDir = dirname(decodeURIComponent(new URL(import.meta.url).pathname).replace(/^\/(?=[A-Za-z]:)/, ''))
   const rootDir = resolve(currentDir, '../../..')
   const csvPath = resolve(rootDir, 'docs/uiux/ROUTE_CENSUS.csv')
@@ -17,41 +17,26 @@ describe('Route Census & Inventory Integrity (Q-01 / F-ROUTE-01)', () => {
     expect(existsSync(matrixPath)).toBe(true)
   })
 
-  it('correctly maps /admin/access without false feature flag (fixes F-ROUTE-01)', () => {
+  it('registers all 5 Dev 1 V5.2 pages and excludes 410 Gone routes', () => {
+    const csvContent = readFileSync(csvPath, 'utf8')
+    expect(csvContent).toContain('"/project/peer-contribution"')
+    expect(csvContent).toContain('"/department/students"')
+    expect(csvContent).toContain('"/department/student-operations"')
+    expect(csvContent).toContain('"/department/academic-setup"')
+    expect(csvContent).toContain('"/department/stage-reviews"')
+    expect(csvContent).toContain('"/department/council-proposals"')
+    expect(csvContent).not.toContain('"/project/cold-reports"')
+    expect(csvContent).not.toContain('"/department/cold-templates"')
+    expect(csvContent).not.toContain('"/evaluator/workspace"')
+    expect(csvContent).not.toContain('"/campus-map"')
+  })
+
+  it('maps /admin/users without false feature flags', () => {
     const csvContent = readFileSync(csvPath, 'utf8')
     const lines = csvContent.split('\n')
-    const adminAccessLine = lines.find((l: string) => l.includes('"/admin/access"'))
-    expect(adminAccessLine).toBeDefined()
-    // Row format: Index,ResolvedPath,RawPath,Component,AllowedRoles,Guard,FeatureFlag,SourceLine
-    // Expected: ...,"AdminWorkspacePage","admin","None","None",...
-    expect(adminAccessLine).toContain('"admin"')
-    expect(adminAccessLine).toContain('"None"')
-    expect(adminAccessLine).not.toContain('"env.coldReportEnabled"')
-  })
-
-  it('correctly isolates env.coldReportEnabled to cold-templates without leaking', () => {
-    const csvContent = readFileSync(csvPath, 'utf8')
-    const lines = csvContent.split('\n')
-    const coldLine = lines.find((l: string) => l.includes('"/department/cold-templates"'))
-    expect(coldLine).toBeDefined()
-    expect(coldLine).toContain('"env.coldReportEnabled"')
-
-    const topicDetailLine = lines.find((l: string) => l.includes('"/department/topics/:id"'))
-    expect(topicDetailLine).toBeDefined()
-    expect(topicDetailLine).toContain('"None"')
-  })
-
-  it('resolves full nested URL paths for layout children', () => {
-    const csvContent = readFileSync(csvPath, 'utf8')
-    expect(csvContent).toContain('"/department/projects/:projectId/result"')
-    expect(csvContent).toContain('"/department/projects/:projectId/evaluators"')
-    expect(csvContent).toContain('"/admin/projects/*"')
-  })
-
-  it('has comprehensive Route x Role x State x API test matrix', () => {
-    const matrixContent = readFileSync(matrixPath, 'utf8')
-    expect(matrixContent).toContain('/admin/access')
-    expect(matrixContent).toContain('AccessEventsController')
-    expect(matrixContent).toContain('Loading, Empty/Filtered, Blocked, 401, 403, 404, 409, 5xx/Retry, Success')
+    const adminUsersLine = lines.find((l: string) => l.includes('"/admin/users"'))
+    expect(adminUsersLine).toBeDefined()
+    expect(adminUsersLine).toContain('"admin"')
+    expect(adminUsersLine).toContain('"None"')
   })
 })

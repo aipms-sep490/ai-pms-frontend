@@ -72,7 +72,7 @@ describe('AssignedGateReviewPage (Cross-Role RV-01)', () => {
     await screen.findByText('Hàng đợi Thẩm định (2)')
 
     // PASS button should be disabled because SDD is REJECTED
-    const passBtn = screen.getByRole('button', { name: 'Xác nhận đạt cổng kiểm duyệt' }) as HTMLButtonElement
+    const passBtn = screen.getByRole('button', { name: 'Xác nhận Đạt Chặng' }) as HTMLButtonElement
     expect(passBtn.disabled).toBe(true)
     expect(screen.getByText(/Chưa đủ điều kiện đạt cổng/)).toBeTruthy()
   })
@@ -94,16 +94,16 @@ describe('AssignedGateReviewPage (Cross-Role RV-01)', () => {
       expect(screen.getByText(/Đủ điều kiện phê duyệt đạt cổng/)).toBeTruthy()
     })
 
-    const passBtn = screen.getByRole('button', { name: 'Xác nhận đạt cổng kiểm duyệt' }) as HTMLButtonElement
+    const passBtn = screen.getByRole('button', { name: 'Xác nhận Đạt Chặng' }) as HTMLButtonElement
     expect(passBtn.disabled).toBe(false)
 
     // Fill review notes and submit PASS
     const notesArea = screen.getByPlaceholderText(/Nhập chi tiết đánh giá, căn cứ quyết định/)
     fireEvent.change(notesArea, { target: { value: 'Hồ sơ thiết kế đạt yêu cầu chuẩn mực học thuật.' } })
 
-    const submitBtn = screen.getByRole('button', { name: 'Xác nhận đạt cổng kiểm duyệt' })
+    const submitBtn = screen.getByRole('button', { name: 'Xác nhận Đạt Chặng' })
     fireEvent.click(submitBtn)
 
-    expect(await screen.findByText(/Đã lưu quyết định thẩm định cổng kiểm duyệt thành công/)).toBeTruthy()
+    expect(await screen.findByText(/Đã lưu kết luận Phản biện Chặng thành công/)).toBeTruthy()
   })
 })

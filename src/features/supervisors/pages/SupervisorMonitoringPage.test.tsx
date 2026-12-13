@@ -106,7 +106,7 @@ describe('SupervisorMonitoringPage', () => {
     expect(screen.getByRole('heading', { name: 'Dr. Lan Nguyen' })).toBeTruthy()
     expect(screen.getByText('Distributed systems researcher.')).toBeTruthy()
     expect(screen.getByText('AI')).toBeTruthy()
-    expect(screen.getByText('Advanced')).toBeTruthy()
+    expect(screen.getByText('Nâng cao')).toBeTruthy()
     expect(screen.getByText(/Số đồ án đang hướng dẫn/)).toBeTruthy()
   })
 

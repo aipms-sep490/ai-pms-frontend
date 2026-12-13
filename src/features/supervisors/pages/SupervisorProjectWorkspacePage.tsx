@@ -22,8 +22,7 @@ type QuickLinkItem = { key: string; icon: string; title: string; path: string }
 
 const quickLinks: QuickLinkItem[] = [
   { key: 'progress', icon: 'monitoring', title: 'Tiến độ & Báo cáo', path: 'progress' },
-  { key: 'review-gates', icon: 'fact_check', title: 'Cổng kiểm duyệt', path: 'review-gates' },
-  { key: 'individual-process', icon: 'grade', title: 'Điểm quá trình 20% (G1–G3)', path: 'individual-process' },
+  { key: 'review-gates', icon: 'fact_check', title: 'Đánh giá Chặng (1–3)', path: 'review-gates' },
   { key: 'tasks', icon: 'checklist', title: 'Công việc & mốc', path: 'tasks' },
   { key: 'meetings', icon: 'groups', title: 'Cuộc họp', path: 'meetings' },
   { key: 'deliverables', icon: 'inventory_2', title: 'Hạng mục bàn giao', path: 'deliverables' },
@@ -57,11 +56,8 @@ export function SupervisorProjectWorkspacePage() {
 
   const availableQuickLinks: QuickLinkItem[] = [
     ...quickLinks,
-    ...(env.weeklyAssessmentEnabled ? [{ key: 'weekly', icon: 'calendar_view_week', title: 'Nhận xét tuần (Tham khảo)', path: 'weekly-assessments' }] : []),
-    ...(env.gatesEnabled ? [{ key: 'checkpoints', icon: 'flag', title: 'Mốc kiểm soát', path: 'checkpoints' }] : []),
     ...(env.aiAdvisoryEnabled || env.aiProgressRiskEnabled ? [{ key: 'ai', icon: 'auto_awesome', title: 'Rủi ro & AI', path: 'ai' }] : []),
-    ...(env.defenseScheduleEnabled ? [{ key: 'defense', icon: 'school', title: 'Lịch bảo vệ', path: 'defense' }] : []),
-    ...(evaluatorAssigned ? [{ key: 'evaluation', icon: 'grading', title: 'Đánh giá', path: '/evaluator/workspace' }] : []),
+    ...(evaluatorAssigned ? [{ key: 'evaluation', icon: 'rate_review', title: 'Phản biện Chặng', path: '/lecturer/stage-reviews' }] : []),
   ]
 
   const progressSummary = progress.summary?.state === 'ready' ? progress.summary.data : null
@@ -92,9 +88,9 @@ export function SupervisorProjectWorkspacePage() {
         {pendingFinalLock && (
           <InlineAlert
             tone="warning"
-            action={<Link to={`${access.routeBase}/final-submission`} className="inline-flex min-h-9 items-center rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover">Rà soát &amp; Ký khóa</Link>}
+            action={<Link to={`${access.routeBase}/final-submission`} className="inline-flex min-h-9 items-center rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover">Rà soát &amp; Xác nhận</Link>}
           >
-            <strong>Chờ GVHD Chính ký khóa hồ sơ Tiền-Defense:</strong> Trưởng nhóm đã gửi yêu cầu khóa gói Final &amp; Cold. Hãy kiểm tra và xác nhận ký khóa hoặc trả về chỉnh sửa.
+            <strong>Chờ GVHD chính xác nhận phiên bản cuối:</strong> Trưởng nhóm đã gửi hồ sơ bàn giao cuối kỳ. Hãy kiểm tra và xác nhận phiên bản cuối hoặc trả về chỉnh sửa.
           </InlineAlert>
         )}
         <section className="overflow-hidden rounded-xl border border-hairline bg-card shadow-xs" aria-labelledby="supervision-project-summary">
@@ -222,10 +218,10 @@ export function SupervisorProjectWorkspacePage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 id="supervision-checklist-heading" className="font-heading text-base font-bold text-ink">
-                Bảng kiểm Cổng thẩm định (G1–G3)
+                Bảng kiểm Chặng đánh giá (Chặng 1–3)
               </h2>
               <p className="mt-0.5 text-xs text-ink-muted">
-                Tư vấn trạng thái tiêu chí cho từng cổng kiểm duyệt và xác nhận khuyến nghị tiền bảo vệ ở cổng G3.
+                Tư vấn tiêu chí cho từng Chặng đánh giá và rà soát điều kiện bảo vệ ở Chặng 3.
               </p>
             </div>
             <div className="inline-flex rounded-lg border border-hairline bg-canvas p-0.5 text-xs" role="group" aria-label="Chọn cổng Bảng kiểm">

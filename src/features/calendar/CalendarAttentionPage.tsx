@@ -14,6 +14,7 @@ import type { BadgeTone } from '../../components/ui/status-badge-tone'
 import { useClientPagination } from '../../components/ui/useClientPagination'
 import { useAuthSession } from '../auth/context/useAuthSession'
 import { getHomePath } from '../auth/utils/role-access'
+import { exportCalendarIcs } from '../../services/api/calendar.api'
 import './calendar-attention.css'
 import { loadCalendarAttention } from './calendar-data'
 import { formatCalendarDate, isHistoricalStatus } from './calendar-projections'
@@ -24,15 +25,16 @@ type CalendarSort = 'soonest' | 'latest' | 'title'
 
 const sourceLabels: Record<CalendarProjectionItem['sourceType'], string> = {
   TASK: 'Công việc',
-  MILESTONE: 'Mốc đồ án',
+  MILESTONE: 'Cột mốc đồ án',
   MEETING: 'Cuộc họp',
-  DELIVERABLE: 'Hạng mục',
+  DELIVERABLE: 'Hạng mục bàn giao',
   FINAL_SUBMISSION: 'Bàn giao cuối kỳ',
-  EVALUATION_ASSIGNMENT: 'Phân công đánh giá',
-  PROGRESS_REPORT: 'Báo cáo tiến độ',
-  REVIEW_GATE: 'Thẩm định cổng G1–G3',
+  EVALUATION_ASSIGNMENT: 'Phản biện Chặng',
+  PROGRESS_REPORT: 'Báo cáo tiến độ tuần',
+  REVIEW_GATE: 'Chặng 1–3',
+  STAGE_REVIEW_SESSION: 'Phiên đánh giá Chặng',
   DEFENSE_SESSION: 'Phiên bảo vệ',
-  CHECKPOINT: 'Cổng kiểm soát tiến độ',
+  CHECKPOINT: 'Cột mốc kiểm tra',
 }
 
 const sourceIcons: Record<CalendarProjectionItem['sourceType'], string> = {
@@ -44,11 +46,13 @@ const sourceIcons: Record<CalendarProjectionItem['sourceType'], string> = {
   EVALUATION_ASSIGNMENT: 'grading',
   PROGRESS_REPORT: 'description',
   REVIEW_GATE: 'fact_check',
+  STAGE_REVIEW_SESSION: 'rate_review',
   DEFENSE_SESSION: 'school',
   CHECKPOINT: 'verified_user',
 }
 
 function sourceAccentClass(sourceType: CalendarProjectionItem['sourceType']): string {
+  if (sourceType === 'STAGE_REVIEW_SESSION') return 'calendar-event--stage-review'
   if (sourceType === 'MEETING') return 'calendar-event--meeting'
   if (sourceType === 'TASK') return 'calendar-event--task'
   if (sourceType === 'MILESTONE') return 'calendar-event--milestone'
@@ -215,6 +219,8 @@ export function CalendarAttentionPage() {
   const todayKey = useMemo(() => todayVnKey(), [])
   const [monthCursor, setMonthCursor] = useState<{ year: number; month: number }>(() => parseMonthAnchor(todayKey))
   const [selectedDayKey, setSelectedDayKey] = useState<string | null>(null)
+  const [exportingIcs, setExportingIcs] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
   const monthInitialized = useRef(false)
   const generation = useRef(0)
 
@@ -378,6 +384,32 @@ export function CalendarAttentionPage() {
     setSelectedDayKey(todayKey)
   }
 
+  async function handleExportIcs() {
+    setExportingIcs(true)
+    setExportError(null)
+    try {
+      const from = toIsoDate(monthCursor.year, monthCursor.month, 1)
+      const to = toIsoDate(monthCursor.year, monthCursor.month + 1, 0)
+      const blob = await exportCalendarIcs({
+        from,
+        to,
+        sourceType: sourceFilter === 'ALL' ? undefined : sourceFilter,
+      })
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `lich-aipms-${from.slice(0, 7)}.ics`
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      URL.revokeObjectURL(url)
+    } catch {
+      setExportError('Chưa thể xuất tệp lịch (.ics) lúc này. Vui lòng thử lại.')
+    } finally {
+      setExportingIcs(false)
+    }
+  }
+
   return (
     <section className="calendar-page workspace-page" aria-labelledby="calendar-heading" aria-busy={loading}>
       <header className="calendar-page__header">
@@ -415,6 +447,15 @@ export function CalendarAttentionPage() {
           <Button
             variant="secondary"
             size="sm"
+            icon="download"
+            onClick={() => void handleExportIcs()}
+            disabled={loading || exportingIcs}
+          >
+            {exportingIcs ? 'Đang xuất…' : 'Xuất lịch (.ics)'}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
             icon="refresh"
             onClick={() => void refresh()}
             disabled={loading}
@@ -422,6 +463,11 @@ export function CalendarAttentionPage() {
           />
         </div>
       </header>
+      {exportError && (
+        <div className="mb-3 rounded-lg border border-status-error-border bg-status-error-bg px-3.5 py-2.5 text-sm text-status-error-text" role="alert">
+          {exportError}
+        </div>
+      )}
 
       {loading && <PageLoading label="Đang tải lịch tổng hợp" />}
 

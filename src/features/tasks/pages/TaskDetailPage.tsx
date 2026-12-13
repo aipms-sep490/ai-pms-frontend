@@ -178,7 +178,7 @@ function TaskDetail({ id }: { id: number }) {
       <TaskEvidenceAndComments taskId={task.id} projectId={project.id} majors={project.majors ?? []} mentorMajorId={access.actor === 'mentor' ? access.supervisor?.majorId ?? null : null} canAddEvidence={canAddEvidence} />
       <TaskDisciplinePanel taskId={task.id} majors={project.majors} canManage={canManageDisciplines} />
       {task.isCoreGateTask ? (
-        <p className="ex-muted">Công việc lõi bắt buộc do hệ thống tự sinh theo Khung kế hoạch học vụ (Cổng kiểm duyệt) nên không thể xóa.</p>
+        <p className="ex-muted">Công việc lõi bắt buộc do hệ thống tự sinh theo Khung kế hoạch học vụ (Chặng đánh giá) nên không thể xóa.</p>
       ) : mayDelete && deleting ? (
         <ExConfirm title="Xóa công việc này?" description="Công việc sẽ được chuyển sang trạng thái đã xóa (có thể hoàn tác trong 5 giây). Các công việc lõi Gate, đã hoàn thành (DONE), thuộc Sprint đã đóng hoặc đã gắn minh chứng học thuật không thể xóa." busy={mutation.busy} onCancel={() => setDeleting(false)} onConfirm={() => { if (task.concurrencyToken) { const deletedInfo = { id: task.id, title: task.title }; void mutation.run(() => services.task.deleteTask(task.id, task.concurrencyToken!), () => navigate(`${routeBase}/tasks`, { replace: true, state: { deletedTask: deletedInfo } }), 'Đã xóa công việc.') } }} />
       ) : !mayDelete && access.canManageStructure && !access.readOnly && allowed('delete_task')?.allowed === false ? (

@@ -38,7 +38,7 @@ export function TableRow({ children, className = '', head = false, ...props }: H
 
 export function TableHeaderCell({ children, className = '', align = 'left', numeric = false, title, ...props }: ThHTMLAttributes<HTMLTableCellElement> & { align?: Align; numeric?: boolean }) {
   return (
-    <th scope="col" title={title ?? (typeof children === 'string' ? children : undefined)} className={`py-2.5 px-3 first:pl-5 last:pr-5 ${alignClass[numeric ? 'right' : align]} text-xs font-semibold uppercase tracking-[0.06em] text-ink ${className}`.trim()} {...props}>
+    <th scope="col" title={title ?? (typeof children === 'string' ? children : undefined)} className={`py-2.5 px-3 first:pl-5 last:pr-5 ${alignClass[numeric ? 'right' : align]} text-xs font-bold text-ink-muted whitespace-nowrap ${className}`.trim()} {...props}>
       {children}
     </th>
   )

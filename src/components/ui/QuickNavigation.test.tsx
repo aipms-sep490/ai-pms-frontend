@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { matchRoutes, MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { appRouter } from '../../app/router/index'
-import { env } from '../../app/config/env'
 import type { WorkspaceAccess } from '../../app/context/workspace-access'
 import { RoleRoute } from '../../features/auth/components/RoleRoute'
 import type { WorkspaceRole } from '../../features/auth/utils/role-access'
@@ -55,28 +54,24 @@ function assertAllLinksMatchEnabledRoutes(access: WorkspaceAccess, pathname: str
   return items
 }
 
-describe('QuickNavigation route integrity & UX (CL-03)', () => {
-  it('ensures every QuickNavigation link across student, lecturer, department, and admin matches a real enabled route in router/index.tsx', () => {
+describe('QuickNavigation route integrity & V5.2 UX', () => {
+  it('ensures every QuickNavigation link across all 4 roles matches a real enabled V5.2 route', () => {
     const studentItems = assertAllLinksMatchEnabledRoutes(
       makeAccess({ identityRole: 'student', identityRoles: ['STUDENT'], projectId: 7, projectState: 'ACTIVE', assignments: ['TEAM_LEADER'] }),
-      '/project/workspace',
+      '/project/home',
     )
-    if (!env.peerEvaluationEnabled) {
-      expect(studentItems.map(i => i.path)).not.toContain('/project/peer-evaluation')
-    }
-    if (!env.workingAgreementEnabled) {
-      expect(studentItems.map(i => i.path)).not.toContain('/project/agreement')
-    }
+    expect(studentItems.map((i) => i.path)).toContain('/project/peer-contribution')
+    expect(studentItems.map((i) => i.path)).toContain('/project/final-handover')
 
     const deptItems = assertAllLinksMatchEnabledRoutes(
       makeAccess({ identityRole: 'department', identityRoles: ['DEPARTMENT_STAFF'] }),
       '/department/projects/9/governance',
     )
-    expect(deptItems.map(i => i.path)).toContain('/academic/review-gates')
-    expect(deptItems.map(i => i.path)).not.toContain('/department/review-gates')
+    expect(deptItems.map((i) => i.path)).toContain('/department/stage-reviews')
+    expect(deptItems.map((i) => i.path)).toContain('/department/council-proposals')
 
     assertAllLinksMatchEnabledRoutes(
-      makeAccess({ identityRole: 'lecturer', identityRoles: ['LECTURER'], assignments: ['EVALUATOR'] }),
+      makeAccess({ identityRole: 'lecturer', identityRoles: ['LECTURER'] }),
       '/supervisor/projects/9/workspace',
     )
     assertAllLinksMatchEnabledRoutes(
@@ -85,14 +80,14 @@ describe('QuickNavigation route integrity & UX (CL-03)', () => {
     )
     assertAllLinksMatchEnabledRoutes(
       makeAccess({ identityRole: 'admin', identityRoles: ['ADMIN'] }),
-      '/admin/access',
+      '/admin/users',
     )
   })
 
-  it('opens via Ctrl+K, filters by title/category without Vietnamese accents, and displays category metadata', () => {
+  it('opens via Ctrl+K and filters without Vietnamese accents', () => {
     const access = makeAccess({ identityRole: 'department', identityRoles: ['DEPARTMENT_STAFF'] })
     render(
-      <MemoryRouter initialEntries={['/department/workspace']}>
+      <MemoryRouter initialEntries={['/department/control-tower']}>
         <QuickNavigation access={access} />
       </MemoryRouter>,
     )
@@ -101,9 +96,8 @@ describe('QuickNavigation route integrity & UX (CL-03)', () => {
     const searchInput = screen.getByLabelText('Tên chức năng')
     expect(searchInput).toBeTruthy()
 
-    fireEvent.change(searchInput, { target: { value: 'bang kiem' } })
-    expect(screen.getByText('Chính sách cổng kiểm duyệt')).toBeTruthy()
-    expect(screen.getByText('4. Review Gates & kiểm soát')).toBeTruthy()
+    fireEvent.change(searchInput, { target: { value: 'hoi dong' } })
+    expect(screen.getByText('Đề xuất Hội đồng bảo vệ')).toBeTruthy()
 
     fireEvent.change(searchInput, { target: { value: 'khong-ton-tai-xyz' } })
     expect(screen.getByText(/Không tìm thấy chức năng/)).toBeTruthy()

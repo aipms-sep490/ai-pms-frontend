@@ -48,7 +48,7 @@ export function deliverableProjection(deliverable: Deliverable, projectName?: st
 
 export function finalSubmissionProjection(projectId: number, projectName: string | undefined, deadline: string | null): CalendarProjectionItem | null {
   if (!deadline) return null
-  return { sourceType: 'FINAL_SUBMISSION', sourceId: projectId, projectId, projectName, title: 'Hạn bàn giao cuối', dueAt: deadline, status: 'OPEN', deepLink: '/project/final-submission' }
+  return { sourceType: 'FINAL_SUBMISSION', sourceId: projectId, projectId, projectName, title: 'Hạn bàn giao cuối kỳ', dueAt: deadline, status: 'OPEN', deepLink: '/project/final-handover' }
 }
 
 /** A reporting period is not a submission deadline. A report is projected only when the API gives an explicit dueAt. */
@@ -69,13 +69,14 @@ export function scopedCalendarProjection(item: BackendCalendarItem, role: 'stude
     : item.sourceType === 'MILESTONE' ? `/project/milestones/${item.sourceId}`
       : item.sourceType === 'MEETING' ? `/project/meetings/${item.sourceId}`
         : item.sourceType === 'DELIVERABLE' ? '/project/deliverables'
-          : item.sourceType === 'FINAL_SUBMISSION' ? '/project/final-submission'
+          : item.sourceType === 'FINAL_SUBMISSION' ? '/project/final-handover'
             : item.sourceType === 'PROGRESS_REPORT' ? `/project/reports?periodId=${item.sourceId}`
-              : item.sourceType === 'REVIEW_GATE' ? '/project/timeline'
-                : item.sourceType === 'CHECKPOINT' ? '/project/gates'
-                  : item.sourceType === 'DEFENSE_SESSION' ? (env.defenseScheduleEnabled ? '/project/defense' : '/project/workspace')
-                    : item.sourceType === 'EVALUATION_ASSIGNMENT' ? `/evaluator/assignments/${item.sourceId}` : null
-  const scopedLink = role === 'lecturer' ? safeInternalDeepLink(item.deepLink) ?? `/supervisor/projects/${item.projectId}/workspace` : deepLink
+              : item.sourceType === 'REVIEW_GATE' || item.sourceType === 'STAGE_REVIEW_SESSION' ? '/project/stages'
+                : item.sourceType === 'CHECKPOINT' ? '/project/stages'
+                  : item.sourceType === 'DEFENSE_SESSION' ? (env.defenseScheduleEnabled ? '/project/defense' : '/project/home')
+                    : item.sourceType === 'EVALUATION_ASSIGNMENT' ? '/lecturer/stage-reviews' : null
+  const lecturerFallback = item.sourceType === 'STAGE_REVIEW_SESSION' ? '/lecturer/stage-reviews' : `/supervisor/projects/${item.projectId}/workspace`
+  const scopedLink = role === 'lecturer' ? safeInternalDeepLink(item.deepLink) ?? lecturerFallback : deepLink
   if (!scopedLink || (!item.startAt && !item.endAt && !item.dueAt)) return null
   const projectLabel = [item.projectCode ?? item.code, item.projectTitle].filter(Boolean).join(' · ') || undefined
   return { sourceType: item.sourceType, sourceId: item.sourceId, projectId: item.projectId, projectName: projectLabel, title: item.title, startAt: item.startAt ?? undefined, endAt: item.endAt ?? undefined, dueAt: item.dueAt ?? undefined, status: item.status, deepLink: scopedLink }

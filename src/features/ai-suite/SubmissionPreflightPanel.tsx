@@ -4,21 +4,27 @@ import type { SubmissionPreflightDto, SubmissionPreflightTarget } from './ai-sui
 import { AiSuiteCardShell } from './AiSuiteCardShell'
 
 const TARGET_LABEL: Record<SubmissionPreflightTarget, string> = {
-  FINAL_SUBMISSION: 'Gói bàn giao cuối kỳ',
-  COLD: 'Gói chấm nguội (COLD)',
-  REVIEW_GATE: 'Hồ sơ Cổng kiểm duyệt (Review Gate)',
+  FINAL_SUBMISSION: 'Hồ sơ bàn giao cuối kỳ',
+  COLD: 'Hồ sơ tài liệu chuyên ngành',
+  REVIEW_GATE: 'Hồ sơ Chặng',
 }
 
 const VERDICT_META: Record<string, { label: string; cls: string }> = {
-  READY: { label: 'Sẵn sàng nộp', cls: 'ais-pill ais-pill--success' },
-  WARNING: { label: 'Có điểm cần lưu ý', cls: 'ais-pill ais-pill--warning' },
-  BLOCKING_ISSUES: { label: 'Còn lỗi chặn cần xử lý', cls: 'ais-pill ais-pill--danger' },
+  COMPLETE_SECTION: { label: 'Đầy đủ mục', cls: 'ais-pill ais-pill--success' },
+  NEEDS_REVIEW: { label: 'Cần rà soát thêm', cls: 'ais-pill ais-pill--warning' },
+  NOT_FOUND: { label: 'Chưa thấy', cls: 'ais-pill ais-pill--danger' },
+  READY: { label: 'Đầy đủ mục', cls: 'ais-pill ais-pill--success' },
+  WARNING: { label: 'Cần rà soát thêm', cls: 'ais-pill ais-pill--warning' },
+  BLOCKING_ISSUES: { label: 'Chưa thấy', cls: 'ais-pill ais-pill--danger' },
 }
 
 const CHECK_STATUS_META: Record<string, { label: string; cls: string }> = {
-  PASS: { label: 'Đạt', cls: 'ais-pill ais-pill--success' },
-  WARN: { label: 'Cảnh báo', cls: 'ais-pill ais-pill--warning' },
-  FAIL: { label: 'Thiếu / Lỗi', cls: 'ais-pill ais-pill--danger' },
+  COMPLETE_SECTION: { label: 'Đầy đủ mục', cls: 'ais-pill ais-pill--success' },
+  NEEDS_REVIEW: { label: 'Cần rà soát thêm', cls: 'ais-pill ais-pill--warning' },
+  NOT_FOUND: { label: 'Chưa thấy', cls: 'ais-pill ais-pill--danger' },
+  PASS: { label: 'Đầy đủ mục', cls: 'ais-pill ais-pill--success' },
+  WARN: { label: 'Cần rà soát thêm', cls: 'ais-pill ais-pill--warning' },
+  FAIL: { label: 'Chưa thấy', cls: 'ais-pill ais-pill--danger' },
 }
 
 export function SubmissionPreflightPanel({

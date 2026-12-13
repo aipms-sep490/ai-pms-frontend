@@ -158,12 +158,11 @@ export function CollaborationWorkspace({ project, team, supervisor, currentUserI
           <span>{supervisor?.supervisorName ? `Giảng viên hướng dẫn: ${supervisor.supervisorName}` : 'Chưa có thông tin giảng viên hướng dẫn'}</span>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {env.workingAgreementEnabled && <Link className="cw-chip-link" to="/project/agreement"><Icon name="handshake" />Cam kết nhóm</Link>}
-            {env.weeklyAssessmentEnabled && <Link className="cw-chip-link" to="/project/weekly-assessments"><Icon name="rate_review" />Phản hồi tuần</Link>}
-            <Link className="cw-chip-link" to="/project/timeline"><Icon name="flag" />Tiến trình Cổng</Link>
+            <Link className="cw-chip-link" to="/project/stages"><Icon name="flag" />Tiến trình các Chặng</Link>
           </div>
         </div>
       </div>
-      <div className="cw-project-progress">{summary ? <><div><span>{summary.doneTasks}/{summary.totalTasks} việc hoàn thành</span><strong>{new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(progress!)}%</strong></div><Progress value={progress!} label="Tiến độ chung của đồ án" /><p className="mt-1 text-xs text-ink-muted">* Tiến độ công việc nội bộ; tiến độ học thuật tính riêng theo Cổng thẩm định.</p></>
+      <div className="cw-project-progress">{summary ? <><div><span>{summary.doneTasks}/{summary.totalTasks} việc hoàn thành</span><strong>{new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(progress!)}%</strong></div><Progress value={progress!} label="Tiến độ chung của đồ án" /><p className="mt-1 text-xs text-ink-muted">* Tiến độ công việc nội bộ; tiến độ học thuật tính riêng theo 3 Chặng đánh giá.</p></>
         : <ResourceState resource={data.summary} retry={data.reload} />}</div>
     </section>
 

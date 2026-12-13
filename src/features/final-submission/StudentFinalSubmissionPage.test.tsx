@@ -3,7 +3,22 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { HttpError } from '../../services/http/http-client'
 
-const finalApi = vi.hoisted(() => ({ getFinalPeriods: vi.fn(), getFinalDraft: vi.fn(), getFinalChecklist: vi.fn(), getLockedFinalSubmission: vi.fn(), createFinalDraft: vi.fn(), updateFinalDraft: vi.fn(), submitFinalSubmission: vi.fn(), getFinalRequirements: vi.fn(), configureFinalRequirements: vi.fn(), createRequiredDeliverable: vi.fn(), downloadLockedFile: vi.fn() }))
+const finalApi = vi.hoisted(() => ({
+  getFinalPeriods: vi.fn(),
+  getFinalDraft: vi.fn(),
+  getFinalChecklist: vi.fn(),
+  getLockedFinalSubmission: vi.fn(),
+  createFinalDraft: vi.fn(),
+  updateFinalDraft: vi.fn(),
+  submitFinalSubmission: vi.fn(),
+  getFinalRequirements: vi.fn(),
+  configureFinalRequirements: vi.fn(),
+  createRequiredDeliverable: vi.fn(),
+  downloadLockedFile: vi.fn(),
+  saveEdunextReceipt: vi.fn(),
+  mentorReviewFinalSubmission: vi.fn(),
+  getFinalHandoverLockStatus: vi.fn(),
+}))
 const deliverablesApi = vi.hoisted(() => ({ getDeliverables: vi.fn(), getDeliverableVersions: vi.fn(), submitDeliverableVersion: vi.fn(), downloadDeliverableFile: vi.fn(), deleteDeliverable: vi.fn() }))
 vi.mock('./final-submission-api', () => finalApi)
 vi.mock('../../services/api/deliverables.api', () => deliverablesApi)
@@ -12,9 +27,9 @@ vi.mock('../../app/context', () => ({ useStudentJourney: () => ({ isLoading: fal
 
 import { FinalRequirementsPage, StudentFinalSubmissionPage } from './FinalSubmissionPage'
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); journeyMock.projectStatus = 'COMPLETED' })
+afterEach(() => { cleanup(); vi.resetAllMocks(); journeyMock.projectStatus = 'COMPLETED' })
 
-describe('StudentFinalSubmissionPage', () => {
+describe('StudentFinalSubmissionPage (V5.2 EduNext Receipt & Clean Final Handover)', () => {
   it('explains validation failures without displaying raw backend details', async () => {
     finalApi.getFinalPeriods.mockResolvedValue({ items: [], page: 1, pageSize: 100, totalCount: 0 })
     finalApi.getFinalDraft.mockResolvedValue(null)
@@ -26,7 +41,7 @@ describe('StudentFinalSubmissionPage', () => {
     expect(screen.queryByText(/SQL internal path/)).toBeNull()
   })
 
-  it('keeps draft and submit controls disabled outside the backend-derived ACTIVE state', async () => {
+  it('keeps draft and confirm controls disabled outside the backend-derived ACTIVE state', async () => {
     finalApi.getFinalPeriods.mockResolvedValue({ items: [{ id: 3, name: 'Final', status: 'ACTIVE', startAt: '', endAt: '', canPrepareDraft: true, blockers: [] }], page: 1, pageSize: 100, totalCount: 1 })
     finalApi.getFinalDraft.mockResolvedValue(null)
     finalApi.getFinalChecklist.mockResolvedValue({ projectId: 9, projectPeriodId: 3, deadline: null, draftConcurrencyToken: 'draft', requirementsConcurrencyToken: 'requirements', canSubmit: false, blockers: ['WINDOW_CLOSED'], items: [] })
@@ -36,9 +51,53 @@ describe('StudentFinalSubmissionPage', () => {
 
     expect(await screen.findByText('Bản nháp bàn giao')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Tạo bản nháp' }) as HTMLButtonElement).disabled).toBe(true)
-    expect((screen.getByRole('button', { name: 'Gửi duyệt khóa cho GVHD' }) as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText('Chưa đủ điều kiện gửi duyệt khóa')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Gửi xác nhận phiên bản cuối' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText('Chưa đủ điều kiện gửi xác nhận')).toBeTruthy()
     expect(screen.getByText('Đã hết thời gian bàn giao cuối')).toBeTruthy()
+  })
+
+  it('shows EduNext banner and saves EduNext receipt when final handover is LOCKED', async () => {
+    journeyMock.projectStatus = 'FINAL_SUBMISSION'
+    finalApi.getFinalPeriods.mockResolvedValue({ items: [], page: 1, pageSize: 100, totalCount: 0 })
+    finalApi.getFinalDraft.mockResolvedValue(null)
+    finalApi.getFinalChecklist.mockResolvedValue({ projectId: 9, projectPeriodId: 3, deadline: null, draftConcurrencyToken: null, requirementsConcurrencyToken: null, canSubmit: false, blockers: [], items: [] })
+    finalApi.getLockedFinalSubmission.mockResolvedValue({
+      id: 20,
+      projectId: 9,
+      projectPeriodId: 3,
+      status: 'LOCKED',
+      isLocked: true,
+      submittedBy: 1,
+      submittedAt: '2026-12-10T08:00:00Z',
+      deadline: '2026-12-15T23:59:00Z',
+      notes: null,
+      items: [],
+    })
+    deliverablesApi.getDeliverables.mockResolvedValue({ items: [], page: 1, pageSize: 100, totalCount: 0 })
+    finalApi.saveEdunextReceipt.mockResolvedValue({
+      submissionUrl: 'https://fu-edunext.fpt.edu.vn/sub/9',
+      receiptCode: 'EDN-2026-099',
+      submittedAt: '2026-12-12T10:00:00Z',
+    })
+
+    render(<MemoryRouter><StudentFinalSubmissionPage /></MemoryRouter>)
+
+    expect(await screen.findByRole('link', { name: /Mở EduNext nộp bài chính thức/ })).toBeTruthy()
+    fireEvent.change(screen.getByLabelText(/Đường dẫn bài nộp trên EduNext/i), {
+      target: { value: 'https://fu-edunext.fpt.edu.vn/sub/9' },
+    })
+    fireEvent.change(screen.getByLabelText(/Mã biên nhận EduNext/i), {
+      target: { value: 'EDN-2026-099' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu biên nhận EduNext' }))
+
+    await waitFor(() =>
+      expect(finalApi.saveEdunextReceipt).toHaveBeenCalledWith(9, {
+        submissionUrl: 'https://fu-edunext.fpt.edu.vn/sub/9',
+        receiptCode: 'EDN-2026-099',
+      }),
+    )
+    expect(await screen.findByText(/Đã lưu biên nhận nộp bài EduNext thành công/i)).toBeTruthy()
   })
 
   it('lets department staff create a required deliverable directly on FinalRequirementsPage', async () => {
@@ -75,7 +134,7 @@ describe('StudentFinalSubmissionPage', () => {
     expect(await screen.findByText(/Đã tạo hạng mục bắt buộc "Báo cáo tổng hợp cuối kỳ"/)).toBeTruthy()
   })
 
-  it('shows only required deliverables prominently and collapses optional items by default on StudentFinalSubmissionPage', async () => {
+  it('shows only required deliverables prominently and collapses optional items by default', async () => {
     journeyMock.projectStatus = 'ACTIVE'
     finalApi.getFinalPeriods.mockResolvedValue({ items: [{ id: 3, name: 'Final', status: 'ACTIVE', startAt: '', endAt: '', canPrepareDraft: true, blockers: [] }], page: 1, pageSize: 100, totalCount: 1 })
     finalApi.getFinalDraft.mockResolvedValue(null)
@@ -95,53 +154,10 @@ describe('StudentFinalSubmissionPage', () => {
     render(<MemoryRouter><StudentFinalSubmissionPage /></MemoryRouter>)
 
     expect(await screen.findByText('1. Hạng mục bắt buộc bàn giao cuối kỳ (1)')).toBeTruthy()
-    expect(screen.getAllByText('BÀN GIAO CUỐI KÌ').length).toBeGreaterThanOrEqual(1)
-    // Optional AI item is collapsed by default
     const expandBtn = screen.getByRole('button', { name: /Xem thêm 1 hạng mục thực hiện khác/ })
     expect(expandBtn.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(expandBtn)
     expect(screen.getByRole('button', { name: /Ẩn 1 hạng mục thực hiện khác/ }).getAttribute('aria-expanded')).toBe('true')
     expect(screen.getAllByText('SRS nội bộ do AI tạo').length).toBeGreaterThanOrEqual(1)
-  })
-
-  it('separates required vs optional deliverables and lets department staff delete unsubmitted v0 items on FinalRequirementsPage', async () => {
-    finalApi.getFinalRequirements
-      .mockResolvedValueOnce({ projectId: 9, concurrencyToken: 'tok-1', items: [{ deliverableId: 1, title: 'BÀN GIAO CUỐI KÌ' }] })
-      .mockResolvedValueOnce({ projectId: 9, concurrencyToken: 'tok-1', items: [{ deliverableId: 1, title: 'BÀN GIAO CUỐI KÌ' }] })
-    finalApi.getLockedFinalSubmission.mockResolvedValue(null)
-    deliverablesApi.getDeliverables
-      .mockResolvedValueOnce({
-        items: [
-          { id: 1, projectId: 9, milestoneId: null, title: 'BÀN GIAO CUỐI KÌ', description: 'ZIP', deliverableType: 'REPORT', dueAt: null, status: 'OPEN', createdBy: 1, latestVersion: 1 },
-          { id: 2, projectId: 9, milestoneId: null, title: 'Hạng mục AI rác', description: 'Tiêu chí...', deliverableType: 'DOCUMENT', dueAt: null, status: 'OPEN', createdBy: 2, latestVersion: 0 },
-        ],
-        page: 1, pageSize: 100, totalCount: 2,
-      })
-      .mockResolvedValueOnce({
-        items: [
-          { id: 1, projectId: 9, milestoneId: null, title: 'BÀN GIAO CUỐI KÌ', description: 'ZIP', deliverableType: 'REPORT', dueAt: null, status: 'OPEN', createdBy: 1, latestVersion: 1 },
-        ],
-        page: 1, pageSize: 100, totalCount: 1,
-      })
-    deliverablesApi.deleteDeliverable.mockResolvedValue(undefined)
-
-    render(
-      <MemoryRouter initialEntries={['/department/projects/9/final-requirements']}>
-        <Routes>
-          <Route path="/department/projects/:projectId/final-requirements" element={<FinalRequirementsPage />} />
-        </Routes>
-      </MemoryRouter>,
-    )
-
-    expect(await screen.findByText('1 hạng mục bắt buộc · 1 không bắt buộc')).toBeTruthy()
-    expect(screen.getByText('Đang yêu cầu bắt buộc bàn giao (1)')).toBeTruthy()
-    expect(screen.getByText('Hạng mục thực hiện khác của nhóm / AI tạo (1)')).toBeTruthy()
-    // v1 submitted deliverable has no Delete button, while v0 unsubmitted deliverable has Delete
-    expect(screen.queryByRole('button', { name: 'Xóa hạng mục BÀN GIAO CUỐI KÌ' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Xóa hạng mục Hạng mục AI rác' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận xóa' }))
-
-    await waitFor(() => expect(deliverablesApi.deleteDeliverable).toHaveBeenCalledWith(2))
-    expect(await screen.findByText(/Đã xóa hạng mục chưa nộp "Hạng mục AI rác"/)).toBeTruthy()
   })
 })

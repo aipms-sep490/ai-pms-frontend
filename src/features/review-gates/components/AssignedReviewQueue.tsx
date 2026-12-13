@@ -269,7 +269,7 @@ export function AssignedReviewQueue({
       setActionError(null)
       setSuccessMsg(null)
       await onSubmitDecision(selectedItem.id, decision, reviewNotes.trim(), selectedItem.concurrencyToken)
-      setSuccessMsg(`Đã lưu quyết định thẩm định cổng kiểm duyệt thành công: ${decision === 'PASSED' ? 'Đạt' : 'Cần chỉnh sửa'}.`)
+      setSuccessMsg(`Đã lưu kết luận Phản biện Chặng thành công: ${decision === 'PASSED' ? 'Đạt' : 'Cần chỉnh sửa'}.`)
       setNotesByAssignment(prev => {
         const next = { ...prev }
         delete next[selectedItem.id]
@@ -303,8 +303,8 @@ export function AssignedReviewQueue({
         controls={
           gateCodes.length > 1 ? (
             <label className="ft-select-wrap">
-              <span className="sr-only">Lọc theo cổng kiểm duyệt</span>
-              <select aria-label="Cổng kiểm duyệt" value={gateFilter} onChange={(e) => setGateFilter(e.target.value)} className="ft-select">
+              <span className="sr-only">Lọc theo Chặng đánh giá</span>
+              <select aria-label="Chặng đánh giá" value={gateFilter} onChange={(e) => setGateFilter(e.target.value)} className="ft-select">
                 <option value="ALL">Tất cả cổng</option>
                 {gateCodes.map((code) => <option key={code} value={code}>Cổng {code}</option>)}
               </select>
@@ -769,7 +769,7 @@ export function AssignedReviewQueue({
               {/* Decision Section */}
               <div className="border-t border-hairline pt-4">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-ink-soft">
-                  Quyết định thẩm định cổng kiểm duyệt
+                  Kết luận Phản biện Chặng
                 </h4>
                 {isDecided ? (
                   <div className={`mt-2 flex items-center gap-2 rounded-lg border p-3 text-xs font-semibold ${selectedItem.status === 'REVOKED' ? 'border-status-error-border bg-status-error-bg text-status-error-text' : 'border-hairline border-l-4 border-l-status-success-text bg-card text-ink'}`}>
@@ -822,7 +822,7 @@ export function AssignedReviewQueue({
                       </span>
                     ) : isGateClosed ? (
                       <span id="pass-eligibility-reason" className="inline-flex items-center gap-1.5 font-semibold text-ink-muted">
-                        Cổng thẩm định đã kết thúc và khóa chỉnh sửa.
+                        Phiên đánh giá Chặng đã kết thúc và chốt chỉnh sửa.
                       </span>
                     ) : !allMandatoryAccepted ? (
                       <span id="pass-eligibility-reason" className="inline-flex items-center gap-1.5 font-semibold text-status-error-text">
@@ -860,7 +860,7 @@ export function AssignedReviewQueue({
                           : undefined
                       }
                     >
-                      {busy ? 'Đang lưu...' : 'Xác nhận đạt cổng kiểm duyệt'}
+                      {busy ? 'Đang lưu...' : 'Xác nhận Đạt Chặng'}
                     </Button>
                   </div>
                 </div>

@@ -38,7 +38,7 @@ export interface FinalHandoverLockStatusDto {
   lastReturnReason?: string | null
   lastReturnedAt?: string | null
   draftNotes?: string | null
-  activeMemberCount?: number
+  activeMemberCount?: number | null
   submissionCycle?: number
   boxVotingStatus?: string | null
   mentorReviews?: MentorFinalReviewDto[] | null

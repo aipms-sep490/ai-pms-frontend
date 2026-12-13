@@ -7,6 +7,7 @@ export type CalendarSourceType =
   | 'EVALUATION_ASSIGNMENT'
   | 'PROGRESS_REPORT'
   | 'REVIEW_GATE'
+  | 'STAGE_REVIEW_SESSION'
   | 'DEFENSE_SESSION'
   | 'CHECKPOINT'
 

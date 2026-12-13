@@ -82,7 +82,7 @@ export function DepartmentDeadlineRequestsPanel({
         ? `Phê duyệt dời hạn cổng ${req.gateCode} (${projLabel})?`
         : `Từ chối đề nghị dời hạn cổng ${req.gateCode} (${projLabel})?`,
       description: decision === 'APPROVED'
-        ? 'Ba mốc hạn mới sẽ áp dụng ngay cho cổng kiểm duyệt của đồ án này và thông báo cho nhóm.'
+        ? 'Ba mốc hạn mới sẽ áp dụng ngay cho Chặng đánh giá của đồ án này và thông báo cho nhóm.'
         : 'Đề nghị sẽ bị từ chối và giữ nguyên mốc hạn hiện tại của cổng.',
       confirmLabel: decision === 'APPROVED' ? 'Xác nhận phê duyệt' : 'Xác nhận từ chối',
       danger: decision === 'REJECTED',
@@ -122,13 +122,13 @@ export function DepartmentDeadlineRequestsPanel({
   }
 
   return (
-    <section aria-label="Hàng đợi đề nghị dời hạn Review Gate" className="space-y-4">
+    <section aria-label="Hàng đợi đề nghị dời hạn Chặng đánh giá" className="space-y-4">
       {confirmationDialog}
       {/* Header & Filter Bar */}
       <div className="rounded-xl border border-hairline bg-card p-4 shadow-2xs space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h3 className="text-base font-bold text-ink">Hàng đợi Đề nghị dời hạn Cổng kiểm duyệt</h3>
+            <h3 className="text-base font-bold text-ink">Hàng đợi Đề nghị điều chỉnh hạn Chặng đánh giá</h3>
             <p className="text-xs text-ink-muted">
               Đối chiếu hạn cũ → hạn mới (giờ Việt Nam · UTC+7) và phê duyệt/từ chối các đề nghị điều chỉnh mốc cổng trong phạm vi Khoa phụ trách.
             </p>
@@ -215,7 +215,7 @@ export function DepartmentDeadlineRequestsPanel({
             title={statusFilter === 'PENDING' ? 'Không có đề nghị dời hạn nào đang chờ duyệt' : 'Không tìm thấy đề nghị dời hạn phù hợp'}
             message={
               statusFilter === 'PENDING'
-                ? 'Khi sinh viên hoặc GVHD gửi đề nghị điều chỉnh mốc hạn Review Gate, đơn sẽ xuất hiện tại đây kèm đối chiếu Hạn cũ → Hạn mới.'
+                ? 'Khi sinh viên hoặc GVHD gửi đề nghị điều chỉnh mốc hạn Chặng đánh giá, đơn sẽ xuất hiện tại đây kèm đối chiếu Hạn cũ → Hạn mới.'
                 : 'Thử chuyển sang bộ lọc trạng thái khác hoặc xóa từ khóa tìm kiếm.'
             }
           />

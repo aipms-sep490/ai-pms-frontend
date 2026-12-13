@@ -453,7 +453,7 @@ export function TaskDetailModal({
                 {/* Deletion status notice when restricted */}
                 {task.isCoreGateTask ? (
                   <p className="pt-1 text-xs text-ink-muted">
-                    Công việc lõi bắt buộc do hệ thống tự sinh theo Khung kế hoạch học vụ (Cổng kiểm duyệt) nên không thể xóa.
+                    Công việc lõi bắt buộc do hệ thống tự sinh theo Khung kế hoạch học vụ (Chặng đánh giá) nên không thể xóa.
                   </p>
                 ) : !mayDelete && access.canManageStructure && !access.readOnly && allowed('delete_task')?.allowed === false ? (
                   <p className="pt-1 text-xs text-ink-muted">

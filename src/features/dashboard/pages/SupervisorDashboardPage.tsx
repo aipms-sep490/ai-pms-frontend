@@ -112,7 +112,7 @@ export function SupervisorDashboardPage() {
     setSortBy('default')
   }
 
-  return <WorkspacePage size="wide" className="mk-page-enter space-y-6" eyebrow="Không gian giảng viên" title="Tổng quan hướng dẫn" description="Theo dõi khối lượng hướng dẫn, báo cáo chờ phản hồi và các đồ án cần chú ý." action={<Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" disabled={loading} onClick={() => void load()} />}>
+  return <WorkspacePage size="wide" className="mk-page-enter space-y-6" title="Hộp thư hành động" description="Theo dõi báo cáo chờ phản hồi, hồ sơ cần xác nhận và các đồ án phụ trách." action={<div className="flex flex-wrap items-center gap-2"><Link to="/lecturer/stage-reviews" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:border-primary hover:text-primary"><span className="material-symbols-outlined text-[16px]" aria-hidden="true">rate_review</span><span>Phản biện Chặng</span></Link><Link to="/lecturer/projects" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:border-primary hover:text-primary"><span className="material-symbols-outlined text-[16px]" aria-hidden="true">folder_managed</span><span>Đồ án phụ trách</span></Link><Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" disabled={loading} onClick={() => void load()} /></div>}>
     <ActorDashboardCard />
 
     {error && <div role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg p-4 text-sm text-status-error-text"><p className="font-semibold">Chưa tải được tổng quan</p><p className="mt-1">{error}</p><button type="button" className="mt-2 min-h-11 font-semibold underline underline-offset-4" onClick={() => void load()}>Tải lại</button></div>}
@@ -137,7 +137,7 @@ export function SupervisorDashboardPage() {
         )
         if (!urgentProjects.length) return null
         return (
-          <section aria-label="Hộp thư duyệt nhanh" className="rounded-xl border border-hairline border-l-4 border-l-warning-strong bg-card p-5 shadow-xs">
+          <section aria-label="Hộp thư duyệt nhanh" className="rounded-xl border border-status-warning-border bg-card p-5">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-hairline pb-3">
               <div className="flex items-center gap-2.5">
                 <span className="material-symbols-outlined text-status-warning-text text-xl" aria-hidden="true">
@@ -148,13 +148,29 @@ export function SupervisorDashboardPage() {
                     Hộp thư duyệt nhanh &amp; Việc khẩn cấp
                   </h2>
                   <p className="text-xs text-ink-muted">
-                    Có {urgentProjects.length} đồ án đang có báo cáo tiến độ chờ xác nhận hoặc công việc quá hạn/vướng mắc.
+                    Có {urgentProjects.length} đồ án đang có báo cáo tiến độ chờ góp ý hoặc công việc quá hạn/vướng mắc.
                   </p>
                 </div>
               </div>
-              <span className="inline-flex items-center rounded-full border border-status-warning-border bg-status-warning-bg px-3 py-1 text-xs font-bold text-status-warning-text">
-                {data.pendingProgressReviews} báo cáo chờ phản hồi
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => { setOnlyAttention(false); setRiskFilter('ALL') }}
+                  className={`rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors ${!onlyAttention && riskFilter === 'ALL' ? 'border-primary bg-primary-subtle text-primary' : 'border-hairline bg-canvas text-ink-soft hover:text-ink'}`}
+                >
+                  Tất cả ({data.projects.items.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setOnlyAttention(true); setRiskFilter('ALL') }}
+                  className={`rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors ${onlyAttention ? 'border-primary bg-primary-subtle text-primary' : 'border-hairline bg-canvas text-ink-soft hover:text-ink'}`}
+                >
+                  Cần xử lý ({urgentProjects.length})
+                </button>
+                <span className="inline-flex items-center rounded-full border border-status-warning-border bg-status-warning-bg px-2.5 py-1 text-xs font-semibold text-status-warning-text">
+                  {data.pendingProgressReviews} báo cáo chờ góp ý
+                </span>
+              </div>
             </div>
 
             <div className="mt-3 grid items-stretch gap-3 sm:grid-cols-2">
@@ -204,8 +220,8 @@ export function SupervisorDashboardPage() {
               ))}
             </div>
 
-            <p className="mt-3 text-xs text-ink-muted italic">
-              * Nhận xét và xác nhận báo cáo của Giảng viên hướng dẫn ghi nhận sự đồng hành chuyên môn; thẩm định đạt cổng chính thức do Thẩm định viên độc lập phê duyệt.
+            <p className="mt-3 text-xs text-ink-muted">
+              Nhận xét báo cáo của GVHD đồng hành theo tiến độ tuần; kết luận Chặng đánh giá do Hội đồng phản biện Chặng ghi nhận độc lập.
             </p>
           </section>
         )

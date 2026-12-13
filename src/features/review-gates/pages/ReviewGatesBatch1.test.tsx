@@ -15,7 +15,7 @@ afterEach(cleanup)
 async function builder() {
   render(<MemoryRouter><ReviewGateGovernancePage /></MemoryRouter>)
   await screen.findByText(template.name)
-  fireEvent.click(screen.getByRole('button', { name: 'Thiết kế cổng kiểm duyệt' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Thiết kế Chặng đánh giá' }))
   return screen.getByRole('spinbutton', { name: 'Trọng số học vụ của R1 (%)' }) as HTMLInputElement
 }
 
@@ -64,7 +64,7 @@ describe('server-authoritative timeline progress', () => {
   })
   it('shows NOT_CONFIGURED as text without a zero bar while keeping a real task zero', () => {
     renderTimeline({ academicProgress: null, academicProgressSource: 'NOT_CONFIGURED', taskProgress: 0 })
-    expect(screen.getByText('Chưa áp dụng quy chế Cổng thẩm định')).toBeTruthy()
+    expect(screen.getByText('Chưa áp dụng quy chế Chặng đánh giá')).toBeTruthy()
     expect(screen.queryByRole('progressbar', { name: 'Tiến độ học vụ' })).toBeNull()
     expect(screen.getByRole('progressbar', { name: 'Tiến độ công việc' }).getAttribute('aria-valuenow')).toBe('0')
   })
@@ -75,10 +75,10 @@ describe('server-authoritative timeline progress', () => {
     expect(screen.queryByRole('progressbar', { name: 'Tiến độ Công nghệ thông tin' })).toBeNull()
   })
   it.each([
-    ['NOT_CONFIGURED', 'Chưa cấu hình trọng số Cổng thẩm định.'],
+    ['NOT_CONFIGURED', 'Chưa cấu hình trọng số Chặng đánh giá.'],
     ['INSUFFICIENT_DATA', 'Chưa đủ dữ liệu để xác định tiến độ học vụ.'],
-    ['WEIGHTED_GATES', 'Tính theo trọng số các Cổng thẩm định đã đạt.'],
-    ['FROZEN_GATE_WEIGHTS', 'Tính theo trọng số các Cổng thẩm định đã đạt.'],
+    ['WEIGHTED_GATES', 'Tính theo trọng số các Chặng đánh giá đã đạt.'],
+    ['FROZEN_GATE_WEIGHTS', 'Tính theo trọng số các Chặng đánh giá đã đạt.'],
     ['NEW_BACKEND_SOURCE', 'Nguồn tiến độ học vụ chưa được xác định.'],
   ])('localizes academic source %s and never exposes its code', (source, label) => {
     const { container } = renderTimeline({ academicProgress: null, academicProgressSource: source })
@@ -88,7 +88,7 @@ describe('server-authoritative timeline progress', () => {
   })
   it('uses compact readable text for an unconfigured academic KPI, retaining large numeric progress', () => {
     renderTimeline({ academicProgress: null, academicProgressSource: 'NOT_CONFIGURED' })
-    const label = screen.getByText('Chưa áp dụng quy chế Cổng thẩm định')
+    const label = screen.getByText('Chưa áp dụng quy chế Chặng đánh giá')
     expect(label.classList.contains('text-base')).toBe(true)
     expect(label.classList.contains('text-2xl')).toBe(false)
     expect(screen.getByText('75%').classList.contains('text-2xl')).toBe(true)

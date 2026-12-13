@@ -2,11 +2,11 @@ import { useState } from 'react'
 import type { DefenseReadinessSummary } from '../types/review-gates.types'
 
 const DEFENSE_BLOCKER_LABELS: Record<string, string> = {
-  COLD_PACKAGE_REQUIRED: 'Chưa hoàn tất gói báo cáo chấm nguội',
-  COLD_SCHEME_REQUIRED: 'Chưa cấu hình phương án chấm nguội',
-  COLD_EVALUATION_REQUIRED: 'Chưa hoàn tất đánh giá chấm nguội',
+  COLD_PACKAGE_REQUIRED: 'Chưa hoàn tất xác nhận hồ sơ bàn giao cuối kỳ',
+  COLD_SCHEME_REQUIRED: 'Chưa cấu hình danh mục bàn giao cuối kỳ',
+  COLD_EVALUATION_REQUIRED: 'Chưa hoàn tất rà soát hồ sơ bàn giao cuối kỳ',
   FINAL_SUBMISSION_REQUIRED: 'Chưa nộp gói bàn giao cuối kỳ',
-  REVIEW_GATE_REQUIRED: 'Chưa đạt cổng kiểm duyệt bắt buộc',
+  REVIEW_GATE_REQUIRED: 'Chưa đạt Chặng đánh giá bắt buộc',
   SUPERVISOR_REQUIRED: 'Chưa phân công giảng viên hướng dẫn',
   COMMITTEE_REQUIRED: 'Chưa phân công hội đồng bảo vệ',
   NOT_READY: 'Chưa sẵn sàng',

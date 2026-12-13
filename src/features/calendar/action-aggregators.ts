@@ -5,7 +5,7 @@ import type { AttentionItem } from './calendar-types'
 const kinds: Record<ActionAggregatorKind, { label: string; icon: string }> = {
   TASK: { label: 'Công việc', icon: 'checklist' },
   MILESTONE: { label: 'Mốc đồ án', icon: 'flag' },
-  REVIEW_GATE: { label: 'Cổng thẩm định', icon: 'flag_circle' },
+  REVIEW_GATE: { label: 'Phiên đánh giá Chặng', icon: 'flag_circle' },
   PROGRESS_REPORT: { label: 'Báo cáo tiến độ', icon: 'assignment' },
   PROGRESS_REVIEW: { label: 'Phản hồi báo cáo', icon: 'rate_review' },
   MEETING_SIGN_OFF: { label: 'Xác nhận biên bản', icon: 'event_note' },
@@ -14,7 +14,7 @@ const kinds: Record<ActionAggregatorKind, { label: string; icon: string }> = {
   APPEAL: { label: 'Phúc khảo', icon: 'feedback' },
   EVALUATION_ASSIGNMENT: { label: 'Chấm điểm 80% (Cold/Defense)', icon: 'grading' },
   TASK_BLOCKED_48H: { label: 'Công việc bị chặn > 48h', icon: 'warning' },
-  FINAL_LOCK_APPROVAL: { label: 'Ký khóa hồ sơ Final', icon: 'lock' },
+  FINAL_LOCK_APPROVAL: { label: 'Xác nhận phiên bản cuối', icon: 'verified' },
   GATE_REVIEW_ASSIGNMENT: { label: 'Thẩm định cổng G1–G3', icon: 'fact_check' },
   DEFENSE_COMMITTEE: { label: 'Hội đồng bảo vệ', icon: 'groups' },
 }

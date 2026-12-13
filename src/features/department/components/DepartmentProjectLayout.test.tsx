@@ -19,7 +19,9 @@ function page(path: string) {
 
 it('connects a review dossier to all existing resource pages', () => {
   page('/department/projects/review/9')
-  expect(screen.getByRole('link', { name: 'Phương án đánh giá' }).getAttribute('href')).toBe('/department/projects/9/evaluation-schemes')
+  expect(screen.getByRole('link', { name: 'Đánh giá Chặng (1–3)' }).getAttribute('href')).toBe('/department/projects/9/review-gates')
+  expect(screen.getByRole('link', { name: 'Đề xuất Hội đồng' }).getAttribute('href')).toBe('/department/council-proposals')
+  expect(screen.getByRole('link', { name: 'Kết quả — FAP' }).getAttribute('href')).toBe('/department/projects/9/result')
   expect(screen.getByRole('link', { name: 'Thẩm định' }).getAttribute('aria-current')).toBe('page')
 })
 

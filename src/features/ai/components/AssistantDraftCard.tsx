@@ -143,8 +143,8 @@ export function AssistantDraftCard({
   if (draft.kind === 'COLD_TEMPLATE_SETUP' && draft.coldTemplateSetup) {
     const cold = draft.coldTemplateSetup
     return (
-      <section className="assistant-draft" aria-label="Bản nháp mẫu chấm nguội">
-        <h3>Mẫu báo cáo chấm nguội đề xuất: {cold.name}</h3>
+      <section className="assistant-draft" aria-label="Bản nháp danh mục bàn giao cuối kỳ">
+        <h3>Danh mục bàn giao cuối kỳ đề xuất: {cold.name}</h3>
         {cold.summary && <p>{cold.summary}</p>}
         <p className="text-xs text-ink-muted">Phạm vi: {cold.scope}{cold.majorName ? ` · Ngành ${cold.majorName}` : ''} · {cold.reports.length} đầu mục kiểm tra</p>
         {cold.reports.length > 0 && (
@@ -161,7 +161,7 @@ export function AssistantDraftCard({
             {cold.warnings.map((w, i) => <li key={i}>{w}</li>)}
           </ul>
         )}
-        <p className="mt-2 text-xs text-ink-muted">Mở <strong>Mẫu báo cáo chấm nguội</strong> để rà soát và lưu phiên bản chính thức.</p>
+        <p className="mt-2 text-xs text-ink-muted">Mở <strong>Hồ sơ bàn giao cuối kỳ</strong> để rà soát và lưu phiên bản chính thức.</p>
       </section>
     )
   }

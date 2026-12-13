@@ -166,11 +166,11 @@ export function formatOnlineConflictReason(reason: string): string {
     case 'REVIEW_GATE_1_CLOSED':
     case 'REVIEW_GATE_2_CLOSED':
     case 'REVIEW_GATE_3_CLOSED':
-      return 'Cổng thẩm định đã kết thúc hoặc bị khóa'
+      return 'Phiên đánh giá Chặng đã kết thúc hoặc đã chốt'
     case 'REVIEW_GATE_1_NOT_FOUND':
     case 'REVIEW_GATE_2_NOT_FOUND':
     case 'REVIEW_GATE_3_NOT_FOUND':
-      return 'Đồ án chưa được khởi tạo cổng kiểm duyệt này'
+      return 'Đồ án chưa được khởi tạo Chặng đánh giá này'
     case 'REVIEW_GATE_PACKAGE_NOT_SUBMITTED':
       return 'Nhóm sinh viên chưa bấm Gửi hồ sơ thẩm định (IN_REVIEW)'
     case 'REVIEW_GATE_1_WINDOW_REQUIRED':

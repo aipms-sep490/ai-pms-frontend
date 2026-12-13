@@ -184,7 +184,7 @@ export function GateCoordinationDrawer({
       setAssignmentsByGate(byGate)
       setAssignments(byGate[selectedGateCode] ?? [])
     } catch (err) {
-      setError(humanizeHttpError(err, 'Không thể tải dữ liệu điều phối cổng thẩm định.'))
+      setError(humanizeHttpError(err, 'Không thể tải dữ liệu điều phối Phiên đánh giá Chặng.'))
     } finally {
       setLoading(false)
     }
@@ -452,7 +452,7 @@ export function GateCoordinationDrawer({
       await loadGateData()
       await onChanged?.()
     } catch (err) {
-      setError(humanizeHttpError(err, 'Không thể mở lại cổng thẩm định.'))
+      setError(humanizeHttpError(err, 'Không thể mở lại Phiên đánh giá Chặng.'))
     } finally {
       setBusy(false)
     }

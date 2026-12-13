@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from 'react'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { InlineAlert } from '../../../components/ui/InlineAlert'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
+import { Modal } from '../../../components/ui/Modal'
 import { AcademicWorkflowContext } from '../../../app/context'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import {
@@ -13,6 +14,7 @@ import {
   nominateCouncilMember,
   removeCouncilMember,
   removeCouncilProject,
+  updateCouncilProposal,
   type AutoSolveCouncilsResultDto,
   type CouncilProposalDto,
 } from '../../../services/api/council-proposals.api'
@@ -71,6 +73,13 @@ export function DepartmentCouncilProposalsPage() {
   const [batchPeriodId, setBatchPeriodId] = useState(periods[0]?.id ? String(periods[0].id) : '')
   const [batchReason, setBatchReason] = useState('')
 
+  // Edit council proposal modal (PUT /api/v1/council-proposals/{proposalId})
+  const [editingProposal, setEditingProposal] = useState<CouncilProposalDto | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editRoomCode, setEditRoomCode] = useState('')
+  const [editStartAt, setEditStartAt] = useState('')
+  const [editEndAt, setEditEndAt] = useState('')
+
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error' | 'info'; text: string } | null>(null)
 
@@ -127,6 +136,48 @@ export function DepartmentCouncilProposalsPage() {
       await loadProposals()
     } catch (err) {
       setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể tạo đề xuất Hội đồng.') })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function toLocalInputValue(iso?: string | null): string {
+    if (!iso) return ''
+    const d = new Date(iso)
+    if (Number.isNaN(d.getTime())) return iso.slice(0, 16)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+  }
+
+  function openEditProposal(proposal: CouncilProposalDto) {
+    setEditingProposal(proposal)
+    setEditName(proposal.name)
+    setEditRoomCode(proposal.roomCode ?? '')
+    setEditStartAt(toLocalInputValue(proposal.scheduledStartAt))
+    setEditEndAt(toLocalInputValue(proposal.scheduledEndAt))
+  }
+
+  async function handleUpdateProposal(e: React.FormEvent) {
+    e.preventDefault()
+    if (!editingProposal || !editName.trim()) {
+      setFeedback({ tone: 'error', text: 'Vui lòng nhập Tên hội đồng trước khi lưu.' })
+      return
+    }
+    setBusy(true)
+    setFeedback(null)
+    try {
+      const updated = await updateCouncilProposal(editingProposal.id, {
+        name: editName.trim(),
+        roomCode: editRoomCode.trim() || null,
+        scheduledStartAt: toIsoWithVnOffset(editStartAt),
+        scheduledEndAt: toIsoWithVnOffset(editEndAt),
+        concurrencyToken: editingProposal.concurrencyToken,
+      })
+      setProposals((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
+      setEditingProposal(null)
+      setFeedback({ tone: 'success', text: `Đã cập nhật thông tin hội đồng ${updated.councilCode}.` })
+    } catch (err) {
+      setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể cập nhật thông tin Hội đồng.') })
     } finally {
       setBusy(false)
     }
@@ -390,12 +441,16 @@ export function DepartmentCouncilProposalsPage() {
             </div>
 
             {solveResult && solveResult.conflicts.length > 0 && (
-              <div className="rounded-lg border border-status-error-border bg-status-error-bg p-4 space-y-2 text-sm text-status-error-text">
+              <div className="rounded-lg border border-status-error-border bg-status-error-bg p-4 space-y-2.5 text-sm text-status-error-text">
                 <p className="font-bold">Giải thích xung đột lịch ({solveResult.conflicts.length} mục cần xử lý):</p>
                 {solveResult.conflicts.map((c, idx) => (
-                  <div key={idx} className="space-y-0.5">
-                    <p>• [{c.constraintCode}] {c.councilCode}: {c.message}</p>
-                    {c.suggestion && <p className="pl-4 text-xs">Gợi ý xử lý: {c.suggestion}</p>}
+                  <div key={idx} className="rounded-md border border-status-error-border/60 bg-card/80 px-3 py-2 space-y-1">
+                    <p className="font-medium text-status-error-text">• [{c.constraintCode}] {c.councilCode}: {c.message}</p>
+                    {c.suggestion && (
+                      <p className="pl-3 text-xs font-medium text-ink-soft">
+                        <strong>Gợi ý xử lý:</strong> {c.suggestion}
+                      </p>
+                    )}
                   </div>
                 ))}
               </div>
@@ -421,10 +476,20 @@ export function DepartmentCouncilProposalsPage() {
                             </p>
                           )}
                         </div>
-                        <StatusBadge
-                          tone={p.status === 'CONFLICT_FREE' ? 'success' : p.status === 'HAS_CONFLICTS' ? 'danger' : 'neutral'}
-                          label={councilStatusLabel[p.status] ?? p.status}
-                        />
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => openEditProposal(p)}
+                            className="min-h-9 rounded-lg border border-hairline bg-canvas px-3 text-xs font-semibold text-ink hover:border-primary/40 hover:text-primary disabled:opacity-50"
+                          >
+                            Sửa hội đồng
+                          </button>
+                          <StatusBadge
+                            tone={p.status === 'CONFLICT_FREE' ? 'success' : p.status === 'HAS_CONFLICTS' ? 'danger' : 'neutral'}
+                            label={councilStatusLabel[p.status] ?? p.status}
+                          />
+                        </div>
                       </div>
 
                       <div className="space-y-1.5">
@@ -727,6 +792,73 @@ export function DepartmentCouncilProposalsPage() {
           </section>
         </div>
       )}
+      <Modal
+        open={Boolean(editingProposal)}
+        title={editingProposal ? `Sửa Hội đồng ${editingProposal.councilCode}` : 'Sửa Hội đồng'}
+        description="Cập nhật tên, phòng dự kiến hoặc khung giờ tổ chức hội đồng."
+        busy={busy}
+        onClose={() => setEditingProposal(null)}
+      >
+        <form onSubmit={(e) => void handleUpdateProposal(e)} className="grid gap-3">
+          <label className="grid gap-1 text-xs font-semibold text-ink">
+            Tên hội đồng
+            <input
+              type="text"
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm font-normal"
+              required
+            />
+          </label>
+          <label className="grid gap-1 text-xs font-semibold text-ink">
+            Phòng dự kiến
+            <input
+              type="text"
+              value={editRoomCode}
+              onChange={(e) => setEditRoomCode(e.target.value)}
+              placeholder="VD: AL-401"
+              className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm font-normal"
+            />
+          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="grid gap-1 text-xs font-semibold text-ink">
+              Bắt đầu dự kiến
+              <input
+                type="datetime-local"
+                value={editStartAt}
+                onChange={(e) => setEditStartAt(e.target.value)}
+                className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm font-normal"
+              />
+            </label>
+            <label className="grid gap-1 text-xs font-semibold text-ink">
+              Kết thúc dự kiến
+              <input
+                type="datetime-local"
+                value={editEndAt}
+                onChange={(e) => setEditEndAt(e.target.value)}
+                className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm font-normal"
+              />
+            </label>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setEditingProposal(null)}
+              className="min-h-10 rounded-lg border border-hairline bg-card px-4 text-sm font-semibold text-ink"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={busy}
+              className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              {busy ? 'Đang lưu…' : 'Lưu thay đổi'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </WorkspacePage>
   )
 }

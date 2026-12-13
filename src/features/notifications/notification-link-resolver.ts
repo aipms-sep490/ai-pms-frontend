@@ -56,7 +56,7 @@ const report: Rule = { entities: ['PROGRESS_REPORT'], targets: {
   student: id => ({ url: `/project/reports/${id}`, label: 'Xem báo cáo' }), lecturer: ownProjects,
 } }
 const finalSubmission: Rule = { entities: ['PROJECT'], targets: {
-  student: { url: '/project/final-submission', label: 'Xem bàn giao đồ án hiện tại' },
+  student: { url: '/project/final-handover', label: 'Mở Bàn giao cuối — EduNext' },
   lecturer: id => ({ url: `/supervisor/projects/${id}/final-submission`, label: 'Xem hồ sơ bàn giao cuối' }),
   department: id => ({ url: `/department/projects/${id}/final-submission`, label: 'Xem hồ sơ bàn giao' }),
 } }
@@ -68,46 +68,46 @@ const projectResultPublished: Rule = { entities: ['PROJECT'], targets: {
   lecturer: id => ({ url: `/supervisor/projects/${id}/result`, label: 'Xem kết quả đồ án hướng dẫn' }),
 } }
 const mentorReferenceNote: Rule = { entities: ['PROJECT'], targets: {
-  lecturer: id => ({ url: `/supervisor/projects/${id}/individual-process`, label: 'Xem nhận xét tham khảo của Mentor (20%)' }),
+  lecturer: id => ({ url: `/supervisor/projects/${id}/workspace`, label: 'Xem nhận xét của Cố vấn chuyên ngành' }),
 } }
 const processScoringReady: Rule = { entities: ['PROJECT'], targets: {
-  lecturer: id => ({ url: `/supervisor/projects/${id}/individual-process`, label: 'Chấm điểm quá trình 20%' }),
+  lecturer: id => ({ url: `/supervisor/projects/${id}/workspace`, label: 'Mở không gian hướng dẫn đồ án' }),
 } }
 const risk: Rule = { entities: ['PROJECT'], targets: {
-  student: { url: '/project/overview', label: 'Xem tiến độ đồ án hiện tại' }, lecturer: ownProjects,
+  student: { url: '/project/home', label: 'Xem tiến độ đồ án hiện tại' }, lecturer: ownProjects,
   department: { url: '/department/portfolio', label: 'Xem danh mục đồ án của bộ môn' },
 } }
 const defense: Rule = { entities: ['DEFENSE_SESSION'], feature: 'defenseScheduleEnabled', targets: {
-  student: { url: '/project/defense', label: 'Xem lịch bảo vệ đồ án hiện tại' },
-  lecturer: id => ({ url: `/lecturer/defense-sessions/${id}`, label: 'Xem phiên bảo vệ được phân công' }),
+  student: { url: '/project/result', label: 'Xem lịch & kết quả bảo vệ' },
+  lecturer: { url: '/calendar', label: 'Xem lịch bảo vệ trên Lịch làm việc' },
 } }
 const defenseStandby: Rule = {
   entities: ['DEFENSE_SESSION'],
   feature: 'defenseScheduleEnabled',
   rolePriority: ['student', 'department', 'lecturer'],
   targets: {
-    student: { url: '/project/defense', label: 'Xem lịch bảo vệ đồ án hiện tại' },
-    lecturer: id => ({ url: `/lecturer/defense-sessions/${id}`, label: 'Xem phiên bảo vệ được phân công' }),
-    department: { url: '/department/portfolio', label: 'Xem danh mục đồ án bảo vệ' },
+    student: { url: '/project/result', label: 'Xem lịch & kết quả bảo vệ' },
+    lecturer: { url: '/calendar', label: 'Xem lịch bảo vệ trên Lịch làm việc' },
+    department: { url: '/department/council-proposals', label: 'Xem Đề xuất Hội đồng bảo vệ' },
   },
 }
 const gate3Schedule: Rule = { entities: ['GATE_SESSION_SCRIPT'], targets: {
-  student: { url: '/project/timeline', label: 'Xem lịch cổng kiểm duyệt 3 của đồ án' },
-  lecturer: { url: '/review/gate-assignments', label: 'Xem lịch cổng kiểm duyệt 3 được phân công' },
-  department: { url: '/department/projects/progress-matrix', label: 'Xem tiến trình cổng kiểm duyệt 3' },
+  student: { url: '/project/stages', label: 'Xem lịch Phiên đánh giá Chặng 3' },
+  lecturer: { url: '/lecturer/stage-reviews', label: 'Mở hàng đợi Phản biện Chặng' },
+  department: { url: '/department/stage-reviews', label: 'Xem Phiên đánh giá Chặng' },
 } }
 const gateOnlineSchedule: Rule = { entities: ['GATE_SESSION_SCRIPT', 'PROJECT_GATE'], targets: {
-  student: { url: '/project/timeline', label: 'Xem lịch họp trực tuyến Review Gate' },
-  lecturer: { url: '/review/gate-assignments', label: 'Mở lịch họp thẩm định trực tuyến' },
-  department: { url: '/department/projects/progress-matrix?tab=online-schedule', label: 'Quản lý lịch họp trực tuyến G1–G3' },
+  student: { url: '/project/stages', label: 'Xem lịch Phiên đánh giá Chặng' },
+  lecturer: { url: '/lecturer/stage-reviews', label: 'Mở lịch Phản biện Chặng trực tuyến' },
+  department: { url: '/department/stage-reviews', label: 'Quản lý lịch Phiên đánh giá Chặng' },
 } }
 const appeal: Rule = { entities: ['PROJECT'], feature: 'resultCorrectionEnabled', targets: {
-  student: { url: '/project/result', label: 'Xem yêu cầu phúc khảo' },
-  lecturer: id => ({ url: `/review/projects/${id}/corrections`, label: 'Xem yêu cầu phúc khảo' }),
-  department: id => ({ url: `/review/projects/${id}/corrections`, label: 'Xem yêu cầu phúc khảo' }),
+  student: { url: '/project/result', label: 'Xem thông tin kết quả trên FAP' },
+  lecturer: ownProjects,
+  department: { url: '/department/control-tower', label: 'Mở Bảng điều hành Khoa' },
 } }
 const projectActivated: Rule = { entities: ['PROJECT'], targets: {
-  student: { url: '/project/overview', label: 'Mở không gian đồ án' },
+  student: { url: '/project/home', label: 'Mở không gian đồ án' },
   lecturer: ownProjects,
   department: id => ({ url: `/department/projects/review/${id}`, label: 'Xem hồ sơ đồ án' }),
 } }
@@ -115,33 +115,33 @@ const slotReleased: Rule = { entities: ['PROJECT', 'PROJECT_STATUS_HISTORY'], ta
   lecturer: ownProjects,
 } }
 const evaluatorRevoked: Rule = { entities: ['EVALUATION_ASSIGNMENT', 'PROJECT'], targets: {
-  lecturer: { url: '/evaluator/workspace', label: 'Xem không gian chấm điểm' },
+  lecturer: { url: '/lecturer/stage-reviews', label: 'Xem phân công Phản biện Chặng' },
 } }
 const dailyDigest: Rule = { entities: ['DEPARTMENT'], targets: {
-  department: { url: '/department/portfolio', label: 'Mở danh mục đồ án Bộ môn' },
+  department: { url: '/department/control-tower', label: 'Mở Bảng điều hành Khoa' },
 } }
-// Core Review Gates is always routed; VITE_ENABLE_GATES only controls legacy checkpoints.
+// Core stage reviews are always routed in V5.2.
 const gates: Rule = { entities: ['PROJECT_GATE', 'PROJECT', 'REVIEW_GATE', 'GATE_REVIEW', 'EVIDENCE'], targets: {
-  student: { url: '/project/timeline', label: 'Mở tiến trình thẩm định hiện tại' }, lecturer: ownProjects,
-  department: { url: '/department/projects/progress-matrix', label: 'Mở ma trận tiến trình' },
+  student: { url: '/project/stages', label: 'Mở Đánh giá Chặng (1–3)' }, lecturer: ownProjects,
+  department: { url: '/department/stage-reviews', label: 'Mở Phiên đánh giá Chặng' },
 } }
 const gateQueue: Rule = { ...gates, entities: [...gates.entities, 'REVIEW_GATE_ASSIGNMENT'], targets: { ...gates.targets,
-  lecturer: { url: '/review/gate-assignments', label: 'Mở hàng đợi thẩm định' },
+  lecturer: { url: '/lecturer/stage-reviews', label: 'Mở hàng đợi Phản biện Chặng' },
 } }
 const gateDeadlineChangeRequested: Rule = {
   ...gates,
   rolePriority: ['department', 'lecturer', 'student'],
   targets: {
     ...gates.targets,
-    department: { url: '/department/projects/progress-matrix?tab=deadlines', label: 'Mở hàng đợi đề nghị dời hạn Gate' },
+    department: { url: '/department/stage-reviews', label: 'Mở danh sách đề nghị điều chỉnh hạn Chặng' },
   },
 }
 const gateSla: Rule = {
   entities: ['PROJECT_GATE', 'REVIEW_GATE', 'PROJECT'],
   rolePriority: ['department', 'lecturer'],
   targets: {
-    lecturer: { url: '/review/gate-assignments', label: 'Mở hàng đợi thẩm định' },
-    department: { url: '/department/projects/progress-matrix', label: 'Mở ma trận tiến trình' },
+    lecturer: { url: '/lecturer/stage-reviews', label: 'Mở hàng đợi Phản biện Chặng' },
+    department: { url: '/department/stage-reviews', label: 'Mở Phiên đánh giá Chặng' },
   },
 }
 const projectReviewSla: Rule = { entities: ['PROJECT_REVIEW'], targets: {
@@ -167,7 +167,7 @@ const blueprintApplied: Rule = {
   entities: ['PROJECT'],
   rolePriority: ['student', 'department', 'lecturer'],
   targets: {
-    student: { url: '/project/timeline', label: 'Xem lộ trình cổng kiểm duyệt' },
+    student: { url: '/project/stages', label: 'Xem lộ trình Chặng đánh giá' },
     lecturer: ownProjects,
     department: id => ({ url: `/department/projects/${id}/governance`, label: 'Xem điều phối đồ án' }),
   },
@@ -204,8 +204,8 @@ const profileVerification: Rule = {
 const studentQualificationVerified: Rule = {
   entities: ['USER', 'STUDENT_QUALIFICATION', 'ACADEMIC_PROFILE'],
   targets: {
-    student: { url: '/project/overview', label: 'Xem lộ trình đăng ký đồ án' },
-    department: { url: '/department/student-qualifications', label: 'Xem điều kiện sinh viên' },
+    student: { url: '/project/home', label: 'Xem lộ trình đăng ký đồ án' },
+    department: { url: '/department/students', label: 'Xem điều kiện sinh viên' },
   },
 }
 
@@ -231,10 +231,10 @@ const rules: Record<string, Rule | null> = {
   REVIEW_GATE_3_SCHEDULED: gate3Schedule, REVIEW_GATE_3_SCHEDULE_CHANGED: gate3Schedule, REVIEW_GATE_3_CHANGED: gate3Schedule,
   REVIEW_GATE_ONLINE_SCHEDULED: gateOnlineSchedule, REVIEW_GATE_ONLINE_SCHEDULE_CHANGED: gateOnlineSchedule, REVIEW_GATE_ONLINE_CANCELLED: gateOnlineSchedule,
   EVALUATOR_ASSIGNED: { entities: ['EVALUATION_ASSIGNMENT'], targets: {
-    lecturer: id => ({ url: `/evaluator/assignments/${id}`, label: 'Xem phân công đánh giá' }),
+    lecturer: { url: '/lecturer/stage-reviews', label: 'Xem phân công Phản biện Chặng' },
   } },
   COLD_EVALUATOR_ASSIGNED: { entities: ['EVALUATION_ASSIGNMENT'], targets: {
-    lecturer: id => ({ url: `/evaluator/assignments/${id}`, label: 'Chấm nguội được phân công' }),
+    lecturer: { url: '/lecturer/stage-reviews', label: 'Xem hồ sơ bàn giao được phân công' },
   } },
   EVALUATOR_REVOKED: evaluatorRevoked,
   EVALUATION_FINALIZED: { entities: ['EVALUATION'], targets: { department: risk.targets.department } },

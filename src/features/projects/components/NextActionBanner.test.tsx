@@ -195,7 +195,7 @@ describe('NextActionBanner', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText('ĐÃ ĐẠT CỔNG THẨM ĐỊNH')).toBeTruthy()
+    expect(screen.getByText('Đã đạt Chặng đánh giá')).toBeTruthy()
     expect(screen.getByText(/Hệ thống \/ Bộ môn sẽ kích hoạt đợt thẩm định tiếp theo/)).toBeTruthy()
   })
 

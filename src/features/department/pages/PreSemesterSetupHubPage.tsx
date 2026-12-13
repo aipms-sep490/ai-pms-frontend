@@ -40,8 +40,8 @@ const statusMeta: Record<string, { label: string; tone: BadgeTone }> = {
 
 const categoryLabels: Record<string, string> = {
   RUBRIC: 'Rubric đánh giá',
-  REVIEW_GATE: 'Khung cổng thẩm định',
-  COLD_TEMPLATE: 'Mẫu chấm nguội',
+  REVIEW_GATE: 'Khung Chặng đánh giá',
+  COLD_TEMPLATE: 'Danh mục bàn giao cuối kỳ',
   POLICY: 'Chính sách kỳ',
 }
 
@@ -485,11 +485,11 @@ export function PreSemesterSetupHubPage() {
                   </label>
                   <label className={`flex h-full items-start gap-2.5 rounded-lg border border-hairline bg-canvas p-3 text-xs text-ink ${!readiness.isDepartmentStaff ? 'opacity-50' : ''}`}>
                     <input type="checkbox" disabled={!readiness.isDepartmentStaff} checked={includeReviewGates} onChange={e => setIncludeReviewGates(e.target.checked)} />
-                    <span><strong>Khung cổng thẩm định (Review Gates)</strong><br /><span className="text-ink-muted">Sao chép G1..Gn thành DRAFT và tự dịch chuyển ngày theo kỳ mới.</span></span>
+                    <span><strong>Khung Chặng đánh giá (1–3)</strong><br /><span className="text-ink-muted">Sao chép Chặng 1–3 thành bản nháp và tự dịch chuyển ngày theo kỳ mới.</span></span>
                   </label>
                   <label className={`flex h-full items-start gap-2.5 rounded-lg border border-hairline bg-canvas p-3 text-xs text-ink ${!readiness.isDepartmentStaff ? 'opacity-50' : ''}`}>
                     <input type="checkbox" disabled={!readiness.isDepartmentStaff} checked={includeColdTemplates} onChange={e => setIncludeColdTemplates(e.target.checked)} />
-                    <span><strong>Mẫu hồ sơ chấm nguội</strong><br /><span className="text-ink-muted">Sao chép bộ báo cáo chấm nguội sang kỳ Đánh giá/Bàn giao mới.</span></span>
+                    <span><strong>Danh mục hồ sơ bàn giao cuối kỳ</strong><br /><span className="text-ink-muted">Sao chép danh mục tài liệu bàn giao sang kỳ mới.</span></span>
                   </label>
                   <label className="flex h-full items-start gap-2.5 rounded-lg border border-hairline bg-canvas p-3 text-xs text-ink">
                     <input type="checkbox" checked={includePolicies} onChange={e => setIncludePolicies(e.target.checked)} />
@@ -500,7 +500,7 @@ export function PreSemesterSetupHubPage() {
                 <div className="flex flex-wrap gap-5 rounded-lg border border-hairline bg-card p-3 text-xs text-ink-soft">
                   <label className="inline-flex items-center gap-2">
                     <input type="checkbox" checked={shiftDates} onChange={e => setShiftDates(e.target.checked)} />
-                    Tự động tịnh tiến mốc ngày Review Gates theo độ lệch ngày bắt đầu kỳ mới
+                    Tự động tịnh tiến mốc ngày Chặng đánh giá theo độ lệch ngày bắt đầu kỳ mới
                   </label>
                   <label className="inline-flex items-center gap-2">
                     <input type="checkbox" checked={loadVietnamHolidays} onChange={e => setLoadVietnamHolidays(e.target.checked)} />

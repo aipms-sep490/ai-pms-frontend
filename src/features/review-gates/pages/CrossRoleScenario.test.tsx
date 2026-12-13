@@ -271,19 +271,19 @@ describe('Cross-Role QA & Contract Reconciliation (PROMPT 3 E2E Scenario)', () =
     it('resolves correct deep links according to event type and user role', () => {
       expect(
         resolveReviewGateNotificationLink('GATE_REVISION_REQUIRED', ['STUDENT'])?.url,
-      ).toBe('/project/timeline')
+      ).toBe('/project/stages')
 
       expect(
         resolveReviewGateNotificationLink('GATE_REVIEW_ASSIGNED', ['LECTURER'])?.url,
-      ).toBe('/review/gate-assignments')
+      ).toBe('/lecturer/stage-reviews')
 
       expect(
         resolveReviewGateNotificationLink('DISCIPLINE_REVIEW_PENDING', ['DEPARTMENT_STAFF'])?.url,
-      ).toBe('/department/projects/progress-matrix')
+      ).toBe('/department/stage-reviews')
 
       expect(
         resolveReviewGateNotificationLink('REVIEW_POLICY_PUBLISHED', ['DEPARTMENT_STAFF'])?.url,
-      ).toBe('/department/projects/progress-matrix')
+      ).toBe('/department/stage-reviews')
 
       expect(
         resolveReviewGateNotificationLink('REVIEW_POLICY_PUBLISHED', ['ADMIN']),
@@ -291,11 +291,11 @@ describe('Cross-Role QA & Contract Reconciliation (PROMPT 3 E2E Scenario)', () =
 
       expect(
         resolveReviewGateNotificationLink('GATE_DECISION_RECORDED', ['STUDENT'])?.url,
-      ).toBe('/project/timeline')
+      ).toBe('/project/stages')
 
       expect(
         resolveReviewGateNotificationLink('GATE_REVISION_SUBMITTED', ['LECTURER'])?.url,
-      ).toBe('/review/gate-assignments')
+      ).toBe('/lecturer/stage-reviews')
     })
   })
 })

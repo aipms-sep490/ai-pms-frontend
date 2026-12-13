@@ -31,21 +31,17 @@ export function DepartmentProjectLayout() {
   const primaryLinks = projectId ? [
     ['Thẩm định', `/department/projects/review/${projectId}`],
     ['Điều phối và hướng dẫn', `/department/projects/${projectId}/governance`],
-    ['Phương án đánh giá', `/department/projects/${projectId}/evaluation-schemes`],
-    ['Hội đồng bảo vệ', `/department/projects/${projectId}/defense`],
-    ['Phân công người chấm', `/department/projects/${projectId}/evaluators`],
-    ['Kết quả', `/department/projects/${projectId}/result`],
+    ['Đánh giá Chặng (1–3)', `/department/projects/${projectId}/review-gates`],
+    ['Đề xuất Hội đồng', '/department/council-proposals'],
+    ['Hồ sơ bàn giao', `/department/projects/${projectId}/final-submission`],
+    ['Kết quả — FAP', `/department/projects/${projectId}/result`],
   ] : []
 
   const secondaryLinks: [string, string][] = projectId ? [
-    ['Review Gates (G1–G3)', `/department/projects/${projectId}/review-gates`],
-    ...(env.coldReportEnabled ? [['Chấm nguội (Cold)', `/department/projects/${projectId}/cold-reports`] as [string, string]] : []),
     ['Yêu cầu bàn giao', `/department/projects/${projectId}/final-requirements`],
-    ['Hồ sơ bàn giao', `/department/projects/${projectId}/final-submission`],
     ['Kho tệp', `/department/projects/${projectId}/files`],
     ['Đóng góp', `/department/projects/${projectId}/contributions`],
     ...(env.aiAdvisoryEnabled || env.aiProgressRiskEnabled ? [['Phân tích rủi ro', `/department/projects/${projectId}/risk`] as [string, string]] : []),
-    ...(env.resultCorrectionEnabled ? [['Đính chính & Phúc khảo', `/department/projects/${projectId}/corrections`] as [string, string]] : []),
     ['Hồ sơ lưu trữ', `/department/projects/${projectId}/archive-view`],
   ] : []
 

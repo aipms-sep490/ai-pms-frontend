@@ -104,9 +104,9 @@ describe('ReviewGateGovernancePage (Academic Review Gates Vertical Slice)', () =
     )
 
     await screen.findByText('IT Capstone – Review 1–4')
-    fireEvent.click(screen.getByRole('button', { name: 'Thiết kế cổng kiểm duyệt' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Thiết kế Chặng đánh giá' }))
 
-    expect(await screen.findByText('Trình tự Review Gates')).toBeTruthy()
+    expect(await screen.findByText('Trình tự các Chặng đánh giá')).toBeTruthy()
     expect(screen.getAllByText(/Requirement & Analysis/)[0]).toBeTruthy()
     expect(screen.getAllByText(/System Design & Prototype/)[0]).toBeTruthy()
 
@@ -125,7 +125,7 @@ describe('ReviewGateGovernancePage (Academic Review Gates Vertical Slice)', () =
     )
 
     await screen.findByText('IT Capstone – Review 1–4')
-    fireEvent.click(screen.getByRole('button', { name: 'Thiết kế cổng kiểm duyệt' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Thiết kế Chặng đánh giá' }))
 
     const addReqBtn = await screen.findByRole('button', { name: '＋ Thêm yêu cầu' })
     fireEvent.click(addReqBtn)
@@ -222,7 +222,7 @@ describe('ReviewGateGovernancePage (Academic Review Gates Vertical Slice)', () =
     )
 
     await screen.findByText('IT Capstone – Review 1–4')
-    fireEvent.click(screen.getByRole('button', { name: 'Thiết kế cổng kiểm duyệt' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Thiết kế Chặng đánh giá' }))
 
     const saveDraftBtn = await screen.findByRole('button', { name: 'Lưu bản nháp' })
     fireEvent.click(saveDraftBtn)
@@ -257,7 +257,7 @@ describe('ReviewGateGovernancePage (Academic Review Gates Vertical Slice)', () =
     )
 
     await screen.findByText('IT Capstone – Review 1–4')
-    fireEvent.click(screen.getByRole('button', { name: 'Thiết kế cổng kiểm duyệt' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Thiết kế Chặng đánh giá' }))
 
     expect(await screen.findByText('ĐÃ CÔNG BỐ')).toBeTruthy()
     expect(screen.getByText(/Mẫu tiến trình đã công bố chính thức:/)).toBeTruthy()
@@ -288,7 +288,7 @@ describe('ReviewGateGovernancePage (Academic Review Gates Vertical Slice)', () =
 
     // Click on IT-01 to open inspection drawer
     fireEvent.click(screen.getByText('Campus Support Platform'))
-    expect(await screen.findByText('Trạng thái các đợt cổng kiểm duyệt')).toBeTruthy()
+    expect(await screen.findByText('Trạng thái các Chặng đánh giá')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Cập nhật quyết định Reviewer' })).toBeNull()
   })
 

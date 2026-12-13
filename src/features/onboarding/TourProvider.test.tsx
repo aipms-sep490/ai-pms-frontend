@@ -45,12 +45,12 @@ describe('TourProvider', () => {
 
     const dialog = screen.getByRole('dialog')
     expect(dialog).toBeTruthy()
-    expect(screen.getByText('Chào mừng đến AIPMS')).toBeTruthy()
+    expect(screen.getByText('Chào mừng đến AI-PMS')).toBeTruthy()
     // Missing anchors remain visible as centred fallback steps.
     expect(screen.getByText('1/8')).toBeTruthy()
 
     act(() => { screen.getByRole('button', { name: 'Tiếp theo' }).click() })
-    expect(screen.getByText('Thanh điều hướng đồ án')).toBeTruthy()
+    expect(screen.getByText('8 mục điều hướng tinh gọn')).toBeTruthy()
 
     // Advance through any remaining steps until the final one, then finish.
     while (screen.queryByRole('button', { name: 'Tiếp theo' })) {
@@ -89,7 +89,7 @@ describe('TourProvider', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(800) })
     act(() => { screen.getByRole('button', { name: 'Tiếp theo' }).click() })
     act(() => { screen.getByRole('button', { name: 'Tiếp theo' }).click() })
-    expect(screen.getByText('Bắt đầu từ Tổng quan lộ trình')).toBeTruthy()
+    expect(screen.getByText('Bắt đầu từ Trang chủ đồ án')).toBeTruthy()
     act(() => { screen.getByRole('button', { name: 'Bỏ qua' }).click() })
     expect(getTourProgress(101, 'student', 1)).toMatchObject({ status: 'DISMISSED', lastStepId: 'primary' })
     cleanup()
@@ -98,7 +98,7 @@ describe('TourProvider', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(800) })
     expect(screen.queryByRole('dialog')).toBeNull()
     act(() => { screen.getByRole('button', { name: /hướng dẫn/i }).click() })
-    expect(screen.getByText('Bắt đầu từ Tổng quan lộ trình')).toBeTruthy()
+    expect(screen.getByText('Bắt đầu từ Trang chủ đồ án')).toBeTruthy()
     act(() => { screen.getByRole('button', { name: 'Tiếp theo' }).click() })
     expect(screen.getByText('Tìm nhanh mọi chức năng')).toBeTruthy()
     expect(screen.getByText('Nút tìm nhanh không hiển thị tại đây. Dùng Ctrl + K để tìm chức năng.')).toBeTruthy()

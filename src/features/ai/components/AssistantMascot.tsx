@@ -18,7 +18,7 @@ const WELCOME_QUIPS = [
   'Sẵn sàng đa nhiệm cùng bạn!',
   'Gửi PDF hay ảnh mình đọc giúp nhé!',
   'Gõ / để mở lệnh nhanh cực tiện!',
-  'Cùng về đích Review Gate nào!',
+  'Cùng hoàn thành Chặng đánh giá nào!',
 ] as const
 
 /**

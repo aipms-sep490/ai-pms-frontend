@@ -27,7 +27,8 @@ it('uses server readiness independently of the viewing actor permission', () => 
   expect(screen.getByText('Đã khóa theo hồ sơ đăng ký')).toBeTruthy()
   expect(screen.getAllByText('Khoa tham gia', { selector: 'dd' })).toHaveLength(2)
   expect(screen.getAllByText('Đủ điều kiện theo kiểm tra hiện tại').length).toBeGreaterThanOrEqual(1)
-  expect(screen.getByRole('link', { name: 'Xem preview và kết quả' }).getAttribute('href')).toBe('/department/projects/9/result')
+  expect(screen.getByRole('link', { name: 'Xem trạng thái bảo vệ & FAP' }).getAttribute('href')).toBe('/department/projects/9/result')
+  expect(screen.getByRole('link', { name: 'Mở Đề xuất Hội đồng bảo vệ' }).getAttribute('href')).toBe('/department/council-proposals')
   expect(screen.queryByRole('button', { name: /Công bố/ })).toBeNull()
 })
 it('does not treat absent readiness as ready and preserves unrecognized blockers', () => {
@@ -84,11 +85,11 @@ it('shows scored Review Gate statuses and 20% process score completion on Stage 
       />
     </MemoryRouter>,
   )
-  expect(screen.getByText(/Đã đạt 3\/3 cổng · Điểm quá trình 20%: đã chốt 3\/3 lượt/)).toBeTruthy()
+  expect(screen.getByText(/Đã đạt 3\/3 Chặng/)).toBeTruthy()
   expect(screen.getByText(/G1: Đã đạt/)).toBeTruthy()
   expect(screen.getByText(/G2: Đã đạt/)).toBeTruthy()
   expect(screen.getByText(/G3: Đã đạt/)).toBeTruthy()
-  expect(screen.getByRole('link', { name: 'Xem điểm quá trình 20% (G1–G3)' }).getAttribute('href')).toBe('/department/projects/9/review-gates#process-scores')
+  expect(screen.getAllByRole('link', { name: 'Xem tiến trình Chặng (1–3)' })[0].getAttribute('href')).toBe('/department/projects/9/review-gates')
 })
 
 it('shows 6/6 completed stages, active evaluator counts, and a green completion banner for COMPLETED published projects', () => {

@@ -139,7 +139,7 @@ export function NextActionBanner({
     : isInReview
     ? 'ĐANG TRONG PHIÊN THẨM ĐỊNH HỘI ĐỒNG'
     : isPassed
-    ? 'ĐÃ ĐẠT CỔNG THẨM ĐỊNH'
+    ? 'Đã đạt Chặng đánh giá'
     : isPlanned
     ? 'KẾ HOẠCH HỌC KỲ'
     : displayLabel(status)

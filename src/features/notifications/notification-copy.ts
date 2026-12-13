@@ -69,10 +69,10 @@ const copyByType: Record<string, { title: string; content: string; label: string
     icon: 'manage_accounts',
   },
   FINAL_SUBMISSION_LOCKED: {
-    title: 'Hồ sơ bàn giao cuối kỳ đã được khóa',
-    content: 'Hồ sơ bàn giao cuối kỳ của một đồ án đã được khóa. Hãy kiểm tra phiên bản hồ sơ được lưu trong hệ thống.',
+    title: 'Hồ sơ bàn giao cuối kỳ đã được xác nhận',
+    content: 'Phiên bản cuối của đồ án đã được xác nhận. Hãy tải hồ sơ nộp lên cổng EduNext và lưu biên nhận.',
     label: 'Bàn giao cuối kỳ',
-    icon: 'lock',
+    icon: 'verified',
   },
   EVALUATION_FINALIZED: {
     title: 'Một lượt đánh giá đã được hoàn tất',
@@ -106,13 +106,13 @@ const copyByType: Record<string, { title: string; content: string; label: string
   },
   PROJECT_ACTIVATED: {
     title: 'Đồ án đã chính thức kích hoạt',
-    content: 'Đồ án đã hoàn tất điều kiện hướng dẫn và chuyển sang trạng thái đang thực hiện (ACTIVE).',
+    content: 'Đồ án đã hoàn tất điều kiện hướng dẫn và chuyển sang trạng thái Đang thực hiện.',
     label: 'Kích hoạt đồ án',
     icon: 'rocket_launch',
   },
   PROJECT_FORCE_ACTIVATED: {
     title: 'Khoa đã kích hoạt đồ án',
-    content: 'Khoa chủ trì đã kích hoạt đồ án sang trạng thái ACTIVE. Vui lòng kiểm tra kế hoạch và các mốc thực hiện.',
+    content: 'Khoa chủ trì đã kích hoạt đồ án sang trạng thái Đang thực hiện. Vui lòng kiểm tra kế hoạch và các mốc thực hiện.',
     label: 'Kích hoạt đồ án',
     icon: 'rocket_launch',
   },
@@ -147,9 +147,9 @@ const copyByType: Record<string, { title: string; content: string; label: string
     icon: 'assignment_ind',
   },
   COLD_EVALUATOR_ASSIGNED: {
-    title: 'Bạn được phân công chấm nguội',
-    content: 'Hãy xem gói minh chứng đã khóa, chấm đúng phạm vi được giao và chốt điểm chấm nguội trước khi xếp lịch bảo vệ.',
-    label: 'Chấm nguội',
+    title: 'Bạn được phân công rà soát hồ sơ cuối kỳ',
+    content: 'Hãy kiểm tra hồ sơ bàn giao cuối kỳ và ghi nhận phản hồi trong phạm vi được phân công.',
+    label: 'Hồ sơ cuối kỳ',
     icon: 'assignment_ind',
   },
   SUPERVISOR_REPLACED: {
@@ -225,21 +225,21 @@ const copyByType: Record<string, { title: string; content: string; label: string
     icon: 'event_repeat',
   },
   REVIEW_GATE_3_SCHEDULED: {
-    title: 'Đã có lịch thẩm định cổng kiểm duyệt 3',
-    content: 'Lịch tổ chức phiên thẩm định cổng kiểm duyệt 3 (G3) đã được sắp xếp. Hãy kiểm tra thời gian và phòng họp.',
-    label: 'Lịch cổng kiểm duyệt',
+    title: 'Đã có lịch Phiên đánh giá Chặng 3',
+    content: 'Lịch tổ chức Phiên đánh giá Chặng 3 đã được sắp xếp. Hãy kiểm tra thời gian và phòng họp.',
+    label: 'Lịch đánh giá Chặng',
     icon: 'event',
   },
   REVIEW_GATE_3_SCHEDULE_CHANGED: {
-    title: 'Lịch thẩm định cổng kiểm duyệt 3 đã thay đổi',
-    content: 'Thời gian hoặc phòng họp của phiên thẩm định cổng kiểm duyệt 3 (G3) vừa được điều chỉnh. Hãy kiểm tra lịch mới.',
-    label: 'Lịch cổng kiểm duyệt',
+    title: 'Lịch Phiên đánh giá Chặng 3 đã thay đổi',
+    content: 'Thời gian hoặc phòng họp của Phiên đánh giá Chặng 3 vừa được điều chỉnh. Hãy kiểm tra lịch mới.',
+    label: 'Lịch đánh giá Chặng',
     icon: 'event_repeat',
   },
   REVIEW_GATE_3_CHANGED: {
-    title: 'Lịch thẩm định cổng kiểm duyệt 3 đã thay đổi',
-    content: 'Thời gian hoặc phòng họp của phiên thẩm định cổng kiểm duyệt 3 (G3) vừa được điều chỉnh. Hãy kiểm tra lịch mới.',
-    label: 'Lịch cổng kiểm duyệt',
+    title: 'Lịch Phiên đánh giá Chặng 3 đã thay đổi',
+    content: 'Thời gian hoặc phòng họp của Phiên đánh giá Chặng 3 vừa được điều chỉnh. Hãy kiểm tra lịch mới.',
+    label: 'Lịch đánh giá Chặng',
     icon: 'event_repeat',
   },
   DELIVERABLE_SUBMITTED: {
@@ -417,40 +417,40 @@ const copyByType: Record<string, { title: string; content: string; label: string
     icon: 'warning',
   },
   FINAL_LOCK_REQUESTED: {
-    title: 'Nhóm đề nghị khóa gói bàn giao cuối kỳ',
-    content: 'Trưởng nhóm đã gửi yêu cầu khóa gói bàn giao cuối kỳ. Giảng viên hướng dẫn vui lòng rà soát và quyết định.',
+    title: 'Nhóm gửi yêu cầu xác nhận phiên bản cuối',
+    content: 'Trưởng nhóm đã gửi hồ sơ bàn giao cuối kỳ. Giảng viên vui lòng rà soát và xác nhận phiên bản cuối.',
     label: 'Bàn giao cuối kỳ',
-    icon: 'lock_clock',
+    icon: 'verified',
   },
   FINAL_LOCK_RETURNED: {
-    title: 'Gói bàn giao cuối kỳ được trả về để bổ sung',
-    content: 'Giảng viên hướng dẫn đã mở lại gói bàn giao cuối kỳ để nhóm chỉnh sửa hoặc bổ sung minh chứng trước khi khóa.',
+    title: 'Hồ sơ bàn giao cuối kỳ được trả về chỉnh sửa',
+    content: 'Giảng viên đã trả lại hồ sơ bàn giao cuối kỳ để nhóm bổ sung trước khi xác nhận phiên bản cuối.',
     label: 'Bàn giao cuối kỳ',
-    icon: 'lock_open',
+    icon: 'edit_note',
   },
   CHECKLIST_PUBLISHED: {
     title: 'Bộ yêu cầu tiến trình đã được ban hành',
-    content: 'Danh mục hạng mục cần nộp cho đợt thẩm định đã được công bố. Nhóm và giảng viên vui lòng theo dõi để thực hiện.',
+    content: 'Danh mục hạng mục cần nộp cho các Chặng đánh giá đã được công bố. Nhóm và giảng viên vui lòng theo dõi để thực hiện.',
     label: 'Bộ yêu cầu tiến trình',
     icon: 'checklist',
   },
   GATE_DEADLINE_CHANGE_REQUESTED: {
-    title: 'Có đề nghị điều chỉnh hạn mốc thẩm định',
-    content: 'Một yêu cầu điều chỉnh hạn nộp mốc thẩm định vừa được gửi lên Khoa để xem xét phê duyệt.',
+    title: 'Có đề nghị điều chỉnh hạn Chặng đánh giá',
+    content: 'Một yêu cầu điều chỉnh hạn nộp Chặng đánh giá vừa được gửi lên Khoa để xem xét phê duyệt.',
     label: 'Điều chỉnh hạn nộp',
     icon: 'schedule',
   },
   GATE_DEADLINE_CHANGE_DECIDED: {
-    title: 'Đã có quyết định điều chỉnh hạn mốc thẩm định',
-    content: 'Khoa đã ghi nhận kết quả xử lý đối với đề nghị thay đổi hạn nộp mốc thẩm định. Vui lòng kiểm tra lịch cập nhật.',
+    title: 'Đã có quyết định điều chỉnh hạn Chặng đánh giá',
+    content: 'Khoa đã ghi nhận kết quả xử lý đối với đề nghị thay đổi hạn nộp Chặng đánh giá. Vui lòng kiểm tra lịch cập nhật.',
     label: 'Điều chỉnh hạn nộp',
     icon: 'event_available',
   },
   GATE_PASSED_PROCESS_SCORING_READY: {
-    title: 'Cổng kiểm duyệt đã đạt — Mời chấm điểm quá trình 20%',
-    content: 'Đồ án hướng dẫn vừa đạt cổng kiểm duyệt. Giảng viên hướng dẫn chính vui lòng mở bảng điểm quá trình cá nhân 20% để chấm điểm sinh viên.',
-    label: 'Điểm quá trình 20%',
-    icon: 'grade',
+    title: 'Chặng đánh giá đã đạt — Sẵn sàng bước tiếp theo',
+    content: 'Đồ án hướng dẫn vừa hoàn tất Chặng đánh giá. Giảng viên có thể rà soát nhận xét và theo dõi lộ trình bảo vệ trên cổng FAP/FLM.',
+    label: 'Đánh giá Chặng',
+    icon: 'fact_check',
   },
   DEFENSE_STANDBY_SWAPPED: {
     title: 'Cập nhật thay đổi thành viên hội đồng bảo vệ',
@@ -471,38 +471,38 @@ const copyByType: Record<string, { title: string; content: string; label: string
     icon: 'person_remove',
   },
   REVIEW_GATE_ASSIGNED: {
-    title: 'Bạn được phân công thẩm định cổng kiểm duyệt',
-    content: 'Khoa đã phân công bạn thẩm định hồ sơ cổng kiểm duyệt (Gate). Vui lòng mở hàng đợi thẩm định để xử lý.',
-    label: 'Cổng kiểm duyệt',
+    title: 'Bạn được phân công Phản biện Chặng',
+    content: 'Khoa đã phân công bạn thẩm định hồ sơ Phiên đánh giá Chặng. Vui lòng mở hàng đợi Phản biện Chặng để xử lý.',
+    label: 'Phản biện Chặng',
     icon: 'assignment_ind',
   },
   REVIEW_GATE_REVOKED: {
-    title: 'Phân công thẩm định cổng kiểm duyệt đã thu hồi',
-    content: 'Một phân công thẩm định cổng kiểm duyệt đã được Khoa thu hồi hoặc điều chỉnh.',
-    label: 'Cổng kiểm duyệt',
+    title: 'Phân công Phản biện Chặng đã thu hồi',
+    content: 'Một phân công Phản biện Chặng đã được Khoa thu hồi hoặc điều chỉnh.',
+    label: 'Phản biện Chặng',
     icon: 'assignment_late',
   },
   APPEAL_WINDOW_OPENED: {
-    title: 'Cửa sổ phúc khảo kết quả đã mở',
-    content: 'Khoa chủ trì đã mở cửa sổ phúc khảo cho đồ án của bạn. Nếu có khiếu nại điểm hoặc đính chính, hãy gửi trước khi hết hạn.',
-    label: 'Phúc khảo kết quả',
+    title: 'Cửa sổ đối chiếu kết quả đã mở',
+    content: 'Khoa chủ trì đã mở thời gian rà soát kết quả trên cổng FAP. Vui lòng kiểm tra thông báo học vụ của Khoa.',
+    label: 'Kết quả học vụ',
     icon: 'campaign',
   },
   APPEAL_SUPERVISOR_ERRATA: {
-    title: 'GVHD Chính đã phản hồi đính chính điểm 20%',
-    content: 'Giảng viên hướng dẫn chính đã phản hồi yêu cầu đính chính điểm quá trình 20%. Khoa có thể xem trước và phê duyệt.',
-    label: 'Đính chính quá trình 20%',
+    title: 'GVHD chính đã gửi phản hồi đính chính hồ sơ',
+    content: 'Giảng viên hướng dẫn chính đã phản hồi đề nghị rà soát hồ sơ. Khoa có thể kiểm tra và xác nhận.',
+    label: 'Rà soát hồ sơ',
     icon: 'fact_check',
   },
   DEPARTMENT_DAILY_DIGEST: {
     title: 'Tổng hợp vận hành hằng ngày của Khoa',
-    content: 'Hệ thống đã tổng hợp danh sách đề xuất chờ duyệt, cổng kiểm duyệt và đơn phúc khảo cần xử lý trong ngày.',
+    content: 'Hệ thống đã tổng hợp danh sách đề tài chờ duyệt, Phiên đánh giá Chặng và hồ sơ cần xử lý trong ngày.',
     label: 'Báo cáo hằng ngày',
     icon: 'summarize',
   },
   ACADEMIC_BLUEPRINT_SUBMITTED: {
     title: 'Có khung kế hoạch học vụ mới chờ đồng duyệt',
-    content: 'Khoa chủ trì vừa trình duyệt một khung kế hoạch học vụ. Vui lòng kiểm tra các mốc cổng kiểm duyệt, đầu ra tích hợp và xác nhận duyệt Khoa.',
+    content: 'Khoa chủ trì vừa trình duyệt một khung kế hoạch học vụ. Vui lòng kiểm tra các Chặng đánh giá, đầu ra tích hợp và xác nhận duyệt Khoa.',
     label: 'Khung kế hoạch học vụ',
     icon: 'architecture',
   },
@@ -514,13 +514,13 @@ const copyByType: Record<string, { title: string; content: string; label: string
   },
   ACADEMIC_BLUEPRINT_PUBLISHED: {
     title: 'Khoa đã công bố khung kế hoạch học vụ cho học kỳ',
-    content: 'Khung kế hoạch và lộ trình 4 tháng cho đồ án đã được công bố chính thức. Sinh viên hãy xem kỹ các mốc nộp bài và yêu cầu bắt buộc trước khi lập nhóm và nộp đề cương.',
+    content: 'Khung kế hoạch và lộ trình 15 tuần cho đồ án đã được công bố chính thức. Sinh viên hãy xem kỹ các mốc nộp bài và yêu cầu bắt buộc.',
     label: 'Khung kế hoạch học vụ',
     icon: 'campaign',
   },
   ACADEMIC_BLUEPRINT_APPLIED: {
-    title: 'Hệ thống đã khởi tạo lộ trình 4 tháng cho đồ án',
-    content: 'Khung kế hoạch học vụ đã được áp dụng tự động cho đồ án của bạn, kèm hạn nộp các cổng kiểm duyệt, đợt Sprint mẫu và các công việc lõi bắt buộc.',
+    title: 'Hệ thống đã khởi tạo lộ trình 15 tuần cho đồ án',
+    content: 'Khung kế hoạch học vụ đã được áp dụng tự động cho đồ án của bạn, kèm lịch các Chặng đánh giá và danh sách công việc lõi bắt buộc.',
     label: 'Lộ trình đồ án',
     icon: 'rocket_launch',
   },
@@ -538,15 +538,15 @@ const copyByType: Record<string, { title: string; content: string; label: string
     icon: 'handshake',
   },
   FINAL_SUBMISSION_REOPENED: {
-    title: 'Gói bàn giao cuối kỳ đã được mở lại',
-    content: 'Khoa đã mở lại gói bàn giao cuối kỳ để nhóm cập nhật hồ sơ trước khi gửi duyệt khóa lại.',
+    title: 'Hồ sơ bàn giao cuối kỳ đã được mở lại',
+    content: 'Khoa đã mở lại hồ sơ bàn giao cuối kỳ để nhóm cập nhật tài liệu trước khi gửi xác nhận lại.',
     label: 'Bàn giao cuối kỳ',
     icon: 'lock_open',
   },
   REVIEW_GATE_REOPENED: {
-    title: 'Cổng kiểm duyệt đã được mở lại',
-    content: 'Khoa chủ trì đã mở lại cổng kiểm duyệt để tiếp tục bổ sung minh chứng hoặc thẩm định lại.',
-    label: 'Cổng kiểm duyệt',
+    title: 'Phiên đánh giá Chặng đã được mở lại',
+    content: 'Khoa chủ trì đã mở lại Phiên đánh giá Chặng để tiếp tục bổ sung tài liệu hoặc phản biện lại.',
+    label: 'Đánh giá Chặng',
     icon: 'restart_alt',
   },
   PROJECT_DEPARTMENT_DECISION_RECORDED: {
@@ -604,9 +604,9 @@ const copyByType: Record<string, { title: string; content: string; label: string
     icon: 'assignment_ind',
   },
   MENTOR_REFERENCE_NOTE_SAVED: {
-    title: 'Mentor chuyên ngành đã gửi nhận xét tham khảo 20%',
-    content: 'Giảng viên hướng dẫn chuyên ngành vừa lưu nhận xét tham khảo cho sinh viên. GVHD chính có thể xem khi chấm 20% quá trình.',
-    label: 'Điểm quá trình 20%',
+    title: 'Cố vấn chuyên ngành đã gửi nhận xét định hướng',
+    content: 'Cố vấn chuyên ngành Marketing vừa lưu nhận xét góp ý cho nhóm. GVHD chính và sinh viên có thể xem trong không gian đồ án.',
+    label: 'Nhận xét chuyên ngành',
     icon: 'rate_review',
   },
 }
@@ -674,9 +674,9 @@ function enrichCopy(
   }
 
   // Enrich legacy English Review Gate records already stored in DB (e.g. "Review gate G3 updated" / "Gate decision: PASSED.")
-  const gateMatch = rawTitle.match(/^Review gate\s+(G\d+)\s+updated$/i)
+  const gateMatch = rawTitle.match(/^Review gate\s+G?(\d+)\s+updated$/i)
   if (gateMatch && title === base.title) {
-    title = `Hồ sơ cổng kiểm duyệt ${gateMatch[1].toUpperCase()} có cập nhật`
+    title = `Hồ sơ Chặng ${gateMatch[1]} có cập nhật`
   }
   const decisionMatch = rawContent.match(/^Gate decision:\s*([A-Z_]+)\.?$/i)
   if (decisionMatch && content === base.content) {

@@ -98,8 +98,8 @@ describe('TeamLeaderGovernancePanel (CL-06 mid-semester withdrawal)', () => {
       })
     })
     expect(await screen.findByRole('status')).toBeTruthy()
-    expect(screen.getByRole('status').textContent).toContain('3 mục Review Gate')
-    expect(screen.getByRole('status').textContent).toContain('2 mục Cold Checklist')
+    expect(screen.getByRole('status').textContent).toContain('3 mục Chặng đánh giá')
+    expect(screen.getByRole('status').textContent).toContain('2 mục bàn giao cuối kỳ')
     expect(onChanged).toHaveBeenCalledTimes(1)
   })
 

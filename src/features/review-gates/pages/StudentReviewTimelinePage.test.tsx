@@ -67,7 +67,7 @@ describe('StudentReviewTimelinePage (Cross-Role ST-01 & ST-02)', () => {
     const data = await reviewGatesMockAdapter.getStudentReviewTimeline()
     vi.spyOn(reviewGatesMockAdapter, 'getStudentReviewTimeline').mockResolvedValueOnce({ ...data, gates: [], currentGateCode: '' })
     render(<MemoryRouter><StudentReviewTimelinePage /></MemoryRouter>)
-    expect(await screen.findByRole('region', { name: 'Mốc đánh giá chưa được công bố' })).toBeTruthy()
+    expect(await screen.findByRole('region', { name: 'Chặng đánh giá chưa được công bố' })).toBeTruthy()
     expect(screen.queryByText('0/0 Cổng đạt')).toBeNull()
   })
 

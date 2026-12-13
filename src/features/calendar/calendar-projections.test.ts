@@ -17,7 +17,7 @@ describe('calendar projections', () => {
     expect(milestoneProjection({ id: 2, projectId: 9, title: 'Milestone', status: 'PLANNED', startDate: '2026-10-01', dueDate: '2026-10-04' })?.dueAt).toBe('2026-10-04')
     expect(meetingProjection({ id: 3, projectId: 9, title: 'Meeting', agenda: null, meetingNotes: null, startAt: '2026-10-04T01:00:00Z', endAt: null, location: null, onlineUrl: null, status: 'SCHEDULED', createdBy: 1, createdByName: 'A', participantCount: 0, createdAt: '', updatedAt: '' }).deepLink).toBe('/project/meetings/3')
     expect(deliverableProjection({ id: 4, projectId: 9, milestoneId: null, title: 'Delivery', description: null, deliverableType: null, dueAt: '2026-10-04T01:00:00Z', status: 'OPEN', createdBy: 1, latestVersion: 0 })?.deepLink).toBe('/project/deliverables')
-    expect(finalSubmissionProjection(9, 'Project', '2026-10-06T01:00:00Z')?.deepLink).toBe('/project/final-submission')
+    expect(finalSubmissionProjection(9, 'Project', '2026-10-06T01:00:00Z')?.deepLink).toBe('/project/final-handover')
   })
 
   it('does not turn a report period or an assignment timestamp into a deadline', () => {
@@ -36,8 +36,21 @@ describe('calendar projections', () => {
       status: 'SCHEDULED',
     }
     envFlags.defenseScheduleEnabled = false
-    expect(scopedCalendarProjection(item, 'student')?.deepLink).toBe('/project/workspace')
+    expect(scopedCalendarProjection(item, 'student')?.deepLink).toBe('/project/home')
     envFlags.defenseScheduleEnabled = true
     expect(scopedCalendarProjection(item, 'student')?.deepLink).toBe('/project/defense')
+  })
+
+  it('projects STAGE_REVIEW_SESSION to V5.2 stage review routes per role', () => {
+    const item = {
+      sourceType: 'STAGE_REVIEW_SESSION' as const,
+      sourceId: 22,
+      projectId: 9,
+      title: 'Phiên đánh giá Chặng 2',
+      startAt: '2026-10-20T09:00:00Z',
+      status: 'SCHEDULED',
+    }
+    expect(scopedCalendarProjection(item, 'student')?.deepLink).toBe('/project/stages')
+    expect(scopedCalendarProjection(item, 'lecturer')?.deepLink).toBe('/lecturer/stage-reviews')
   })
 })

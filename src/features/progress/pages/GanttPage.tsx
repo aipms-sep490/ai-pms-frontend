@@ -455,7 +455,7 @@ export function GanttPage() {
             {gateMarkers.length > 0 && (
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-canvas/80 px-4 py-2.5 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-bold text-ink">Trục Học vụ (Review Gates):</span>
+                  <span className="font-bold text-ink">Trục Học vụ (Chặng 1–3):</span>
                   {gateMarkers.map(marker => (
                     <span
                       key={marker.code}
@@ -473,7 +473,7 @@ export function GanttPage() {
                 </div>
                 {milestoneOverGateCount > 0 && (
                   <span className="font-semibold text-status-warning-text">
-                    ⚠ {milestoneOverGateCount} mốc đang mở có hạn sau cổng kiểm duyệt kế tiếp
+                    ⚠ {milestoneOverGateCount} mốc đang mở có hạn sau Chặng đánh giá kế tiếp
                   </span>
                 )}
               </div>

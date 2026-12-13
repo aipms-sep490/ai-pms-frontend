@@ -82,7 +82,7 @@ export function DefenseRoomSchedulerV4Panel({
         <div>
           <h2 className="text-base font-bold text-ink">Chia thời gian &amp; phòng bảo vệ (Tùy chọn Quản trị)</h2>
           <p className="text-xs text-ink-muted">
-            Khi tắt, hệ thống vẫn cho phép chấm nguội, chấm bảo vệ, chốt điểm và công bố điểm đầy đủ mà không yêu cầu lịch phòng.
+            Khi tắt, hệ thống vẫn cho phép thực hiện bàn giao cuối kỳ và tổ chức bảo vệ đầy đủ mà không yêu cầu lịch phòng.
           </p>
         </div>
         <label className="flex items-center gap-2 text-sm font-semibold text-ink">
@@ -98,7 +98,7 @@ export function DefenseRoomSchedulerV4Panel({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-xs text-ink-soft">
-          Mốc kết thúc cửa sổ chấm nguội (giờ Việt Nam)
+          Mốc kết thúc cửa sổ bàn giao cuối kỳ (giờ Việt Nam)
           <input
             type="datetime-local"
             className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm"
@@ -107,7 +107,7 @@ export function DefenseRoomSchedulerV4Panel({
           />
         </label>
         <label className="text-xs text-ink-soft">
-          Thời gian đệm tối thiểu sau chấm nguội (giờ)
+          Thời gian đệm tối thiểu sau bàn giao cuối kỳ (giờ)
           <input
             type="number"
             min={0}

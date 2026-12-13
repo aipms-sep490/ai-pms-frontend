@@ -55,7 +55,7 @@ it('syncs form state when config prop changes and localizes evaluator roles via 
 
   expect(screen.getByRole('option', { name: 'TS. Trần Chủ Tịch (Chủ tịch hội đồng)' })).toBeTruthy()
   expect((screen.getByLabelText('Bật chế độ chia phòng bảo vệ') as HTMLInputElement).checked).toBe(false)
-  expect((screen.getByLabelText(/Thời gian đệm tối thiểu sau chấm nguội/) as HTMLInputElement).value).toBe('12')
+  expect((screen.getByLabelText(/Thời gian đệm tối thiểu sau bàn giao cuối kỳ/) as HTMLInputElement).value).toBe('12')
 
   rerender(
     <DefenseRoomSchedulerV4Panel
@@ -68,7 +68,7 @@ it('syncs form state when config prop changes and localizes evaluator roles via 
   )
 
   expect((screen.getByLabelText('Bật chế độ chia phòng bảo vệ') as HTMLInputElement).checked).toBe(true)
-  expect((screen.getByLabelText(/Thời gian đệm tối thiểu sau chấm nguội/) as HTMLInputElement).value).toBe('24')
+  expect((screen.getByLabelText(/Thời gian đệm tối thiểu sau bàn giao cuối kỳ/) as HTMLInputElement).value).toBe('24')
   expect(screen.getByRole('option', { name: 'TS. Trần Chủ Tịch (Thư ký hội đồng)' })).toBeTruthy()
 
   fireEvent.click(screen.getByRole('button', { name: 'Lưu cấu hình phòng' }))

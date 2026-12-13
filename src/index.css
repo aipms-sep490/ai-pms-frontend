@@ -6,8 +6,7 @@
   --font-heading: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  /* FAMS-inspired light workspace; saturated orange is decorative, while the
-     deeper action orange keeps white button text and links at WCAG AA. */
+  /* FPT FAMS WCAG AA Workspace Palette (V5.2) */
   --color-canvas: #F8F9FB;
   --color-card: #FFFFFF;
   --color-surface: #FFFFFF;
@@ -19,11 +18,11 @@
   --color-primary: #C2410C;
   --color-primary-hover: #9A3412;
   --color-primary-subtle: #FFF3EB;
-  --color-table-header-bg: #FFF8F4;
+  --color-table-header-bg: #F9FAFB;
   --color-attention-bg: #FFF4EA;
   --color-attention-border: #F37021;
 
-  /* FPT Blue AI Assistant palette (separates AI Botchat from orange-navy ChatDock; WCAG AA verified) */
+  /* FPT Blue AI Assistant palette (WCAG AA verified) */
   --color-assistant-primary: #0066B3;
   --color-assistant-hover: #004E8C;
   --color-assistant-deep: #0F294A;
@@ -31,7 +30,7 @@
   --color-assistant-subtle: #EFF6FF;
   --color-assistant-border: #BFDBFE;
 
-  /* FPT Green Team Chat palette (completes FPT tri-color: Orange Fox, Blue Octo-AI, Green F-Froggy; WCAG AA verified) */
+  /* FPT Green Team Chat palette (WCAG AA verified) */
   --color-chat-primary: #0B7B52;
   --color-chat-hover: #086140;
   --color-chat-deep: #064E3B;
@@ -48,14 +47,10 @@
   --color-danger: #F65C65;
   --color-danger-text: #BE2638;
 
-  /* Foregrounds for the navy authority panel (login hero). Light surfaces use
-     the ink scale; anything sitting on --color-brand-navy uses these instead,
-     so one dark panel never grows three competing greys. */
   --color-brand-navy-raised: #303747;
   --color-on-navy: #FFFFFF;
   --color-on-navy-muted: #C4CBD6;
 
-  /* Neutral ink and line scale shared by every workspace page. */
   --color-ink: #222836;
   --color-ink-soft: #3C4757;
   --color-ink-muted: #647083;
@@ -95,22 +90,16 @@
   --color-tag-is: #475569;
   --color-tag-is-bg: #F1F5F9;
 
-  /* Solid status surfaces, for white text on a filled control or badge. The
-     `-bg` tokens above are near-white tints for text to sit ON; these are the
-     inverse case. Kept separate because the tint and the fill can never be the
-     same colour and still both reach AA. White on each of these is >= 5:1. */
+  /* Solid status surfaces (>= 5:1 white text contrast) */
   --color-danger-strong: #BE2638;
   --color-danger-strong-hover: #9F1D2E;
   --color-warning-strong: #A94808;
   --color-warning-strong-hover: #873909;
 
-  /* Primary-action elevation. Lives here rather than as a repeated
-     `shadow-[0_2px_8px_-2px_rgba(...)]` arbitrary value at nine call sites, so
-     the shadow follows --color-primary instead of a frozen rgb triplet. */
-  --shadow-primary: 0 2px 8px -2px color-mix(in oklab, var(--color-primary) 25%, transparent);
-  --shadow-primary-hover: 0 4px 12px -3px color-mix(in oklab, var(--color-primary) 30%, transparent);
+  --shadow-primary: 0 1px 2px color-mix(in oklab, var(--color-primary) 18%, transparent);
+  --shadow-primary-hover: 0 3px 8px -2px color-mix(in oklab, var(--color-primary) 26%, transparent);
 
-  /* Z-index scale — one ordered map for every global overlay surface */
+  /* Z-index scale */
   --z-index-chat: 40;
   --z-index-backdrop: 45;
   --z-index-drawer: 50;
@@ -141,13 +130,14 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+::selection {
+  background: var(--color-primary-subtle);
+  color: var(--color-primary);
+}
+
 body {
-  min-height: 100vh;
+  min-height: 100dvh;
   background-color: var(--color-canvas);
-  background-image:
-    radial-gradient(at 0% 0%, color-mix(in oklab, var(--color-primary) 4%, transparent) 0px, transparent 50%),
-    radial-gradient(at 100% 100%, color-mix(in oklab, var(--color-brand-teal) 3%, transparent) 0px, transparent 50%);
-  background-attachment: fixed;
 }
 
 * {
@@ -174,16 +164,7 @@ select:not([multiple]) {
   background-size: 16px 16px;
   padding-right: 34px;
   cursor: pointer;
-  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
-}
-
-.app-context-skeleton {
-  display: inline-block;
-  width: 5.5rem;
-  height: 0.75rem;
-  border-radius: 999px;
-  background: var(--color-hairline);
-  vertical-align: middle;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
 }
 
 select:not([multiple]):hover:not(:disabled) {
@@ -203,8 +184,15 @@ select:disabled {
   color: var(--color-ink-muted);
 }
 
-/* Material Symbols Outlined — Google Fonts stylesheet injects unlayered .material-symbols-outlined { display: inline-block },
-   so explicit compound selectors ensure Tailwind layout utilities (grid, flex, hidden) win cleanly. */
+.app-context-skeleton {
+  display: inline-block;
+  width: 5.5rem;
+  height: 0.75rem;
+  border-radius: 999px;
+  background: var(--color-hairline);
+  vertical-align: middle;
+}
+
 .material-symbols-outlined {
   font-family: 'Material Symbols Outlined' !important;
   font-weight: normal;
@@ -227,50 +215,25 @@ select:disabled {
 .material-symbols-outlined.flex { display: flex; }
 .material-symbols-outlined.inline-flex { display: inline-flex; }
 .material-symbols-outlined.hidden { display: none; }
+.material-symbols-fill { font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20; }
 
-.material-symbols-fill {
-  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20;
-}
-
-/* Crisp Hairline Borders */
-.hairline {
-  border: 1px solid var(--color-hairline);
-}
-.hairline-b {
-  border-bottom: 1px solid var(--color-hairline);
-}
-.hairline-t {
-  border-top: 1px solid var(--color-hairline);
-}
-.hairline-r {
-  border-right: 1px solid var(--color-hairline);
-}
-.hairline-l {
-  border-left: 1px solid var(--color-hairline);
-}
-
-/* Legacy Page Typography & Helpers (compatibility for ProjectLifecycle & Sub-pages) */
-.eyebrow {
-  margin: 0;
-  color: var(--color-primary);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  font-family: var(--font-mono);
-}
+/* Hairline helpers */
+.hairline { border: 1px solid var(--color-hairline); }
+.hairline-b { border-bottom: 1px solid var(--color-hairline); }
+.hairline-t { border-top: 1px solid var(--color-hairline); }
+.hairline-r { border-right: 1px solid var(--color-hairline); }
+.hairline-l { border-left: 1px solid var(--color-hairline); }
 
 .page-heading h1 {
-  margin: 8px 0 10px;
+  margin: 0 0 8px;
   color: var(--color-brand-navy);
   font-family: var(--font-heading);
-  font-size: clamp(24px, 4vw, 32px);
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
 }
-
-.page-heading p:not(.eyebrow) {
-  max-width: 680px;
+.page-heading p {
+  max-width: 68ch;
   margin: 0;
   color: var(--color-ink-muted);
   line-height: 1.5;
@@ -279,60 +242,37 @@ select:disabled {
 
 .text-link {
   display: inline-block;
-  margin-top: 16px;
+  margin-top: 12px;
   color: var(--color-primary);
   font-weight: 600;
   text-decoration: none;
 }
 
-/* Clean Micro Scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: var(--color-line-strong);
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--color-ink-muted);
-}
+/* Micro scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--color-line-strong); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--color-ink-muted); }
 
-/* Hide scrollbar utility */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
 /* Responsive Sidebar Rail & Drawer */
-.sidebar-rail {
-  width: 248px;
-}
+.sidebar-rail { width: 252px; }
 
-/* Explicit FAMS Orange Theme (default via VITE_UI_THEME=fams) */
 :root[data-theme="fams"] {
   --color-primary: #C2410C;
   --color-primary-hover: #9A3412;
   --color-primary-subtle: #FFF3EB;
-  --color-table-header-bg: #FFF8F4;
+  --color-table-header-bg: #F9FAFB;
   --color-attention-bg: #FFF4EA;
   --color-attention-border: #F37021;
-
-  /* FPT Blue AI Assistant palette (separates AI Botchat from orange-navy ChatDock; WCAG AA verified) */
   --color-assistant-primary: #0066B3;
   --color-assistant-hover: #004E8C;
   --color-assistant-deep: #0F294A;
   --color-assistant-accent: #0EA5E9;
   --color-assistant-subtle: #EFF6FF;
   --color-assistant-border: #BFDBFE;
-
-  /* FPT Green Team Chat palette (completes FPT tri-color: Orange Fox, Blue Octo-AI, Green F-Froggy; WCAG AA verified) */
   --color-chat-primary: #0B7B52;
   --color-chat-hover: #086140;
   --color-chat-deep: #064E3B;
@@ -343,7 +283,6 @@ select:disabled {
   --color-brand-teal: #39C58F;
 }
 
-/* Optional Cobalt Academic Theme (opt-in via VITE_UI_THEME=cobalt or document.documentElement.dataset.theme = 'cobalt') */
 :root[data-theme="cobalt"] {
   --color-primary: #1D4ED8;
   --color-primary-hover: #1E40AF;
@@ -358,7 +297,7 @@ select:disabled {
   .sidebar-rail {
     visibility: hidden;
     transform: translateX(-100%);
-    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .sidebar-rail.drawer-open {
     visibility: visible;
@@ -367,36 +306,27 @@ select:disabled {
 }
 
 @media (min-width: 1024px) {
-  .sidebar-rail {
-    transform: none !important;
-  }
+  .sidebar-rail { transform: none !important; }
 }
 
-/* Keep role dashboards scannable on a phone without shrinking labels below readable size. */
 @media (min-width: 360px) and (max-width: 639px) {
   .role-metric-compact > ul[aria-label="Chỉ số tổng quan"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .role-metric-compact > ul[aria-label="Chỉ số tổng quan"] > li { padding: 12px; }
   .role-metric-compact > ul[aria-label="Chỉ số tổng quan"] strong { font-size: 1.5rem; }
 }
 
-/* Review Gates forms and timeline: preserve long labels and keyboard affordances. */
+/* Stage Review & Calendar keyboard / overflow safety */
 .review-gates-surface { overflow-wrap: anywhere; }
-.review-gates-surface :is(button, input, select, textarea):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.review-gates-surface :is(button, input, select, textarea):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .review-gates-surface :is(input, select, textarea) { min-width: 0; max-width: 100%; }
-.review-gates-surface .text-slate-400 { color: var(--color-ink-muted); }
-.review-gates-surface button { min-height: 44px; }
-.review-gates-surface fieldset:disabled { opacity: .85; }
-.app-modal:has(.review-submission-form) .app-modal__close { min-width: 44px; min-height: 44px; }
+.review-gates-surface button { min-height: 40px; }
+.app-modal:has(.review-submission-form) .app-modal__close { min-width: 40px; min-height: 40px; }
 .app-modal:has(.review-submission-form) { max-height: min(calc(100% - 32px), calc(100dvh - 32px)); }
-.review-gate-decisions button { height: auto; min-height: 44px; max-width: 100%; white-space: normal; padding-block: .5rem; }
-.attention-list__content { display: grid; gap: .5rem; padding: 1rem; overflow-wrap: anywhere; }
-
-.review-gates-surface :is(input, select, textarea):not(:disabled) { border-color: var(--color-ink-muted); }
-.review-gates-surface button:not(:disabled)[class*="border-slate-200"] { border-color: var(--color-ink-muted); }
-.calendar-segmented { border-color: var(--color-ink-muted); }
-.calendar-segmented button[aria-pressed=true] { outline: 1px solid var(--color-primary); }
-.calendar-page :is(button, input):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.review-gate-decisions button { height: auto; min-height: 40px; max-width: 100%; white-space: normal; padding-block: 0.5rem; }
+.attention-list__content { display: grid; gap: 0.5rem; padding: 1rem; overflow-wrap: anywhere; }
+.calendar-segmented { border-color: var(--color-line-strong); }
+.calendar-segmented button[aria-pressed='true'] { outline: 1px solid var(--color-primary); }
+.calendar-page :is(button, input):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .attention-list .material-symbols-outlined { color: var(--color-primary); font-size: 1.2rem; }
 
-/* Actions use color, weight and a visible focus ring; touch/hover must not add underlines. */
 :where(a[href], button, [role="button"]) { text-decoration-line: none !important; }

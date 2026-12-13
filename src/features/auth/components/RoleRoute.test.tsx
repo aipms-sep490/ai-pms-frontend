@@ -15,10 +15,10 @@ function renderRoutes(roles: string[], initialPath: string) {
     <MemoryRouter initialEntries={[initialPath]}>
       <Routes>
         <Route path="/" element={<HomeRedirect />} />
-        <Route element={<RoleRoute allowed={['student']} />}><Route path="/project/workspace" element={<p>Student workspace</p>} /><Route path="/project/overview" element={<p>Student overview</p>} /></Route>
-        <Route element={<RoleRoute allowed={['department']} />}><Route path="/department/projects/review" element={<p>Department review</p>} /><Route path="/department/workspace" element={<p>Department workspace</p>} /></Route>
-        <Route element={<RoleRoute allowed={['lecturer']} />}><Route path="/supervisor/workspace" element={<p>Lecturer workspace</p>} /></Route>
-        <Route path="/admin/access" element={<p>Admin access</p>} />
+        <Route element={<RoleRoute allowed={['student']} />}><Route path="/project/workspace" element={<p>Student workspace</p>} /><Route path="/project/home" element={<p>Student overview</p>} /></Route>
+        <Route element={<RoleRoute allowed={['department']} />}><Route path="/department/projects/review" element={<p>Department review</p>} /><Route path="/department/control-tower" element={<p>Department workspace</p>} /></Route>
+        <Route element={<RoleRoute allowed={['lecturer']} />}><Route path="/lecturer/inbox" element={<p>Lecturer workspace</p>} /></Route>
+        <Route path="/admin/users" element={<p>Admin access</p>} />
       </Routes>
     </MemoryRouter>
   </AuthSessionContext.Provider>)
@@ -42,7 +42,7 @@ describe('role route', () => {
   })
 
   it('does not treat Admin as Department Staff for the Department workspace', () => {
-    renderRoutes(['ADMIN'], '/department/workspace')
+    renderRoutes(['ADMIN'], '/department/control-tower')
     expect(screen.getByText('Admin access')).toBeDefined()
     expect(screen.queryByText('Department workspace')).toBeNull()
   })
