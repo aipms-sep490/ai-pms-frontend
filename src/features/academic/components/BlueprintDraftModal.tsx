@@ -28,9 +28,9 @@ interface BlueprintDraftModalProps {
 }
 
 const DEFAULT_GATES: api.BlueprintGateRule[] = [
-  { code: 'G1', sequence: 1, title: 'Review Gate 1', objective: 'Khởi động & Kiến trúc / Kế hoạch', submissionOffsetWorkingDays: 10, reviewDurationWorkingDays: 3, revisionDurationWorkingDays: 5, weight: 20, blocksDefense: false, requiredDeliverables: ['Hồ sơ đặc tả & kế hoạch G1'] },
-  { code: 'G2', sequence: 2, title: 'Review Gate 2', objective: 'MVP & Thử nghiệm giữa kỳ', submissionOffsetWorkingDays: 30, reviewDurationWorkingDays: 3, revisionDurationWorkingDays: 5, weight: 35, blocksDefense: false, requiredDeliverables: ['Báo cáo tiến độ & sản phẩm MVP G2'] },
-  { code: 'G3', sequence: 3, title: 'Review Gate 3', objective: 'Tiền bảo vệ & Kiểm định chất lượng', submissionOffsetWorkingDays: 50, reviewDurationWorkingDays: 3, revisionDurationWorkingDays: 5, weight: 45, blocksDefense: true, requiredDeliverables: ['Hồ sơ hoàn thiện tiền bảo vệ G3'] },
+  { code: 'G1', sequence: 1, title: 'Chặng 1', objective: 'Khởi động & Kiến trúc / Kế hoạch', submissionOffsetWorkingDays: 10, reviewDurationWorkingDays: 3, revisionDurationWorkingDays: 5, weight: 20, blocksDefense: false, requiredDeliverables: ['Hồ sơ đặc tả & kế hoạch Chặng 1'] },
+  { code: 'G2', sequence: 2, title: 'Chặng 2', objective: 'Sản phẩm thử nghiệm & Kiểm thử giữa kỳ', submissionOffsetWorkingDays: 30, reviewDurationWorkingDays: 3, revisionDurationWorkingDays: 5, weight: 35, blocksDefense: false, requiredDeliverables: ['Báo cáo tiến độ & sản phẩm Chặng 2'] },
+  { code: 'G3', sequence: 3, title: 'Chặng 3', objective: 'Tiền bảo vệ & Kiểm định chất lượng', submissionOffsetWorkingDays: 50, reviewDurationWorkingDays: 3, revisionDurationWorkingDays: 5, weight: 45, blocksDefense: true, requiredDeliverables: ['Hồ sơ hoàn thiện tiền bảo vệ Chặng 3'] },
 ]
 
 const DEFAULT_SPRINTS: api.BlueprintSprintRule[] = [
@@ -198,7 +198,7 @@ export function BlueprintDraftModal({
         ...g,
         code: g.code.trim().toUpperCase() || `G${idx + 1}`,
         sequence: idx + 1,
-        title: g.title.trim() || `Review Gate ${idx + 1}`,
+        title: g.title.trim() || `Chặng ${idx + 1}`,
         objective: g.objective.trim() || `Mục tiêu cổng G${idx + 1}`,
         requiredDeliverables: parsedDeliverables,
       }
@@ -411,10 +411,10 @@ export function BlueprintDraftModal({
           )}
 
           <label className="space-y-1">
-            <span className="font-medium text-ink">Mẫu cổng kiểm duyệt (Gate Template — tùy chọn)</span>
+            <span className="font-medium text-ink">Mẫu Chặng đánh giá (tùy chọn)</span>
             {gateTemplates.length > 0 ? (
               <select
-                aria-label="Chọn Mẫu cổng kiểm duyệt (Gate Template)"
+                aria-label="Chọn Mẫu Chặng đánh giá"
                 value={gateTemplateId}
                 disabled={busy || loadingLookups}
                 onChange={e => setGateTemplateId(e.target.value)}
@@ -557,7 +557,7 @@ export function BlueprintDraftModal({
 
         <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
           <div>
-            <div className="text-xs font-semibold text-ink">1. Quy tắc 3 mốc ngày làm việc cho các cổng kiểm duyệt (G1–G3)</div>
+            <div className="text-xs font-semibold text-ink">1. Quy tắc 3 mốc ngày làm việc cho các Chặng đánh giá (Chặng 1–3)</div>
             <p className="mt-0.5 text-xs text-ink-muted">
               Điền số <strong>ngày làm việc</strong> (tự động bỏ Thứ 7, Chủ nhật và ngày lễ theo Lịch làm việc của kỳ Thực thi). Ví dụ: <code>Nộp = 10</code>, <code>Chấm = 3</code>, <code>Sửa = 5</code> nghĩa là nộp bài sau 10 ngày làm việc kể từ đầu kỳ, phản biện chấm trong 3 ngày làm việc, và nhóm có thêm 5 ngày làm việc để sửa nếu cần.
             </p>

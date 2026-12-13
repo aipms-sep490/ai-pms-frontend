@@ -15,11 +15,11 @@ const studentScript: TourScript = {
   role: 'student',
   label: 'Hướng dẫn sinh viên',
   steps: [
-    { id: 'welcome', title: 'Chào mừng đến AIPMS', body: 'Đây là không gian theo dõi đồ án của nhóm bạn: từ lập nhóm, đăng ký đề tài, thực hiện cho tới nghiệm thu. Hãy đi qua vài bước ngắn để làm quen.', placement: 'center' },
-    { id: 'nav', target: TOUR_ANCHOR.sidebar, title: 'Thanh điều hướng đồ án', body: 'Mọi màn hình của nhóm nằm ở đây. Một số mục chỉ hiện khi đồ án đã bắt đầu, nên danh sách sẽ đầy dần theo tiến độ.', fallbackBody: 'Menu bên trái sẽ hiện các màn hình của nhóm khi thông tin đồ án đã tải xong; một số mục chỉ có khi đồ án bắt đầu.', placement: 'right' },
-    { id: 'primary', target: TOUR_ANCHOR.sidebarPrimary, title: 'Bắt đầu từ Tổng quan lộ trình', body: 'Màn hình này tóm tắt bạn đang ở bước nào và cần làm gì tiếp theo. Khi chưa rõ nên vào đâu, hãy quay lại đây.', fallbackBody: 'Mục đầu tiên nằm trong thanh điều hướng. Mở rộng thanh bên hoặc chờ menu tải xong để thấy mục này.', placement: 'right' },
+    { id: 'welcome', title: 'Chào mừng đến AI-PMS', body: 'Không gian quản lý đồ án 15 tuần của nhóm: từ lập nhóm, đăng ký đề tài, thực hiện 3 Chặng đánh giá đến bàn giao cuối lên EduNext và xem kết quả trên FAP.', placement: 'center' },
+    { id: 'nav', target: TOUR_ANCHOR.sidebar, title: '8 mục điều hướng tinh gọn', body: 'Mọi màn hình chính của nhóm nằm gọn 1 cấp tại đây: Trang chủ, Nhóm & Đề tài, Công việc & Mốc, Báo cáo & Họp, Kho tài liệu, Đánh giá Chặng, Đánh giá chéo và Bàn giao cuối — EduNext.', fallbackBody: 'Thanh điều hướng bên trái hiển thị 8 màn hình chính theo tiến trình 15 tuần của đồ án.', placement: 'right' },
+    { id: 'primary', target: TOUR_ANCHOR.sidebarPrimary, title: 'Bắt đầu từ Trang chủ đồ án', body: 'Xem tiến độ 15 tuần, cảnh báo rủi ro hành động và việc cần làm tiếp theo tại đây.', fallbackBody: 'Mục đầu tiên trong thanh điều hướng là Trang chủ đồ án.', placement: 'right' },
     ...commonTail,
-    { id: 'profile', target: TOUR_ANCHOR.profile, title: 'Tài khoản của bạn', body: 'Thông tin cá nhân và nút đăng xuất nằm ở góc dưới. Nhấn vào tên để mở hồ sơ học vụ.', fallbackBody: 'Hồ sơ học vụ và đăng xuất nằm trong mục tài khoản ở cuối menu bên trái.', placement: 'right' },
+    { id: 'profile', target: TOUR_ANCHOR.profile, title: 'Tài khoản của bạn', body: 'Mở hồ sơ học vụ cá nhân hoặc đăng xuất ở góc dưới thanh điều hướng.', fallbackBody: 'Hồ sơ học vụ và đăng xuất nằm ở cuối thanh điều hướng bên trái.', placement: 'right' },
   ],
 }
 
@@ -27,33 +27,33 @@ const lecturerScript: TourScript = {
   role: 'lecturer',
   label: 'Hướng dẫn giảng viên',
   steps: [
-    { id: 'welcome', title: 'Chào mừng giảng viên', body: 'Không gian này giúp bạn hướng dẫn và theo dõi các nhóm phụ trách, chấm minh chứng và tham gia đánh giá. Vài bước ngắn sau sẽ chỉ chỗ các công cụ chính.', placement: 'center' },
-    { id: 'nav', target: TOUR_ANCHOR.sidebar, title: 'Không gian giảng viên', body: 'Tổng quan hướng dẫn, danh sách nhóm và các màn đánh giá nằm ở đây. Mục Đánh giá đồ án chỉ hiện khi bạn được phân công chấm.', fallbackBody: 'Menu bên trái sẽ hiện nhóm được hướng dẫn và bài chấm sau khi dữ liệu phân công tải xong.', placement: 'right' },
-    { id: 'primary', target: TOUR_ANCHOR.sidebarPrimary, title: 'Bắt đầu từ Tổng quan hướng dẫn', body: 'Màn hình này gom các nhóm bạn phụ trách cùng việc cần xử lý, giúp bạn nắm nhanh nhóm nào cần chú ý.', fallbackBody: 'Mục đầu tiên nằm trong thanh điều hướng. Mở rộng thanh bên hoặc chờ menu tải xong để thấy mục này.', placement: 'right' },
+    { id: 'welcome', title: 'Chào mừng Giảng viên', body: 'Hợp nhất toàn bộ công việc GVHD chính, Cố vấn chuyên ngành Marketing và Phản biện Chặng trong 4 màn hình gọn gàng.', placement: 'center' },
+    { id: 'nav', target: TOUR_ANCHOR.sidebar, title: '4 mục không gian Giảng viên', body: 'Hộp thư hành động, Đồ án phụ trách (cả hướng dẫn chính và cố vấn), Phản biện Chặng (1–3) và Đề tài & Lịch bận cá nhân.', fallbackBody: 'Thanh điều hướng bên trái hiển thị 4 màn hình làm việc chính của giảng viên.', placement: 'right' },
+    { id: 'primary', target: TOUR_ANCHOR.sidebarPrimary, title: 'Bắt đầu từ Hộp thư hành động', body: 'Lọc nhanh lời mời hướng dẫn, báo cáo chờ góp ý, hồ sơ chờ xác nhận cuối và phiên Phản biện Chặng.', fallbackBody: 'Mục đầu tiên là Hộp thư hành động của giảng viên.', placement: 'right' },
     ...commonTail,
-    { id: 'profile', target: TOUR_ANCHOR.profile, title: 'Hồ sơ giảng viên', body: 'Thông tin tài khoản và đăng xuất ở góc dưới. Hồ sơ chuyên môn dùng cho gợi ý ghép nhóm mở từ đây.', fallbackBody: 'Hồ sơ chuyên môn và đăng xuất nằm trong mục tài khoản ở cuối menu bên trái.', placement: 'right' },
+    { id: 'profile', target: TOUR_ANCHOR.profile, title: 'Hồ sơ giảng viên', body: 'Cập nhật chuyên môn hướng dẫn và đăng xuất tại góc dưới.', fallbackBody: 'Hồ sơ chuyên môn và đăng xuất nằm ở cuối thanh điều hướng.', placement: 'right' },
   ],
 }
 
 const departmentScript: TourScript = {
   role: 'department',
-  label: 'Hướng dẫn bộ môn',
+  label: 'Hướng dẫn Cán bộ Khoa',
   steps: [
-    { id: 'welcome', title: 'Chào mừng đến quản trị học vụ', body: 'Không gian bộ môn quản lý học kỳ, thẩm định đề cương, xác minh điều kiện sinh viên và theo dõi đồ án trong phạm vi khoa.', placement: 'center' },
-    { id: 'nav', target: TOUR_ANCHOR.sidebar, title: 'Điều hướng quản trị học vụ', body: 'Các màn thẩm định, điều kiện sinh viên, giảng viên và cấu trúc đào tạo nằm ở đây.', fallbackBody: 'Menu bên trái sẽ hiện các công cụ học vụ thuộc quyền bộ môn sau khi dữ liệu tải xong.', placement: 'right' },
-    { id: 'primary', target: TOUR_ANCHOR.sidebarPrimary, title: 'Tổng quan bộ môn', body: 'Màn hình này tóm tắt công việc học vụ đang chờ xử lý trong phạm vi khoa của bạn.', fallbackBody: 'Mục đầu tiên nằm trong thanh điều hướng. Mở rộng thanh bên để thấy mục này.', placement: 'right' },
-    { id: 'notifications', target: TOUR_ANCHOR.notifications, title: 'Thông báo học vụ', body: 'Yêu cầu thẩm định và cập nhật quy trình sẽ hiện ở đây.', fallbackBody: 'Yêu cầu thẩm định và cập nhật học vụ nằm ở biểu tượng chuông trên thanh tiêu đề.', placement: 'bottom' },
+    { id: 'welcome', title: 'Chào mừng đến Bảng điều hành Khoa', body: 'Điều phối học kỳ, chuẩn bị đầu kỳ & cổng FLM/EduNext/FAP, quản lý sinh viên, duyệt đề tài, điều phối Phiên đánh giá Chặng và lập Đề xuất Hội đồng.', placement: 'center' },
+    { id: 'nav', target: TOUR_ANCHOR.sidebar, title: '7 mục điều hành học vụ', body: 'Toàn bộ nghiệp vụ Khoa được gom phẳng thành 7 mục trực diện, hỗ trợ cả đơn ngành và liên ngành CNTT – Marketing.', fallbackBody: 'Thanh điều hướng bên trái hiển thị 7 màn hình điều hành học vụ của Khoa.', placement: 'right' },
+    { id: 'primary', target: TOUR_ANCHOR.sidebarPrimary, title: 'Bảng điều hành Khoa', body: 'Theo dõi tổng quan đồ án đang chạy, hạn nộp sắp tới và đầu việc cần xử lý ngay.', fallbackBody: 'Mục đầu tiên trong thanh điều hướng là Bảng điều hành Khoa.', placement: 'right' },
+    { id: 'notifications', target: TOUR_ANCHOR.notifications, title: 'Thông báo học vụ', body: 'Yêu cầu duyệt đề tài, hồ sơ liên khoa và cập nhật Chặng đánh giá hiển thị tại đây.', fallbackBody: 'Thông báo học vụ nằm ở biểu tượng chuông trên thanh tiêu đề.', placement: 'bottom' },
     { id: 'help', target: TOUR_ANCHOR.help, title: 'Mở lại hướng dẫn', body: 'Nhấn nút Hướng dẫn bất cứ lúc nào để xem lại các bước này.', fallbackBody: 'Bạn có thể chạy lại hướng dẫn bằng nút Hướng dẫn trên thanh tiêu đề.', placement: 'bottom' },
   ],
 }
 
 const adminScript: TourScript = {
   role: 'admin',
-  label: 'Hướng dẫn quản trị',
+  label: 'Hướng dẫn Quản trị hệ thống',
   steps: [
-    { id: 'welcome', title: 'Chào mừng đến quản trị nền tảng', body: 'Không gian quản trị tập trung vào tài khoản, phân quyền và cấu hình hệ thống. Quyền học thuật thuộc về bộ môn, không thuộc Admin.', placement: 'center' },
-    { id: 'nav', target: TOUR_ANCHOR.sidebar, title: 'Điều hướng quản trị', body: 'Quản trị quyền, tổng quan đồ án và mẫu mốc đồ án nằm ở đây.', fallbackBody: 'Menu bên trái sẽ hiện quản trị quyền, tổng quan đồ án và mẫu mốc sau khi dữ liệu tải xong.', placement: 'right' },
-    { id: 'primary', target: TOUR_ANCHOR.sidebarPrimary, title: 'Quản trị nền tảng', body: 'Bắt đầu từ màn quản trị quyền để quản lý tài khoản và vai trò hệ thống.', fallbackBody: 'Mục đầu tiên nằm trong thanh điều hướng. Mở rộng thanh bên để thấy mục này.', placement: 'right' },
+    { id: 'welcome', title: 'Chào mừng đến Quản trị nền tảng', body: 'Tập trung vào 4 nhóm hạ tầng: Người dùng & Phân quyền, Tổ chức & Học kỳ, Nhật ký kiểm toán và Kho tri thức AI. Nghiệp vụ học vụ do Khoa đảm nhiệm.', placement: 'center' },
+    { id: 'nav', target: TOUR_ANCHOR.sidebar, title: '4 mục Quản trị hệ thống', body: 'Quản lý tài khoản, cơ cấu đơn vị – học kỳ, lịch sử thao tác và dữ liệu tri thức cho Trợ lý AI.', fallbackBody: 'Thanh điều hướng bên trái hiển thị 4 màn hình quản trị nền tảng.', placement: 'right' },
+    { id: 'primary', target: TOUR_ANCHOR.sidebarPrimary, title: 'Người dùng & Phân quyền', body: 'Bắt đầu từ quản lý tài khoản, vai trò và quyền truy cập hệ thống.', fallbackBody: 'Mục đầu tiên là Người dùng & Phân quyền.', placement: 'right' },
     { id: 'help', target: TOUR_ANCHOR.help, title: 'Mở lại hướng dẫn', body: 'Nhấn nút Hướng dẫn bất cứ lúc nào để xem lại các bước này.', fallbackBody: 'Bạn có thể chạy lại hướng dẫn bằng nút Hướng dẫn trên thanh tiêu đề.', placement: 'bottom' },
   ],
 }

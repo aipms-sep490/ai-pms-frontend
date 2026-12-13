@@ -216,7 +216,7 @@ describe('Review Gate fixes regression (Bugs 1-5)', () => {
     // On PLANNED gate: awaiting package freeze warning + disabled verify & decision buttons
     expect(screen.getByText(/chưa bấm/)).toBeTruthy()
     expect((screen.getByRole('button', { name: '✓ Duyệt đạt' }) as HTMLButtonElement).disabled).toBe(true)
-    expect((screen.getByRole('button', { name: 'Xác nhận đạt cổng kiểm duyệt' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Xác nhận Đạt Chặng' }) as HTMLButtonElement).disabled).toBe(true)
 
     // Switch to DECIDED history item -> displays saved reviewerNotes
     fireEvent.click(screen.getByText('Đồ án đã chấm G1'))

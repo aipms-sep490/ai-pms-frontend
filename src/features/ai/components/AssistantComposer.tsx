@@ -14,7 +14,7 @@ interface SlashCommandItem {
 }
 
 const SLASH_COMMANDS: SlashCommandItem[] = [
-  { command: '/tiendo', value: 'PROGRESS', label: 'Tiến độ & deadline', description: 'Tổng hợp tài liệu, chấm nguội, Review Gates & task quá hạn', icon: 'monitoring', requiresProject: true },
+  { command: '/tiendo', value: 'PROGRESS', label: 'Tiến độ & hạn nộp', description: 'Tổng hợp tài liệu, Chặng đánh giá & công việc quá hạn', icon: 'monitoring', requiresProject: true },
   { command: '/setup', value: 'PROJECT_SETUP', label: 'Tự động setup đồ án', description: 'Đề xuất mốc, tiêu chí nghiệm thu & danh sách task áp dụng 1 chạm', icon: 'auto_fix_high', requiresProject: true },
   { command: '/rubric', value: 'RUBRIC_SETUP', label: 'Tự động setup Rubric', description: 'Tạo khung bộ tiêu chí chấm điểm tổng 100% (DRAFT)', icon: 'grading', requiresRubricPerm: true },
   { command: '/soatbaocao', value: 'REPORT_REVIEW', label: 'Nhận xét báo cáo theo Rubric', description: 'Đính kèm báo cáo để AI đối chiếu từng tiêu chí', icon: 'fact_check', requiresProject: true },
@@ -285,7 +285,7 @@ export function AssistantComposer({
           </div>
           <p>
             {toolMode === 'PROGRESS'
-              ? 'Tổng hợp tài liệu bàn giao, chấm nguội, Review Gates và công việc theo ngữ cảnh đồ án.'
+              ? 'Tổng hợp tài liệu bàn giao, Chặng đánh giá và công việc theo ngữ cảnh đồ án.'
               : toolMode === 'REPORT_REVIEW'
               ? 'Chọn rubric và gửi báo cáo. Góp ý có dẫn nguồn, không phải điểm chấm chính thức.'
               : toolMode === 'PROJECT_SETUP'

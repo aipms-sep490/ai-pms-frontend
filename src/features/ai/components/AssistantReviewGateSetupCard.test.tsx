@@ -83,7 +83,7 @@ describe('AssistantReviewGateSetupCard', () => {
     )
 
     expect(screen.getByText(/Tổng trọng số: 100% \/ 100%/i)).toBeTruthy()
-    const applyBtn = screen.getByRole('button', { name: 'Lưu bản nháp Cổng thẩm định' }) as HTMLButtonElement
+    const applyBtn = screen.getByRole('button', { name: 'Lưu bản nháp Chặng đánh giá' }) as HTMLButtonElement
     expect(applyBtn.disabled).toBe(false)
     fireEvent.click(applyBtn)
 

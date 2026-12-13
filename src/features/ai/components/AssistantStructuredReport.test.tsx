@@ -66,7 +66,7 @@ it('renders coverage pills, category filters, diagnostic details and deep-link n
   expect(screen.getByText('Hệ thống quản lý đồ án AI-PMS')).toBeTruthy()
   expect(screen.getByText('Công việc 12/15')).toBeTruthy()
   expect(screen.getByText('Tài liệu 4')).toBeTruthy()
-  expect(screen.getByText('Chấm nguội 3')).toBeTruthy()
+  expect(screen.getByText('Hồ sơ cuối kỳ 3')).toBeTruthy()
   expect(screen.getByText('Gates 2')).toBeTruthy()
   expect(screen.getByText(/GVHD yêu cầu bổ sung ma trận truy vết/)).toBeTruthy()
   expect(screen.getByText(/Bị chặn bởi: Chốt schema task_criteria/)).toBeTruthy()

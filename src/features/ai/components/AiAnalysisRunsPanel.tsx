@@ -51,19 +51,25 @@ function RunDetail({ projectId, runId }: { projectId: number; runId: number }) {
     const rev = run.deliverableReview
     const items = rev.criteria ?? rev.findings ?? []
     const readinessLabel: Record<string, string> = {
-      READY: 'Sẵn sàng nộp',
-      NEEDS_REVISION: 'Cần bổ sung',
-      NEEDS_WORK: 'Cần bổ sung',
-      NOT_READY: 'Chưa sẵn sàng',
-      INSUFFICIENT_EVIDENCE: 'Chưa đủ minh chứng',
+      COMPLETE_SECTION: 'Đầy đủ mục',
+      NEEDS_REVIEW: 'Cần rà soát thêm',
+      NOT_FOUND: 'Chưa thấy',
+      READY: 'Đầy đủ mục',
+      NEEDS_REVISION: 'Cần rà soát thêm',
+      NEEDS_WORK: 'Cần rà soát thêm',
+      NOT_READY: 'Chưa thấy',
+      INSUFFICIENT_EVIDENCE: 'Chưa thấy',
     }
     const criterionStatusLabel: Record<string, string> = {
-      MET: 'Đạt',
-      PARTIAL: 'Đạt một phần',
-      PARTIALLY_MET: 'Đạt một phần',
-      MISSING: 'Chưa đạt / Thiếu minh chứng',
-      UNMET: 'Chưa đạt',
-      INSUFFICIENT_EVIDENCE: 'Chưa đủ minh chứng',
+      COMPLETE_SECTION: 'Đầy đủ mục',
+      NEEDS_REVIEW: 'Cần rà soát thêm',
+      NOT_FOUND: 'Chưa thấy',
+      MET: 'Đầy đủ mục',
+      PARTIAL: 'Cần rà soát thêm',
+      PARTIALLY_MET: 'Cần rà soát thêm',
+      MISSING: 'Chưa thấy',
+      UNMET: 'Chưa thấy',
+      INSUFFICIENT_EVIDENCE: 'Chưa thấy',
     }
     return (
       <div className="mt-2 space-y-2 text-sm">

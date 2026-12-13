@@ -190,7 +190,7 @@ export function ProjectChecklistPanel({
         }
         return
       }
-      setError(humanizeHttpError(reason, 'Không thể tải Bảng kiểm cổng thẩm định.'))
+      setError(humanizeHttpError(reason, 'Không thể tải Bảng kiểm Chặng đánh giá.'))
     } finally {
       if (seq === requestSeq.current) setLoading(false)
     }
@@ -352,7 +352,7 @@ export function ProjectChecklistPanel({
 
   if (loading) {
     if (hideOnNotFound) return null
-    return <div className="text-xs text-ink-muted">Đang tải Bảng kiểm cổng thẩm định...</div>
+    return <div className="text-xs text-ink-muted">Đang tải Bảng kiểm Chặng đánh giá...</div>
   }
 
   if (notFound) {
@@ -410,7 +410,7 @@ export function ProjectChecklistPanel({
   }
 
   return (
-    <section className="rounded-xl border border-hairline bg-card p-5 space-y-4" aria-label="Bảng kiểm cổng thẩm định đồ án">
+    <section className="rounded-xl border border-hairline bg-card p-5 space-y-4" aria-label="Bảng kiểm Chặng đánh giá đồ án">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-ink">

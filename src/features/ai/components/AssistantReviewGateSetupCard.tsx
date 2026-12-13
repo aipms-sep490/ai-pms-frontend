@@ -188,17 +188,17 @@ export function AssistantReviewGateSetupCard({
       setApplied(result)
       onApplied?.(result)
     } catch (reason) {
-      setError(humanizeHttpError(reason, 'Chưa lưu được bản nháp khung cổng thẩm định. Kiểm tra quyền Cán bộ bộ môn và cấu trúc cổng.'))
+      setError(humanizeHttpError(reason, 'Chưa lưu được bản nháp khung Chặng đánh giá. Kiểm tra quyền Cán bộ Khoa và cấu trúc Chặng.'))
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <section className="space-y-4 rounded-xl border border-hairline bg-card p-4" aria-label="Bản nháp Khung cổng thẩm định AI">
+    <section className="space-y-4 rounded-xl border border-hairline bg-card p-4" aria-label="Bản nháp Khung Chặng đánh giá AI">
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-hairline pb-3">
         <div>
-          <h3 className="text-base font-bold text-ink">Bản nháp Khung cổng thẩm định (DRAFT)</h3>
+          <h3 className="text-base font-bold text-ink">Bản nháp Khung Chặng đánh giá</h3>
           <p className="mt-0.5 text-xs text-ink-muted">{plan.summary}</p>
         </div>
         <span
@@ -224,7 +224,7 @@ export function AssistantReviewGateSetupCard({
         <label className="text-xs font-semibold text-ink-soft">
           Mã mẫu cổng
           <input
-            aria-label="Mã mẫu cổng thẩm định"
+            aria-label="Mã mẫu Chặng đánh giá"
             className="mt-1 min-h-10 w-full rounded-lg border border-hairline bg-canvas px-3 py-1.5 text-sm font-normal text-ink"
             value={code}
             disabled={busy || Boolean(applied)}
@@ -234,7 +234,7 @@ export function AssistantReviewGateSetupCard({
         <label className="text-xs font-semibold text-ink-soft">
           Tên mẫu cổng
           <input
-            aria-label="Tên mẫu cổng thẩm định"
+            aria-label="Tên mẫu Chặng đánh giá"
             className="mt-1 min-h-10 w-full rounded-lg border border-hairline bg-canvas px-3 py-1.5 text-sm font-normal text-ink"
             value={name}
             disabled={busy || Boolean(applied)}
@@ -555,7 +555,7 @@ export function AssistantReviewGateSetupCard({
           <p className="text-xs text-ink-muted">
             {canApply
               ? 'Hệ thống chỉ lưu ở trạng thái DRAFT; bạn vẫn kiểm tra & công bố thủ công tại trình cấu hình.'
-              : 'Chỉ Cán bộ bộ môn (DEPARTMENT_STAFF) mới có quyền lưu bản nháp khung cổng thẩm định.'}
+              : 'Chỉ Cán bộ Khoa mới có quyền lưu bản nháp khung Chặng đánh giá.'}
           </p>
           <button
             type="button"
@@ -563,7 +563,7 @@ export function AssistantReviewGateSetupCard({
             onClick={() => void apply()}
             className="inline-flex min-h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {busy ? 'Đang lưu bản nháp…' : 'Lưu bản nháp Cổng thẩm định'}
+            {busy ? 'Đang lưu bản nháp…' : 'Lưu bản nháp Chặng đánh giá'}
           </button>
         </div>
       )}

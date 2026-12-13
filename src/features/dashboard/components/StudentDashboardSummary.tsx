@@ -4,16 +4,12 @@ import { HttpError } from '../../../services/http/http-client'
 import { getStudentDashboard, type StudentDashboard } from '../api/dashboard-api'
 import { getStudentReviewTimeline } from '../../review-gates/api/review-gates-api'
 import type { StudentReviewTimelineDto } from '../../review-gates/types/review-gates.types'
-import { getWeeklyAssessmentHistory, type WeeklyAssessment } from '../../../services/api/weekly.api'
 import { projectStatusLabel } from '../../projects/utils/project-status'
 import { PageLoading } from '../../../components/ui/PageLoading'
-import { env } from '../../../app/config/env'
 
 export function StudentDashboardSummary() {
   const [data, setData] = useState<StudentDashboard | null>(null)
   const [timeline, setTimeline] = useState<StudentReviewTimelineDto | null>(null)
-  const [latestAssessment, setLatestAssessment] = useState<WeeklyAssessment | null>(null)
-  const [weeklyStatus, setWeeklyStatus] = useState<'ok' | 'forbidden' | 'unavailable'>('ok')
   const [taskTab, setTaskTab] = useState<'urgent' | 'upcoming' | 'all'>('urgent')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -26,29 +22,11 @@ export function StudentDashboardSummary() {
       setError(null)
 
       if (dashboard.project?.id) {
-        const [tlResult, weeklyResult] = await Promise.allSettled([
-          getStudentReviewTimeline(String(dashboard.project.id)),
-          env.weeklyAssessmentEnabled
-            ? getWeeklyAssessmentHistory(dashboard.project.id, {}, 1, 1)
-            : Promise.resolve(null),
-        ])
-
-        if (tlResult.status === 'fulfilled') {
-          setTimeline(tlResult.value)
-        } else {
+        try {
+          const tl = await getStudentReviewTimeline(String(dashboard.project.id))
+          setTimeline(tl)
+        } catch {
           setTimeline(null)
-        }
-
-        if (!env.weeklyAssessmentEnabled) {
-          setLatestAssessment(null)
-          setWeeklyStatus('unavailable')
-        } else if (weeklyResult.status === 'fulfilled' && weeklyResult.value) {
-          setLatestAssessment(weeklyResult.value.items[0] ?? null)
-          setWeeklyStatus('ok')
-        } else {
-          const weeklyErr = weeklyResult.status === 'rejected' ? weeklyResult.reason : null
-          setLatestAssessment(null)
-          setWeeklyStatus(weeklyErr instanceof HttpError && weeklyErr.status === 403 ? 'forbidden' : 'unavailable')
         }
       }
     } catch (reason) {
@@ -126,11 +104,11 @@ export function StudentDashboardSummary() {
         </div>
 
         <div className="grid grid-cols-1 items-stretch gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-          {/* Gauge 1: Tiến độ công việc (Tasks %) */}
-          <div className="flex h-full flex-col justify-between rounded-xl border border-line-strong/75 border-t-[3px] border-t-primary bg-card p-4 shadow-xs">
+          {/* Gauge 1: Tiến độ công việc */}
+          <div className="flex h-full flex-col justify-between rounded-xl border border-hairline bg-card p-4">
             <div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold uppercase tracking-[0.04em] text-ink-muted">Tiến độ công việc</span>
+                <span className="text-xs font-semibold text-ink-muted">Tiến độ công việc</span>
                 <span className="material-symbols-outlined grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary-subtle text-[18px] text-primary" aria-hidden="true">task_alt</span>
               </div>
               <div className="mt-2 flex items-baseline gap-2">
@@ -138,7 +116,7 @@ export function StudentDashboardSummary() {
                   {taskProgress != null ? `${taskProgress.toFixed(0)}%` : '—'}
                 </span>
                 <span className="text-xs text-ink-muted">
-                  {taskProgress != null ? 'thực thi nội bộ' : 'Chưa có dữ liệu'}
+                  {taskProgress != null ? 'hoàn thành' : 'Chưa có dữ liệu'}
                 </span>
               </div>
               <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-canvas">
@@ -149,18 +127,18 @@ export function StudentDashboardSummary() {
               </div>
             </div>
             <p className="mt-2.5 text-xs text-ink-muted">
-              Đang mở: <strong className="text-ink">{data.assignedOpenTasks ?? 0}</strong> · Quá hạn:{' '}
-              <strong className={(data.assignedOverdueTasks ?? 0) > 0 ? 'text-status-error-text' : 'text-ink'}>
+              Đang mở: <strong className="text-ink tabular-nums">{data.assignedOpenTasks ?? 0}</strong> · Quá hạn:{' '}
+              <strong className={`tabular-nums ${(data.assignedOverdueTasks ?? 0) > 0 ? 'text-status-error-text' : 'text-ink'}`}>
                 {data.assignedOverdueTasks ?? 0}
               </strong>
             </p>
           </div>
 
-          {/* Gauge 2: Tiến độ cổng kiểm duyệt */}
-          <div className="flex h-full flex-col justify-between rounded-xl border border-line-strong/75 border-t-[3px] border-t-status-success-text bg-card p-4 shadow-xs">
+          {/* Gauge 2: Tiến độ đánh giá Chặng */}
+          <div className="flex h-full flex-col justify-between rounded-xl border border-hairline bg-card p-4">
             <div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold uppercase tracking-[0.04em] text-ink-muted">Tiến độ cổng kiểm duyệt</span>
+                <span className="text-xs font-semibold text-ink-muted">Tiến độ đánh giá Chặng</span>
                 <span className="material-symbols-outlined grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-status-success-bg text-[18px] text-status-success-text" aria-hidden="true">verified</span>
               </div>
               <div className="mt-2 flex items-baseline gap-2">
@@ -168,7 +146,7 @@ export function StudentDashboardSummary() {
                   {academicProgress != null ? `${academicProgress.toFixed(0)}%` : '—'}
                 </span>
                 <span className="text-xs text-ink-muted">
-                  {academicProgress != null ? 'trọng số đã duyệt' : 'Chưa cấu hình'}
+                  {academicProgress != null ? 'chặng đã đạt' : 'Chưa cấu hình'}
                 </span>
               </div>
               <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-canvas">
@@ -178,16 +156,16 @@ export function StudentDashboardSummary() {
                 />
               </div>
             </div>
-            <p className="mt-2.5 truncate text-xs text-ink-muted" title={timeline?.academicProgressSource ?? 'Chưa cấu hình chính sách cổng'}>
-              Cổng hiện tại: <strong className="text-ink">{timeline?.currentGateCode?.trim() || 'Chưa mở cổng'}</strong>
+            <p className="mt-2.5 truncate text-xs text-ink-muted" title={timeline?.academicProgressSource ?? 'Chưa cấu hình lịch Chặng đánh giá'}>
+              Chặng hiện tại: <strong className="text-ink">{timeline?.currentGateCode?.trim() || 'Chưa mở chặng'}</strong>
             </p>
           </div>
 
           {/* Gauge 3: Minh chứng đã duyệt */}
-          <div className="flex h-full flex-col justify-between rounded-xl border border-line-strong/75 border-t-[3px] border-t-primary bg-card p-4 shadow-xs">
+          <div className="flex h-full flex-col justify-between rounded-xl border border-hairline bg-card p-4">
             <div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold uppercase tracking-[0.04em] text-ink-muted">Minh chứng đã duyệt</span>
+                <span className="text-xs font-semibold text-ink-muted">Minh chứng đã duyệt</span>
                 <span className="material-symbols-outlined grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary-subtle text-[18px] text-primary" aria-hidden="true">fact_check</span>
               </div>
               <div className="mt-2 flex items-baseline gap-2">
@@ -206,20 +184,20 @@ export function StudentDashboardSummary() {
               </div>
             </div>
             <p className="mt-2.5 text-xs text-ink-muted">
-              Được hội đồng thẩm định chấp thuận
+              Được hội đồng phản biện Chặng chấp thuận
             </p>
           </div>
 
           {/* Gauge 4: Điều kiện bảo vệ */}
-          <div className={`flex h-full flex-col justify-between rounded-xl border border-line-strong/75 border-t-[3px] ${isDefenseReady ? 'border-t-status-success-text' : 'border-t-status-warning-text'} bg-card p-4 shadow-xs`}>
+          <div className="flex h-full flex-col justify-between rounded-xl border border-hairline bg-card p-4">
             <div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold uppercase tracking-[0.04em] text-ink-muted">Điều kiện bảo vệ</span>
+                <span className="text-xs font-semibold text-ink-muted">Điều kiện bảo vệ</span>
                 <span className={`material-symbols-outlined grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[18px] ${isDefenseReady ? 'bg-status-success-bg text-status-success-text' : 'bg-status-warning-bg text-status-warning-text'}`} aria-hidden="true">gavel</span>
               </div>
               <div className="mt-2.5 flex items-center gap-2">
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-bold ${
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${
                     isDefenseReady
                       ? 'bg-status-success-bg text-status-success-text border border-status-success-border'
                       : 'bg-status-warning-bg text-status-warning-text border border-status-warning-border'
@@ -228,14 +206,14 @@ export function StudentDashboardSummary() {
                   {!isDefenseReady && (
                     <span className="pulse-indicator h-1.5 w-1.5 bg-warning-strong" aria-hidden="true" />
                   )}
-                  {isDefenseReady ? 'SẴN SÀNG BẢO VỆ' : 'CHƯA ĐỦ ĐIỀU KIỆN'}
+                  {isDefenseReady ? 'Đủ điều kiện bảo vệ' : 'Chưa đủ điều kiện'}
                 </span>
               </div>
             </div>
             <p className="mt-2.5 truncate text-xs text-ink-muted" title={timeline?.defenseReadinessStatus ?? 'Đang trong tiến trình học kỳ'}>
               {blockingReasonsCount > 0
                 ? `Còn ${blockingReasonsCount} điều kiện cần hoàn thiện`
-                : 'Theo dõi qua các cổng kiểm duyệt'}
+                : 'Theo dõi qua 3 Chặng đánh giá'}
             </p>
           </div>
         </div>
@@ -371,98 +349,6 @@ export function StudentDashboardSummary() {
           }))}
         />
       </div>
-
-      {/* =========================================================================
-          ĐÁNH GIÁ & NHẬN XÉT ĐỊNH KỲ TỪ GVHD
-          ========================================================================= */}
-      {project && (
-        <section className="rounded-2xl border border-hairline bg-card p-5 shadow-xs sm:p-6" aria-labelledby="weekly-feedback-heading">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-3">
-            <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-primary text-[22px]" aria-hidden="true">rate_review</span>
-              <div>
-                <h3 id="weekly-feedback-heading" className="font-heading text-base font-bold text-ink">
-                  Đánh giá & Nhận xét tuần từ GVHD
-                </h3>
-                <p className="text-xs text-ink-muted">
-                  Phản hồi định kỳ hằng tuần giúp theo dõi tiến độ và nhận xét học thuật từ giảng viên hướng dẫn.
-                </p>
-              </div>
-            </div>
-            {env.weeklyAssessmentEnabled && ['ACTIVE', 'FINAL_SUBMISSION', 'EVALUATION', 'COMPLETED', 'ARCHIVED'].includes((data.project?.status ?? '').toUpperCase()) && (
-              <Link
-                to="/project/weekly-assessments"
-                className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-primary underline underline-offset-4 hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              >
-                Xem chi tiết các tuần →
-              </Link>
-            )}
-          </div>
-
-          {latestAssessment ? (
-            <div className="mt-4 rounded-xl border border-hairline bg-canvas/60 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline/80 pb-2.5">
-                <div className="flex items-center gap-2">
-                  <span className="rounded-md bg-primary-subtle px-2.5 py-1 text-xs font-bold text-primary">
-                    Tuần {latestAssessment.weekNumber}
-                  </span>
-                  <span className="text-xs text-ink-muted">
-                    {formatDate(latestAssessment.startDate)} – {formatDate(latestAssessment.endDate)}
-                  </span>
-                </div>
-                {latestAssessment.totalScore != null && (
-                  <span className="rounded-full bg-status-success-bg px-3 py-1 font-mono text-xs font-bold text-status-success-text border border-status-success-border">
-                    Điểm tham khảo: {latestAssessment.totalScore.toFixed(2)}/10
-                  </span>
-                )}
-              </div>
-
-              {latestAssessment.comments ? (
-                <div className="mt-3">
-                  <p className="text-xs font-semibold text-ink-soft">Nhận xét của giảng viên hướng dẫn:</p>
-                  <p className="mt-1 whitespace-pre-wrap rounded-lg bg-card p-3 text-xs leading-relaxed text-ink border border-hairline">
-                    "{latestAssessment.comments}"
-                  </p>
-                </div>
-              ) : (
-                <p className="mt-3 text-xs italic text-ink-muted">
-                  Bản chấm tuần {latestAssessment.weekNumber} chưa có ghi chú chung.
-                </p>
-              )}
-
-              {latestAssessment.scores.length > 0 && (
-                <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {latestAssessment.scores.map(s => (
-                    <div key={s.rubricCriterionId} className="rounded-lg border border-hairline bg-card p-2 text-xs">
-                      <div className="flex items-center justify-between gap-1 font-medium text-ink-soft">
-                        <span className="truncate" title={s.name}>{s.name}</span>
-                        <strong className="font-mono text-ink shrink-0">{s.score != null ? `${s.score}/${s.maxScore}` : '—'}</strong>
-                      </div>
-                      {s.comments && <p className="mt-1 text-xs text-ink-muted line-clamp-2">"{s.comments}"</p>}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          ) : weeklyStatus === 'forbidden' ? (
-            <div className="mt-4 flex items-center gap-3 rounded-xl border border-hairline bg-canvas/40 p-4 text-xs text-ink-muted" role="status">
-              <span className="material-symbols-outlined text-2xl text-ink-muted" aria-hidden="true">lock</span>
-              <div>
-                <p className="font-semibold text-ink">Chưa mở quyền xem lịch sử đánh giá tuần</p>
-                <p className="mt-0.5">Mục này chỉ hiển thị khi kỳ học vụ hoặc giảng viên bật chế độ chia sẻ đánh giá định kỳ.</p>
-              </div>
-            </div>
-          ) : (
-            <div className="mt-4 flex items-center gap-3 rounded-xl border border-hairline bg-canvas p-4 text-xs text-ink-muted">
-              <span className="material-symbols-outlined text-2xl text-ink-muted" aria-hidden="true">info</span>
-              <div>
-                <p className="font-semibold text-ink">Chưa có đánh giá tuần nào được công bố</p>
-                <p className="mt-0.5">Giảng viên hướng dẫn sẽ theo dõi và gửi phản hồi định kỳ mỗi tuần theo tiến độ đồ án.</p>
-              </div>
-            </div>
-          )}
-        </section>
-      )}
 
       <p className="text-xs leading-5 text-ink-muted">
         Chỉ số đóng góp: {contributionStatusLabel(data.contributionDataStatus)}. Lưu ý: Chỉ báo đóng góp và tiến độ công

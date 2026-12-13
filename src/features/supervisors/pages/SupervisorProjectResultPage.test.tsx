@@ -1,116 +1,52 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import * as resultsApi from '../../../services/api/project-results.api'
 import { HttpError } from '../../../services/http/http-client'
-import { SupervisorProjectResultPage } from './SupervisorProjectResultPage'
 
-vi.mock('../../../services/api/project-results.api', () => ({
-  getProjectResult: vi.fn(),
-  getProjectStudentResults: vi.fn(),
-}))
-
+const resultApi = vi.hoisted(() => ({ getExternalResult: vi.fn() }))
+const portalApi = vi.hoisted(() => ({ getProjectExternalPortals: vi.fn() }))
+vi.mock('../../../services/api/project-results.api', () => resultApi)
+vi.mock('../../../services/api/external-portals.api', () => portalApi)
 vi.mock('../../execution/context/ExecutionAccessContext', () => ({
   useExecutionAccess: () => ({
-    routeBase: '/supervisor/projects/42',
-    project: {
-      id: 42,
-      code: 'PRJ-IT-MKT-01',
-      title: 'Hệ thống thương mại thông minh',
-      status: 'COMPLETED',
-      majors: [
-        { majorId: 1, majorCode: 'SE', majorName: 'Kỹ thuật phần mềm' },
-        { majorId: 2, majorCode: 'MKT', majorName: 'Marketing số' },
-      ],
-    },
-    team: {
-      members: [
-        { userId: 101, fullName: 'Nguyễn Văn A' },
-        { userId: 102, fullName: 'Trần Thị B' },
-      ],
-    },
+    project: { id: 12, code: 'PRJ-12', title: 'Đồ án AI-PMS', status: 'FINAL_SUBMISSION' },
+    routeBase: '/supervisor/projects/12',
   }),
 }))
 
-const mockedResults = vi.mocked(resultsApi)
+import { SupervisorProjectResultPage } from './SupervisorProjectResultPage'
 
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); vi.resetAllMocks() })
 
-describe('SupervisorProjectResultPage', () => {
-  it('shows N6 lock message when result is not yet published', async () => {
-    mockedResults.getProjectResult.mockResolvedValue(null)
-    mockedResults.getProjectStudentResults.mockResolvedValue(null)
-
-    render(<MemoryRouter><SupervisorProjectResultPage /></MemoryRouter>)
-
-    expect(await screen.findByText('Kết quả chưa được công bố chính thức')).toBeTruthy()
-    expect(screen.getByText(/N6/i)).toBeTruthy()
-  })
-
-  it('renders published project score and individual student breakdowns with feedback', async () => {
-    mockedResults.getProjectResult.mockResolvedValue({
-      id: 500,
-      projectId: 42,
-      finalSubmissionId: 11,
-      version: 1,
-      policyConcurrencyToken: 'tok-pol',
-      calculationRule: 'POL_V4_DECIMAL',
-      passThreshold: 5,
-      totalScore: 8.25,
-      outcome: 'PASSED',
-      outcomeDetail: 'PASSED',
-      publishedBy: 2,
-      publishedAt: '2026-10-20T08:00:00Z',
-      contributions: [],
+describe('SupervisorProjectResultPage (V5.2 External FAP Result)', () => {
+  it('renders live FAP & EduNext portal links without calling decommissioned 410 score APIs', async () => {
+    resultApi.getExternalResult.mockResolvedValue({
+      projectId: 12,
+      provider: 'FAP',
+      connectionStatus: 'NOT_CONNECTED',
+      fapPortalUrl: 'https://fap.fpt.edu.vn/grade',
+      lastSyncedAt: null,
+      message: 'Điểm Hội đồng bảo vệ được công bố chính thức trên FAP.',
     })
-    mockedResults.getProjectStudentResults.mockResolvedValue([
-      {
-        id: 601,
-        projectId: 42,
-        studentId: 101,
-        majorId: 1,
-        schemeId: 9,
-        version: 1,
-        passThreshold: 5,
-        totalScore: 8.4,
-        outcome: 'PASSED',
-        outcomeDetail: 'PASSED',
-        calculationRule: 'POL_V4_DECIMAL',
-        publishedBy: 2,
-        publishedAt: '2026-10-20T08:00:00Z',
-        snapshotJson: '{}',
-        breakdown: {
-          schemeName: 'POL-01',
-          schemeVersion: 1,
-          calculationVersion: 'POL_V4_DECIMAL',
-          isLegacy: false,
-          isDemo: false,
-          approvalStatus: 'APPROVED',
-          readiness: 'READY',
-          unroundedTotal: 8.4,
-          commonScore: 8.4,
-          majorAggregate: 8.4,
-          majorBreakdown: [],
-          components: [],
-          publishedFeedback: [{ source: 'Hội đồng bảo vệ', comments: 'Trình bày mạch lạc, demo ổn định.' }],
-        },
-      },
-    ])
+    portalApi.getProjectExternalPortals.mockResolvedValue({
+      flmUrl: 'https://flm.fpt.edu.vn',
+      eduNextUrl: 'https://fu-edunext.fpt.edu.vn/sep490',
+      fapUrl: 'https://fap.fpt.edu.vn/grade',
+    })
 
     render(<MemoryRouter><SupervisorProjectResultPage /></MemoryRouter>)
 
-    expect(await screen.findByText(/8[.,]25/)).toBeTruthy()
-    expect(screen.getByText(/Nguyễn Văn A/)).toBeTruthy()
-    expect(screen.getByText('8.4')).toBeTruthy()
-    expect(screen.getByText(/Trình bày mạch lạc, demo ổn định\./)).toBeTruthy()
+    expect(await screen.findByText('Điểm Hội đồng bảo vệ được công bố chính thức trên FAP.')).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Mở Cổng FAP tra cứu điểm/ }).getAttribute('href')).toBe('https://fap.fpt.edu.vn/grade')
+    expect(screen.getByRole('link', { name: /Mở EduNext xem bài nộp cuối/ }).getAttribute('href')).toBe('https://fu-edunext.fpt.edu.vn/sep490')
   })
 
-  it('shows 403 permission error when caller is not active Primary Supervisor', async () => {
-    mockedResults.getProjectResult.mockRejectedValue(new HttpError('Forbidden', 403))
-    mockedResults.getProjectStudentResults.mockRejectedValue(new HttpError('Forbidden', 403))
+  it('shows 403 permission error when caller is not authorized for the project', async () => {
+    resultApi.getExternalResult.mockRejectedValue(new HttpError('forbidden', 403))
+    portalApi.getProjectExternalPortals.mockResolvedValue(null)
 
     render(<MemoryRouter><SupervisorProjectResultPage /></MemoryRouter>)
 
-    expect((await screen.findByRole('alert')).textContent).toContain('GVHD Chính')
+    expect((await screen.findByRole('alert')).textContent).toContain('Bạn chỉ có quyền xem trạng thái kết quả')
   })
 })

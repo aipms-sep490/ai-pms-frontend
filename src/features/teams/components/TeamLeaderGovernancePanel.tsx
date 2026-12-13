@@ -178,7 +178,7 @@ export function TeamLeaderGovernancePanel({
       setWithdrawReason('')
       setWithdrawReasonError(null)
       setNotice(
-        `Đã đánh dấu rút học cho ${withdrawnName} (WAIVED_WITHDRAWN): miễn trừ ${result.waivedGateRequirements} mục Review Gate và ${result.waivedColdChecklistItems} mục Cold Checklist.`,
+        `Đã đánh dấu rút học cho ${withdrawnName}: miễn trừ ${result.waivedGateRequirements} mục Chặng đánh giá và ${result.waivedColdChecklistItems} mục bàn giao cuối kỳ.`,
       )
       await load()
       onChanged?.()
@@ -248,7 +248,7 @@ export function TeamLeaderGovernancePanel({
               Thành viên nhóm đang hoạt động ({team.members.length})
             </h3>
             <p className="mt-0.5 text-xs text-ink-muted">
-              Khi sinh viên nghỉ/bảo lưu giữa kỳ, Khoa chủ trì đánh dấu rút học để ghi nhận LeftAt và tự động miễn trừ (WAIVED_WITHDRAWN) các yêu cầu cá nhân chưa đạt trên Review Gate &amp; Cold Checklist.
+              Khi sinh viên nghỉ/bảo lưu giữa kỳ, Khoa chủ trì đánh dấu rút học để ghi nhận thời điểm rời nhóm và tự động miễn trừ các yêu cầu cá nhân chưa hoàn thành trên Chặng đánh giá &amp; Hồ sơ bàn giao cuối kỳ.
             </p>
           </div>
           <ul className="divide-y divide-hairline rounded-lg border border-hairline bg-card text-xs">
@@ -447,7 +447,7 @@ export function TeamLeaderGovernancePanel({
       <ImpactDiffSheet
         open={withdrawConfirmOpen && Boolean(withdrawingMember)}
         title="Xác nhận đánh dấu rút học giữa kỳ?"
-        summary="Hệ thống sẽ ghi nhận thời điểm rời nhóm (LeftAt) và tự động miễn trừ (WAIVED_WITHDRAWN) các mục nộp cá nhân chưa chấp nhận trên Review Gate và Cold Checklist của sinh viên này."
+        summary="Hệ thống sẽ ghi nhận thời điểm rời nhóm và tự động miễn trừ các mục nộp cá nhân chưa hoàn thành trên Chặng đánh giá và Hồ sơ bàn giao cuối kỳ của sinh viên này."
         confirmLabel="Xác nhận đánh dấu rút học"
         danger
         busy={busy}

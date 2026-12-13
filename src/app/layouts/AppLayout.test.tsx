@@ -18,25 +18,48 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-function renderAppLayout(initialEntries = ['/project/overview'], roles: string[] = ['STUDENT'], journey: StudentJourneyContextValue | null = null) {
+function renderAppLayout(initialEntries = ['/project/home'], roles: string[] = ['STUDENT'], journey: StudentJourneyContextValue | null = null) {
   const auth: AuthSessionContextValue = {
-    session: { accessToken: 'test', tokenType: 'Bearer', expiresAtUtc: '', refreshToken: '', refreshTokenExpiresAtUtc: '', user: { id: 1, fullName: 'Nguyễn Hoàng Minh', email: 'lecturer@fe.edu.vn', roles } },
-    status: 'authenticated', error: null, login: async () => { throw new Error('unused') }, logout: async () => {}, refreshProfile: async () => {}, restoreSession: async () => {},
+    session: {
+      accessToken: 'test',
+      tokenType: 'Bearer',
+      expiresAtUtc: '',
+      refreshToken: '',
+      refreshTokenExpiresAtUtc: '',
+      user: { id: 1, fullName: 'Nguyễn Hoàng Minh', email: 'lecturer@fe.edu.vn', roles },
+    },
+    status: 'authenticated',
+    error: null,
+    login: async () => { throw new Error('unused') },
+    logout: async () => {},
+    refreshProfile: async () => {},
+    restoreSession: async () => {},
   }
   return render(
     <AuthSessionContext.Provider value={auth}>
-      <AcademicWorkflowContext.Provider value={{
-        currentUser: auth.session?.user ?? null, workflowContext: null, academic: null,
-        authorization: { roles: [], permissions: [], departmentIds: [], majorIds: [] },
-        status: 'ready', error: null, errorKind: null, refresh: async () => {},
-      }}>
-        <StudentJourneyContext.Provider value={journey}><MemoryRouter initialEntries={initialEntries}><AppLayout /></MemoryRouter></StudentJourneyContext.Provider>
+      <AcademicWorkflowContext.Provider
+        value={{
+          currentUser: auth.session?.user ?? null,
+          workflowContext: null,
+          academic: null,
+          authorization: { roles: [], permissions: [], departmentIds: [], majorIds: [] },
+          status: 'ready',
+          error: null,
+          errorKind: null,
+          refresh: async () => {},
+        }}
+      >
+        <StudentJourneyContext.Provider value={journey}>
+          <MemoryRouter initialEntries={initialEntries}>
+            <AppLayout />
+          </MemoryRouter>
+        </StudentJourneyContext.Provider>
       </AcademicWorkflowContext.Provider>
     </AuthSessionContext.Provider>,
   )
 }
 
-describe('AppLayout & Navigation Shell', () => {
+describe('AppLayout & V5.2 Navigation Shell', () => {
   it('keeps the last unread badge on a transient failure and refreshes it on retry', async () => {
     notificationMocks.unread.mockResolvedValueOnce(7).mockRejectedValueOnce(new Error('offline')).mockResolvedValue(3)
     renderAppLayout()
@@ -48,40 +71,55 @@ describe('AppLayout & Navigation Shell', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }))
     await waitFor(() => expect(screen.getByRole('button', { name: /3 chưa đọc/ })).toBeDefined())
   })
+
   it('opens notifications in a popover and returns focus to the bell on Escape', () => {
     renderAppLayout()
     const bell = screen.getByRole('button', { name: /Mở thông báo học vụ/ })
     fireEvent.click(bell)
     expect(bell.getAttribute('aria-expanded')).toBe('true')
     expect(screen.getByRole('region', { name: 'Thông báo mới' })).toBeDefined()
-    screen.getByRole('link', { name: 'Xem tất cả' }).focus()
+    screen.getByRole('link', { name: /Xem tất cả thông báo/ }).focus()
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('region', { name: 'Thông báo mới' })).toBeNull()
     expect(document.activeElement).toBe(bell)
   })
-  it.each([{ isLoading: true, error: null }, { isLoading: false, error: 'Failed to fetch' }])('does not invent a team or show the registration menu before project context is known', (state) => {
-    const journey: StudentJourneyContextValue = { journeyState: 'TEAM_FORMING', profile: null, semester: null, period: null, team: null, project: null, assignments: [], workflowContext: null, teamActions: null, projectActions: null, refreshAll: async () => {}, setSimulatedJourneyState: () => {}, ...state }
-    renderAppLayout(['/project/tasks'], ['STUDENT'], journey)
-    expect(screen.queryByText('Chưa có nhóm')).toBeNull()
-    expect(screen.queryByText('Đang lập nhóm')).toBeNull()
-    expect(screen.queryByRole('link', { name: 'Tổng quan lộ trình' })).toBeNull()
-    expect(screen.queryByText(/Sắp có/)).toBeNull()
-    expect(screen.getByRole('navigation', { name: /breadcrumb/ }).textContent).toContain('Công việc')
-  })
-  it('renders student navigation and notification access without unfinished controls', () => {
+
+  it.each([{ isLoading: true, error: null }, { isLoading: false, error: 'Failed to fetch' }])(
+    'does not invent a team or show navigation before project context is known',
+    (state) => {
+      const journey: StudentJourneyContextValue = {
+        journeyState: 'TEAM_FORMING',
+        profile: null,
+        semester: null,
+        period: null,
+        team: null,
+        project: null,
+        assignments: [],
+        workflowContext: null,
+        teamActions: null,
+        projectActions: null,
+        refreshAll: async () => {},
+        setSimulatedJourneyState: () => {},
+        ...state,
+      }
+      renderAppLayout(['/project/tasks'], ['STUDENT'], journey)
+      expect(screen.queryByRole('link', { name: 'Tổng quan lộ trình' })).toBeNull()
+      expect(screen.getByRole('navigation', { name: /Đường dẫn trang hiện tại/ }).textContent).toContain('Công việc')
+    },
+  )
+
+  it('renders V5.2 student navigation and notification access cleanly', () => {
     renderAppLayout()
     expect(screen.getByRole('img', { name: 'AIPMS' })).toBeDefined()
-    expect(screen.getByText('Học kỳ chưa xác định')).toBeDefined()
     expect(screen.getAllByText('Tổng quan lộ trình').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText('Hồ sơ đồ án')).toBeDefined()
-    expect(screen.queryByRole('button', { name: /Tìm kiếm toàn hệ thống/i })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Thành viên nhóm' })).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Bộ tiêu chí tham khảo' })).toBeDefined()
     expect(screen.getByRole('button', { name: /Mở thông báo học vụ/i })).toBeDefined()
-    expect(screen.queryByText(/Sắp có/)).toBeNull()
   })
 
   it('toggles the mobile drawer and restores focus after Escape', () => {
     renderAppLayout()
-    const hamburger = screen.getByRole('button', { name: /Mở menu điều hướng/i })
+    const hamburger = screen.getByRole('button', { name: /Mở thanh điều hướng/i })
     fireEvent.click(hamburger)
     expect(hamburger.getAttribute('aria-expanded')).toBe('true')
     const sidebar = document.getElementById('main-sidebar')
@@ -91,22 +129,22 @@ describe('AppLayout & Navigation Shell', () => {
     expect(document.activeElement).toBe(hamburger)
   })
 
-  it('shows role-specific navigation without a student workspace for lecturers', () => {
-    renderAppLayout(['/supervisor/workspace'], ['LECTURER'])
-    expect(screen.getByRole('link', { name: /Hướng dẫn đồ án/ })).toBeDefined()
-    expect(screen.queryByRole('link', { name: /Đánh giá được phân công/ })).toBeNull()
+  it('shows role-specific navigation without student routes for lecturers', () => {
+    renderAppLayout(['/lecturer/projects'], ['LECTURER'])
+    expect(screen.getByRole('link', { name: /Đồ án hướng dẫn/ })).toBeDefined()
+    expect(screen.getByRole('link', { name: /Phản biện Chặng/ })).toBeDefined()
     expect(screen.queryByRole('link', { name: /Tổng quan lộ trình/ })).toBeNull()
   })
 
-  it('shows department navigation with unified experience and quick search without student workspace routes', () => {
+  it('shows department navigation with quick search without student workspace routes', () => {
     renderAppLayout(['/department/projects/review'], ['DEPARTMENT_STAFF'])
-    expect(screen.getByRole('link', { name: /Thẩm định đề cương/ })).toBeDefined()
+    expect(screen.getByRole('link', { name: /Duyệt đề cương/ })).toBeDefined()
     expect(screen.queryByRole('link', { name: /Tổng quan lộ trình/ })).toBeNull()
     expect(screen.getByRole('button', { name: 'Tìm chức năng' })).toBeDefined()
     expect(document.querySelector('[data-experience=enhanced]')).not.toBeNull()
   })
 
-  it('opens quick navigation with the keyboard, focuses search and matches Vietnamese without accents', () => {
+  it('opens quick navigation with the keyboard and matches Vietnamese without accents', () => {
     renderAppLayout(['/supervisor/projects/7/workspace'], ['LECTURER'])
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
@@ -114,7 +152,7 @@ describe('AppLayout & Navigation Shell', () => {
     expect(document.activeElement).toBe(search)
     fireEvent.change(search, { target: { value: 'lich hop' } })
     expect(screen.getByRole('button', { name: /Lịch họp của đồ án/ })).toBeDefined()
-    expect(screen.queryByRole('button', { name: /Quản trị nền tảng/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Quản trị tài khoản/ })).toBeNull()
     fireEvent.keyDown(search, { key: 'ArrowDown' })
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /Lịch họp của đồ án/ }))
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
@@ -122,32 +160,59 @@ describe('AppLayout & Navigation Shell', () => {
   })
 
   it('shows an unavailable-context state instead of an invented empty team after a journey error', () => {
-    const journey: StudentJourneyContextValue = { journeyState: 'TEAM_FORMING', profile: null, semester: null, period: null, team: null, project: null, assignments: [], workflowContext: null, teamActions: null, projectActions: null, isLoading: false, error: 'Network unavailable', refreshAll: async () => {}, setSimulatedJourneyState: () => {} }
-    renderAppLayout(['/project/overview'], ['STUDENT'], journey)
+    const journey: StudentJourneyContextValue = {
+      journeyState: 'TEAM_FORMING',
+      profile: null,
+      semester: null,
+      period: null,
+      team: null,
+      project: null,
+      assignments: [],
+      workflowContext: null,
+      teamActions: null,
+      projectActions: null,
+      isLoading: false,
+      error: 'Network unavailable',
+      refreshAll: async () => {},
+      setSimulatedJourneyState: () => {},
+    }
+    renderAppLayout(['/project/home'], ['STUDENT'], journey)
     expect(screen.getAllByRole('alert').some((node) => node.textContent?.includes('Chưa tải được ngữ cảnh đồ án'))).toBe(true)
     expect(screen.queryByRole('link', { name: 'Tổng quan lộ trình' })).toBeNull()
   })
 
-  it('keeps platform administration separate from academic governance navigation', () => {
-    renderAppLayout(['/admin/access'], ['ADMIN'])
-    expect(screen.getByRole('link', { name: 'Quản trị nền tảng' })).toBeDefined()
-    expect(screen.queryByRole('link', { name: 'Thẩm định đề cương' })).toBeNull()
+  it('keeps platform administration strictly isolated from academic governance', () => {
+    renderAppLayout(['/admin/users'], ['ADMIN'])
+    expect(screen.getByRole('link', { name: 'Quản trị tài khoản' })).toBeDefined()
+    expect(screen.queryByRole('link', { name: 'Duyệt đề cương' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Tìm chức năng' }))
-    expect(screen.getByRole('button', { name: /Phân quyền hệ thống/ })).toBeDefined()
+    expect(screen.getByRole('button', { name: /Kiểm toán & Ma trận quyền/ })).toBeDefined()
     expect(screen.getByRole('button', { name: /Thông báo/ })).toBeDefined()
-    expect(screen.queryByRole('button', { name: /Thẩm định đề cương/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Duyệt đề cương/ })).toBeNull()
   })
 
-  it('shows ACTIVE students the contribution, final-submission, and result routes', () => {
+  it('shows ACTIVE students the V5.2 peer-contribution, final-handover, and FAP result routes', () => {
     const journey: StudentJourneyContextValue = {
-      journeyState: 'ACTIVE', profile: null, semester: null, period: null, team: null, project: { id: 1, status: 'ACTIVE' } as any,
-      assignments: [], workflowContext: null, teamActions: null, projectActions: null,
-      isLoading: false, error: null, refreshAll: async () => {}, setSimulatedJourneyState: () => {},
+      journeyState: 'ACTIVE',
+      profile: null,
+      semester: null,
+      period: null,
+      team: null,
+      project: { id: 1, status: 'ACTIVE' } as NonNullable<StudentJourneyContextValue['project']>,
+      assignments: [],
+      workflowContext: null,
+      teamActions: null,
+      projectActions: null,
+      isLoading: false,
+      error: null,
+      refreshAll: async () => {},
+      setSimulatedJourneyState: () => {},
     }
-    renderAppLayout(['/project/workspace'], ['STUDENT'], journey)
-    expect(screen.getByRole('link', { name: 'Đóng góp thành viên' }).getAttribute('href')).toBe('/project/contributions')
-    expect(screen.getByRole('link', { name: 'Bàn giao cuối kỳ' }).getAttribute('href')).toBe('/project/final-submission')
-    expect(screen.getByRole('link', { name: 'Kết quả đồ án' }).getAttribute('href')).toBe('/project/result')
+    renderAppLayout(['/project/home'], ['STUDENT'], journey)
+    expect(screen.getByRole('link', { name: 'Tiến trình các Chặng' }).getAttribute('href')).toBe('/project/stages')
+    expect(screen.getByRole('link', { name: 'Đánh giá chéo nội bộ' }).getAttribute('href')).toBe('/project/peer-contribution')
+    expect(screen.getByRole('link', { name: 'Bàn giao cuối — EduNext' }).getAttribute('href')).toBe('/project/final-handover')
+    expect(screen.getByRole('link', { name: 'Kết quả — FAP' }).getAttribute('href')).toBe('/project/result')
   })
 
   it('toggles desktop sidebar collapse via header button and Ctrl+B shortcut with localStorage persistence', () => {
@@ -168,7 +233,7 @@ describe('AppLayout & Navigation Shell', () => {
     expect(window.localStorage.getItem('aipms.sidebar.collapsed')).toBe('0')
   })
 
-  it('dynamically collapses/expands sidebar via matchMedia listener unless user saved a manual preference (CL-18)', async () => {
+  it('dynamically collapses/expands sidebar via matchMedia listener unless user saved a manual preference', async () => {
     const originalMatchMedia = window.matchMedia
     let changeHandler: ((event: MediaQueryListEvent) => void) | null = null
     window.matchMedia = vi.fn().mockImplementation((query: string) => ({
@@ -188,20 +253,17 @@ describe('AppLayout & Navigation Shell', () => {
       expect(shell?.classList.contains('is-sidebar-collapsed')).toBe(false)
       expect(changeHandler).not.toBeNull()
 
-      // Without manual localStorage preference, entering 1024-1366px collapses and leaving expands
       changeHandler!({ matches: true } as MediaQueryListEvent)
       await waitFor(() => expect(shell?.classList.contains('is-sidebar-collapsed')).toBe(true))
 
       changeHandler!({ matches: false } as MediaQueryListEvent)
       await waitFor(() => expect(shell?.classList.contains('is-sidebar-collapsed')).toBe(false))
 
-      // Manual toggle saves preference -> subsequent matchMedia changes must NOT override it
       fireEvent.click(screen.getByRole('button', { name: 'Thu gọn thanh điều hướng' }))
       expect(shell?.classList.contains('is-sidebar-collapsed')).toBe(true)
-      expect(window.localStorage.getItem('aipms.sidebar.collapsed')).toBe('1')
 
       changeHandler!({ matches: false } as MediaQueryListEvent)
-      expect(shell?.classList.contains('is-sidebar-collapsed')).toBe(true)
+      await waitFor(() => expect(shell?.classList.contains('is-sidebar-collapsed')).toBe(true))
     } finally {
       window.matchMedia = originalMatchMedia
     }

@@ -65,8 +65,9 @@ export function StudentJourneyProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null)
   const refreshSequence = useRef(0)
   const profile = toJourneyProfile(workflowContext)
-  const semester = workflowContext?.selectedSemester ?? null
-  const semesterId = semester?.id ?? null
+  const selectedSemester = workflowContext?.selectedSemester ?? null
+  const currentSemesters = workflowContext?.currentSemesters
+  const semesterId = selectedSemester?.id ?? null
   const sessionUserId = session?.user.id ?? null
   const isStudent = Boolean(session?.user.roles.some(role => role.toUpperCase() === 'STUDENT'))
 
@@ -89,15 +90,29 @@ export function StudentJourneyProvider({ children }: { children: ReactNode }) {
     setError(null)
     try {
       // Global context owns identity, authorization and selected semester.
-      const [nextPeriod, nextTeam] = semesterId
+      let [nextPeriod, nextTeam] = semesterId
         ? await Promise.all([
             services.academic.getRegistrationPeriod(semesterId),
             services.team.getCurrentTeam(semesterId),
           ])
         : [null, null]
 
+      // When multiple semesters are active (selectedSemester === null) or the student's team
+      // belongs to another active semester in currentSemesters, scan currentSemesters cleanly.
+      if (!nextTeam && currentSemesters?.length) {
+        for (const candidate of currentSemesters) {
+          if (candidate.id === semesterId) continue
+          const foundTeam = await services.team.getCurrentTeam(candidate.id).catch(() => null)
+          if (foundTeam) {
+            nextTeam = foundTeam
+            nextPeriod = await services.academic.getRegistrationPeriod(candidate.id).catch(() => null)
+            break
+          }
+        }
+      }
+
       let nextProject: ProjectDto | null = null
-      if (nextTeam) {
+      if (nextTeam && typeof services.project?.getProjects === 'function') {
         const projects = await services.project.getProjects({ teamId: nextTeam.id })
         const summary = findCurrentTeamProject(projects.items)
         if (summary) {
@@ -105,10 +120,32 @@ export function StudentJourneyProvider({ children }: { children: ReactNode }) {
         }
       }
 
+      // Fallback when selectedSemester is null or demo/staging semester dates do not match today:
+      // GET /api/v1/projects is server-scoped to projects visible to this student.
+      if (!nextProject && typeof services.project?.getProjects === 'function') {
+        const visibleProjects = await services.project.getProjects({ page: 1, pageSize: 20 }).catch(() => null)
+        const summary = visibleProjects ? findCurrentTeamProject(visibleProjects.items) : null
+        if (summary) {
+          nextProject = await services.project.getProject(summary.id)
+          if (!nextTeam && nextProject.teamId && typeof services.team?.getTeam === 'function') {
+            nextTeam = await services.team.getTeam(nextProject.teamId).catch(() => null)
+          }
+          if (!nextPeriod && nextTeam?.academicSemesterId) {
+            nextPeriod = await services.academic.getRegistrationPeriod(nextTeam.academicSemesterId).catch(() => null)
+          }
+        }
+      }
+
       const [nextAssignments, nextTeamActions, nextProjectActions] = await Promise.all([
-        nextProject ? services.supervisor.getAssignments(nextProject.id).then(r => r.items) : Promise.resolve<SupervisorAssignmentDto[]>([]),
-        !env.isMockMode && nextTeam ? services.workflow.getTeamActions(nextTeam.id) : Promise.resolve<TeamWorkflowActionsDto | null>(null),
-        !env.isMockMode && nextProject ? services.workflow.getProjectActions(nextProject.id).catch(() => null) : Promise.resolve<ProjectWorkflowActionsDto | null>(null),
+        nextProject && typeof services.supervisor?.getAssignments === 'function'
+          ? services.supervisor.getAssignments(nextProject.id).then(r => r.items).catch(() => [] as SupervisorAssignmentDto[])
+          : Promise.resolve<SupervisorAssignmentDto[]>([]),
+        !env.isMockMode && nextTeam && typeof services.workflow?.getTeamActions === 'function'
+          ? services.workflow.getTeamActions(nextTeam.id).catch(() => null)
+          : Promise.resolve<TeamWorkflowActionsDto | null>(null),
+        !env.isMockMode && nextProject && typeof services.workflow?.getProjectActions === 'function'
+          ? services.workflow.getProjectActions(nextProject.id).catch(() => null)
+          : Promise.resolve<ProjectWorkflowActionsDto | null>(null),
       ])
 
       if (requestId !== refreshSequence.current) return
@@ -125,7 +162,10 @@ export function StudentJourneyProvider({ children }: { children: ReactNode }) {
     } finally {
       if (requestId === refreshSequence.current) setIsLoading(false)
     }
-  }, [isStudent, semesterId, sessionUserId])
+  }, [currentSemesters, isStudent, semesterId, sessionUserId])
+
+  const semester = selectedSemester
+    ?? (team ? currentSemesters?.find(item => item.id === team.academicSemesterId) ?? null : null)
 
   const refreshAll = useCallback(() => refreshAllInternal(false), [refreshAllInternal])
   const refreshAllSilently = useCallback(() => refreshAllInternal(true), [refreshAllInternal])

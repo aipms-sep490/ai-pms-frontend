@@ -3,8 +3,8 @@ import type { AssistantDiagnosticItem, AssistantStructuredReport } from '../acad
 
 const categoryLabels: Record<AssistantDiagnosticItem['category'], { label: string; icon: string }> = {
   DOCUMENT: { label: 'Tài liệu & Bàn giao', icon: 'description' },
-  COLD_REPORT: { label: 'Chấm nguội', icon: 'fact_check' },
-  REVIEW_GATE: { label: 'Review Gates', icon: 'flag_circle' },
+  COLD_REPORT: { label: 'Hồ sơ cuối kỳ', icon: 'fact_check' },
+  REVIEW_GATE: { label: 'Chặng đánh giá', icon: 'flag_circle' },
   TASK: { label: 'Công việc', icon: 'checklist' },
   MILESTONE: { label: 'Mốc tiến độ', icon: 'flag' },
   EVIDENCE: { label: 'Minh chứng', icon: 'verified' },
@@ -73,7 +73,7 @@ export function AssistantStructuredReportView({
         <div className="assistant-coverage-pills" aria-label="Phạm vi dữ liệu đã đọc">
           <span>Công việc {coverage.tasksScanned}/{coverage.tasksTotal}</span>
           <span>Tài liệu {coverage.deliverablesCount}</span>
-          {coverage.coldItemsCount > 0 && <span>Chấm nguội {coverage.coldItemsCount}</span>}
+          {coverage.coldItemsCount > 0 && <span>Hồ sơ cuối kỳ {coverage.coldItemsCount}</span>}
           {coverage.reviewGatesCount > 0 && <span>Gates {coverage.reviewGatesCount}</span>}
         </div>
       </header>

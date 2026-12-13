@@ -2,7 +2,7 @@ import { TOUR_ANCHOR } from '../../features/onboarding/tour-anchors'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { env } from '../../app/config/env'
-import { getWorkspaceNavigation } from '../../app/router/workspace-route-registry'
+import { getWorkspaceNavigation, utilityRouteRegistry } from '../../app/router/workspace-route-registry'
 import type { WorkspaceAccess } from '../../app/context/workspace-access'
 import { Modal } from './Modal'
 import { contextualNavigation, normalizeNavigationQuery } from './workspace-experience'
@@ -26,26 +26,37 @@ export function getQuickNavigationItems(access: WorkspaceAccess, pathname: strin
     icon: route.icon,
     category: route.group,
   }))
+  const utilityItems: QuickNavigationItem[] = access.contextStatus === 'ready'
+    ? utilityRouteRegistry
+        .filter(route => route.featureEnabled !== false && route.identityRoles.some(r => access.identityRoles.includes(r)))
+        .map(route => ({
+          id: route.id,
+          path: route.path,
+          title: route.title,
+          icon: route.icon,
+          category: 'Tiện ích chung',
+        }))
+    : []
+
   const roleQuickActions: QuickNavigationItem[] = access.identityRole === 'student'
     ? [
-        { id: 'quick-student-tasks', path: '/project/tasks', title: 'Bảng công việc Kanban & 5 trục', icon: 'view_kanban', category: 'Lối tắt nhanh' },
-        { id: 'quick-student-timeline', path: '/project/timeline', title: 'Tiến trình Cổng kiểm duyệt (G1–G3)', icon: 'flag', category: 'Lối tắt nhanh' },
+        { id: 'quick-student-stages', path: '/project/stages', title: 'Tiến trình các Chặng 1–3', icon: 'flag', category: 'Lối tắt nhanh' },
         ...(env.workingAgreementEnabled
-          ? [{ id: 'quick-student-agreement', path: '/project/agreement', title: 'Cam kết nhóm (Working Agreement)', icon: 'handshake', category: 'Lối tắt nhanh' }]
+          ? [{ id: 'quick-student-agreement', path: '/project/agreement', title: 'Cam kết làm việc nhóm', icon: 'handshake', category: 'Lối tắt nhanh' }]
           : []),
         ...(env.peerEvaluationEnabled
-          ? [{ id: 'quick-student-peer', path: '/project/peer-evaluation', title: 'Đánh giá chéo thành viên (Peer Eval)', icon: 'groups', category: 'Lối tắt nhanh' }]
+          ? [{ id: 'quick-student-peer', path: '/project/peer-contribution', title: 'Đánh giá chéo nội bộ', icon: 'groups', category: 'Lối tắt nhanh' }]
           : []),
       ]
     : access.identityRole === 'department'
       ? [
-          { id: 'quick-dept-gates', path: '/academic/review-gates', title: 'Cổng kiểm duyệt & Bảng kiểm Master', icon: 'fact_check', category: 'Lối tắt nhanh' },
-          { id: 'quick-dept-matrix', path: '/department/projects/progress-matrix', title: 'Ma trận tiến độ & Phân công phản biện', icon: 'grid_view', category: 'Lối tắt nhanh' },
+          { id: 'quick-dept-stages', path: '/department/stage-reviews', title: 'Tổ chức Phiên Chặng 1–3', icon: 'fact_check', category: 'Lối tắt nhanh' },
+          { id: 'quick-dept-councils', path: '/department/council-proposals', title: 'Đề xuất Hội đồng bảo vệ', icon: 'gavel', category: 'Lối tắt nhanh' },
         ]
       : access.identityRole === 'admin'
         ? [
-            { id: 'quick-admin-org', path: '/admin/organization', title: 'Cấu trúc Tổ chức & Khoa/Ngành', icon: 'apartment', category: 'Quản trị' },
-            { id: 'quick-admin-semesters', path: '/admin/semesters', title: 'Quản lý Học kỳ & Đợt đồ án', icon: 'calendar_month', category: 'Quản trị' },
+            { id: 'quick-admin-org', path: '/admin/organization', title: 'Tổ chức & Bộ môn', icon: 'apartment', category: 'Quản trị' },
+            { id: 'quick-admin-rbac', path: '/admin/audit-security', title: 'Kiểm toán & Ma trận quyền', icon: 'admin_panel_settings', category: 'Quản trị' },
           ]
         : []
 
@@ -59,15 +70,11 @@ export function getQuickNavigationItems(access: WorkspaceAccess, pathname: strin
     ...contextualItems,
     ...baseRoutes,
     ...roleQuickActions,
-    ...(baseRoutes.some(item => item.id === 'account-profile')
+    ...utilityItems,
+    ...(access.contextStatus === 'ready' && access.identityRole !== 'unknown'
       ? [
           { id: 'quick-notifications', path: '/notifications', title: 'Thông báo', icon: 'notifications', category: 'Tài khoản' },
-          { id: 'quick-security', path: '/profile/security', title: 'Bảo mật tài khoản', icon: 'lock', category: 'Tài khoản' },
-        ]
-      : []),
-    ...(baseRoutes.some(item => item.id === 'administration-access')
-      ? [
-          { id: 'quick-rbac', path: '/admin/access/rbac', title: 'Phân quyền hệ thống', icon: 'admin_panel_settings', category: 'Quản trị' },
+          { id: 'quick-security', path: '/profile/security', title: 'Đổi mật khẩu & Bảo mật', icon: 'lock', category: 'Tài khoản' },
         ]
       : []),
   ]
@@ -174,7 +181,7 @@ export function QuickNavigation({
               ref={searchRef}
               aria-label="Tên chức năng"
               value={query}
-              placeholder="Ví dụ: công việc, lịch họp, cổng kiểm duyệt…"
+              placeholder="Ví dụ: công việc, lịch họp, đánh giá chặng…"
               onChange={event => setQuery(event.target.value)}
               onKeyDown={event => {
                 if (event.key === 'Enter' && results[0]) {

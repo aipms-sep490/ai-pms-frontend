@@ -53,33 +53,35 @@ const WORKFLOW_REASON_LABELS: Record<string, string> = {
   STUDENT_RESULTS_MISSING: 'Chưa công bố đầy đủ kết quả cá nhân của tất cả sinh viên trong nhóm.',
   ARCHIVE_REASON_REQUIRED: 'Cần cung cấp lý do trước khi lưu trữ đồ án.',
 
-  // MAP-05: 15 ResultPublication blockers
-  INDIVIDUAL_PROCESS_SCORE_MISSING: 'GVHD chính chưa chốt đủ điểm quá trình 20% (Gate G1–G3) cho tất cả sinh viên.',
-  COMPONENT_EVALUATIONS_INCOMPLETE: 'Còn cấu phần chấm chưa đủ số phiếu đánh giá đã chốt (FINALIZED).',
-  MISSING_COMPONENT_EVALUATIONS: 'Còn cấu phần chấm chưa có phiếu đánh giá hoàn tất.',
-  SCHEME_NOT_PUBLISHED: 'Phương án đánh giá chưa ở trạng thái Đã công bố.',
-  SCHEME_POLICY_NOT_OFFICIAL: 'Phương án đánh giá đang ở chế độ xem trước/minh họa; cần phương án CHÍNH THỨC để công bố.',
-  PROVISIONAL_SCHEME_CANNOT_PUBLISH: 'Phương án tạm tính/minh họa không thể dùng để công bố điểm chính thức.',
-  STUDENT_NOT_IN_SCHEME_SCOPE: 'Còn sinh viên trong nhóm chưa khớp phạm vi chuyên ngành của phương án chấm.',
-  RESULT_ALREADY_PUBLISHED: 'Kết quả của phiên bản phương án này đã được công bố trước đó.',
-  PROJECT_RESULT_REQUIRED_FIRST: 'Cần công bố kết quả cấp Đồ án trước khi công bố kết quả từng sinh viên.',
-  DEFENSE_ABSENCE_CONFLICT: 'Có xung đột trạng thái vắng mặt bảo vệ (DEFENSE_ABSENT) cần kiểm tra lại.',
-  COLD_EVALUATIONS_INCOMPLETE: 'Chưa chốt đủ phiếu Chấm nguội (Cold) theo yêu cầu.',
-  DEFENSE_EVALUATIONS_INCOMPLETE: 'Chưa chốt đủ phiếu Bảo vệ hội đồng (Defense) theo yêu cầu.',
-  INTEGRATION_COMPONENT_INCOMPLETE: 'Chưa chốt đủ điểm cấu phần Tích hợp liên ngành (INT-*).',
+  // V5.2 Workflow blockers
+  INDIVIDUAL_PROCESS_SCORE_MISSING: 'Chưa hoàn tất điều kiện Chặng 1–3 cho toàn bộ thành viên.',
+  COMPONENT_EVALUATIONS_INCOMPLETE: 'Còn cấu phần đánh giá chưa hoàn tất.',
+  MISSING_COMPONENT_EVALUATIONS: 'Còn cấu phần đánh giá chưa có hồ sơ hoàn tất.',
+  SCHEME_NOT_PUBLISHED: 'Bộ tiêu chí áp dụng chưa ở trạng thái Đã công bố.',
+  SCHEME_POLICY_NOT_OFFICIAL: 'Cấu hình đánh giá đang ở chế độ nháp; cần bản chính thức để áp dụng.',
+  PROVISIONAL_SCHEME_CANNOT_PUBLISH: 'Bản tạm tính chưa thể dùng để công bố chính thức.',
+  STUDENT_NOT_IN_SCHEME_SCOPE: 'Còn sinh viên trong nhóm chưa khớp phạm vi chuyên ngành.',
+  RESULT_ALREADY_PUBLISHED: 'Kết quả học vụ cho đồ án này đã được công bố trước đó.',
+  PROJECT_RESULT_REQUIRED_FIRST: 'Cần hoàn tất xác nhận cấp Đồ án trước khi cập nhật từng sinh viên.',
+  DEFENSE_ABSENCE_CONFLICT: 'Có xung đột trạng thái vắng mặt bảo vệ cần kiểm tra lại.',
+  COLD_EVALUATIONS_INCOMPLETE: 'Hồ sơ bàn giao cuối kỳ chưa hoàn tất xác nhận theo yêu cầu.',
+  DEFENSE_EVALUATIONS_INCOMPLETE: 'Hồ sơ Bảo vệ hội đồng chưa hoàn tất theo yêu cầu.',
+  INTEGRATION_COMPONENT_INCOMPLETE: 'Chưa hoàn tất đầu ra Tích hợp liên ngành theo yêu cầu.',
   COMMITTEE_NOT_READY: 'Hội đồng bảo vệ chưa đủ điều kiện hoặc chưa được cấu hình đầy đủ.',
-  DISCREPANCY_UNRESOLVED: 'Còn chênh lệch điểm bất thường giữa các giám khảo chưa được rà soát.',
+  DISCREPANCY_UNRESOLVED: 'Còn nội dung cần rà soát lại giữa các thành viên hội đồng.',
 
-  // MAP-05: 9 ColdSubmission blockers
-  COLD_PACKAGE_ALREADY_LOCKED: 'Hồ sơ Chấm nguội đã được khóa chính thức.',
-  COLD_PACKAGE_NOT_OPEN: 'Hồ sơ Chấm nguội hiện không ở trạng thái mở để cập nhật.',
-  COLD_REPORT_REQUIRED: 'Còn báo cáo Chấm nguội bắt buộc chưa được nộp.',
-  COLD_REPORT_MISSING: 'Còn mục báo cáo Chấm nguội bắt buộc chưa tải lên tệp.',
-  COLD_REPORT_NOT_SUBMITTED: 'Còn báo cáo Chấm nguội đang ở trạng thái nháp, chưa bấm nộp.',
-  COLD_REPORT_QUARANTINED: 'Có tệp báo cáo Chấm nguội bị cách ly bảo mật (QUARANTINED), cần tải lên tệp sạch thay thế.',
-  COLD_DEADLINE_PASSED: 'Đã quá hạn nộp hồ sơ Chấm nguội.',
-  GATE_3_NOT_PASSED: 'Đồ án chưa vượt qua Cổng kiểm duyệt Gate 3 (PASSED).',
-  COLD_TEMPLATE_NOT_PUBLISHED: 'Khoa chưa công bố mẫu danh mục báo cáo Chấm nguội cho đợt này.',
+  // Final handover & Stage review blockers
+  COLD_PACKAGE_ALREADY_LOCKED: 'Hồ sơ bàn giao cuối kỳ đã được xác nhận chính thức.',
+  COLD_PACKAGE_NOT_OPEN: 'Hồ sơ bàn giao cuối kỳ hiện không ở trạng thái mở để cập nhật.',
+  COLD_REPORT_REQUIRED: 'Còn tài liệu bàn giao bắt buộc chưa được nộp.',
+  COLD_REPORT_MISSING: 'Còn hạng mục bàn giao bắt buộc chưa tải lên tệp.',
+  COLD_REPORT_NOT_SUBMITTED: 'Còn tài liệu bàn giao đang ở trạng thái bản nháp, chưa bấm nộp.',
+  COLD_REPORT_QUARANTINED: 'Có tệp đính kèm không đạt kiểm tra bảo mật, cần tải lên tệp thay thế hợp lệ.',
+  COLD_DEADLINE_PASSED: 'Đã quá hạn nộp hồ sơ bàn giao cuối kỳ.',
+  GATE_3_NOT_PASSED: 'Đồ án chưa hoàn tất Chặng 3 (Đạt điều kiện bảo vệ).',
+  COLD_TEMPLATE_NOT_PUBLISHED: 'Khoa chưa công bố danh mục tài liệu bàn giao cho học kỳ này.',
+  BOX_VOTING_INCOMPLETE: 'Nhóm chưa hoàn tất Đánh giá chéo nội bộ Mốc 4.',
+  MENTOR_REVIEW_PENDING: 'Đang chờ Cố vấn Marketing kiểm tra phần Marketing trước khi GVHD chính xác nhận.',
 }
 
 const RAW_CODE_PATTERN = /^[A-Z][A-Z0-9_]+(?::.+)?$/
@@ -92,10 +94,10 @@ export function humanizeWorkflowReason(reason: string): string {
   const suffix = sepIndex >= 0 ? trimmed.slice(sepIndex + 1).trim() : ''
 
   if (baseCode === 'INDIVIDUAL_PROCESS_SCORE_MISSING' && suffix) {
-    return `GVHD chính chưa chốt điểm quá trình 20% cho ${suffix}.`
+    return `Chưa hoàn tất điều kiện đánh giá Chặng cho ${suffix}.`
   }
   if ((baseCode === 'COLD_REPORT_REQUIRED' || baseCode === 'COLD_REPORT_MISSING') && suffix) {
-    return `Còn thiếu báo cáo Chấm nguội bắt buộc: ${suffix}.`
+    return `Còn thiếu tài liệu bàn giao bắt buộc: ${suffix}.`
   }
   if (Object.hasOwn(WORKFLOW_REASON_LABELS, baseCode)) {
     return suffix && !/^[A-Z0-9_]+$/.test(suffix)

@@ -139,7 +139,7 @@ const verifiedErrors: Record<string, WorkflowErrorFeedback> = {
     retryable: false,
   },
   RESTRICTED_DELETE: {
-    message: 'Không thể xóa công việc lõi gắn với cổng kiểm duyệt (sinh từ Khung kế hoạch học vụ) hoặc công việc đã có dữ liệu lịch sử. Vui lòng giữ lại công việc này.',
+    message: 'Không thể xóa công việc lõi gắn với Chặng đánh giá (sinh từ Khung kế hoạch học vụ) hoặc công việc đã có dữ liệu lịch sử. Vui lòng giữ lại công việc này.',
     retryable: false,
   },
 }

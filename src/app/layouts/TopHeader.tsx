@@ -10,9 +10,9 @@ import { useAuthSession } from '../../features/auth/context/useAuthSession'
 import { getNotifications, getUnreadCount, markAllNotificationsRead, markNotificationRead, type NotificationItem } from '../../features/notifications/notifications-api'
 import { emitNotificationsChanged, useNotificationLive } from '../../features/notifications/NotificationLiveContext'
 import { NotificationRow, NotificationEmpty, NotificationLoading } from '../../features/notifications/NotificationRow'
-import { getActivePrimaryAssignment } from '../../features/projects/utils/project-resolution.utils'
 import { QuickNavigation } from '../../components/ui/QuickNavigation'
 import { TourLauncher } from '../../features/onboarding/TourLauncher'
+import { useChat } from '../../features/chat/ChatProvider'
 import { env } from '../config/env'
 
 interface TopHeaderProps {
@@ -36,6 +36,7 @@ export function TopHeader({
   const workspaceAccess = useWorkspaceAccess()
   const selectedSemester = academic?.selectedSemester
   const { session } = useAuthSession()
+  const { unreadCount: chatUnread } = useChat()
   const live = useNotificationLive()
   const [fallbackUnreadCount, setFallbackUnreadCount] = useState<number | null>(null)
   const [fallbackUnreadStale, setFallbackUnreadStale] = useState(false)
@@ -54,7 +55,6 @@ export function TopHeader({
   const notificationTriggerRef = useRef<HTMLButtonElement | null>(null)
   const userId = session?.user.id
 
-  // Fallback polling only if TopHeader is rendered outside NotificationLiveProvider
   useEffect(() => {
     if (live || !userId) return
     let active = true
@@ -95,13 +95,11 @@ export function TopHeader({
     }
   }, [previewFilter])
 
-  // Switch live polling to fast 5s cadence while popover is open
   useEffect(() => {
     if (!notificationOpen || !live) return
     return live.registerLiveView()
   }, [live, notificationOpen])
 
-  // Silently sync open popover list whenever live sync detects a new/changed notification
   useEffect(() => {
     const version = live?.syncVersion ?? 0
     if (version === lastSyncRef.current) return
@@ -116,16 +114,25 @@ export function TopHeader({
     const closeOutside = (event: MouseEvent) => {
       if (!notificationRef.current?.contains(event.target as Node)) setNotificationOpen(false)
     }
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') { setNotificationOpen(false); notificationTriggerRef.current?.focus() } }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setNotificationOpen(false)
+        notificationTriggerRef.current?.focus()
+      }
+    }
     document.addEventListener('mousedown', closeOutside)
     window.addEventListener('keydown', closeOnEscape)
-    return () => { document.removeEventListener('mousedown', closeOutside); window.removeEventListener('keydown', closeOnEscape) }
+    return () => {
+      document.removeEventListener('mousedown', closeOutside)
+      window.removeEventListener('keydown', closeOnEscape)
+    }
   }, [notificationOpen])
 
   const toggleNotifications = () => {
     if (!notificationOpen) void loadPreview(previewFilter)
     setNotificationOpen(!notificationOpen)
   }
+
   const readPreview = (item: NotificationItem) => {
     const pending = previewMutation.current.catch(() => {}).then(async () => {
       setPreviewBusy(true)
@@ -133,12 +140,17 @@ export function TopHeader({
         await markNotificationRead(item.id)
         await loadPreview(previewFilter, { silent: true })
         emitNotificationsChanged()
-      } catch (reason) { setPreviewError('Chưa đánh dấu được thông báo. Hãy thử lại.'); throw reason }
-      finally { setPreviewBusy(false) }
+      } catch (reason) {
+        setPreviewError('Chưa đánh dấu được thông báo. Hãy thử lại.')
+        throw reason
+      } finally {
+        setPreviewBusy(false)
+      }
     })
     previewMutation.current = pending
     return pending
   }
+
   const readAllPreview = () => {
     const pending = previewMutation.current.catch(() => {}).then(async () => {
       setPreviewBusy(true)
@@ -146,45 +158,35 @@ export function TopHeader({
         await markAllNotificationsRead()
         await loadPreview(previewFilter, { silent: true })
         emitNotificationsChanged()
-      } catch (reason) { setPreviewError('Chưa đánh dấu tất cả là đã đọc. Hãy thử lại.'); throw reason }
-      finally { setPreviewBusy(false) }
+      } catch (reason) {
+        setPreviewError('Chưa đánh dấu tất cả là đã đọc. Hãy thử lại.')
+        throw reason
+      } finally {
+        setPreviewBusy(false)
+      }
     })
     previewMutation.current = pending
     return pending
   }
+
   const role = getWorkspaceRole(session?.user)
   const pendingStudent = role === 'student' && workspaceAccess.contextStatus === 'loading'
   const unavailableStudent = role === 'student' && workspaceAccess.contextStatus === 'unavailable'
-  const semesterLabel = role === 'student' ? journey?.semester?.name || 'Học kỳ chưa xác định' : role === 'lecturer' ? 'Giảng viên' : role === 'department' ? 'Bộ môn' : role === 'admin' ? 'Quản trị' : 'Tài khoản'
   const teamLabel = role === 'student'
-    ? journey?.team?.code || journey?.team?.name || (unavailableStudent ? 'Ngữ cảnh chưa tải được' : 'Chưa có nhóm')
+    ? journey?.team?.code || journey?.team?.name || (unavailableStudent ? 'Chưa tải ngữ cảnh' : 'Chưa có nhóm')
     : session?.user.fullName || 'Tài khoản'
-  const hasPrimarySupervisor = Boolean(getActivePrimaryAssignment(journey?.assignments ?? []))
-  const stateLabel = {
-    NO_TEAM: 'Chưa có nhóm',
-    TEAM_FORMING: 'Đang lập nhóm',
-    TEAM_ELIGIBLE: 'Sẵn sàng đăng ký',
-    PROJECT_PENDING: 'Đang thẩm định',
-    REVISION_REQUIRED: 'Cần chỉnh sửa',
-    PROJECT_REJECTED: 'Không được chấp thuận',
-    SUPERVISOR_PENDING: hasPrimarySupervisor ? 'Chờ ký Cam kết nhóm' : 'Chờ chốt GVHD',
-    ACTIVE: 'Đang thực hiện',
-    FINAL_SUBMISSION: 'Đang bàn giao',
-    COMPLETED: 'Đã hoàn thành',
-  }[journey?.journeyState ?? 'NO_TEAM']
 
   return (
     <header className="app-top-header sticky top-0 h-14 bg-card border-b border-hairline z-30 px-3 sm:px-4 md:px-6 flex items-center justify-between gap-4">
-      {/* Left: Mobile hamburger, desktop sidebar toggle & Breadcrumb */}
       <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
         <button
           ref={triggerRef}
           type="button"
           onClick={onToggleMobileMenu}
-          aria-label={isMobileMenuOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
+          aria-label={isMobileMenuOpen ? 'Đóng thanh điều hướng' : 'Mở thanh điều hướng'}
           aria-expanded={isMobileMenuOpen}
           aria-controls="main-sidebar"
-          className="lg:hidden min-w-[44px] min-h-[44px] -ml-2 text-ink-muted hover:text-ink rounded-md hover:bg-canvas flex items-center justify-center transition-colors cursor-pointer"
+          className="lg:hidden min-w-[40px] min-h-[40px] -ml-1 text-ink-muted hover:text-ink rounded-lg hover:bg-canvas flex items-center justify-center transition-colors"
         >
           <span className="material-symbols-outlined text-[22px] shrink-0" aria-hidden="true">
             {isMobileMenuOpen ? 'close' : 'menu'}
@@ -200,7 +202,7 @@ export function TopHeader({
               aria-expanded={!isSidebarCollapsed}
               aria-controls="main-sidebar"
               title={isSidebarCollapsed ? 'Mở rộng thanh điều hướng (Ctrl+B)' : 'Thu gọn thanh điều hướng (Ctrl+B)'}
-              className="hidden lg:inline-flex min-h-11 min-w-11 h-11 w-11 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-primary-subtle hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary shrink-0"
+              className="hidden lg:inline-flex min-h-10 min-w-10 h-10 w-10 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-primary-subtle hover:text-primary shrink-0"
             >
               <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
                 {isSidebarCollapsed ? 'left_panel_open' : 'left_panel_close'}
@@ -211,11 +213,11 @@ export function TopHeader({
         )}
 
         <nav
-          aria-label="Đường dẫn điều hướng breadcrumb"
+          aria-label="Đường dẫn trang hiện tại"
           data-tour={TOUR_ANCHOR.breadcrumb}
           className="flex items-center gap-1.5 sm:gap-2 text-xs text-ink-muted font-sans truncate"
         >
-          <span className="font-semibold text-ink-soft shrink-0">{selectedSemester?.code ?? 'AIPMS'}</span>
+          <span className="font-mono font-semibold text-ink-soft shrink-0">{selectedSemester?.code ?? 'AIPMS'}</span>
           {!pendingStudent && teamLabel.trim() ? (
             <>
               <span aria-hidden="true" className="text-line-strong hidden sm:inline shrink-0">/</span>
@@ -229,27 +231,49 @@ export function TopHeader({
         </nav>
       </div>
 
-      {/* Right: Controls & Badges */}
-      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-        {unavailableStudent ? <span className="hidden md:inline text-xs text-status-warning-text" role="alert">Ngữ cảnh đồ án chưa tải được</span> : null}
-        {selectedSemester && role === 'student' && !pendingStudent ? (
-          <span className="hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-subtle text-primary border border-hairline text-xs font-mono font-medium">
-            <span className="w-1.5 h-1.5 rounded-full bg-primary" aria-hidden="true" />
-            {selectedSemester.name} • {stateLabel}
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        {unavailableStudent && (
+          <span className="hidden md:inline text-xs text-status-warning-text" role="alert">
+            Chưa tải được ngữ cảnh đồ án
           </span>
-        ) : null}
-        {role !== 'student' ? <span className="hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-subtle text-primary border border-hairline text-xs font-mono font-medium"><span className="w-1.5 h-1.5 rounded-full bg-primary" aria-hidden="true" />{selectedSemester ? `${selectedSemester.name} • ${semesterLabel}` : semesterLabel}</span> : null}
-        {env.campusMapEnabled && (
-          <Link
-            to="/campus-map"
-            title="Mở Bản đồ Trường Đại học FPT Đà Nẵng 3D (Tùy chọn)"
-            className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-lg border border-hairline bg-card text-xs font-semibold text-ink-soft hover:border-primary/40 hover:bg-primary-subtle hover:text-primary transition-colors shrink-0"
-          >
-            <span className="material-symbols-outlined text-[18px] text-primary shrink-0" aria-hidden="true">map</span>
-            <span className="hidden md:inline">Bản đồ 3D</span>
-          </Link>
         )}
         <QuickNavigation access={workspaceAccess} />
+        <Link
+          to="/messages"
+          aria-label={chatUnread > 0 ? `Tin nhắn, ${chatUnread} chưa đọc` : 'Tin nhắn'}
+          title="Tin nhắn"
+          className="relative inline-flex min-h-10 min-w-10 h-10 w-10 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-primary-subtle hover:text-primary"
+        >
+          <span className="material-symbols-outlined text-[20px]" aria-hidden="true">chat</span>
+          {chatUnread > 0 && (
+            <span
+              aria-hidden="true"
+              className="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger-strong px-1 text-center text-xs font-bold leading-none text-white ring-2 ring-card"
+            >
+              {chatUnread > 99 ? '99+' : chatUnread}
+            </span>
+          )}
+        </Link>
+        {role !== 'admin' && (
+          <Link
+            to="/calendar"
+            aria-label="Lịch tổng hợp"
+            title="Lịch tổng hợp"
+            className="inline-flex min-h-10 min-w-10 h-10 w-10 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-primary-subtle hover:text-primary"
+          >
+            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">calendar_month</span>
+          </Link>
+        )}
+        {env.academicAiAssistantEnabled && (
+          <Link
+            to="/academic/assistant"
+            aria-label="Trợ lý AI học vụ"
+            title="Trợ lý AI học vụ"
+            className="inline-flex min-h-10 min-w-10 h-10 w-10 items-center justify-center rounded-lg text-assistant-primary transition-colors hover:bg-assistant-subtle"
+          >
+            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">auto_awesome</span>
+          </Link>
+        )}
         <TourLauncher />
         <div className="relative" ref={notificationRef}>
           <button
@@ -260,10 +284,17 @@ export function TopHeader({
             aria-expanded={notificationOpen}
             aria-controls="notification-preview"
             aria-label={unreadCount === null ? 'Mở thông báo học vụ' : `Mở thông báo học vụ, ${unreadCount} chưa đọc${unreadStale ? ', đang chờ đồng bộ' : ''}`}
-            className="relative flex min-h-11 min-w-11 h-11 w-11 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-primary-subtle hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="relative flex min-h-10 min-w-10 h-10 w-10 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-primary-subtle hover:text-primary"
           >
             <span className="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">notifications</span>
-            {unreadCount !== null && unreadCount > 0 && <span aria-hidden="true" className="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger-strong px-1 text-center text-xs font-bold leading-none text-white ring-2 ring-card">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+            {unreadCount !== null && unreadCount > 0 && (
+              <span
+                aria-hidden="true"
+                className="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger-strong px-1 text-center text-xs font-bold leading-none text-white ring-2 ring-card"
+              >
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
           </button>
           {notificationOpen && (
             <section id="notification-preview" aria-label="Thông báo mới" className="notification-popover">
@@ -275,7 +306,7 @@ export function TopHeader({
                   )}
                   <span
                     className={`notification-live-badge ${unreadStale ? 'notification-live-badge--stale' : ''}`}
-                    title={unreadStale ? 'Đang chờ kết nối lại để đồng bộ tự động' : 'Tự động đồng bộ mỗi 5 giây khi mở'}
+                    title={unreadStale ? 'Đang chờ kết nối lại để đồng bộ tự động' : 'Tự động cập nhật khi mở'}
                   >
                     <span className="notification-live-dot" aria-hidden="true" />
                     <span>{unreadStale ? 'Chờ đồng bộ' : 'Trực tiếp'}</span>
@@ -286,7 +317,7 @@ export function TopHeader({
                     type="button"
                     className="notification-icon-btn"
                     aria-label="Làm mới"
-                    title="Làm mới ngay"
+                    title="Làm mới"
                     disabled={previewLoading || previewBusy}
                     onClick={() => { emitNotificationsChanged(); void loadPreview(previewFilter) }}
                   >
@@ -355,15 +386,16 @@ export function TopHeader({
                 ) : null}
               </div>
               <Link to="/notifications" onClick={() => setNotificationOpen(false)} className="notification-popover-footer">
-                <span>Xem tất cả</span>
+                <span>Xem tất cả thông báo</span>
                 <span aria-hidden="true">→</span>
               </Link>
             </section>
           )}
         </div>
-        <span className="sr-only" role="status" aria-atomic="true">{unreadCount === null ? '' : unreadCount === 0 ? 'Không có thông báo chưa đọc.' : `${unreadCount} thông báo chưa đọc.`}</span>
+        <span className="sr-only" role="status" aria-atomic="true">
+          {unreadCount === null ? '' : unreadCount === 0 ? 'Không có thông báo chưa đọc.' : `${unreadCount} thông báo chưa đọc.`}
+        </span>
       </div>
     </header>
   )
 }
-

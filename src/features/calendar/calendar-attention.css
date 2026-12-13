@@ -805,3 +805,12 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* V5.2 Stage Review Session distinct accent */
+.calendar-event--stage-review {
+  border-color: var(--color-assistant-border);
+  background: color-mix(in oklab, var(--color-assistant-subtle) 75%, var(--color-card));
+}
+.calendar-event--stage-review .calendar-event__source {
+  color: var(--color-assistant-primary);
+}

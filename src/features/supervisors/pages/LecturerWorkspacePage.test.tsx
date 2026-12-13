@@ -19,7 +19,7 @@ describe('LecturerWorkspacePage', () => {
     inbox.useSupervisorInbox.mockReturnValue(hook)
     vi.stubGlobal('confirm', vi.fn(() => true))
     render(<MemoryRouter><LecturerWorkspacePage /></MemoryRouter>)
-    expect(screen.getByRole('heading', { name: 'Hướng dẫn đồ án' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Đồ án phụ trách' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Nhận hướng dẫn' }))
     expect(hook.respond).not.toHaveBeenCalled()
     const dialog = screen.getByRole('dialog')
@@ -108,11 +108,11 @@ describe('LecturerWorkspacePage', () => {
     }))
     render(<MemoryRouter><LecturerWorkspacePage /></MemoryRouter>)
     expect(screen.getAllByText('GVHD chính').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Mentor chuyên ngành · Kỹ thuật phần mềm').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Cố vấn chuyên ngành · Kỹ thuật phần mềm').length).toBeGreaterThan(0)
     const acceptButtons = screen.getAllByRole('button', { name: 'Nhận hướng dẫn' })
     fireEvent.click(acceptButtons[0])
     const dialog = screen.getByRole('dialog')
-    expect(within(dialog).getByText('Nhận làm Mentor chuyên ngành (Kỹ thuật phần mềm)?')).toBeTruthy()
+    expect(within(dialog).getByText('Nhận làm Cố vấn chuyên ngành (Kỹ thuật phần mềm)?')).toBeTruthy()
   })
 
   it('shows proposal description inline and opens full proposal detail modal before accepting or rejecting', () => {

@@ -349,8 +349,8 @@ export function AdminWorkspacePage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" onClick={admin.refresh} />
-          <Link className="admin-link-button" to="/admin/semesters">Học kỳ & Cờ Defense</Link>
-          <Link className="admin-link-button" to="/admin/organization">Tổ chức & Bộ môn</Link>
+          <Link className="admin-link-button" to="/admin/organization">Tổ chức & Học kỳ</Link>
+          <Link className="admin-link-button" to="/admin/audit">Nhật ký kiểm toán</Link>
         </div>
       </header>
 
@@ -416,7 +416,7 @@ export function AdminWorkspacePage() {
         </div>
         <div className="admin-nav-links" aria-label="Trang quản trị liên quan">
           <Link to="/admin/access/rbac">Phân quyền</Link>
-          <Link to="/admin/semesters">Học kỳ & Cờ Defense</Link>
+          <Link to="/admin/organization">Tổ chức & Học kỳ</Link>
         </div>
       </nav>
 

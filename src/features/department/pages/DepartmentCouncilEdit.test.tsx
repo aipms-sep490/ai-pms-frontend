@@ -1,0 +1,125 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { AcademicWorkflowContext } from '../../../app/context'
+import * as councilApi from '../../../services/api/council-proposals.api'
+import { DepartmentCouncilProposalsPage } from './DepartmentCouncilProposalsPage'
+
+vi.mock('../../../services/api/council-proposals.api', () => ({
+  listCouncilProposals: vi.fn(),
+  createCouncilProposal: vi.fn(),
+  updateCouncilProposal: vi.fn(),
+  nominateCouncilMember: vi.fn(),
+  removeCouncilMember: vi.fn(),
+  assignCouncilProject: vi.fn(),
+  removeCouncilProject: vi.fn(),
+  autoSolveCouncilProposals: vi.fn(),
+  exportCouncilProposalsExcel: vi.fn(),
+}))
+
+vi.mock('../../../services/api/external-portals.api', () => ({
+  completeProjectDefense: vi.fn(),
+  batchCompletePeriodDefense: vi.fn(),
+}))
+
+const mockedCouncilApi = vi.mocked(councilApi)
+
+afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+function mountPage() {
+  return render(
+    <AcademicWorkflowContext.Provider
+      value={{
+        currentUser: null,
+        workflowContext: null,
+        academic: {
+          organization: null,
+          currentSemesters: [{ id: 60004, code: 'FA26', name: 'Fall 2026', startDate: '2026-09-01', endDate: '2026-12-31', status: 'ACTIVE' }],
+          selectedSemester: { id: 60004, code: 'FA26', name: 'Fall 2026', startDate: '2026-09-01', endDate: '2026-12-31', status: 'ACTIVE' },
+          departments: [],
+          majors: [],
+          periods: [],
+        } as unknown as NonNullable<React.ContextType<typeof AcademicWorkflowContext>>['academic'],
+        authorization: { roles: ['DEPARTMENT_STAFF'], permissions: [], departmentIds: [1], majorIds: [] },
+        status: 'ready',
+        error: null,
+        errorKind: null,
+        refresh: async () => {},
+      }}
+    >
+      <MemoryRouter>
+        <DepartmentCouncilProposalsPage />
+      </MemoryRouter>
+    </AcademicWorkflowContext.Provider>,
+  )
+}
+
+describe('DepartmentCouncilProposalsPage (Phase 3.2 Edit Council + Conflict Suggestion)', () => {
+  it('opens Edit Council modal and calls updateCouncilProposal with concurrencyToken', async () => {
+    const proposal: councilApi.CouncilProposalDto = {
+      id: 42,
+      academicSemesterId: 60004,
+      leadDepartmentId: 1,
+      councilCode: 'HD-SE-01',
+      name: 'Hội đồng CNTT 01',
+      defenseRound: 'MAIN',
+      scheduledStartAt: '2026-12-20T08:00:00+07:00',
+      scheduledEndAt: '2026-12-20T11:30:00+07:00',
+      roomCode: 'AL-401',
+      status: 'DRAFT',
+      concurrencyToken: 'tok-council-1',
+      members: [],
+      projects: [],
+    }
+    mockedCouncilApi.listCouncilProposals.mockResolvedValue([proposal])
+    mockedCouncilApi.updateCouncilProposal.mockResolvedValue({
+      ...proposal,
+      name: 'Hội đồng CNTT 01 (Cập nhật)',
+      roomCode: 'BE-302',
+      concurrencyToken: 'tok-council-2',
+    })
+
+    mountPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Tải danh sách' }))
+    expect(await screen.findByText(/HD-SE-01 — Hội đồng CNTT 01/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa hội đồng' }))
+    const nameInput = await screen.findByDisplayValue('Hội đồng CNTT 01')
+    fireEvent.change(nameInput, { target: { value: 'Hội đồng CNTT 01 (Cập nhật)' } })
+    const roomInput = screen.getByDisplayValue('AL-401')
+    fireEvent.change(roomInput, { target: { value: 'BE-302' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
+
+    await waitFor(() =>
+      expect(mockedCouncilApi.updateCouncilProposal).toHaveBeenCalledWith(42, expect.objectContaining({
+        name: 'Hội đồng CNTT 01 (Cập nhật)',
+        roomCode: 'BE-302',
+        concurrencyToken: 'tok-council-1',
+      })),
+    )
+    expect(await screen.findByText(/Hội đồng CNTT 01 \(Cập nhật\)/)).toBeTruthy()
+  })
+
+  it('displays conflict.suggestion clearly after running auto-solve', async () => {
+    mockedCouncilApi.listCouncilProposals.mockResolvedValue([])
+    mockedCouncilApi.autoSolveCouncilProposals.mockResolvedValue({
+      academicSemesterId: 60004,
+      overallStatus: 'HAS_CONFLICTS',
+      proposalsEvaluated: 2,
+      projectsScheduled: 4,
+      conflicts: [
+        {
+          constraintCode: 'ROOM_SWITCH_BUFFER',
+          proposalId: 42,
+          councilCode: 'HD-SE-01',
+          message: 'Giảng viên trùng khoảng đệm đổi phòng dưới 15 phút',
+          suggestion: 'Dời phiên HD-SE-02 lùi 20 phút hoặc chuyển cùng tầng nhà Alpha',
+        },
+      ],
+    })
+
+    mountPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Chạy Bộ giải chống trùng lịch' }))
+    expect(await screen.findByText(/Dời phiên HD-SE-02 lùi 20 phút hoặc chuyển cùng tầng nhà Alpha/)).toBeTruthy()
+  })
+})

@@ -556,7 +556,7 @@ export function ReviewGateGovernancePage() {
   )
 
   const resolvedPeriodCaption = useMemo(() => {
-    return academicContext?.academic?.selectedSemester?.name || 'Phạm vi cấu hình cổng thẩm định.'
+    return academicContext?.academic?.selectedSemester?.name || 'Phạm vi cấu hình Chặng đánh giá.'
   }, [academicContext])
 
   const filteredTemplates = useMemo(() => {
@@ -595,8 +595,8 @@ export function ReviewGateGovernancePage() {
     <WorkspacePage
       size="wide"
       title="Cấu hình & Giám sát Tiến trình Đồ án"
-      eyebrow="Quản lý học vụ · Chính sách cổng kiểm duyệt"
-      description="Thiết kế các cổng kiểm duyệt (R1..Rn), kiểm tra điều kiện minh chứng và ma trận theo dõi tiến độ các nhóm."
+      eyebrow="Quản lý học vụ · Chính sách Chặng đánh giá"
+      description="Thiết kế các Chặng đánh giá (Chặng 1–3), kiểm tra điều kiện minh chứng và ma trận theo dõi tiến độ các nhóm."
       action={env.academicAiAssistantEnabled ? (
         <button
           type="button"
@@ -638,7 +638,7 @@ export function ReviewGateGovernancePage() {
       )}
 
       {/* Main Navigation Tabs */}
-      <div className="ui-workspace-tabs" role="group" aria-label="Khu vực quản trị cổng kiểm duyệt">
+      <div className="ui-workspace-tabs" role="group" aria-label="Khu vực quản trị Chặng đánh giá">
         <button type="button" aria-pressed={activeTab === 'overview'} onClick={() => setActiveTab('overview')} className={`ui-workspace-tab ${activeTab === 'overview' ? 'is-active' : ''}`}>
           <span className="material-symbols-outlined ui-workspace-tab-icon" aria-hidden="true">library_books</span>
           <span>Thư viện mẫu tiến trình</span>
@@ -646,7 +646,7 @@ export function ReviewGateGovernancePage() {
         </button>
         <button type="button" aria-pressed={activeTab === 'builder'} onClick={() => setActiveTab('builder')} className={`ui-workspace-tab ${activeTab === 'builder' ? 'is-active' : ''}`}>
           <span className="material-symbols-outlined ui-workspace-tab-icon" aria-hidden="true">tune</span>
-          <span>Thiết kế cổng kiểm duyệt</span>
+          <span>Thiết kế Chặng đánh giá</span>
         </button>
         <button type="button" aria-pressed={activeTab === 'checklists'} onClick={() => setActiveTab('checklists')} className={`ui-workspace-tab ${activeTab === 'checklists' ? 'is-active' : ''}`}>
           <span className="material-symbols-outlined ui-workspace-tab-icon" aria-hidden="true">checklist</span>
@@ -887,7 +887,7 @@ export function ReviewGateGovernancePage() {
                       setTemplates(prev => [newDraft, ...prev])
                       setSelectedTemplateId(newDraft.id)
                       setActiveTab('builder')
-                      setNotice('Đã tạo bản nháp tiến trình mới. Vui lòng thiết lập cấu trúc cổng kiểm duyệt và lưu bản nháp.')
+                      setNotice('Đã tạo bản nháp tiến trình mới. Vui lòng thiết lập cấu trúc Chặng đánh giá và lưu bản nháp.')
                     }}
                     className="min-h-10 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-primary-hover cursor-pointer"
                   >
@@ -947,7 +947,7 @@ export function ReviewGateGovernancePage() {
                   <div className="p-6">
                     <WorkspaceEmptyState
                       title={hasTemplateFilters ? 'Không tìm thấy mẫu tiến trình phù hợp' : 'Chưa có mẫu tiến trình nào'}
-                      message={hasTemplateFilters ? 'Thử thay đổi từ khóa hoặc xóa bộ lọc hiện tại.' : 'Nhấn "Tạo Mẫu Tiến trình Mới" để thiết lập các cổng kiểm duyệt cho kỳ học.'}
+                      message={hasTemplateFilters ? 'Thử thay đổi từ khóa hoặc xóa bộ lọc hiện tại.' : 'Nhấn "Tạo Mẫu Tiến trình Mới" để thiết lập các Chặng đánh giá cho kỳ học.'}
                     />
                   </div>
                 ) : (
@@ -1356,7 +1356,7 @@ export function ReviewGateGovernancePage() {
               <div>
                 <h2 className="font-heading text-base font-bold text-ink">Tùy chỉnh &amp; Phát hành Bảng kiểm theo Đồ án (Lớp 2)</h2>
                 <p className="text-xs text-ink-muted">
-                  Chọn đồ án và cổng kiểm duyệt (G1, G2, G3) để cá nhân hóa tiêu chí (Tailor), xem Diff và phát hành cho GVHD, Phản biện và Sinh viên.
+                  Chọn đồ án và Chặng đánh giá (Chặng 1, Chặng 2, Chặng 3) để cá nhân hóa tiêu chí, đối chiếu thay đổi và phát hành cho GVHD, Phản biện và Sinh viên.
                 </p>
               </div>
               <div className="inline-flex rounded-lg border border-hairline bg-canvas p-0.5 text-xs" role="group" aria-label="Chọn cổng Bảng kiểm đồ án">
@@ -1459,24 +1459,24 @@ export function ReviewGateGovernancePage() {
       <DepartmentAiDraftBar
         open={aiDraftOpen}
         onClose={() => setAiDraftOpen(false)}
-        title="Soạn nháp Khung cổng thẩm định bằng AI"
+        title="Soạn nháp Khung Chặng đánh giá bằng AI"
         description="Tải tệp Đề cương / Lịch học kỳ (PDF, DOCX, XLSX) hoặc mô tả yêu cầu để AI đề xuất các cổng G1..Gn với trọng số 100% và minh chứng theo ngành."
         toolMode="REVIEW_GATE_SETUP"
         pageContext="/department/review-gates"
         projectPeriodId={periodId && /^\d+$/.test(periodId) ? Number(periodId) : undefined}
-        placeholder="VD: Thiết kế 3 cổng thẩm định G1 (25%), G2 (35%), G3 (40% chặn bảo vệ) cho đồ án tốt nghiệp chuyên ngành Kỹ thuật phần mềm..."
+        placeholder="VD: Thiết kế 3 Chặng đánh giá (Chặng 1 khởi tạo & SRS, Chặng 2 thử nghiệm giữa kỳ, Chặng 3 điều kiện bảo vệ) cho đồ án tốt nghiệp chuyên ngành Kỹ thuật phần mềm..."
         starters={[
           {
             label: 'Khung 3 cổng đơn ngành chuẩn (G1–G3)',
-            prompt: 'Đề xuất khung 3 cổng thẩm định G1 (25% khởi tạo & SRS), G2 (35% thiết kế & demo giữa kỳ), G3 (40% nghiệm thu & chặn bảo vệ) với đầy đủ yêu cầu minh chứng.',
+            prompt: 'Đề xuất khung 3 Chặng đánh giá: Chặng 1 (khởi tạo & SRS), Chặng 2 (thiết kế & sản phẩm giữa kỳ), Chặng 3 (nghiệm thu & điều kiện bảo vệ) với đầy đủ yêu cầu minh chứng.',
           },
           {
             label: 'Khung liên ngành (COMMON + MAJOR_SPECIFIC)',
-            prompt: 'Đề xuất khung 3 cổng thẩm định cho đồ án liên ngành, có cả yêu cầu minh chứng chung (COMMON) và theo chuyên ngành (MAJOR_SPECIFIC).',
+            prompt: 'Đề xuất khung 3 Chặng đánh giá cho đồ án liên ngành, có cả yêu cầu minh chứng chung và theo chuyên ngành.',
           },
           {
             label: 'Trích xuất từ tệp đề cương đính kèm',
-            prompt: 'Đọc tệp đề cương / kế hoạch học kỳ đính kèm và trích xuất cấu trúc cổng thẩm định G1..Gn kèm mốc ngày và yêu cầu minh chứng.',
+            prompt: 'Đọc tệp đề cương / kế hoạch học kỳ đính kèm và trích xuất cấu trúc 3 Chặng đánh giá kèm mốc ngày và yêu cầu minh chứng.',
           },
         ]}
         renderResult={response =>

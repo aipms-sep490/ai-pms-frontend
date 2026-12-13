@@ -1,30 +1,16 @@
-import type { BadgeTone } from './status-badge-tone'
+import { badgeToneClass, type BadgeTone } from './status-badge-tone'
+import { compactStatCaption } from '../../shared/v5-terminology'
 
 export type StatTile = {
   icon: string
   label: string
   value: number | string | null
   caption?: string
+  badge?: string
   tone?: BadgeTone
   hero?: boolean
   onClick?: () => void
   active?: boolean
-}
-
-const toneAccentBorder: Record<BadgeTone, string> = {
-  info: 'border-t-primary',
-  success: 'border-t-status-success-text',
-  warning: 'border-t-status-warning-text',
-  danger: 'border-t-status-error-text',
-  neutral: 'border-t-line-strong',
-}
-
-const toneIconChip: Record<BadgeTone, string> = {
-  info: 'bg-primary-subtle text-primary',
-  success: 'bg-status-success-bg text-status-success-text',
-  warning: 'bg-status-warning-bg text-status-warning-text',
-  danger: 'bg-status-error-bg text-status-error-text',
-  neutral: 'bg-canvas text-ink-soft',
 }
 
 const toneValueText: Record<BadgeTone, string> = {
@@ -54,22 +40,17 @@ export function StatTileRow({ tiles }: { tiles: readonly StatTile[] }) {
         const hero = index === heroIndex
         const tone: BadgeTone = tile.tone ?? 'info'
         const isInteractive = typeof tile.onClick === 'function'
+        const cleanCaption = compactStatCaption(tile.caption)
         const activeClass = tile.active
-          ? (hero ? 'shadow-md' : 'border-primary bg-primary-subtle/35 shadow-sm')
+          ? (hero ? 'ring-2 ring-primary/35' : 'border-primary bg-primary-subtle/40')
           : ''
         const interactiveClass = isInteractive
-          ? (hero
-              ? 'cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:brightness-[1.03] active:translate-y-0 text-left w-full'
-              : 'cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-sm active:translate-y-0 text-left w-full')
-          : 'transition-shadow duration-200 hover:shadow-sm'
+          ? 'cursor-pointer transition-colors duration-150 hover:border-primary/50 text-left w-full'
+          : ''
 
         const surfaceClass = hero
-          ? 'border-primary bg-gradient-to-br from-primary to-primary-hover text-white shadow-[0_6px_18px_-8px_color-mix(in_oklab,var(--color-primary)_48%,transparent)]'
-          : `border-line-strong/75 border-t-[3px] ${toneAccentBorder[tone]} bg-card text-ink shadow-xs`
-
-        const iconChipClass = hero
-          ? 'bg-white/15 text-white'
-          : toneIconChip[tone]
+          ? 'border-primary bg-primary text-white'
+          : 'border-hairline bg-card text-ink'
 
         const valueTextClass = hero ? 'text-white' : toneValueText[tone]
 
@@ -78,39 +59,44 @@ export function StatTileRow({ tiles }: { tiles: readonly StatTile[] }) {
             key={`${tile.label}-${index}`}
             data-hero={hero || undefined}
             data-active={tile.active || undefined}
-            className={`flex h-full min-w-0 flex-col justify-between rounded-xl border p-4 ${surfaceClass} ${activeClass} ${interactiveClass}`}
+            className={`flex h-full min-w-0 flex-col justify-between gap-2 rounded-xl border p-4 ${surfaceClass} ${activeClass} ${interactiveClass}`.trim()}
             onClick={tile.onClick}
             role={isInteractive ? 'button' : undefined}
             tabIndex={isInteractive ? 0 : undefined}
             aria-pressed={isInteractive ? Boolean(tile.active) : undefined}
             onKeyDown={isInteractive ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tile.onClick?.() } } : undefined}
           >
-            <div>
-              <div className="flex items-start justify-between gap-2">
-                <span className={`block text-xs font-semibold uppercase tracking-[0.05em] leading-snug ${hero ? 'text-white' : 'text-ink-muted'}`}>
-                  {tile.label}
+            <div className="flex items-center justify-between gap-2">
+              <span className={`block text-xs font-semibold leading-snug ${hero ? 'text-white/90' : 'text-ink-muted'}`}>
+                {tile.label}
+              </span>
+              {tile.badge ? (
+                <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-xs font-semibold leading-tight whitespace-nowrap ${hero ? 'border-white/30 bg-white/15 text-white' : badgeToneClass[tone]}`}>
+                  {tile.badge}
                 </span>
+              ) : (
                 <span
                   aria-hidden="true"
-                  className={`material-symbols-outlined grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[18px] ${iconChipClass}`}
+                  className={`material-symbols-outlined shrink-0 text-[18px] ${hero ? 'text-white/85' : 'text-ink-muted'}`}
                 >
                   {tile.icon}
                 </span>
-              </div>
-              <strong
-                className={`mt-2 block font-bold leading-tight tabular-nums ${
-                  typeof tile.value === 'string' && tile.value.length > 8
-                    ? 'text-xl sm:text-[22px] break-words'
-                    : 'text-2xl sm:text-[28px]'
-                } ${valueTextClass}`}
-              >
-                {tile.value === null ? '—' : typeof tile.value === 'string' ? tile.value : tile.value.toLocaleString('vi-VN')}
-              </strong>
+              )}
             </div>
 
-            {(tile.caption || tile.value === null) && (
-              <p className={`mt-2.5 text-xs leading-relaxed ${hero ? 'text-white' : 'text-ink-soft'}`}>
-                {tile.caption ?? 'Chưa có dữ liệu trong phạm vi hiện tại.'}
+            <strong
+              className={`block font-heading font-bold leading-tight tabular-nums ${
+                typeof tile.value === 'string' && tile.value.length > 8
+                  ? 'text-xl break-words'
+                  : 'text-2xl'
+              } ${valueTextClass}`}
+            >
+              {tile.value === null ? '—' : typeof tile.value === 'string' ? tile.value : tile.value.toLocaleString('vi-VN')}
+            </strong>
+
+            {(cleanCaption || tile.value === null) && (
+              <p className={`text-xs leading-snug ${hero ? 'text-white/85' : 'text-ink-muted'}`}>
+                {cleanCaption ?? 'Chưa có dữ liệu trong phạm vi hiện tại.'}
               </p>
             )}
           </li>

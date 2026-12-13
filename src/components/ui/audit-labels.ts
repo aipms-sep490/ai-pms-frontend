@@ -85,27 +85,27 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   TOPIC_SIMILARITY_WARNING: 'Cảnh báo trùng lặp tên đề tài',
   TOPIC_AI_SIMILARITY_CHECKED: 'Đối chiếu tương đồng ý tưởng đề tài bằng AI',
 
-  // Tasks, Review Gates & Q-X-18 Deadline Changes
+  // Tasks, Stage Reviews & Deadline Changes
   TASK_CRITERIA_REPLACED: 'Cập nhật tiêu chí nghiệm thu công việc',
   TASK_CRITERION_TOGGLED: 'Đánh dấu hoàn thành tiêu chí công việc',
   TASK_DEPENDENCY_IMPACT_RESOLVED: 'Xác nhận xử lý tác động phụ thuộc công việc',
-  REVIEW_GATE_DECISION_RECORDED: 'Ghi nhận kết quả thẩm định Review Gate',
-  REVIEW_GATE_REOPENED: 'Mở lại Cổng kiểm duyệt (Review Gate)',
-  GATE_DEADLINE_CHANGE_REQUESTED: 'Gửi đề nghị điều chỉnh hạn Review Gate',
-  GATE_DEADLINE_CHANGE_REVIEWED: 'Xử lý đề nghị điều chỉnh hạn Review Gate',
-  GATE_DEADLINE_CHANGE_CANCELLED: 'Hủy đề nghị điều chỉnh hạn Review Gate',
+  REVIEW_GATE_DECISION_RECORDED: 'Ghi nhận kết quả Phiên đánh giá Chặng',
+  REVIEW_GATE_REOPENED: 'Mở lại Phiên đánh giá Chặng',
+  GATE_DEADLINE_CHANGE_REQUESTED: 'Gửi đề nghị điều chỉnh hạn Chặng đánh giá',
+  GATE_DEADLINE_CHANGE_REVIEWED: 'Xử lý đề nghị điều chỉnh hạn Chặng đánh giá',
+  GATE_DEADLINE_CHANGE_CANCELLED: 'Hủy đề nghị điều chỉnh hạn Chặng đánh giá',
 
-  // Pre-Defense Final Lock, Defense V4 & Appeals
-  FINAL_LOCK_REQUESTED: 'Nhóm gửi yêu cầu khóa gói bàn giao cuối kỳ (Bước 1)',
-  FINAL_LOCK_RETURNED: 'GVHD trả lại gói bàn giao cuối kỳ để chỉnh sửa',
-  FINAL_SUBMISSION_LOCKED: 'Khóa chính thức gói bàn giao cuối kỳ (Bước 2)',
-  FINAL_SUBMISSION_REOPENED: 'Mở lại gói bàn giao cuối kỳ',
+  // Final Handover & Defense
+  FINAL_LOCK_REQUESTED: 'Nhóm gửi yêu cầu xác nhận phiên bản cuối',
+  FINAL_LOCK_RETURNED: 'GVHD trả lại hồ sơ bàn giao cuối kỳ để chỉnh sửa',
+  FINAL_SUBMISSION_LOCKED: 'Xác nhận phiên bản cuối bàn giao cuối kỳ',
+  FINAL_SUBMISSION_REOPENED: 'Mở lại hồ sơ bàn giao cuối kỳ',
   DEFENSE_ROOM_SCHEDULING_UPDATED: 'Cập nhật cấu hình xếp phòng bảo vệ',
-  DEFENSE_SESSION_V4_SCHEDULED: 'Xếp lịch phiên bảo vệ V4',
+  DEFENSE_SESSION_V4_SCHEDULED: 'Xếp lịch phiên bảo vệ',
   DEFENSE_TECH_CHECK_RECORDED: 'Ghi nhận kiểm tra kỹ thuật phiên bảo vệ',
-  DEFENSE_STANDBY_SWAPPED: 'Hoán đổi giám khảo dự bị trong hội đồng',
-  RESULT_CORRECTION_PUBLISHED: 'Công bố phiên bản điểm sau phúc khảo/đính chính',
-  FILE_SCAN_QUARANTINED: 'Cách ly tệp vi phạm kiểm tra bảo mật (QUARANTINED)',
+  DEFENSE_STANDBY_SWAPPED: 'Hoán đổi thành viên dự bị trong hội đồng',
+  RESULT_CORRECTION_PUBLISHED: 'Cập nhật phiên bản hồ sơ kết quả',
+  FILE_SCAN_QUARANTINED: 'Cách ly tệp cảnh báo bảo mật',
 
   // Collaboration, Dashboard & AI
   EXPERT_INVITED: 'Mời chuyên gia doanh nghiệp',
@@ -121,10 +121,10 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   ASSISTANT_CONVERSATION_DELETED: 'Xóa hội thoại Trợ lý AI',
   AI_KNOWLEDGE_EMBEDDINGS_REINDEXED: 'Lập chỉ mục lại vector kho tri thức AI',
   AI_PROJECT_SETUP_APPLIED: 'Áp dụng đề xuất thiết lập đồ án từ AI',
-  AI_RUBRIC_SETUP_APPLIED: 'Áp dụng đề xuất bộ tiêu chí Rubric từ AI',
-  AI_REVIEW_GATE_SETUP_APPLIED: 'Áp dụng đề xuất mẫu Review Gate từ AI',
+  AI_RUBRIC_SETUP_APPLIED: 'Áp dụng đề xuất bộ tiêu chí từ AI',
+  AI_REVIEW_GATE_SETUP_APPLIED: 'Áp dụng đề xuất mẫu Chặng đánh giá từ AI',
   AI_TOPIC_BATCH_SETUP_APPLIED: 'Áp dụng đề xuất danh sách đề tài từ AI',
-  AI_COLD_TEMPLATE_SETUP_APPLIED: 'Áp dụng đề xuất mẫu Chấm nguội từ AI',
+  AI_COLD_TEMPLATE_SETUP_APPLIED: 'Áp dụng đề xuất danh mục bàn giao cuối kỳ từ AI',
   AI_MILESTONE_TEMPLATE_SETUP_APPLIED: 'Áp dụng đề xuất mẫu Mốc tiến độ từ AI',
 }
 

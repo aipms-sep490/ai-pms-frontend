@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import './workspace-page.css'
+import './workspace-system.css'
 
 /** Use app history when available; explicit named back links (`exact`) navigate directly to `fallback`. */
 export function BackLink({ fallback, exact = false, className, children }: { fallback: string; exact?: boolean; className?: string; children: ReactNode }) {

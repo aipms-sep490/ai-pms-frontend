@@ -7,7 +7,7 @@ const SOURCE_LABEL: Record<string, string> = {
   TASK: 'Công việc',
   MEETING_AI: 'Biên bản AI Video Call',
   DELIVERABLE: 'Sản phẩm',
-  MILESTONE: 'Mốc / Cổng kiểm duyệt',
+  MILESTONE: 'Mốc / Chặng đánh giá',
 }
 
 function formatIsoToVn(iso?: string): string {
@@ -67,7 +67,7 @@ export function ProgressReportAiDraftBar({
         icon="auto_awesome"
         title="AI Tự soạn bản nháp Báo cáo Tiến độ"
         badge="AI Soạn báo cáo"
-        subtitle={`Tổng hợp Task, Review Gates, Deliverables & Cuộc họp cho kỳ ${periodRangeLabel}. Nội dung AI điền vào biểu mẫu sẽ không bị mất khi đổi kỳ.`}
+        subtitle={`Tổng hợp Công việc, Chặng đánh giá, Hạng mục nộp & Cuộc họp cho kỳ ${periodRangeLabel}. Nội dung AI gợi ý sẽ không bị mất khi đổi kỳ.`}
         meta={draft?.meta}
         error={error}
         actions={

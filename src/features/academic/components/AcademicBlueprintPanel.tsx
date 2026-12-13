@@ -344,7 +344,7 @@ export function AcademicBlueprintPanel({
               <strong>Công bố &amp; Thông báo sinh viên:</strong> Khi Khoa chủ trì bấm <strong>Công bố</strong>, bản Blueprint được khóa bất biến (bản cũ tự chuyển sang <em>Đã thay thế</em>), mở điều kiện cho kỳ Đăng ký và tự động gửi thông báo tới sinh viên thuộc phạm vi Khoa để nắm lịch G1–G3 và đầu ra bắt buộc.
             </li>
             <li>
-              <strong>Tự động áp dụng khi đồ án chạy:</strong> Khi sinh viên lập nhóm sẽ được tự điền sẵn cấu hình ngành; ngay lúc đồ án được duyệt &amp; chuyển sang Đang thực hiện, hệ thống tự tạo đủ 3 cổng kiểm duyệt (tính ngày làm việc bỏ T7/CN &amp; lễ), các mốc tiến độ theo Mẫu mốc, Sprint mẫu và gửi thông báo kèm email cho cả nhóm lẫn GVHD (task do Trưởng nhóm chủ động tạo).
+              <strong>Tự động áp dụng khi đồ án chạy:</strong> Khi sinh viên lập nhóm sẽ được tự điền sẵn cấu hình ngành; ngay lúc đồ án được duyệt &amp; chuyển sang Đang thực hiện, hệ thống tự tạo đủ 3 Chặng đánh giá (tính ngày làm việc bỏ T7/CN &amp; lễ), các mốc tiến độ theo Mẫu mốc và gửi thông báo kèm email cho cả nhóm lẫn GVHD.
             </li>
           </ol>
         </div>
@@ -435,7 +435,7 @@ export function AcademicBlueprintPanel({
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
                       {gateRules.length > 0 && (
                         <span>
-                          Cổng kiểm duyệt ({gateRules.length}):{' '}
+                          Chặng đánh giá ({gateRules.length}):{' '}
                           {gateRules
                             .slice()
                             .sort((a, b) => a.sequence - b.sequence)
@@ -648,7 +648,7 @@ export function AcademicBlueprintPanel({
       <ImpactDiffSheet
         open={publishConfirmTarget !== null}
         title="Xác nhận công bố Khung kế hoạch học vụ (Blueprint)?"
-        summary="Sau khi công bố, khung kế hoạch trở thành bất biến và sẽ tự động áp dụng lộ trình Sprint, Cổng kiểm duyệt và Bảng kiểm cho mọi đồ án kích hoạt trong đường chạy này."
+        summary="Sau khi công bố, khung kế hoạch trở thành bất biến và sẽ tự động áp dụng lộ trình Chặng đánh giá và Bảng kiểm cho mọi đồ án kích hoạt trong đường chạy này."
         confirmLabel="Xác nhận công bố Blueprint"
         busy={publishConfirmTarget !== null && busyId === publishConfirmTarget.id}
         rows={publishConfirmTarget ? [

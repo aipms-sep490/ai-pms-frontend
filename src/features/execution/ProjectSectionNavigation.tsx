@@ -15,8 +15,8 @@ export function ProjectSectionNavigation() {
   const sections: [string, string][] = access.actor === 'mentor'
     ? [
         ['workspace', 'Tổng quan'],
-        ['review-gates', 'Cổng kiểm duyệt'],
-        ['mentor-notes', 'Nhận xét quá trình (G1–G3)'],
+        ['review-gates', 'Đánh giá Chặng (1–3)'],
+        ['mentor-notes', 'Nhận xét chuyên ngành'],
         ['tasks', 'Công việc'],
         ['milestones', 'Mốc đồ án'],
         ['gantt', 'Lịch thực hiện'],
@@ -26,15 +26,12 @@ export function ProjectSectionNavigation() {
         ['files', 'Tệp'],
         ['contributions', 'Đóng góp'],
         ['evidence', 'Minh chứng'],
-        ...(env.coldReportEnabled ? [['cold-reports', 'Chấm nguội'] as [string, string]] : []),
-        ['final-submission', 'Bàn giao cuối'],
-        ...(env.gatesEnabled ? [['checkpoints', 'Mốc kiểm soát'] as [string, string]] : []),
+        ['final-submission', 'Bàn giao cuối kỳ'],
       ]
     : [
         ['workspace', 'Tổng quan'],
         ['progress', 'Tiến độ'],
-        ['review-gates', 'Cổng kiểm duyệt'],
-        ['individual-process', 'Điểm quá trình 20% (G1–G3)'],
+        ['review-gates', 'Đánh giá Chặng (1–3)'],
         ['tasks', 'Công việc'],
         ['milestones', 'Mốc đồ án'],
         ['gantt', 'Lịch thực hiện'],
@@ -44,11 +41,8 @@ export function ProjectSectionNavigation() {
         ['files', 'Tệp'],
         ['contributions', 'Đóng góp'],
         ['evidence', 'Minh chứng'],
-        ...(env.weeklyAssessmentEnabled ? [['weekly-assessments', 'Nhận xét tuần (Tham khảo)'] as [string, string]] : []),
-        ...(env.gatesEnabled ? [['checkpoints', 'Mốc kiểm soát'] as [string, string]] : []),
         ...(env.aiAdvisoryEnabled || env.aiProgressRiskEnabled ? [['ai', 'Trợ lý AI'] as [string, string]] : []),
-        ...(env.coldReportEnabled ? [['cold-reports', 'Chấm nguội'] as [string, string]] : []),
-        ['final-submission', 'Bàn giao'],
+        ['final-submission', 'Bàn giao cuối kỳ'],
         ...(env.defenseScheduleEnabled ? [['defense', 'Bảo vệ'] as [string, string]] : []),
         ['result', 'Kết quả'],
       ]

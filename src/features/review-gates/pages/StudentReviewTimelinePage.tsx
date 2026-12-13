@@ -1,5 +1,5 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useParams, useSearchParams } from 'react-router-dom'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { AuthSessionContext } from '../../auth/context/auth-session-context'
 import { StudentJourneyContext } from '../../../app/context/StudentJourneyContext'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
@@ -18,22 +18,20 @@ import { WorkspaceEmptyState } from '../../../components/ui/WorkspaceState'
 import { SubmissionPreflightPanel } from '../../ai-suite/SubmissionPreflightPanel'
 import { GateDeadlineChangePanel } from '../components/GateDeadlineChangePanel'
 import { ProjectBlueprintSummaryCard } from '../../academic/components/ProjectBlueprintSummaryCard'
-import { IndividualProcessScoringPanel } from '../../evaluations/components/IndividualProcessScoringPanel'
 
 function timelineError(error: unknown): string {
   if (error instanceof HttpError) {
-    if (error.status === 404) return 'Chưa có tiến trình thẩm định cho đồ án trong phạm vi của bạn. Dữ liệu đồ án hoặc cấu hình cổng cần được chuẩn bị trên hệ thống.'
-    if (error.status === 403) return 'Bạn chưa có quyền xem tiến trình thẩm định của đồ án này.'
+    if (error.status === 404) return 'Chưa có tiến trình đánh giá Chặng cho đồ án trong phạm vi của bạn.'
+    if (error.status === 403) return 'Bạn chưa có quyền xem tiến trình đánh giá Chặng của đồ án này.'
     if (error.status === 401) return 'Phiên đăng nhập chưa sẵn sàng. Vui lòng đăng nhập lại.'
     if (error.status === 429) return 'Hệ thống đang giới hạn lượt truy cập. Vui lòng thử lại sau.'
   }
-  return humanizeHttpError(error, 'Không thể tải tiến trình thẩm định của nhóm.')
+  return humanizeHttpError(error, 'Không thể tải tiến trình đánh giá Chặng của nhóm.')
 }
 
 export function StudentReviewTimelinePage() {
   const auth = useContext(AuthSessionContext)
   const studentJourney = useContext(StudentJourneyContext)
-  const location = useLocation()
   const params = useParams<{ projectId?: string }>()
   const [searchParams] = useSearchParams()
   const effectiveProjectId = params.projectId || searchParams.get('projectId') || undefined
@@ -155,40 +153,11 @@ export function StudentReviewTimelinePage() {
 
   const currentGate = timeline?.gates.find((g) => g.code === timeline.currentGateCode) || timeline?.gates[0]
   const viewerRole: 'student' | 'lecturer' | 'staff' = isStaff ? 'staff' : isLecturer ? 'lecturer' : 'student'
-  const processGateInstances = useMemo(() => {
-    if (!timeline?.gates.length) return []
-    const g13 = timeline.gates.filter(gate => /^G?[123]$/i.test((gate.code ?? '').trim()))
-    const sourceGates = (g13.length > 0 ? g13 : timeline.gates).slice(0, 3)
-    return sourceGates
-      .map((gate, index) => {
-        const match = /^G?([123])$/i.exec((gate.code ?? '').trim())
-        return {
-          id: Number(gate.gateInstanceId),
-          gateNumber: match ? Number(match[1]) : index + 1,
-          title: gate.title || gate.code,
-          status: gate.status,
-        }
-      })
-      .filter(g => Number.isSafeInteger(g.id) && g.id > 0)
-  }, [timeline])
-
-  useEffect(() => {
-    if (!loading && timeline && location.hash === '#process-scores') {
-      document.getElementById('process-scores')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }, [loading, timeline, location.hash])
 
   return (
     <WorkspacePage
-      eyebrow={
-        isLecturer
-          ? 'Giảng viên hướng dẫn · Tiến trình thẩm định'
-          : isStaff
-          ? 'Khoa / Bộ môn · Tiến trình thẩm định'
-          : 'Sinh viên đồ án · Tiến trình cổng kiểm duyệt'
-      }
-      title="Tiến trình & Hồ sơ Thẩm định Đồ án"
-      description="Theo dõi các cổng kiểm duyệt (G1..G4), kiểm tra trạng thái minh chứng và nộp bản cập nhật theo phản hồi của hội đồng thẩm định."
+      title="Tiến trình Đánh giá Chặng (1–3)"
+      description="Theo dõi 3 chặng đánh giá học kỳ, nộp tài liệu minh chứng và cập nhật theo góp ý của hội đồng phản biện Chặng."
       action={
         <Button
           variant="secondary"
@@ -254,7 +223,7 @@ export function StudentReviewTimelinePage() {
             />
           )}
 
-          {timeline.gates.length === 0 ? <WorkspaceEmptyState title="Mốc đánh giá chưa được công bố" message="Đồ án này chưa có cổng thẩm định trong tiến trình do máy chủ trả về. Theo dõi lại sau khi khoa công bố cấu hình phù hợp." /> : <StudentReviewTimeline
+          {timeline.gates.length === 0 ? <WorkspaceEmptyState title="Chặng đánh giá chưa được công bố" message="Đồ án này chưa có Chặng đánh giá trong tiến trình. Theo dõi lại sau khi Khoa công bố kế hoạch." /> : <StudentReviewTimeline
             timeline={timeline}
             isLeader={isLeader}
             isAuthenticated={Boolean(auth?.session)}
@@ -271,14 +240,6 @@ export function StudentReviewTimelinePage() {
               if (generation === routeGeneration.current) applyTimeline(updated)
             }}
           />}
-          {isStaff && Number(timeline.projectId) > 0 && processGateInstances.length > 0 && (
-            <section id="process-scores" aria-label="Bảng điểm quá trình 20% (G1–G3)" className="space-y-2">
-              <IndividualProcessScoringPanel
-                projectId={Number(timeline.projectId)}
-                gateInstances={processGateInstances}
-              />
-            </section>
-          )}
           {Number(timeline.projectId) > 0 && timeline.gates.length > 0 && (
             <GateDeadlineChangePanel
               projectId={Number(timeline.projectId)}

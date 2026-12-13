@@ -467,7 +467,7 @@ function DeliverablesView() {
           open
           title={actor === 'student' ? 'Tạo hạng mục nội bộ nhóm' : 'Tạo hạng mục cần nộp'}
           description={actor === 'student'
-            ? 'Dùng để nộp bản nháp nội bộ xin nhận xét GVHD; các yêu cầu bắt buộc do GVHD / Cổng thẩm định quy định.'
+            ? 'Dùng để nộp bản nháp nội bộ xin nhận xét GVHD; các yêu cầu bắt buộc do GVHD / Chặng đánh giá quy định.'
             : 'Phân loại hạng mục, phạm vi ngành và hạn nộp (phải ở tương lai) sẽ được kiểm tra khi lưu.'}
           busy={busy}
           onClose={() => setShowCreate(false)}

@@ -16,7 +16,7 @@ describe('FinalSubmissionViewerPage', () => {
     api.getLockedFinalSubmission.mockResolvedValue(null)
     checklistsApi.getPreDefenseLockStatus.mockResolvedValue(null)
     render(<MemoryRouter initialEntries={[{ pathname: '/evaluator/projects/9/final-submission', state: { assignmentReturn: '/evaluator/assignments/41' } }]}><Routes><Route path="/evaluator/projects/:projectId/final-submission" element={<FinalSubmissionViewerPage backTo="/evaluator/workspace" />} /></Routes></MemoryRouter>)
-    await screen.findByText('Đồ án chưa chốt gói bàn giao cuối kỳ.')
+    await screen.findByText('Đồ án chưa hoàn tất xác nhận phiên bản cuối kỳ.')
     expect(screen.getByRole('link', { name: 'Quay lại chấm điểm' }).getAttribute('href')).toBe('/evaluator/assignments/41')
   })
   it('renders only the immutable package snapshot for an authorized reader', async () => {
@@ -24,8 +24,8 @@ describe('FinalSubmissionViewerPage', () => {
     checklistsApi.getPreDefenseLockStatus.mockResolvedValue(null)
     render(<MemoryRouter initialEntries={['/evaluator/projects/9/final-submission']}><Routes><Route path="/evaluator/projects/:projectId/final-submission" element={<FinalSubmissionViewerPage backTo="/evaluator/evaluations" backLabel="Danh sách assignments" />} /></Routes></MemoryRouter>)
 
-    expect(await screen.findByText('Gói đã khóa và nộp')).toBeTruthy()
-    expect(screen.getByText(/Bản bàn giao đã chốt/)).toBeTruthy()
+    expect(await screen.findByText('Hồ sơ cuối kỳ đã xác nhận')).toBeTruthy()
+    expect(screen.getByText(/Xác nhận lúc/)).toBeTruthy()
     expect(screen.getByRole('button', { name: /final.pdf/ })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Nộp và khóa gói' })).toBeNull()
     expect(api.getLockedFinalSubmission).toHaveBeenCalledWith(9)
@@ -35,10 +35,10 @@ describe('FinalSubmissionViewerPage', () => {
     api.getLockedFinalSubmission.mockResolvedValue(null)
     checklistsApi.getPreDefenseLockStatus.mockResolvedValue(null)
     render(<MemoryRouter initialEntries={['/department/projects/9/final-submission']}><Routes><Route path="/department/projects/:projectId/final-submission" element={<FinalSubmissionViewerPage />} /></Routes></MemoryRouter>)
-    expect(await screen.findByText('Đồ án chưa chốt gói bàn giao cuối kỳ.')).toBeTruthy()
+    expect(await screen.findByText('Đồ án chưa hoàn tất xác nhận phiên bản cuối kỳ.')).toBeTruthy()
   })
 
-  it('displays pending draft items and files for GVHD review when awaiting supervisor lock', async () => {
+  it('displays pending draft items and files for GVHD review when awaiting supervisor confirm', async () => {
     api.getLockedFinalSubmission.mockResolvedValue(null)
     checklistsApi.getPreDefenseLockStatus.mockResolvedValue({
       projectId: 9,
@@ -61,15 +61,30 @@ describe('FinalSubmissionViewerPage', () => {
       ],
     })
     render(<MemoryRouter initialEntries={['/supervisor/projects/9/final-submission']}><Routes><Route path="/supervisor/projects/:projectId/final-submission" element={<FinalSubmissionViewerPage />} /></Routes></MemoryRouter>)
-    expect(await screen.findByText('Hồ sơ bản nháp chờ GVHD ký khóa')).toBeTruthy()
+    expect(await screen.findByText('Hồ sơ chờ GVHD chính xác nhận')).toBeTruthy()
     expect(screen.getByText(/Báo cáo khóa luận & Hồ sơ cuối kỳ · phiên bản v2/)).toBeTruthy()
     expect(screen.getByText('BaoCaoKhoaLuan_v2.pdf')).toBeTruthy()
     expect(screen.getByRole('button', { name: /Xem trước/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: /Tải xuống/ })).toBeTruthy()
-    expect(screen.queryByText('Chưa có gói bàn giao cuối đã khóa')).toBeNull()
+    expect(screen.queryByText('Chưa có hồ sơ bàn giao cuối đã xác nhận')).toBeNull()
   })
 
-  it('deduplicates ColdManifest SHA-256 and force-lock metadata when PreDefenseLockPanel is shown for a COMPLETED project', async () => {
+  it('displays Mentor MKT review panel when mentorReviewActions is enabled and PENDING_MENTOR_CHECK', async () => {
+    api.getLockedFinalSubmission.mockResolvedValue(null)
+    checklistsApi.getPreDefenseLockStatus.mockResolvedValue({
+      projectId: 9,
+      projectStatus: 'ACTIVE',
+      lockWorkflowStatus: 'PENDING_MENTOR_CHECK',
+      lockRequestedAt: '2026-12-02T08:23:32Z',
+      draftConcurrencyToken: 'tok-m1',
+      draftItems: [],
+    })
+    render(<MemoryRouter initialEntries={['/lecturer/projects/9/final-submission']}><Routes><Route path="/lecturer/projects/:projectId/final-submission" element={<FinalSubmissionViewerPage mentorReviewActions />} /></Routes></MemoryRouter>)
+    expect(await screen.findByText('Kiểm tra phần Marketing (Cố vấn chuyên ngành)')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Xác nhận phần Marketing đạt' })).toBeTruthy()
+  })
+
+  it('deduplicates ColdManifest SHA-256 and override metadata when PreDefenseLockPanel is shown for a COMPLETED project', async () => {
     const sha = 'f'.repeat(64)
     api.getLockedFinalSubmission.mockResolvedValue({
       id: 7, projectId: 9, projectPeriodId: 3, status: 'LOCKED', isLocked: true,
@@ -81,7 +96,7 @@ describe('FinalSubmissionViewerPage', () => {
       projectStatus: 'COMPLETED',
       lockWorkflowStatus: 'LOCKED',
       coldManifestSha256: sha,
-      forceLockReason: 'Khóa kịp tiến độ',
+      forceLockReason: 'Xác nhận kịp tiến độ',
     })
 
     render(
@@ -92,9 +107,9 @@ describe('FinalSubmissionViewerPage', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText('Gói đã khóa và nộp')).toBeTruthy()
+    expect(await screen.findByText('Hồ sơ cuối kỳ đã xác nhận')).toBeTruthy()
     expect(screen.getAllByText(sha)).toHaveLength(1)
-    expect(screen.getAllByText(/Khóa kịp tiến độ/)).toHaveLength(1)
+    expect(screen.getAllByText(/Xác nhận kịp tiến độ/)).toHaveLength(1)
     expect(screen.queryByRole('button', { name: /Mở lại hồ sơ/i })).toBeNull()
   })
 })

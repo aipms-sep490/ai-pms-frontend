@@ -8,11 +8,7 @@ export const badgeToneClass: Record<BadgeTone, string> = {
   neutral: 'border-hairline bg-canvas text-ink-soft',
 }
 
-/**
- * Tone of an evaluation scheme / rubric status. PROPOSED is surfaced as a warning
- * so a not-yet-approved rubric (v5 Marketing/COMMON/INDIVIDUAL templates) can never
- * be mistaken for an official published grading policy.
- */
+/** Màu sắc trạng thái tiêu chí tham khảo. */
 export function schemeStatusTone(status: string | null | undefined): BadgeTone {
   switch ((status ?? '').toUpperCase()) {
     case 'PUBLISHED': return 'success'
@@ -22,5 +18,49 @@ export function schemeStatusTone(status: string | null | undefined): BadgeTone {
     case 'RETIRED':
     case 'REVOKED': return 'neutral'
     default: return 'neutral'
+  }
+}
+
+/** Màu sắc trạng thái chuẩn V5.2 (khớp hoàn toàn BE a8946af). */
+export function v5StatusTone(status: string | null | undefined): BadgeTone {
+  switch ((status ?? '').toUpperCase()) {
+    case 'ELIGIBLE':
+    case 'LOCKED':
+    case 'CONFIRMED':
+    case 'COMPLETE_SECTION':
+    case 'APPROVED':
+    case 'PASSED':
+    case 'CLOSED':
+    case 'CONFLICT_FREE':
+    case 'PUBLISHED':
+    case 'COMPLETED':
+      return 'success'
+    case 'PENDING_MENTOR_CHECK':
+    case 'PENDING_SUPERVISOR_LOCK':
+    case 'SECOND_DEFENSE':
+    case 'NEEDS_REVIEW':
+    case 'REVISION_REQUIRED':
+    case 'PENDING':
+    case 'HAS_CONFLICTS':
+    case 'EXPIRED':
+      return 'warning'
+    case 'NOT_ELIGIBLE':
+    case 'INELIGIBLE':
+    case 'NOT_FOUND':
+    case 'REJECTED':
+    case 'FAILED':
+    case 'QUARANTINED':
+      return 'danger'
+    case 'STAGE_REVIEW_SESSION':
+    case 'OPEN':
+    case 'EXPORTED':
+    case 'ACTIVE':
+      return 'info'
+    case 'EXEMPT':
+    case 'CLOSED_BY_OVERRIDE':
+    case 'ARCHIVED':
+    case 'DRAFT':
+    default:
+      return 'neutral'
   }
 }

@@ -176,7 +176,7 @@ export function ProjectBlueprintSummaryCard({
       {snapshot.isApplied && (
         <div className="space-y-2.5 text-xs">
           <div className="flex flex-wrap gap-3 text-ink-soft">
-            <span>Cổng kiểm duyệt: <strong className="text-ink">{gateRules.length}</strong></span>
+            <span>Chặng đánh giá: <strong className="text-ink">{gateRules.length}</strong></span>
             <span>Sprint mẫu: <strong className="text-ink">{sprintCount}</strong></span>
             {coreTaskCount > 0 ? (
               <span>Công việc lõi: <strong className="text-ink">{coreTaskCount}</strong></span>
@@ -194,9 +194,9 @@ export function ProjectBlueprintSummaryCard({
 
           {audience === 'student' && (
             <ul className="list-disc pl-4 space-y-1 text-ink-muted">
-              <li>Hạn nộp 3 cổng kiểm duyệt được hệ thống tự động tính theo <strong>ngày làm việc</strong> (đã trừ Thứ 7, Chủ nhật và ngày nghỉ lễ của học kỳ).</li>
+              <li>Hạn nộp 3 Chặng đánh giá được hệ thống tự động tính theo <strong>ngày làm việc</strong> (đã trừ Thứ 7, Chủ nhật và ngày nghỉ lễ của học kỳ).</li>
               {coreTaskCount > 0 ? (
-                <li>Các <strong>công việc lõi</strong> sinh ra từ khung này gắn liền với cổng kiểm duyệt nên bị khóa, sinh viên không thể xóa.</li>
+                <li>Các <strong>công việc lõi</strong> sinh ra từ khung này gắn liền với Chặng đánh giá nên được bảo vệ, sinh viên không thể xóa.</li>
               ) : (
                 <li>Các <strong>mốc tiến độ và Sprint</strong> được khởi tạo tự động theo khung học vụ; Trưởng nhóm chủ động tạo và phân công công việc (task) cho từng mốc.</li>
               )}
@@ -209,7 +209,7 @@ export function ProjectBlueprintSummaryCard({
       {dryRun && (
         <div className="rounded-lg border border-hairline bg-canvas p-3 space-y-2 text-xs" data-testid="governance-blueprint-dry-run">
           <div className="font-semibold text-ink">
-            Mô phỏng áp dụng (chưa ghi dữ liệu) — Blueprint v{dryRun.blueprintVersion}: {dryRun.gates.length} cổng kiểm duyệt, {dryRun.milestones.length} mốc tiến độ, {dryRun.sprints.length} Sprint
+            Mô phỏng áp dụng (chưa ghi dữ liệu) — Khung v{dryRun.blueprintVersion}: {dryRun.gates.length} Chặng đánh giá, {dryRun.milestones.length} mốc tiến độ, {dryRun.sprints.length} đợt thực hiện
             {dryRun.coreTasks.length > 0 ? `, ${dryRun.coreTasks.length} công việc lõi` : ', không tạo sẵn task'}
           </div>
           {dryRun.preservedCustomizedItems.length > 0 && (

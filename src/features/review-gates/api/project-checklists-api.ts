@@ -174,7 +174,7 @@ export interface PreDefenseDraftItemDto {
 export interface PreDefenseLockStatusDto {
   projectId: number
   projectStatus: string
-  lockWorkflowStatus: 'OPEN' | 'PENDING_SUPERVISOR_LOCK' | 'LOCKED'
+  lockWorkflowStatus: 'OPEN' | 'PENDING_MENTOR_CHECK' | 'PENDING_SUPERVISOR_LOCK' | 'LOCKED'
   coldManifestSha256?: string | null
   lockedBySupervisorId?: number | null
   forceLockedBy?: number | null
@@ -192,6 +192,32 @@ export interface PreDefenseLockStatusDto {
   draftItems?: PreDefenseDraftItemDto[] | null
   activeMemberCount?: number | null
   manifestFileCount?: number | null
+  submissionCycle?: number
+  boxVotingStatus?: string | null
+  mentorReviews?: Array<{
+    reviewId: number
+    reviewerUserId: number
+    reviewerName: string
+    majorId?: number | null
+    majorCode?: string | null
+    decision: 'PENDING' | 'APPROVED' | 'RETURNED'
+    feedbackNotes?: string | null
+    reviewedAt?: string | null
+    concurrencyToken: string
+  }> | null
+  edunextReceipt?: {
+    submissionUrl?: string | null
+    receiptCode?: string | null
+    submittedAt?: string | null
+  } | null
+  externalPortals?: {
+    flmUrl: string
+    eduNextUrl: string
+    fapUrl: string
+    flmLabel?: string | null
+    eduNextLabel?: string | null
+    fapLabel?: string | null
+  } | null
 }
 
 export const listChecklistTemplates = (params?: { semesterId?: number; trackCode?: string }) => {

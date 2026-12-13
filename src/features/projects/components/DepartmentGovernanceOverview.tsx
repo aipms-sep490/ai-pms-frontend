@@ -39,7 +39,6 @@ function gateChipClass(status: string): string {
 export function DepartmentGovernanceOverview({
   governance: data,
   gateTimeline,
-  processScores,
 }: {
   governance: ProjectGovernance
   gateTimeline?: StudentReviewTimelineDto | null
@@ -81,15 +80,8 @@ export function DepartmentGovernanceOverview({
   const scopeLabel = data.academicScopeProvenance === 'FROZEN_REGISTRATION_SNAPSHOT' ? 'Đã khóa theo hồ sơ đăng ký' : data.academicScopeProvenance === 'CURRENT_CONFIGURATION' ? 'Cấu hình hiện tại của bản nháp' : 'Chưa xác minh'
   const gates = gateTimeline?.gates ?? []
   const passedGateCount = gates.filter(g => g.status === 'PASSED').length
-  const processStudents = processScores?.students ?? []
-  const processGateCount = processScores?.gateStatuses?.length ?? Math.min(3, gates.length)
-  const expectedProcessCells = processStudents.length * processGateCount
-  const finalizedProcessCells = processStudents.reduce(
-    (sum, s) => sum + s.gateScores.filter(gs => gs.status === 'FINALIZED').length,
-    0,
-  )
   const gateSummaryStatus = gates.length > 0
-    ? `Đã đạt ${passedGateCount}/${gates.length} cổng${expectedProcessCells > 0 ? ` · Điểm quá trình 20%: đã chốt ${finalizedProcessCells}/${expectedProcessCells} lượt` : ''}`
+    ? `Đã đạt ${passedGateCount}/${gates.length} Chặng`
     : data.readiness?.hasPrimarySupervisor
       ? 'Đã có GVHD chính điều phối'
       : 'Chưa chốt GVHD chính'
@@ -152,40 +144,40 @@ export function DepartmentGovernanceOverview({
     },
     {
       step: 2,
-      title: 'Review Gates G1–G3',
+      title: 'Đánh giá Chặng (1–3)',
       state: stage2State,
       status: gateSummaryStatus,
       to: `${base}/review-gates`,
-      link: 'Xem tiến trình Gate G1–G3',
+      link: 'Xem tiến trình Chặng (1–3)',
       icon: 'flag',
       gates,
     },
     {
       step: 3,
-      title: 'Khóa Final & Cold',
+      title: 'Bàn giao cuối kỳ',
       state: stage3State,
       status: publicationLabel(data.finalSubmissionStatus),
       to: `${base}/final-submission`,
       link: 'Xem hồ sơ bàn giao',
-      icon: 'lock',
+      icon: 'verified',
     },
     {
       step: 4,
-      title: 'Phương án & Hội đồng',
+      title: 'Đề xuất Hội đồng bảo vệ',
       state: stage4State,
       status: evaluatorSummaryStatus,
-      to: `${base}/evaluation-schemes`,
-      link: 'Kiểm tra phương án đánh giá',
-      icon: 'schema',
+      to: '/department/council-proposals',
+      link: 'Mở Đề xuất Hội đồng bảo vệ',
+      icon: 'gavel',
     },
     {
       step: 5,
-      title: 'Công bố & Phúc khảo',
+      title: 'Kết quả — FAP & Hoàn thành',
       state: stage5State,
-      badgeLabel: isPublished ? 'Đã công bố' : undefined,
+      badgeLabel: isPublished ? 'Đã hoàn thành' : undefined,
       status: publicationLabel(data.resultPublicationStatus),
       to: `${base}/result`,
-      link: 'Xem preview và kết quả',
+      link: 'Xem trạng thái bảo vệ & FAP',
       icon: 'verified',
     },
     {
@@ -364,22 +356,18 @@ export function DepartmentGovernanceOverview({
     </div>
 
     <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-3.5">
-      <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">Truy cập nhanh:</span>
-      <Link to={`${base}/review-gates#process-scores`} className={quickLinkClass}>
-        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">analytics</span>
-        <span>Xem điểm quá trình 20% (G1–G3)</span>
+      <span className="mr-1 text-xs font-semibold text-ink-muted">Truy cập nhanh:</span>
+      <Link to={`${base}/review-gates`} className={quickLinkClass}>
+        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">fact_check</span>
+        <span>Xem tiến trình Chặng (1–3)</span>
       </Link>
-      <Link to={`${base}/defense`} className={quickLinkClass}>
+      <Link to="/department/council-proposals" className={quickLinkClass}>
         <span className="material-symbols-outlined text-[15px]" aria-hidden="true">groups</span>
-        <span>Quản lý hội đồng bảo vệ</span>
+        <span>Đề xuất Hội đồng bảo vệ</span>
       </Link>
-      <Link to={`${base}/evaluators`} className={quickLinkClass}>
-        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">assignment_ind</span>
-        <span>Xem phân công người chấm</span>
-      </Link>
-      <Link to={`${base}/cold-reports`} className={quickLinkClass}>
+      <Link to={`${base}/final-submission`} className={quickLinkClass}>
         <span className="material-symbols-outlined text-[15px]" aria-hidden="true">inventory_2</span>
-        <span>Xem hồ sơ Chấm nguội</span>
+        <span>Xem hồ sơ bàn giao cuối</span>
       </Link>
     </div>
   </section>

@@ -97,8 +97,8 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   CHANGE_LEADER: 'Thay đổi trưởng nhóm',
   EXPAND_EACH_STUDENT: 'Đồng bộ mục nộp từng sinh viên',
   APPLY_BLUEPRINT: 'Áp dụng khung kế hoạch',
-  EXTEND_DEADLINE: 'Gia hạn cổng kiểm duyệt',
-  OVERRIDE_DEADLINE: 'Điều chỉnh hạn cổng kiểm duyệt',
+  EXTEND_DEADLINE: 'Gia hạn Chặng đánh giá',
+  OVERRIDE_DEADLINE: 'Điều chỉnh hạn Chặng đánh giá',
 }
 
 function formatAuditAction(action: string): string {
@@ -305,7 +305,7 @@ export function ProjectGovernancePage() {
     const evId = Number(linkEvidenceId)
     const crId = Number(linkCriterionId)
     if (!Number.isInteger(evId) || evId < 1 || !Number.isInteger(crId) || crId < 1) {
-      setAuditError('Vui lòng chọn minh chứng cổng kiểm duyệt và tiêu chí Rubric hợp lệ.')
+      setAuditError('Vui lòng chọn minh chứng Chặng đánh giá và tiêu chí hợp lệ.')
       return
     }
     setLinkBusy(true)
@@ -844,8 +844,8 @@ export function ProjectGovernancePage() {
                         >
                           <option value="">
                             {gateEvidenceOptions.length > 0
-                              ? '-- Chọn minh chứng cổng kiểm duyệt --'
-                              : '-- Chưa có minh chứng cổng kiểm duyệt --'}
+                              ? '-- Chọn minh chứng Chặng đánh giá --'
+                              : '-- Chưa có minh chứng Chặng đánh giá --'}
                           </option>
                           {gateEvidenceOptions.map(ev => (
                             <option key={ev.evidenceId} value={String(ev.evidenceId)}>
@@ -953,7 +953,7 @@ export function ProjectGovernancePage() {
                     Đồng bộ mục nộp từng sinh viên (EACH_STUDENT)
                   </h2>
                   <p className="text-xs text-ink-muted">
-                    Khởi tạo bổ sung các yêu cầu minh chứng cá nhân (EACH_STUDENT) theo danh sách thành viên đang hoạt động tại cổng kiểm duyệt G1, G2 hoặc G3.
+                    Khởi tạo bổ sung các yêu cầu minh chứng cá nhân theo danh sách thành viên đang hoạt động tại Chặng 1, Chặng 2 hoặc Chặng 3.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">

@@ -114,7 +114,7 @@ describe('LoginPage', () => {
       <MemoryRouter initialEntries={['/login']}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/project/overview" element={<p>student workspace</p>} />
+          <Route path="/project/home" element={<p>student workspace</p>} />
         </Routes>
       </MemoryRouter>,
     )
@@ -132,7 +132,7 @@ describe('LoginPage', () => {
       <MemoryRouter initialEntries={[{ pathname: '/login', state: { from: '/project/meetings/42' } }]}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/project/overview" element={<p>student workspace</p>} />
+          <Route path="/project/home" element={<p>student workspace</p>} />
           <Route path="/project/meetings/42" element={<p>requested meeting</p>} />
         </Routes>
       </MemoryRouter>,
@@ -151,7 +151,7 @@ describe('LoginPage', () => {
       <MemoryRouter initialEntries={[{ pathname: '/login', state: { from: '/login' } }]}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/project/overview" element={<p>student workspace</p>} />
+          <Route path="/project/home" element={<p>student workspace</p>} />
         </Routes>
       </MemoryRouter>,
     )

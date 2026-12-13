@@ -1,25 +1,22 @@
 import { lazy } from 'react'
 
-// Every leaf page is route-level code-split: each import() below becomes its own chunk,
-// fetched only when a user actually navigates there, instead of all ~70 pages (including
-// the LiveKit video room, admin and evaluation screens) shipping in one ~1.5 MB bundle up
-// front. Kept in their own module — mixing these with `router/index.tsx`'s non-component
-// `appRouter` export breaks the react-refresh "only-export-components" Fast Refresh check.
-// RouteFrame holds the single Suspense boundary all of these resolve into.
+// Route-level code-splitting for all V5.2 screens (including Dev 1's 5 new V5.2 pages).
 export const MilestoneTemplatesPage = lazy(() => import('../../features/milestones/MilestoneTemplatesPage').then(m => ({ default: m.MilestoneTemplatesPage })))
-export const ProfileVerificationsPage = lazy(() => import('../../features/academic/pages/ProfileVerificationsPage').then(m => ({ default: m.ProfileVerificationsPage })))
 export const LecturerWorkspacePage = lazy(() => import('../../features/supervisors/pages/LecturerWorkspacePage').then(m => ({ default: m.LecturerWorkspacePage })))
+export const LecturerAvailabilityPage = lazy(() => import('../../features/supervisors/pages/LecturerAvailabilityPage').then(m => ({ default: m.LecturerAvailabilityPage })))
 export const SupervisorProfilePage = lazy(() => import('../../features/supervisors/pages/SupervisorProfilePage').then(m => ({ default: m.SupervisorProfilePage })))
 export const SupervisorProjectWorkspacePage = lazy(() => import('../../features/supervisors/pages/SupervisorProjectWorkspacePage').then(m => ({ default: m.SupervisorProjectWorkspacePage })))
 export const SupervisorProgressReviewPage = lazy(() => import('../../features/supervisors/pages/SupervisorProgressReviewPage').then(m => ({ default: m.SupervisorProgressReviewPage })))
 export const SupervisorFinalSubmissionPage = lazy(() => import('../../features/supervisors/pages/SupervisorFinalSubmissionPage').then(m => ({ default: m.SupervisorFinalSubmissionPage })))
 export const SupervisorProjectResultPage = lazy(() => import('../../features/supervisors/pages/SupervisorProjectResultPage').then(m => ({ default: m.SupervisorProjectResultPage })))
-export const WeeklyAssessmentsPage = lazy(() => import('../../features/weekly-assessments/WeeklyAssessmentsPage').then(m => ({ default: m.WeeklyAssessmentsPage })))
-export const IndividualProcessScoringPage = lazy(() => import('../../features/evaluations/pages/IndividualProcessScoringPage').then(m => ({ default: m.IndividualProcessScoringPage })))
 export const MentorProjectWorkspacePage = lazy(() => import('../../features/mentors/pages/MentorWorkspacePage').then(m => ({ default: m.MentorProjectWorkspacePage })))
 export const MentorWorkspacePage = lazy(() => import('../../features/mentors/pages/MentorWorkspacePage').then(m => ({ default: m.MentorWorkspacePage })))
+
 export const OverviewPage = lazy(() => import('../pages/OverviewPage').then(m => ({ default: m.OverviewPage })))
 export const ActiveProjectWorkspacePage = lazy(() => import('../../features/projects/pages/ActiveProjectWorkspacePage').then(m => ({ default: m.ActiveProjectWorkspacePage })))
+export const StudentReferenceRubricsPage = lazy(() => import('../../features/student-collaboration/StudentReferenceRubricsPage').then(m => ({ default: m.StudentReferenceRubricsPage })))
+export const ProjectPeerContributionPage = lazy(() => import('../../features/peer-eval/ProjectPeerContributionPage').then(m => ({ default: m.ProjectPeerContributionPage })))
+
 export const TaskBoardPage = lazy(() => import('../../features/tasks/pages/TaskBoardPage').then(m => ({ default: m.TaskBoardPage })))
 export const TaskDetailPage = lazy(() => import('../../features/tasks/pages/TaskDetailPage').then(m => ({ default: m.TaskDetailPage })))
 export const ProgressReportsPage = lazy(() => import('../../features/reports/ProgressReportsPage').then(m => ({ default: m.ProgressReportsPage })))
@@ -36,73 +33,66 @@ export const TopicCataloguePage = lazy(() => import('../../features/projects/pag
 export const ProjectRegistrationFormPage = lazy(() => import('../../features/projects/pages/ProjectRegistrationFormPage').then(m => ({ default: m.ProjectRegistrationFormPage })))
 export const ProjectReviewStatusPage = lazy(() => import('../../features/projects/pages/ProjectReviewStatusPage').then(m => ({ default: m.ProjectReviewStatusPage })))
 export const SupervisorSelectionPage = lazy(() => import('../../features/supervisors/pages/SupervisorSelectionPage').then(m => ({ default: m.SupervisorSelectionPage })))
+
 export const LoginPage = lazy(() => import('../../features/auth/pages/LoginPage').then(m => ({ default: m.LoginPage })))
 export const ForgotPasswordPage = lazy(() => import('../../features/auth/pages/SelfServicePages').then(m => ({ default: m.ForgotPasswordPage })))
 export const ProfileSecurityPage = lazy(() => import('../../features/auth/pages/SelfServicePages').then(m => ({ default: m.ProfileSecurityPage })))
 export const ResetPasswordPage = lazy(() => import('../../features/auth/pages/SelfServicePages').then(m => ({ default: m.ResetPasswordPage })))
 export const ProfilePage = lazy(() => import('../../features/auth/pages/ProfilePage').then(m => ({ default: m.ProfilePage })))
+
 export const AcademicStructurePage = lazy(() => import('../../features/academic/pages/AcademicStructurePage').then(m => ({ default: m.AcademicStructurePage })))
 export const AcademicGovernancePage = lazy(() => import('../../features/academic/pages/AcademicGovernancePage').then(m => ({ default: m.AcademicGovernancePage })))
+export const ProfileVerificationsPage = lazy(() => import('../../features/academic/pages/ProfileVerificationsPage').then(m => ({ default: m.ProfileVerificationsPage })))
+export const QualificationVerificationPage = lazy(() => import('../../features/qualifications/pages/QualificationVerificationPage').then(m => ({ default: m.QualificationVerificationPage })))
 export const ProjectPeriodCatalogPage = lazy(() => import('../../features/academic/pages/ProjectPeriodCatalogPage').then(m => ({ default: m.ProjectPeriodCatalogPage })))
 export const PeriodPolicyManagementPage = lazy(() => import('../../features/academic/pages/PeriodPolicyManagementPage').then(m => ({ default: m.PeriodPolicyManagementPage })))
+
 export const AdminWorkspacePage = lazy(() => import('../../features/users/pages/AdminWorkspacePage').then(m => ({ default: m.AdminWorkspacePage })))
 export const AdminRbacPage = lazy(() => import('../../features/users/pages/AdminRbacPage').then(m => ({ default: m.AdminRbacPage })))
 export const AdminUserDetailPage = lazy(() => import('../../features/users/pages/AdminUserDetailPage').then(m => ({ default: m.AdminUserDetailPage })))
 export const AiTelemetryDashboardPage = lazy(() => import('../../features/ai-telemetry/AiTelemetryDashboardPage').then(m => ({ default: m.AiTelemetryDashboardPage })))
+
 export const ProjectReviewPage = lazy(() => import('../../features/projects/pages/ProjectReviewPage').then(m => ({ default: m.ProjectReviewPage })))
 export const ProjectGovernancePage = lazy(() => import('../../features/projects/pages/ProjectGovernancePage').then(m => ({ default: m.ProjectGovernancePage })))
 export const SupervisorMonitoringPage = lazy(() => import('../../features/supervisors/pages/SupervisorMonitoringPage').then(m => ({ default: m.SupervisorMonitoringPage })))
 export const TopicManagementPage = lazy(() => import('../../features/topics/pages/TopicManagementPage').then(m => ({ default: m.TopicManagementPage })))
-export const ColdTemplateManagementPage = lazy(() => import('../../features/cold-templates/ColdTemplateManagementPage').then(m => ({ default: m.ColdTemplateManagementPage })))
 export const RegistrationSourcePage = lazy(() => import('../../features/registration/pages/RegistrationSourcePage').then(m => ({ default: m.RegistrationSourcePage })))
-export const QualificationVerificationPage = lazy(() => import('../../features/qualifications/pages/QualificationVerificationPage').then(m => ({ default: m.QualificationVerificationPage })))
 export const DeliverablesPage = lazy(() => import('../../features/deliverables/DeliverablesPage').then(m => ({ default: m.DeliverablesPage })))
-export const EvaluatorAssignmentsPage = lazy(() => import('../../features/evaluations/EvaluatorAssignmentsPage').then(m => ({ default: m.EvaluatorAssignmentsPage })))
-export const EvaluationWorkspacePage = lazy(() => import('../../features/evaluations/EvaluationWorkspacePage').then(m => ({ default: m.EvaluationWorkspacePage })))
-export const EvaluatorAssignmentDetailPage = lazy(() => import('../../features/evaluations/pages/EvaluatorAssignmentDetailPage').then(m => ({ default: m.EvaluatorAssignmentDetailPage })))
-export const EvaluatorWorkspacePage = lazy(() => import('../../features/evaluations/pages/EvaluatorWorkspacePage').then(m => ({ default: m.EvaluatorWorkspacePage })))
 export const ResultPublicationPage = lazy(() => import('../../features/results/ResultPublicationPage').then(m => ({ default: m.ResultPublicationPage })))
-export const ResultCorrectionsPage = lazy(() => import('../../features/results/ResultCorrectionsPage').then(m => ({ default: m.ResultCorrectionsPage })))
 export const NotificationsPage = lazy(() => import('../../features/notifications/NotificationsPage').then(m => ({ default: m.NotificationsPage })))
 export const PortfolioDashboardPage = lazy(() => import('../../features/dashboard/pages/PortfolioDashboardPage').then(m => ({ default: m.PortfolioDashboardPage })))
 export const SupervisorDashboardPage = lazy(() => import('../../features/dashboard/pages/SupervisorDashboardPage').then(m => ({ default: m.SupervisorDashboardPage })))
+
 export const FinalRequirementsPage = lazy(() => import('../../features/final-submission/FinalSubmissionPage').then(m => ({ default: m.FinalRequirementsPage })))
 export const FinalSubmissionViewerPage = lazy(() => import('../../features/final-submission/FinalSubmissionPage').then(m => ({ default: m.FinalSubmissionViewerPage })))
 export const StudentFinalSubmissionPage = lazy(() => import('../../features/final-submission/FinalSubmissionPage').then(m => ({ default: m.StudentFinalSubmissionPage })))
 export const RubricManagementPage = lazy(() => import('../../features/evaluations/RubricManagementPage').then(m => ({ default: m.RubricManagementPage })))
-export const EvaluatorAssignmentManagementPage = lazy(() => import('../../features/evaluations/EvaluatorAssignmentManagementPage').then(m => ({ default: m.EvaluatorAssignmentManagementPage })))
-export const EvaluationSchemeManagementPage = lazy(() => import('../../features/evaluations/EvaluationSchemeManagementPage').then(m => ({ default: m.EvaluationSchemeManagementPage })))
 export const StudentProjectResultPage = lazy(() => import('../../features/results/StudentProjectResultPage').then(m => ({ default: m.StudentProjectResultPage })))
 export const ProjectContributionsPage = lazy(() => import('../../features/contributions/ProjectContributionsPage').then(m => ({ default: m.ProjectContributionsPage })))
 export const ProjectFilesPage = lazy(() => import('../../features/files/ProjectFilesPage').then(m => ({ default: m.ProjectFilesPage })))
 export const ProjectEvidenceLedgerPage = lazy(() => import('../../features/evidence/ProjectEvidenceLedger').then(m => ({ default: m.ProjectEvidenceLedgerPage })))
 export const ProjectAiPage = lazy(() => import('../../features/ai/ProjectAiPage').then(m => ({ default: m.ProjectAiPage })))
-export const ProjectGatesPage = lazy(() => import('../../features/gates/ProjectGatesPage').then(m => ({ default: m.ProjectGatesPage })))
 export const ProjectWorkingAgreementPage = lazy(() => import('../../features/working-agreement/ProjectWorkingAgreementPage').then(m => ({ default: m.ProjectWorkingAgreementPage })))
-export const ProjectDefensePage = lazy(() => import('../../features/defense/ProjectDefensePage').then(m => ({ default: m.ProjectDefensePage })))
-export const ProjectDefenseManagementPage = lazy(() => import('../../features/defense/ProjectDefensePage').then(m => ({ default: m.ProjectDefenseManagementPage })))
 export const RoomPlannerPage = lazy(() => import('../../features/defense/RoomPlannerPage').then(m => ({ default: m.RoomPlannerPage })))
-export const DefenseSessionChangePage = lazy(() => import('../../features/defense/DefenseSessionChangePage').then(m => ({ default: m.DefenseSessionChangePage })))
-export const ProjectPeerEvaluationPage = lazy(() => import('../../features/peer-eval/ProjectPeerEvaluationPage').then(m => ({ default: m.ProjectPeerEvaluationPage })))
-export const ColdChecklistPage = lazy(() => import('../../features/cold-reports/ColdChecklistPage').then(m => ({ default: m.ColdChecklistPage })))
-export const DepartmentColdChecklistPage = lazy(() => import('../../features/cold-reports/ColdChecklistPage').then(m => ({ default: m.DepartmentColdChecklistPage })))
+
 export const DepartmentProjectRiskPage = lazy(() => import('../../features/ai/DepartmentProjectRiskPage').then(m => ({ default: m.DepartmentProjectRiskPage })))
 export const AcademicKnowledgeManagementPage = lazy(() => import('../../features/ai/AcademicKnowledgeManagementPage').then(m => ({ default: m.AcademicKnowledgeManagementPage })))
 export const AcademicAssistantPage = lazy(() => import('../../features/ai/AcademicAssistantPage').then(m => ({ default: m.AcademicAssistantPage })))
+
+// Department V5.2 screens (4 new Dev 1 pages + hub pages)
 export const DepartmentWorkspacePage = lazy(() => import('../../features/department/pages/DepartmentWorkspacePage').then(m => ({ default: m.DepartmentWorkspacePage })))
 export const DepartmentStudentsPage = lazy(() => import('../../features/department/pages/DepartmentStudentsPage').then(m => ({ default: m.DepartmentStudentsPage })))
+export const DepartmentStudentsUnifiedPage = lazy(() => import('../../features/department/pages/DepartmentStudentsUnifiedPage').then(m => ({ default: m.DepartmentStudentsUnifiedPage })))
 export const DepartmentStudentDetailPage = lazy(() => import('../../features/department/pages/DepartmentStudentDetailPage').then(m => ({ default: m.DepartmentStudentDetailPage })))
+export const DepartmentAcademicSetupPage = lazy(() => import('../../features/department/pages/DepartmentAcademicSetupPage').then(m => ({ default: m.DepartmentAcademicSetupPage })))
+export const DepartmentStageReviewsPage = lazy(() => import('../../features/department/pages/DepartmentStageReviewsPage').then(m => ({ default: m.DepartmentStageReviewsPage })))
+export const DepartmentCouncilProposalsPage = lazy(() => import('../../features/department/pages/DepartmentCouncilProposalsPage').then(m => ({ default: m.DepartmentCouncilProposalsPage })))
 export const PreSemesterSetupHubPage = lazy(() => import('../../features/department/pages/PreSemesterSetupHubPage').then(m => ({ default: m.PreSemesterSetupHubPage })))
 export const AcademicBlueprintManagementPage = lazy(() => import('../../features/academic/pages/AcademicBlueprintManagementPage').then(m => ({ default: m.AcademicBlueprintManagementPage })))
+
 export const ArchivedProjectsPage = lazy(() => import('../../features/projects/pages/ArchivedProjectsPage').then(m => ({ default: m.ArchivedProjectsPage })))
 export const ProjectArchiveViewPage = lazy(() => import('../../features/projects/pages/ProjectArchiveViewPage').then(m => ({ default: m.ProjectArchiveViewPage })))
 export const ReviewGateGovernancePage = lazy(() => import('../../features/review-gates/pages/ReviewGateGovernancePage').then(m => ({ default: m.ReviewGateGovernancePage })))
 export const StudentReviewTimelinePage = lazy(() => import('../../features/review-gates/pages/StudentReviewTimelinePage').then(m => ({ default: m.StudentReviewTimelinePage })))
 export const AssignedGateReviewPage = lazy(() => import('../../features/review-gates/pages/AssignedGateReviewPage').then(m => ({ default: m.AssignedGateReviewPage })))
 export const CalendarAttentionPage = lazy(() => import('../../features/calendar/CalendarAttentionPage').then(m => ({ default: m.CalendarAttentionPage })))
-export const CampusMapPage = lazy(() => import('../../features/campus-map/CampusMapPage').then(m => ({ default: m.CampusMapPage })))
-
-// ChatPage stays a plain static import in router/index.tsx: ChatDock (statically imported
-
-// by AppLayout) also pulls from this same module, so Vite can never actually split it into
-// its own chunk — wrapping it in lazy() here would just be a no-op dynamic import.

@@ -221,7 +221,7 @@ export function ProjectProgressMatrix({
           <div className="p-6">
             <WorkspaceEmptyState
               title={hasActiveFilters ? 'Không tìm thấy đồ án khớp bộ lọc' : 'Chưa có đồ án trong ma trận tiến độ'}
-              message={hasActiveFilters ? 'Thử thay đổi từ khóa hoặc xóa bộ lọc hiện tại.' : 'Các đồ án đang triển khai sẽ xuất hiện tại đây khi cổng kiểm duyệt được kích hoạt.'}
+              message={hasActiveFilters ? 'Thử thay đổi từ khóa hoặc xóa bộ lọc hiện tại.' : 'Các đồ án đang triển khai sẽ xuất hiện tại đây khi Chặng đánh giá được kích hoạt.'}
             />
           </div>
         ) : (
@@ -364,7 +364,7 @@ export function ProjectProgressMatrix({
             {/* Interactive Gate Stepper */}
             <div>
               <div className="flex items-center justify-between gap-2">
-                <h4 className="text-xs font-bold text-ink">Trạng thái các đợt cổng kiểm duyệt</h4>
+                <h4 className="text-xs font-bold text-ink">Trạng thái các Chặng đánh giá</h4>
                 <span className="text-xs text-ink-muted">Nhấp vào từng cổng để điều phối</span>
               </div>
               <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">

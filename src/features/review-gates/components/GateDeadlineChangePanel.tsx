@@ -288,7 +288,7 @@ export function GateDeadlineChangePanel({
         ? `Phê duyệt dời hạn cổng ${req.gateCode}?`
         : `Từ chối đề nghị dời hạn cổng ${req.gateCode}?`,
       description: decision === 'APPROVED'
-        ? 'Các mốc hạn mới sẽ được áp dụng ngay cho cổng kiểm duyệt của đồ án này và thông báo tới nhóm.'
+        ? 'Các mốc hạn mới sẽ được áp dụng ngay cho Chặng đánh giá của đồ án này và thông báo tới nhóm.'
         : 'Đề nghị sẽ được đánh dấu từ chối và giữ nguyên mốc hạn hiện tại của cổng.',
       confirmLabel: decision === 'APPROVED' ? 'Xác nhận phê duyệt' : 'Xác nhận từ chối',
       danger: decision === 'REJECTED',
@@ -328,12 +328,12 @@ export function GateDeadlineChangePanel({
   const showReasonInlineError = Boolean(touched && validation.reasonError)
 
   return (
-    <section aria-label="Đề nghị dời hạn Review Gate" className="rounded-xl border border-hairline bg-card p-5 shadow-xs space-y-4">
+    <section aria-label="Đề nghị điều chỉnh hạn Chặng đánh giá" className="rounded-xl border border-hairline bg-card p-5 shadow-xs space-y-4">
       {confirmationDialog}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-ink">Đề nghị dời hạn cổng kiểm duyệt</h2>
+            <h2 className="text-base font-semibold text-ink">Đề nghị điều chỉnh hạn Chặng đánh giá</h2>
             {pendingCount > 0 && (
               <StatusBadge tone="warning" label={`${pendingCount} chờ Khoa duyệt`} />
             )}
@@ -356,7 +356,7 @@ export function GateDeadlineChangePanel({
 
       {canRequest && gates.length > 0 && eligibleGates.length === 0 && (
         <p className="rounded-lg border border-hairline bg-canvas px-3 py-2 text-xs text-ink-muted">
-          Tất cả các cổng kiểm duyệt của đồ án đã đạt hoặc đã kết thúc — không còn cổng đủ điều kiện gửi đề nghị dời hạn.
+          Tất cả các Chặng đánh giá của đồ án đã đạt hoặc đã kết thúc — không còn Chặng đủ điều kiện gửi đề nghị dời hạn.
         </p>
       )}
 
@@ -373,9 +373,9 @@ export function GateDeadlineChangePanel({
         <form onSubmit={e => void handleSubmit(e)} noValidate className="space-y-4 rounded-xl border border-hairline bg-canvas p-4 text-xs">
           <div className="grid gap-3 sm:grid-cols-12">
             <label className="sm:col-span-12">
-              <span className="font-semibold text-ink">Cổng kiểm duyệt (chỉ hiển thị cổng chưa đạt)</span>
+              <span className="font-semibold text-ink">Chặng đánh giá (chỉ hiển thị Chặng chưa đạt)</span>
               <select
-                aria-label="Chọn cổng kiểm duyệt"
+                aria-label="Chọn Chặng đánh giá"
                 value={selectedGate?.code ?? ''}
                 disabled={busy}
                 onChange={e => handleGateChange(e.target.value)}

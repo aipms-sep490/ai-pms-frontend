@@ -55,7 +55,7 @@ describe('Q-X-18 GateDeadlineChangePanel & DepartmentDeadlineRequestsPanel', () 
 
     // Open form: G1 (PASSED) must be absent; G2 is disabled because it already has a PENDING request; G3 is auto-selected
     fireEvent.click(screen.getByRole('button', { name: 'Đề nghị dời hạn Gate' }))
-    const select = screen.getByLabelText('Chọn cổng kiểm duyệt') as HTMLSelectElement
+    const select = screen.getByLabelText('Chọn Chặng đánh giá') as HTMLSelectElement
     const optionTexts = Array.from(select.options).map(o => o.text)
     expect(optionTexts.some(t => t.includes('G1'))).toBe(false)
     expect(select.value).toBe('G3')

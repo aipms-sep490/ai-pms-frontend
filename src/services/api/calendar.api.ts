@@ -1,7 +1,7 @@
-import { httpGet } from '../http/http-client'
+import { httpGet, httpGetBlob } from '../http/http-client'
 
 export interface BackendCalendarItem {
-  sourceType: 'TASK' | 'MILESTONE' | 'MEETING' | 'DELIVERABLE' | 'FINAL_SUBMISSION' | 'EVALUATION_ASSIGNMENT' | 'PROGRESS_REPORT' | 'REVIEW_GATE' | 'DEFENSE_SESSION' | 'CHECKPOINT'
+  sourceType: 'TASK' | 'MILESTONE' | 'MEETING' | 'DELIVERABLE' | 'FINAL_SUBMISSION' | 'EVALUATION_ASSIGNMENT' | 'PROGRESS_REPORT' | 'REVIEW_GATE' | 'STAGE_REVIEW_SESSION' | 'DEFENSE_SESSION' | 'CHECKPOINT'
   sourceId: number
   projectId: number
   code?: string | null
@@ -23,4 +23,14 @@ export function getScopedCalendar(query: BackendCalendarQuery, signal?: AbortSig
   const params = new URLSearchParams({ from: query.from, to: query.to, pageSize: String(query.pageSize) })
   if (query.cursor) params.set('cursor', query.cursor)
   return httpGet<BackendCalendarPage>(`/calendar?${params.toString()}`, signal)
+}
+
+/** Export personal/scoped calendar in standard iCalendar (.ics) format. */
+export function exportCalendarIcs(params?: { from?: string; to?: string; sourceType?: string }): Promise<Blob> {
+  const qs = new URLSearchParams()
+  if (params?.from) qs.set('from', params.from)
+  if (params?.to) qs.set('to', params.to)
+  if (params?.sourceType && params.sourceType !== 'ALL') qs.set('sourceType', params.sourceType)
+  const suffix = qs.toString() ? `?${qs.toString()}` : ''
+  return httpGetBlob(`/calendar/export.ics${suffix}`)
 }

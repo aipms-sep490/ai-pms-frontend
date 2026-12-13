@@ -506,7 +506,7 @@ export function DepartmentWorkspacePage() {
               Kế hoạch học vụ và chính sách đào tạo
             </h2>
             <p className="mt-1 text-xs text-ink-muted">
-              Quản trị thời gian mở các kỳ đồ án, thiết lập mẫu cổng kiểm duyệt theo ngành và bộ tiêu chí đánh giá.
+              Quản trị thời gian mở các kỳ đồ án, thiết lập mẫu Chặng đánh giá theo ngành và bộ tiêu chí đánh giá.
             </p>
           </div>
         </div>
@@ -579,7 +579,7 @@ export function DepartmentWorkspacePage() {
               <Link className="flex min-h-11 items-center justify-between rounded-lg px-3 py-2 text-xs font-semibold text-ink transition-colors hover:bg-primary-subtle hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" to="/academic/review-gates">
                 <span className="flex items-center gap-2">
                   <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">rule_settings</span>
-                  Chính sách cổng kiểm duyệt
+                  Chính sách Chặng đánh giá
                 </span>
                 <span className="material-symbols-outlined text-[16px] text-ink-muted" aria-hidden="true">arrow_forward</span>
               </Link>

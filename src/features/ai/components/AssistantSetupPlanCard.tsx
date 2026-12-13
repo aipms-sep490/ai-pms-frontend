@@ -1064,7 +1064,7 @@ export function AssistantRubricSetupCard({
           Giai đoạn
           <select value={evaluationStage} disabled={busy} onChange={e => { idempotencyKey.current = makeUuid(); setEvaluationStage(e.target.value) }}>
             <option value="ON_GOING">Đánh giá quá trình</option>
-            <option value="COLD">Chấm nguội</option>
+            <option value="COLD">Hồ sơ cuối kỳ</option>
             <option value="DEFENSE">Bảo vệ</option>
           </select>
         </label>

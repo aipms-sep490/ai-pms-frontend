@@ -56,7 +56,7 @@ describe('SupervisorProjectWorkspacePage', () => {
     expect(screen.getByRole('link', { name: /Đóng góp/ }).getAttribute('href')).toBe('/supervisor/projects/9/contributions')
     expect(screen.getByRole('link', { name: /Bàn giao cuối/ }).getAttribute('href')).toBe('/supervisor/projects/9/final-submission')
     expect(screen.queryByRole('button', { name: /tạo công việc|tạo mốc|nộp báo cáo/i })).toBeNull()
-    expect(screen.queryByRole('link', { name: /Đánh giá/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /Phản biện Chặng/ })).toBeNull()
   })
 
   it('shows Evaluation entry only after the Backend-scoped evaluator assignment is present', () => {
@@ -64,7 +64,7 @@ describe('SupervisorProjectWorkspacePage', () => {
     operational.useSupervisorOperationalSummary.mockReturnValue(state({ evaluator: ready(true) }))
     review.useSupervisorProgressReview.mockReturnValue({ attention: ready({ overdueTasks: [], blockedTasks: [] }), reload: vi.fn() })
     render(<MemoryRouter><SupervisorProjectWorkspacePage /></MemoryRouter>)
-    expect(screen.getByRole('link', { name: /Đánh giá/ }).getAttribute('href')).toBe('/evaluator/workspace')
+    expect(screen.getByRole('link', { name: /Phản biện Chặng/ }).getAttribute('href')).toBe('/lecturer/stage-reviews')
   })
 
 })

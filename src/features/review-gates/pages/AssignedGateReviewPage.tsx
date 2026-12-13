@@ -93,9 +93,8 @@ export function AssignedGateReviewPage() {
     <WorkspacePage
       size="wide"
       className="review-gates-surface space-y-5"
-      eyebrow="Hội đồng thẩm định"
-      title="Thẩm định tiến trình đồ án"
-      description="Xem xét minh chứng học thuật theo phiên bản được nộp, đối chiếu tiêu chí và đưa ra quyết định thẩm định chính thức."
+      title="Phản biện Chặng (1–3)"
+      description="Xem trực tiếp tài liệu minh chứng theo phiên bản đã nộp và ghi nhận kết luận phản biện Chặng."
       action={<Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" disabled={loading} onClick={() => void loadAssignments()} />}
     >
       <ReviewGatesMockNotice />
@@ -120,9 +119,9 @@ export function AssignedGateReviewPage() {
       {hasLoaded && (
         <StatTileRow
           tiles={[
-            { icon: 'fact_check', label: 'Tổng đợt phân công', value: totalCount, hero: true, caption: 'Các đồ án được giao thẩm định.' },
-            { icon: 'pending_actions', label: 'Đang chờ quyết định', value: assignments.filter(a => a.status === 'PENDING_REVIEW' || a.status === 'IN_REVIEW').length, tone: 'warning', caption: 'Cần xem minh chứng và kết luận trên trang này.' },
-            { icon: 'verified', label: 'Đã đạt (Passed)', value: assignments.filter(a => a.latestDecision === 'PASSED').length, tone: 'success', caption: 'Đã thẩm định đạt trên trang này.' },
+            { icon: 'fact_check', label: 'Tổng phiên được giao', value: totalCount, hero: true, caption: 'Các đồ án được phân công Phản biện Chặng.' },
+            { icon: 'pending_actions', label: 'Đang chờ kết luận', value: assignments.filter(a => a.status === 'PENDING_REVIEW' || a.status === 'IN_REVIEW').length, tone: 'warning', caption: 'Cần xem tài liệu và ghi nhận kết luận.' },
+            { icon: 'verified', label: 'Đạt Chặng', value: assignments.filter(a => a.latestDecision === 'PASSED').length, tone: 'success', caption: 'Đã xác nhận đạt.' },
             { icon: 'edit_note', label: 'Yêu cầu chỉnh sửa', value: assignments.filter(a => a.latestDecision === 'REVISION_REQUIRED').length, tone: 'danger', caption: 'Nhóm cần bổ sung và nộp lại.' },
           ]}
         />

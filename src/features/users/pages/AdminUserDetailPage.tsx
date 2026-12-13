@@ -509,7 +509,7 @@ export function AdminUserDetailPage() {
                     <ul className="space-y-1 text-xs text-ink">
                       <li>• Nhóm / Đồ án sinh viên: <strong>{lockModal.obligations.teamMemberships.length}</strong></li>
                       <li>• Hướng dẫn (GVHD / Mentor): <strong>{lockModal.obligations.supervisions.length}</strong></li>
-                      <li>• Phản biện cổng kiểm duyệt đang mở: <strong>{lockModal.obligations.gateReviews.length}</strong></li>
+                      <li>• Phản biện Chặng đánh giá đang mở: <strong>{lockModal.obligations.gateReviews.length}</strong></li>
                       <li>• Hội đồng chấm (Cold/Defense) &amp; Phúc khảo đang mở: <strong>{lockModal.obligations.evaluationsAndAppeals.length}</strong></li>
                     </ul>
                     <div className="max-h-36 overflow-y-auto rounded-lg border border-hairline bg-card p-2 text-xs">

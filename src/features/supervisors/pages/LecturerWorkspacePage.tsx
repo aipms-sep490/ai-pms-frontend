@@ -2,10 +2,8 @@ import { formatMeetingTime } from '../../meetings/meeting-utils'
 import './lecturer-workspace.css'
 import { displayLabel } from '../../../components/ui/display-label'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { env } from '../../../app/config/env'
-import { getMyAssignedAppeals, type ResultCorrectionRequest } from '../../results/result-correction-api'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Button } from '../../../components/ui/Button'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
@@ -21,7 +19,7 @@ import { useSupervisorInbox } from '../hooks/useSupervisorInbox'
 import { useSupervisorProjectSummaries, type SupervisorProjectResource } from '../hooks/useSupervisorProjectSummaries'
 import { projectStatusLabel } from '../../projects/utils/project-status'
 
-type WorkspaceTab = 'projects' | 'requests' | 'leader-changes' | 'appeals'
+type WorkspaceTab = 'projects' | 'requests' | 'leader-changes'
 type ProjectStatusFilter = 'ALL' | 'ACTIVE' | 'FINALSUBMISSION' | 'COMPLETED' | 'OTHER'
 type ProjectRoleFilter = 'ALL' | 'PRIMARY' | 'MENTOR' | 'CO'
 type ProjectSort = 'default' | 'attention' | 'title'
@@ -37,9 +35,9 @@ function requestRoleMeta(
     const majorLabel = request.majorId != null ? majorNames.get(request.majorId) : undefined
     return {
       isMentor: true,
-      badgeLabel: majorLabel ? `Mentor chuyên ngành · ${majorLabel}` : 'Mentor chuyên ngành',
-      modalAcceptTitle: majorLabel ? `Nhận làm Mentor chuyên ngành (${majorLabel})?` : 'Nhận làm Mentor chuyên ngành?',
-      modalRejectTitle: majorLabel ? `Từ chối lời mời Mentor chuyên ngành (${majorLabel})?` : 'Từ chối lời mời Mentor chuyên ngành?',
+      badgeLabel: majorLabel ? `Cố vấn chuyên ngành · ${majorLabel}` : 'Cố vấn chuyên ngành',
+      modalAcceptTitle: majorLabel ? `Nhận làm Cố vấn chuyên ngành (${majorLabel})?` : 'Nhận làm Cố vấn chuyên ngành?',
+      modalRejectTitle: majorLabel ? `Từ chối lời mời Cố vấn chuyên ngành (${majorLabel})?` : 'Từ chối lời mời Cố vấn chuyên ngành?',
     }
   }
   return {
@@ -94,19 +92,6 @@ export function LecturerWorkspacePage() {
   const [pendingDecision, setPendingDecision] = useState<PendingDecision | null>(null)
   const [decisionNote, setDecisionNote] = useState('')
   const [detailTarget, setDetailTarget] = useState<{ projectId: number; requestId?: number } | null>(null)
-  const [assignedAppeals, setAssignedAppeals] = useState<ResultCorrectionRequest[]>([])
-  const [appealsLoading, setAppealsLoading] = useState(false)
-
-  useEffect(() => {
-    if (!env.resultCorrectionEnabled) return
-    const controller = new AbortController()
-    setAppealsLoading(true)
-    void getMyAssignedAppeals(1, 50, controller.signal)
-      .then(res => { if (!controller.signal.aborted) setAssignedAppeals(res.items ?? []) })
-      .catch(() => { if (!controller.signal.aborted) setAssignedAppeals([]) })
-      .finally(() => { if (!controller.signal.aborted) setAppealsLoading(false) })
-    return () => controller.abort()
-  }, [])
 
   const pendingRequestCount = useMemo(
     () => inbox.requests.filter((r) => r.status === 'PENDING').length,
@@ -268,7 +253,7 @@ export function LecturerWorkspacePage() {
   const requestActiveChips = [
     ...(requestSearch.trim() ? [{ id: 'search', label: 'Từ khóa', value: requestSearch.trim() }] : []),
     ...(requestStatus !== 'ALL' ? [{ id: 'status', label: 'Trạng thái', value: displayLabel(requestStatus) }] : []),
-    ...(requestRole !== 'ALL' ? [{ id: 'role', label: 'Vai trò mời', value: requestRole === 'PRIMARY' ? 'GVHD chính' : 'Mentor chuyên ngành' }] : []),
+    ...(requestRole !== 'ALL' ? [{ id: 'role', label: 'Vai trò mời', value: requestRole === 'PRIMARY' ? 'GVHD chính' : 'Cố vấn chuyên ngành' }] : []),
   ]
 
   if (inbox.error?.kind === 'authentication') return <p className="p-6"><Link to="/login">Đăng nhập lại để tiếp tục.</Link></p>
@@ -277,23 +262,18 @@ export function LecturerWorkspacePage() {
     <WorkspacePage
       size="wide"
       className="lecturer-workspace space-y-6"
-      title="Hướng dẫn đồ án"
-      eyebrow="Giảng viên hướng dẫn"
-      description="Theo dõi tiến độ, góp ý cho nhóm và xử lý các đề nghị hướng dẫn."
+      title="Đồ án phụ trách"
+      description="Hợp nhất danh sách đồ án hướng dẫn chính, Cố vấn chuyên ngành và yêu cầu hướng dẫn."
       action={
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="secondary" size="sm" icon="refresh" aria-label="Làm mới" disabled={inbox.loading} onClick={() => void inbox.refresh()} />
-          <Link to="/lecturer/topics" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3.5 py-1.5 text-xs font-semibold text-ink-soft hover:border-primary hover:bg-primary-subtle hover:text-primary">
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">lightbulb</span>
-            Đề xuất đề tài
+          <Link to="/lecturer/availability" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3.5 py-1.5 text-xs font-semibold text-ink-soft hover:border-primary hover:bg-primary-subtle hover:text-primary">
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">event_busy</span>
+            Lịch bận cá nhân
           </Link>
-          <Link to="/review/gate-assignments" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3.5 py-1.5 text-xs font-semibold text-ink-soft hover:border-primary hover:bg-primary-subtle hover:text-primary">
+          <Link to="/lecturer/stage-reviews" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3.5 py-1.5 text-xs font-semibold text-ink-soft hover:border-primary hover:bg-primary-subtle hover:text-primary">
             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">fact_check</span>
-            Cổng thẩm định
-          </Link>
-          <Link to="/evaluator/workspace" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3.5 py-1.5 text-xs font-semibold text-ink-soft hover:border-primary hover:bg-primary-subtle hover:text-primary">
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">grading</span>
-            Đánh giá đồ án
+            Phản biện Chặng
           </Link>
         </div>
       }
@@ -317,7 +297,6 @@ export function LecturerWorkspacePage() {
           { id: 'projects' as const, label: 'Đồ án đang hướng dẫn', icon: 'folder_managed', count: assignedProjects.length },
           { id: 'requests' as const, label: 'Yêu cầu hướng dẫn', icon: 'mail', count: pendingRequestCount > 0 ? pendingRequestCount : null, badgeTone: pendingRequestCount > 0 ? 'warning' : 'default' },
           { id: 'leader-changes' as const, label: 'Đề nghị đổi trưởng nhóm', icon: 'manage_accounts', count: leaderChangeRequests.length > 0 ? leaderChangeRequests.length : null, badgeTone: leaderChangeRequests.length > 0 ? 'warning' : 'default' },
-          ...(env.resultCorrectionEnabled ? [{ id: 'appeals' as const, label: 'Đơn phúc khảo được giao', icon: 'gavel', count: assignedAppeals.filter(a => a.status === 'PENDING' || a.status === 'UNDER_REVIEW').length || null, badgeTone: 'warning' as const }] : []),
         ]}
       />
 
@@ -483,7 +462,7 @@ export function LecturerWorkspacePage() {
               {canOpen ? <nav className="lecturer-project-actions" aria-label={`Chức năng đồ án ${project?.code ?? assignment.projectId}`}>
                 <Link className="lecturer-action lecturer-action-primary" to={`/supervisor/projects/${assignment.projectId}/workspace`}>Tổng quan đồ án <span aria-hidden="true">→</span></Link>
                 <Link className="lecturer-action" to={`/supervisor/projects/${assignment.projectId}/tasks`}>Công việc</Link>
-                <Link className="lecturer-action" to={`/supervisor/projects/${assignment.projectId}/review-gates`}>Cổng kiểm duyệt</Link>
+                <Link className="lecturer-action" to={`/supervisor/projects/${assignment.projectId}/review-gates`}>Đánh giá Chặng</Link>
                 <Link className="lecturer-action" to={`/supervisor/projects/${assignment.projectId}/reports`}>Báo cáo tiến độ</Link>
                 <Link className="lecturer-action" to={`/supervisor/projects/${assignment.projectId}/meetings`}>Lịch họp</Link>
                 <Link className="lecturer-action" to={`/supervisor/projects/${assignment.projectId}/deliverables`}>Hạng mục cần nộp</Link>
@@ -534,7 +513,7 @@ export function LecturerWorkspacePage() {
                   <select aria-label="Vai trò lời mời" value={requestRole} onChange={(e) => setRequestRole(e.target.value as RequestRoleFilter)} className="ft-select">
                     <option value="ALL">Mọi vai trò</option>
                     <option value="PRIMARY">GVHD chính</option>
-                    <option value="MENTOR">Mentor chuyên ngành</option>
+                    <option value="MENTOR">Cố vấn chuyên ngành</option>
                   </select>
                 </label>
               }
@@ -754,44 +733,6 @@ export function LecturerWorkspacePage() {
               onPage={leaderChangePager.setPage}
               onPageSizeChange={leaderChangePager.setPageSize}
             />
-          )}
-        </section>
-      )}
-
-      {activeTab === 'appeals' && (
-        <section className="rounded-2xl border border-hairline bg-card p-5 shadow-xs space-y-4">
-          <div>
-            <h2 className="text-lg font-bold text-ink">Đơn phúc khảo &amp; đính chính được giao</h2>
-            <p className="mt-1 text-xs text-ink-muted">Danh sách đơn phúc khảo bạn được phân công thẩm định độc lập hoặc cần phản hồi đính chính điểm quá trình 20%.</p>
-          </div>
-          {appealsLoading ? (
-            <ListLoading label="Đang tải danh sách đơn phúc khảo…" />
-          ) : assignedAppeals.length === 0 ? (
-            <WorkspaceEmptyState title="Chưa có đơn phúc khảo được giao" message="Khi Khoa phân công thẩm định phúc khảo hoặc có yêu cầu đính chính điểm quá trình 20%, đơn sẽ xuất hiện tại đây." />
-          ) : (
-            <ul className="divide-y divide-hairline">
-              {assignedAppeals.map((appeal) => (
-                <li key={appeal.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-sm">
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <strong className="text-ink">{appeal.studentName ?? displayLabel(appeal.targetType)}</strong>
-                      <StatusBadge tone={appeal.status === 'ACCEPTED' ? 'success' : appeal.status === 'REJECTED' ? 'danger' : 'warning'} label={displayLabel(appeal.status)} />
-                      {appeal.appealKind && <span className="rounded-full border border-hairline bg-canvas px-2 py-0.5 text-xs text-ink-muted">{displayLabel(appeal.appealKind)}</span>}
-                    </div>
-                    <p className="text-xs text-ink-soft">
-                      Thành phần: {appeal.componentNames?.length ? appeal.componentNames.join(', ') : (appeal.componentName ?? 'Kết quả đồ án')} · Phiên bản v{appeal.resultVersion}
-                    </p>
-                    <p className="text-xs text-ink-muted line-clamp-2">{appeal.reason}</p>
-                  </div>
-                  <Link
-                    to={`/review/projects/${appeal.projectId}/corrections?request=${appeal.id}`}
-                    className="inline-flex min-h-10 shrink-0 items-center rounded-lg bg-primary px-3.5 text-xs font-semibold text-white hover:bg-primary-hover"
-                  >
-                    Mở xử lý đơn →
-                  </Link>
-                </li>
-              ))}
-            </ul>
           )}
         </section>
       )}

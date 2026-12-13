@@ -368,7 +368,7 @@ export function OnlineGateSchedulerPanel({
             <h2 className="text-base font-bold text-ink">1. Chọn cổng &amp; khoảng ngày xếp lịch tự động</h2>
             <p className="text-xs text-ink-muted">Trưởng bộ môn chỉ cần chọn cổng và ngày (có thể chọn cùng 1 ngày), hệ thống lo toàn bộ việc chia ca hợp lý.</p>
           </div>
-          <div className="inline-flex rounded-lg border border-hairline bg-canvas p-1 text-xs" role="group" aria-label="Chọn cổng Review Gate">
+          <div className="inline-flex rounded-lg border border-hairline bg-canvas p-1 text-xs" role="group" aria-label="Chọn Chặng đánh giá">
             {([1, 2, 3] as const).map(seq => (
               <button
                 key={seq}
@@ -710,7 +710,7 @@ export function OnlineGateSchedulerPanel({
         {!publishedLoading && !publishedError && filteredPublished.length === 0 && (
           <p className="rounded-xl border border-hairline bg-canvas p-6 text-center text-xs text-ink-muted">
             {published.length === 0
-              ? 'Chưa có phiên họp Online Review Gate nào được công bố trong kỳ này. Hãy bấm "Tự động xếp lịch Online · Xem trước" ở trên.'
+              ? 'Chưa có phiên họp trực tuyến đánh giá Chặng nào được công bố trong kỳ này. Hãy bấm "Tự động xếp lịch Online · Xem trước" ở trên.'
               : 'Không tìm thấy phiên họp nào khớp bộ lọc.'}
           </p>
         )}

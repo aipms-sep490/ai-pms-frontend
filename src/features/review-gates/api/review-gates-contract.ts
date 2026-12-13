@@ -69,6 +69,6 @@ export function toTemplateRequest(template: ReviewGateTemplate) {
 }
 
 export function requireGateToken(token?: string): string {
-  if (!token) throw new Error('Vui lòng tải lại dữ liệu để lấy phiên bản Review Gate mới nhất.')
+  if (!token) throw new Error('Vui lòng tải lại dữ liệu để lấy phiên bản Chặng đánh giá mới nhất.')
   return token
 }

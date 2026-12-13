@@ -10,13 +10,11 @@ export function contextualNavigation(path: string, role: string) {
     const base = `/department/projects/${dept[1]}`
     const areas = [
       ['governance', 'Điều phối đồ án', 'account_tree'],
-      ['evaluation-schemes', 'Phương án đánh giá', 'tune'],
-      ['evaluators', 'Phân công người chấm', 'grading'],
       ['final-requirements', 'Yêu cầu bàn giao', 'rule'],
-      ['final-submission', 'Gói bàn giao cuối', 'inventory_2'],
-      ['files', 'Kho tệp đồ án', 'folder_open'],
+      ['final-submission', 'Bàn giao cuối kỳ', 'inventory_2'],
+      ['files', 'Kho tài liệu đồ án', 'folder_open'],
       ['contributions', 'Đóng góp thành viên', 'diversity_3'],
-      ['result', 'Công bố kết quả đồ án', 'workspace_premium'],
+      ['result', 'Kết quả đồ án', 'workspace_premium'],
     ]
     return areas.map(([suffix, title, icon]) => ({ id: `context-dept-${suffix}`, path: `${base}/${suffix}`, title, icon }))
   }
