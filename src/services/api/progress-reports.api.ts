@@ -2,6 +2,7 @@ import { httpGet, httpPost, httpPut } from '../http/http-client'
 import type { PagedResult } from '../../types/backend'
 import type { CreateReport, ProgressReport, ReportContent, ReportDetail, ReportFeedback, ReportStatus, ReportType } from '../../features/reports/report-types'
 import type { ProjectFile } from '../../features/files/project-files-api'
+import type { WeeklyFocusComparisonDto } from './weekly-focus.api'
 
 export { getReportingCycles } from '../../features/projects/api/project-governance-api'
 export type { ReportingCycle } from '../../features/projects/api/project-governance-api'
@@ -38,6 +39,7 @@ export interface ProgressReportPrefill {
   }
   evidence: Array<{ type: string; id: number; title: string; status: string }>
   insufficientData: boolean
+  weeklyFocusComparison?: WeeklyFocusComparisonDto | null
 }
 export const getProgressReportPrefill = (projectId: number, progressReportPeriodId?: number, signal?: AbortSignal) =>
   httpGet<ProgressReportPrefill>(`/projects/${projectId}/progress-reports/prefill${progressReportPeriodId ? `?progressReportPeriodId=${progressReportPeriodId}` : ''}`, signal)

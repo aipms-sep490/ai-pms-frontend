@@ -6,6 +6,46 @@ export interface ChatPerson { userId: string; fullName: string; lastReadSequence
 export interface ChatAttachment { id: string; fileName: string; contentType: string; sizeBytes: number; sha256: string }
 /** One emoji aggregate on a message. `reactedByMe` lets the UI render the current user's own reaction. */
 export interface ChatReaction { emoji: string; count: number; reactedByMe: boolean }
+export interface ChatMessageLink {
+  id: number
+  linkType: 'TASK' | 'DECISION' | 'TASK_EVIDENCE' | string
+  targetId: number
+  secondaryTaskId: number | null
+  targetLabel: string | null
+  liveStatus: string | null
+  targetCode: string | null
+}
+export interface PromoteMessageToTaskRequest {
+  title: string
+  milestoneId: number
+  description?: string | null
+  sprintId?: number | null
+  assigneeUserIds?: number[]
+  priority?: string | null
+  dueAt?: string | null
+  pinWeeklyFocus?: boolean
+  weekStartDate?: string | null
+}
+export interface PromoteMessageToDecisionRequest {
+  title: string
+  content?: string | null
+}
+export interface PromoteMessageToEvidenceRequest {
+  attachmentId: string
+  taskId: number
+}
+export interface ProjectDecisionSummary {
+  id: number
+  sourceType: 'MEETING' | 'CHAT' | 'MANUAL' | string
+  meetingId: number | null
+  sourceConversationId: number | null
+  sourceMessageId: number | null
+  title: string
+  content: string
+  decidedBy: number
+  decidedByName: string
+  decidedAt: string
+}
 export interface ChatMessage {
   id: string; conversationId: string; sequence: string; senderId: string; senderName: string
   clientMessageId: string; body: string | null; createdAt: string; editedAt: string | null
@@ -13,7 +53,7 @@ export interface ChatMessage {
   reply: { id: string; body: string | null; unavailable: boolean } | null
   canEdit: boolean; canRecall: boolean
   /** Optional until the backend ships them; absent renders as a plain text message. */
-  attachments?: ChatAttachment[]; reactions?: ChatReaction[]
+  attachments?: ChatAttachment[]; reactions?: ChatReaction[]; links?: ChatMessageLink[]
 }
 export interface ChatConversation {
   id: string; kind: string; title: string; status: string; teamId: string | null; projectId: string | null
@@ -64,6 +104,14 @@ export const chatApi = {
   mute: (id: string, mutedUntil: string | null) => httpPut<ChatConversation>(`${root}/conversations/${id}/mute`, { mutedUntil }),
   aiSummary: (id: string, messageCount?: number) => httpPost<ChatAiSummary>(`${root}/conversations/${id}/ai/summary`, messageCount ? { messageCount } : {}),
   aiAssist: (id: string, body: ChatAiAssistRequest) => httpPost<ChatAiAssistResult>(`${root}/conversations/${id}/ai/assist`, body),
+  promoteTask: (conversationId: string, messageId: string, body: PromoteMessageToTaskRequest) =>
+    httpPost<ChatMessageLink, PromoteMessageToTaskRequest>(`${root}/conversations/${conversationId}/messages/${messageId}/promote-task`, body),
+  promoteDecision: (conversationId: string, messageId: string, body: PromoteMessageToDecisionRequest) =>
+    httpPost<ChatMessageLink, PromoteMessageToDecisionRequest>(`${root}/conversations/${conversationId}/messages/${messageId}/promote-decision`, body),
+  promoteEvidence: (conversationId: string, messageId: string, body: PromoteMessageToEvidenceRequest) =>
+    httpPost<ChatMessageLink, PromoteMessageToEvidenceRequest>(`${root}/conversations/${conversationId}/messages/${messageId}/promote-evidence`, body),
+  projectDecisions: (projectId: number | string, signal?: AbortSignal) =>
+    httpGet<ProjectDecisionSummary[]>(`/projects/${projectId}/decisions`, signal),
 }
 
 export function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {

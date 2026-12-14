@@ -177,6 +177,13 @@ export const ERROR_CODE_MAP: Record<string, string> = {
   MENTOR_MKT_REVIEW_REQUIRED: 'Đang chờ Cố vấn chuyên ngành Marketing kiểm tra phần Marketing trước khi GVHD chính xác nhận.',
   DEFENSE_NOT_ELIGIBLE: 'Đồ án chưa đủ điều kiện tham gia Hội đồng bảo vệ theo kết quả Chặng 3.',
   BOX_VOTING_SUM_INVALID: 'Tổng điểm phân bổ Đánh giá chéo nội bộ không khớp hạn mức quy định.',
+
+  // V5.3 Seamless Execution WorkflowErrorCodes
+  BROADCAST_PROJECT_OUT_OF_SCOPE: 'Một hoặc nhiều nhóm được chọn không thuộc phạm vi đồ án bạn đang hướng dẫn.',
+  ANNOTATION_ALREADY_PUBLISHED: 'Ghi chú tài liệu này đã được công bố nên không thể xóa hoặc sửa nội dung gốc.',
+  CHAT_MESSAGE_NOT_PROMOTABLE: 'Tin nhắn này không đủ điều kiện chuyển đổi (chỉ hỗ trợ tin nhắn còn hiệu lực trong kênh nhóm đồ án).',
+  WEEKLY_FOCUS_LIMIT_EXCEEDED: 'Đã đạt giới hạn tối đa số công việc trọng tâm trong tuần (tối đa 5 mục do sinh viên ghim hoặc 7 mục toàn nhóm).',
+  STREAM_PDF_UNSUPPORTED: 'Định dạng tệp này không hỗ trợ chuyển đổi sang PDF trực tuyến để tô đen.',
 }
 
 export function hasMappedHttpErrorCode(code: string | null | undefined): boolean {

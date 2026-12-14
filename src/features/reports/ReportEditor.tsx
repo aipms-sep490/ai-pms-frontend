@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { getProgressReportPrefill } from '../../services/api/progress-reports.api'
 import type { ReportingCycle } from '../../services/api/progress-reports.api'
+import type { WeeklyFocusComparisonDto } from '../../services/api/weekly-focus.api'
+import { WeeklyFocusComparisonCard } from './components/WeeklyFocusComparisonCard'
 import type { AssistantDraft } from '../ai/academic-ai-api'
 import { ProgressReportAiDraftBar } from '../ai-suite/ProgressReportAiDraftBar'
 import { utcTimestamp } from '../execution/execution-utils'
@@ -95,6 +97,7 @@ export function ReportEditor({
   const [suggestedKeys, setSuggestedKeys] = useState<Array<SuggestedFieldKey>>([])
   const [preservedAcrossPeriod, setPreservedAcrossPeriod] = useState(false)
   const [aiDraftApplied, setAiDraftApplied] = useState(Boolean(initialDraft && !report))
+  const [prefillComparison, setPrefillComparison] = useState<WeeklyFocusComparisonDto | null>(report?.weeklyFocusComparison ?? null)
   const suggestedKeysRef = useRef<Array<SuggestedFieldKey>>([])
   const touchedKeys = useRef(new Set<SuggestedFieldKey>(
     SUGGESTED_FIELD_KEYS.filter(key => Boolean(key === 'summary' ? initialDraft?.description : initialDraft?.report?.[key])),
@@ -116,6 +119,7 @@ export function ReportEditor({
     }, 2000)
     void getProgressReportPrefill(projectId, periodId, controller.signal).then(prefill => {
       if (controller.signal.aborted) return
+      setPrefillComparison(prefill.weeklyFocusComparison ?? null)
       const nextKeys = SUGGESTED_FIELD_KEYS.filter(
         key => !touchedKeys.current.has(key) && Boolean(prefill.suggested[key]),
       )
@@ -471,6 +475,17 @@ export function ReportEditor({
             </p>
           )}
         </div>
+
+        {(prefillComparison ?? report?.weeklyFocusComparison) && (
+          <WeeklyFocusComparisonCard
+            comparison={(prefillComparison ?? report?.weeklyFocusComparison)!}
+            frozen={Boolean(report && report.status !== 'DRAFT')}
+            onApplyCarryOverToBlockers={(text) => {
+              const current = (values.blockers ?? '').trim()
+              update('blockers', current ? `${current}\n${text}` : text)
+            }}
+          />
+        )}
 
         {/* STEP 3: 7 form input fields organized in 4 clean section cards (DECISIONS.md Q4) */}
         <div className="report-sections-stack">

@@ -18,6 +18,13 @@ import { SprintBacklogPanel } from '../components/SprintBacklogPanel'
 import { TaskDetailModal } from '../components/TaskDetailModal'
 import { UndoableToast } from '../../../components/ui/ExecutionControls'
 import { handoffFlagShortLabel } from '../../../services/api/project-labels.api'
+import {
+  getWeeklyFocus,
+  pinWeeklyFocusTask,
+  unpinWeeklyFocusTask,
+  type WeeklyFocusTaskDto,
+  type WeeklyFocusWeekDto,
+} from '../../../services/api/weekly-focus.api'
 import type { AssistantDraft } from '../../ai/academic-ai-api'
 import { readActionDraft } from '../../ai/assistant-action-draft'
 import './task-board.css'
@@ -81,6 +88,9 @@ export function TaskBoardPage() {
   const priority = Object.hasOwn(priorityLabels, params.get('priority') ?? '') ? params.get('priority')! : ''
   const search = params.get('search') ?? ''
   const overdue = params.get('overdue') === 'true'
+  const focusOnly = params.get('focus') === 'true'
+  const [weeklyFocus, setWeeklyFocus] = useState<WeeklyFocusWeekDto | null>(null)
+  const [focusBusyIds, setFocusBusyIds] = useState<Set<number>>(() => new Set())
   const showMajorFilter = env.taskMajorFilterEnabled && (project.majors?.length ?? 0) > 1
   const majorId = showMajorFilter ? positiveId(params.get('major')) : undefined
   const disciplineRole = showMajorFilter && disciplineRoles.includes(params.get('role') as (typeof disciplineRoles)[number])
@@ -456,8 +466,64 @@ export function TaskBoardPage() {
     if (!creating && restoreCreateFocus.current) { createRef.current?.focus(); restoreCreateFocus.current = false }
   }, [creating])
 
+  useEffect(() => {
+    const controller = new AbortController()
+    void getWeeklyFocus(project.id, undefined, controller.signal)
+      .then(res => { if (!controller.signal.aborted) setWeeklyFocus(res) })
+      .catch(() => { /* optional weekly focus summary */ })
+    return () => controller.abort()
+  }, [project.id, revision])
+
+  const weeklyFocusMap = useMemo(() => {
+    const map = new Map<number, WeeklyFocusTaskDto>()
+    for (const item of weeklyFocus?.items ?? []) map.set(item.taskId, item)
+    return map
+  }, [weeklyFocus])
+
+  async function toggleWeeklyFocus(task: TaskDto) {
+    if (focusBusyIds.has(task.id) || access.readOnly || task.status === 'CANCELLED') return
+    const existing = weeklyFocusMap.get(task.id)
+    const isSupervisorPinned = existing && existing.pinnedByRole !== 'STUDENT'
+    if (existing && isSupervisorPinned && access.actor === 'student') {
+      showToast({ message: 'Sinh viên không thể tự bỏ sao việc do GVHD/Cố vấn ghim.', tone: 'warning' })
+      return
+    }
+    setFocusBusyIds(prev => new Set(prev).add(task.id))
+    const snapshot = weeklyFocus
+    try {
+      if (existing) {
+        if (weeklyFocus) {
+          setWeeklyFocus({
+            ...weeklyFocus,
+            items: weeklyFocus.items.filter(i => i.taskId !== task.id),
+            totalCount: Math.max(0, weeklyFocus.totalCount - 1),
+            studentPinnedCount: existing.pinnedByRole === 'STUDENT' ? Math.max(0, weeklyFocus.studentPinnedCount - 1) : weeklyFocus.studentPinnedCount,
+            supervisorPinnedCount: existing.pinnedByRole !== 'STUDENT' ? Math.max(0, weeklyFocus.supervisorPinnedCount - 1) : weeklyFocus.supervisorPinnedCount,
+          })
+        }
+        await unpinWeeklyFocusTask(project.id, task.id, weeklyFocus?.weekStartDate)
+        showToast({ message: `Đã bỏ sao Trọng tâm tuần: ${task.title}`, tone: 'info' })
+      } else {
+        const pinned = await pinWeeklyFocusTask(project.id, { taskId: task.id, weekStartDate: weeklyFocus?.weekStartDate })
+        const updated = await getWeeklyFocus(project.id, { weekStartDate: pinned.weekStartDate })
+        setWeeklyFocus(updated)
+        showToast({ message: `Đã gắn ★ Trọng tâm tuần: ${task.title}`, tone: 'success' })
+      }
+    } catch (err) {
+      setWeeklyFocus(snapshot)
+      showToast({ message: executionError(err, 'Không thể cập nhật Trọng tâm tuần.'), tone: 'error' }, 5000)
+    } finally {
+      setFocusBusyIds(prev => {
+        const next = new Set(prev)
+        next.delete(task.id)
+        return next
+      })
+    }
+  }
+
   const sortedItems = useMemo(() => {
-    const items = data?.items ?? []
+    const rawItems = data?.items ?? []
+    const items = focusOnly ? rawItems.filter(item => weeklyFocusMap.has(item.id)) : rawItems
     if (sortBy === 'default') return items
     return [...items].sort((a, b) => {
       if (sortBy === 'due_asc') return utcTimestamp(a.dueAt) - utcTimestamp(b.dueAt) || a.id - b.id
@@ -465,7 +531,7 @@ export function TaskBoardPage() {
       if (sortBy === 'updated_desc') return utcTimestamp(b.updatedAt) - utcTimestamp(a.updatedAt) || b.id - a.id
       return 0
     })
-  }, [data, sortBy])
+  }, [data, sortBy, focusOnly, weeklyFocusMap])
 
   const activeChips = useMemo<FilterChipItem[]>(() => {
     const chips: FilterChipItem[] = []
@@ -481,13 +547,14 @@ export function TaskBoardPage() {
     }
     if (priority) chips.push({ id: 'priority', label: 'Ưu tiên', value: priorityLabels[priority] ?? priority })
     if (overdue) chips.push({ id: 'overdue', label: 'Hạn', value: 'Chỉ việc quá hạn' })
+    if (focusOnly) chips.push({ id: 'focus', label: 'Trọng tâm', value: '★ Trọng tâm tuần này' })
     if (majorId) {
       const mj = project.majors.find(item => item.majorId === majorId)
       chips.push({ id: 'major', label: 'Ngành', value: mj?.majorName ?? `#${majorId}` })
     }
     if (disciplineRole) chips.push({ id: 'role', label: 'Vai trò ngành', value: disciplineRoleLabels[disciplineRole] ?? disciplineRole })
     return chips
-  }, [search, status, assigneeUserId, members, milestoneId, milestones, priority, overdue, majorId, project.majors, disciplineRole])
+  }, [search, status, assigneeUserId, members, milestoneId, milestones, priority, overdue, focusOnly, majorId, project.majors, disciplineRole])
 
   const advancedActiveCount = Number(Boolean(milestoneId)) + Number(Boolean(priority)) + (showMajorFilter ? Number(Boolean(majorId)) + Number(Boolean(disciplineRole)) : 0)
   const hasActiveFilters = activeChips.length > 0 || sortBy !== 'default'
@@ -745,6 +812,15 @@ export function TaskBoardPage() {
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">schedule</span>
                   <span>Quá hạn</span>
                 </button>
+                <button
+                  type="button"
+                  className={`ft-btn ${focusOnly ? 'is-active' : ''}`}
+                  aria-pressed={focusOnly}
+                  onClick={() => updateParam('focus', focusOnly ? '' : 'true')}
+                >
+                  <span aria-hidden="true">★</span>
+                  <span>Trọng tâm tuần này ({weeklyFocus?.studentPinnedCount ?? 0}/{weeklyFocus?.studentLimit ?? 5})</span>
+                </button>
               </>
             }
             sort={{
@@ -954,9 +1030,48 @@ export function TaskBoardPage() {
                                       }}
                                     >
                                       <div className="task-board-card-top">
-                                        <span className={`task-priority-pill task-priority-pill--${task.priority ?? 'NONE'}`}>
-                                          {priorityLabels[task.priority ?? ''] ?? 'Chưa có ưu tiên'}
-                                        </span>
+                                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                                          <span className={`task-priority-pill task-priority-pill--${task.priority ?? 'NONE'}`}>
+                                            {priorityLabels[task.priority ?? ''] ?? 'Chưa có ưu tiên'}
+                                          </span>
+                                          {(() => {
+                                            const wf = weeklyFocusMap.get(task.id)
+                                            const isSupPin = Boolean(wf && wf.pinnedByRole !== 'STUDENT')
+                                            const lockedForStudent = isSupPin && access.actor === 'student'
+                                            if (task.status === 'CANCELLED' && !wf) return null
+                                            return (
+                                              <button
+                                                type="button"
+                                                disabled={focusBusyIds.has(task.id) || access.readOnly || lockedForStudent}
+                                                onClick={e => {
+                                                  e.stopPropagation()
+                                                  void toggleWeeklyFocus(task)
+                                                }}
+                                                aria-pressed={Boolean(wf)}
+                                                aria-label={wf ? `Bỏ sao Trọng tâm tuần cho ${task.title}` : `Gắn sao Trọng tâm tuần cho ${task.title}`}
+                                                title={
+                                                  isSupPin
+                                                    ? `★ GVHD ghim${wf?.note ? `: ${wf.note}` : ''}${lockedForStudent ? ' (không thể tự gỡ)' : ''}`
+                                                    : wf
+                                                      ? '★ Trọng tâm tuần này (bấm để bỏ)'
+                                                      : 'Gắn vào ★ Trọng tâm tuần này'
+                                                }
+                                                className={[
+                                                  'inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-xs font-semibold transition-colors',
+                                                  isSupPin
+                                                    ? 'border border-status-warning-border bg-status-warning-bg text-status-warning-text'
+                                                    : wf
+                                                      ? 'bg-status-warning-bg text-status-warning-text'
+                                                      : 'text-ink-muted hover:bg-canvas hover:text-status-warning-text',
+                                                  lockedForStudent ? 'cursor-not-allowed opacity-90' : '',
+                                                ].join(' ')}
+                                              >
+                                                <span aria-hidden="true">{wf ? '★' : '☆'}</span>
+                                                {isSupPin && <span>GVHD ghim</span>}
+                                              </button>
+                                            )
+                                          })()}
+                                        </div>
                                         {taskSaving ? (
                                           <span className="task-card-sync-pill" aria-label="Đang lưu">Đang lưu…</span>
                                         ) : !access.readOnly && nextTransitions.length > 0 ? (

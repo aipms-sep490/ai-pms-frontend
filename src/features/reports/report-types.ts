@@ -1,3 +1,5 @@
+import type { WeeklyFocusComparisonDto } from '../../services/api/weekly-focus.api'
+
 export type ReportType = 'WEEKLY' | 'MONTHLY'
 export type ReportStatus = 'DRAFT' | 'SUBMITTED' | 'REVIEWED'
 
@@ -42,6 +44,7 @@ export interface ReportFeedback {
 
 export interface ReportDetail extends ProgressReport {
   feedbacks: ReportFeedback[]
+  weeklyFocusComparison?: WeeklyFocusComparisonDto | null
 }
 
 export interface ReportContent {
