@@ -37,7 +37,7 @@
 .sup__section-label {
   margin: 0;
   color: var(--color-primary);
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: .11em;
@@ -51,7 +51,7 @@
 }
 
 .sup__count strong {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 26px;
 }
 
@@ -101,7 +101,7 @@
   min-height: 36px;
   height: 36px;
   border-radius: 8px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .sup .ft-bar input.ft-select {
@@ -145,7 +145,7 @@
   border-radius: 50%;
   background: var(--color-primary-subtle);
   color: var(--color-primary);
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 16px;
   font-weight: 700;
 }
@@ -211,7 +211,7 @@
 
 .sup__expertise small {
   color: var(--color-primary);
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
@@ -276,7 +276,7 @@
 
 .sup__paging > span {
   color: var(--color-ink-muted);
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
 }
 
@@ -372,7 +372,7 @@
   color: var(--color-primary-hover);
 }
 
-.sup__notice .material-symbols-outlined { font-size: 19px; }
+.sup__notice .material-symbols-outlined { font-size: 18px; }
 
 .sup__notice p {
   margin: 0;

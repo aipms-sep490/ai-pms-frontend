@@ -36,7 +36,7 @@
   padding: 0 12px;
   border-radius: 6px;
   color: var(--color-ink-muted);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
@@ -194,7 +194,7 @@
   width: 38px;
   height: 38px;
   border-radius: 10px;
-  font-size: 19px;
+  font-size: 18px;
   margin-top: 1px;
   flex-shrink: 0;
 }
@@ -547,7 +547,7 @@
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  font-size: 17px;
+  font-size: 16px;
 }
 
 .notification-row--compact .notification-title {
@@ -578,7 +578,7 @@
   border-top: 1px solid var(--color-hairline);
   background: color-mix(in oklab, var(--color-canvas) 75%, var(--color-card));
   color: var(--color-primary);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 650;
   text-decoration: none;
   transition: background-color 140ms ease;
@@ -639,7 +639,7 @@
 .notification-empty h2 {
   margin: 0;
   color: var(--color-brand-navy);
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 700;
   font-family: var(--font-heading);
 }
@@ -648,7 +648,7 @@
   max-width: 320px;
   margin: 6px auto 0;
   color: var(--color-ink-muted);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.55;
 }
 
@@ -664,7 +664,7 @@
   border-left: 3px solid var(--color-status-error-text);
   background: color-mix(in oklab, var(--color-status-error-bg) 82%, var(--color-card));
   color: var(--color-status-error-text);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
 }
 

@@ -13,20 +13,21 @@
   --assistant-top: 0px;
 }
 
-/* ---------- 1. Floating Launcher & Dock Shell ---------- */
+/* ---------- 1. Floating Launcher & Dock Shell (Version B side-by-side 46px compact dock) ---------- */
 .assistant-launcher-wrap {
   position: fixed;
-  right: 26px;
-  bottom: calc(92px + env(safe-area-inset-bottom));
+  right: 72px;
+  bottom: calc(14px + env(safe-area-inset-bottom));
   z-index: var(--z-index-chat);
-  width: 58px;
-  height: 58px;
+  width: 46px;
+  height: 46px;
   pointer-events: none;
 }
 .assistant-launcher-teaser {
   position: absolute;
-  right: calc(100% + 12px);
-  top: 50%;
+  right: 0;
+  top: auto;
+  bottom: calc(100% + 10px);
   padding: 6px 12px;
   border-radius: 999px;
   border: 1px solid var(--color-assistant-border);
@@ -41,34 +42,25 @@
     0 2px 6px color-mix(in oklab, var(--color-assistant-deep) 10%, transparent);
   pointer-events: none;
   opacity: 0;
-  transform: translate3d(10px, -50%, 0) scale(0.92);
-  transform-origin: right center;
+  transform: translateY(6px) scale(0.95);
+  transform-origin: 100% 100%;
   transition:
     opacity 0.18s cubic-bezier(0.2, 0, 0, 1),
     transform 0.24s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 .assistant-launcher-teaser::after {
-  content: '';
-  position: absolute;
-  right: -5px;
-  top: 50%;
-  width: 9px;
-  height: 9px;
-  border-top: 1px solid var(--color-assistant-border);
-  border-right: 1px solid var(--color-assistant-border);
-  background: var(--color-card);
-  transform: translateY(-50%) rotate(45deg);
+  display: none;
 }
 .assistant-launcher:hover + .assistant-launcher-teaser,
 .assistant-launcher:focus-visible + .assistant-launcher-teaser {
   opacity: 1;
-  transform: translate3d(0, -50%, 0) scale(1);
+  transform: translate(0, 0) scale(1);
 }
 
 .assistant-launcher {
   position: relative;
-  width: 58px;
-  height: 58px;
+  width: 46px;
+  height: 46px;
   pointer-events: auto;
   border: 2px solid var(--color-card);
   border-radius: 50%;
@@ -80,8 +72,8 @@
   );
   color: var(--color-on-navy);
   box-shadow:
-    0 10px 26px color-mix(in oklab, var(--color-assistant-primary) 42%, transparent),
-    0 2px 8px color-mix(in oklab, var(--color-assistant-deep) 20%, transparent),
+    0 6px 18px color-mix(in oklab, var(--color-assistant-primary) 24%, transparent),
+    0 2px 6px color-mix(in oklab, var(--color-assistant-deep) 12%, transparent),
     inset 0 1px color-mix(in oklab, var(--color-on-navy) 32%, transparent);
   display: grid;
   place-items: center;
@@ -159,12 +151,12 @@
 
 /* Variant: FAB Launcher (buoyant swim + periodic peek-wiggle + hover bubbles) */
 .assistant-mascot-stage--fab {
-  width: 44px;
-  height: 44px;
+  width: 34px;
+  height: 34px;
 }
 .assistant-mascot--fab {
-  width: 44px;
-  height: 44px;
+  width: 34px;
+  height: 34px;
   filter: drop-shadow(0 3px 6px color-mix(in oklab, var(--color-assistant-deep) 30%, transparent));
   animation: assistant-octo-fab-life 7.2s ease-in-out infinite;
   transition: transform 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275);
@@ -438,10 +430,10 @@
 
 .assistant-dock-dialog {
   position: fixed;
-  inset: auto 94px 24px auto;
+  inset: auto 16px calc(70px + env(safe-area-inset-bottom)) auto;
   margin: 0;
-  width: min(470px, calc(100vw - 118px));
-  height: min(760px, calc(var(--assistant-height, 100dvh) - 48px));
+  width: min(470px, calc(100vw - 32px));
+  height: min(680px, calc(var(--assistant-height, 100dvh) - 96px));
   max-width: none;
   max-height: none;
   padding: 0;
@@ -461,8 +453,8 @@
   animation: assistant-reveal 0.18s ease-out;
 }
 .assistant-dock-dialog.is-expanded {
-  width: min(820px, calc(100vw - 118px));
-  height: min(860px, calc(var(--assistant-height, 100dvh) - 36px));
+  width: min(820px, calc(100vw - 32px));
+  height: min(820px, calc(var(--assistant-height, 100dvh) - 96px));
 }
 .assistant-dock-dialog :focus-visible,
 .assistant-launcher:focus-visible,
@@ -484,6 +476,10 @@
     var(--color-assistant-primary) 100%
   );
   color: var(--color-on-navy);
+}
+.assistant-dock-header :focus-visible {
+  outline: 2px solid var(--color-on-navy);
+  outline-offset: 2px;
 }
 .assistant-avatar {
   display: grid;
@@ -595,7 +591,7 @@
   color: var(--color-assistant-primary);
   box-shadow: 0 2px 6px color-mix(in oklab, var(--color-brand-navy) 10%, transparent);
 }
-.assistant-view-switch .material-symbols-outlined { font-size: 17px; }
+.assistant-view-switch .material-symbols-outlined { font-size: 16px; }
 
 .assistant-chat-view { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
 .assistant-risk-view {
@@ -899,7 +895,7 @@
 }
 .assistant-search-box .material-symbols-outlined,
 .assistant-history-search .material-symbols-outlined {
-  font-size: 17px;
+  font-size: 16px;
   color: var(--color-ink-muted);
 }
 .assistant-search-box input,
@@ -1161,7 +1157,7 @@
 }
 .assistant-welcome h2 {
   margin: 5px 0;
-  font-size: 21px;
+  font-size: 20px;
   line-height: 1.3;
   letter-spacing: -0.025em;
   color: var(--color-ink);
@@ -1230,9 +1226,9 @@
   color: var(--color-assistant-primary);
   flex-shrink: 0;
 }
-.assistant-quick-card-icon .material-symbols-outlined { font-size: 19px; margin: 0; }
+.assistant-quick-card-icon .material-symbols-outlined { font-size: 18px; margin: 0; }
 .assistant-quick-card-arrow {
-  font-size: 17px;
+  font-size: 16px;
   color: var(--color-ink-muted);
   opacity: 0;
   transform: translateX(-4px);
@@ -1445,7 +1441,7 @@
   padding: 12px 14px;
   overflow-x: auto;
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.6;
 }
 .assistant-code-block pre code {
@@ -1712,7 +1708,7 @@
   border: 1px solid var(--color-hairline);
   background: var(--color-card);
   color: var(--color-assistant-primary);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
 }
 .assistant-typing-dots { display: inline-flex; align-items: center; gap: 4px; }
@@ -1740,7 +1736,7 @@
   border: 1px solid var(--color-status-error-border);
   background: var(--color-status-error-bg);
   color: var(--color-status-error-text);
-  font-size: 12.5px;
+  font-size: 13px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1856,7 +1852,7 @@
   flex-direction: column;
   gap: 6px;
   padding: 10px 10px 8px;
-  border: 1px solid var(--color-hairline);
+  border: 1px solid var(--color-control-border);
   border-radius: 18px;
   background: var(--color-canvas);
   box-shadow: 0 2px 10px color-mix(in oklab, var(--color-brand-navy) 6%, transparent);
@@ -1864,9 +1860,10 @@
 }
 .assistant-composer-box:focus-within {
   border-color: var(--color-assistant-primary);
+  outline: 2px solid var(--color-assistant-primary);
+  outline-offset: 1px;
   background: var(--color-card);
   box-shadow:
-    0 0 0 3px color-mix(in oklab, var(--color-assistant-primary) 14%, transparent),
     0 6px 18px color-mix(in oklab, var(--color-brand-navy) 8%, transparent);
 }
 .assistant-composer-box.is-dragging {
@@ -2116,7 +2113,7 @@
   border-radius: 8px;
   background: transparent;
   color: var(--color-ink);
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.55;
   resize: none;
 }
@@ -2189,7 +2186,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.assistant-slash-chevron { font-size: 17px !important; margin-left: -2px; }
+.assistant-slash-chevron { font-size: 16px !important; margin-left: -2px; }
 .assistant-attach:hover:not(:disabled),
 .assistant-slash-trigger:hover:not(:disabled),
 .assistant-slash-trigger.is-active,
@@ -2222,7 +2219,7 @@
   border-radius: 999px;
   background: linear-gradient(135deg, var(--color-assistant-primary), var(--color-assistant-hover));
   color: var(--color-on-navy);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 650;
   cursor: pointer;
   box-shadow: 0 4px 12px color-mix(in oklab, var(--color-assistant-primary) 26%, transparent);
@@ -2336,7 +2333,7 @@
   gap: 12px;
   padding: 16px;
   background: var(--color-card);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.65;
   overflow: hidden;
 }
@@ -2449,7 +2446,7 @@
 .assistant-tool-intro h3 { margin: 14px 0 6px; font-size: 18px; font-weight: 700; color: var(--color-brand-navy); }
 
 .assistant-draft { margin-top: 14px; border-top: 1px solid var(--color-hairline); padding-top: 10px; }
-.assistant-draft legend { font-size: 12.5px; font-weight: 700; color: var(--color-assistant-primary); }
+.assistant-draft legend { font-size: 13px; font-weight: 700; color: var(--color-assistant-primary); }
 .assistant-draft label { display: block; font-size: 12px; font-weight: 600; margin: 8px 0; color: var(--color-ink-soft); }
 .assistant-draft input,
 .assistant-draft textarea,
@@ -2462,7 +2459,7 @@
   border-radius: 9px;
   background: var(--color-card);
   color: var(--color-ink);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .assistant-draft p { font-size: 12px; color: var(--color-ink-muted); margin: 6px 0; }
 .assistant-draft-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
@@ -2545,7 +2542,7 @@
   border-left: 4px solid var(--color-status-success-text);
   background: var(--color-card);
   color: var(--color-ink);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 650;
 }
 .assistant-draft-created > .material-symbols-outlined {
@@ -2565,7 +2562,7 @@
 .assistant-structured { margin-top: 14px; padding: 14px; border: 1px solid var(--color-hairline); border-radius: 14px; background: var(--color-canvas); }
 .assistant-structured-header { display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--color-hairline); }
 .assistant-structured-kicker { display: inline-flex; align-items: center; gap: 5px; color: var(--color-assistant-primary); font-size: 12px; font-weight: 700; margin: 0; }
-.assistant-structured-kicker .material-symbols-outlined { font-size: 17px; }
+.assistant-structured-kicker .material-symbols-outlined { font-size: 16px; }
 .assistant-structured-project { font-size: 13px; color: var(--color-ink-soft); margin: 2px 0 0; }
 .assistant-coverage-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .assistant-coverage-pills span { padding: 3px 8px; border: 1px solid var(--color-hairline); border-radius: 999px; background: var(--color-card); color: var(--color-ink-muted); font-size: 12px; font-weight: 600; }
@@ -2645,13 +2642,13 @@
 .assistant-weight-bad { color: var(--color-status-error-text); }
 
 .assistant-workflow { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px; background: var(--color-canvas); font-size: 13px; line-height: 1.65; color: var(--color-ink-soft); }
-.assistant-workflow h2 { font-family: var(--font-heading); font-size: 19px; font-weight: 700; color: var(--color-ink); }
+.assistant-workflow h2 { font-family: var(--font-heading); font-size: 18px; font-weight: 700; color: var(--color-ink); }
 .assistant-workflow header { margin-bottom: 16px; }
 .assistant-workflow label { display: block; font-weight: 600; margin: 12px 0 8px; }
 .assistant-workflow select { display: block; width: 100%; min-height: 44px; margin-top: 6px; border: 1px solid var(--color-hairline); border-radius: 10px; background: var(--color-card); padding: 8px; color: var(--color-ink); font-weight: 400; }
 .assistant-workflow button { min-height: 40px; border: 1px solid var(--color-hairline); border-radius: 9px; padding: 7px 12px; background: var(--color-card); color: var(--color-assistant-primary); cursor: pointer; }
 .assistant-workflow > p[role="alert"],
-.assistant-tool-help p[role="alert"] { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--color-status-error-border); border-radius: 10px; background: var(--color-status-error-bg); color: var(--color-status-error-text); font-size: 12.5px; }
+.assistant-tool-help p[role="alert"] { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--color-status-error-border); border-radius: 10px; background: var(--color-status-error-bg); color: var(--color-status-error-text); font-size: 13px; }
 .assistant-workflow-summary { margin: 14px 0 5px; font-weight: 600; color: var(--color-ink); }
 .assistant-workflow-item { margin: 12px 0; padding: 14px; border: 1px solid var(--color-hairline); border-radius: 13px; background: var(--color-card); overflow-wrap: anywhere; }
 .assistant-workflow-item h3 { font-size: 14px; font-weight: 700; margin: 6px 0; color: var(--color-ink); }
@@ -2846,7 +2843,7 @@
 }
 
 @media (max-width: 700px) {
-  .assistant-launcher-wrap { right: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .assistant-launcher-wrap { right: 66px; bottom: calc(12px + env(safe-area-inset-bottom)); }
   .assistant-launcher-teaser { display: none; }
   .assistant-octo-quip { left: 0; top: auto; bottom: calc(100% + 10px); transform: none; animation: none; }
   .assistant-dock-dialog,
