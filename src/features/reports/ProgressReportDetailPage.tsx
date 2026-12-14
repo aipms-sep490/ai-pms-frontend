@@ -17,6 +17,7 @@ import {
 } from './report-types'
 import { ReportBadge, ReportError, ReportLoading, ReportShell } from './report-ui'
 import { ReportEvidenceBundlePanel } from './ReportEvidenceBundlePanel'
+import { WeeklyFocusComparisonCard } from './components/WeeklyFocusComparisonCard'
 import { ReportAiSummary } from '../ai/components/ReportAiSummary'
 import { HistoryTimeline } from '../../components/ui/HistoryTimeline'
 import { env } from '../../app/config/env'
@@ -578,6 +579,15 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                         })}
                       </nav>
                     </div>
+
+                    {report.weeklyFocusComparison && (
+                      <div className="mb-4">
+                        <WeeklyFocusComparisonCard
+                          comparison={report.weeklyFocusComparison}
+                          frozen={report.status !== 'DRAFT'}
+                        />
+                      </div>
+                    )}
 
                     {summaryField && (
                       <section id={`report-sec-${summaryField.key}`} className="report-reading-summary">

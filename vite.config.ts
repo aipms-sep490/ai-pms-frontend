@@ -17,6 +17,9 @@ export default defineConfig(({ mode }) => {
             if (id.includes('node_modules/three') || id.includes('node_modules/@react-three')) {
               return 'campus-3d-vendor'
             }
+            if (id.includes('node_modules/pdfjs-dist')) {
+              return 'pdf-viewer-vendor'
+            }
           },
         },
       },

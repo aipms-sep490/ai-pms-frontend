@@ -7,9 +7,20 @@ interface ChatMessageMenuProps {
   onReact?: (emoji: string) => void
   onEdit?: () => void
   onRecall?: () => void
+  onPromoteTask?: () => void
+  onPromoteDecision?: () => void
+  onPromoteEvidence?: () => void
 }
 
-export function ChatMessageMenu({ onReply, onReact, onEdit, onRecall }: ChatMessageMenuProps) {
+export function ChatMessageMenu({
+  onReply,
+  onReact,
+  onEdit,
+  onRecall,
+  onPromoteTask,
+  onPromoteDecision,
+  onPromoteEvidence,
+}: ChatMessageMenuProps) {
   const [open, setOpen] = useState(false)
   const [reactionOpen, setReactionOpen] = useState(false)
   const root = useRef<HTMLDetailsElement>(null)
@@ -37,6 +48,9 @@ export function ChatMessageMenu({ onReply, onReact, onEdit, onRecall }: ChatMess
       </div>}
       {onEdit && <button type="button" onClick={() => { close(); onEdit() }}>Sửa tin nhắn</button>}
       {onRecall && <button type="button" onClick={() => { close(); onRecall() }}>Thu hồi tin nhắn</button>}
+      {onPromoteTask && <button type="button" onClick={() => { close(); onPromoteTask() }}>Tạo Công việc từ tin nhắn</button>}
+      {onPromoteDecision && <button type="button" onClick={() => { close(); onPromoteDecision() }}>Chốt vào Sổ Quyết định</button>}
+      {onPromoteEvidence && <button type="button" onClick={() => { close(); onPromoteEvidence() }}>Đẩy vào Minh chứng Task</button>}
     </div>
   </details>
 }

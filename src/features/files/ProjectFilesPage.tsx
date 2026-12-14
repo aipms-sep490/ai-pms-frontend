@@ -637,6 +637,12 @@ export function ProjectFilesPage() {
               : api.downloadProjectFile(previewTarget.id, signal)
           }}
           loadSafePreview={signal => getFileSafePreview(previewTarget.id, signal)}
+          annotationContext={projectId ? {
+            projectId,
+            targetType: 'PROJECT_FILE',
+            targetId: previewTarget.id,
+            fileVersion: 1,
+          } : undefined}
           onDownload={() => download(previewTarget)}
           onClose={() => setPreviewTarget(null)}
         />

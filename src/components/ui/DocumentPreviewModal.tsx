@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { AnnotatableDocumentViewer, type DocumentAnnotationContext } from '../document-annotation/AnnotatableDocumentViewer'
+import { fetchFileStreamPdf } from '../../services/api/document-annotations.api'
 import { OFFICE_PDF_PREVIEW_EXTENSIONS, previewOfficeAsPdf, previewOfficeFile, type OfficePreview } from '../../services/api/office-preview.api'
 import { humanizeHttpError } from '../../services/http/humanize-http-error'
 import './document-preview-modal.css'
@@ -13,6 +15,7 @@ export interface DocumentPreviewModalProps {
   loadBlob: (signal?: AbortSignal) => Promise<Blob>
   loadSafePreview?: (signal?: AbortSignal) => Promise<OfficePreview>
   onDownload?: () => Promise<void> | void
+  annotationContext?: DocumentAnnotationContext
 }
 
 type PreviewCategory = 'pdf' | 'image' | 'code' | 'office' | 'archive' | 'other'
@@ -60,11 +63,14 @@ export function DocumentPreviewModal({
   loadBlob,
   loadSafePreview,
   onDownload,
+  annotationContext,
 }: DocumentPreviewModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [blob, setBlob] = useState<Blob | null>(null)
   const [url, setUrl] = useState<string | null>(null)
+  const [officePdfBlob, setOfficePdfBlob] = useState<Blob | null>(null)
   const [officePdfUrl, setOfficePdfUrl] = useState<string | null>(null)
+  const [officeStreamLoading, setOfficeStreamLoading] = useState(false)
   const [textContent, setTextContent] = useState<string | null>(null)
   const [officePreview, setOfficePreview] = useState<OfficePreview | null>(null)
   const [officeError, setOfficeError] = useState<string | null>(null)
@@ -106,6 +112,7 @@ export function DocumentPreviewModal({
     if (!open) {
       setBlob(null)
       setUrl(null)
+      setOfficePdfBlob(null)
       setOfficePdfUrl(null)
       setTextContent(null)
       setOfficePreview(null)
@@ -211,6 +218,7 @@ export function DocumentPreviewModal({
           try {
             const pdfBlob = await previewOfficeAsPdf(resultBlob, fileName, controller.signal)
             if (!active) return
+            setOfficePdfBlob(pdfBlob)
             const pdfUrl = URL.createObjectURL(pdfBlob)
             officePdfUrlRef.current = pdfUrl
             setOfficePdfUrl(pdfUrl)
@@ -358,6 +366,30 @@ export function DocumentPreviewModal({
             </>
           )}
 
+          {category === 'office' && !officePdfBlob && fileId && OFFICE_PDF_PREVIEW_EXTENSIONS.test(fileName) && (
+            <button
+              type="button"
+              className="doc-preview-btn"
+              disabled={officeStreamLoading}
+              onClick={() => {
+                setOfficeStreamLoading(true)
+                void fetchFileStreamPdf(Number(fileId))
+                  .then(pdfBlob => {
+                    setOfficePdfBlob(pdfBlob)
+                    const nextPdfUrl = URL.createObjectURL(pdfBlob)
+                    if (officePdfUrlRef.current) URL.revokeObjectURL(officePdfUrlRef.current)
+                    officePdfUrlRef.current = nextPdfUrl
+                    setOfficePdfUrl(nextPdfUrl)
+                  })
+                  .catch(err => setOfficeError(humanizeHttpError(err, 'Không thể mở PDF để tô đen tài liệu Office.')))
+                  .finally(() => setOfficeStreamLoading(false))
+              }}
+            >
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">border_color</span>
+              <span>{officeStreamLoading ? 'Đang mở PDF…' : 'Mở PDF & Tô đen'}</span>
+            </button>
+          )}
+
           {(((category === 'pdf' || category === 'image') && url) || (category === 'office' && officePdfUrl)) && (
             <button
               type="button"
@@ -423,24 +455,46 @@ export function DocumentPreviewModal({
 
         {!loading && !error && (
           <>
-            {category === 'pdf' && url && (
-              <iframe
-                src={url}
-                title={`Bản xem trước ${fileName}`}
-                className="doc-preview-iframe"
-              />
+            {category === 'pdf' && (
+              annotationContext && blob ? (
+                <div className="w-full p-2">
+                  <AnnotatableDocumentViewer
+                    mode="pdf"
+                    blob={blob}
+                    fileName={fileName}
+                    annotationContext={annotationContext}
+                  />
+                </div>
+              ) : url ? (
+                <iframe
+                  src={url}
+                  title={`Bản xem trước ${fileName}`}
+                  className="doc-preview-iframe"
+                />
+              ) : null
             )}
 
             {category === 'image' && url && (
-              <div className="doc-preview-image-stage">
-                <img
-                  src={url}
-                  alt={fileName}
-                  style={{
-                    transform: `scale(${scale}) rotate(${rotation}deg)`,
-                  }}
-                />
-              </div>
+              annotationContext && blob ? (
+                <div className="w-full p-2">
+                  <AnnotatableDocumentViewer
+                    mode="image"
+                    blob={blob}
+                    fileName={fileName}
+                    annotationContext={annotationContext}
+                  />
+                </div>
+              ) : (
+                <div className="doc-preview-image-stage">
+                  <img
+                    src={url}
+                    alt={fileName}
+                    style={{
+                      transform: `scale(${scale}) rotate(${rotation}deg)`,
+                    }}
+                  />
+                </div>
+              )
             )}
 
             {category === 'code' && (
@@ -451,12 +505,23 @@ export function DocumentPreviewModal({
               </div>
             )}
 
-            {category === 'office' && officePdfUrl && (
-              <iframe
-                src={officePdfUrl}
-                title={`Bản xem trước ${fileName}`}
-                className="doc-preview-iframe"
-              />
+            {category === 'office' && (officePdfBlob || officePdfUrl) && (
+              annotationContext && officePdfBlob ? (
+                <div className="w-full p-2">
+                  <AnnotatableDocumentViewer
+                    mode="pdf"
+                    blob={officePdfBlob}
+                    fileName={fileName}
+                    annotationContext={annotationContext}
+                  />
+                </div>
+              ) : officePdfUrl ? (
+                <iframe
+                  src={officePdfUrl}
+                  title={`Bản xem trước ${fileName}`}
+                  className="doc-preview-iframe"
+                />
+              ) : null
             )}
 
             {(category === 'office' || category === 'archive') && !officePdfUrl && officePreview && (
