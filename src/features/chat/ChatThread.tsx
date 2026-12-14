@@ -11,6 +11,13 @@ import { ChatMessageContent } from './ChatMessageContent'
 import { ChatAttachments } from './ChatAttachments'
 import { ChatReactionBar } from './ChatReactionBar'
 import { ChatMessageMenu } from './ChatMessageMenu'
+import { ChatMessageLiveCards } from './ChatMessageLiveCards'
+import {
+  ChatPromoteDecisionModal,
+  ChatPromoteEvidenceModal,
+  ChatPromoteTaskModal,
+  ProjectDecisionsModal,
+} from './ChatPromoteModals'
 import { attachmentError, canSubmitMessage, formatBytes, MAX_ATTACHMENTS_PER_MESSAGE, toggleReaction } from './chat-attachments'
 import { chatConnectionLabel } from './chat-events'
 import { env } from '../../app/config/env'
@@ -78,6 +85,10 @@ export function ChatThread({ id, userId, active = true }: { id: string; userId: 
   const [copiedSummary, setCopiedSummary] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [readersFor, setReadersFor] = useState<ChatMessage | null>(null)
+  const [promoteTaskFor, setPromoteTaskFor] = useState<ChatMessage | null>(null)
+  const [promoteDecisionFor, setPromoteDecisionFor] = useState<ChatMessage | null>(null)
+  const [promoteEvidenceFor, setPromoteEvidenceFor] = useState<ChatMessage | null>(null)
+  const [decisionsModalOpen, setDecisionsModalOpen] = useState(false)
   const clear = () => {
     revoked.current = true; setReady(false); setRoom(null); setMessages([]); setMembers([]); setPending([]); setDraft(''); setReply(null); setEdit(null); setRecall(null); setReadersFor(null); setOnline([]); setTyping({}); setAiSummary(null); setAiPanelOpen(false); setAiAssist(null); setQuickReplies([]); setAiError('')
     setError('Bạn không còn quyền truy cập cuộc trò chuyện này.')
@@ -138,11 +149,42 @@ export function ChatThread({ id, userId, active = true }: { id: string; userId: 
       if (e.conversationId === id && e.userId !== userId) setTyping(old => ({ ...old, [e.userId]: e.isTyping ? Date.now() + 6000 : 0 }))
     }
     const presence = (e: { conversationId: string; onlineUserIds: string[] }) => { if (e.conversationId === id) setOnline(e.onlineUserIds) }
-    connection.on('TypingChanged', typed); connection.on('PresenceChanged', presence)
+    const linksChanged = (e: {
+      conversationId: string
+      messageId: string
+      linkId?: number
+      linkType: string
+      targetId: number
+      secondaryTaskId?: number | null
+      targetLabel?: string | null
+      liveStatus?: string | null
+      targetCode?: string | null
+    }) => {
+      if (e.conversationId !== id) return
+      setMessages(prev => prev.map(msg => {
+        if (msg.id !== e.messageId) return msg
+        const existing = msg.links ?? []
+        const idx = existing.findIndex(l => l.linkType === e.linkType && l.targetId === e.targetId)
+        const nextLink = {
+          id: e.linkId ?? existing[idx]?.id ?? Date.now(),
+          linkType: e.linkType,
+          targetId: e.targetId,
+          secondaryTaskId: e.secondaryTaskId ?? existing[idx]?.secondaryTaskId ?? null,
+          targetLabel: e.targetLabel ?? existing[idx]?.targetLabel ?? null,
+          liveStatus: e.liveStatus ?? existing[idx]?.liveStatus ?? null,
+          targetCode: e.targetCode ?? existing[idx]?.targetCode ?? null,
+        }
+        const nextLinks = idx >= 0
+          ? existing.map((l, i) => (i === idx ? nextLink : l))
+          : [...existing, nextLink]
+        return { ...msg, links: nextLinks }
+      }))
+    }
+    connection.on('TypingChanged', typed); connection.on('PresenceChanged', presence); connection.on('MessageLinksChanged', linksChanged)
     void connection.invoke('WatchConversation', id).catch(() => {})
     const timer = setInterval(() => setTyping(old => Object.fromEntries(Object.entries(old).filter(([, time]) => time > Date.now()))), 1000)
     return () => {
-      clearInterval(timer); clearTimeout(typingStop.current); void connection.invoke('SetTyping', id, false).catch(() => {}); connection.off('TypingChanged', typed); connection.off('PresenceChanged', presence)
+      clearInterval(timer); clearTimeout(typingStop.current); void connection.invoke('SetTyping', id, false).catch(() => {}); connection.off('TypingChanged', typed); connection.off('PresenceChanged', presence); connection.off('MessageLinksChanged', linksChanged)
       void connection.invoke('UnwatchConversation', id).catch(() => {})
     }
   }, [id, userId, connection, state, active])
@@ -515,6 +557,19 @@ export function ChatThread({ id, userId, active = true }: { id: string; userId: 
           <div className="chat-bubble-col">
             <p className="chat-message-bubble">{message.recalledAt ? 'Tin nhắn đã thu hồi' : <ChatMessageContent body={message.body || ''} />}</p>
             {!message.recalledAt && message.attachments?.length ? <ChatAttachments attachments={message.attachments} conversationId={id} messageId={message.id} /> : null}
+            {!message.recalledAt && (message.links?.length ?? 0) > 0 && (
+              <ChatMessageLiveCards
+                links={message.links ?? []}
+                onOpenTask={taskId => {
+                  const isLecturer = auth?.session?.user?.roles?.some(r => r.toUpperCase() === 'LECTURER')
+                  const targetUrl = isLecturer && room?.projectId
+                    ? `/supervisor/projects/${room.projectId}/tasks?taskDetail=${taskId}`
+                    : `/project/tasks?taskDetail=${taskId}`
+                  navigate(targetUrl)
+                }}
+                onOpenDecisions={() => setDecisionsModalOpen(true)}
+              />
+            )}
           </div>
           {!message.recalledAt && canSend && <div className="chat-message-inline-menu">
             <ChatMessageMenu
@@ -522,6 +577,9 @@ export function ChatThread({ id, userId, active = true }: { id: string; userId: 
               onReact={canAttach ? emoji => reactTo(message, emoji) : undefined}
               onEdit={message.canEdit ? () => { setEdit(message); setReply(null); setDraft(message.body || ''); composer.current?.focus() } : undefined}
               onRecall={message.canRecall ? () => setRecall(message) : undefined}
+              onPromoteTask={room?.kind === 'PROJECT' && room.projectId ? () => setPromoteTaskFor(message) : undefined}
+              onPromoteDecision={room?.kind === 'PROJECT' && room.projectId ? () => setPromoteDecisionFor(message) : undefined}
+              onPromoteEvidence={room?.kind === 'PROJECT' && room.projectId && (message.attachments?.length ?? 0) > 0 ? () => setPromoteEvidenceFor(message) : undefined}
             />
           </div>}
         </div>
@@ -563,5 +621,50 @@ export function ChatThread({ id, userId, active = true }: { id: string; userId: 
       <ul className="chat-reader-list">{readersFor && readers(readersFor).map(person => <li key={person.userId}><span className="chat-reader-avatar" aria-hidden="true">{initials(person.fullName)}</span><span>{person.fullName}</span></li>)}</ul>
       {memberCursor && <p className="chat-reader-note">Danh sách thành viên còn trang tiếp theo; mở mục Thành viên để tải thêm.</p>}
     </Modal>
+    {promoteTaskFor && room?.projectId && (
+      <ChatPromoteTaskModal
+        conversationId={id}
+        projectId={Number(room.projectId)}
+        message={promoteTaskFor}
+        members={members}
+        onClose={() => setPromoteTaskFor(null)}
+        onPromoted={link => {
+          const msgId = promoteTaskFor.id
+          setMessages(prev => prev.map(m => m.id === msgId ? { ...m, links: [...(m.links ?? []).filter(l => !(l.linkType === link.linkType && l.targetId === link.targetId)), link] } : m))
+          setPromoteTaskFor(null)
+        }}
+      />
+    )}
+    {promoteDecisionFor && room?.projectId && (
+      <ChatPromoteDecisionModal
+        conversationId={id}
+        message={promoteDecisionFor}
+        onClose={() => setPromoteDecisionFor(null)}
+        onPromoted={link => {
+          const msgId = promoteDecisionFor.id
+          setMessages(prev => prev.map(m => m.id === msgId ? { ...m, links: [...(m.links ?? []).filter(l => !(l.linkType === link.linkType && l.targetId === link.targetId)), link] } : m))
+          setPromoteDecisionFor(null)
+        }}
+      />
+    )}
+    {promoteEvidenceFor && room?.projectId && (
+      <ChatPromoteEvidenceModal
+        conversationId={id}
+        projectId={Number(room.projectId)}
+        message={promoteEvidenceFor}
+        onClose={() => setPromoteEvidenceFor(null)}
+        onPromoted={link => {
+          const msgId = promoteEvidenceFor.id
+          setMessages(prev => prev.map(m => m.id === msgId ? { ...m, links: [...(m.links ?? []).filter(l => !(l.linkType === link.linkType && l.targetId === link.targetId)), link] } : m))
+          setPromoteEvidenceFor(null)
+        }}
+      />
+    )}
+    {decisionsModalOpen && room?.projectId && (
+      <ProjectDecisionsModal
+        projectId={Number(room.projectId)}
+        onClose={() => setDecisionsModalOpen(false)}
+      />
+    )}
   </section>
 }

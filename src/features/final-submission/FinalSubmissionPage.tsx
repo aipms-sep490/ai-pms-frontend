@@ -848,6 +848,12 @@ export function LockedPackageView({
           contentType={previewFile.contentType}
           loadBlob={() => api.downloadLockedFile(projectId, previewFile.id)}
           loadSafePreview={signal => getFileSafePreview(previewFile.id, signal)}
+          annotationContext={{
+            projectId,
+            targetType: 'PROJECT_FILE',
+            targetId: previewFile.id,
+            fileVersion: 1,
+          }}
           onDownload={() => void download(previewFile.id, previewFile.fileName)}
           onClose={() => setPreviewFile(null)}
         />
@@ -980,6 +986,12 @@ function PendingDraftPackageView({ lockStatus }: { lockStatus: PreDefenseLockSta
           contentType={previewFile.contentType}
           loadBlob={signal => downloadDeliverableFile(previewFile.id, signal)}
           loadSafePreview={signal => getFileSafePreview(previewFile.id, signal)}
+          annotationContext={{
+            projectId: lockStatus.projectId,
+            targetType: 'PROJECT_FILE',
+            targetId: previewFile.id,
+            fileVersion: 1,
+          }}
           onDownload={() => void download(previewFile.id, previewFile.fileName)}
           onClose={() => setPreviewFile(null)}
         />

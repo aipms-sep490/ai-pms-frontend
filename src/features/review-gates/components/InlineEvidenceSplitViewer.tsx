@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { AnnotatableDocumentViewer } from '../../../components/document-annotation/AnnotatableDocumentViewer'
 import { getFileCategory } from '../../../components/ui/DocumentPreviewModal'
 import { Table, TableBody, TableCell, TableRow } from '../../../components/ui/Table'
+import { fetchGateEvidenceStreamPdf } from '../../../services/api/document-annotations.api'
 import type { OfficePreview } from '../../../services/api/office-preview.api'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { downloadReviewGateEvidence, fetchEvidenceViaPreviewToken, getEvidenceSafePreview } from '../api/review-gates-api'
@@ -13,6 +15,7 @@ export interface SplitViewTarget {
   filename: string
   version: number
   contentType?: string
+  initialAnnotationId?: number | null
 }
 
 function formatBytes(bytes: number): string {
@@ -31,26 +34,32 @@ export function InlineEvidenceSplitViewer({
 }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [blobUrl, setBlobUrl] = useState<string | null>(null)
+  const [viewerBlob, setViewerBlob] = useState<Blob | null>(null)
+  const [officePdfBlob, setOfficePdfBlob] = useState<Blob | null>(null)
+  const [officePdfLoading, setOfficePdfLoading] = useState(false)
   const [textContent, setTextContent] = useState<string | null>(null)
   const [officePreview, setOfficePreview] = useState<OfficePreview | null>(null)
   const [downloading, setDownloading] = useState(false)
   const [reloadSeq, setReloadSeq] = useState(0)
-  const urlRef = useRef<string | null>(null)
   const category = getFileCategory(target.filename, target.contentType)
+  const annotationContext = {
+    projectId: Number(target.projectId),
+    targetType: 'GATE_EVIDENCE' as const,
+    targetId: Number(target.requirementId),
+    fileVersion: target.version,
+    gateCode: target.gateCode,
+    initialAnnotationId: target.initialAnnotationId ?? null,
+  }
 
   useEffect(() => {
     const controller = new AbortController()
     let active = true
     setLoading(true)
     setError(null)
-    setBlobUrl(null)
+    setViewerBlob(null)
+    setOfficePdfBlob(null)
     setTextContent(null)
     setOfficePreview(null)
-    if (urlRef.current) {
-      URL.revokeObjectURL(urlRef.current)
-      urlRef.current = null
-    }
 
     const load = async () => {
       try {
@@ -73,9 +82,7 @@ export function InlineEvidenceSplitViewer({
         const displayBlob = category === 'pdf' && blob.type !== 'application/pdf'
           ? new Blob([blob], { type: 'application/pdf' })
           : blob
-        const nextUrl = URL.createObjectURL(displayBlob)
-        urlRef.current = nextUrl
-        setBlobUrl(nextUrl)
+        setViewerBlob(displayBlob)
       } catch (reason) {
         if (active && !controller.signal.aborted) {
           setError(humanizeHttpError(reason, 'Không thể tải tài liệu xem cạnh nhau. Hãy thử tải tệp gốc.'))
@@ -89,12 +96,26 @@ export function InlineEvidenceSplitViewer({
     return () => {
       active = false
       controller.abort()
-      if (urlRef.current) {
-        URL.revokeObjectURL(urlRef.current)
-        urlRef.current = null
-      }
     }
   }, [target.projectId, target.gateCode, target.requirementId, target.version, target.filename, target.contentType, category, reloadSeq])
+
+  const handleLoadOfficePdfForAnnotation = async () => {
+    setOfficePdfLoading(true)
+    setError(null)
+    try {
+      const pdfBlob = await fetchGateEvidenceStreamPdf(
+        target.projectId,
+        target.gateCode,
+        target.requirementId,
+        target.version,
+      )
+      setOfficePdfBlob(pdfBlob)
+    } catch (reason) {
+      setError(humanizeHttpError(reason, 'Không thể chuyển đổi tài liệu Office sang PDF để tô đen. Hãy thử tải bản gốc.'))
+    } finally {
+      setOfficePdfLoading(false)
+    }
+  }
 
   const handleDownload = async () => {
     setDownloading(true)
@@ -126,6 +147,17 @@ export function InlineEvidenceSplitViewer({
           <p className="truncate text-xs text-ink-muted">{target.filename} · v{target.version}</p>
         </div>
         <div className="flex items-center gap-1.5">
+          {category === 'office' && !officePdfBlob && (
+            <button
+              type="button"
+              disabled={officePdfLoading}
+              onClick={() => void handleLoadOfficePdfForAnnotation()}
+              className="inline-flex min-h-8 items-center gap-1 rounded-md border border-primary/35 bg-primary-subtle px-2.5 text-xs font-semibold text-primary hover:opacity-90 disabled:opacity-50"
+            >
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">border_color</span>
+              <span>{officePdfLoading ? 'Đang chuyển PDF…' : 'Mở PDF & Tô đen'}</span>
+            </button>
+          )}
           <button
             type="button"
             disabled={downloading}
@@ -159,10 +191,20 @@ export function InlineEvidenceSplitViewer({
               Thử lại
             </button>
           </div>
-        ) : category === 'pdf' && blobUrl ? (
-          <iframe title={target.filename} src={blobUrl} className="h-[68vh] w-full rounded-lg border border-hairline bg-card" />
-        ) : category === 'image' && blobUrl ? (
-          <img src={blobUrl} alt={target.filename} className="mx-auto max-h-[68vh] rounded-lg border border-hairline object-contain" />
+        ) : (category === 'pdf' && viewerBlob) || (category === 'office' && officePdfBlob) ? (
+          <AnnotatableDocumentViewer
+            mode="pdf"
+            blob={(category === 'office' ? officePdfBlob : viewerBlob)!}
+            fileName={target.filename}
+            annotationContext={annotationContext}
+          />
+        ) : category === 'image' && viewerBlob ? (
+          <AnnotatableDocumentViewer
+            mode="image"
+            blob={viewerBlob}
+            fileName={target.filename}
+            annotationContext={annotationContext}
+          />
         ) : textContent !== null ? (
           <pre className="max-h-[68vh] overflow-auto rounded-lg border border-hairline bg-card p-3 font-mono text-xs text-ink whitespace-pre-wrap">{textContent}</pre>
         ) : officePreview ? (

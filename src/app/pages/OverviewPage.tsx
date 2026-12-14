@@ -5,6 +5,7 @@ import { Button } from '../../components/ui/Button'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { StudentJourneyHero } from '../../features/dashboard/components'
 import { StudentDashboardSummary } from '../../features/dashboard/components/StudentDashboardSummary'
+import { StudentBroadcastChecklistCard } from '../../features/dashboard/components/StudentBroadcastChecklistCard'
 import { useStudentJourney } from '../context'
 import { resolveStudentNextAction } from '../../features/auth/utils/resolve-student-next-action'
 import { getActivePrimaryAssignment } from '../../features/projects/utils/project-resolution.utils'
@@ -140,6 +141,10 @@ export function OverviewPage() {
             <span>Cập nhật biên nhận EduNext →</span>
           </Link>
         </section>
+      )}
+
+      {projectId > 0 && (
+        <StudentBroadcastChecklistCard projectId={projectId} projectStatus={normalizedStatus} />
       )}
 
       <StudentDashboardSummary />

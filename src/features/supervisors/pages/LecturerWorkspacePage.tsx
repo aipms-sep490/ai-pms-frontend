@@ -2,8 +2,8 @@ import { formatMeetingTime } from '../../meetings/meeting-utils'
 import './lecturer-workspace.css'
 import { displayLabel } from '../../../components/ui/display-label'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Button } from '../../../components/ui/Button'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
@@ -18,8 +18,11 @@ import { WorkspaceEmptyState } from '../../../components/ui/WorkspaceState'
 import { useSupervisorInbox } from '../hooks/useSupervisorInbox'
 import { useSupervisorProjectSummaries, type SupervisorProjectResource } from '../hooks/useSupervisorProjectSummaries'
 import { projectStatusLabel } from '../../projects/utils/project-status'
+import { getLecturerBroadcasts, type SupervisorBroadcastDto, type SupervisorBroadcastTargetDto } from '../../../services/api/supervisor-broadcasts.api'
+import { CreateBroadcastModal, type BroadcastCandidateProject } from '../components/CreateBroadcastModal'
+import { LecturerBroadcastsTab } from '../components/LecturerBroadcastsTab'
 
-type WorkspaceTab = 'projects' | 'requests' | 'leader-changes'
+type WorkspaceTab = 'projects' | 'broadcasts' | 'requests' | 'leader-changes'
 type ProjectStatusFilter = 'ALL' | 'ACTIVE' | 'FINALSUBMISSION' | 'COMPLETED' | 'OTHER'
 type ProjectRoleFilter = 'ALL' | 'PRIMARY' | 'MENTOR' | 'CO'
 type ProjectSort = 'default' | 'attention' | 'title'
@@ -75,9 +78,71 @@ export function LecturerWorkspacePage() {
   )
   const leaderChangeRequests = inbox.leaderChangeRequests ?? []
 
-  const [tabOverride, setTabOverride] = useState<WorkspaceTab | null>(null)
+  const [searchParams] = useSearchParams()
+  const initialUrlTab = searchParams.get('tab') === 'broadcasts'
+    ? 'broadcasts'
+    : searchParams.get('tab') === 'requests'
+      ? 'requests'
+      : searchParams.get('tab') === 'leader-changes'
+        ? 'leader-changes'
+        : null
+  const highlightBroadcastId = Number(searchParams.get('broadcastId') ?? 0) || null
+
+  const [tabOverride, setTabOverride] = useState<WorkspaceTab | null>(initialUrlTab)
   const defaultTab: WorkspaceTab = assignedProjects.length > 0 ? 'projects' : 'requests'
   const activeTab = tabOverride ?? defaultTab
+
+  const [broadcasts, setBroadcasts] = useState<SupervisorBroadcastDto[]>([])
+  const [broadcastsLoading, setBroadcastsLoading] = useState(false)
+  const [broadcastModalOpen, setBroadcastModalOpen] = useState(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setBroadcastsLoading(true)
+    void getLecturerBroadcasts(controller.signal)
+      .then(list => { if (!controller.signal.aborted) setBroadcasts(list) })
+      .catch(() => { /* optional broadcasts tab */ })
+      .finally(() => { if (!controller.signal.aborted) setBroadcastsLoading(false) })
+    return () => controller.abort()
+  }, [])
+
+  const activeBroadcastCandidates = useMemo<BroadcastCandidateProject[]>(() => {
+    const rows: BroadcastCandidateProject[] = []
+    for (const group of assignedProjects) {
+      const activeGroup = group.filter(a => !a.endedAt)
+      if (activeGroup.length === 0) continue
+      const primary = activeGroup.find(a => a.isPrimary) ?? activeGroup[0]
+      const project = inbox.projects?.[primary.projectId]
+      const normalized = project?.status?.replaceAll('_', '').toUpperCase() ?? ''
+      if (!project || normalized !== 'ACTIVE') continue
+      const team = inbox.teams?.[project.teamId]
+      rows.push({
+        projectId: project.id,
+        code: project.code ?? `PRJ-${project.id}`,
+        title: project.title ?? '',
+        teamName: team?.name ?? `Nhóm #${project.teamId}`,
+        isPrimary: activeGroup.some(a => a.isPrimary || a.assignmentType === 'PRIMARY'),
+        isMentor: activeGroup.some(a => a.assignmentType === 'DISCIPLINE_MENTOR'),
+      })
+    }
+    return rows
+  }, [assignedProjects, inbox.projects, inbox.teams])
+
+  const handleBroadcastTargetUpdated = (broadcastId: number, updated: SupervisorBroadcastTargetDto) => {
+    setBroadcasts(prev => prev.map(bc => {
+      if (bc.id !== broadcastId) return bc
+      const targets = bc.targets.map(t => (t.id === updated.id ? updated : t))
+      return {
+        ...bc,
+        targets,
+        unreadCount: targets.filter(t => t.status === 'UNREAD').length,
+        acknowledgedCount: targets.filter(t => t.status === 'ACKNOWLEDGED').length,
+        submittedCount: targets.filter(t => t.status === 'SUBMITTED').length,
+        verifiedCount: targets.filter(t => t.status === 'VERIFIED').length,
+        needsRevisionCount: targets.filter(t => t.status === 'NEEDS_REVISION').length,
+      }
+    }))
+  }
 
   const [projectSearch, setProjectSearch] = useState('')
   const [projectStatus, setProjectStatus] = useState<ProjectStatusFilter>('ALL')
@@ -267,6 +332,9 @@ export function LecturerWorkspacePage() {
       action={
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="secondary" size="sm" icon="refresh" aria-label="Làm mới" disabled={inbox.loading} onClick={() => void inbox.refresh()} />
+          <Button size="sm" icon="campaign" onClick={() => setBroadcastModalOpen(true)}>
+            Giao mốc kiểm tra chung
+          </Button>
           <Link to="/lecturer/availability" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3.5 py-1.5 text-xs font-semibold text-ink-soft hover:border-primary hover:bg-primary-subtle hover:text-primary">
             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">event_busy</span>
             Lịch bận cá nhân
@@ -295,10 +363,21 @@ export function LecturerWorkspacePage() {
         onChange={(id) => setTabOverride(id)}
         tabs={[
           { id: 'projects' as const, label: 'Đồ án đang hướng dẫn', icon: 'folder_managed', count: assignedProjects.length },
+          { id: 'broadcasts' as const, label: 'Mốc đã giao', icon: 'campaign', count: broadcasts.length > 0 ? broadcasts.length : null },
           { id: 'requests' as const, label: 'Yêu cầu hướng dẫn', icon: 'mail', count: pendingRequestCount > 0 ? pendingRequestCount : null, badgeTone: pendingRequestCount > 0 ? 'warning' : 'default' },
           { id: 'leader-changes' as const, label: 'Đề nghị đổi trưởng nhóm', icon: 'manage_accounts', count: leaderChangeRequests.length > 0 ? leaderChangeRequests.length : null, badgeTone: leaderChangeRequests.length > 0 ? 'warning' : 'default' },
         ]}
       />
+
+      {activeTab === 'broadcasts' && (
+        <LecturerBroadcastsTab
+          broadcasts={broadcasts}
+          loading={broadcastsLoading}
+          highlightBroadcastId={highlightBroadcastId}
+          onOpenCreate={() => setBroadcastModalOpen(true)}
+          onTargetUpdated={handleBroadcastTargetUpdated}
+        />
+      )}
 
       {activeTab === 'projects' && (
         <section className="lecturer-projects space-y-4" aria-labelledby="assigned-projects">
@@ -959,6 +1038,18 @@ export function LecturerWorkspacePage() {
             </div>
           </div>
         </Modal>
+      )}
+      {broadcastModalOpen && (
+        <CreateBroadcastModal
+          open={broadcastModalOpen}
+          candidates={activeBroadcastCandidates}
+          onClose={() => setBroadcastModalOpen(false)}
+          onCreated={(created) => {
+            setBroadcasts(prev => [created, ...prev])
+            setBroadcastModalOpen(false)
+            setTabOverride('broadcasts')
+          }}
+        />
       )}
     </WorkspacePage>
   )

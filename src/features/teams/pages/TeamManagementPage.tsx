@@ -273,6 +273,23 @@ export function TeamManagementPage() {
       {/* When Student Has NO TEAM */}
       {!team ? (
         <div className="flex flex-col gap-5">
+          {workflowContext?.academic?.issues?.includes('ACADEMIC_PROFILE_NOT_VERIFIED') && (
+            <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-status-warning-border bg-status-warning-bg p-4 text-xs text-status-warning-text">
+              <div className="space-y-1">
+                <p className="font-bold">Hồ sơ học vụ của bạn đang chờ Khoa / Bộ môn xác minh</p>
+                <p className="leading-relaxed">
+                  Tài khoản mới tạo cần Cán bộ Bộ môn duyệt xác minh hồ sơ học vụ trước khi bạn có thể tạo nhóm mới hoặc nhận lời mời vào nhóm.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/profile')}
+                className="min-h-11 shrink-0 rounded-lg border border-current px-3.5 py-2 font-semibold"
+              >
+                Kiểm tra hồ sơ cá nhân
+              </button>
+            </div>
+          )}
           {!rosterLocked && <StudentQualificationCard key={currentUserId} onSubmitted={management.refreshAll} />}
           <div className="flex flex-col items-center gap-4 rounded-xl border border-hairline bg-card p-8 text-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-primary-subtle text-primary">
@@ -284,14 +301,25 @@ export function TeamManagementPage() {
                 Để đăng ký đề tài đồ án tốt nghiệp, bạn cần thành lập một nhóm mới hoặc chấp nhận lời mời tham gia từ các nhóm khác.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setIsCreateModalOpen(true)}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-xs font-bold text-white shadow-primary transition-colors hover:bg-primary-hover"
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
-              Bắt đầu tạo nhóm ngay
-            </button>
+            {workflowContext?.academic?.issues?.includes('ACADEMIC_PROFILE_NOT_VERIFIED') ? (
+              <button
+                type="button"
+                onClick={() => navigate('/profile')}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-hairline bg-canvas px-5 py-2.5 text-xs font-bold text-ink transition-colors hover:border-primary hover:text-primary"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">badge</span>
+                Xem trạng thái hồ sơ học vụ
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsCreateModalOpen(true)}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-xs font-bold text-white shadow-primary transition-colors hover:bg-primary-hover"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                Bắt đầu tạo nhóm ngay
+              </button>
+            )}
           </div>
 
           {/* Received invitations box */}

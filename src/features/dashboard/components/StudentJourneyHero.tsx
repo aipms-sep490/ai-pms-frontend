@@ -37,23 +37,23 @@ export function StudentJourneyHero() {
         ctaIcon: 'refresh',
       }
     }
+    if (!team && isProfileUnverified) {
+      return {
+        badge: 'Chờ xác minh hồ sơ học vụ',
+        badgeClass: 'bg-status-warning-bg text-status-warning-text border-status-warning-border',
+        title: 'Hồ sơ học vụ của bạn đang chờ Khoa / Bộ môn xác minh',
+        desc: 'Tài khoản sinh viên vừa tạo cần Cán bộ Bộ môn xác minh hồ sơ học vụ trước khi tạo hoặc tham gia nhóm đồ án. Trong thời gian chờ, bạn vẫn có thể cập nhật hồ sơ cá nhân, xem danh mục đề tài và tài liệu tham khảo.',
+        icon: 'verified_user',
+        iconBg: 'bg-warning-strong text-white',
+        ctaText: 'Xem hồ sơ cá nhân',
+        ctaRoute: '/profile',
+        ctaIcon: 'badge',
+        secondaryText: 'Xem danh mục đề tài',
+        secondaryRoute: '/topics',
+      }
+    }
     switch (journeyState) {
-      case 'NO_TEAM':
-        if (isProfileUnverified) {
-          return {
-            badge: 'Chờ xác minh hồ sơ',
-            badgeClass: 'bg-status-warning-bg text-status-warning-text border-status-warning-border',
-            title: 'Hồ sơ học vụ của bạn chưa được xác minh',
-            desc: 'Tài khoản cần được bộ môn xác minh hồ sơ học vụ trước khi tạo hoặc tham gia nhóm đồ án. Trong lúc chờ, bạn vẫn có thể xem danh mục đề tài, bộ tiêu chí và tài liệu tham khảo.',
-            icon: 'verified_user',
-            iconBg: 'bg-warning-strong text-white',
-            ctaText: 'Xem hồ sơ tài khoản',
-            ctaRoute: '/profile',
-            ctaIcon: 'account_circle',
-            secondaryText: 'Xem danh mục đề tài',
-            secondaryRoute: '/topics',
-          }
-        }
+      case 'NO_TEAM': {
         const periodWindowState = (() => {
           if (!period) return 'none' as const
           const status = (period.status ?? '').trim().toUpperCase()
@@ -85,6 +85,7 @@ export function StudentJourneyHero() {
           ctaRoute: periodWindowState === 'open' ? '/team' : '/project/periods',
           ctaIcon: 'arrow_forward',
         }
+      }
       case 'TEAM_FORMING':
         return {
           badge: 'Giai đoạn 2: Hoàn thiện nhóm',
