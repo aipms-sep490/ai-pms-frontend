@@ -116,7 +116,7 @@ function AcademicBlueprintManagementInner({
       size="wide"
       eyebrow="Cấu hình học vụ"
       title="Khung kế hoạch học vụ (AcademicBlueprint)"
-      description="Thiết lập bản kế hoạch mẫu 4 tháng cho từng loại đồ án (Đơn ngành CNTT, Đơn ngành Marketing, Liên ngành IT × MKT), đồng duyệt 2 Khoa, tự động thông báo cho sinh viên khi công bố và tự khởi tạo lịch kiểm tra, Sprint & công việc lõi ngay khi đồ án bắt đầu chạy."
+      description="Thiết lập khung kế hoạch mẫu 4 tháng cho từng loại đồ án, đồng duyệt liên khoa và tự khởi tạo lịch Chặng, cột mốc khi đồ án bắt đầu."
     >
       <div className="space-y-5">
         <section className="flex flex-wrap items-end justify-between gap-4 rounded-xl border border-hairline bg-card p-4 shadow-xs">

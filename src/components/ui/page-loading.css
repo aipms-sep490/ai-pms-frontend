@@ -156,7 +156,7 @@
 
 .aipms-loading-desc {
   margin: 6px 0 0;
-  font-size: 0.8125rem;
+  font-size: 13px;
   line-height: 1.5;
   color: var(--color-ink-muted);
 }

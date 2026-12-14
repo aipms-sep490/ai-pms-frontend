@@ -35,24 +35,26 @@ const riskTone = (level: string | undefined): 'danger' | 'warning' | 'success' |
 export function OverviewPage() {
   const { journeyState, error, project, assignments, isLoading } = useStudentJourney()
   const navigate = useNavigate()
-  const [riskAnalysis, setRiskAnalysis] = useState<ProjectProgressAnalysis | null>(null)
-  const [handoverStatus, setHandoverStatus] = useState<FinalHandoverLockStatusDto | null>(null)
+  const [riskState, setRiskState] = useState<{ projectId: number; data: ProjectProgressAnalysis | null } | null>(null)
+  const [handoverState, setHandoverState] = useState<{ projectId: number; data: FinalHandoverLockStatusDto | null } | null>(null)
 
   const projectId = project?.id ?? 0
   const normalizedStatus = (project?.status ?? '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase()
+  const riskAnalysis = projectId && riskState?.projectId === projectId ? riskState.data : null
+  const handoverStatus = projectId && handoverState?.projectId === projectId ? handoverState.data : null
 
   useEffect(() => {
     if (!projectId) return
     const controller = new AbortController()
     if (env.aiProgressRiskEnabled && ['ACTIVE', 'FINALSUBMISSION'].includes(normalizedStatus)) {
       void getProjectProgressAnalysis(projectId, controller.signal)
-        .then((res) => { if (!controller.signal.aborted) setRiskAnalysis(res) })
-        .catch(() => { if (!controller.signal.aborted) setRiskAnalysis(null) })
+        .then((res) => { if (!controller.signal.aborted) setRiskState({ projectId, data: res }) })
+        .catch(() => { if (!controller.signal.aborted) setRiskState({ projectId, data: null }) })
     }
     if (['ACTIVE', 'FINALSUBMISSION', 'EVALUATION'].includes(normalizedStatus)) {
       void getFinalHandoverLockStatus(projectId, controller.signal)
-        .then((res) => { if (!controller.signal.aborted) setHandoverStatus(res) })
-        .catch(() => { if (!controller.signal.aborted) setHandoverStatus(null) })
+        .then((res) => { if (!controller.signal.aborted) setHandoverState({ projectId, data: res }) })
+        .catch(() => { if (!controller.signal.aborted) setHandoverState({ projectId, data: null }) })
     }
     return () => controller.abort()
   }, [projectId, normalizedStatus])

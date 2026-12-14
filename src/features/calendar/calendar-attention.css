@@ -342,7 +342,7 @@
 
 .calendar-event__time {
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--color-ink-soft);
   font-variant-numeric: tabular-nums;

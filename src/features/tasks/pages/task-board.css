@@ -109,7 +109,7 @@
 }
 .task-board-column[data-status="IN_PROGRESS"] .task-board-column-head,
 .task-board-column--in-progress .task-board-column-head {
-  border-bottom-color: var(--color-accent-amber);
+  border-bottom-color: var(--color-primary);
 }
 .task-board-column[data-status="BLOCKED"] .task-board-column-head {
   border-bottom-color: var(--color-status-error-text);
@@ -130,7 +130,7 @@
   gap: 7px;
   min-width: 0;
   margin: 0;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--color-ink);
 }
@@ -151,7 +151,7 @@
   background: var(--color-ink-muted);
 }
 .task-board-status-dot--IN_PROGRESS {
-  background: var(--color-accent-amber);
+  background: var(--color-primary);
 }
 .task-board-status-dot--BLOCKED {
   background: var(--color-status-error-text);
@@ -248,7 +248,7 @@
   background: var(--color-card);
   color: var(--color-ink);
   overflow-wrap: anywhere;
-  font-size: 13.5px;
+  font-size: 14px;
   box-shadow: 0 1px 2px 0 color-mix(in oklab, var(--color-brand-navy) 5%, transparent);
   transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
   cursor: pointer;
@@ -268,7 +268,7 @@
   border-left: 3px solid var(--color-status-error-text);
 }
 .task-board-card.is-overdue-card:not(.task-board-card--BLOCKED):not(.task-board-card--DONE) {
-  border-left: 3px solid var(--color-accent-amber);
+  border-left: 3px solid var(--color-warning-strong);
 }
 
 .task-board-card-top {
@@ -340,7 +340,7 @@
   color: var(--color-ink);
 }
 .task-quick-move-trigger .material-symbols-outlined {
-  font-size: 17px;
+  font-size: 16px;
 }
 .task-quick-move-menu {
   position: absolute;
@@ -377,7 +377,7 @@
   border-radius: 7px;
   background: transparent;
   color: var(--color-ink);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   text-align: left;
   cursor: pointer;
@@ -396,7 +396,7 @@
 }
 .task-board-card-title strong {
   font-weight: 600;
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .task-board-card-title:hover {
   color: var(--color-primary);
@@ -464,7 +464,7 @@
   border: 1px dashed var(--color-hairline);
   background: transparent;
   color: var(--color-ink-soft);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
@@ -593,7 +593,7 @@
 .task-board-panel .ex-tabs button {
   min-height: 32px;
   padding: 4px 10px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .task-board-panel .ex-pagination {
   flex-wrap: wrap;

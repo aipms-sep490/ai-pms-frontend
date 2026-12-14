@@ -17,6 +17,7 @@ export function normalizeMajorType(code?: string | null): MajorType {
   const normalized = code.trim().toUpperCase()
   if (normalized === 'SE' || normalized === 'SOFTWARE ENGINEERING' || normalized === 'CS') return 'SE'
   if (normalized === 'UI/UX' || normalized === 'UIUX' || normalized === 'GD' || normalized === 'GRAPHIC DESIGN') return 'UI/UX'
+  if (normalized === 'MKT' || normalized === 'DM' || normalized === 'MARKETING' || normalized === 'DIGITAL MARKETING') return 'MKT'
   if (normalized === 'AI' || normalized === 'ARTIFICIAL INTELLIGENCE') return 'AI'
   if (normalized === 'QA' || normalized === 'TESTING') return 'QA'
   if (normalized === 'IS' || normalized === 'INFORMATION SYSTEMS' || normalized === 'IA') return 'IS'
@@ -109,6 +110,7 @@ export function mapProjectDossier(
       SE: 'Kỹ thuật Phần mềm',
       'UI/UX': 'Thiết kế Mỹ thuật số',
       UIUX: 'Thiết kế Mỹ thuật số',
+      MKT: 'Marketing',
       AI: 'Trí tuệ Nhân tạo',
       QA: 'Đảm bảo Chất lượng & Kiểm thử',
       IS: 'Hệ thống Thông tin',

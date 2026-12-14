@@ -228,7 +228,7 @@ export function RoomCatalogPanel({ rooms, onChanged }: { rooms: RoomDto[]; onCha
               <option value="ACTIVE">Hoạt động</option><option value="MAINTENANCE">Bảo trì</option><option value="INACTIVE">Ngừng dùng</option>
             </select>
           </label>
-          <label className="text-sm font-semibold sm:col-span-2">Cụm chuyên môn phòng (V4)
+          <label className="text-sm font-semibold sm:col-span-2">Cụm chuyên môn phòng
             <select value={draft.roomClusterType} disabled={busy || uncertain} onChange={event => setDraft(current => ({ ...current, roomClusterType: event.target.value }))}
               className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink">
               <option value="">— Không giới hạn cụm —</option>

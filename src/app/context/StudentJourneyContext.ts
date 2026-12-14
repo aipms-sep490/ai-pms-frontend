@@ -26,6 +26,8 @@ export interface StudentJourneyContextValue {
   projectActions: ProjectWorkflowActionsDto | null
   isLoading: boolean
   error: string | null
+  /** True when backend rejected student team/period lookup solely because academic profile verification is pending. */
+  profileVerificationBlocked?: boolean
   refreshAll: () => Promise<void>
   /** Refresh server state without replacing the current page with a loading screen. */
   refreshAllSilently?: () => Promise<void>

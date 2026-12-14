@@ -68,7 +68,7 @@ describe('StudentReviewTimelinePage (Cross-Role ST-01 & ST-02)', () => {
     vi.spyOn(reviewGatesMockAdapter, 'getStudentReviewTimeline').mockResolvedValueOnce({ ...data, gates: [], currentGateCode: '' })
     render(<MemoryRouter><StudentReviewTimelinePage /></MemoryRouter>)
     expect(await screen.findByRole('region', { name: 'Chặng đánh giá chưa được công bố' })).toBeTruthy()
-    expect(screen.queryByText('0/0 Cổng đạt')).toBeNull()
+    expect(screen.queryByText(/0\/0 Chặng đạt/)).toBeNull()
   })
 
   it('denies submission capability by default when unauthenticated (deny-by-default)', async () => {

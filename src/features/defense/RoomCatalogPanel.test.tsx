@@ -57,7 +57,7 @@ it('supports GENERAL cluster and interactive equipment chip selector synced to e
   fireEvent.change(screen.getByLabelText('Tòa nhà'), { target: { value: 'B' } })
   fireEvent.change(screen.getByLabelText('Tầng'), { target: { value: '3' } })
   fireEvent.change(screen.getByLabelText('Sức chứa'), { target: { value: '35' } })
-  fireEvent.change(screen.getByLabelText('Cụm chuyên môn phòng (V4)'), { target: { value: 'GENERAL' } })
+  fireEvent.change(screen.getByLabelText('Cụm chuyên môn phòng'), { target: { value: 'GENERAL' } })
 
   fireEvent.click(screen.getByRole('button', { name: '+ Máy chiếu' }))
   fireEvent.click(screen.getByRole('button', { name: '+ HDMI' }))
@@ -92,7 +92,7 @@ it('flags uncertain state when post-save readback mismatches roomClusterType or 
 
   fireEvent.click(screen.getByRole('button', { name: 'Quản lý phòng' }))
   fireEvent.click(screen.getByRole('button', { name: 'Sửa' }))
-  fireEvent.change(screen.getByLabelText('Cụm chuyên môn phòng (V4)'), { target: { value: 'GENERAL' } })
+  fireEvent.change(screen.getByLabelText('Cụm chuyên môn phòng'), { target: { value: 'GENERAL' } })
   fireEvent.click(screen.getByRole('button', { name: '+ Máy chiếu' }))
   fireEvent.click(screen.getByRole('button', { name: 'Lưu phòng' }))
 

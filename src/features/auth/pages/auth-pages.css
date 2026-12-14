@@ -231,9 +231,9 @@
 .profile-workspace .auth-actions { padding-top: 20px; border-top: 1px solid var(--color-line); }
 .profile-security-link { display: inline-flex; align-items: center; gap: 8px; color: var(--color-primary); font-weight: 600; text-decoration: none; }
 .profile-security-link:hover { color: var(--color-primary-hover); }
-.profile-security-link .material-symbols-outlined { font-size: 17px; }
+.profile-security-link .material-symbols-outlined { font-size: 16px; }
 .profile-form-heading { margin-bottom: 14px; border-top: 1px solid var(--color-line); padding-top: 20px; }
-.profile-form-heading h3 { margin: 0; color: var(--color-ink); font-size: 17px; font-weight: 700; }
+.profile-form-heading h3 { margin: 0; color: var(--color-ink); font-size: 16px; font-weight: 700; }
 .profile-form-heading p { margin: 5px 0 0; color: var(--color-ink-muted); font-size: 13px; }
 .profile-workspace .auth-form [aria-invalid="true"] { border-color: var(--color-status-error-text); }
 .profile-field-error { margin: -4px 0 4px; color: var(--color-status-error-text); font-size: 12px; }
@@ -243,7 +243,7 @@
 .profile-avatar-image { display: grid; width: 68px; height: 68px; overflow: hidden; place-items: center; border-radius: 50%; background: var(--color-primary-subtle); color: var(--color-primary); font-size: 26px; font-weight: 750; border: 1px solid color-mix(in oklab, var(--color-primary) 20%, transparent); }
 .profile-avatar-image img { width: 100%; height: 100%; object-fit: cover; }
 .profile-avatar-actions, .profile-avatar-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.profile-avatar-picker { position: relative; display: inline-flex; min-height: 36px; align-items: center; padding: 0 12px; border: 1px solid var(--color-hairline); border-radius: 8px; background: var(--color-card); color: var(--color-primary); font-size: 12.5px; font-weight: 650; cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease; }
+.profile-avatar-picker { position: relative; display: inline-flex; min-height: 36px; align-items: center; padding: 0 12px; border: 1px solid var(--color-hairline); border-radius: 8px; background: var(--color-card); color: var(--color-primary); font-size: 13px; font-weight: 650; cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease; }
 .profile-avatar-picker:hover { border-color: var(--color-primary); background: var(--color-primary-subtle); }
 .profile-avatar-picker:focus-within { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .profile-avatar-picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }

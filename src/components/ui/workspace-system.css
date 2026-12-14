@@ -7,7 +7,7 @@
   --workspace-gap: 18px;
   --workspace-panel-padding: 20px;
   --workspace-control-gap: 10px;
-  --workspace-radius: 12px;
+  --workspace-radius: 14px;
   --workspace-motion: 160ms;
 }
 
@@ -51,7 +51,7 @@
   background: var(--color-primary-subtle);
   color: var(--color-primary);
 }
-.workspace-back .material-symbols-outlined { font-size: 17px; }
+.workspace-back .material-symbols-outlined { font-size: 16px; }
 
 .workspace-back-inline {
   display: inline-flex;
@@ -64,7 +64,7 @@
   border: 1px solid var(--color-hairline);
   background: var(--color-card);
   color: var(--color-ink-soft);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1;
   text-decoration: none;
@@ -105,7 +105,7 @@
 .app-page-content h1 {
   margin: 0;
   font-family: var(--font-heading);
-  font-size: 24px;
+  font-size: clamp(24px, 2.1vw, 28px);
   font-weight: 800;
   line-height: 1.25;
   letter-spacing: -0.025em;
@@ -113,11 +113,22 @@
   text-wrap: pretty;
   overflow-wrap: anywhere;
 }
+.workspace-kicker {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--color-primary) 20%, transparent);
+  background: var(--color-primary-subtle);
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 700;
+}
 .workspace-page .workspace-heading-copy > p {
   max-width: 72ch;
   margin: 4px 0 0;
   color: var(--color-ink-muted);
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.5;
 }
 .workspace-heading-actions {
@@ -153,7 +164,7 @@
   width: 28px;
   height: 28px;
   border-radius: 999px;
-  border: 1px solid var(--color-line-strong);
+  border: 1px solid var(--color-control-border);
   background: var(--color-card);
   color: var(--color-ink-muted);
   font-size: 13px;
@@ -176,7 +187,7 @@
   z-index: 35;
   width: min(340px, calc(100vw - 48px));
   padding: 12px 14px;
-  border: 1px solid var(--color-line-strong);
+  border: 1px solid var(--color-control-border);
   border-radius: 10px;
   background: var(--color-card);
   color: var(--color-ink-soft);
@@ -185,14 +196,14 @@
   box-shadow: 0 12px 28px -12px color-mix(in oklab, var(--color-brand-navy) 24%, transparent);
 }
 
-/* 4. Single-elevation Hairline Surfaces */
+/* 4. Single-elevation Hairline Surfaces (Version B — FPT Academic 02) */
 .workspace-surface,
 .workspace-flat :is(.workspace-surface, .ex-panel, .report-panel, .mtg-panel) {
   min-width: 0;
   border: 1px solid var(--color-hairline);
-  border-radius: var(--workspace-radius, 12px);
+  border-radius: var(--workspace-radius, 14px);
   background-color: var(--color-card);
-  box-shadow: none;
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--color-brand-navy) 4%, transparent), 0 6px 18px -14px color-mix(in oklab, var(--color-brand-navy) 10%, transparent);
   overflow: clip;
 }
 .workspace-surface-padding { padding: var(--page-gutter); }
@@ -349,7 +360,7 @@
   width: 100%;
   min-width: 0;
   min-height: 40px;
-  border: 1px solid var(--color-line-strong);
+  border: 1px solid var(--color-control-border);
   border-radius: 8px;
   padding: 8px 12px;
   background-color: var(--color-card);
@@ -359,10 +370,12 @@
   font-weight: 400;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
-.api-form :is(input, select, textarea):focus-visible {
-  outline: none;
+.api-form :is(input, select, textarea):focus-visible,
+.app-page-content :is(.ex-form, .mtg-form, .report-editor, .admin-form) :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 15%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 22%, transparent);
 }
 .api-form :is(input, select, textarea):disabled { background-color: var(--color-canvas); color: var(--color-ink-muted); }
 .ex-form.api-form { display: grid; gap: 14px; }
@@ -381,20 +394,60 @@
   border-radius: 0;
 }
 
-.app-page-content table { font-size: 13.5px; line-height: 1.5; }
+.app-page-content table {
+  font-size: 13px;
+  line-height: 1.5;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.app-page-content :has(> table) {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
 .app-page-content table th {
   padding-block: 10px;
-  background: #F9FAFB;
+  background: var(--color-table-header-bg);
   border-bottom: 1px solid var(--color-hairline);
   color: var(--color-ink-muted);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
-.app-page-content table td { padding-block: 11px; }
+.app-page-content table td { padding-block: 12px; }
 .app-page-content table tbody tr { transition: background-color 140ms ease; }
 .app-page-content table tbody tr:hover { background: color-mix(in oklab, var(--color-primary-subtle) 55%, var(--color-card)); }
 .app-page-content table td a { display: inline-flex; align-items: center; min-height: 34px; font-weight: 600; color: var(--color-primary); }
+
+/* Version B filter toolbar & FAP result hero wave accent (non-invasive CSS) */
+.ft-bar {
+  background: var(--color-card);
+  border: 1px solid var(--color-hairline);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.ft-bar :is(.ft-search .ft-search-input, .ft-controls select, .ft-sort-wrap .ft-sort-select, .ft-btn) {
+  border-color: var(--color-control-border);
+  border-radius: 10px;
+  min-height: 38px;
+}
+.workspace-page section:has(a[href*="fap.fpt.edu.vn"]) {
+  background-color: var(--color-card);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 110' fill='none'%3E%3Cpath d='M8 72 C 95 108, 215 18, 352 46' stroke='%230066B3' stroke-width='5.5' stroke-linecap='round' opacity='0.82'/%3E%3Cpath d='M8 84 C 98 120, 218 30, 352 58' stroke='%230B7B52' stroke-width='5.5' stroke-linecap='round' opacity='0.82'/%3E%3Cpath d='M8 96 C 101 132, 221 42, 352 70' stroke='%23F37021' stroke-width='5.5' stroke-linecap='round' opacity='0.86'/%3E%3C/svg%3E"),
+    linear-gradient(color-mix(in oklab, var(--color-primary-subtle) 65%, var(--color-card)) 0%, var(--color-card) 48%);
+  background-position: right 24px bottom 14px, 0 0;
+  background-repeat: no-repeat, no-repeat;
+  background-size: 225px 68px, 100% 100%;
+  border-color: var(--color-hairline);
+}
+@media (max-width: 640px) {
+  .workspace-page section:has(a[href*="fap.fpt.edu.vn"]) {
+    background-image: linear-gradient(color-mix(in oklab, var(--color-primary-subtle) 65%, var(--color-card)) 0%, var(--color-card) 48%);
+    background-position: 0 0;
+    background-size: 100% 100%;
+  }
+}
 
 .academic-filter-bar { align-items: end; gap: 10px 12px; padding: 10px 14px; border: 1px solid var(--color-hairline); border-radius: 12px; background: var(--color-card); }
 .academic-filter-bar > label:nth-child(2) { flex: 1 1 200px; }
@@ -464,8 +517,8 @@
   text-align: center;
 }
 .workspace-empty-detail > .material-symbols-outlined { padding: 12px; border-radius: 12px; background: var(--color-primary-subtle); color: var(--color-primary); font-size: 28px; }
-.workspace-empty-detail h2 { font-size: 17px; font-weight: 700; color: var(--color-ink); }
-.workspace-empty-detail p { max-width: 460px; color: var(--color-ink-muted); font-size: 13.5px; line-height: 1.65; }
+.workspace-empty-detail h2 { font-size: 16px; font-weight: 700; color: var(--color-ink); }
+.workspace-empty-detail p { max-width: 460px; color: var(--color-ink-muted); font-size: 14px; line-height: 1.65; }
 
 .deadline-panel { align-self: start; }
 .deadline-panel > ul { max-height: 26rem; overflow-y: auto; padding-inline: 3px; scrollbar-gutter: stable; }

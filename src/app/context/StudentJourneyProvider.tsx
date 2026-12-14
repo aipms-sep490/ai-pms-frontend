@@ -15,10 +15,12 @@ import type {
   SupervisorAssignmentDto,
   TeamWorkflowActionsDto,
   ProjectWorkflowActionsDto,
+  WorkflowSemesterDto,
 } from '../../types/backend'
 import { env } from '../config/env'
 import type { StudentJourneyState } from '../../features/auth/types/student-journey.types'
 import { findCurrentTeamProject } from '../../features/projects/utils/project-resolution.utils'
+import { useAuthSession } from '../../features/auth/context/useAuthSession'
 import { StudentJourneyContext } from './StudentJourneyContext'
 import { resolveStudentJourneyState } from './resolve-student-journey-state'
 import { useAcademicWorkflow } from './useAcademicWorkflow'
@@ -35,6 +37,27 @@ function journeyErrorMessage(reason: unknown): string {
   return 'Chưa tải được thông tin đồ án. Hãy kiểm tra kết nối rồi thử lại.'
 }
 
+function isUnverifiedStudentForbidden(reason: unknown): boolean {
+  if (!(reason instanceof HttpError) || reason.status !== 403) return false
+  const code = (reason.problem?.code ?? '').trim().toUpperCase()
+  // Strict allowlist on problem code: reject any scope/permission/role denial code even if detail text is generic.
+  if (code && code !== 'ACADEMIC_PROFILE_NOT_VERIFIED' && code !== 'STUDENT_PROFILE_INELIGIBLE' && code !== 'FORBIDDEN') {
+    return false
+  }
+  const detail = `${reason.problem?.detail ?? ''} ${reason.problem?.title ?? ''} ${reason.message ?? ''}`.toLowerCase()
+  return (
+    code === 'ACADEMIC_PROFILE_NOT_VERIFIED'
+    || code === 'STUDENT_PROFILE_INELIGIBLE'
+    || detail.includes('active student account is required')
+    || detail.includes('academic profile')
+    || detail.includes('not verified')
+  )
+}
+
+function isNotFoundHttpError(reason: unknown): boolean {
+  return reason instanceof HttpError && reason.status === 404
+}
+
 function toJourneyProfile(workflow: ReturnType<typeof useAcademicWorkflow>['workflowContext']): UserAccountDto | null {
   if (!workflow) return null
   return {
@@ -49,7 +72,14 @@ function toJourneyProfile(workflow: ReturnType<typeof useAcademicWorkflow>['work
     roles: workflow.user.effectiveRoles,
   }
 }
-import { useAuthSession } from '../../features/auth/context/useAuthSession'
+
+interface JourneyScopeSnapshot {
+  sessionUserId: number | null
+  isStudent: boolean
+  semesterId: number | null
+  currentSemesters: readonly WorkflowSemesterDto[] | undefined
+  isUnverifiedStudentProfile: boolean
+}
 
 export function StudentJourneyProvider({ children }: { children: ReactNode }) {
   const { workflowContext } = useAcademicWorkflow()
@@ -63,72 +93,149 @@ export function StudentJourneyProvider({ children }: { children: ReactNode }) {
   const [projectActions, setProjectActions] = useState<ProjectWorkflowActionsDto | null>(null)
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
+  const [profileVerificationBlocked, setProfileVerificationBlocked] = useState<boolean>(false)
+
   const refreshSequence = useRef(0)
+  const lastScopeKeyRef = useRef<string | null>(null)
+
   const profile = toJourneyProfile(workflowContext)
   const selectedSemester = workflowContext?.selectedSemester ?? null
   const currentSemesters = workflowContext?.currentSemesters
   const semesterId = selectedSemester?.id ?? null
   const sessionUserId = session?.user.id ?? null
   const isStudent = Boolean(session?.user.roles.some(role => role.toUpperCase() === 'STUDENT'))
-  const hasAcademicProfileIssue = Boolean(
-    workflowContext?.academic.issues.includes('ACADEMIC_PROFILE_NOT_VERIFIED')
-    || workflowContext?.academic.issues.includes('STUDENT_PROFILE_INELIGIBLE'),
+
+  const workflowMatchesSession =
+    workflowContext?.user?.id != null
+    && sessionUserId != null
+    && Number(workflowContext.user.id) === Number(sessionUserId)
+  const academicIssues = workflowContext?.academic?.issues ?? []
+  // Backend WorkflowContextReader.cs:48-53 emits ACADEMIC_PROFILE_NOT_VERIFIED independently of
+  // hasEligibleStudentProfile (which only checks active Dept+Major). TeamRepository.GetStudentAsync
+  // rejects unverified students with 403 ("An active student account is required.") even when
+  // hasEligibleStudentProfile is true. Verified students never carry ACADEMIC_PROFILE_NOT_VERIFIED.
+  const isUnverifiedStudentProfile = Boolean(
+    workflowMatchesSession
+    && academicIssues.includes('ACADEMIC_PROFILE_NOT_VERIFIED'),
   )
-  const hasWorkflowCurrentTeam = Boolean(workflowContext?.currentTeam)
+
+  const scopeRef = useRef<JourneyScopeSnapshot>({
+    sessionUserId,
+    isStudent,
+    semesterId,
+    currentSemesters,
+    isUnverifiedStudentProfile,
+  })
+  scopeRef.current = {
+    sessionUserId,
+    isStudent,
+    semesterId,
+    currentSemesters,
+    isUnverifiedStudentProfile,
+  }
+
+  const clearJourneySnapshot = useCallback((nextBlocked = false) => {
+    setPeriod(null)
+    setTeam(null)
+    setProject(null)
+    setAssignments([])
+    setTeamActions(null)
+    setProjectActions(null)
+    setProfileVerificationBlocked(nextBlocked)
+    setJourneyState('NO_TEAM')
+  }, [])
 
   const refreshAllInternal = useCallback(async (silent = false) => {
     const requestId = ++refreshSequence.current
-    if (!sessionUserId || !isStudent) {
-      setPeriod(null)
-      setTeam(null)
-      setProject(null)
-      setAssignments([])
-      setTeamActions(null)
-      setProjectActions(null)
-      setJourneyState('NO_TEAM')
+    const scope = scopeRef.current
+    const candidateIdsKey = (scope.currentSemesters ?? []).map(item => item.id).sort((a, b) => a - b).join(',')
+    const scopeKey = `${scope.sessionUserId ?? 'anon'}:${scope.semesterId ?? `multi:${candidateIdsKey}`}:${scope.isStudent ? '1' : '0'}`
+    const scopeChanged = lastScopeKeyRef.current !== null && lastScopeKeyRef.current !== scopeKey
+    lastScopeKeyRef.current = scopeKey
+
+    if (!scope.sessionUserId || !scope.isStudent) {
+      clearJourneySnapshot(false)
       setIsLoading(false)
       setError(null)
       return
     }
 
+    if (scopeChanged) {
+      clearJourneySnapshot(false)
+    }
     if (!silent) setIsLoading(true)
     setError(null)
+
     try {
-      // Newly created student accounts with PENDING/unverified academic profile cannot query
-      // /api/v1/teams/current yet (BE returns 403 by design). Keep sidebar & always-visible
-      // student routes usable instead of collapsing contextStatus to 'unavailable'.
-      const skipTeamLookup = hasAcademicProfileIssue && !hasWorkflowCurrentTeam
-      const safeCurrentTeam = async (targetSemesterId: number): Promise<TeamDto | null> => {
-        if (skipTeamLookup) return null
-        try {
-          return await services.team.getCurrentTeam(targetSemesterId)
-        } catch (err) {
-          if (hasAcademicProfileIssue && err instanceof HttpError && err.status === 403) {
-            return null
-          }
-          throw err
+      let blockedByProfileVerification = false
+      let nextPeriod: ProjectPeriodDto | null = null
+      let nextTeam: TeamDto | null = null
+
+      if (scope.semesterId !== null) {
+        const [periodOutcome, teamOutcome] = await Promise.all([
+          services.academic.getRegistrationPeriod(scope.semesterId)
+            .then((value) => ({ ok: true as const, value }))
+            .catch((reason: unknown) => {
+              if (scope.isUnverifiedStudentProfile && isUnverifiedStudentForbidden(reason)) {
+                blockedByProfileVerification = true
+                return { ok: true as const, value: null }
+              }
+              return { ok: false as const, reason }
+            }),
+          services.team.getCurrentTeam(scope.semesterId)
+            .then((value) => ({ ok: true as const, value }))
+            .catch((reason: unknown) => {
+              if (scope.isUnverifiedStudentProfile && isUnverifiedStudentForbidden(reason)) {
+                blockedByProfileVerification = true
+                return { ok: true as const, value: null }
+              }
+              return { ok: false as const, reason }
+            }),
+        ])
+
+        if (!teamOutcome.ok) throw teamOutcome.reason
+        if (!periodOutcome.ok) throw periodOutcome.reason
+
+        nextPeriod = periodOutcome.value
+        nextTeam = teamOutcome.value
+
+        // Short-circuit immediately when academic profile verification blocked team/period lookup:
+        // never scan other semesters or attach projects from another semester.
+        if (blockedByProfileVerification) {
+          if (requestId !== refreshSequence.current) return
+          clearJourneySnapshot(true)
+          return
         }
-      }
-
-      // Global context owns identity, authorization and selected semester.
-      let [nextPeriod, nextTeam] = semesterId
-        ? await Promise.all([
-            services.academic.getRegistrationPeriod(semesterId),
-            safeCurrentTeam(semesterId),
-          ])
-        : [null, null]
-
-      // When multiple semesters are active (selectedSemester === null) or the student's team
-      // belongs to another active semester in currentSemesters, scan currentSemesters cleanly.
-      if (!nextTeam && !skipTeamLookup && currentSemesters?.length) {
-        for (const candidate of currentSemesters) {
-          if (candidate.id === semesterId) continue
-          const foundTeam = await services.team.getCurrentTeam(candidate.id).catch(() => null)
-          if (foundTeam) {
-            nextTeam = foundTeam
-            nextPeriod = await services.academic.getRegistrationPeriod(candidate.id).catch(() => null)
-            break
+      } else if (scope.currentSemesters?.length) {
+        for (const candidate of scope.currentSemesters) {
+          try {
+            const foundTeam = await services.team.getCurrentTeam(candidate.id)
+            if (foundTeam) {
+              nextTeam = foundTeam
+              nextPeriod = await services.academic.getRegistrationPeriod(candidate.id).catch((reason: unknown) => {
+                if (isNotFoundHttpError(reason)) return null
+                throw reason
+              })
+              break
+            }
+          } catch (reason: unknown) {
+            if (isNotFoundHttpError(reason)) {
+              continue
+            }
+            if (scope.isUnverifiedStudentProfile && isUnverifiedStudentForbidden(reason)) {
+              blockedByProfileVerification = true
+              break
+            }
+            // Fail closed immediately on any non-404 error (401/403/5xx/network) so an earlier
+            // denied/failed semester can never be masked by a later candidate or project fallback.
+            throw reason
           }
+        }
+
+        if (blockedByProfileVerification) {
+          if (requestId !== refreshSequence.current) return
+          clearJourneySnapshot(true)
+          return
         }
       }
 
@@ -141,18 +248,24 @@ export function StudentJourneyProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      // Fallback when selectedSemester is null or demo/staging semester dates do not match today:
-      // GET /api/v1/projects is server-scoped to projects visible to this student.
-      if (!nextProject && typeof services.project?.getProjects === 'function') {
-        const visibleProjects = await services.project.getProjects({ page: 1, pageSize: 20 }).catch(() => null)
+      // Only run cross-semester server-scoped project fallback when no single semester was selected
+      // (multi-active-semester staging scenario) and profile verification is not blocking.
+      if (!nextProject && scope.semesterId === null && typeof services.project?.getProjects === 'function') {
+        const visibleProjects = await services.project.getProjects({ page: 1, pageSize: 20 })
         const summary = visibleProjects ? findCurrentTeamProject(visibleProjects.items) : null
         if (summary) {
           nextProject = await services.project.getProject(summary.id)
           if (!nextTeam && nextProject.teamId && typeof services.team?.getTeam === 'function') {
-            nextTeam = await services.team.getTeam(nextProject.teamId).catch(() => null)
+            nextTeam = await services.team.getTeam(nextProject.teamId).catch((reason: unknown) => {
+              if (isNotFoundHttpError(reason)) return null
+              throw reason
+            })
           }
           if (!nextPeriod && nextTeam?.academicSemesterId) {
-            nextPeriod = await services.academic.getRegistrationPeriod(nextTeam.academicSemesterId).catch(() => null)
+            nextPeriod = await services.academic.getRegistrationPeriod(nextTeam.academicSemesterId).catch((reason: unknown) => {
+              if (isNotFoundHttpError(reason)) return null
+              throw reason
+            })
           }
         }
       }
@@ -176,14 +289,16 @@ export function StudentJourneyProvider({ children }: { children: ReactNode }) {
       setAssignments(nextAssignments)
       setTeamActions(nextTeamActions)
       setProjectActions(nextProjectActions)
+      setProfileVerificationBlocked(false)
       setJourneyState(resolveStudentJourneyState(nextTeam, nextProject, nextAssignments, nextTeamActions))
     } catch (reason: unknown) {
       if (requestId !== refreshSequence.current) return
+      clearJourneySnapshot(false)
       setError(journeyErrorMessage(reason))
     } finally {
       if (requestId === refreshSequence.current) setIsLoading(false)
     }
-  }, [currentSemesters, hasAcademicProfileIssue, hasWorkflowCurrentTeam, isStudent, semesterId, sessionUserId])
+  }, [clearJourneySnapshot])
 
   const semester = selectedSemester
     ?? (team ? currentSemesters?.find(item => item.id === team.academicSemesterId) ?? null : null)
@@ -193,7 +308,7 @@ export function StudentJourneyProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void refreshAll()
-  }, [refreshAll])
+  }, [refreshAll, sessionUserId, isStudent, semesterId, currentSemesters, isUnverifiedStudentProfile])
 
   const setSimulatedJourneyState = (state: StudentJourneyState) => {
     setJourneyState(state)
@@ -214,6 +329,7 @@ export function StudentJourneyProvider({ children }: { children: ReactNode }) {
         projectActions,
         isLoading,
         error,
+        profileVerificationBlocked,
         refreshAll,
         refreshAllSilently,
         setSimulatedJourneyState,

@@ -224,7 +224,7 @@ function TopicCard({ topic, onDetail }: { topic: Topic; onDetail: (id: number) =
             <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${remaining > 0 ? 'border-status-success-border bg-status-success-bg text-status-success-text' : 'border-status-error-border bg-status-error-bg text-status-error-text'}`}>
               {remaining > 0 ? `Còn ${remaining}/${maxTeams} suất` : 'Đã đủ suất'}
             </span>
-            <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${isInterdisciplinary ? 'border-tag-ai/20 bg-tag-ai-bg text-tag-ai' : 'border-hairline bg-canvas text-ink-soft'}`}>
+            <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${isInterdisciplinary ? 'border-tag-mkt/20 bg-tag-mkt-bg text-tag-mkt' : 'border-hairline bg-canvas text-ink-soft'}`}>
               {isInterdisciplinary ? 'Liên ngành' : 'Đơn ngành'}
             </span>
           </div>

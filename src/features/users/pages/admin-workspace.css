@@ -40,7 +40,7 @@
   height: 36px;
   border-color: var(--color-hairline);
   border-radius: 8px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .admin-workspace .ft-bar--compact .ft-controls select {
@@ -139,7 +139,7 @@
   gap: 6px;
   min-height: 40px;
   margin-bottom: 14px;
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
 .admin-tabs {
@@ -176,7 +176,7 @@
   background: transparent;
   color: var(--color-ink-soft);
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
@@ -327,7 +327,7 @@
   gap: 6px;
   min-width: 170px;
   flex: 1 1 170px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--color-ink-soft);
 }
@@ -574,7 +574,7 @@
 
 .admin-rbac-detail legend {
   padding-bottom: 8px;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--color-brand-navy);
 }
@@ -600,7 +600,7 @@
   padding: 11px 14px;
   background: var(--color-canvas);
   cursor: pointer;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 650;
   color: var(--color-brand-navy);
   list-style: none;
@@ -730,7 +730,7 @@
 
 .admin-activity-list strong {
   color: var(--color-ink);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
 .admin-activity-list small,

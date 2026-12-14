@@ -817,8 +817,8 @@ export function ProjectGovernancePage() {
                 <div className="space-y-6">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h3 className="text-sm font-bold text-ink">Liên kết Minh chứng ↔ Tiêu chí Rubric &amp; Nhật ký Kiểm toán</h3>
-                      <p className="text-xs text-ink-muted">Truy vết thao tác học thuật (chỉ hiển thị cho Khoa / Giảng viên) và đối chiếu minh chứng theo tiêu chí Rubric.</p>
+                      <h3 className="text-sm font-bold text-ink">Liên kết Minh chứng ↔ Bộ tiêu chí &amp; Nhật ký Kiểm toán</h3>
+                      <p className="text-xs text-ink-muted">Truy vết thao tác học thuật (chỉ hiển thị cho Khoa / Giảng viên) và đối chiếu minh chứng theo bộ tiêu chí.</p>
                     </div>
                     <Button size="sm" variant="secondary" icon="refresh" disabled={auditLoading} onClick={() => void loadAuditAndLinks()}>
                       Làm mới
@@ -832,7 +832,7 @@ export function ProjectGovernancePage() {
 
                   <div className="rounded-lg border border-hairline bg-canvas/50 p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-ink-soft">Ánh xạ Minh chứng ↔ Tiêu chí Rubric ({rubricLinks.length})</h4>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-ink-soft">Ánh xạ Minh chứng ↔ Bộ tiêu chí ({rubricLinks.length})</h4>
                     </div>
                     {canManage && (
                       <form onSubmit={(e) => void handleCreateRubricLink(e)} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
@@ -854,15 +854,15 @@ export function ProjectGovernancePage() {
                           ))}
                         </select>
                         <select
-                          aria-label="Chọn tiêu chí Rubric"
+                          aria-label="Chọn tiêu chí đánh giá"
                           value={linkCriterionId}
                           onChange={(e) => setLinkCriterionId(e.target.value)}
                           className="min-h-10 rounded-lg border border-hairline bg-card px-2.5 text-xs text-ink"
                         >
                           <option value="">
                             {rubricCriteriaOptions.length > 0
-                              ? '-- Chọn tiêu chí Rubric --'
-                              : '-- Chưa có tiêu chí Rubric đã công bố --'}
+                              ? '-- Chọn tiêu chí đánh giá --'
+                              : '-- Chưa có bộ tiêu chí đã công bố --'}
                           </option>
                           {rubricCriteriaOptions.map(cr => (
                             <option key={cr.id} value={String(cr.id)}>
@@ -876,13 +876,13 @@ export function ProjectGovernancePage() {
                       </form>
                     )}
                     {rubricLinks.length === 0 ? (
-                      <p className="text-xs text-ink-muted">Chưa có liên kết minh chứng ↔ tiêu chí rubric nào.</p>
+                      <p className="text-xs text-ink-muted">Chưa có liên kết minh chứng ↔ tiêu chí nào.</p>
                     ) : (
                       <ul className="divide-y divide-hairline text-xs">
                         {rubricLinks.map(link => {
                           const evLabel = gateEvidenceOptions.find(e => e.evidenceId === link.evidenceId)?.label ?? `Minh chứng #${link.evidenceId}`
                           const cr = rubricCriteriaOptions.find(c => c.id === link.rubricCriterionId)
-                          const crLabel = cr ? `[${cr.code}] ${cr.title} (${cr.weightPercent}%)` : `Tiêu chí Rubric #${link.rubricCriterionId}`
+                          const crLabel = cr ? `[${cr.code}] ${cr.title} (${cr.weightPercent}%)` : `Tiêu chí #${link.rubricCriterionId}`
                           return (
                             <li key={link.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                               <span className="font-medium text-ink">{evLabel} ↔ {crLabel}</span>
@@ -1101,7 +1101,7 @@ export function ProjectGovernancePage() {
         <Modal
           open
           title="Kích hoạt ngoại lệ đồ án (Force-Activate)"
-          description="Chuyển đồ án từ SUPERVISOR_PENDING sang ACTIVE mà không chờ đủ chữ ký Cam kết nhóm. Yêu cầu đồ án đã chốt GVHD chính và Mentor đầy đủ; hành động sẽ được ghi audit và thông báo cho nhóm cùng giảng viên."
+          description="Kích hoạt đồ án sang giai đoạn triển khai khi đã đủ giảng viên hướng dẫn mà không cần chờ đủ chữ ký Cam kết nhóm; hệ thống sẽ lưu lịch sử và thông báo tới các bên."
           busy={busy}
           onClose={() => setForceActivateOpen(false)}
         >

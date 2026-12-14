@@ -20,7 +20,7 @@ const PROFILE_ROLE_LABELS: Record<string, string> = {
   ADMIN: 'Quản trị viên',
   INDUSTRY_EXPERT: 'Chuyên gia doanh nghiệp',
   SUPERVISOR: 'Giảng viên hướng dẫn',
-  EVALUATOR: 'Người chấm đánh giá',
+  EVALUATOR: 'Phản biện Chặng',
   MENTOR: 'Cố vấn chuyên môn',
 }
 

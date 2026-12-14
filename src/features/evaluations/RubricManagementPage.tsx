@@ -396,7 +396,7 @@ export function RubricManagementPage({ readOnly = false }: { readOnly?: boolean 
       open={aiDraftOpen}
       onClose={() => setAiDraftOpen(false)}
       title="Soạn nháp Bộ tiêu chí đánh giá bằng AI"
-      description="Tải lên Đề cương học phần / Bảng chấm mẫu (PDF, DOCX, XLSX, ảnh) hoặc mô tả yêu cầu để AI dựng khung Rubric tổng 100% cùng 4 mức chất lượng ở trạng thái DRAFT."
+      description="Tải đề cương học phần hoặc bảng chấm mẫu để AI tạo bản nháp bộ tiêu chí tổng 100% cùng 4 mức chất lượng."
       toolMode="RUBRIC_SETUP"
       pageContext="/academic/rubrics"
       placeholder="VD: Thiết lập bộ tiêu chí bảo vệ đồ án tốt nghiệp ngành Kỹ thuật phần mềm (giai đoạn Bảo vệ, 4 tiêu chí gốc tổng 100%, mỗi tiêu chí đủ 4 mức chất lượng)…"

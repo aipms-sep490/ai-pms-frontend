@@ -210,7 +210,7 @@ export function ProjectChecklistPanel({
       setChecklist(created)
       hydrateDrafts(created)
       setNotFound(false)
-      setNotice(`Đã khởi tạo Bảng kiểm cổng ${created.gateCode} (v${created.version}) từ mẫu Master.`)
+      setNotice(`Đã khởi tạo Bảng kiểm Chặng ${created.gateCode} (v${created.version}) từ mẫu chuẩn.`)
     } catch (reason) {
       setError(humanizeHttpError(reason, 'Không thể khởi tạo Bảng kiểm từ mẫu Master.'))
     } finally {
@@ -277,7 +277,7 @@ export function ProjectChecklistPanel({
       hydrateDrafts(next)
       setDiff(null)
       setError(null)
-      setNotice('Đã phát hành Bảng kiểm cổng.')
+      setNotice('Đã phát hành Bảng kiểm Chặng.')
     } catch (reason) {
       setError(humanizeHttpError(reason, 'Không thể phát hành Bảng kiểm.'))
     } finally {
@@ -358,9 +358,9 @@ export function ProjectChecklistPanel({
   if (notFound) {
     if (canTailor && availableTemplates.length > 0) {
       return (
-        <section className="rounded-xl border border-hairline bg-card p-4 space-y-3" aria-label="Khởi tạo Bảng kiểm cổng">
-          <h3 className="text-sm font-semibold text-ink">Bảng kiểm Cổng {gateCode} chưa được khởi tạo</h3>
-          <p className="text-xs text-ink-muted">Chọn mẫu Bảng kiểm Master đã phát hành để khởi tạo phiên bản cá nhân hóa (Lớp 2) cho đồ án này.</p>
+        <section className="rounded-xl border border-hairline bg-card p-4 space-y-3" aria-label="Khởi tạo Bảng kiểm Chặng">
+          <h3 className="text-sm font-semibold text-ink">Bảng kiểm Chặng {gateCode} chưa được khởi tạo</h3>
+          <p className="text-xs text-ink-muted">Chọn mẫu Bảng kiểm chuẩn đã phát hành để khởi tạo phiên bản áp dụng cho đồ án này.</p>
           <div className="flex flex-wrap items-center gap-2">
             <select
               aria-label="Chọn mẫu Bảng kiểm Master"
@@ -387,12 +387,12 @@ export function ProjectChecklistPanel({
     }
     if (hideOnNotFound) return null
     return (
-      <section className="rounded-xl border border-hairline bg-card p-4 text-xs text-ink-muted" aria-label={`Bảng kiểm Cổng ${gateCode}`}>
-        <p className="font-semibold text-ink">Chưa có Bảng kiểm cho Cổng {gateCode}</p>
+      <section className="rounded-xl border border-hairline bg-card p-4 text-xs text-ink-muted" aria-label={`Bảng kiểm Chặng ${gateCode}`}>
+        <p className="font-semibold text-ink">Chưa có Bảng kiểm cho Chặng {gateCode}</p>
         <p className="mt-1">
           {canTailor
-            ? 'Chưa có Bảng kiểm cho đồ án này hoặc chưa có mẫu Bảng kiểm Master đã phát hành để khởi tạo.'
-            : 'Bảng kiểm cho cổng này chưa được khởi tạo hoặc chưa được phát hành.'}
+            ? 'Chưa có Bảng kiểm cho đồ án này hoặc chưa có mẫu Bảng kiểm chuẩn đã phát hành để khởi tạo.'
+            : 'Bảng kiểm cho Chặng này chưa được khởi tạo hoặc chưa được phát hành.'}
         </p>
       </section>
     )
@@ -403,8 +403,8 @@ export function ProjectChecklistPanel({
   if (!checklist) {
     if (hideOnNotFound) return null
     return (
-      <section className="rounded-xl border border-hairline bg-card p-4 text-xs text-ink-muted" aria-label={`Bảng kiểm Cổng ${gateCode}`}>
-        <p className="font-semibold text-ink">Chưa có Bảng kiểm cho Cổng {gateCode}</p>
+      <section className="rounded-xl border border-hairline bg-card p-4 text-xs text-ink-muted" aria-label={`Bảng kiểm Chặng ${gateCode}`}>
+        <p className="font-semibold text-ink">Chưa có Bảng kiểm cho Chặng {gateCode}</p>
       </section>
     )
   }
@@ -414,7 +414,7 @@ export function ProjectChecklistPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-ink">
-            Bảng kiểm Cổng {checklist.gateCode} · v{checklist.version} ({checklist.status === 'PUBLISHED' ? 'Đã phát hành' : 'Bản nháp'})
+            Bảng kiểm Chặng {checklist.gateCode} · v{checklist.version} ({checklist.status === 'PUBLISHED' ? 'Đã phát hành' : 'Bản nháp'})
           </h3>
           {isG3 && !isStudentViewer && (
             <p className="text-xs text-ink-muted">
@@ -651,7 +651,7 @@ export function ProjectChecklistPanel({
             <span className="text-xs text-ink-muted">
               {isPrimarySupervisor === false
                 ? 'Cố vấn chuyên ngành lưu góp ý tư vấn theo từng tiêu chí (khuyến nghị bảo vệ G3 do GVHD chính xác nhận).'
-                : 'Lưu trạng thái tư vấn theo từng tiêu chí cho cổng hiện tại.'}
+                : 'Lưu trạng thái tư vấn theo từng tiêu chí cho Chặng hiện tại.'}
             </span>
           )}
           <button type="button" disabled={busy} onClick={() => void saveAdvisory()} className="min-h-11 rounded-lg bg-primary px-4 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50">

@@ -68,7 +68,7 @@ function CreateMeetingView() {
   return (
     <MeetingShell
       title="Lên lịch họp"
-      description="Đặt lịch họp nhanh cho nhóm hoặc giảng viên hướng dẫn. Mọi mốc giờ hiển thị và nhập theo giờ Việt Nam (UTC+7)."
+      description="Đặt lịch họp nhanh cho nhóm và giảng viên hướng dẫn theo giờ Việt Nam."
       projectTitle={project.title}
       backTo={`${routeBase}/meetings`}
       backLabel="Danh sách cuộc họp"

@@ -184,9 +184,9 @@ describe('ProjectChecklistPanel', () => {
 
     rerender(<ProjectChecklistPanel projectId={20} gateCode="G3" />)
 
-    expect(await screen.findByText('Chưa có Bảng kiểm cho Cổng G3')).toBeTruthy()
+    expect(await screen.findByText('Chưa có Bảng kiểm cho Chặng G3')).toBeTruthy()
     expect(screen.queryByText('CI/CD and UAT tests pass?')).toBeNull()
-    expect(screen.queryByText(/Đang tải Bảng kiểm cổng thẩm định/)).toBeNull()
+    expect(screen.queryByText(/Đang tải Bảng kiểm Chặng đánh giá/)).toBeNull()
   })
 
   it('hides pre-defense consensus block on G1/G2 and hides it plus reviewer scores for STUDENT on G3', async () => {
@@ -203,7 +203,7 @@ describe('ProjectChecklistPanel', () => {
       </AuthSessionContext.Provider>,
     )
 
-    expect(await screen.findByText(/Bảng kiểm Cổng G1/)).toBeTruthy()
+    expect(await screen.findByText(/Bảng kiểm Chặng G1/)).toBeTruthy()
     expect(screen.queryByText(/Khuyến nghị Tiền bảo vệ/)).toBeNull()
 
     vi.mocked(api.getProjectGateChecklist).mockResolvedValue(
@@ -234,7 +234,7 @@ describe('ProjectChecklistPanel', () => {
       </AuthSessionContext.Provider>,
     )
 
-    expect(await screen.findByText(/Bảng kiểm Cổng G3/)).toBeTruthy()
+    expect(await screen.findByText(/Bảng kiểm Chặng G3/)).toBeTruthy()
     expect(screen.queryByText(/Khuyến nghị Tiền bảo vệ/)).toBeNull()
     expect(screen.queryByTestId('checklist-normalized-score')).toBeNull()
     expect(screen.queryByText(/Confidential reviewer feedback/)).toBeNull()
@@ -249,7 +249,7 @@ describe('ProjectChecklistPanel', () => {
       <ProjectChecklistPanel projectId={10} gateCode="G3" canAdvise isPrimarySupervisor={false} />,
     )
 
-    expect(await screen.findByText(/Bảng kiểm Cổng G3/)).toBeTruthy()
+    expect(await screen.findByText(/Bảng kiểm Chặng G3/)).toBeTruthy()
     expect(screen.queryByLabelText('Khuyến nghị bảo vệ của GVHD')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Lưu kiểm tra GVHD' }))
@@ -265,7 +265,7 @@ describe('ProjectChecklistPanel', () => {
     vi.mocked(api.submitChecklistAdvisory).mockClear()
 
     rerender(<ProjectChecklistPanel projectId={10} gateCode="G1" canAdvise isPrimarySupervisor />)
-    expect(await screen.findByText(/Bảng kiểm Cổng G1/)).toBeTruthy()
+    expect(await screen.findByText(/Bảng kiểm Chặng G1/)).toBeTruthy()
     expect(screen.queryByLabelText('Khuyến nghị bảo vệ của GVHD')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Lưu kiểm tra GVHD' }))

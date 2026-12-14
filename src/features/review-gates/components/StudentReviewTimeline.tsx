@@ -72,10 +72,10 @@ export function canUploadGateRequirement(
     return { allowed: false, reason: 'Chưa đăng nhập' }
   }
   if (ctx.gateStatus === 'PASSED' || ctx.gateStatus === 'FAILED') {
-    return { allowed: false, reason: 'Cổng đã khóa bất biến' }
+    return { allowed: false, reason: 'Chặng đã khóa bất biến' }
   }
   if (ctx.gateStatus === 'LOCKED' || ctx.isCurrentGate === false) {
-    return { allowed: false, reason: 'Cổng chưa mở hoặc đã qua đợt' }
+    return { allowed: false, reason: 'Chặng chưa mở hoặc đã qua đợt' }
   }
   if (req.scope === 'INDIVIDUAL') {
     if (ctx.currentUserId != null && req.targetStudentId != null && Number(req.targetStudentId) === Number(ctx.currentUserId)) {
@@ -362,27 +362,27 @@ export function StudentReviewTimeline({
 
       {/* 4 KPI Summary Cards (aligned to V2 StatTileRow visual rhythm) */}
       <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {/* KPI 1: Academic Execution Progress (Hero) */}
-        <div className="flex h-full min-w-0 flex-col justify-between rounded-xl border border-primary bg-primary p-4 text-white shadow-sm">
+        {/* KPI 1: Academic Execution Progress (Version B white hero card with 3px blue accent) */}
+        <div className="flex h-full min-w-0 flex-col justify-between rounded-[14px] border border-hairline border-t-[3px] border-t-primary bg-card p-4 text-ink shadow-xs">
           <div>
             <div className="flex items-start justify-between gap-2">
-              <span className="block text-xs font-semibold uppercase tracking-[0.05em] leading-snug text-white">Tiến độ học vụ</span>
-              <span aria-hidden="true" className="material-symbols-outlined grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/15 text-[18px] text-white">verified</span>
+              <span className="block text-xs font-semibold uppercase tracking-[0.05em] leading-snug text-ink-muted">Tiến độ học vụ</span>
+              <span aria-hidden="true" className="material-symbols-outlined grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary-subtle text-[18px] text-primary">verified</span>
             </div>
             <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <strong className={academicProgress != null ? 'text-2xl sm:text-[28px] font-bold leading-tight tabular-nums text-white whitespace-nowrap' : 'text-base font-bold leading-6 text-white'}>
+              <strong className={academicProgress != null ? 'text-2xl sm:text-[28px] font-bold leading-tight tabular-nums text-ink whitespace-nowrap' : 'text-base font-bold leading-6 text-ink'}>
                 {academicProgress != null ? formatPct(academicProgress) : timeline.academicProgressSource === 'NOT_CONFIGURED' ? 'Chưa áp dụng quy chế Chặng đánh giá' : 'Chưa có dữ liệu'}
               </strong>
-              <span className="text-xs font-medium text-white/90 whitespace-nowrap">({completedGatesCount}/{totalGatesCount} Cổng đạt)</span>
+              <span className="text-xs font-medium text-ink-muted whitespace-nowrap">({completedGatesCount}/{totalGatesCount} Chặng đạt)</span>
             </div>
-            {academicProgress != null && <div role="progressbar" aria-label="Tiến độ học vụ" aria-valuenow={academicProgress} aria-valuemin={0} aria-valuemax={100} className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/25">
+            {academicProgress != null && <div role="progressbar" aria-label="Tiến độ học vụ" aria-valuenow={academicProgress} aria-valuemin={0} aria-valuemax={100} className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-primary-subtle">
               <div
-                className="h-full rounded-full bg-white transition-all duration-300"
+                className="h-full rounded-full bg-primary transition-all duration-300"
                 style={{ width: `${academicProgress}%` }}
               />
             </div>}
           </div>
-          <p className="mt-2.5 text-xs leading-relaxed text-white/90">
+          <p className="mt-2.5 text-xs leading-relaxed text-ink-muted">
             {academicProgressSourceLabel(timeline.academicProgressSource)}
           </p>
         </div>
@@ -409,7 +409,7 @@ export function StudentReviewTimeline({
           </div>
           <p className="mt-2.5 text-xs leading-relaxed text-ink-soft">
             {timeline.taskProgress != null
-              ? 'Dữ liệu bảng công việc; không thay thế đạt cổng học vụ.'
+              ? 'Dữ liệu bảng công việc; không thay thế kết quả Chặng học vụ.'
               : 'Chưa kết nối dữ liệu bảng công việc.'}
           </p>
         </div>
@@ -418,7 +418,7 @@ export function StudentReviewTimeline({
         <div className="flex h-full min-w-0 flex-col justify-between rounded-xl border border-line-strong/75 border-t-[3px] border-t-status-success-text bg-card p-4 shadow-xs">
           <div>
             <div className="flex items-start justify-between gap-2">
-              <span className="block text-xs font-semibold uppercase tracking-[0.05em] leading-snug text-ink-muted">Cổng đang xem</span>
+              <span className="block text-xs font-semibold uppercase tracking-[0.05em] leading-snug text-ink-muted">Chặng đang xem</span>
               <span aria-hidden="true" className="material-symbols-outlined grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-status-success-bg text-[18px] text-status-success-text">flag</span>
             </div>
             <div className="mt-2 flex items-baseline gap-2 min-w-0">
@@ -477,7 +477,7 @@ export function StudentReviewTimeline({
               : isDefenseReady === true
               ? 'Đã hoàn thành các Chặng đánh giá tiên quyết (đánh giá tham khảo).'
               : isDefenseReady === false
-              ? `Còn ${totalGatesCount - completedGatesCount} cổng chưa hoàn tất thẩm định.`
+              ? `Còn ${totalGatesCount - completedGatesCount} Chặng chưa hoàn tất thẩm định.`
               : 'Chưa có kết luận chính thức từ Hội đồng học thuật.'}
           </p>
         </div>
@@ -525,7 +525,7 @@ export function StudentReviewTimeline({
 
           <div className="flex items-start gap-2 rounded-lg border border-status-warning-border bg-status-warning-bg p-3 text-xs text-status-warning-text">
             <span className="material-symbols-outlined mt-0.5 shrink-0 text-[16px]" aria-hidden="true">warning</span>
-            <span><strong>Quy tắc Cổng Tích hợp:</strong> Cổng đánh giá tích hợp liên ngành chỉ được thông qua khi toàn bộ các ngành thành viên bắt buộc đều được phê duyệt ĐẠT.</span>
+            <span><strong>Quy tắc Chặng tích hợp:</strong> Chặng đánh giá tích hợp liên ngành chỉ được thông qua khi toàn bộ các ngành thành viên bắt buộc đều được phê duyệt ĐẠT.</span>
           </div>
         </div>
       )}
@@ -684,7 +684,7 @@ export function StudentReviewTimeline({
                     Đã gửi gói hồ sơ thẩm định{submittedRound ? ` Vòng ${submittedRound}` : ''} — đang chờ Hội đồng Phản biện duyệt
                   </p>
                   <p className="mt-0.5">
-                    Hồ sơ đã được đóng băng để phản biện thẩm định. Chỉ cần chỉnh sửa và nộp vòng mới nếu Hội đồng chuyển cổng sang trạng thái Cần chỉnh sửa.
+                    Hồ sơ đã được đóng băng để phản biện thẩm định. Chỉ cần chỉnh sửa và nộp vòng mới nếu Hội đồng chuyển Chặng sang trạng thái Cần chỉnh sửa.
                   </p>
                 </div>
               </div>
@@ -1201,11 +1201,11 @@ export function StudentReviewTimeline({
                 ) : (selectedGate.reviewerFeedbacks?.length ?? 0) === 0 ? (
                   <div className="rounded-xl border border-hairline bg-canvas p-6 text-center text-xs text-ink-muted">
                     <span className="material-symbols-outlined text-3xl text-ink-muted" aria-hidden="true">chat_bubble_outline</span>
-                    <p className="mt-1 font-semibold text-ink">Chưa có nhận xét cho cổng này.</p>
+                    <p className="mt-1 font-semibold text-ink">Chưa có nhận xét cho Chặng này.</p>
                     <p className="text-ink-muted">Theo dõi phản hồi của giảng viên hướng dẫn hoặc giảng viên thẩm định tại đây.</p>
                   </div>
                 ) : (
-                  <p className="text-xs text-ink-muted">Chưa có nhận xét riêng từ giảng viên hướng dẫn ở cổng này.</p>
+                  <p className="text-xs text-ink-muted">Chưa có nhận xét riêng từ giảng viên hướng dẫn ở Chặng này.</p>
                 )}
               </div>
             </div>
@@ -1272,7 +1272,7 @@ export function StudentReviewTimeline({
                           return (
                             <span className="text-ink-muted italic">
                               {revUploadCheck.reason || (isLeader
-                                ? (timeline.capabilities?.blockingReasons?.[0] || 'Cổng hiện đang đóng hoặc đã hoàn tất nộp')
+                                ? (timeline.capabilities?.blockingReasons?.[0] || 'Chặng hiện đang đóng hoặc đã hoàn tất nộp')
                                 : 'Trưởng nhóm hoặc thành viên đúng phạm vi phụ trách nộp bản sửa')}
                             </span>
                           )

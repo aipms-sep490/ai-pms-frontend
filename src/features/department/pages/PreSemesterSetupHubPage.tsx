@@ -246,9 +246,9 @@ export function PreSemesterSetupHubPage() {
     <WorkspacePage
       size="wide"
       className="space-y-6 pb-12"
-      eyebrow="Điều hành học vụ · Hybrid Setup & AI"
+      eyebrow="Điều hành học vụ · Chuẩn bị kỳ mới"
       title="Trung tâm Chuẩn bị Đầu kỳ"
-      description="Theo dõi tiến độ sẵn sàng trước học kỳ mới, kế thừa nhanh cấu hình từ kỳ trước ở dạng bản nháp (DRAFT) và dùng AI rà soát điểm lệch theo thông báo học vụ mới."
+      description="Theo dõi tiến độ sẵn sàng trước học kỳ mới, kế thừa cấu hình bản nháp từ kỳ trước và dùng AI rà soát điểm lệch."
       action={
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="secondary" icon="difference" disabled={!readiness} onClick={() => { setDiffError(null); setDiffOpen(true) }}>
@@ -426,7 +426,7 @@ export function PreSemesterSetupHubPage() {
           open
           className="max-w-4xl"
           title={`Kế thừa cấu hình sang ${readiness.semesterName} (${readiness.semesterCode})`}
-          description="Nhân bản tất định từ học kỳ trước sang học kỳ mới ở dạng BẢN NHÁP (DRAFT) kèm tịnh tiến ngày tự động."
+          description="Nhân bản cấu hình từ học kỳ trước sang học kỳ mới ở dạng bản nháp kèm tịnh tiến ngày tự động."
           busy={wizardBusy}
           onClose={() => setWizardOpen(false)}
         >
@@ -481,7 +481,7 @@ export function PreSemesterSetupHubPage() {
                 <div className="grid items-stretch gap-2.5 sm:grid-cols-2">
                   <label className="flex h-full items-start gap-2.5 rounded-lg border border-hairline bg-canvas p-3 text-xs text-ink">
                     <input type="checkbox" checked={includeRubrics} onChange={e => setIncludeRubrics(e.target.checked)} />
-                    <span><strong>Rubrics đánh giá</strong><br /><span className="text-ink-muted">Sao chép toàn bộ cây tiêu chí & 4 mức chất lượng thành DRAFT.</span></span>
+                    <span><strong>Bộ tiêu chí tham khảo</strong><br /><span className="text-ink-muted">Sao chép toàn bộ cây tiêu chí & 4 mức chất lượng sang bản nháp.</span></span>
                   </label>
                   <label className={`flex h-full items-start gap-2.5 rounded-lg border border-hairline bg-canvas p-3 text-xs text-ink ${!readiness.isDepartmentStaff ? 'opacity-50' : ''}`}>
                     <input type="checkbox" disabled={!readiness.isDepartmentStaff} checked={includeReviewGates} onChange={e => setIncludeReviewGates(e.target.checked)} />
@@ -493,7 +493,7 @@ export function PreSemesterSetupHubPage() {
                   </label>
                   <label className="flex h-full items-start gap-2.5 rounded-lg border border-hairline bg-canvas p-3 text-xs text-ink">
                     <input type="checkbox" checked={includePolicies} onChange={e => setIncludePolicies(e.target.checked)} />
-                    <span><strong>Chính sách kỳ đồ án</strong><br /><span className="text-ink-muted">Tạo phiên bản kế tiếp (DRAFT) giữ nguyên giới hạn nhóm & GVHD.</span></span>
+                    <span><strong>Chính sách kỳ đồ án</strong><br /><span className="text-ink-muted">Tạo phiên bản nháp kế tiếp, giữ nguyên giới hạn nhóm & GVHD.</span></span>
                   </label>
                 </div>
 
@@ -573,7 +573,7 @@ export function PreSemesterSetupHubPage() {
                 <div className="flex justify-between gap-2 pt-2">
                   <Button variant="secondary" disabled={wizardBusy} onClick={() => setWizardStep(1)}>Quay lại</Button>
                   <Button disabled={wizardBusy || preview.actionableCount === 0} onClick={() => void runApply()}>
-                    {wizardBusy ? 'Đang tạo bản nháp…' : `Tạo ${preview.actionableCount} bản nháp (DRAFT)`}
+                    {wizardBusy ? 'Đang tạo bản nháp…' : `Tạo ${preview.actionableCount} bản nháp`}
                   </Button>
                 </div>
               </div>
@@ -584,7 +584,7 @@ export function PreSemesterSetupHubPage() {
                 <div role="status" className="flex items-start gap-2.5 rounded-lg border border-hairline border-l-4 border-l-status-success-text bg-card p-4 text-sm text-ink">
                   <span className="material-symbols-outlined mt-0.5 shrink-0 text-[18px] text-status-success-text" aria-hidden="true">check_circle</span>
                   <div>
-                    <strong>Đã tạo {applyResult.createdCount} bản nháp (DRAFT)</strong>
+                    <strong>Đã tạo {applyResult.createdCount} bản nháp</strong>
                     {applyResult.holidaysLoadedCount > 0 && ` và nạp lịch nghỉ lễ VN cho ${applyResult.holidaysLoadedCount} kỳ đồ án.`}
                     {applyResult.skippedCount > 0 && ` (${applyResult.skippedCount} hạng mục được bỏ qua.)`}
                   </div>

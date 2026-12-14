@@ -27,7 +27,7 @@ export function TopicCatalogueDrawer({
                 {topic.code}
               </span>
               {topic.isInterdisciplinary ? (
-                <span className="rounded border border-tag-ai/20 bg-tag-ai-bg px-2 py-0.5 text-xs font-bold text-tag-ai">
+                <span className="rounded border border-tag-mkt/20 bg-tag-mkt-bg px-2 py-0.5 text-xs font-bold text-tag-mkt">
                   Liên ngành
                 </span>
               ) : (

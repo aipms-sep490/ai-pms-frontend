@@ -47,6 +47,7 @@ const guardedTokens = [
   '--color-status-warning-text', '--color-status-warning-border',
   '--color-status-error-text', '--color-status-error-border',
   '--color-tag-se', '--color-tag-se-bg', '--color-tag-uiux', '--color-tag-uiux-bg',
+  '--color-tag-mkt', '--color-tag-mkt-bg',
   '--color-tag-ai', '--color-tag-ai-bg', '--color-tag-qa', '--color-tag-qa-bg',
   '--color-tag-is', '--color-tag-is-bg',
 ] as const
@@ -83,12 +84,16 @@ function offenders(pattern: RegExp): string[] {
 
 /** Guards the design-system contract in design-system/ai-pms/MASTER.md against regressions. */
 describe('design tokens', () => {
-  it('uses the FAMS inspired orange palette for global actions and light surfaces', () => {
-    expect(readToken('--color-primary')).toBe('#c2410c')
-    expect(readToken('--color-primary-hover')).toBe('#9a3412')
-    expect(readToken('--color-primary-subtle')).toBe('#fff3eb')
-    expect(readToken('--color-canvas')).toBe('#f8f9fb')
-    expect(readToken('--color-attention-border')).toBe('#f37021')
+  it('uses the FPT Academic 02 (Version B) blue-action palette and light academic surfaces', () => {
+    expect(readToken('--color-primary')).toBe('#0066b3')
+    expect(readToken('--color-primary-hover')).toBe('#00518f')
+    expect(readToken('--color-primary-subtle')).toBe('#eff6ff')
+    expect(readToken('--color-canvas')).toBe('#f6f8fb')
+    expect(readToken('--color-hairline')).toBe('#dfe7ee')
+    expect(readToken('--color-ink')).toBe('#182639')
+    expect(readToken('--color-attention-border')).toBe('#0066b3')
+    // Ensure active default theme block does not revert primary back to legacy orange
+    expect(tokensCss).not.toMatch(/data-theme="fams"[\s\S]*?--color-primary:\s*#c2410c/i)
   })
 
   it('scans the application sources', () => {
@@ -149,6 +154,7 @@ describe('design tokens', () => {
     const white = '#ffffff'
     const pairs: [string, string, string][] = [
       ['primary on card', readToken('--color-primary'), white],
+      ['primary on primary-subtle', readToken('--color-primary'), readToken('--color-primary-subtle')],
       ['primary-hover on card', readToken('--color-primary-hover'), white],
       ['assistant-primary on card', readToken('--color-assistant-primary'), white],
       ['assistant-primary on assistant-subtle', readToken('--color-assistant-primary'), readToken('--color-assistant-subtle')],
@@ -164,11 +170,13 @@ describe('design tokens', () => {
       ['ink on canvas', readToken('--color-ink'), readToken('--color-canvas')],
       ['ink-soft on card', readToken('--color-ink-soft'), white],
       ['ink-muted on card', readToken('--color-ink-muted'), white],
+      ['ink-muted on subtle', readToken('--color-ink-muted'), readToken('--color-subtle')],
       ['status-success', readToken('--color-status-success-text'), readToken('--color-status-success-bg')],
       ['status-warning', readToken('--color-status-warning-text'), readToken('--color-status-warning-bg')],
       ['status-error', readToken('--color-status-error-text'), readToken('--color-status-error-bg')],
       ['tag-se', readToken('--color-tag-se'), readToken('--color-tag-se-bg')],
       ['tag-uiux', readToken('--color-tag-uiux'), readToken('--color-tag-uiux-bg')],
+      ['tag-mkt', readToken('--color-tag-mkt'), readToken('--color-tag-mkt-bg')],
       ['tag-ai', readToken('--color-tag-ai'), readToken('--color-tag-ai-bg')],
       ['tag-qa', readToken('--color-tag-qa'), readToken('--color-tag-qa-bg')],
       ['tag-is', readToken('--color-tag-is'), readToken('--color-tag-is-bg')],
@@ -176,8 +184,8 @@ describe('design tokens', () => {
       ['on-navy-muted on brand-navy', readToken('--color-on-navy-muted'), readToken('--color-brand-navy')],
       ['brand-teal on brand-navy', readToken('--color-brand-teal'), readToken('--color-brand-navy')],
       // Filled surfaces carry white text, so the ratio runs the other way.
-      ['white on primary', white, readToken('--color-primary')],
-      ['white on primary-hover', white, readToken('--color-primary-hover')],
+      ['white on primary', readToken('--color-on-primary'), readToken('--color-primary')],
+      ['white on primary-hover', readToken('--color-on-primary'), readToken('--color-primary-hover')],
       ['white on danger-strong', white, readToken('--color-danger-strong')],
       ['white on danger-strong-hover', white, readToken('--color-danger-strong-hover')],
       ['white on warning-strong', white, readToken('--color-warning-strong')],
@@ -196,5 +204,7 @@ describe('design tokens', () => {
     // The FAMS-inspired light amber is below 3:1 on white. MASTER.md reserves it for non-text accents,
     // always paired with --color-status-warning-text for the readable label.
     expect(contrastRatio(readToken('--color-accent-amber'), '#ffffff')).toBeLessThan(3)
+    // Essential form control borders meet WCAG 1.4.11 non-text contrast (>= 3:1 on white).
+    expect(contrastRatio(readToken('--color-control-border'), '#ffffff')).toBeGreaterThanOrEqual(3)
   })
 })

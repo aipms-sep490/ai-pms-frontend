@@ -6,10 +6,7 @@ import { getActivePrimaryAssignment } from '../../projects/utils/project-resolut
 
 export function StudentJourneyHero() {
   const navigate = useNavigate()
-  const { journeyState, team, project, assignments, semester, period, profile, workflowContext, projectActions, error, refreshAll } = useStudentJourney()
-  const isAcademicProfileUnverified = Boolean(
-    workflowContext?.academic?.issues?.includes('ACADEMIC_PROFILE_NOT_VERIFIED'),
-  )
+  const { journeyState, team, project, assignments, semester, period, profile, workflowContext, projectActions, error, profileVerificationBlocked, refreshAll } = useStudentJourney()
 
   const activeSupervisor = getActivePrimaryAssignment(assignments)
   const isLeader = Boolean(team?.members.some((member) => member.userId === profile?.id && member.isLeader))
@@ -20,6 +17,11 @@ export function StudentJourneyHero() {
   const minTeamSize = period?.minTeamSize ?? 4
   const maxTeamSize = period?.maxTeamSize ?? 5
   const projectModeLabel = team?.academicScope?.projectMode === 'INTERDISCIPLINARY' ? 'liên ngành' : 'đơn ngành'
+  const isProfileUnverified = Boolean(
+    profileVerificationBlocked
+    || workflowContext?.academic?.issues?.includes('ACADEMIC_PROFILE_NOT_VERIFIED')
+    || workflowContext?.academic?.hasEligibleStudentProfile === false,
+  )
 
   const getJourneyConfig = () => {
     if (error) {
@@ -35,7 +37,7 @@ export function StudentJourneyHero() {
         ctaIcon: 'refresh',
       }
     }
-    if (!team && isAcademicProfileUnverified) {
+    if (!team && isProfileUnverified) {
       return {
         badge: 'Chờ xác minh hồ sơ học vụ',
         badgeClass: 'bg-status-warning-bg text-status-warning-text border-status-warning-border',
@@ -51,18 +53,39 @@ export function StudentJourneyHero() {
       }
     }
     switch (journeyState) {
-      case 'NO_TEAM':
+      case 'NO_TEAM': {
+        const periodWindowState = (() => {
+          if (!period) return 'none' as const
+          const status = (period.status ?? '').trim().toUpperCase()
+          if (status === 'CLOSED' || status === 'ENDED' || status === 'ARCHIVED' || status === 'COMPLETED') return 'closed' as const
+          if (status === 'DRAFT' || status === 'UPCOMING' || status === 'SCHEDULED' || status === 'PLANNED') return 'upcoming' as const
+          const now = Date.now()
+          const startMs = period.startAt ? Date.parse(period.startAt) : Number.NaN
+          const endMs = period.endAt ? Date.parse(period.endAt) : Number.NaN
+          if (Number.isFinite(startMs) && now < startMs) return 'upcoming' as const
+          if (Number.isFinite(endMs) && now > endMs) return 'closed' as const
+          return 'open' as const
+        })()
         return {
-          badge: 'Giai đoạn 1: Tuyển quân',
-          badgeClass: 'bg-status-success-bg text-status-success-text border-status-success-border',
+          badge: periodWindowState === 'open' ? 'Giai đoạn 1: Thành lập nhóm' : 'Giai đoạn 1: Chuẩn bị nhóm',
+          badgeClass: periodWindowState === 'open'
+            ? 'bg-status-success-bg text-status-success-text border-status-success-border'
+            : 'bg-status-warning-bg text-status-warning-text border-status-warning-border',
           title: 'Bạn chưa tham gia nhóm đồ án nào trong học kỳ này',
-          desc: `Học kỳ ${semester?.name ?? 'hiện tại'} đang mở đợt đăng ký đồ án tốt nghiệp (${period?.name ?? 'đợt đăng ký hiện tại'}). Hãy khởi tạo nhóm mới hoặc kiểm tra hộp thư lời mời từ các nhóm khác.`,
+          desc: periodWindowState === 'open' && period
+            ? `Học kỳ ${semester?.name ?? 'hiện tại'} đang mở đợt đăng ký (${period.name}). Hãy tạo nhóm mới hoặc kiểm tra lời mời từ các nhóm khác.`
+            : periodWindowState === 'upcoming' && period
+              ? `Đợt đăng ký (${period.name}) cho học kỳ ${semester?.name ?? 'hiện tại'} chưa tới thời gian mở. Bạn có thể xem chi tiết kỳ đăng ký và chuẩn bị nhóm trước.`
+              : periodWindowState === 'closed' && period
+                ? `Đợt đăng ký (${period.name}) của học kỳ ${semester?.name ?? 'hiện tại'} đã kết thúc. Hãy kiểm tra kỳ đăng ký hoặc liên hệ cán bộ bộ môn để được hỗ trợ.`
+                : `Hiện chưa ghi nhận đợt đăng ký đang mở cho học kỳ ${semester?.name ?? 'hiện tại'}. Bạn có thể kiểm tra thông tin kỳ đăng ký hoặc quản lý lời mời nhóm.`,
           icon: 'group_add',
           iconBg: 'bg-primary text-white',
-          ctaText: 'Quản lý nhóm và lời mời',
-          ctaRoute: '/team',
+          ctaText: periodWindowState === 'open' ? 'Quản lý nhóm và lời mời' : 'Xem kỳ đăng ký đồ án',
+          ctaRoute: periodWindowState === 'open' ? '/team' : '/project/periods',
           ctaIcon: 'arrow_forward',
         }
+      }
       case 'TEAM_FORMING':
         return {
           badge: 'Giai đoạn 2: Hoàn thiện nhóm',
@@ -199,7 +222,8 @@ export function StudentJourneyHero() {
           ctaText: 'Mở bàn giao cuối kỳ',
           ctaRoute: '/project/final-submission',
           ctaIcon: 'upload_file',
-          ...(env.defenseScheduleEnabled ? { secondaryText: 'Lịch bảo vệ', secondaryRoute: '/project/defense' } : {}),
+          secondaryText: 'Kết quả — FAP',
+          secondaryRoute: '/project/result',
         }
       case 'COMPLETED':
         return {

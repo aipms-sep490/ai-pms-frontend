@@ -594,7 +594,7 @@ export function ProjectReviewPage() {
         <Modal
           open
           title="Phê duyệt cuối bởi Khoa chủ trì"
-          description="Khoa chủ trì chịu trách nhiệm quyết định cuối sau khi quá 3 ngày làm việc hoặc khi chưa đạt đồng thuận với Khoa phối hợp. Hành động này sẽ được lưu lịch sử và thông báo cho các bên."
+          description="Khoa chủ trì đưa ra quyết định cuối sau khi quá hạn hoặc chưa đạt đồng thuận liên khoa; hành động được lưu lịch sử và thông báo cho các bên."
           busy={review.pending === 'lead-override'}
           onClose={() => setOverrideModalOpen(false)}
         >

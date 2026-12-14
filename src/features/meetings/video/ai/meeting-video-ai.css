@@ -86,7 +86,7 @@
   display: flex;
   align-items: baseline;
   gap: 7px;
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.45;
   color: white;
 }
@@ -309,7 +309,7 @@
 }
 
 .mtg-ai-icon-btn .material-symbols-outlined {
-  font-size: 17px;
+  font-size: 16px;
 }
 
 /* Compact Live STT control strip */
@@ -548,7 +548,7 @@
   gap: 8px;
   padding: 8px 11px;
   border-radius: 9px;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.45;
 }
 
@@ -707,7 +707,7 @@
   flex: 1;
   min-height: 36px !important;
   padding: 6px 10px !important;
-  font-size: 12.5px !important;
+  font-size: 13px !important;
 }
 
 .mtg-ai-pill-btn {
@@ -755,13 +755,13 @@
 }
 
 .mtg-ai-empty strong {
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--color-ink);
 }
 
 .mtg-ai-empty p {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--color-ink-muted);
   max-width: 38ch;
   line-height: 1.5;
@@ -827,7 +827,7 @@
 
 .mtg-ai-seg-meta strong {
   color: var(--color-ink);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .mtg-ai-seg-meta time {
@@ -915,7 +915,7 @@
   justify-content: center;
   gap: 6px;
   border-radius: 8px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 650;
   cursor: pointer;
   flex-shrink: 0;
@@ -964,7 +964,7 @@
 
 .mtg-ai-primary-btn .material-symbols-outlined,
 .mtg-ai-secondary-btn .material-symbols-outlined {
-  font-size: 17px;
+  font-size: 16px;
 }
 
 /* Summary / Insight view */
@@ -1082,7 +1082,7 @@
   border-radius: 9px;
   background: var(--color-primary-subtle);
   color: var(--color-ink);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .mtg-ai-card {
@@ -1151,7 +1151,7 @@
 
 .mtg-ai-list p {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--color-ink-soft);
   line-height: 1.5;
 }
@@ -1164,7 +1164,7 @@
 .mtg-ai-bullets {
   margin: 0;
   padding-left: 18px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--color-ink-soft);
   line-height: 1.55;
 }
@@ -1497,7 +1497,7 @@
 
 .mtg-ai-coach-guide p {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--color-ink-muted);
   line-height: 1.5;
 }
@@ -1525,7 +1525,7 @@
   border: 1px solid var(--color-hairline);
   background: var(--color-canvas);
   color: var(--color-ink);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.4;
   cursor: pointer;
   transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;

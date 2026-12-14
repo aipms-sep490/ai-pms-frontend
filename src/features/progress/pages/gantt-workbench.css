@@ -232,7 +232,7 @@
 }
 
 .gantt-row--task .gantt-label-link {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 550;
 }
 
@@ -280,7 +280,7 @@
 }
 
 .gantt-task-icon {
-  font-size: 17px !important;
+  font-size: 16px !important;
   flex-shrink: 0;
   color: var(--color-ink-muted);
 }
@@ -462,7 +462,7 @@
 }
 
 .gantt-bar-btn.is-blocked .gantt-bar-fill {
-  background: var(--color-accent-amber);
+  background: var(--color-warning-strong);
 }
 
 .gantt-bar-btn.is-cancelled {
@@ -559,7 +559,7 @@
 }
 
 .gantt-point-node.is-blocked {
-  background: var(--color-accent-amber);
+  background: var(--color-warning-strong);
 }
 
 .gantt-point-node.is-todo {
@@ -678,7 +678,7 @@
 }
 
 .gantt-legend-swatch--blocked {
-  background: var(--color-accent-amber);
+  background: var(--color-warning-strong);
 }
 
 .gantt-legend-swatch--overdue {
