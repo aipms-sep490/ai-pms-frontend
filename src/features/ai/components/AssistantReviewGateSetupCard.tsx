@@ -93,7 +93,7 @@ export function AssistantReviewGateSetupCard({
       {
         code: `G${nextIdx}`,
         sequence: nextIdx,
-        title: `Cổng ${nextIdx}`,
+        title: `Chặng ${nextIdx}`,
         objective: 'Thẩm định tiến độ và minh chứng đồ án.',
         weight: hasAnyWeight ? 0 : null,
         startDate: null,
@@ -106,7 +106,7 @@ export function AssistantReviewGateSetupCard({
         requirements: [
           {
             code: `G${nextIdx}_DOC_1`,
-            title: `Tài liệu minh chứng cổng G${nextIdx}`,
+            title: `Tài liệu minh chứng Chặng G${nextIdx}`,
             description: '',
             type: 'FILE',
             scope: 'COMMON',
@@ -222,7 +222,7 @@ export function AssistantReviewGateSetupCard({
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="text-xs font-semibold text-ink-soft">
-          Mã mẫu cổng
+          Mã mẫu Chặng
           <input
             aria-label="Mã mẫu Chặng đánh giá"
             className="mt-1 min-h-10 w-full rounded-lg border border-hairline bg-canvas px-3 py-1.5 text-sm font-normal text-ink"
@@ -232,7 +232,7 @@ export function AssistantReviewGateSetupCard({
           />
         </label>
         <label className="text-xs font-semibold text-ink-soft">
-          Tên mẫu cổng
+          Tên mẫu Chặng
           <input
             aria-label="Tên mẫu Chặng đánh giá"
             className="mt-1 min-h-10 w-full rounded-lg border border-hairline bg-canvas px-3 py-1.5 text-sm font-normal text-ink"
@@ -244,7 +244,7 @@ export function AssistantReviewGateSetupCard({
         <label className="text-xs font-semibold text-ink-soft">
           Chế độ đồ án
           <select
-            aria-label="Chế độ đồ án mẫu cổng"
+            aria-label="Chế độ đồ án mẫu Chặng"
             className="mt-1 min-h-10 w-full rounded-lg border border-hairline bg-canvas px-3 py-1.5 text-sm font-normal text-ink"
             value={mode}
             disabled={busy || Boolean(applied)}
@@ -257,7 +257,7 @@ export function AssistantReviewGateSetupCard({
         <label className="text-xs font-semibold text-ink-soft">
           Kỳ đồ án áp dụng
           <select
-            aria-label="Kỳ đồ án áp dụng mẫu cổng"
+            aria-label="Kỳ đồ án áp dụng mẫu Chặng"
             className="mt-1 min-h-10 w-full rounded-lg border border-hairline bg-canvas px-3 py-1.5 text-sm font-normal text-ink"
             value={projectPeriodId}
             disabled={busy || Boolean(applied)}
@@ -277,7 +277,7 @@ export function AssistantReviewGateSetupCard({
         <label className="block max-w-xs text-xs font-semibold text-ink-soft">
           Chuyên ngành áp dụng
           <select
-            aria-label="Chuyên ngành áp dụng mẫu cổng"
+            aria-label="Chuyên ngành áp dụng mẫu Chặng"
             className="mt-1 min-h-10 w-full rounded-lg border border-hairline bg-canvas px-3 py-1.5 text-sm font-normal text-ink"
             value={major}
             disabled={busy || Boolean(applied)}
@@ -295,7 +295,7 @@ export function AssistantReviewGateSetupCard({
 
       <div className="space-y-2.5">
         <div className="flex items-center justify-between">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Danh sách cổng ({gates.length}/3 — cố định G1–G3)</h4>
+          <h4 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Danh sách Chặng ({gates.length}/3 — cố định G1–G3)</h4>
           {!applied && (
             <button
               type="button"
@@ -303,7 +303,7 @@ export function AssistantReviewGateSetupCard({
               onClick={addGate}
               disabled={busy || gates.length >= 3}
             >
-              + Thêm cổng
+              + Thêm Chặng
             </button>
           )}
         </div>
@@ -343,7 +343,7 @@ export function AssistantReviewGateSetupCard({
                 <div className="space-y-3 border-t border-hairline bg-card p-3.5">
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <label className="text-xs font-semibold text-ink-soft">
-                      Mã cổng
+                      Mã Chặng
                       <input
                         className="mt-1 min-h-9 w-full rounded-lg border border-hairline bg-canvas px-2.5 text-sm font-normal text-ink"
                         value={gate.code}
@@ -352,7 +352,7 @@ export function AssistantReviewGateSetupCard({
                       />
                     </label>
                     <label className="text-xs font-semibold text-ink-soft sm:col-span-2">
-                      Tên cổng
+                      Tên Chặng
                       <input
                         className="mt-1 min-h-9 w-full rounded-lg border border-hairline bg-canvas px-2.5 text-sm font-normal text-ink"
                         value={gate.title}
@@ -394,7 +394,7 @@ export function AssistantReviewGateSetupCard({
                       />
                     </label>
                     <label className="text-xs font-semibold text-ink-soft sm:col-span-2">
-                      Mục tiêu cổng
+                      Mục tiêu Chặng
                       <input
                         className="mt-1 min-h-9 w-full rounded-lg border border-hairline bg-canvas px-2.5 text-sm font-normal text-ink"
                         value={gate.objective}
@@ -412,7 +412,7 @@ export function AssistantReviewGateSetupCard({
                         disabled={busy || Boolean(applied)}
                         onChange={e => updateGate(gIdx, { blockNextGate: e.target.checked })}
                       />
-                      Chặn mở cổng tiếp theo nếu chưa đạt
+                      Chặn mở Chặng tiếp theo nếu chưa đạt
                     </label>
                     <label className="inline-flex items-center gap-1.5">
                       <input
@@ -442,7 +442,7 @@ export function AssistantReviewGateSetupCard({
                     {gate.requirements.map((req, rIdx) => (
                       <div key={`${req.code}-${rIdx}`} className="grid gap-2 rounded-lg border border-hairline bg-canvas p-2.5 sm:grid-cols-[1fr_120px_130px_130px_auto]">
                         <input
-                          aria-label={`Tên yêu cầu ${rIdx + 1} cổng ${gate.code}`}
+                          aria-label={`Tên yêu cầu ${rIdx + 1} Chặng ${gate.code}`}
                           className="min-h-9 rounded-lg border border-hairline bg-card px-2.5 text-xs text-ink"
                           value={req.title}
                           disabled={busy || Boolean(applied)}
@@ -543,7 +543,7 @@ export function AssistantReviewGateSetupCard({
           <span className="material-symbols-outlined mt-0.5 shrink-0 text-[16px] text-status-success-text" aria-hidden="true">check_circle</span>
           <div className="space-y-1.5">
             <p className="font-semibold text-ink">
-              Đã tạo bản nháp khung cổng "{applied.name}" ({applied.code}) gồm {applied.gatesCount} cổng ở trạng thái {applied.status}.
+              Đã tạo bản nháp khung Chặng "{applied.name}" ({applied.code}) gồm {applied.gatesCount} Chặng ở trạng thái {applied.status}.
             </p>
             {applied.warnings?.map((w, i) => (
               <p key={i} className="text-ink-soft">• {w}</p>

@@ -129,7 +129,7 @@ function EvidenceLedger({ projectId, projectLabel, routeBase, majors = [], locke
     eyebrow={projectLabel ? `${projectLabel} · Sổ minh chứng tự động` : 'Sổ minh chứng tự động (Chỉ đọc)'}
     backTo={actor !== 'student' ? `${routeBase}/workspace` : undefined}
     backLabel="Tổng quan đồ án"
-    description="Sổ cái tự động ghi nhận minh chứng khi nộp sản phẩm bàn giao, báo cáo tiến độ, khóa biên bản họp và hoàn thành công việc có tệp; hiển thị đầy đủ lịch sử thẩm định và lý do phản hồi."
+    description="Sổ minh chứng tự động ghi nhận sản phẩm bàn giao, báo cáo tuần, biên bản họp đã khóa và lịch sử thẩm định."
     action={
       <Button variant="secondary" size="sm" icon="refresh" aria-label="Làm mới" disabled={loading} onClick={() => void load()} />
     }

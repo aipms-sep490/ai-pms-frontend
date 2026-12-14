@@ -350,7 +350,7 @@ export function DepartmentCouncilProposalsPage() {
       className="space-y-5"
       title="Đề xuất Đa Hội đồng & Đóng Lưu trữ Cuối kỳ"
       eyebrow="AI-PMS V5.2 · Gửi Phòng Khảo thí"
-      description="Lập Đề xuất Đa Hội đồng chống trùng lịch (kiểm tra ràng buộc cứng, đệm đổi phòng tối thiểu 15 phút), xuất Excel 3 sheet gửi Phòng Khảo thí và xác nhận hoàn tất/lưu trữ đồ án cuối kỳ."
+      description="Lập đề xuất hội đồng bảo vệ chống trùng lịch, xuất Excel gửi Phòng Khảo thí và xác nhận lưu trữ đồ án cuối kỳ."
     >
       <div className="flex flex-wrap gap-2 border-b border-hairline pb-3">
         <button

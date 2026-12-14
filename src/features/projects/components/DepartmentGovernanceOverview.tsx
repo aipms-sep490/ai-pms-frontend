@@ -211,9 +211,9 @@ export function DepartmentGovernanceOverview({
   return <section className="workspace-surface space-y-5 p-4 sm:p-6" aria-labelledby="governance-overview-title">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Sơ đồ điều hành đồ án (6 chặng V4)</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Sơ đồ điều hành đồ án</p>
         <h2 id="governance-overview-title" className="mt-1 font-heading text-lg font-semibold text-ink">Phạm vi học thuật và điều kiện đánh giá</h2>
-        <p className="mt-2 max-w-3xl text-sm text-ink-muted">Đối chiếu phạm vi khoa, tiến độ cổng G1–G3, hồ sơ bàn giao và kết quả trước khi xử lý. Điều kiện sẵn sàng không thay thế quyền thao tác trên từng màn hình.</p>
+        <p className="mt-2 max-w-3xl text-sm text-ink-muted">Đối chiếu phạm vi khoa, tiến độ các Chặng 1–3, hồ sơ bàn giao và kết quả trước khi xử lý. Điều kiện sẵn sàng không thay thế quyền thao tác trên từng màn hình.</p>
       </div>
       <Badge variant={isFinalizedProject ? 'success' : knownScope ? 'info' : 'warning'} icon={isFinalizedProject ? 'verified' : undefined} className="text-xs">
         {displayLabel(data.projectStatus)}

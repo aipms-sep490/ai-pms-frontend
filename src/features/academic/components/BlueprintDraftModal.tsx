@@ -199,7 +199,7 @@ export function BlueprintDraftModal({
         code: g.code.trim().toUpperCase() || `G${idx + 1}`,
         sequence: idx + 1,
         title: g.title.trim() || `Chặng ${idx + 1}`,
-        objective: g.objective.trim() || `Mục tiêu cổng G${idx + 1}`,
+        objective: g.objective.trim() || `Mục tiêu Chặng G${idx + 1}`,
         requiredDeliverables: parsedDeliverables,
       }
     })
@@ -444,10 +444,10 @@ export function BlueprintDraftModal({
           </label>
 
           <label className="space-y-1">
-            <span className="font-medium text-ink">Thang điểm chấm (Rubric — tùy chọn)</span>
+            <span className="font-medium text-ink">Bộ tiêu chí tham khảo (tùy chọn)</span>
             {rubrics.length > 0 ? (
               <select
-                aria-label="Chọn Thang điểm chấm (Rubric)"
+                aria-label="Chọn bộ tiêu chí tham khảo"
                 value={rubricId}
                 disabled={busy || loadingLookups}
                 onChange={e => setRubricId(e.target.value)}
@@ -466,7 +466,7 @@ export function BlueprintDraftModal({
                 min={1}
                 value={rubricId}
                 disabled={busy}
-                placeholder="Để trống hoặc nhập ID Rubric"
+                placeholder="Để trống hoặc nhập mã bộ tiêu chí"
                 onChange={e => setRubricId(e.target.value)}
                 className="w-full min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
               />
@@ -547,7 +547,7 @@ export function BlueprintDraftModal({
                   </div>
                 </div>
               ) : (
-                <div className="mt-1.5 rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-1.5 text-xs text-amber-900">
+                <div className="mt-1.5 rounded-lg border border-status-warning-border bg-status-warning-bg px-2.5 py-1.5 text-xs text-status-warning-text">
                   Mẫu này chưa có phiên bản <strong>Đã công bố</strong> — hãy công bố ở mục Mẫu mốc tiến độ để tự động sinh mốc khi kích hoạt đồ án.
                 </div>
               )
@@ -565,7 +565,7 @@ export function BlueprintDraftModal({
           {gates.map((g, idx) => (
             <div key={g.code || idx} className="grid gap-2 rounded border border-hairline bg-card p-2.5 sm:grid-cols-6 text-xs">
               <label className="sm:col-span-2">
-                <span className="text-ink-muted">Cổng ({g.code})</span>
+                <span className="text-ink-muted">Chặng ({g.code})</span>
                 <input
                   value={g.title}
                   disabled={busy}
@@ -736,7 +736,7 @@ export function BlueprintDraftModal({
               <div className="space-y-0.5">
                 <span className="font-semibold text-ink">3. Đầu ra tích hợp liên ngành bắt buộc</span>
                 <p className="text-xs text-ink-muted">
-                  Bắt buộc có tối thiểu 1 sản phẩm chứng minh 2 ngành IT và Marketing thật sự phối hợp với nhau, phủ từ cổng G1–G3 đến cuối kỳ (FINAL).
+                  Bắt buộc có tối thiểu 1 sản phẩm chứng minh 2 ngành IT và Marketing thật sự phối hợp với nhau, phủ từ Chặng G1–G3 đến bàn giao cuối kỳ.
                 </p>
               </div>
               {!readOnly && (

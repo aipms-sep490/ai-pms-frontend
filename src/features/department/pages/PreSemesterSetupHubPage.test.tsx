@@ -141,10 +141,10 @@ describe('PreSemesterSetupHubPage', () => {
       expect(screen.getByText('RUB_SE_FA26')).toBeTruthy()
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo 1 bản nháp (DRAFT)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo 1 bản nháp' }))
     await waitFor(() => {
       expect(preSemApi.applyPreSemesterRollover).toHaveBeenCalledTimes(1)
-      expect(screen.getByText(/Đã tạo 1 bản nháp \(DRAFT\)/i)).toBeTruthy()
+      expect(screen.getByText(/Đã tạo 1 bản nháp/i)).toBeTruthy()
     })
   })
 })

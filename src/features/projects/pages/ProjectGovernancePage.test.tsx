@@ -250,7 +250,7 @@ describe('ProjectGovernancePage', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Kiểm toán & Rubric/ }))
 
     const evidenceSelect = await screen.findByLabelText('Chọn minh chứng') as HTMLSelectElement
-    const criterionSelect = await screen.findByLabelText('Chọn tiêu chí Rubric') as HTMLSelectElement
+    const criterionSelect = await screen.findByLabelText('Chọn tiêu chí đánh giá') as HTMLSelectElement
     const submitBtn = screen.getByRole('button', { name: 'Gắn liên kết' }) as HTMLButtonElement
     expect(submitBtn.disabled).toBe(true)
 

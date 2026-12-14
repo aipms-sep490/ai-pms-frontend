@@ -49,20 +49,20 @@ function ReviewContent({ projectId, versionId, versionNumber, onClose }: { proje
   return <Modal open drawer busy={busy} title={`Kiểm tra AI · phiên bản ${versionNumber}`}
     description="Đối chiếu đúng phiên bản đã nộp. Nhận xét tham khảo, không phải điểm chính thức." onClose={onClose}>
     <div className="space-y-5">
-      {loading && <p role="status">Đang tải rubric và checklist phù hợp…</p>}
+      {loading && <p role="status">Đang tải bộ tiêu chí và bảng kiểm phù hợp…</p>}
       {error && <p role="alert" className="ex-notice ex-notice-error">{error}</p>}
       {!loading && !options && <button className="ex-button" onClick={() => setRevision(v => v + 1)}>Tải lại</button>}
       {options && <fieldset disabled={busy} className="space-y-3">
-        <label className="block text-sm font-semibold text-ink-soft">Rubric đối chiếu
+        <label className="block text-sm font-semibold text-ink-soft">Bộ tiêu chí đối chiếu
           <select className="mt-1 block min-h-10 w-full rounded-lg border border-hairline bg-card px-3 py-2 text-sm font-normal text-ink" value={rubricId} onChange={e => setRubricId(e.target.value)}>
-            <option value="">Chọn rubric đã công bố</option>
+            <option value="">Chọn bộ tiêu chí đã công bố</option>
             {options.rubrics.map(r => <option key={r.id} value={r.id}>{r.title} · v{r.version}{r.assignedToProject ? ' · thuộc phương án đồ án' : ' · tham khảo'}</option>)}
           </select>
         </label>
-        {options.rubrics.length === 0 && <p role="status" className="text-sm text-ink-muted">Chưa có rubric đã công bố đúng khoa và kỳ học. Liên hệ khoa để bổ sung.</p>}
-        <label className="block text-sm font-semibold text-ink-soft">Checklist COLD
+        {options.rubrics.length === 0 && <p role="status" className="text-sm text-ink-muted">Chưa có bộ tiêu chí đã công bố đúng khoa và kỳ học. Liên hệ bộ môn để bổ sung.</p>}
+        <label className="block text-sm font-semibold text-ink-soft">Bảng kiểm tham khảo
           <select className="mt-1 block min-h-10 w-full rounded-lg border border-hairline bg-card px-3 py-2 text-sm font-normal text-ink" value={checklistId} onChange={e => setChecklistId(e.target.value)}>
-            <option value="">Không chọn thêm checklist</option>
+            <option value="">Không chọn thêm bảng kiểm</option>
             {options.checklists.map(c => <option key={c.id} value={c.id}>{c.title} · v{c.version}</option>)}
           </select>
         </label>

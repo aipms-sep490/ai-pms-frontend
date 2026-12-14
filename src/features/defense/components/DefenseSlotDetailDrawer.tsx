@@ -144,34 +144,34 @@ export const DefenseSlotDetailDrawer: React.FC<DefenseSlotDetailDrawerProps> = (
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">fact_check</span>
-                    <h5 className="text-xs font-bold uppercase tracking-wider text-primary">Quy trình & Bộ Rubrics áp dụng</h5>
+                    <h5 className="text-xs font-bold uppercase tracking-wider text-primary">Quy trình & Bộ tiêu chí áp dụng</h5>
                   </div>
                   <span className="rounded-full border border-primary/20 bg-card px-2.5 py-0.5 text-xs font-bold text-primary">
-                    4 Evaluators
+                    4 Thành viên
                   </span>
                 </div>
                 <p className="text-xs text-ink-muted">
-                  Thành viên hội đồng đóng vai trò là <strong>Evaluator</strong>, thực hiện đánh giá độc lập dựa trên quy trình bảo vệ Gate 4 và bộ Rubrics chuẩn được phê duyệt cho nhóm.
+                  Thành viên hội đồng thực hiện đánh giá độc lập theo quy trình bảo vệ cuối kỳ và bộ tiêu chí chuẩn đã phê duyệt cho nhóm.
                 </p>
                 <div className="space-y-1 rounded-lg border border-hairline bg-card p-2.5 text-xs">
                   <div className="flex justify-between">
-                    <span className="text-ink-muted">Bộ Rubric:</span>
+                    <span className="text-ink-muted">Bộ tiêu chí:</span>
                     <span className="font-semibold text-ink">RUBRIC-DEFENSE-FA26 (100% trọng số)</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-ink-muted">Phạm vi chấm:</span>
-                    <span className="font-semibold text-ink">COMMON + MAJOR-SPECIFIC</span>
+                    <span className="text-ink-muted">Phạm vi đánh giá:</span>
+                    <span className="font-semibold text-ink">Tiêu chí chung & Chuyên ngành</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-ink-muted">Tính kế thừa:</span>
-                    <span className="font-semibold text-status-success-text">✓ 1 thành viên kế thừa từ Gate 1-3</span>
+                    <span className="font-semibold text-status-success-text">✓ 1 thành viên kế thừa từ Chặng 1–3</span>
                   </div>
                 </div>
                 <a
-                  href="/evaluator/workspace"
+                  href="/lecturer/stage-reviews"
                   className="inline-flex min-h-11 items-center gap-1.5 pt-1 text-xs font-bold text-primary underline hover:text-primary-hover"
                 >
-                  <span>Mở không gian chấm điểm Rubric (Evaluator Workspace)</span>
+                  <span>Mở không gian Phản biện Chặng</span>
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">open_in_new</span>
                 </a>
               </div>

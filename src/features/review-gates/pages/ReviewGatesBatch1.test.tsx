@@ -60,7 +60,7 @@ describe('server-authoritative timeline progress', () => {
     renderTimeline()
     expect(screen.getByRole('progressbar', { name: 'Tiến độ học vụ' }).getAttribute('aria-valuenow')).toBe('20')
     expect(screen.getByRole('progressbar', { name: 'Tiến độ công việc' }).getAttribute('aria-valuenow')).toBe('75')
-    expect(screen.getByText('(1/2 Cổng đạt)')).toBeTruthy()
+    expect(screen.getByText('(1/2 Chặng đạt)')).toBeTruthy()
   })
   it('shows NOT_CONFIGURED as text without a zero bar while keeping a real task zero', () => {
     renderTimeline({ academicProgress: null, academicProgressSource: 'NOT_CONFIGURED', taskProgress: 0 })
