@@ -70,6 +70,11 @@ export function StudentJourneyProvider({ children }: { children: ReactNode }) {
   const semesterId = selectedSemester?.id ?? null
   const sessionUserId = session?.user.id ?? null
   const isStudent = Boolean(session?.user.roles.some(role => role.toUpperCase() === 'STUDENT'))
+  const hasAcademicProfileIssue = Boolean(
+    workflowContext?.academic.issues.includes('ACADEMIC_PROFILE_NOT_VERIFIED')
+    || workflowContext?.academic.issues.includes('STUDENT_PROFILE_INELIGIBLE'),
+  )
+  const hasWorkflowCurrentTeam = Boolean(workflowContext?.currentTeam)
 
   const refreshAllInternal = useCallback(async (silent = false) => {
     const requestId = ++refreshSequence.current
@@ -89,17 +94,33 @@ export function StudentJourneyProvider({ children }: { children: ReactNode }) {
     if (!silent) setIsLoading(true)
     setError(null)
     try {
+      // Newly created student accounts with PENDING/unverified academic profile cannot query
+      // /api/v1/teams/current yet (BE returns 403 by design). Keep sidebar & always-visible
+      // student routes usable instead of collapsing contextStatus to 'unavailable'.
+      const skipTeamLookup = hasAcademicProfileIssue && !hasWorkflowCurrentTeam
+      const safeCurrentTeam = async (targetSemesterId: number): Promise<TeamDto | null> => {
+        if (skipTeamLookup) return null
+        try {
+          return await services.team.getCurrentTeam(targetSemesterId)
+        } catch (err) {
+          if (hasAcademicProfileIssue && err instanceof HttpError && err.status === 403) {
+            return null
+          }
+          throw err
+        }
+      }
+
       // Global context owns identity, authorization and selected semester.
       let [nextPeriod, nextTeam] = semesterId
         ? await Promise.all([
             services.academic.getRegistrationPeriod(semesterId),
-            services.team.getCurrentTeam(semesterId),
+            safeCurrentTeam(semesterId),
           ])
         : [null, null]
 
       // When multiple semesters are active (selectedSemester === null) or the student's team
       // belongs to another active semester in currentSemesters, scan currentSemesters cleanly.
-      if (!nextTeam && currentSemesters?.length) {
+      if (!nextTeam && !skipTeamLookup && currentSemesters?.length) {
         for (const candidate of currentSemesters) {
           if (candidate.id === semesterId) continue
           const foundTeam = await services.team.getCurrentTeam(candidate.id).catch(() => null)
@@ -162,7 +183,7 @@ export function StudentJourneyProvider({ children }: { children: ReactNode }) {
     } finally {
       if (requestId === refreshSequence.current) setIsLoading(false)
     }
-  }, [currentSemesters, isStudent, semesterId, sessionUserId])
+  }, [currentSemesters, hasAcademicProfileIssue, hasWorkflowCurrentTeam, isStudent, semesterId, sessionUserId])
 
   const semester = selectedSemester
     ?? (team ? currentSemesters?.find(item => item.id === team.academicSemesterId) ?? null : null)

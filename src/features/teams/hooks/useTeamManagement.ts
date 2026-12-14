@@ -118,7 +118,19 @@ export function useTeamManagement() {
     pendingMutations.has(mutationKey(action, id))
   ), [pendingMutations])
 
+  const isAcademicProfileUnverified = Boolean(
+    workflowContext?.academic?.issues?.includes('ACADEMIC_PROFILE_NOT_VERIFIED'),
+  )
+
   const refreshInvitations = useCallback(async () => {
+    if (isAcademicProfileUnverified && !team) {
+      setSentInvitations([])
+      setSentInvitationError(null)
+      setReceivedInvitations([])
+      setError(null)
+      setIsLoadingInvitations(false)
+      return
+    }
     setIsLoadingInvitations(true)
     const [sent, received] = await Promise.allSettled([
       team && permissions.canViewSentInvitations ? services.team.getInvitations(team.id) : Promise.resolve(emptyPage<TeamInvitationDto>()),
@@ -130,7 +142,7 @@ export function useTeamManagement() {
     setReceivedInvitations(received.status === 'fulfilled' ? received.value.items : [])
     if (received.status === 'rejected') setError(classifyError(received.reason))
     setIsLoadingInvitations(false)
-  }, [permissions.canViewSentInvitations, team])
+  }, [isAcademicProfileUnverified, permissions.canViewSentInvitations, team])
 
   const refreshLeaderChanges = useCallback(async () => {
     if (!team) {

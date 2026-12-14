@@ -6,7 +6,10 @@ import { getActivePrimaryAssignment } from '../../projects/utils/project-resolut
 
 export function StudentJourneyHero() {
   const navigate = useNavigate()
-  const { journeyState, team, project, assignments, semester, period, profile, projectActions, error, refreshAll } = useStudentJourney()
+  const { journeyState, team, project, assignments, semester, period, profile, workflowContext, projectActions, error, refreshAll } = useStudentJourney()
+  const isAcademicProfileUnverified = Boolean(
+    workflowContext?.academic?.issues?.includes('ACADEMIC_PROFILE_NOT_VERIFIED'),
+  )
 
   const activeSupervisor = getActivePrimaryAssignment(assignments)
   const isLeader = Boolean(team?.members.some((member) => member.userId === profile?.id && member.isLeader))
@@ -30,6 +33,21 @@ export function StudentJourneyHero() {
         ctaText: 'Thử tải lại',
         ctaRoute: '/project/workspace',
         ctaIcon: 'refresh',
+      }
+    }
+    if (!team && isAcademicProfileUnverified) {
+      return {
+        badge: 'Chờ xác minh hồ sơ học vụ',
+        badgeClass: 'bg-status-warning-bg text-status-warning-text border-status-warning-border',
+        title: 'Hồ sơ học vụ của bạn đang chờ Khoa / Bộ môn xác minh',
+        desc: 'Tài khoản sinh viên vừa tạo cần Cán bộ Bộ môn xác minh hồ sơ học vụ trước khi tạo hoặc tham gia nhóm đồ án. Trong thời gian chờ, bạn vẫn có thể cập nhật hồ sơ cá nhân, xem danh mục đề tài và tài liệu tham khảo.',
+        icon: 'verified_user',
+        iconBg: 'bg-warning-strong text-white',
+        ctaText: 'Xem hồ sơ cá nhân',
+        ctaRoute: '/profile',
+        ctaIcon: 'badge',
+        secondaryText: 'Xem danh mục đề tài',
+        secondaryRoute: '/topics',
       }
     }
     switch (journeyState) {

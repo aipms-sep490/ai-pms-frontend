@@ -3,16 +3,22 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { StudentJourneyHero } from './StudentJourneyHero'
 
-const state = vi.hoisted(() => ({ journeyState: 'ACTIVE' as string, error: null as string | null, refresh: vi.fn() }))
+const state = vi.hoisted(() => ({
+  journeyState: 'ACTIVE' as string,
+  error: null as string | null,
+  workflowContext: null as { academic?: { issues?: string[] } } | null,
+  refresh: vi.fn(),
+}))
 
 vi.mock('../../../app/context', () => ({
   useStudentJourney: () => ({
     journeyState: state.journeyState, assignments: [], project: { title: 'Đồ án thử nghiệm' },
-    team: null, semester: null, period: null, profile: null, error: state.error, refreshAll: state.refresh,
+    team: null, semester: null, period: null, profile: null, workflowContext: state.workflowContext,
+    error: state.error, refreshAll: state.refresh,
   }),
 }))
 
-afterEach(() => { cleanup(); vi.resetAllMocks(); state.error = null; state.journeyState = 'ACTIVE' })
+afterEach(() => { cleanup(); vi.resetAllMocks(); state.error = null; state.journeyState = 'ACTIVE'; state.workflowContext = null })
 
 function Location() { return <output data-testid="location">{useLocation().pathname}</output> }
 
@@ -62,5 +68,15 @@ describe('StudentJourneyHero', () => {
     render(<MemoryRouter><StudentJourneyHero /></MemoryRouter>)
     expect(screen.getByText(/đang hoàn thiện thành viên/)).toBeTruthy()
     expect(screen.queryByText(/kiện toàn/i)).toBeNull()
+  })
+
+  it('shows clear academic profile verification guidance when ACADEMIC_PROFILE_NOT_VERIFIED', () => {
+    state.journeyState = 'NO_TEAM'
+    state.workflowContext = { academic: { issues: ['ACADEMIC_PROFILE_NOT_VERIFIED'] } }
+    render(<MemoryRouter><StudentJourneyHero /><Location /></MemoryRouter>)
+    expect(screen.getByText('Chờ xác minh hồ sơ học vụ')).toBeTruthy()
+    expect(screen.getByText(/đang chờ Khoa \/ Bộ môn xác minh/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Xem hồ sơ cá nhân/ }))
+    expect(screen.getByTestId('location').textContent).toBe('/profile')
   })
 })
