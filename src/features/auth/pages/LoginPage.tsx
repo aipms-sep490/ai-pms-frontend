@@ -6,6 +6,7 @@ import { useAuthSession } from '../context/useAuthSession'
 import { getHomePath } from '../utils/role-access'
 import { resolveIntendedDestination } from '../utils/intended-destination'
 import { GoogleLoginButton } from '../components/GoogleLoginButton'
+import { LoginPrismSculpture } from '../components/LoginPrismSculpture'
 import { BrandLogo } from '../../../components/ui/BrandLogo'
 import { InlineAlert } from '../../../components/ui/InlineAlert'
 import './auth-pages.css'
@@ -60,118 +61,101 @@ export function LoginPage() {
 
   return (
     <main className="login-page">
-      <aside className="login-story" aria-label="Giới thiệu AIPMS">
-        <div className="login-brand">
-          <BrandLogo />
-          <div>
-            <span>Không gian đồ án · FPT University</span>
+      <div className="login-shell">
+        <aside className="login-story" aria-label="Giới thiệu hệ thống AIPMS">
+          <div className="login-story-header">
+            <h2>Quản lý đồ án<br />học thuật</h2>
+            <p className="login-story-caption">Sinh viên · Giảng viên · Bộ môn</p>
           </div>
-        </div>
-        <div className="login-story-copy">
-          <p className="login-story-label">Cùng nhóm. Cùng giảng viên.</p>
-          <h2>Từ ý tưởng đến<br />đồ án hoàn chỉnh.</h2>
-          <p>Kế hoạch, trao đổi và kết quả của cả nhóm — kết nối trong một không gian.</p>
-        </div>
-        <ol className="login-journey" aria-label="Quy trình đồ án">
-          <li>
-            <span className="material-symbols-outlined" aria-hidden="true">lightbulb</span>
-            <div>
-              <strong>Khởi đầu có định hướng</strong>
-              <span>Đề tài, nhóm và giảng viên hướng dẫn</span>
-            </div>
-          </li>
-          <li>
-            <span className="material-symbols-outlined" aria-hidden="true">route</span>
-            <div>
-              <strong>Theo sát từng bước</strong>
-              <span>Công việc, mốc tiến độ và trao đổi</span>
-            </div>
-          </li>
-          <li>
-            <span className="material-symbols-outlined" aria-hidden="true">task_alt</span>
-            <div>
-              <strong>Hoàn thiện cùng nhau</strong>
-              <span>Bàn giao, phản hồi và đánh giá</span>
-            </div>
-          </li>
-        </ol>
-        <p className="login-story-footer">Một nền tảng cho sinh viên, giảng viên và nhà trường.</p>
-      </aside>
 
-      <div className="login-form-side">
-        <section className="login-form-panel" aria-labelledby="login-title">
-          <div className="login-mobile-brand">
-            <BrandLogo />
+          <div className="login-story-stage">
+            <LoginPrismSculpture />
           </div>
-          <p className="login-welcome">Chào mừng trở lại</p>
-          <h1 className="auth-login-title" id="login-title">Đăng nhập tài khoản</h1>
-          <p className="login-description">Tiếp tục công việc và theo dõi đồ án của bạn.</p>
-          {(location.state as { passwordChanged?: boolean } | null)?.passwordChanged && (
-            <InlineAlert tone="success" className="mt-3">Mật khẩu đã được đổi. Hãy đăng nhập lại bằng mật khẩu mới.</InlineAlert>
-          )}
-          <form className="auth-form" onSubmit={handleSubmit} noValidate>
-            <label htmlFor="login-email">Email</label>
-            <input
-              id="login-email"
-              type="email"
-              autoComplete="username"
-              placeholder="Email của bạn"
-              spellCheck={false}
-              autoCapitalize="none"
-              value={email}
-              onChange={(event) => { setEmail(event.target.value); setFieldErrors(current => ({ ...current, email: undefined })); setFormError(null) }}
-              aria-invalid={Boolean(fieldErrors.email)}
-              aria-describedby={fieldErrors.email ? 'login-email-error' : undefined}
-              disabled={isSubmitting}
-            />
-            {fieldErrors.email && <p id="login-email-error" className="auth-field-error" role="alert">{fieldErrors.email}</p>}
-            <div className="login-password-label">
-              <label htmlFor="login-password">Mật khẩu</label>
-              <Link to="/forgot-password">Quên mật khẩu?</Link>
-            </div>
-            <div className="login-password-field">
-              <input
-                id="login-password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="current-password"
-                placeholder="Nhập mật khẩu"
-                value={password}
-                onChange={(event) => { setPassword(event.target.value); setFieldErrors(current => ({ ...current, password: undefined })); setFormError(null) }}
-                aria-invalid={Boolean(fieldErrors.password)}
-                aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
+        </aside>
+
+        <div className="login-form-side">
+          <header className="login-form-topbar">
+            <BrandLogo />
+          </header>
+
+          <section className="login-form-panel" aria-labelledby="login-title">
+            <h1 className="auth-login-title" id="login-title">Đăng nhập</h1>
+            {(location.state as { passwordChanged?: boolean } | null)?.passwordChanged && (
+              <InlineAlert tone="success" className="mt-3">Mật khẩu đã được đổi. Hãy đăng nhập lại bằng mật khẩu mới.</InlineAlert>
+            )}
+            <form className="auth-form" onSubmit={handleSubmit} noValidate>
+              <div className="login-field">
+                <label htmlFor="login-email">Email</label>
+                <input
+                  id="login-email"
+                  type="email"
+                  autoComplete="username"
+                  placeholder="Nhập địa chỉ email"
+                  spellCheck={false}
+                  autoCapitalize="none"
+                  value={email}
+                  onChange={(event) => { setEmail(event.target.value); setFieldErrors(current => ({ ...current, email: undefined })); setFormError(null) }}
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={fieldErrors.email ? 'login-email-error' : undefined}
+                  disabled={isSubmitting}
+                />
+                {fieldErrors.email && <p id="login-email-error" className="auth-field-error" role="alert">{fieldErrors.email}</p>}
+              </div>
+
+              <div className="login-field">
+                <label htmlFor="login-password">Mật khẩu</label>
+                <div className="login-password-field">
+                  <input
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    placeholder="Nhập mật khẩu"
+                    value={password}
+                    onChange={(event) => { setPassword(event.target.value); setFieldErrors(current => ({ ...current, password: undefined })); setFormError(null) }}
+                    aria-invalid={Boolean(fieldErrors.password)}
+                    aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
+                    disabled={isSubmitting}
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                    aria-pressed={showPassword}
+                    disabled={isSubmitting}
+                    onClick={() => setShowPassword(value => !value)}
+                  >
+                    <span className="material-symbols-outlined" aria-hidden="true">
+                      {showPassword ? 'visibility_off' : 'visibility'}
+                    </span>
+                  </button>
+                </div>
+                {fieldErrors.password && <p id="login-password-error" className="auth-field-error" role="alert">{fieldErrors.password}</p>}
+              </div>
+
+              <div className="login-forgot-row">
+                <Link to="/forgot-password">Quên mật khẩu?</Link>
+              </div>
+
+              {formError && <InlineAlert id="login-error" tone="error" className="mt-1">{formError}</InlineAlert>}
+
+              <Button
+                className="auth-submit"
+                type="submit"
                 disabled={isSubmitting}
-              />
-              <button
-                type="button"
-                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                aria-pressed={showPassword}
-                disabled={isSubmitting}
-                onClick={() => setShowPassword(value => !value)}
+                icon={isSubmitting ? undefined : 'login'}
               >
-                <span className="material-symbols-outlined" aria-hidden="true">
-                  {showPassword ? 'visibility_off' : 'visibility'}
-                </span>
-              </button>
-            </div>
-            {fieldErrors.password && <p id="login-password-error" className="auth-field-error" role="alert">{fieldErrors.password}</p>}
-            {formError && <InlineAlert id="login-error" tone="error" className="mt-2">{formError}</InlineAlert>}
-            <Button
-              className="auth-submit"
-              type="submit"
-              disabled={isSubmitting}
-              icon={isSubmitting ? undefined : 'arrow_forward'}
-            >
-              {isSubmitting ? 'Đang xác thực…' : 'Đăng nhập'}
-            </Button>
-          </form>
-          <div className="auth-divider" role="separator">hoặc</div>
-          <GoogleLoginButton />
-          <p className="login-help">
-            <span className="material-symbols-outlined" aria-hidden="true">help_outline</span>
-            Chưa có tài khoản? Liên hệ cán bộ phụ trách bộ môn để được hỗ trợ.
-          </p>
-        </section>
-        <p className="login-form-footer">AIPMS · Quản lý và theo dõi đồ án học thuật</p>
+                {isSubmitting ? 'Đang xác thực…' : 'Đăng nhập'}
+              </Button>
+            </form>
+
+            <div className="auth-divider" role="separator">hoặc</div>
+            <GoogleLoginButton />
+          </section>
+
+          <footer className="login-form-footer">
+            <span>AI-PMS</span>
+            <span>Chưa có tài khoản? Liên hệ cán bộ bộ môn.</span>
+          </footer>
+        </div>
       </div>
     </main>
   )
