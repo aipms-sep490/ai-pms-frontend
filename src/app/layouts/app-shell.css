@@ -1,4 +1,4 @@
-/* Unified Application Shell V5.2 — 252px flat sidebar / 64px collapsed icon rail */
+/* Unified Application Shell V5.2 — Version B (FPT Academic 02) · 252px flat sidebar / 64px collapsed icon rail */
 .collaboration-shell {
   --shell-sidebar-width: 252px;
   --cw-ink: var(--color-ink);
@@ -10,12 +10,32 @@
   background: var(--color-canvas);
 }
 
+/* Signature 3px FPT tri-color academic identity bar along the top viewport edge */
+.collaboration-shell::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 55;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    var(--color-primary) 0% 38%,
+    var(--color-academic-emerald) 38% 68%,
+    var(--color-brand-orange) 68% 100%
+  );
+}
+
 .collaboration-shell.is-sidebar-collapsed {
   --shell-sidebar-width: 64px;
 }
 
 .collaboration-shell .sidebar-rail {
   width: 252px;
+  background: var(--color-card);
+  border-right: 1px solid var(--color-hairline);
   scrollbar-width: thin;
   scrollbar-color: color-mix(in oklab, var(--color-brand-navy) 16%, transparent) transparent;
   transition: width 200ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -26,8 +46,46 @@
   scrollbar-color: color-mix(in oklab, var(--color-brand-navy) 16%, transparent) transparent;
 }
 
+.collaboration-shell .sidebar-context-badge {
+  background: var(--color-canvas);
+  border-color: var(--color-hairline);
+}
+
+.collaboration-shell .sidebar-group-header {
+  color: var(--color-ink-muted);
+  min-height: 36px;
+  padding-block: 5px;
+}
+
+.collaboration-shell .sidebar-group-header:hover {
+  color: var(--color-ink);
+  background: var(--color-canvas);
+}
+
 .collaboration-shell .sidebar-nav-link {
+  border-radius: 10px;
   transition: background-color 150ms ease, color 150ms ease, transform 120ms ease;
+}
+
+.collaboration-shell .sidebar-nav-link:not([aria-current="page"]):not([data-active="true"]) {
+  color: var(--color-ink-soft);
+}
+
+.collaboration-shell .sidebar-nav-link:hover:not([aria-current="page"]):not([data-active="true"]) {
+  color: var(--color-ink);
+  background: var(--color-canvas);
+}
+
+.collaboration-shell .sidebar-nav-link[aria-current="page"],
+.collaboration-shell .sidebar-nav-link[data-active="true"] {
+  color: var(--color-primary);
+  background: var(--color-primary-subtle);
+  font-weight: 700;
+}
+
+.collaboration-shell .sidebar-nav-link[aria-current="page"] .material-symbols-outlined,
+.collaboration-shell .sidebar-nav-link[data-active="true"] .material-symbols-outlined {
+  color: var(--color-primary);
 }
 
 .collaboration-shell .sidebar-nav-link:active {
@@ -111,10 +169,11 @@
   height: 56px;
   background: var(--color-card);
   border-bottom: 1px solid var(--color-hairline);
+  box-shadow: none;
 }
 
 .collaboration-shell .app-page-content:not(.is-full-chat) {
-  padding: 20px 26px 104px;
+  padding: 22px 28px 96px;
 }
 
 @media (max-width: 1023px) {
@@ -122,7 +181,7 @@
     padding-left: 0;
   }
   .collaboration-shell .app-page-content:not(.is-full-chat) {
-    padding: 18px 18px 96px;
+    padding: 18px 18px 92px;
   }
 }
 

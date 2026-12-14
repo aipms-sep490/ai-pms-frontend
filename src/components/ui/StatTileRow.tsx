@@ -42,24 +42,24 @@ export function StatTileRow({ tiles }: { tiles: readonly StatTile[] }) {
         const isInteractive = typeof tile.onClick === 'function'
         const cleanCaption = compactStatCaption(tile.caption)
         const activeClass = tile.active
-          ? (hero ? 'ring-2 ring-primary/35' : 'border-primary bg-primary-subtle/40')
+          ? 'border-primary bg-primary-subtle/40 ring-2 ring-primary/20'
           : ''
         const interactiveClass = isInteractive
           ? 'cursor-pointer transition-colors duration-150 hover:border-primary/50 text-left w-full'
           : ''
 
         const surfaceClass = hero
-          ? 'border-primary bg-primary text-white'
-          : 'border-hairline bg-card text-ink'
+          ? 'border-hairline border-t-[3px] border-t-primary bg-card text-ink shadow-xs'
+          : 'border-hairline bg-card text-ink shadow-xs'
 
-        const valueTextClass = hero ? 'text-white' : toneValueText[tone]
+        const valueTextClass = toneValueText[tone]
 
         return (
           <li
             key={`${tile.label}-${index}`}
             data-hero={hero || undefined}
             data-active={tile.active || undefined}
-            className={`flex h-full min-w-0 flex-col justify-between gap-2 rounded-xl border p-4 ${surfaceClass} ${activeClass} ${interactiveClass}`.trim()}
+            className={`flex h-full min-w-0 flex-col justify-between gap-2 rounded-[14px] border p-4 ${surfaceClass} ${activeClass} ${interactiveClass}`.trim()}
             onClick={tile.onClick}
             role={isInteractive ? 'button' : undefined}
             tabIndex={isInteractive ? 0 : undefined}
@@ -67,17 +67,19 @@ export function StatTileRow({ tiles }: { tiles: readonly StatTile[] }) {
             onKeyDown={isInteractive ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tile.onClick?.() } } : undefined}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className={`block text-xs font-semibold leading-snug ${hero ? 'text-white/90' : 'text-ink-muted'}`}>
+              <span className="block text-xs font-semibold leading-snug text-ink-muted">
                 {tile.label}
               </span>
               {tile.badge ? (
-                <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-xs font-semibold leading-tight whitespace-nowrap ${hero ? 'border-white/30 bg-white/15 text-white' : badgeToneClass[tone]}`}>
+                <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-xs font-semibold leading-tight whitespace-nowrap ${badgeToneClass[tone]}`}>
                   {tile.badge}
                 </span>
               ) : (
                 <span
                   aria-hidden="true"
-                  className={`material-symbols-outlined shrink-0 text-[18px] ${hero ? 'text-white/85' : 'text-ink-muted'}`}
+                  className={`material-symbols-outlined shrink-0 text-[18px] ${
+                    hero ? 'rounded-lg bg-primary-subtle p-1 text-primary' : 'text-ink-muted'
+                  }`}
                 >
                   {tile.icon}
                 </span>
@@ -95,7 +97,7 @@ export function StatTileRow({ tiles }: { tiles: readonly StatTile[] }) {
             </strong>
 
             {(cleanCaption || tile.value === null) && (
-              <p className={`text-xs leading-snug ${hero ? 'text-white/85' : 'text-ink-muted'}`}>
+              <p className="text-xs leading-snug text-ink-muted">
                 {cleanCaption ?? 'Chưa có dữ liệu trong phạm vi hiện tại.'}
               </p>
             )}

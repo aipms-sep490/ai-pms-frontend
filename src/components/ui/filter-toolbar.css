@@ -54,7 +54,7 @@
   border-radius: 6px;
   background: transparent;
   color: var(--color-ink-muted);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -212,11 +212,11 @@
 
 .ft-bar .ft-search .ft-search-input {
   width: 100%;
-  min-height: 36px;
-  height: 36px;
+  min-height: 38px;
+  height: 38px;
   padding: 6px 12px 6px 34px !important;
-  border: 1px solid var(--color-hairline);
-  border-radius: 8px;
+  border: 1px solid var(--color-control-border);
+  border-radius: 10px;
   background: var(--color-card);
   color: var(--color-ink);
   font-size: 13px;
@@ -234,10 +234,12 @@
   color: var(--color-ink-muted);
 }
 
-.ft-search-input:focus {
-  outline: none;
+.ft-bar .ft-search .ft-search-input:focus,
+.ft-bar .ft-search .ft-search-input:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 14%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 22%, transparent);
 }
 
 .ft-search-clear {
@@ -277,7 +279,7 @@
   align-items: center;
   gap: 5px;
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--color-ink-soft);
   text-transform: none;
@@ -290,18 +292,18 @@
   appearance: none;
   -webkit-appearance: none;
   width: auto;
-  min-height: 36px;
-  height: 36px;
+  min-height: 38px;
+  height: 38px;
   padding: 5px 30px 5px 10px !important;
-  border: 1px solid var(--color-hairline);
-  border-radius: 8px;
+  border: 1px solid var(--color-control-border);
+  border-radius: 10px;
   background-color: var(--color-card);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23647083' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23526175' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 9px center;
   background-size: 16px 16px;
   color: var(--color-ink);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   max-width: 270px;
   text-overflow: ellipsis;
@@ -314,14 +316,17 @@
 
 .ft-bar .ft-controls select:hover,
 .ft-bar .ft-sort-wrap .ft-sort-select:hover {
-  border-color: var(--color-line-strong);
+  border-color: var(--color-primary);
 }
 
 .ft-bar .ft-controls select:focus,
-.ft-bar .ft-sort-wrap .ft-sort-select:focus {
-  outline: none;
+.ft-bar .ft-controls select:focus-visible,
+.ft-bar .ft-sort-wrap .ft-sort-select:focus,
+.ft-bar .ft-sort-wrap .ft-sort-select:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 14%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 22%, transparent);
 }
 
 .ft-bar .ft-sort-wrap {
@@ -375,7 +380,7 @@
   }
   .ft-bar--compact .ft-search .ft-search-input {
     padding: 6px 10px 6px 32px !important;
-    font-size: 12.5px;
+    font-size: 13px;
   }
   .ft-bar--compact .ft-controls select {
     max-width: 265px;
@@ -538,7 +543,7 @@
   border-radius: 8px;
   background: var(--color-card);
   color: var(--color-ink-soft);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -615,7 +620,7 @@
   border-radius: 8px;
   background-color: var(--color-card);
   color: var(--color-ink);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .ft-advanced select {

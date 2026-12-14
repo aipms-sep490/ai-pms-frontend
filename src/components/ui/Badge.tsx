@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 export interface BadgeProps {
-  variant?: 'success' | 'warning' | 'error' | 'info' | 'neutral' | 'se' | 'uiux' | 'ai' | 'qa' | 'is'
+  variant?: 'success' | 'warning' | 'error' | 'info' | 'neutral' | 'se' | 'uiux' | 'mkt' | 'ai' | 'qa' | 'is'
   size?: 'sm' | 'md'
   dot?: boolean
   pulse?: boolean
@@ -29,6 +29,7 @@ export function Badge({
     neutral: 'bg-canvas text-ink-soft border-hairline',
     se: 'bg-tag-se-bg text-tag-se border-tag-se/20',
     uiux: 'bg-tag-uiux-bg text-tag-uiux border-tag-uiux/20',
+    mkt: 'bg-tag-mkt-bg text-tag-mkt border-tag-mkt/20',
     ai: 'bg-tag-ai-bg text-tag-ai border-tag-ai/20',
     qa: 'bg-tag-qa-bg text-tag-qa border-tag-qa/20',
     is: 'bg-tag-is-bg text-tag-is border-tag-is/20',
@@ -42,6 +43,7 @@ export function Badge({
     neutral: 'bg-ink-muted',
     se: 'bg-tag-se',
     uiux: 'bg-tag-uiux',
+    mkt: 'bg-tag-mkt',
     ai: 'bg-tag-ai',
     qa: 'bg-tag-qa',
     is: 'bg-tag-is',

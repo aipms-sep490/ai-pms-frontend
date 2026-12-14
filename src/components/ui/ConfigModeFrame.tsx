@@ -39,7 +39,7 @@ export function ConfigModeFrame({ mode, dirty, busy, onEdit, onCancel, onSave, b
       <div className="sticky top-[58px] z-10 mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-hairline bg-canvas py-3">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           {breadcrumb}
-          <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${mode === 'edit' ? 'border-attention-border bg-attention-bg text-ink' : 'border-hairline bg-card text-ink-soft'}`}>
+          <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${mode === 'edit' ? 'border-primary/30 bg-primary-subtle text-primary' : 'border-hairline bg-card text-ink-soft'}`}>
             {mode === 'edit' ? 'ĐANG CHỈNH SỬA' : 'Chế độ xem'}
           </span>
         </div>
@@ -59,7 +59,7 @@ export function ConfigModeFrame({ mode, dirty, busy, onEdit, onCancel, onSave, b
       <fieldset disabled={mode === 'view'} className="min-w-0 border-0 p-0">
         {children}
       </fieldset>
-      <aside className="mt-5 rounded-lg border border-l-4 border-hairline border-l-attention-border bg-attention-bg p-4 text-sm text-ink-soft">
+      <aside className="mt-5 rounded-lg border border-l-4 border-status-warning-border border-l-warning-strong bg-status-warning-bg p-4 text-sm text-ink-soft">
         <strong className="block text-ink">Lưu ý quan trọng</strong>
         <div className="mt-1">{blastRadius}</div>
       </aside>

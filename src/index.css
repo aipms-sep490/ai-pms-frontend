@@ -6,26 +6,28 @@
   --font-heading: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  /* FPT FAMS WCAG AA Workspace Palette (V5.2) */
-  --color-canvas: #F8F9FB;
+  /* FPT Academic 02 (Version B) WCAG AA Workspace Palette */
+  --color-canvas: #F6F8FB;
   --color-card: #FFFFFF;
   --color-surface: #FFFFFF;
   --color-subtle: #F1F5F9;
-  --color-hairline: #E4E7EC;
-  --color-skeleton: #E4E7EC;
+  --color-hairline: #DFE7EE;
+  --color-skeleton: #E2E8F0;
   --app-header-height: 56px;
 
-  --color-primary: #C2410C;
-  --color-primary-hover: #9A3412;
-  --color-primary-subtle: #FFF3EB;
-  --color-table-header-bg: #F9FAFB;
-  --color-attention-bg: #FFF4EA;
-  --color-attention-border: #F37021;
+  --color-primary: #0066B3;
+  --color-primary-hover: #00518F;
+  --color-primary-subtle: #EFF6FF;
+  --color-on-primary: #FFFFFF;
+  --color-brand-orange: #F37021;
+  --color-table-header-bg: #F8FAFC;
+  --color-attention-bg: #EFF6FF;
+  --color-attention-border: #0066B3;
 
   /* FPT Blue AI Assistant palette (WCAG AA verified) */
   --color-assistant-primary: #0066B3;
-  --color-assistant-hover: #004E8C;
-  --color-assistant-deep: #0F294A;
+  --color-assistant-hover: #00518F;
+  --color-assistant-deep: #182639;
   --color-assistant-accent: #0EA5E9;
   --color-assistant-subtle: #EFF6FF;
   --color-assistant-border: #BFDBFE;
@@ -39,26 +41,27 @@
   --color-chat-subtle: #E8F9F1;
   --color-chat-border: #A7E7C7;
 
-  --color-brand-navy: #222836;
+  --color-brand-navy: #182639;
   --color-brand-teal: #39C58F;
   --color-brand-teal-soft: #E8F9F1;
   --color-accent-amber: #F7AE70;
-  --color-accent-violet: #7C3AED;
-  --color-danger: #F65C65;
+  --color-accent-violet: #6435A8;
+  --color-danger: #BE2638;
   --color-danger-text: #BE2638;
 
-  --color-brand-navy-raised: #303747;
+  --color-brand-navy-raised: #24364E;
   --color-on-navy: #FFFFFF;
-  --color-on-navy-muted: #C4CBD6;
+  --color-on-navy-muted: #CBD8E6;
 
-  --color-ink: #222836;
-  --color-ink-soft: #3C4757;
-  --color-ink-muted: #647083;
-  --color-line: #E4E7EC;
-  --color-line-strong: #CED3DC;
+  --color-ink: #182639;
+  --color-ink-soft: #3B4C63;
+  --color-ink-muted: #526175;
+  --color-line: #DFE7EE;
+  --color-line-strong: #CBD8E6;
+  --color-control-border: #7B8CA3;
 
   --color-academic-emerald: #0B7B52;
-  --color-academic-amber: #A94808;
+  --color-academic-amber: #895407;
   --color-academic-coral: #BE2638;
 
   /* Status Tokens */
@@ -66,38 +69,40 @@
   --color-status-success-bg: #E8F9F1;
   --color-status-success-border: #A7E7C7;
 
-  --color-status-warning-text: #A94808;
-  --color-status-warning-bg: #FFF8F1;
-  --color-status-warning-border: #FED7B4;
+  --color-status-warning-text: #895407;
+  --color-status-warning-bg: #FFFBEB;
+  --color-status-warning-border: #FDE68A;
 
   --color-status-error-text: #BE2638;
   --color-status-error-bg: #FFF1F2;
   --color-status-error-border: #F8B9C0;
 
-  --color-status-info-text: #1D4ED8;
+  --color-status-info-text: #00518F;
   --color-status-info-bg: #EFF6FF;
   --color-status-info-border: #BFDBFE;
 
   /* Multidisciplinary Major Tags */
-  --color-tag-se: #1D4ED8;
+  --color-tag-se: #0066B3;
   --color-tag-se-bg: #EFF6FF;
-  --color-tag-uiux: #6D28D9;
-  --color-tag-uiux-bg: #FAF5FF;
-  --color-tag-ai: #A94808;
-  --color-tag-ai-bg: #FFF8F1;
+  --color-tag-uiux: #6435A8;
+  --color-tag-uiux-bg: #F3EFFF;
+  --color-tag-mkt: #6435A8;
+  --color-tag-mkt-bg: #F3EFFF;
+  --color-tag-ai: #895407;
+  --color-tag-ai-bg: #FFFBEB;
   --color-tag-qa: #0B7B52;
   --color-tag-qa-bg: #E8F9F1;
-  --color-tag-is: #475569;
+  --color-tag-is: #526175;
   --color-tag-is-bg: #F1F5F9;
 
   /* Solid status surfaces (>= 5:1 white text contrast) */
   --color-danger-strong: #BE2638;
   --color-danger-strong-hover: #9F1D2E;
-  --color-warning-strong: #A94808;
-  --color-warning-strong-hover: #873909;
+  --color-warning-strong: #895407;
+  --color-warning-strong-hover: #6E4205;
 
-  --shadow-primary: 0 1px 2px color-mix(in oklab, var(--color-primary) 18%, transparent);
-  --shadow-primary-hover: 0 3px 8px -2px color-mix(in oklab, var(--color-primary) 26%, transparent);
+  --shadow-primary: 0 2px 8px -2px color-mix(in oklab, var(--color-primary) 24%, transparent);
+  --shadow-primary-hover: 0 4px 14px -3px color-mix(in oklab, var(--color-primary) 32%, transparent);
 
   /* Z-index scale */
   --z-index-chat: 40;
@@ -109,6 +114,11 @@
 }
 
 @layer base {
+  * {
+    box-sizing: border-box;
+    border-color: var(--color-hairline);
+  }
+
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]) {
     cursor: pointer;
@@ -140,11 +150,6 @@ body {
   background-color: var(--color-canvas);
 }
 
-* {
-  box-sizing: border-box;
-  border-color: var(--color-hairline);
-}
-
 :where(select:not([multiple])) {
   min-height: 40px;
   line-height: 1.4;
@@ -158,7 +163,7 @@ select:not([multiple]) {
   appearance: none;
   -webkit-appearance: none;
   background-color: var(--color-card);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23647083' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23526175' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
   background-size: 16px 16px;
@@ -260,16 +265,19 @@ select:disabled {
 /* Responsive Sidebar Rail & Drawer */
 .sidebar-rail { width: 252px; }
 
-:root[data-theme="fams"] {
-  --color-primary: #C2410C;
-  --color-primary-hover: #9A3412;
-  --color-primary-subtle: #FFF3EB;
-  --color-table-header-bg: #F9FAFB;
-  --color-attention-bg: #FFF4EA;
-  --color-attention-border: #F37021;
+:root[data-theme="fams"],
+:root[data-theme="cobalt"] {
+  --color-primary: #0066B3;
+  --color-primary-hover: #00518F;
+  --color-primary-subtle: #EFF6FF;
+  --color-on-primary: #FFFFFF;
+  --color-brand-orange: #F37021;
+  --color-table-header-bg: #F8FAFC;
+  --color-attention-bg: #EFF6FF;
+  --color-attention-border: #0066B3;
   --color-assistant-primary: #0066B3;
-  --color-assistant-hover: #004E8C;
-  --color-assistant-deep: #0F294A;
+  --color-assistant-hover: #00518F;
+  --color-assistant-deep: #182639;
   --color-assistant-accent: #0EA5E9;
   --color-assistant-subtle: #EFF6FF;
   --color-assistant-border: #BFDBFE;
@@ -281,16 +289,6 @@ select:disabled {
   --color-chat-subtle: #E8F9F1;
   --color-chat-border: #A7E7C7;
   --color-brand-teal: #39C58F;
-}
-
-:root[data-theme="cobalt"] {
-  --color-primary: #1D4ED8;
-  --color-primary-hover: #1E40AF;
-  --color-primary-subtle: #EFF6FF;
-  --color-table-header-bg: #F8FAFC;
-  --color-attention-bg: #EFF6FF;
-  --color-attention-border: #2563EB;
-  --color-brand-teal: #0F766E;
 }
 
 @media (max-width: 1023px) {

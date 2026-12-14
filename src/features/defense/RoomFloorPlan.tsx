@@ -146,7 +146,7 @@ export function RoomFloorPlan({ rooms, selectedDate, exclusions, onChange, alloc
                 isLockedWhole
                   ? 'border border-status-warning-border bg-status-warning-bg text-status-warning-text'
                   : isSelected
-                    ? 'bg-primary/20 text-primary'
+                    ? 'bg-primary-subtle text-primary-hover border border-primary/25'
                     : 'border border-status-success-border bg-status-success-bg text-status-success-text'
               }`}
             >

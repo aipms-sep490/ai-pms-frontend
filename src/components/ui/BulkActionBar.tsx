@@ -17,7 +17,7 @@ export function BulkActionBar({ count, noun, blocked = [], onClear, children }: 
       role="region"
       aria-label="Các mục đang chọn"
       data-tone={hasBlocked ? 'attention' : 'default'}
-      className={`mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-l-4 p-3 text-sm ${hasBlocked ? 'border-hairline border-l-attention-border bg-attention-bg' : 'border-hairline border-l-primary bg-primary-subtle'}`}
+      className={`mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-l-4 p-3 text-sm ${hasBlocked ? 'border-status-warning-border border-l-warning-strong bg-status-warning-bg' : 'border-hairline border-l-primary bg-primary-subtle'}`}
     >
       <div className="min-w-0">
         <strong className="text-ink">Đã chọn {count} {noun}</strong>
