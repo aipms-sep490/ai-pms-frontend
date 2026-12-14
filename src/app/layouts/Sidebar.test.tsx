@@ -10,7 +10,7 @@ vi.mock('../../features/auth/components/SelfAvatarImage', () => ({ SelfAvatarIma
 
 afterEach(cleanup)
 
-function mount(path = '/project/home', loading = false, roles: string[] = ['STUDENT'], projectStatus = 'ACTIVE') {
+function mount(path = '/project/home', loading = false, roles: string[] = ['STUDENT'], projectStatus: string | null = 'ACTIVE') {
   const auth: AuthSessionContextValue = {
     session: {
       accessToken: 'unit-test',
@@ -38,7 +38,7 @@ function mount(path = '/project/home', loading = false, roles: string[] = ['STUD
     semester: null,
     period: null,
     team: null,
-    project: { id: 1, status: projectStatus } as NonNullable<StudentJourneyContextValue['project']>,
+    project: projectStatus ? ({ id: 1, status: projectStatus } as NonNullable<StudentJourneyContextValue['project']>) : null,
     assignments: [],
     workflowContext: null,
     teamActions: null,
@@ -129,5 +129,20 @@ describe('Sidebar grouped role navigation with V5.2 screens', () => {
   it('shows navigation skeleton while student journey is loading', () => {
     mount('/project/home', true, ['STUDENT'])
     expect(screen.getByRole('status', { name: 'Đang tải điều hướng' })).toBeDefined()
+  })
+
+  it('sets aria-current="page" on alias subroutes like /supervisor/projects/7/workspace', () => {
+    mount('/supervisor/projects/7/workspace', false, ['LECTURER'])
+    expect(screen.getByRole('link', { name: 'Đồ án hướng dẫn' }).getAttribute('aria-current')).toBe('page')
+  })
+
+  it('orders Hồ sơ & Đề tài ahead of Nghiệm thu & Kết quả for pre-ACTIVE students', () => {
+    mount('/project/home', false, ['STUDENT'], null)
+    const groupButtons = Array.from(
+      screen.getByRole('navigation', { name: 'Danh mục chức năng' }).querySelectorAll('button[aria-expanded]'),
+    ).map((btn) => btn.textContent ?? '')
+    expect(groupButtons).toHaveLength(2)
+    expect(groupButtons[0]).toContain('Hồ sơ & Đề tài')
+    expect(groupButtons[1]).toContain('Nghiệm thu & Kết quả')
   })
 })

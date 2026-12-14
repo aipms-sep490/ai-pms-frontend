@@ -1,6 +1,6 @@
 import { TOUR_ANCHOR } from '../../features/onboarding/tour-anchors'
 import { useContext, useEffect, useRef, useCallback, useState, useMemo, type RefObject } from 'react'
-import { Link, matchPath, NavLink, useLocation } from 'react-router-dom'
+import { Link, matchPath, useLocation } from 'react-router-dom'
 import { getWorkspaceNavigation, type WorkspaceRouteMeta } from '../router/workspace-route-registry'
 import { StudentJourneyContext } from '../context'
 import { useAcademicWorkflow } from '../context/useAcademicWorkflow'
@@ -128,7 +128,17 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
         })
       }
     }
-    return Array.from(groupsMap.values()).sort((a, b) => a.order - b.order)
+    const groups = Array.from(groupsMap.values())
+    // Before a student has an ACTIVE project, show "Hồ sơ & Đề tài" above "Nghiệm thu & Kết quả"
+    // so new students land on team/topic setup first instead of reference rubrics.
+    const isPreActiveStudent = role === 'student' && !groups.some(({ order }) => order <= 3)
+    return groups.sort((a, b) => {
+      if (isPreActiveStudent) {
+        if (a.order === 5 && b.order === 4) return -1
+        if (a.order === 4 && b.order === 5) return 1
+      }
+      return a.order - b.order
+    })
   }, [navigationItems, role])
 
   const groupedIds = useMemo(
@@ -222,63 +232,61 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
     }
   }, [isOpen, handleClose])
 
-  const renderNavLink = (item: WorkspaceRouteMeta, isPrimaryTourAnchor: boolean) => (
-    <NavLink
+  const renderNavLink = (item: WorkspaceRouteMeta, isPrimaryTourAnchor: boolean) => {
+    const subrouteActive = isWorkspaceSubrouteActive(item.path, location.pathname)
+    const directActive = Boolean(
+      matchPath({ path: item.path, end: item.path === '/academic' }, location.pathname),
+    )
+    const active = directActive || subrouteActive
+    return (
+    <Link
       key={item.id}
       to={item.path}
       title={item.title}
+      aria-current={active ? 'page' : undefined}
+      data-active={active || undefined}
       data-tour={isPrimaryTourAnchor ? TOUR_ANCHOR.sidebarPrimary : undefined}
-      end={item.path === '/academic'}
       onClick={() => {
         if (window.innerWidth < 1024) handleClose()
       }}
-      className={({ isActive }) => {
-        const active = isActive || isWorkspaceSubrouteActive(item.path, location.pathname)
-        return `sidebar-nav-link group relative flex items-center justify-between px-2.5 py-2 min-h-[40px] rounded-lg text-[13px] transition-colors duration-150 motion-reduce:transition-none ${
-          active
-            ? 'bg-primary-subtle text-primary font-semibold'
-            : 'text-ink-soft font-medium hover:text-ink hover:bg-canvas'
-        }`
-      }}
+      className={`sidebar-nav-link group relative flex items-center justify-between px-2.5 py-2 min-h-[40px] rounded-lg text-[13px] transition-colors duration-150 motion-reduce:transition-none ${
+        active
+          ? 'bg-primary-subtle text-primary font-semibold'
+          : 'text-ink-soft font-medium hover:text-ink hover:bg-canvas'
+      }`}
     >
-      {({ isActive }) => {
-        const active = isActive || isWorkspaceSubrouteActive(item.path, location.pathname)
-        return (
-          <>
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span
-                className={`material-symbols-outlined text-[18px] shrink-0 ${active ? 'text-primary' : 'text-ink-muted'}`}
-                aria-hidden="true"
-              >
-                {item.icon}
-              </span>
-              <span className="sidebar-item-label truncate" title={item.title}>{item.title}</span>
-            </div>
-            {item.id === 'chat' && chatUnread > 0 ? (
-              <>
-                <span
-                  className="sidebar-item-badge shrink-0 rounded-full bg-danger-strong px-1.5 py-0.5 text-xs font-bold text-white"
-                  aria-label={`${chatUnread} tin nhắn chưa đọc`}
-                >
-                  {chatUnread > 99 ? '99+' : chatUnread}
-                </span>
-                <span
-                  className="sidebar-item-dot absolute right-2 top-2 h-2 w-2 rounded-full bg-danger-strong ring-2 ring-card"
-                  aria-hidden="true"
-                />
-              </>
-            ) : item.actionDot ? (
-              <span
-                className="sidebar-item-badge h-2 w-2 shrink-0 rounded-full bg-danger-strong"
-                aria-hidden="true"
-                title="Có mục cần lưu ý"
-              />
-            ) : null}
-          </>
-        )
-      }}
-    </NavLink>
-  )
+      <div className="flex items-center gap-2.5 min-w-0">
+        <span
+          className={`material-symbols-outlined text-[18px] shrink-0 ${active ? 'text-primary' : 'text-ink-muted'}`}
+          aria-hidden="true"
+        >
+          {item.icon}
+        </span>
+        <span className="sidebar-item-label truncate" title={item.title}>{item.title}</span>
+      </div>
+      {item.id === 'chat' && chatUnread > 0 ? (
+        <>
+          <span
+            className="sidebar-item-badge shrink-0 rounded-full bg-danger-strong px-1.5 py-0.5 text-xs font-bold text-white"
+            aria-label={`${chatUnread} tin nhắn chưa đọc`}
+          >
+            {chatUnread > 99 ? '99+' : chatUnread}
+          </span>
+          <span
+            className="sidebar-item-dot absolute right-2 top-2 h-2 w-2 rounded-full bg-danger-strong ring-2 ring-card"
+            aria-hidden="true"
+          />
+        </>
+      ) : item.actionDot ? (
+        <span
+          className="sidebar-item-badge h-2 w-2 shrink-0 rounded-full bg-danger-strong"
+          aria-hidden="true"
+          title="Có mục cần lưu ý"
+        />
+      ) : null}
+    </Link>
+    )
+  }
 
   return (
     <>
@@ -403,7 +411,7 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
                         </span>
                       </button>
 
-                      {(!isGroupCollapsed || isCollapsed) && (
+                      {(!isGroupCollapsed || (isCollapsed && !isOpen)) && (
                         <div id={groupId} className="sidebar-nav-list flex flex-col gap-0.5 mt-0.5 pl-1.5 border-l-2 border-hairline ml-2">
                           {items.map((item, itemIndex) => renderNavLink(item, groupIndex === 0 && itemIndex === 0))}
                         </div>
@@ -466,7 +474,7 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
               <span className={`absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-card ${session ? 'bg-academic-emerald' : 'bg-line-strong'}`} />
             </div>
             <div className="sidebar-profile-meta flex flex-col min-w-0 flex-1">
-              <span className="text-[12.5px] font-semibold text-ink truncate" title={profileName}>
+              <span className="text-[13px] font-semibold text-ink truncate" title={profileName}>
                 {profileName}
               </span>
               <span className="font-mono text-xs text-ink-muted truncate" title={profileCode}>
