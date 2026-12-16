@@ -457,12 +457,13 @@ export function DocumentPreviewModal({
           <>
             {category === 'pdf' && (
               annotationContext && blob ? (
-                <div className="w-full p-2">
+                <div className="flex h-full min-h-0 w-full flex-1 flex-col p-2">
                   <AnnotatableDocumentViewer
                     mode="pdf"
                     blob={blob}
                     fileName={fileName}
                     annotationContext={annotationContext}
+                    fillHeight
                   />
                 </div>
               ) : url ? (
@@ -476,12 +477,13 @@ export function DocumentPreviewModal({
 
             {category === 'image' && url && (
               annotationContext && blob ? (
-                <div className="w-full p-2">
+                <div className="flex h-full min-h-0 w-full flex-1 flex-col p-2">
                   <AnnotatableDocumentViewer
                     mode="image"
                     blob={blob}
                     fileName={fileName}
                     annotationContext={annotationContext}
+                    fillHeight
                   />
                 </div>
               ) : (
@@ -507,12 +509,13 @@ export function DocumentPreviewModal({
 
             {category === 'office' && (officePdfBlob || officePdfUrl) && (
               annotationContext && officePdfBlob ? (
-                <div className="w-full p-2">
+                <div className="flex h-full min-h-0 w-full flex-1 flex-col p-2">
                   <AnnotatableDocumentViewer
                     mode="pdf"
                     blob={officePdfBlob}
                     fileName={fileName}
                     annotationContext={annotationContext}
+                    fillHeight
                   />
                 </div>
               ) : officePdfUrl ? (

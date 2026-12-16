@@ -36,11 +36,13 @@ export function AnnotatableDocumentViewer({
   blob,
   fileName,
   annotationContext,
+  fillHeight = false,
 }: {
   mode: 'pdf' | 'image'
   blob: Blob
   fileName: string
   annotationContext?: DocumentAnnotationContext
+  fillHeight?: boolean
 }) {
   const auth = useContext(AuthSessionContext)
   const roles = (auth?.session?.user?.roles ?? []).map(r => r.toUpperCase())
@@ -248,9 +250,9 @@ export function AnnotatableDocumentViewer({
   }
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-lg border border-hairline bg-card">
+    <div className={`flex min-h-0 flex-col overflow-hidden rounded-lg border border-hairline bg-card ${fillHeight ? 'h-full flex-1' : ''}`}>
       {/* Compact viewer toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-canvas/70 px-3 py-2 text-xs">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hairline bg-canvas/70 px-3 py-2 text-xs">
         <div className="flex items-center gap-1.5">
           {mode === 'pdf' && (
             <>
@@ -316,11 +318,17 @@ export function AnnotatableDocumentViewer({
       </div>
 
       {/* Main split: document canvas + optional annotation sidebar */}
-      <div className={`grid min-h-[52vh] max-h-[70vh] ${annotationContext ? 'grid-cols-1 lg:grid-cols-12' : 'grid-cols-1'}`}>
+      <div
+        className={`grid min-h-0 overflow-hidden ${fillHeight ? 'flex-1' : 'h-[68vh]'} ${
+          annotationContext
+            ? 'grid-cols-1 grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)]'
+            : 'grid-cols-1 grid-rows-[minmax(0,1fr)]'
+        }`}
+      >
         <div
           ref={scrollContainerRef}
           onMouseUp={handleMouseUpOnDocument}
-          className={`relative overflow-auto bg-canvas/50 p-3 ${annotationContext ? 'lg:col-span-8' : ''}`}
+          className={`relative h-full min-h-0 overflow-auto bg-canvas/50 p-3 ${annotationContext ? 'lg:col-span-8' : ''}`}
           aria-label={`Nội dung tài liệu ${fileName}`}
         >
           {pendingDraft && (
@@ -417,7 +425,7 @@ export function AnnotatableDocumentViewer({
         </div>
 
         {annotationContext && (
-          <div className="lg:col-span-4 min-h-0 overflow-hidden">
+          <div className="h-full min-h-0 overflow-hidden lg:col-span-4">
             <AnnotationSidebarPanel
               projectId={annotationContext.projectId}
               targetType={annotationContext.targetType}
