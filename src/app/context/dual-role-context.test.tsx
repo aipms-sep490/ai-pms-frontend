@@ -38,11 +38,12 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); Object.assign(academic, { workflowContext: null }) })
 
-it('loads evaluator assignments for a dual Admin/Lecturer identity without changing its home role', async () => {
+it('keeps Admin home role for a dual Admin/Lecturer identity without calling decommissioned V4 evaluation-assignments', async () => {
   const { result } = renderHook(() => useWorkspaceAccess())
-  await waitFor(() => expect(result.current.assignments).toContain('EVALUATOR'))
+  await waitFor(() => expect(result.current.assignmentStatus).toBe('ready'))
   expect(result.current.identityRole).toBe('admin')
-  expect(mocks.assignments).toHaveBeenCalledWith(1, 1, expect.any(AbortSignal))
+  expect(result.current.assignments).not.toContain('EVALUATOR')
+  expect(mocks.assignments).not.toHaveBeenCalled()
 })
 
 it('loads the student journey for a dual Admin/Student identity', async () => {

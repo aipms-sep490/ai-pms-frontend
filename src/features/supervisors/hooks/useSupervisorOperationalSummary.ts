@@ -3,7 +3,6 @@ import type { Meeting } from '../../meetings/meeting-types'
 import type { MilestoneDto, PagedResult } from '../../../types/backend'
 import { services } from '../../../services/service-gateway'
 import { getDeliverables } from '../../../services/api/deliverables.api'
-import { getMyEvaluationAssignments } from '../../../services/api/evaluations.api'
 import { getMeetings } from '../../../services/api/meetings.api'
 import { getProgressReports } from '../../../services/api/progress-reports.api'
 
@@ -37,17 +36,6 @@ async function loadScheduledMeetings(projectId: number, from: string): Promise<P
   return { ...first, items: [...first.items, ...remaining.flatMap((page) => page.items)] }
 }
 
-async function loadMyEvaluationAssignments() {
-  const pageSize = 100
-  const first = await getMyEvaluationAssignments(1, pageSize)
-  const totalPages = Math.max(1, first.totalPages ?? 1)
-  if (totalPages === 1) return first.items
-  const remaining = await Promise.all(Array.from({ length: totalPages - 1 }, (_, index) =>
-    getMyEvaluationAssignments(index + 2, pageSize),
-  ))
-  return [...first.items, ...remaining.flatMap((page) => page.items)]
-}
-
 function nearestMeeting(items: Meeting[]) {
   return items.reduce<Meeting | null>((nearest, item) => !nearest || item.startAt < nearest.startAt ? item : nearest, null)
 }
@@ -70,7 +58,8 @@ export function useSupervisorOperationalSummary(projectId: number) {
       services.milestone.getProjectMilestones(projectId),
       getDeliverables(projectId, { page: 1, pageSize: 1 }),
       getProgressReports(projectId, { status: 'SUBMITTED', page: 1, pageSize: 1 }),
-      loadMyEvaluationAssignments(),
+      // AI-PMS V5.2: /evaluation-assignments/my is decommissioned (410 Gone).
+      Promise.resolve([] as Array<{ projectId: number }>),
     ])
     if (requestId !== requestSequence.current) return
     const [meetings, milestones, deliverables, pendingReports, assignments] = results

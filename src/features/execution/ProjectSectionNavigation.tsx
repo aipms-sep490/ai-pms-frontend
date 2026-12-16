@@ -25,6 +25,7 @@ export function ProjectSectionNavigation() {
         ['deliverables', 'Hạng mục cần nộp'],
         ['files', 'Tệp'],
         ['contributions', 'Đóng góp'],
+        ['peer-contribution', 'Đánh giá chéo'],
         ['evidence', 'Minh chứng'],
         ['final-submission', 'Bàn giao cuối kỳ'],
       ]
@@ -40,6 +41,7 @@ export function ProjectSectionNavigation() {
         ['deliverables', 'Hạng mục cần nộp'],
         ['files', 'Tệp'],
         ['contributions', 'Đóng góp'],
+        ['peer-contribution', 'Đánh giá chéo'],
         ['evidence', 'Minh chứng'],
         ...(env.aiAdvisoryEnabled || env.aiProgressRiskEnabled ? [['ai', 'Trợ lý AI'] as [string, string]] : []),
         ['final-submission', 'Bàn giao cuối kỳ'],
