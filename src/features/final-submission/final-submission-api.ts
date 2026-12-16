@@ -1,5 +1,6 @@
 import { HttpError, httpGet, httpGetBlob, httpPatch, httpPost, httpPut } from '../../services/http/http-client'
 import type { ExternalPortalsDto } from '../../services/api/external-portals.api'
+import type { PreDefenseDraftItemDto } from '../review-gates/api/project-checklists-api'
 import type { PagedResult } from '../../types/backend'
 
 export interface MentorFinalReviewDto {
@@ -8,6 +9,7 @@ export interface MentorFinalReviewDto {
   reviewerName: string
   majorId?: number | null
   majorCode?: string | null
+  majorName?: string | null
   decision: 'PENDING' | 'APPROVED' | 'RETURNED'
   feedbackNotes?: string | null
   reviewedAt?: string | null
@@ -38,6 +40,7 @@ export interface FinalHandoverLockStatusDto {
   lastReturnReason?: string | null
   lastReturnedAt?: string | null
   draftNotes?: string | null
+  draftItems?: PreDefenseDraftItemDto[] | null
   activeMemberCount?: number | null
   submissionCycle?: number
   boxVotingStatus?: string | null

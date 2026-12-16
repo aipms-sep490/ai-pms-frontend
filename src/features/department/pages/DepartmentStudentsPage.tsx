@@ -22,6 +22,7 @@ import { projectStatusLabel } from '../../projects/utils/project-status'
 import { QualificationVerificationPage } from '../../qualifications/pages/QualificationVerificationPage'
 import { CurriculumImportDialog } from '../../users/components/CurriculumImportDialog'
 import { RosterExportDialog } from '../../users/components/RosterExportDialog'
+import { StudentImportDialog } from '../../users/components/StudentImportDialog'
 import {
   exportDepartmentStudents,
   exportEmergencyContacts,
@@ -61,7 +62,7 @@ function errorMessage(reason: unknown): string {
 
 export function DepartmentStudentsPage() {
   const { session } = useAuthSession()
-  const { academic } = useAcademicWorkflow()
+  const { academic, authorization } = useAcademicWorkflow()
   const [params, setParams] = useSearchParams()
 
   const activeTab: TabKey = params.get('tab') === 'profiles'
@@ -70,8 +71,8 @@ export function DepartmentStudentsPage() {
       ? 'qualifications'
       : 'directory'
 
-  const departmentId = academic?.departments[0]?.id ?? null
-  const departmentName = academic?.departments[0]?.name ?? 'Khoa của bạn'
+  const departmentId = authorization?.departmentIds?.[0] ?? academic?.departments[0]?.id ?? null
+  const departmentName = academic?.departments.find(d => d.id === departmentId)?.name ?? academic?.departments[0]?.name ?? 'Khoa của bạn'
 
   const page = Math.max(1, Number(params.get('page') ?? '1') || 1)
   const semesterParam = params.get('semesterId') ?? ''
@@ -94,6 +95,7 @@ export function DepartmentStudentsPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
   const [specOpen, setSpecOpen] = useState(false)
+  const [studentImportOpen, setStudentImportOpen] = useState(false)
   const [curriculumOpen, setCurriculumOpen] = useState(false)
   const [rosterExportOpen, setRosterExportOpen] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
@@ -341,6 +343,11 @@ export function DepartmentStudentsPage() {
 
         {activeTab === 'directory' && (
           <div className="flex flex-wrap items-center gap-2">
+            {departmentId && (
+              <Button variant="secondary" size="sm" icon="person_add" onClick={() => setStudentImportOpen(true)}>
+                Nhập tài khoản SV
+              </Button>
+            )}
             {departmentId && (
               <Button variant="secondary" size="sm" icon="category" onClick={() => setSpecOpen(true)}>
                 Chuyên ngành hẹp
@@ -605,6 +612,13 @@ export function DepartmentStudentsPage() {
           majors={majors}
           onClose={() => setSpecOpen(false)}
           onChanged={() => setReloadKey(k => k + 1)}
+        />
+      )}
+      {studentImportOpen && departmentId && (
+        <StudentImportDialog
+          lockedDepartmentId={departmentId}
+          onClose={() => setStudentImportOpen(false)}
+          onImported={() => setReloadKey(k => k + 1)}
         />
       )}
       {curriculumOpen && (

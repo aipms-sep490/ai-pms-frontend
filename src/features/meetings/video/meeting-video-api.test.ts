@@ -23,7 +23,8 @@ describe('Video Meeting transport contract', () => {
   it('uses only the frozen endpoint paths and explicit verbs', async () => {
     const fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({}) })
     vi.stubGlobal('fetch', fetch)
-    const signal = new AbortController().signal
+    const controller = new AbortController()
+    const signal = controller.signal
     await getMeetingVideoSession(42, signal)
     await startMeetingVideo(42)
     await joinMeetingVideo(42)
@@ -37,10 +38,18 @@ describe('Video Meeting transport contract', () => {
       ['/api/v1/meetings/42/video/end', 'POST'],
       ['/api/v1/meetings/42/video/presence', 'GET'],
     ])
-    expect(fetch.mock.calls[0][1].signal).toBe(signal)
-    expect(fetch.mock.calls[4][1].signal).toBe(signal)
+    expect(fetch.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal)
+    expect(fetch.mock.calls[4][1].signal).toBeInstanceOf(AbortSignal)
     expect(fetch.mock.calls[2][1].body).toBeUndefined()
     expect(fetch.mock.calls[2][1].headers['Content-Type']).toBeUndefined()
+
+    fetch.mockImplementationOnce((_url: string, init?: RequestInit) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true })
+    }))
+    const pendingPresence = getMeetingVideoPresence(42, controller.signal)
+    controller.abort()
+    await expect(pendingPresence).rejects.toMatchObject({ name: 'AbortError' })
+    expect(fetch.mock.calls[5][1].signal.aborted).toBe(true)
   })
 
   it('does not persist a join access token', async () => {

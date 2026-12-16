@@ -9,7 +9,8 @@ describe('FE1 HTTP contracts aligned with staging OpenAPI', () => {
   it('uses versioned agreement and round routes with exact tokens and bounded paging', async () => {
     const fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({}) })
     vi.stubGlobal('fetch', fetch); localStorage.setItem('token', 'synthetic-token')
-    const signal = new AbortController().signal
+    const controller = new AbortController()
+    const signal = controller.signal
     await agreement.saveWorkingAgreement(9, { expectedLatestVersion: 2, concurrencyToken: 'draft-2', sections: [{ title: 'Agreement', body: 'Weekly meeting' }] })
     await agreement.publishWorkingAgreement(9, 21, 'draft-2')
     await agreement.acceptWorkingAgreement(9, 21, 'published-2')
@@ -30,8 +31,16 @@ describe('FE1 HTTP contracts aligned with staging OpenAPI', () => {
     expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ agreementId: 21, concurrencyToken: 'draft-2' })
     expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({ agreementId: 21, concurrencyToken: 'published-2' })
     expect(JSON.parse(fetch.mock.calls[5][1].body)).toEqual({ concurrencyToken: 'round-31' })
-    expect(fetch.mock.calls[6][1].signal).toBe(signal)
+    expect(fetch.mock.calls[6][1].signal).toBeInstanceOf(AbortSignal)
     expect(fetch.mock.calls.every(([, init]) => init.headers.Authorization === 'Bearer synthetic-token')).toBe(true)
+
+    fetch.mockImplementationOnce((_url: string, init?: RequestInit) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true })
+    }))
+    const pendingSubmissions = peer.getPeerSubmissions(9, 31, 2, 10, controller.signal)
+    controller.abort()
+    await expect(pendingSubmissions).rejects.toMatchObject({ name: 'AbortError' })
+    expect(fetch.mock.calls[7][1].signal.aborted).toBe(true)
   })
   it('handles an absent agreement and does not replay a conflicting publish', async () => {
     const fetch = vi.fn().mockResolvedValueOnce({ ok: true, status: 204 })

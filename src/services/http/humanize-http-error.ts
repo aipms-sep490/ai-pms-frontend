@@ -132,7 +132,7 @@ export const ERROR_CODE_MAP: Record<string, string> = {
   COLD_PACKAGE_REQUIRED: 'Cần xác nhận phiên bản cuối của hồ sơ bàn giao cuối kỳ trước khi tiếp tục.',
   COLD_PACKAGE_INCOMPLETE: 'Hồ sơ bàn giao cuối kỳ chưa hoàn tất đầy đủ các mục bắt buộc theo chuyên ngành.',
   BOX_VOTING_INCOMPLETE: 'Nhóm chưa hoàn tất Đánh giá chéo nội bộ Mốc 4 trước khi gửi xác nhận phiên bản cuối.',
-  MENTOR_REVIEW_PENDING: 'Đang chờ Cố vấn Marketing kiểm tra phần Marketing trước khi GVHD chính xác nhận.',
+  MENTOR_REVIEW_PENDING: 'Đang chờ Cố vấn chuyên ngành kiểm tra trước khi GVHD chính xác nhận.',
   DEFENSE_COMMITTEE_REQUIRED: 'Cần lập đề xuất Hội đồng bảo vệ trước khi xếp lịch bảo vệ.',
   DEFENSE_ROOM_SCHEDULING_DISABLED: 'Phân hệ xếp phòng bảo vệ đang tắt trên môi trường hiện tại.',
   DEFENSE_NON_WORKING_DAY: 'Ngày đã chọn là ngày nghỉ/cuối tuần, không thuộc lịch làm việc tổ chức bảo vệ.',
@@ -174,7 +174,8 @@ export const ERROR_CODE_MAP: Record<string, string> = {
   MAJOR_NOT_IN_TEAM_SCOPE: 'Chuyên ngành của sinh viên không nằm trong cơ cấu chuyên ngành của nhóm.',
   STAGE_ALREADY_PASSED: 'Chặng đánh giá này đã đạt yêu cầu trước đó nên không thể thao tác lại.',
   PEER_VOTING_REQUIRED: 'Nhóm cần hoàn tất Đánh giá chéo nội bộ Mốc 4 trước khi gửi xác nhận phiên bản cuối.',
-  MENTOR_MKT_REVIEW_REQUIRED: 'Đang chờ Cố vấn chuyên ngành Marketing kiểm tra phần Marketing trước khi GVHD chính xác nhận.',
+  MENTOR_MKT_REVIEW_REQUIRED: 'Đang chờ Cố vấn chuyên ngành kiểm tra trước khi GVHD chính xác nhận.',
+  REQUEST_TIMEOUT: 'Yêu cầu vượt quá thời gian chờ phản hồi từ máy chủ. Vui lòng thử lại.',
   DEFENSE_NOT_ELIGIBLE: 'Đồ án chưa đủ điều kiện tham gia Hội đồng bảo vệ theo kết quả Chặng 3.',
   BOX_VOTING_SUM_INVALID: 'Tổng điểm phân bổ Đánh giá chéo nội bộ không khớp hạn mức quy định.',
 
@@ -223,6 +224,8 @@ function statusFallback(status: number, fallback: string): string {
       return 'Bạn không có quyền thực hiện thao tác này.'
     case 404:
       return 'Không tìm thấy dữ liệu được yêu cầu. Dữ liệu có thể đã bị xóa hoặc chuyển trạng thái.'
+    case 408:
+      return 'Yêu cầu vượt quá thời gian chờ phản hồi từ máy chủ. Vui lòng thử lại.'
     case 409:
       return 'Dữ liệu đã thay đổi trước đó. Vui lòng tải lại trang để cập nhật bản mới nhất.'
     case 422:

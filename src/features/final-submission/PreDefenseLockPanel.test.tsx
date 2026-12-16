@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { HttpError } from '../../services/http/http-client'
+import { AuthSessionContext, type AuthSessionContextValue } from '../auth/context/auth-session-context'
 import * as checklistApi from '../review-gates/api/project-checklists-api'
 import * as finalApi from './final-submission-api'
 import { PreDefenseLockPanel } from './PreDefenseLockPanel'
@@ -41,37 +42,93 @@ const baseStatus: checklistApi.PreDefenseLockStatusDto = {
   coldPackageId: null,
 }
 
-describe('PreDefenseLockPanel (V5.2 Mentor MKT + GVHD + Department)', () => {
-  it('allows Mentor MKT to approve or return when lockWorkflowStatus is PENDING_MENTOR_CHECK', async () => {
+describe('PreDefenseLockPanel (V5.2 Mentor + GVHD + Department)', () => {
+  it('sends myReview.concurrencyToken (not draftConcurrencyToken) and renders dynamic major name for active SE Mentor', async () => {
     mockedApi.getPreDefenseLockStatus.mockResolvedValue({
       ...baseStatus,
       lockWorkflowStatus: 'PENDING_MENTOR_CHECK',
+      draftConcurrencyToken: 'draft-tok-wrong',
+      mentorReviews: [
+        {
+          reviewId: 501,
+          reviewerUserId: 77,
+          reviewerName: 'TS. Nguyễn SE',
+          majorId: 2,
+          majorCode: 'SE',
+          majorName: null,
+          decision: 'PENDING',
+          concurrencyToken: 'review-tok-se-501',
+        },
+        {
+          reviewId: 502,
+          reviewerUserId: 88,
+          reviewerName: 'ThS. Trần MKT',
+          majorId: 3,
+          majorCode: 'MKT',
+          majorName: 'Marketing',
+          decision: 'PENDING',
+          concurrencyToken: 'review-tok-mkt-502',
+        },
+      ],
     })
     mockedFinalApi.mentorReviewFinalSubmission.mockResolvedValue({
       ...baseStatus,
       lockWorkflowStatus: 'PENDING_SUPERVISOR_LOCK',
     })
 
-    const onChanged = vi.fn()
-    render(<PreDefenseLockPanel projectId={12} mode="mentor" onChanged={onChanged} />)
+    const authValue = {
+      session: {
+        accessToken: 'tok',
+        tokenType: 'Bearer',
+        expiresAtUtc: '2026-12-31T00:00:00Z',
+        refreshToken: 'ref',
+        refreshTokenExpiresAtUtc: '2026-12-31T00:00:00Z',
+        user: { id: 77, email: 'se.mentor@fpt.edu.vn', fullName: 'TS. Nguyễn SE', roles: ['LECTURER'] },
+      },
+      status: 'authenticated',
+      error: null,
+      login: vi.fn(),
+      refreshProfile: vi.fn(),
+      logout: vi.fn(),
+      restoreSession: vi.fn(),
+    } satisfies AuthSessionContextValue
 
-    expect(await screen.findByText(/Chờ Cố vấn Marketing kiểm tra/i)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận phần Marketing đạt' }))
+    const onChanged = vi.fn()
+    render(
+      <AuthSessionContext.Provider value={authValue}>
+        <PreDefenseLockPanel projectId={12} mode="mentor" mentorMajorId={2} onChanged={onChanged} />
+      </AuthSessionContext.Provider>,
+    )
+
+    expect(await screen.findByText(/Kiểm tra phần Kỹ thuật phần mềm \(Cố vấn chuyên ngành\)/i)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận phần Kỹ thuật phần mềm đạt' }))
 
     await waitFor(() =>
       expect(mockedFinalApi.mentorReviewFinalSubmission).toHaveBeenCalledWith(12, {
         decision: 'APPROVE_MENTOR_CHECK',
         notes: null,
-        concurrencyToken: 'tok-1',
+        concurrencyToken: 'review-tok-se-501',
       }),
     )
     expect(onChanged).toHaveBeenCalledTimes(1)
   })
 
-  it('disables GVHD confirm button while PENDING_MENTOR_CHECK and keeps Return enabled', async () => {
+  it('disables GVHD confirm button while PENDING_MENTOR_CHECK and renders dynamic pending major name', async () => {
     mockedApi.getPreDefenseLockStatus.mockResolvedValue({
       ...baseStatus,
       lockWorkflowStatus: 'PENDING_MENTOR_CHECK',
+      mentorReviews: [
+        {
+          reviewId: 601,
+          reviewerUserId: 88,
+          reviewerName: 'ThS. Trần MKT',
+          majorId: 3,
+          majorCode: 'MKT',
+          majorName: 'Marketing',
+          decision: 'PENDING',
+          concurrencyToken: 'review-tok-601',
+        },
+      ],
     })
 
     render(<PreDefenseLockPanel projectId={12} mode="supervisor" />)
@@ -196,5 +253,125 @@ describe('PreDefenseLockPanel (V5.2 Mentor MKT + GVHD + Department)', () => {
     expect(await screen.findByText(/Đồ án đã hoàn thành/i)).toBeTruthy()
     expect(screen.queryByLabelText(/Lý do nghiệp vụ/i)).toBeNull()
     expect(screen.queryByRole('button', { name: /Mở lại hồ sơ/i })).toBeNull()
+  })
+
+  it('maps PEER_VOTING_REQUIRED and MENTOR_MKT_REVIEW_REQUIRED error codes cleanly', async () => {
+    mockedApi.getPreDefenseLockStatus.mockResolvedValue(baseStatus)
+    mockedApi.supervisorDecideFinalLock
+      .mockRejectedValueOnce(new HttpError('Peer voting required', 422, { code: 'PEER_VOTING_REQUIRED' }))
+      .mockRejectedValueOnce(new HttpError('Mentor check required', 422, { code: 'MENTOR_MKT_REVIEW_REQUIRED' }))
+
+    render(<PreDefenseLockPanel projectId={12} mode="supervisor" />)
+    await screen.findByText(/Chờ GVHD chính xác nhận/i)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận phiên bản cuối' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Xác nhận phiên bản cuối' }))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Đánh giá chéo nội bộ Mốc 4'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận phiên bản cuối' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Xác nhận phiên bản cuối' }))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Cố vấn chuyên ngành kiểm tra'))
+  })
+
+  it('validates reopen reason >= 10 characters inline in Vietnamese before calling reopenFinalLock', async () => {
+    mockedApi.getPreDefenseLockStatus.mockResolvedValue({
+      ...baseStatus,
+      projectStatus: 'FINAL_SUBMISSION',
+      lockWorkflowStatus: 'LOCKED',
+      coldManifestSha256: 'e'.repeat(64),
+    })
+    mockedApi.reopenFinalLock.mockResolvedValue({
+      ...baseStatus,
+      projectStatus: 'ACTIVE',
+      lockWorkflowStatus: 'OPEN',
+    })
+
+    render(
+      <MemoryRouter>
+        <PreDefenseLockPanel projectId={12} mode="department" projectStatus="FINAL_SUBMISSION" />
+      </MemoryRouter>,
+    )
+
+    const input = await screen.findByLabelText(/Lý do nghiệp vụ/i)
+    fireEvent.change(input, { target: { value: 'Ngắn quá' } })
+    expect(screen.getByText(/Cần tối thiểu 10 ký tự/i)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Mở lại hồ sơ' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('tối thiểu 10 ký tự')
+    expect(mockedApi.reopenFinalLock).not.toHaveBeenCalled()
+
+    fireEvent.change(input, { target: { value: 'Nhóm nộp nhầm bản cũ, cần bổ sung file cuối' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Mở lại hồ sơ' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Xác nhận mở lại' }))
+    await waitFor(() =>
+      expect(mockedApi.reopenFinalLock).toHaveBeenCalledWith(12, {
+        reason: 'Nhóm nộp nhầm bản cũ, cần bổ sung file cuối',
+        concurrencyToken: 'tok-1',
+      }),
+    )
+  })
+
+  it('shows read-only state when authenticated mentor has no matching review assignment instead of borrowing another review token', async () => {
+    mockedApi.getPreDefenseLockStatus.mockResolvedValue({
+      ...baseStatus,
+      lockWorkflowStatus: 'PENDING_MENTOR_CHECK',
+      mentorReviews: [
+        {
+          reviewId: 502,
+          reviewerUserId: 88,
+          reviewerName: 'ThS. Trần MKT',
+          majorId: 3,
+          majorCode: 'MKT',
+          majorName: 'Marketing',
+          decision: 'PENDING',
+          concurrencyToken: 'review-tok-other-mentor',
+        },
+      ],
+    })
+    const otherMentorAuth: AuthSessionContextValue = {
+      session: {
+        accessToken: 'tok',
+        tokenType: 'Bearer',
+        expiresAtUtc: '2026-12-31T00:00:00Z',
+        refreshToken: 'ref',
+        refreshTokenExpiresAtUtc: '2026-12-31T00:00:00Z',
+        user: { id: 99, email: 'unassigned@fpt.edu.vn', fullName: 'TS. Không phụ trách', roles: ['LECTURER'] },
+      },
+      status: 'authenticated',
+      error: null,
+      login: vi.fn(),
+      refreshProfile: vi.fn(),
+      logout: vi.fn(),
+      restoreSession: vi.fn(),
+    }
+
+    render(
+      <AuthSessionContext.Provider value={otherMentorAuth}>
+        <PreDefenseLockPanel projectId={12} mode="mentor" mentorMajorId={3} />
+      </AuthSessionContext.Provider>,
+    )
+
+    expect(await screen.findByText(/không có phân công kiểm tra chuyên ngành đang chờ/i)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Xác nhận phần/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Trả về chỉnh sửa' })).toBeNull()
+  })
+
+  it('retains server manifestFileCount in department override confirmation when draftItems is omitted', async () => {
+    mockedApi.getPreDefenseLockStatus.mockResolvedValue({
+      ...baseStatus,
+      lockWorkflowStatus: 'PENDING_SUPERVISOR_LOCK',
+      manifestFileCount: 7,
+      draftItems: undefined,
+    })
+
+    render(
+      <MemoryRouter>
+        <PreDefenseLockPanel projectId={12} mode="department" />
+      </MemoryRouter>,
+    )
+
+    const reasonInput = await screen.findByLabelText(/Lý do nghiệp vụ/i)
+    fireEvent.change(reasonInput, { target: { value: 'GVHD chính vắng mặt quá hạn nộp bài' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận thay (Quá hạn)' }))
+    expect(await screen.findByText(/Chốt bất biến 7 tệp \(SHA-256\)/i)).toBeTruthy()
   })
 })

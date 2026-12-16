@@ -1,8 +1,9 @@
 import { displayLabel } from '../../components/ui/display-label'
 import { WorkspacePage } from '../../components/ui/WorkspacePage'
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { useStudentJourney } from '../../app/context'
+import { AuthSessionContext } from '../auth/context/auth-session-context'
 import { deleteDeliverable, downloadDeliverableFile, getDeliverables, getDeliverableVersions, submitDeliverableVersion } from '../../services/api/deliverables.api'
 import { HttpError } from '../../services/http/http-client'
 import { hasMappedHttpErrorCode, humanizeHttpError } from '../../services/http/humanize-http-error'
@@ -26,6 +27,28 @@ import type { FinalChecklist, FinalDraft, FinalPeriod, FinalRequirements, Locked
 import { SubmissionPreflightPanel } from '../ai-suite/SubmissionPreflightPanel'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { v5Label } from '../../shared/v5-terminology'
+import { resolveMajorDisplayName } from '../../shared/major-labels'
+
+function resolveMentorMajorSummary(reviews?: NonNullable<PreDefenseLockStatusDto['mentorReviews']> | null): string | null {
+  const list = reviews ?? []
+  if (list.length === 0) return null
+  const pending = list.filter((r) => r.decision !== 'APPROVED')
+  const source = pending.length > 0 ? pending : list
+  const names = Array.from(
+    new Set(source.map((r) => resolveMajorDisplayName(r)).filter((n): n is string => Boolean(n))),
+  )
+  return names.length > 0 ? names.join(', ') : null
+}
+
+function shouldFetchLockedSubmission(
+  status: PreDefenseLockStatusDto | null | undefined,
+  fallbackProjectStatus?: string | null,
+): boolean {
+  if (!status) return true
+  if (status.lockWorkflowStatus === 'LOCKED' || Boolean(status.finalSubmissionId)) return true
+  const st = (status.projectStatus ?? fallbackProjectStatus ?? '').toUpperCase()
+  return st === 'FINAL_SUBMISSION' || st === 'COMPLETED' || st === 'ARCHIVED'
+}
 
 async function allDeliverables(projectId: number): Promise<Deliverable[]> {
   const result: Deliverable[] = []
@@ -90,8 +113,10 @@ const blockerLabels: Record<string, string> = {
   EMPTY_PACKAGE: 'Gói bàn giao chưa chọn phiên bản sản phẩm',
   DUPLICATE_DELIVERABLE_VERSION: 'Một hạng mục đang có nhiều phiên bản trong gói',
   GATE_3_NOT_PASSED: 'Chặng 3 chưa đạt điều kiện bảo vệ',
+  PEER_VOTING_REQUIRED: 'Nhóm chưa hoàn tất Đánh giá chéo nội bộ Mốc 4',
   BOX_VOTING_INCOMPLETE: 'Nhóm chưa hoàn tất Đánh giá chéo nội bộ Mốc 4',
-  MENTOR_REVIEW_PENDING: 'Đang chờ Cố vấn Marketing kiểm tra phần Marketing',
+  MENTOR_MKT_REVIEW_REQUIRED: 'Đang chờ Cố vấn chuyên ngành kiểm tra trước khi GVHD chính xác nhận',
+  MENTOR_REVIEW_PENDING: 'Đang chờ Cố vấn chuyên ngành kiểm tra trước khi GVHD chính xác nhận',
   FINAL_LOCK_PENDING: 'Hồ sơ đang chờ xác nhận — tạm dừng chỉnh sửa bản nháp',
   LEGACY_ONE_STEP_FINAL_LOCK_DISABLED: 'Hệ thống áp dụng quy trình xác nhận nhiều bước trước khi nộp EduNext',
 }
@@ -107,12 +132,36 @@ const describeBlocker = (code: string, deliverables: Deliverable[] = []) => {
 
 export function StudentFinalSubmissionPage() {
   const journey = useStudentJourney()
+  const auth = useContext(AuthSessionContext)
   if (journey.isLoading) return <PageLoading label="Đang tải hồ sơ bàn giao…" />
   if (!journey.project) return <WorkspacePage title="Bàn giao cuối đồ án" eyebrow="Hoàn tất đồ án"><p role="alert" className="rounded-lg border border-status-warning-border bg-status-warning-bg p-5 text-sm text-status-warning-text">Không tìm thấy đồ án thuộc nhóm hiện tại.</p></WorkspacePage>
-  return <FinalSubmissionWorkspace key={journey.project.id} projectId={journey.project.id} projectStatus={journey.project.status} onSubmitted={journey.refreshAll} />
+  const currentUserId = journey.profile?.id ?? auth?.session?.user?.id ?? null
+  const isTeamLeader = Boolean(
+    currentUserId != null
+    && journey.team?.members?.some(member => Number(member.userId) === Number(currentUserId) && member.isLeader),
+  )
+  return (
+    <FinalSubmissionWorkspace
+      key={journey.project.id}
+      projectId={journey.project.id}
+      projectStatus={journey.project.status}
+      isTeamLeader={isTeamLeader}
+      onSubmitted={journey.refreshAll}
+    />
+  )
 }
 
-function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { projectId: number; projectStatus: string; onSubmitted: () => Promise<void> }) {
+function FinalSubmissionWorkspace({
+  projectId,
+  projectStatus,
+  isTeamLeader,
+  onSubmitted,
+}: {
+  projectId: number
+  projectStatus: string
+  isTeamLeader: boolean
+  onSubmitted: () => Promise<void>
+}) {
   const { requestConfirmation, confirmationDialog } = useActionConfirmation()
   const [periods, setPeriods] = useState<FinalPeriod[]>([])
   const [draft, setDraft] = useState<FinalDraft | null>(null)
@@ -144,10 +193,16 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
       setDraft(null); setChecklist(null); setLocked(null); setLockStatus(null); setDeliverables([])
     }
     try {
-      const [periodOptions, nextDraft, nextChecklist, nextLocked, nextDeliverables, nextLockStatus] = await Promise.all([
-        allPeriods(projectId), api.getFinalDraft(projectId), api.getFinalChecklist(projectId),
-        api.getLockedFinalSubmission(projectId), allDeliverables(projectId),
-        Promise.resolve(getPreDefenseLockStatus(projectId)).catch(() => null),
+      // Fetch lock-status first so we avoid noisy 404 requests to GET /final-submission while still in draft.
+      const nextLockStatus = await Promise.resolve(getPreDefenseLockStatus(projectId)).catch(() => null)
+      const [periodOptions, nextDraft, nextChecklist, nextLocked, nextDeliverables] = await Promise.all([
+        allPeriods(projectId),
+        api.getFinalDraft(projectId),
+        api.getFinalChecklist(projectId),
+        shouldFetchLockedSubmission(nextLockStatus, projectStatus)
+          ? api.getLockedFinalSubmission(projectId)
+          : Promise.resolve(null),
+        allDeliverables(projectId),
       ])
       setPeriods(periodOptions)
       setDraft(nextDraft)
@@ -164,7 +219,7 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
       setError(null)
     } catch (reason) { setError(message(reason)) }
     finally { if (!silent) setLoading(false) }
-  }, [projectId])
+  }, [projectId, projectStatus])
   useEffect(() => { void load(false) }, [load])
 
   const chooseDeliverable = async (id: number) => {
@@ -229,6 +284,9 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
   const boxVotingStatus = lockStatus?.boxVotingStatus ?? draft?.boxVotingStatus ?? null
   const isBoxVotingDone = !boxVotingStatus || ['CLOSED', 'EXEMPT', 'CLOSED_BY_OVERRIDE'].includes(boxVotingStatus.toUpperCase())
   const mentorReviews = lockStatus?.mentorReviews ?? draft?.mentorReviews ?? []
+  const mentorMajorSummary = resolveMentorMajorSummary(mentorReviews)
+  const mentorRoleLabel = mentorMajorSummary ? `Cố vấn ${mentorMajorSummary}` : 'Cố vấn chuyên ngành'
+  const mentorPartLabel = mentorMajorSummary ? `phần ${mentorMajorSummary}` : 'phần chuyên ngành'
   const preDefenseBlockers = lockStatus?.blockers ?? []
   const effectiveDraftToken = lockStatus?.draftConcurrencyToken ?? checklist?.draftConcurrencyToken ?? draft?.concurrencyToken ?? null
   const effectiveChecklistBlockers = (checklist?.blockers ?? []).filter(code => {
@@ -245,7 +303,7 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
     && (Boolean(checklist?.canSubmit) || (!checklist && Boolean(lockStatus && draft)))
   const submissionReasons = (checklist || lockStatus) ? [
     ...mergedBlockerCodes.map(code => describeBlocker(code, deliverables)),
-    ...(isPendingMentorCheck ? [blockerLabels.MENTOR_REVIEW_PENDING] : []),
+    ...(isPendingMentorCheck ? [`Đang chờ ${mentorRoleLabel} kiểm tra ${mentorPartLabel}`] : []),
     ...(isPendingSupervisorLock ? [blockerLabels.FINAL_LOCK_PENDING] : []),
     ...(projectStatus !== 'ACTIVE' && !mergedBlockerCodes.includes('PROJECT_NOT_ACTIVE') ? ['Đồ án chưa ở trạng thái đang thực hiện'] : []),
     ...(!canSubmit && mergedBlockerCodes.length === 0 && !isPendingAnyApproval && projectStatus === 'ACTIVE'
@@ -293,7 +351,7 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
     if (!canSubmit) return
     const decision = await requestConfirmation({
       title: 'Gửi xác nhận phiên bản cuối?',
-      description: 'Hồ sơ bàn giao cuối kỳ sẽ được gửi tới Cố vấn Marketing (nếu liên ngành) và GVHD chính kiểm tra, xác nhận phiên bản cuối trước khi nhóm nộp lên cổng EduNext.',
+      description: 'Hồ sơ bàn giao cuối kỳ sẽ được gửi tới Cố vấn chuyên ngành (nếu đồ án liên ngành) và GVHD chính kiểm tra, xác nhận phiên bản cuối trước khi nhóm nộp lên cổng EduNext.',
       confirmLabel: 'Gửi xác nhận phiên bản cuối',
     })
     if (decision === null) return
@@ -307,7 +365,11 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
           : await api.createFinalDraft(projectId, body)
         tokenToLock = saved.concurrencyToken
       }
-      await requestFinalLock(projectId, tokenToLock)
+      const lockRes = await requestFinalLock(projectId, tokenToLock)
+      setLockStatus(lockRes)
+      // Immediately re-fetch lock-status so mentorReviews & draftItems populate without requiring F5.
+      const refreshedLockStatus = await Promise.resolve(getPreDefenseLockStatus(projectId)).catch(() => lockRes)
+      if (refreshedLockStatus) setLockStatus(refreshedLockStatus)
     }, true, 'Đã gửi yêu cầu xác nhận phiên bản cuối. Sau khi được xác nhận, nhóm tải gói tài liệu và nộp chính thức lên EduNext.')
   }
 
@@ -340,7 +402,7 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
           packageData={locked}
           lockStatus={lockStatus}
           projectStatus={projectStatus}
-          allowEdunextReceipt
+          allowEdunextReceipt={isTeamLeader}
           onReceiptSaved={() => void load(true)}
         />
       </div>
@@ -358,8 +420,12 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
             },
             {
               step: '2',
-              title: 'Cố vấn Marketing kiểm tra',
-              desc: isPendingMentorCheck ? 'Đang chờ kiểm tra phần Marketing' : mentorReviews.some(r => r.decision === 'APPROVED') ? 'Phần Marketing đã đạt' : 'Áp dụng với đồ án liên ngành',
+              title: `${mentorRoleLabel} kiểm tra`,
+              desc: isPendingMentorCheck
+                ? `Đang chờ kiểm tra ${mentorPartLabel}`
+                : mentorReviews.length > 0 && mentorReviews.every(r => r.decision === 'APPROVED')
+                  ? `Đã xác nhận ${mentorPartLabel} đạt`
+                  : 'Áp dụng với đồ án liên ngành',
               done: mentorReviews.length > 0 && mentorReviews.every(r => r.decision === 'APPROVED'),
               active: isPendingMentorCheck,
             },
@@ -409,10 +475,10 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
           {
             icon: 'inventory_2',
             label: 'Trạng thái bàn giao',
-            value: isPendingMentorCheck ? 'Chờ Cố vấn MKT' : isPendingSupervisorLock ? 'Chờ GVHD xác nhận' : draft ? 'Đang soạn thảo' : 'Chưa khởi tạo',
+            value: isPendingMentorCheck ? `Chờ ${mentorRoleLabel}` : isPendingSupervisorLock ? 'Chờ GVHD xác nhận' : draft ? 'Đang soạn thảo' : 'Chưa khởi tạo',
             hero: true,
             caption: isPendingMentorCheck
-              ? 'Đang chờ Cố vấn Marketing kiểm tra phần Marketing.'
+              ? `Đang chờ ${mentorRoleLabel} kiểm tra ${mentorPartLabel}.`
               : isPendingSupervisorLock
                 ? 'Đang chờ GVHD chính xác nhận phiên bản cuối.'
                 : canSubmit ? 'Sẵn sàng gửi xác nhận phiên bản cuối.' : 'Hoàn thiện danh mục trước khi gửi xác nhận.',
@@ -436,7 +502,7 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
       )}
       {isPendingMentorCheck && (
         <InlineAlert tone="warning">
-          <strong>Đang chờ Cố vấn Marketing kiểm tra:</strong> Hồ sơ đang được Cố vấn chuyên ngành Marketing rà soát trước khi chuyển sang GVHD chính xác nhận.
+          <strong>Đang chờ {mentorRoleLabel} kiểm tra:</strong> Hồ sơ đang được {mentorRoleLabel} rà soát trước khi chuyển sang GVHD chính xác nhận.
         </InlineAlert>
       )}
       {isPendingSupervisorLock && (
@@ -448,21 +514,33 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
         <section className="rounded-xl border border-hairline bg-card p-4 space-y-2" aria-label="Kiểm tra của Cố vấn chuyên ngành">
           <h2 className="text-sm font-bold text-ink">Kiểm tra của Cố vấn chuyên ngành</h2>
           <ul className="space-y-1.5 text-xs">
-            {mentorReviews.map((review) => (
-              <li key={review.reviewId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-canvas px-3 py-2">
-                <div>
-                  <strong className="text-ink">{review.reviewerName}</strong>
-                  {review.majorCode ? <span className="ml-1.5 font-mono text-ink-muted">({review.majorCode})</span> : null}
-                  {review.feedbackNotes ? <p className="mt-0.5 text-ink-soft">{review.feedbackNotes}</p> : null}
-                </div>
-                <StatusBadge
-                  tone={review.decision === 'APPROVED' ? 'success' : review.decision === 'RETURNED' ? 'danger' : 'warning'}
-                  label={review.decision === 'APPROVED' ? 'Phần Marketing đạt' : review.decision === 'RETURNED' ? 'Trả về chỉnh sửa' : 'Đang kiểm tra'}
-                />
-              </li>
-            ))}
+            {mentorReviews.map((review) => {
+              const reviewMajorLabel = resolveMajorDisplayName(review)
+              return (
+                <li key={review.reviewId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-canvas px-3 py-2">
+                  <div>
+                    <strong className="text-ink">{review.reviewerName}</strong>
+                    {reviewMajorLabel ? <span className="ml-1.5 text-ink-muted">({reviewMajorLabel})</span> : null}
+                    {review.feedbackNotes ? <p className="mt-0.5 text-ink-soft">{review.feedbackNotes}</p> : null}
+                  </div>
+                  <StatusBadge
+                    tone={review.decision === 'APPROVED' ? 'success' : review.decision === 'RETURNED' ? 'danger' : 'warning'}
+                    label={
+                      review.decision === 'APPROVED'
+                        ? (reviewMajorLabel ? `Phần ${reviewMajorLabel} đạt` : 'Phần chuyên ngành đạt')
+                        : review.decision === 'RETURNED'
+                          ? 'Trả về chỉnh sửa'
+                          : 'Đang kiểm tra'
+                    }
+                  />
+                </li>
+              )
+            })}
           </ul>
         </section>
+      )}
+      {isPendingAnyApproval && lockStatus && (lockStatus.draftItems?.length ?? 0) > 0 && (
+        <PendingDraftPackageView lockStatus={lockStatus} />
       )}
       {!isPendingAnyApproval && lockStatus?.lastReturnReason && (
         <InlineAlert tone="warning">
@@ -771,7 +849,11 @@ export function LockedPackageView({
               </p>
             )}
           </div>
-        ) : null}
+        ) : (
+          <p className="text-xs text-ink-muted">
+            Biên nhận nộp bài trên EduNext sẽ do Trưởng nhóm cập nhật sau khi nộp chính thức.
+          </p>
+        )}
       </div>
 
       {!hideLockMetadata && lockStatus?.coldManifestSha256 && (
@@ -867,6 +949,14 @@ function PendingDraftPackageView({ lockStatus }: { lockStatus: PreDefenseLockSta
   const [downloadingId, setDownloadingId] = useState<number | null>(null)
   const [previewFile, setPreviewFile] = useState<{ id: number; fileName: string; contentType?: string; sizeBytes?: number } | null>(null)
   const items = lockStatus.draftItems ?? []
+  const totalDraftFiles = items.reduce((sum, item) => sum + (item.files?.length ?? 0), 0)
+  const pendingMajorSummary = resolveMentorMajorSummary(lockStatus.mentorReviews)
+  const pendingMentorTitle = pendingMajorSummary
+    ? `Hồ sơ chờ Cố vấn ${pendingMajorSummary} kiểm tra`
+    : 'Hồ sơ chờ Cố vấn chuyên ngành kiểm tra'
+  const pendingMentorBadge = pendingMajorSummary
+    ? `Chờ Cố vấn ${pendingMajorSummary} kiểm tra`
+    : 'Chờ Cố vấn chuyên ngành kiểm tra'
   const isPendingMentor = lockStatus.lockWorkflowStatus === 'PENDING_MENTOR_CHECK'
   const isPending = lockStatus.lockWorkflowStatus === 'PENDING_SUPERVISOR_LOCK' || isPendingMentor
 
@@ -889,7 +979,7 @@ function PendingDraftPackageView({ lockStatus }: { lockStatus: PreDefenseLockSta
           <span className="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">draft</span>
           <h2 className="font-semibold text-ink">
             {isPendingMentor
-              ? 'Hồ sơ chờ Cố vấn Marketing kiểm tra'
+              ? pendingMentorTitle
               : isPending
                 ? 'Hồ sơ chờ GVHD chính xác nhận'
                 : 'Hồ sơ bản nháp hiện tại của nhóm'}
@@ -900,12 +990,12 @@ function PendingDraftPackageView({ lockStatus }: { lockStatus: PreDefenseLockSta
             ? 'border-status-warning-border bg-status-warning-bg text-status-warning-text'
             : 'border-hairline bg-canvas text-ink-soft'
         }`}>
-          {isPendingMentor ? 'Chờ Cố vấn Marketing kiểm tra' : isPending ? 'Chờ GVHD chính xác nhận' : 'Đang soạn thảo'}
+          {isPendingMentor ? pendingMentorBadge : isPending ? 'Chờ GVHD chính xác nhận' : 'Đang soạn thảo'}
         </span>
       </div>
       <p className="mt-1.5 text-sm text-ink-soft">
         {lockStatus.lockRequestedAt ? `Gửi yêu cầu xác nhận lúc ${formatDate(lockStatus.lockRequestedAt)} · ` : ''}
-        {items.length} phiên bản tài liệu trong bản nháp
+        {items.length} phiên bản tài liệu · {totalDraftFiles} tệp đính kèm trong bản nháp
       </p>
       <p className="mt-1 text-xs text-ink-muted">
         {isPending
@@ -1017,7 +1107,6 @@ export function FinalSubmissionViewerPage({
   topPanel?: ReactNode | ((reload: () => void) => ReactNode)
 }) {
   const location = useLocation()
-  const assignmentReturn = location.pathname.startsWith('/evaluator/') && typeof location.state?.assignmentReturn === 'string' && /^\/evaluator\/assignments\/[1-9]\d*$/.test(location.state.assignmentReturn) ? location.state.assignmentReturn : null
   const projectId = Number(useParams().projectId)
   const [projectMeta, setProjectMeta] = useState<{ code: string; title: string; status?: string | null } | null>(null)
   const [packageData, setPackageData] = useState<LockedFinalSubmission | null>(null)
@@ -1028,11 +1117,13 @@ export function FinalSubmissionViewerPage({
     if (!Number.isInteger(projectId) || projectId < 1) { setError('Mã đồ án không hợp lệ.'); setLoading(false); return }
     setLoading(true); setError(null); setPackageData(null); setLockStatus(null)
     try {
-      const [result, proj, status] = await Promise.all([
-        api.getLockedFinalSubmission(projectId),
-        services.project?.getProject ? Promise.resolve(services.project.getProject(projectId)).catch(() => null) : Promise.resolve(null),
+      const [status, proj] = await Promise.all([
         Promise.resolve(getPreDefenseLockStatus(projectId)).catch(() => null),
+        services.project?.getProject ? Promise.resolve(services.project.getProject(projectId)).catch(() => null) : Promise.resolve(null),
       ])
+      const result = shouldFetchLockedSubmission(status, proj?.status)
+        ? await api.getLockedFinalSubmission(projectId)
+        : null
       setPackageData(result)
       setLockStatus(status)
       if (proj) setProjectMeta({ code: proj.code, title: proj.title, status: proj.status })
@@ -1051,8 +1142,8 @@ export function FinalSubmissionViewerPage({
       className="space-y-5"
       title="Gói bàn giao cuối"
       eyebrow={projectMeta?.code ?? 'Bàn giao cuối kỳ'}
-      backTo={assignmentReturn ?? backTo}
-      backLabel={assignmentReturn ? 'Quay lại chấm điểm' : backLabel}
+      backTo={backTo}
+      backLabel={backLabel}
       description={projectMeta ? `${projectMeta.title} · Nội dung và tệp trong bản bàn giao đã chốt.` : 'Nội dung và tệp trong bản bàn giao đã chốt.'}
       action={
         isDepartmentRoute && Number.isInteger(projectId) && projectId > 0 ? (
@@ -1063,7 +1154,7 @@ export function FinalSubmissionViewerPage({
                   Hồ sơ lưu trữ
                 </ButtonLink>
                 <ButtonLink to={`/department/projects/${projectId}/result`} variant="primary" icon="verified">
-                  Xem kết quả đã công bố
+                  Xem hồ sơ kết quả
                 </ButtonLink>
               </>
             ) : (
@@ -1328,14 +1419,14 @@ export function FinalRequirementsPage() {
               to={isProjectFinalized ? `/department/projects/${projectId}/result` : `/department/projects/${projectId}/final-submission`}
               className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover"
             >
-              <span>{isProjectFinalized ? 'Xem kết quả đã công bố' : 'Xem hồ sơ đã xác nhận'}</span>
+              <span>{isProjectFinalized ? 'Xem hồ sơ kết quả' : 'Xem hồ sơ đã xác nhận'}</span>
               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
             </Link>
           }
         >
           {isProjectFinalized ? (
             <>
-              <strong>Đồ án đã hoàn thành &amp; công bố kết quả:</strong> Bộ yêu cầu bàn giao đã chốt và chuyển sang chế độ chỉ xem, không thể thêm, xóa hay chỉnh sửa.
+              <strong>Đồ án đã hoàn thành &amp; lưu trữ:</strong> Bộ yêu cầu bàn giao đã chốt và chuyển sang chế độ chỉ xem, không thể thêm, xóa hay chỉnh sửa.
             </>
           ) : (
             <>

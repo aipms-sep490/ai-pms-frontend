@@ -198,6 +198,7 @@ export interface StudentGateInstance {
   requirements: StudentGateRequirement[]
   reviewerFeedbacks?: GateReviewerSummaryFeedback[] | null
   scheduledSession?: GateScheduledSessionSummary | null
+  hasPublishedChecklist?: boolean | null
 }
 
 export interface DisciplineBranchProgress {

@@ -3,7 +3,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ProjectPeerContributionPage } from './ProjectPeerContributionPage'
 import { AuthSessionContext, type AuthSessionContextValue } from '../auth/context/auth-session-context'
+import { ExecutionAccessProvider } from '../execution/context/ExecutionAccessProvider'
+import type { ExecutionAccess } from '../execution/context/ExecutionAccessContext'
 import { StudentJourneyContext, type StudentJourneyContextValue } from '../../app/context'
+import { HttpError } from '../../services/http/http-client'
 
 const apiMocks = vi.hoisted(() => ({
   getPeerRounds: vi.fn(),
@@ -14,8 +17,12 @@ const apiMocks = vi.hoisted(() => ({
   openMilestone4BoxVotingRound: vi.fn(),
   overrideClosePeerRound: vi.fn(),
 }))
+const reviewGatesMocks = vi.hoisted(() => ({
+  getStudentReviewTimeline: vi.fn(),
+}))
 
 vi.mock('./peer-eval-api', () => apiMocks)
+vi.mock('../review-gates/api/review-gates-api', () => reviewGatesMocks)
 
 function makeAuth(roles: string[], id = 10): AuthSessionContextValue {
   return {
@@ -36,13 +43,13 @@ function makeAuth(roles: string[], id = 10): AuthSessionContextValue {
   }
 }
 
-function makeJourney(projectId: number | null, userId = 10): StudentJourneyContextValue {
+function makeJourney(projectId: number | null, userId = 10, isLeader = false): StudentJourneyContextValue {
   return {
     journeyState: 'ACTIVE',
     profile: { id: userId } as StudentJourneyContextValue['profile'],
     semester: null,
     period: null,
-    team: null,
+    team: projectId ? ({ id: 1, members: [{ userId, isLeader }] } as unknown as StudentJourneyContextValue['team']) : null,
     project: projectId ? ({ id: projectId, title: 'Đồ án AI-PMS' } as StudentJourneyContextValue['project']) : null,
     assignments: [],
     workflowContext: null,
@@ -181,5 +188,192 @@ describe('ProjectPeerContributionPage (V5.2 Champion Box Voting)', () => {
         'Quá hạn nộp phiếu 48 giờ, mở khóa bàn giao',
       ),
     )
+  })
+
+  it('hides "Mở đợt Đánh giá chéo Mốc 4" completely from regular student members (non-leader) even when G3 is PASSED (T05)', async () => {
+    apiMocks.getPeerRounds.mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 })
+    apiMocks.getMyPeerEvaluation.mockResolvedValue({ roundId: null, status: 'NOT_STARTED', submission: null })
+    reviewGatesMocks.getStudentReviewTimeline.mockResolvedValue({
+      projectId: '77',
+      gates: [{ code: 'G3', status: 'PASSED' }],
+      capabilities: { canSubmitPackage: false, canSubmitRevision: false, blockingReasons: [], isTeamLeader: false },
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/project/peer-contribution']}>
+        <AuthSessionContext.Provider value={makeAuth(['STUDENT'], 12)}>
+          <StudentJourneyContext.Provider value={makeJourney(77, 12, false)}>
+            <ProjectPeerContributionPage />
+          </StudentJourneyContext.Provider>
+        </AuthSessionContext.Provider>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText(/Chưa mở đợt Đánh giá chéo Mốc 4/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Mở đợt Đánh giá chéo Mốc 4' })).toBeNull()
+  })
+
+  it('shows "Mở đợt Đánh giá chéo Mốc 4" to Team Leader ONLY when G3 is PASSED (T05)', async () => {
+    apiMocks.getPeerRounds.mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 })
+    apiMocks.getMyPeerEvaluation.mockResolvedValue({ roundId: null, status: 'NOT_STARTED', submission: null })
+    reviewGatesMocks.getStudentReviewTimeline.mockResolvedValueOnce({
+      projectId: '77',
+      gates: [{ code: 'G3', status: 'IN_REVIEW' }],
+      capabilities: { canSubmitPackage: true, canSubmitRevision: true, blockingReasons: [], isTeamLeader: true },
+    })
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/project/peer-contribution']}>
+        <AuthSessionContext.Provider value={makeAuth(['STUDENT'], 10)}>
+          <StudentJourneyContext.Provider value={makeJourney(77, 10, true)}>
+            <ProjectPeerContributionPage />
+          </StudentJourneyContext.Provider>
+        </AuthSessionContext.Provider>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText(/Chặng 3 \(G3\) chưa đạt điều kiện/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Mở đợt Đánh giá chéo Mốc 4' })).toBeNull()
+    unmount()
+
+    reviewGatesMocks.getStudentReviewTimeline.mockResolvedValueOnce({
+      projectId: '77',
+      gates: [{ code: 'G3', status: 'PASSED' }],
+      capabilities: { canSubmitPackage: true, canSubmitRevision: true, blockingReasons: [], isTeamLeader: true },
+    })
+    apiMocks.openMilestone4BoxVotingRound.mockResolvedValue(fiveMemberRound)
+
+    render(
+      <MemoryRouter initialEntries={['/project/peer-contribution']}>
+        <AuthSessionContext.Provider value={makeAuth(['STUDENT'], 10)}>
+          <StudentJourneyContext.Provider value={makeJourney(77, 10, true)}>
+            <ProjectPeerContributionPage />
+          </StudentJourneyContext.Provider>
+        </AuthSessionContext.Provider>
+      </MemoryRouter>,
+    )
+
+    const openBtn = await screen.findByRole('button', { name: 'Mở đợt Đánh giá chéo Mốc 4' })
+    fireEvent.click(openBtn)
+    await waitFor(() => expect(apiMocks.openMilestone4BoxVotingRound).toHaveBeenCalledWith(77))
+  })
+
+  it('allows Primary Supervisor to open Milestone 4 when G3 is PASSED, but hides it from Discipline Mentor (T05)', async () => {
+    apiMocks.getPeerRounds.mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 })
+    reviewGatesMocks.getStudentReviewTimeline.mockResolvedValue({
+      projectId: '77',
+      gates: [{ code: 'G3', status: 'PASSED' }],
+      capabilities: { canSubmitPackage: false, canSubmitRevision: false, blockingReasons: [] },
+    })
+
+    const mentorAccess: ExecutionAccess = {
+      project: { id: 77, title: 'Đồ án AI-PMS' } as ExecutionAccess['project'],
+      actor: 'mentor',
+      supervisor: {
+        id: 2,
+        projectId: 77,
+        supervisorProfileId: 2,
+        supervisorUserId: 9,
+        supervisorName: 'Mentor SE',
+        supervisorRequestId: 1,
+        isPrimary: false,
+        assignmentType: 'DISCIPLINE_MENTOR',
+        majorId: 1,
+        assignedAt: '',
+      },
+      canManageStructure: false,
+      routeBase: '/mentor/projects/77/majors/1',
+    }
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/mentor/projects/77/majors/1/peer-contribution']}>
+        <AuthSessionContext.Provider value={makeAuth(['LECTURER'], 9)}>
+          <ExecutionAccessProvider value={mentorAccess}>
+            <Routes>
+              <Route path="/mentor/projects/:projectId/majors/:majorId/peer-contribution" element={<ProjectPeerContributionPage />} />
+            </Routes>
+          </ExecutionAccessProvider>
+        </AuthSessionContext.Provider>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: /Tab 1 · Champion Box Voting/i }))
+    expect(await screen.findByText(/Chưa mở đợt Đánh giá chéo Mốc 4/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Mở đợt Đánh giá chéo Mốc 4' })).toBeNull()
+    unmount()
+
+    const primaryAccess: ExecutionAccess = {
+      ...mentorAccess,
+      actor: 'supervisor',
+      supervisor: { ...mentorAccess.supervisor!, isPrimary: true, assignmentType: 'PRIMARY' },
+      routeBase: '/supervisor/projects/77',
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/supervisor/projects/77/peer-contribution']}>
+        <AuthSessionContext.Provider value={makeAuth(['LECTURER'], 2)}>
+          <ExecutionAccessProvider value={primaryAccess}>
+            <Routes>
+              <Route path="/supervisor/projects/:projectId/peer-contribution" element={<ProjectPeerContributionPage />} />
+            </Routes>
+          </ExecutionAccessProvider>
+        </AuthSessionContext.Provider>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: /Tab 1 · Champion Box Voting/i }))
+    expect(await screen.findByRole('button', { name: 'Mở đợt Đánh giá chéo Mốc 4' })).toBeTruthy()
+  })
+
+  it('shows warning with retry instead of claiming G3 failed when review timeline lookup errors (T05)', async () => {
+    apiMocks.getPeerRounds.mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 })
+    apiMocks.getMyPeerEvaluation.mockResolvedValue({ roundId: null, status: 'NOT_STARTED', submission: null })
+    reviewGatesMocks.getStudentReviewTimeline
+      .mockRejectedValueOnce(new HttpError('Service unavailable', 503))
+      .mockResolvedValueOnce({
+        projectId: '77',
+        gates: [{ code: 'G3', status: 'PASSED' }],
+        capabilities: { canSubmitPackage: true, canSubmitRevision: true, blockingReasons: [], isTeamLeader: true },
+      })
+
+    render(
+      <MemoryRouter initialEntries={['/project/peer-contribution']}>
+        <AuthSessionContext.Provider value={makeAuth(['STUDENT'], 10)}>
+          <StudentJourneyContext.Provider value={makeJourney(77, 10, true)}>
+            <ProjectPeerContributionPage />
+          </StudentJourneyContext.Provider>
+        </AuthSessionContext.Provider>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText(/Chưa thể xác minh điều kiện Chặng 3 \(G3\)/)).toBeTruthy()
+    expect(screen.queryByText(/Chặng 3 \(G3\) chưa đạt điều kiện/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Mở đợt Đánh giá chéo Mốc 4' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thử tải lại' }))
+    expect(await screen.findByRole('button', { name: 'Mở đợt Đánh giá chéo Mốc 4' })).toBeTruthy()
+  })
+
+  it('honors explicit timeline capabilities.isTeamLeader === false over a stale cached journey leader flag', async () => {
+    apiMocks.getPeerRounds.mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 })
+    apiMocks.getMyPeerEvaluation.mockResolvedValue({ roundId: null, status: 'NOT_STARTED', submission: null })
+    reviewGatesMocks.getStudentReviewTimeline.mockResolvedValue({
+      projectId: '77',
+      gates: [{ code: 'G3', status: 'PASSED' }],
+      capabilities: { canSubmitPackage: false, canSubmitRevision: false, blockingReasons: [], isTeamLeader: false },
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/project/peer-contribution']}>
+        <AuthSessionContext.Provider value={makeAuth(['STUDENT'], 10)}>
+          <StudentJourneyContext.Provider value={makeJourney(77, 10, true)}>
+            <ProjectPeerContributionPage />
+          </StudentJourneyContext.Provider>
+        </AuthSessionContext.Provider>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText(/Chưa mở đợt Đánh giá chéo Mốc 4/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Mở đợt Đánh giá chéo Mốc 4' })).toBeNull()
   })
 })
