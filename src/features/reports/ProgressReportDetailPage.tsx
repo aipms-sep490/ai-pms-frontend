@@ -1,6 +1,6 @@
 import { reportError, reportFieldErrors, reportNeedsAuthoritativeRefresh } from './report-errors'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { useBlocker, useNavigate, useParams } from 'react-router-dom'
+import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useExecutionAccess, type ExecutionAccess } from '../execution/context/ExecutionAccessContext'
 import * as api from '../../services/api/progress-reports.api'
 import { useAssistantActionDraft } from '../ai/useAssistantActionDraft'
@@ -16,7 +16,7 @@ import {
   type ReportDetail,
 } from './report-types'
 import { ReportBadge, ReportError, ReportLoading, ReportShell } from './report-ui'
-import { ReportEvidenceBundlePanel } from './ReportEvidenceBundlePanel'
+import { ReportEvidenceBundlePanel, type ReportFileAnnotationItem } from './ReportEvidenceBundlePanel'
 import { WeeklyFocusComparisonCard } from './components/WeeklyFocusComparisonCard'
 import { ReportAiSummary } from '../ai/components/ReportAiSummary'
 import { HistoryTimeline } from '../../components/ui/HistoryTimeline'
@@ -97,6 +97,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
         ? 'Đồ án hiện chưa ở trạng thái Đang thực hiện (ACTIVE) nên chưa thể tạo báo cáo tiến độ mới.'
         : 'Bạn chưa thể tạo báo cáo tiến độ cho đồ án này.'
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const assistant = useAssistantActionDraft(project.id, 'WEEKLY_REPORT')
   const [report, setReport] = useState<ReportDetail | null>(null)
   const [cycles, setCycles] = useState<api.ReportingCycle[] | undefined>(undefined)
@@ -118,11 +119,30 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
   const [draftProgress, setDraftProgress] = useState<ReportEditorDraftState | null>(null)
   const [attachmentCount, setAttachmentCount] = useState<number>(0)
   const [meetingMinutesCount, setMeetingMinutesCount] = useState<number>(0)
+  const [docAnnotations, setDocAnnotations] = useState<ReportFileAnnotationItem[]>([])
+  const [externalFileOpen, setExternalFileOpen] = useState<{ fileId: number; annotationId?: number | null; seq: number } | null>(() => {
+    const rawFileId = Number(searchParams.get('openFile'))
+    const rawAnnId = Number(searchParams.get('annotationId'))
+    if (Number.isSafeInteger(rawFileId) && rawFileId > 0) {
+      return {
+        fileId: rawFileId,
+        annotationId: Number.isSafeInteger(rawAnnId) && rawAnnId > 0 ? rawAnnId : null,
+        seq: 1,
+      }
+    }
+    return null
+  })
   const handleAttachmentsCountChange = useCallback((count: number) => {
     setAttachmentCount(count)
   }, [])
   const handleMeetingMinutesCountChange = useCallback((count: number) => {
     setMeetingMinutesCount(count)
+  }, [])
+  const handleDocumentAnnotationsChange = useCallback((items: ReportFileAnnotationItem[]) => {
+    setDocAnnotations(items)
+  }, [])
+  const openAnnotatedReportFile = useCallback((fileId: number, annotationId: number) => {
+    setExternalFileOpen(prev => ({ fileId, annotationId, seq: (prev?.seq ?? 0) + 1 }))
   }, [])
   const handleEditorDirty = useCallback((value: boolean) => {
     setDirty(value)
@@ -350,7 +370,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
               )}
             </div>
           </div>
-          <span className="report-feedback-count">{report.feedbacks.length}</span>
+          <span className="report-feedback-count">{report.feedbacks.length + docAnnotations.length}</span>
         </div>
 
         {canGiveFeedback && (
@@ -404,18 +424,89 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
           </form>
         )}
 
-        <div className="report-feedback-history">
-          <HistoryTimeline
-            label="Lịch sử phản hồi"
-            emptyLabel="Chưa có phản hồi. Phản hồi của GVHD sẽ xuất hiện tại đây."
-            items={report.feedbacks.map((item) => ({
-              at: item.createdAt,
-              actor: item.supervisorName,
-              action: 'Phản hồi của GVHD',
-              note: item.feedbackText,
-            }))}
-          />
-        </div>
+        {docAnnotations.length > 0 && (
+          <div className="mb-4 space-y-2.5 rounded-xl border border-primary/25 bg-primary-subtle/30 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-primary">
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">border_color</span>
+                <span>Góp ý bôi đen trực tiếp trên tệp đính kèm ({docAnnotations.length})</span>
+              </div>
+              <span className="text-xs text-ink-muted">Nhấn vào từng mục để mở đúng vị trí trên tài liệu</span>
+            </div>
+            <ul className="space-y-2">
+              {docAnnotations.map(ann => {
+                const sevText = ann.severity === 'MUST_FIX' ? 'Bắt buộc sửa' : ann.severity === 'CLARIFY' ? 'Cần làm rõ' : 'Đề xuất'
+                const sevCls = ann.severity === 'MUST_FIX'
+                  ? 'border-status-error-border bg-status-error-bg text-status-error-text'
+                  : ann.severity === 'CLARIFY'
+                    ? 'border-status-warning-border bg-status-warning-bg text-status-warning-text'
+                    : 'border-primary/25 bg-primary-subtle text-primary'
+                const stText = ann.status === 'VERIFIED'
+                  ? 'GV đã xác nhận'
+                  : ann.status === 'RESOLVED_BY_STUDENT'
+                    ? 'SV báo đã sửa'
+                    : ann.status === 'REOPENED'
+                      ? 'Mở lại'
+                      : 'Cần sửa'
+                const stCls = ann.status === 'VERIFIED'
+                  ? 'border-status-success-border bg-status-success-bg text-status-success-text'
+                  : ann.status === 'RESOLVED_BY_STUDENT'
+                    ? 'border-status-warning-border bg-status-warning-bg text-status-warning-text'
+                    : 'border-hairline bg-canvas text-ink-soft'
+                return (
+                  <li key={ann.id} className="rounded-lg border border-hairline bg-card p-3 text-xs space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <strong className="text-ink">{ann.fileName}</strong>
+                        <span className="rounded border border-hairline bg-canvas px-1.5 py-0.5 font-mono text-xs text-ink-soft">
+                          Trang {ann.pageNumber}
+                        </span>
+                        <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${sevCls}`}>
+                          {sevText}
+                        </span>
+                        <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${stCls}`}>
+                          {stText}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openAnnotatedReportFile(ann.targetId, ann.id)}
+                        className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-primary-subtle px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/15"
+                      >
+                        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">open_in_new</span>
+                        <span>Mở file tại vị trí sửa</span>
+                      </button>
+                    </div>
+                    {ann.quoteText && (
+                      <blockquote className="rounded border-l-2 border-hairline bg-canvas/70 px-2 py-1 italic text-ink-muted line-clamp-2">
+                        “{ann.quoteText}”
+                      </blockquote>
+                    )}
+                    <p className="text-sm text-ink whitespace-pre-wrap">{ann.commentBody}</p>
+                    <p className="text-xs text-ink-muted">
+                      {ann.authorName} · {ann.authorRole === 'PRIMARY' ? 'GVHD Chính' : ann.authorRole === 'DISCIPLINE_MENTOR' ? 'Cố vấn chuyên ngành' : 'Phản biện Chặng'}
+                    </p>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        )}
+
+        {(report.feedbacks.length > 0 || docAnnotations.length === 0) && (
+          <div className="report-feedback-history">
+            <HistoryTimeline
+              label="Lịch sử phản hồi"
+              emptyLabel="Chưa có phản hồi. Phản hồi của GVHD sẽ xuất hiện tại đây."
+              items={report.feedbacks.map((item) => ({
+                at: item.createdAt,
+                actor: item.supervisorName,
+                action: 'Phản hồi của GVHD',
+                note: item.feedbackText,
+              }))}
+            />
+          </div>
+        )}
       </section>
     )
   }
@@ -672,6 +763,8 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                   routeBase={routeBase}
                   onAttachmentsCountChange={handleAttachmentsCountChange}
                   onMeetingMinutesCountChange={handleMeetingMinutesCountChange}
+                  onDocumentAnnotationsChange={handleDocumentAnnotationsChange}
+                  externalOpenRequest={externalFileOpen}
                 />
               )}
             </div>

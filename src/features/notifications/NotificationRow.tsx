@@ -10,7 +10,8 @@ type NotificationTone = 'meeting' | 'evaluation' | 'warning' | 'success' | 'proj
 
 function toneForNotification(item: NotificationItem, icon: string): NotificationTone {
   const key = `${item.notificationType} ${item.relatedEntityType ?? ''}`.toUpperCase()
-  if (icon === 'warning' || /REJECT|CANCEL|OVERDUE|RISK|BLOCK|CONFLICT|FAIL|REVOKE/.test(key)) return 'warning'
+  if (icon === 'warning' || /REJECT|CANCEL|OVERDUE|RISK|BLOCK|CONFLICT|FAIL|REVOKE|REOPENED/.test(key)) return 'warning'
+  if (/DOCUMENT_ANNOTATIONS_PUBLISHED/.test(key)) return 'evaluation'
   if (/APPROV|ACCEPT|PASS|COMPLETE|PUBLISH|VERIF/.test(key)) return 'success'
   if (/MEETING|SCHEDULE|CALL|ROOM/.test(key)) return 'meeting'
   if (/EVALUATION|RUBRIC|GATE|REVIEW|APPEAL|DEFENSE|RESULT|SCORE|COLD|REPORT/.test(key)) return 'evaluation'

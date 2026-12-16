@@ -43,7 +43,7 @@ function classifyNotification(item: NotificationItem): Exclude<NotificationCateg
   const key = `${item.notificationType} ${item.relatedEntityType ?? ''}`.toUpperCase()
   if (/MEETING|SCHEDULE|CALL|ROOM/.test(key)) return 'MEETING'
   if (/EVALUATION|RUBRIC|GATE|REVIEW|APPEAL|DEFENSE|RESULT|SCORE|COLD|REPORT/.test(key)) return 'EVALUATION'
-  if (/PROJECT|TEAM|TASK|MILESTONE|DELIVERABLE|TOPIC|SUPERVISOR|SUBMISSION|COMMITMENT/.test(key)) return 'PROJECT'
+  if (/PROJECT|TEAM|TASK|MILESTONE|DELIVERABLE|TOPIC|SUPERVISOR|SUBMISSION|COMMITMENT|DOCUMENT_ANNOTATION|BROADCAST|WEEKLY_FOCUS/.test(key)) return 'PROJECT'
   return 'SYSTEM'
 }
 

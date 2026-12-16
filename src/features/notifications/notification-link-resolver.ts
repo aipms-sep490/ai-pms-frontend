@@ -209,6 +209,41 @@ const studentQualificationVerified: Rule = {
   },
 }
 
+const documentAnnotation: Rule = {
+  entities: ['DOCUMENT_ANNOTATION'],
+  targets: {
+    student: id => ({ url: `/project/files?annotationId=${id}`, label: 'Mở tài liệu & xem góp ý cần sửa' }),
+    lecturer: { url: '/lecturer/inbox', label: 'Mở việc cần xử lý góp ý' },
+  },
+}
+const documentAnnotationResolved: Rule = {
+  entities: ['DOCUMENT_ANNOTATION'],
+  targets: {
+    lecturer: { url: '/lecturer/inbox', label: 'Kiểm tra & xác nhận tài liệu đã sửa' },
+    student: id => ({ url: `/project/files?annotationId=${id}`, label: 'Mở tài liệu góp ý' }),
+  },
+}
+const supervisorBroadcast: Rule = {
+  entities: ['SUPERVISOR_BROADCAST', 'SUPERVISOR_BROADCAST_TARGET'],
+  targets: {
+    student: { url: '/project/home', label: 'Xem mốc kiểm tra chung' },
+    lecturer: { url: '/lecturer/inbox', label: 'Xem mốc kiểm tra đã giao' },
+  },
+}
+const supervisorBroadcastResponded: Rule = {
+  entities: ['SUPERVISOR_BROADCAST', 'SUPERVISOR_BROADCAST_TARGET'],
+  targets: {
+    lecturer: { url: '/lecturer/inbox', label: 'Xem phản hồi mốc kiểm tra' },
+  },
+}
+const weeklyFocusPinned: Rule = {
+  entities: ['PROJECT', 'TASK'],
+  targets: {
+    student: { url: '/project/tasks?focus=true', label: 'Xem ★ Trọng tâm tuần này' },
+    lecturer: ownProjects,
+  },
+}
+
 const rules: Record<string, Rule | null> = {
   TEAM_INVITATION_SENT: team, TEAM_INVITATION_ACCEPTED: team, TEAM_INVITATION_REJECTED: team, TEAM_INVITATION_CANCELLED: team,
   TEAM_LEADER_CHANGE_REQUESTED: leaderChange, TEAM_LEADER_CHANGE_APPROVED: leaderChange, TEAM_LEADER_CHANGE_REJECTED: leaderChange,
@@ -269,6 +304,15 @@ const rules: Record<string, Rule | null> = {
   STUDENT_QUALIFICATION_VERIFIED: studentQualificationVerified,
   STUDENT_ACCOUNTS_IMPORTED_PENDING_VERIFICATION: profileVerification,
   ACTION_ITEM_ASSIGNED: meetingAction,
+  // V5.3 Seamless Execution notifications
+  DOCUMENT_ANNOTATIONS_PUBLISHED: documentAnnotation,
+  DOCUMENT_ANNOTATION_VERIFIED: documentAnnotation,
+  DOCUMENT_ANNOTATION_REOPENED: documentAnnotation,
+  DOCUMENT_ANNOTATIONS_RESOLVED: documentAnnotationResolved,
+  SUPERVISOR_BROADCAST_SENT: supervisorBroadcast,
+  SUPERVISOR_BROADCAST_RESPONDED: supervisorBroadcastResponded,
+  SUPERVISOR_BROADCAST_VERIFIED: supervisorBroadcast,
+  WEEKLY_FOCUS_PINNED_BY_SUPERVISOR: weeklyFocusPinned,
 }
 
 export function resolveNotificationLink(

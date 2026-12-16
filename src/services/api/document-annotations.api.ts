@@ -137,6 +137,26 @@ export interface RevisionChecklistDto {
   items: DocumentAnnotationDto[]
 }
 
+export interface DocumentAnnotationTargetSummaryDto {
+  targetType: string
+  targetId: number
+  fileVersion: number
+  displayName: string | null
+  totalCount: number
+  draftCount: number
+  openCount: number
+  mustFixOpenCount: number
+  resolvedCount: number
+  verifiedCount: number
+  firstOpenAnnotationId: number | null
+  firstAnnotationId: number | null
+}
+
+export interface DocumentAnnotationSummaryDto {
+  targets: DocumentAnnotationTargetSummaryDto[]
+  items: DocumentAnnotationDto[]
+}
+
 export interface SignedPreviewTokenResponse {
   token: string
   expiresAtUtc: string
@@ -220,6 +240,23 @@ export function getDocumentRevisionChecklist(
     previousVersion: String(params.previousVersion),
   })
   return httpGet<RevisionChecklistDto>(`/projects/${projectId}/document-annotations/revision-checklist?${qs}`, signal)
+}
+
+export function getDocumentAnnotationSummary(
+  projectId: number,
+  params?: {
+    targetType?: AnnotationTargetType
+    targetIds?: number[]
+    includeItems?: boolean
+  },
+  signal?: AbortSignal,
+) {
+  const qs = new URLSearchParams()
+  if (params?.targetType) qs.set('targetType', params.targetType)
+  if (params?.targetIds && params.targetIds.length > 0) qs.set('targetIds', params.targetIds.join(','))
+  if (params?.includeItems) qs.set('includeItems', 'true')
+  const suffix = qs.toString() ? `?${qs.toString()}` : ''
+  return httpGet<DocumentAnnotationSummaryDto>(`/projects/${projectId}/document-annotations/summary${suffix}`, signal)
 }
 
 export async function fetchFileStreamPdf(fileId: number, signal?: AbortSignal): Promise<Blob> {

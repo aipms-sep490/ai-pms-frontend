@@ -42,6 +42,11 @@ const cases: Array<[string[], string, Partial<Record<string, string>>]> = [
   [['ACADEMIC_BLUEPRINT_SUBMITTED', 'ACADEMIC_BLUEPRINT_APPROVAL_RECORDED'], 'ACADEMIC_BLUEPRINT', { DEPARTMENT_STAFF: '/department/blueprints' }],
   [['ACADEMIC_BLUEPRINT_PUBLISHED'], 'ACADEMIC_BLUEPRINT', { STUDENT: '/team', LECTURER: '/supervisor/workspace', DEPARTMENT_STAFF: '/department/blueprints' }],
   [['ACADEMIC_BLUEPRINT_APPLIED'], 'PROJECT', { STUDENT: '/project/stages', LECTURER: '/supervisor/workspace', DEPARTMENT_STAFF: '/department/projects/17/governance' }],
+  [['DOCUMENT_ANNOTATIONS_PUBLISHED', 'DOCUMENT_ANNOTATION_VERIFIED', 'DOCUMENT_ANNOTATION_REOPENED'], 'DOCUMENT_ANNOTATION', { STUDENT: '/project/files?annotationId=17', LECTURER: '/lecturer/inbox' }],
+  [['DOCUMENT_ANNOTATIONS_RESOLVED'], 'DOCUMENT_ANNOTATION', { STUDENT: '/project/files?annotationId=17', LECTURER: '/lecturer/inbox' }],
+  [['SUPERVISOR_BROADCAST_SENT', 'SUPERVISOR_BROADCAST_VERIFIED'], 'SUPERVISOR_BROADCAST_TARGET', { STUDENT: '/project/home', LECTURER: '/lecturer/inbox' }],
+  [['SUPERVISOR_BROADCAST_RESPONDED'], 'SUPERVISOR_BROADCAST_TARGET', { LECTURER: '/lecturer/inbox' }],
+  [['WEEKLY_FOCUS_PINNED_BY_SUPERVISOR'], 'PROJECT', { STUDENT: '/project/tasks?focus=true', LECTURER: '/supervisor/workspace' }],
 ]
 const rows = cases.flatMap(([types, entity, destinations]) => types.map(type => ({ type, entity, destinations })))
 const roles = ['STUDENT', 'LECTURER', 'DEPARTMENT_STAFF', 'ADMIN']

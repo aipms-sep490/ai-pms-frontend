@@ -2,6 +2,11 @@ import { Avatar } from '../../components/ui/Avatar'
 import { Modal } from '../../components/ui/Modal'
 import { DocumentPreviewModal, getFileCategory } from '../../components/ui/DocumentPreviewModal'
 import { getFileSafePreview } from '../../services/api/office-preview.api'
+import {
+  getDocumentAnnotationSummary,
+  type DocumentAnnotationDto,
+  type DocumentAnnotationTargetSummaryDto,
+} from '../../services/api/document-annotations.api'
 import { Pagination } from '../../components/ui/Pagination'
 import { ScanStatusBadge } from '../../components/ui/ScanStatusBadge'
 import { StatTileRow } from '../../components/ui/StatTileRow'
@@ -9,7 +14,7 @@ import { FilterToolbar } from '../../components/ui/FilterToolbar'
 import type { FilterChipItem } from '../../components/ui/FilterChips'
 import { dateTimeLabel, utcTimestamp } from '../execution/execution-utils'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useStudentJourney } from '../../app/context'
 import { services } from '../../services/service-gateway'
 import { getMeetings } from '../../services/api/meetings.api'
@@ -42,6 +47,7 @@ const formatLabels: Record<string, string> = {
 
 export function ProjectFilesPage() {
   const location = useLocation()
+  const [searchParams] = useSearchParams()
   const routeId = Number(useParams().projectId)
   const journey = useStudentJourney()
   const { session } = useAuthSession()
@@ -82,9 +88,86 @@ export function ProjectFilesPage() {
   const [busy, setBusy] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<ProjectFile | null>(null)
   const [previewTarget, setPreviewTarget] = useState<ProjectFile | null>(null)
+  const [previewAnnotationId, setPreviewAnnotationId] = useState<number | null>(null)
+  const [annotationSummaryByFileId, setAnnotationSummaryByFileId] = useState<Record<number, DocumentAnnotationTargetSummaryDto>>({})
+  const [projectAnnotationItems, setProjectAnnotationItems] = useState<DocumentAnnotationDto[]>([])
+  const [annotationSummaryLoaded, setAnnotationSummaryLoaded] = useState(false)
+  const [annotationRefreshSeq, setAnnotationRefreshSeq] = useState(0)
+  const handledDeepLinkRef = useRef<string | null>(null)
   const [parents, setParents] = useState<ParentOption[]>([])
   const [versionLabels, setVersionLabels] = useState<Record<number, string>>({})
   const versionCacheRef = useRef<Record<number, string>>({})
+
+  useEffect(() => {
+    if (!projectId || typeof getDocumentAnnotationSummary !== 'function') {
+      setAnnotationSummaryByFileId({})
+      setProjectAnnotationItems([])
+      setAnnotationSummaryLoaded(false)
+      return
+    }
+    const controller = new AbortController()
+    void getDocumentAnnotationSummary(
+      projectId,
+      { targetType: 'PROJECT_FILE', includeItems: true },
+      controller.signal,
+    )
+      .then(res => {
+        if (controller.signal.aborted || !res) return
+        const map: Record<number, DocumentAnnotationTargetSummaryDto> = {}
+        for (const t of res.targets ?? []) map[t.targetId] = t
+        setAnnotationSummaryByFileId(map)
+        setProjectAnnotationItems(res.items ?? [])
+        setAnnotationSummaryLoaded(true)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setAnnotationSummaryLoaded(true)
+      })
+    return () => controller.abort()
+  }, [projectId, annotationRefreshSeq])
+
+  // Auto-open file modal when arriving via notification/home deep link (?openDoc=<fileId>&annotationId=<annId> or ?annotationId=<annId>)
+  useEffect(() => {
+    if (!projectId) return
+    const rawOpenDoc = Number(searchParams.get('openDoc'))
+    const rawAnnId = Number(searchParams.get('annotationId'))
+    const hasOpenDoc = Number.isSafeInteger(rawOpenDoc) && rawOpenDoc > 0
+    const hasAnnId = Number.isSafeInteger(rawAnnId) && rawAnnId > 0
+    if (!hasOpenDoc && !hasAnnId) return
+    const deepLinkKey = `${projectId}:${hasOpenDoc ? rawOpenDoc : ''}:${hasAnnId ? rawAnnId : ''}`
+    if (handledDeepLinkRef.current === deepLinkKey) return
+
+    let resolvedFileId: number | null = hasOpenDoc ? rawOpenDoc : null
+    if (!resolvedFileId && hasAnnId) {
+      if (!annotationSummaryLoaded) return
+      const matchedItem = projectAnnotationItems.find(a => a.id === rawAnnId)
+      if (matchedItem) {
+        resolvedFileId = matchedItem.targetId
+      } else {
+        const matchedTarget = Object.values(annotationSummaryByFileId).find(
+          t => t.firstAnnotationId === rawAnnId || t.firstOpenAnnotationId === rawAnnId,
+        )
+        if (matchedTarget) resolvedFileId = matchedTarget.targetId
+      }
+    }
+    if (!resolvedFileId) return
+
+    handledDeepLinkRef.current = deepLinkKey
+    const existing = data?.items.find(f => f.id === resolvedFileId)
+    if (existing) {
+      setPreviewAnnotationId(hasAnnId ? rawAnnId : null)
+      setPreviewTarget(existing)
+      return
+    }
+    const controller = new AbortController()
+    void api.getProjectFile(resolvedFileId, controller.signal)
+      .then(file => {
+        if (controller.signal.aborted || !file) return
+        setPreviewAnnotationId(hasAnnId ? rawAnnId : null)
+        setPreviewTarget(file)
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [projectId, searchParams, data, annotationSummaryLoaded, projectAnnotationItems, annotationSummaryByFileId])
 
   useEffect(() => {
     versionCacheRef.current = {}
@@ -475,27 +558,69 @@ export function ProjectFilesPage() {
                 const sourceHref = parentHref(file)
                 const uploaderName = file.uploadedByName || journey.team?.members.find(member => member.userId === file.uploadedBy)?.fullName || 'Thành viên dự án'
                 const visual = fileVisual(file.contentType, file.fileName)
+                const annSummary = annotationSummaryByFileId[file.id]
+                const openAnnCount = annSummary?.openCount ?? 0
+                const resolvedAnnCount = annSummary?.resolvedCount ?? 0
+                const verifiedAnnCount = annSummary?.verifiedCount ?? 0
+                const draftAnnCount = annSummary?.draftCount ?? 0
+                const openFileWithAnnotations = () => {
+                  setPreviewAnnotationId(annSummary?.firstOpenAnnotationId ?? annSummary?.firstAnnotationId ?? null)
+                  setPreviewTarget(file)
+                }
                 return (
                 <li key={file.id} className="grid gap-3.5 px-4 py-4 text-sm transition-colors hover:bg-canvas/75 sm:px-5 lg:grid-cols-[42px_minmax(0,1.55fr)_minmax(200px,0.85fr)_auto] lg:items-center">
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => setPreviewTarget(file)}
+                    onClick={openFileWithAnnotations}
                     aria-label={`Xem trước ${file.fileName}`}
                     className={`grid size-[42px] shrink-0 place-items-center rounded-xl border transition-opacity hover:opacity-85 ${visual.tone}`}
                   >
                     <span className="material-symbols-outlined text-[20px]" aria-hidden="true">{visual.icon}</span>
                   </button>
                   <div className="min-w-0">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => setPreviewTarget(file)}
-                      className="block max-w-full truncate text-left text-sm font-bold text-ink transition-colors hover:text-primary hover:underline"
-                      title={file.fileName}
-                    >
-                      {file.fileName}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={openFileWithAnnotations}
+                        className="block max-w-full truncate text-left text-sm font-bold text-ink transition-colors hover:text-primary hover:underline"
+                        title={file.fileName}
+                      >
+                        {file.fileName}
+                      </button>
+                      {openAnnCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={openFileWithAnnotations}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-status-error-border bg-status-error-bg px-2 py-0.5 text-xs font-semibold text-status-error-text hover:opacity-90"
+                        >
+                          <span className="material-symbols-outlined text-[14px]" aria-hidden="true">border_color</span>
+                          <span>{openAnnCount} góp ý cần sửa</span>
+                        </button>
+                      )}
+                      {openAnnCount === 0 && resolvedAnnCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={openFileWithAnnotations}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-status-warning-border bg-status-warning-bg px-2 py-0.5 text-xs font-semibold text-status-warning-text hover:opacity-90"
+                        >
+                          <span className="material-symbols-outlined text-[14px]" aria-hidden="true">hourglass_top</span>
+                          <span>{resolvedAnnCount} đã báo sửa</span>
+                        </button>
+                      )}
+                      {openAnnCount === 0 && resolvedAnnCount === 0 && verifiedAnnCount > 0 && (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-status-success-border bg-status-success-bg px-2 py-0.5 text-xs font-semibold text-status-success-text">
+                          <span className="material-symbols-outlined text-[14px]" aria-hidden="true">verified</span>
+                          <span>{verifiedAnnCount} góp ý đã đạt</span>
+                        </span>
+                      )}
+                      {draftAnnCount > 0 && (
+                        <span className="inline-flex shrink-0 items-center rounded-full border border-hairline bg-canvas px-2 py-0.5 text-xs font-semibold text-ink-muted">
+                          {draftAnnCount} nháp chưa gửi
+                        </span>
+                      )}
+                    </div>
                     <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-2 text-xs text-ink-muted">
                       <span className="inline-flex shrink-0 items-center rounded-full border border-hairline bg-canvas px-2 py-0.5 font-semibold text-ink-soft">
                         {parentLabels[file.parentType] ?? 'Tệp đồ án'}
@@ -523,8 +648,8 @@ export function ProjectFilesPage() {
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-                    <button type="button" disabled={busy} className="flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-primary/20 bg-primary-subtle px-3 text-xs font-semibold text-primary transition-all hover:bg-primary/10 disabled:opacity-50" onClick={() => setPreviewTarget(file)}>
-                      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">visibility</span><span>Xem trước</span>
+                    <button type="button" disabled={busy} className="flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-primary/20 bg-primary-subtle px-3 text-xs font-semibold text-primary transition-all hover:bg-primary/10 disabled:opacity-50" onClick={openFileWithAnnotations}>
+                      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">visibility</span><span>{openAnnCount > 0 ? 'Xem góp ý' : 'Xem trước'}</span>
                     </button>
                     <button type="button" disabled={busy} className="flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-hairline bg-card px-3 text-xs font-semibold text-ink-soft transition-all hover:border-primary/35 hover:bg-primary-subtle hover:text-primary disabled:opacity-50" onClick={() => void download(file)}>
                       <span className="material-symbols-outlined text-[16px]" aria-hidden="true">download</span><span>Tải xuống</span>
@@ -642,9 +767,14 @@ export function ProjectFilesPage() {
             targetType: 'PROJECT_FILE',
             targetId: previewTarget.id,
             fileVersion: 1,
+            initialAnnotationId: previewAnnotationId,
           } : undefined}
           onDownload={() => download(previewTarget)}
-          onClose={() => setPreviewTarget(null)}
+          onClose={() => {
+            setPreviewTarget(null)
+            setPreviewAnnotationId(null)
+            setAnnotationRefreshSeq(seq => seq + 1)
+          }}
         />
       )}
     </WorkspacePage>

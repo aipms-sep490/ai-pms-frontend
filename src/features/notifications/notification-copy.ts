@@ -609,6 +609,54 @@ const copyByType: Record<string, { title: string; content: string; label: string
     label: 'Nhận xét chuyên ngành',
     icon: 'rate_review',
   },
+  DOCUMENT_ANNOTATIONS_PUBLISHED: {
+    title: 'Giảng viên đã gửi góp ý cần sửa trên tài liệu',
+    content: 'Giảng viên vừa bôi đen và gửi danh sách các điểm cần chỉnh sửa trực tiếp trên tài liệu của nhóm. Hãy mở tài liệu để xem và khắc phục.',
+    label: 'Góp ý trên tài liệu',
+    icon: 'border_color',
+  },
+  DOCUMENT_ANNOTATIONS_RESOLVED: {
+    title: 'Nhóm sinh viên đã khắc phục góp ý trên tài liệu',
+    content: 'Nhóm đã đánh dấu khắc phục xong các điểm bắt buộc sửa trên tài liệu và chờ giảng viên kiểm tra xác nhận.',
+    label: 'Góp ý trên tài liệu',
+    icon: 'fact_check',
+  },
+  DOCUMENT_ANNOTATION_VERIFIED: {
+    title: 'Giảng viên đã xác nhận sửa đạt góp ý trên tài liệu',
+    content: 'Giảng viên đã kiểm tra và xác nhận đạt cho điểm góp ý trên tài liệu của nhóm.',
+    label: 'Góp ý trên tài liệu',
+    icon: 'verified',
+  },
+  DOCUMENT_ANNOTATION_REOPENED: {
+    title: 'Giảng viên mở lại điểm góp ý cần chỉnh sửa tiếp',
+    content: 'Giảng viên yêu cầu nhóm chỉnh sửa lại một điểm góp ý trên tài liệu. Hãy mở tài liệu để xem hướng dẫn chi tiết.',
+    label: 'Góp ý trên tài liệu',
+    icon: 'warning',
+  },
+  SUPERVISOR_BROADCAST_SENT: {
+    title: 'Giảng viên giao mốc kiểm tra chung cho nhóm',
+    content: 'Giảng viên vừa gửi yêu cầu mốc kiểm tra chung mới. Hãy kiểm tra thời hạn và phản hồi đúng tiến độ.',
+    label: 'Mốc kiểm tra chung',
+    icon: 'campaign',
+  },
+  SUPERVISOR_BROADCAST_RESPONDED: {
+    title: 'Nhóm đã nộp phản hồi mốc kiểm tra chung',
+    content: 'Một nhóm sinh viên vừa gửi phản hồi cho mốc kiểm tra chung và đang chờ giảng viên xác nhận.',
+    label: 'Mốc kiểm tra chung',
+    icon: 'assignment_turned_in',
+  },
+  SUPERVISOR_BROADCAST_VERIFIED: {
+    title: 'Giảng viên đã đánh giá phản hồi mốc kiểm tra',
+    content: 'Giảng viên đã cập nhật kết quả rà soát phản hồi mốc kiểm tra chung của nhóm.',
+    label: 'Mốc kiểm tra chung',
+    icon: 'fact_check',
+  },
+  WEEKLY_FOCUS_PINNED_BY_SUPERVISOR: {
+    title: 'Giảng viên đã ghim công việc vào Trọng tâm tuần này',
+    content: 'Giảng viên vừa ghim một công việc ưu tiên vào danh sách Trọng tâm tuần này trên TaskBoard của nhóm.',
+    label: 'Trọng tâm tuần',
+    icon: 'star',
+  },
 }
 
 const gateDecisionLabels: Record<string, string> = {

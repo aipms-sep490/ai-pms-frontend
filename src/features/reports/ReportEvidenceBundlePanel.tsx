@@ -15,6 +15,11 @@ import {
 } from '../files/project-files-api'
 import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal'
 import { Modal } from '../../components/ui/Modal'
+import {
+  getDocumentAnnotationSummary,
+  type DocumentAnnotationDto,
+  type DocumentAnnotationTargetSummaryDto,
+} from '../../services/api/document-annotations.api'
 import { humanizeHttpError } from '../../services/http/humanize-http-error'
 import { formatReportDate, type ReportDetail } from './report-types'
 import type { ExecutionAccess } from '../execution/context/ExecutionAccessContext'
@@ -81,6 +86,11 @@ interface PreviewTarget {
   fileName: string
   sizeBytes: number
   contentType: string
+  initialAnnotationId?: number | null
+}
+
+export interface ReportFileAnnotationItem extends DocumentAnnotationDto {
+  fileName: string
 }
 
 export function ReportEvidenceBundlePanel({
@@ -91,6 +101,8 @@ export function ReportEvidenceBundlePanel({
   routeBase,
   onAttachmentsCountChange,
   onMeetingMinutesCountChange,
+  onDocumentAnnotationsChange,
+  externalOpenRequest,
 }: {
   report: ReportDetail
   actor: ExecutionAccess['actor']
@@ -99,6 +111,8 @@ export function ReportEvidenceBundlePanel({
   routeBase?: string
   onAttachmentsCountChange?: (count: number) => void
   onMeetingMinutesCountChange?: (count: number) => void
+  onDocumentAnnotationsChange?: (items: ReportFileAnnotationItem[]) => void
+  externalOpenRequest?: { fileId: number; annotationId?: number | null; seq: number } | null
 }) {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -117,8 +131,60 @@ export function ReportEvidenceBundlePanel({
   const [previewTarget, setPreviewTarget] = useState<PreviewTarget | null>(null)
   const [previewMinutes, setPreviewMinutes] = useState<ProgressReportMeetingMinutes | null>(null)
   const [copiedMinutesId, setCopiedMinutesId] = useState<number | null>(null)
+  const [annotationSummaryByFileId, setAnnotationSummaryByFileId] = useState<Record<number, DocumentAnnotationTargetSummaryDto>>({})
+  const [annotationRefreshSeq, setAnnotationRefreshSeq] = useState(0)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const initializedSelectionForReport = useRef<number | null>(null)
+  const handledOpenSeqRef = useRef<number>(0)
+
+  // Fetch inline document annotation summaries & published items for attached files of this report
+  useEffect(() => {
+    if (!report.projectId || attachedFiles.length === 0 || typeof getDocumentAnnotationSummary !== 'function') {
+      setAnnotationSummaryByFileId({})
+      onDocumentAnnotationsChange?.([])
+      return
+    }
+    const controller = new AbortController()
+    const fileIds = attachedFiles.map(f => f.id)
+    const fileNameById = new Map(attachedFiles.map(f => [f.id, f.fileName]))
+    void getDocumentAnnotationSummary(
+      report.projectId,
+      { targetType: 'PROJECT_FILE', targetIds: fileIds, includeItems: true },
+      controller.signal,
+    )
+      .then(summary => {
+        if (controller.signal.aborted || !summary) return
+        const map: Record<number, DocumentAnnotationTargetSummaryDto> = {}
+        for (const t of summary.targets ?? []) {
+          map[t.targetId] = t
+        }
+        setAnnotationSummaryByFileId(map)
+        const enriched: ReportFileAnnotationItem[] = (summary.items ?? []).map(item => ({
+          ...item,
+          fileName: fileNameById.get(item.targetId) ?? `Tệp #${item.targetId}`,
+        }))
+        onDocumentAnnotationsChange?.(enriched)
+      })
+      .catch(() => {
+        // Optional annotation summary
+      })
+    return () => controller.abort()
+  }, [report.projectId, attachedFiles, annotationRefreshSeq, onDocumentAnnotationsChange])
+
+  // Honor external open requests (e.g., from "Phản hồi của GVHD" highlight list or URL ?openFile=)
+  useEffect(() => {
+    if (!externalOpenRequest || externalOpenRequest.seq === handledOpenSeqRef.current) return
+    const targetFile = attachedFiles.find(f => f.id === externalOpenRequest.fileId)
+    if (!targetFile) return
+    handledOpenSeqRef.current = externalOpenRequest.seq
+    setPreviewTarget({
+      id: targetFile.id,
+      fileName: targetFile.fileName,
+      sizeBytes: targetFile.sizeBytes,
+      contentType: targetFile.contentType,
+      initialAnnotationId: externalOpenRequest.annotationId ?? null,
+    })
+  }, [externalOpenRequest, attachedFiles])
 
   const loadEvidence = useCallback(async (signal?: AbortSignal) => {
     if (typeof reportApi.getProgressReportEvidence !== 'function') {
@@ -369,6 +435,11 @@ export function ReportEvidenceBundlePanel({
               <ul className="report-evidence-file-list" aria-label="Tệp minh chứng đã đính kèm">
                 {attachedFiles.map(file => {
                   const bundleBadge = getBundleBadgeLabel(file)
+                  const annSummary = annotationSummaryByFileId[file.id]
+                  const openAnnCount = annSummary?.openCount ?? 0
+                  const resolvedAnnCount = annSummary?.resolvedCount ?? 0
+                  const verifiedAnnCount = annSummary?.verifiedCount ?? 0
+                  const draftAnnCount = annSummary?.draftCount ?? 0
                   return (
                     <li key={file.id} className={`report-evidence-file-card ${bundleBadge ? 'is-bundle' : ''}`}>
                       <div className="report-evidence-file-main">
@@ -379,6 +450,49 @@ export function ReportEvidenceBundlePanel({
                           <div className="report-evidence-file-title-row">
                             <strong className="truncate">{file.fileName}</strong>
                             {bundleBadge && <span className="report-evidence-bundle-pill">{bundleBadge}</span>}
+                            {openAnnCount > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setPreviewTarget({
+                                  id: file.id,
+                                  fileName: file.fileName,
+                                  sizeBytes: file.sizeBytes,
+                                  contentType: file.contentType,
+                                  initialAnnotationId: annSummary?.firstOpenAnnotationId ?? annSummary?.firstAnnotationId ?? null,
+                                })}
+                                className="inline-flex items-center gap-1 rounded-full border border-status-error-border bg-status-error-bg px-2.5 py-0.5 text-xs font-semibold text-status-error-text hover:opacity-90"
+                              >
+                                <span className="material-symbols-outlined text-[14px]" aria-hidden="true">border_color</span>
+                                <span>{openAnnCount} góp ý cần sửa</span>
+                              </button>
+                            )}
+                            {openAnnCount === 0 && resolvedAnnCount > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setPreviewTarget({
+                                  id: file.id,
+                                  fileName: file.fileName,
+                                  sizeBytes: file.sizeBytes,
+                                  contentType: file.contentType,
+                                  initialAnnotationId: annSummary?.firstAnnotationId ?? null,
+                                })}
+                                className="inline-flex items-center gap-1 rounded-full border border-status-warning-border bg-status-warning-bg px-2.5 py-0.5 text-xs font-semibold text-status-warning-text hover:opacity-90"
+                              >
+                                <span className="material-symbols-outlined text-[14px]" aria-hidden="true">hourglass_top</span>
+                                <span>{resolvedAnnCount} đã báo sửa (chờ GV duyệt)</span>
+                              </button>
+                            )}
+                            {openAnnCount === 0 && resolvedAnnCount === 0 && verifiedAnnCount > 0 && (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-status-success-border bg-status-success-bg px-2.5 py-0.5 text-xs font-semibold text-status-success-text">
+                                <span className="material-symbols-outlined text-[14px]" aria-hidden="true">verified</span>
+                                <span>{verifiedAnnCount} góp ý đã đạt</span>
+                              </span>
+                            )}
+                            {draftAnnCount > 0 && (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-hairline bg-canvas px-2 py-0.5 text-xs font-semibold text-ink-muted">
+                                {draftAnnCount} nháp chưa gửi
+                              </span>
+                            )}
                           </div>
                           <small>
                             {formatBytes(file.sizeBytes)}
@@ -396,10 +510,11 @@ export function ReportEvidenceBundlePanel({
                             fileName: file.fileName,
                             sizeBytes: file.sizeBytes,
                             contentType: file.contentType,
+                            initialAnnotationId: annSummary?.firstOpenAnnotationId ?? annSummary?.firstAnnotationId ?? null,
                           })}
                         >
                           <span className="material-symbols-outlined text-[16px]" aria-hidden="true">visibility</span>
-                          <span>Xem trước</span>
+                          <span>{openAnnCount > 0 ? 'Xem góp ý' : 'Xem trước'}</span>
                         </button>
                         <button
                           type="button"
@@ -724,7 +839,10 @@ export function ReportEvidenceBundlePanel({
         <DocumentPreviewModal
           fileId={previewTarget.id}
           open={Boolean(previewTarget)}
-          onClose={() => setPreviewTarget(null)}
+          onClose={() => {
+            setPreviewTarget(null)
+            setAnnotationRefreshSeq(seq => seq + 1)
+          }}
           fileName={previewTarget.fileName}
           fileSize={previewTarget.sizeBytes}
           contentType={previewTarget.contentType}
@@ -735,6 +853,7 @@ export function ReportEvidenceBundlePanel({
             targetType: 'PROJECT_FILE',
             targetId: previewTarget.id,
             fileVersion: 1,
+            initialAnnotationId: previewTarget.initialAnnotationId ?? null,
           }}
           onDownload={() => void saveProjectFile({
             id: previewTarget.id,
