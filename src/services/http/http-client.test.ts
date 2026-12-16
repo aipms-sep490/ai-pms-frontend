@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  DEFAULT_HTTP_TIMEOUT_MS,
   HttpError,
   configureHttpAuthentication,
   httpGet,
+  httpPostForm,
   httpPutBlob,
 } from './http-client'
 
@@ -141,5 +143,123 @@ describe('shared HTTP authentication pipeline', () => {
       })
       expect(httpError.problem?.blockingRequirements).toHaveLength(1)
     }
+  })
+
+  it('aborts hanging GET/JSON requests after 15s default timeout with a clear Vietnamese HttpError(408)', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.stubGlobal('fetch', vi.fn().mockImplementation((_url: string, init?: RequestInit) => (
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('Aborted', 'AbortError'))
+          }, { once: true })
+        })
+      )))
+
+      const promise = httpGet('/progress-reports/17/evidence')
+      const assertion = expect(promise).rejects.toMatchObject({
+        status: 408,
+        problem: expect.objectContaining({ code: 'REQUEST_TIMEOUT', retryable: true }),
+      })
+      await vi.advanceTimersByTimeAsync(DEFAULT_HTTP_TIMEOUT_MS + 10)
+      await assertion
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('preserves caller AbortError instead of turning user cancellation into a 408 timeout', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation((_url: string, init?: RequestInit) => (
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('Caller cancelled', 'AbortError'))
+        }, { once: true })
+      })
+    )))
+
+    const caller = new AbortController()
+    const promise = httpGet('/progress-reports/17/evidence', caller.signal)
+    caller.abort()
+    await expect(promise).rejects.toMatchObject({ name: 'AbortError' })
+  })
+
+  it('does not cut off FormData uploads at the 15s default JSON timeout', async () => {
+    vi.useFakeTimers()
+    try {
+      let resolveFetch!: (res: Response) => void
+      vi.stubGlobal('fetch', vi.fn().mockImplementation(() => new Promise<Response>(r => { resolveFetch = r })))
+
+      const form = new FormData()
+      form.append('file', new Blob(['big']), 'bundle.zip')
+      const uploadPromise = httpPostForm<{ ok: boolean }>('/files/upload', form)
+      await vi.advanceTimersByTimeAsync(DEFAULT_HTTP_TIMEOUT_MS + 5_000)
+      resolveFetch(response(200, { ok: true }))
+      await expect(uploadPromise).resolves.toEqual({ ok: true })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('aborts a stalled response body read after 15s default timeout with HttpError(408)', async () => {
+    vi.useFakeTimers()
+    try {
+      const stalledResponse = {
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        json: () => new Promise(() => {}),
+      } as unknown as Response
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(stalledResponse))
+
+      const promise = httpGet('/progress-reports/17/evidence')
+      const assertion = expect(promise).rejects.toMatchObject({
+        status: 408,
+        problem: expect.objectContaining({ code: 'REQUEST_TIMEOUT', retryable: true }),
+      })
+      await vi.advanceTimersByTimeAsync(DEFAULT_HTTP_TIMEOUT_MS + 10)
+      await assertion
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('honors caller abort while awaiting a slow response body read without turning it into 408', async () => {
+    const stalledResponse = {
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      json: () => new Promise(() => {}),
+    } as unknown as Response
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(stalledResponse))
+
+    const caller = new AbortController()
+    const promise = httpGet('/progress-reports/17/evidence', caller.signal)
+    await Promise.resolve()
+    caller.abort()
+    await expect(promise).rejects.toMatchObject({ name: 'AbortError' })
+  })
+
+  it('honors caller abort during a pending 401 token refresh without cancelling shared refresh for other callers', async () => {
+    let resolveRefresh!: (token: string | null) => void
+    const refresh = vi.fn().mockImplementation(() => new Promise<string | null>((resolve) => { resolveRefresh = resolve }))
+    cleanupAuthentication = configureHttpAuthentication({ refresh, onSessionExpired: vi.fn() })
+    let calls = 0
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(() => {
+      calls += 1
+      return Promise.resolve(calls <= 2 ? response(401) : response(200, { ok: true }))
+    }))
+
+    const callerA = new AbortController()
+    const reqA = httpGet('/protected/a', callerA.signal)
+    const reqB = httpGet<{ ok: boolean }>('/protected/b')
+    await Promise.resolve()
+    await Promise.resolve()
+
+    callerA.abort()
+    await expect(reqA).rejects.toMatchObject({ name: 'AbortError' })
+
+    resolveRefresh('fresh-token')
+    await expect(reqB).resolves.toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalledTimes(1)
   })
 })

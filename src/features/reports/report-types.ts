@@ -36,6 +36,10 @@ export interface ReportFeedback {
   supervisorAssignmentId: number
   supervisorUserId: number
   supervisorName: string
+  supervisorRole?: 'PRIMARY' | 'DISCIPLINE_MENTOR' | string | null
+  majorId?: number | null
+  majorCode?: string | null
+  majorName?: string | null
   progressReportId: number | null
   feedbackText: string
   createdAt: string

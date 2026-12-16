@@ -1,7 +1,8 @@
 import { Table, TableHead } from '../../../components/ui/Table'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
+import { listStageReviewSessions, type StageReviewSessionDto } from '../../../services/api/stage-reviews.api'
 import { formatSessionRoleShort } from '../api/online-gate-schedule-api'
 import type { DefenseReadinessSummary, GateStatus, StudentGateRequirement, StudentReviewTimelineDto } from '../types/review-gates.types'
 import { ReviewSubmissionModal, type ReviewSubmissionPayload } from './ReviewSubmissionModal'
@@ -15,6 +16,18 @@ import { displayLabel } from '../../../components/ui/display-label'
 import { dateTimeLabel } from '../../execution/execution-utils'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { downloadDepartmentDocument } from '../../department-documents/department-documents-api'
+
+function toSafeExternalUrl(raw?: string | null): string | null {
+  const trimmed = raw?.trim()
+  if (!trimmed) return null
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.toString()
+  } catch {
+    return null
+  }
+  return null
+}
 
 function formatWindowMoment(raw?: string | null): string {
   const trimmed = raw?.trim()
@@ -78,10 +91,11 @@ export function canUploadGateRequirement(
     return { allowed: false, reason: 'Chặng chưa mở hoặc đã qua đợt' }
   }
   if (req.scope === 'INDIVIDUAL') {
+    if (ctx.isLeader) return { allowed: true, reason: null }
     if (ctx.currentUserId != null && req.targetStudentId != null && Number(req.targetStudentId) === Number(ctx.currentUserId)) {
       return { allowed: true, reason: null }
     }
-    return { allowed: false, reason: 'Do sinh viên đích tự tải' }
+    return { allowed: false, reason: 'Do sinh viên đích hoặc Trưởng nhóm tải lên' }
   }
   if (req.scope === 'MAJOR_SPECIFIC') {
     if (ctx.isLeader) return { allowed: true, reason: null }
@@ -142,6 +156,35 @@ export function StudentReviewTimeline({
   const [reqFilter, setReqFilter] = useState<'ALL' | 'MANDATORY' | 'ACTION_NEEDED' | 'ACCEPTED'>('ALL')
   const [downloadingTemplateId, setDownloadingTemplateId] = useState<number | null>(null)
   const [templateDownloadError, setTemplateDownloadError] = useState<string | null>(null)
+  const [stageReviewSessions, setStageReviewSessions] = useState<StageReviewSessionDto[]>([])
+  const [stageScheduleError, setStageScheduleError] = useState<string | null>(null)
+  const [stageScheduleRetryKey, setStageScheduleRetryKey] = useState(0)
+  const numericProjectId = Number(timeline.projectId)
+
+  useEffect(() => {
+    if (!Number.isInteger(numericProjectId) || numericProjectId <= 0 || typeof listStageReviewSessions !== 'function') {
+      setStageReviewSessions([])
+      setStageScheduleError(null)
+      return
+    }
+    const controller = new AbortController()
+    setStageScheduleError(null)
+    void Promise.resolve(listStageReviewSessions(numericProjectId, controller.signal))
+      .then((sessions) => {
+        if (!controller.signal.aborted && Array.isArray(sessions)) {
+          setStageReviewSessions(sessions)
+        }
+      })
+      .catch((reason) => {
+        if (!controller.signal.aborted) {
+          setStageReviewSessions([])
+          setStageScheduleError(
+            humanizeHttpError(reason, 'Chưa tải được lịch phiên đánh giá Chặng đã công bố. Vui lòng thử tải lại.'),
+          )
+        }
+      })
+    return () => controller.abort()
+  }, [numericProjectId, stageScheduleRetryKey])
 
   const handleDownloadTemplateDoc = async (docId: number, fallbackFileName?: string | null) => {
     setDownloadingTemplateId(docId)
@@ -164,6 +207,22 @@ export function StudentReviewTimeline({
   }
 
   const selectedGate = timeline.gates.find((g) => g.code === selectedGateCode) || timeline.gates[0]
+  const publishedStageSessions = useMemo(() => {
+    if (!selectedGate) return []
+    const targetCode = selectedGate.code.trim().toUpperCase()
+    const targetGateInstanceId = Number(selectedGate.gateInstanceId)
+    return stageReviewSessions.filter((session) => {
+      const normalizedStatus = session.status?.trim().toUpperCase() ?? ''
+      const isActivePublished = normalizedStatus
+        ? (normalizedStatus === 'PUBLISHED' || normalizedStatus === 'COMPLETED')
+        : Boolean(session.publishedAt)
+      if (!isActivePublished) return false
+      if (Number.isInteger(targetGateInstanceId) && targetGateInstanceId > 0 && session.gateInstanceId === targetGateInstanceId) {
+        return true
+      }
+      return session.gateCode?.trim().toUpperCase() === targetCode
+    })
+  }, [stageReviewSessions, selectedGate])
   const filteredRequirements = useMemo(() => {
     const list = selectedGate?.requirements ?? []
     const needle = reqSearch.trim().toLowerCase()
@@ -610,6 +669,73 @@ export function StudentReviewTimeline({
               </div>
             </div>
           </div>
+
+          {/* Stage Review Session load failure with independent retry */}
+          {stageScheduleError && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-status-warning-border bg-status-warning-bg px-3.5 py-2.5 text-xs text-status-warning-text"
+            >
+              <span>{stageScheduleError}</span>
+              <button
+                type="button"
+                onClick={() => setStageScheduleRetryKey((v) => v + 1)}
+                className="min-h-8 shrink-0 rounded-lg border border-status-warning-border bg-card px-3 py-1 font-semibold text-ink hover:bg-canvas"
+              >
+                Thử tải lại lịch
+              </button>
+            </div>
+          )}
+
+          {/* Published Stage Review Sessions (V5.2 schedule + external meetingUrl) */}
+          {publishedStageSessions.length > 0 && (
+            <div className="space-y-2.5" aria-label="Lịch phiên đánh giá Chặng đã công bố">
+              {publishedStageSessions.map((session) => {
+                const isOnline = session.mode?.trim().toUpperCase() === 'ONLINE'
+                const safeMeetingUrl = toSafeExternalUrl(session.meetingUrl)
+                return (
+                  <div
+                    key={session.id}
+                    className="rounded-xl border border-primary/25 bg-primary-subtle/50 p-3.5 text-xs space-y-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-bold text-primary">
+                        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                          {isOnline ? 'videocam' : 'meeting_room'}
+                        </span>
+                        <span>
+                          {isOnline
+                            ? `Lịch đánh giá Chặng trực tuyến · ${session.gateCode}`
+                            : `Lịch đánh giá Chặng trực tiếp · ${session.gateCode}`}
+                          {session.roomCode ? ` (Phòng ${session.roomCode})` : ''}
+                        </span>
+                      </div>
+                      <span className="rounded-full border border-primary/20 bg-card px-2.5 py-0.5 text-xs font-semibold text-primary">
+                        {dateTimeLabel(session.scheduledStartAt)} → {dateTimeLabel(session.scheduledEndAt)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <span className="text-ink-soft">
+                        Hình thức: <strong className="text-ink">{isOnline ? 'Trực tuyến (Online)' : 'Trực tiếp (Offline)'}</strong>
+                        {session.roomCode ? <> · Phòng: <strong className="text-ink">{session.roomCode}</strong></> : null}
+                      </span>
+                      {safeMeetingUrl && (
+                        <a
+                          href={safeMeetingUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-primary-hover"
+                        >
+                          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">open_in_new</span>
+                          <span>Mở liên kết họp trực tuyến</span>
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
 
           {/* Scheduled Online / Offline Review Gate Session Card */}
           {selectedGate.scheduledSession && (
@@ -1291,14 +1417,25 @@ export function StudentReviewTimeline({
             </div>
           )}
 
-          {Number.isInteger(Number(timeline.projectId)) && Number(timeline.projectId) > 0 && (
-            <ProjectChecklistPanel
-              key={`${timeline.projectId}-${selectedGate.code}`}
-              projectId={Number(timeline.projectId)}
-              gateCode={selectedGate.code}
-              isStudent={viewerRole === 'student'}
-              hideOnNotFound
-            />
+          {Number.isInteger(numericProjectId) && numericProjectId > 0 && (
+            viewerRole === 'student' && selectedGate.hasPublishedChecklist === false ? (
+              <section
+                className="rounded-xl border border-hairline bg-canvas/60 p-4 text-xs text-ink-muted"
+                aria-label={`Bảng kiểm Chặng ${selectedGate.code}`}
+              >
+                <p className="font-semibold text-ink">Bảng kiểm Chặng {selectedGate.code} chưa được phát hành</p>
+                <p className="mt-1">
+                  Bảng kiểm đánh giá cho Chặng này chưa được công bố cho sinh viên. Khi giảng viên phát hành, các tiêu chí sẽ hiển thị tại đây.
+                </p>
+              </section>
+            ) : (
+              <ProjectChecklistPanel
+                key={`${timeline.projectId}-${selectedGate.code}`}
+                projectId={numericProjectId}
+                gateCode={selectedGate.code}
+                isStudent={viewerRole === 'student'}
+              />
+            )
           )}
         </div>
       )}

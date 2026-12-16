@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { ExecutionAccessContext } from '../../execution/context/ExecutionAccessContext'
 import { HttpError } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import {
@@ -25,6 +26,23 @@ import { ProjectHubPanel } from './ProjectHubPanel'
 
 type WidgetStatus = 'loading' | 'ready' | 'error'
 
+function filterHeatmapByMentorMajor(
+  heatmap: InternalContributionHeatmap | null,
+  mentorMajorId: number | null,
+): InternalContributionHeatmap | null {
+  if (!heatmap) return null
+  if (mentorMajorId == null || mentorMajorId <= 0) return heatmap
+  const filteredMembers = heatmap.members.filter(
+    (member) => member.majorId != null && Number(member.majorId) === Number(mentorMajorId),
+  )
+  const visibleUserIds = new Set(filteredMembers.map((member) => member.userId))
+  return {
+    ...heatmap,
+    members: filteredMembers,
+    silentMemberIds: heatmap.silentMemberIds.filter((id) => visibleUserIds.has(id)),
+  }
+}
+
 export function ProjectHubContainer({
   projectId,
   gateCode = 'G1',
@@ -34,6 +52,7 @@ export function ProjectHubContainer({
   canCreateComment = false,
   isStudent = false,
   currentUserId = null,
+  mentorMajorId,
 }: {
   projectId: number
   gateCode?: string
@@ -43,7 +62,14 @@ export function ProjectHubContainer({
   canCreateComment?: boolean
   isStudent?: boolean
   currentUserId?: number | null
+  mentorMajorId?: number | null
 }) {
+  const executionAccess = useContext(ExecutionAccessContext)
+  const effectiveMentorMajorId = mentorMajorId !== undefined
+    ? mentorMajorId
+    : (executionAccess && (executionAccess.actor === 'mentor' || executionAccess.supervisor?.assignmentType === 'DISCIPLINE_MENTOR')
+        ? (executionAccess.supervisor?.majorId ?? null)
+        : null)
   const [selectedGate, setSelectedGate] = useState(gateCode)
   const [pinnedResources, setPinnedResources] = useState<PinnedResource[]>([])
   const [anchoredComments, setAnchoredComments] = useState<AnchoredComment[]>([])
@@ -217,6 +243,11 @@ export function ProjectHubContainer({
     void loadChannel(channelScope)
   }, [loadPinned, loadComments, selectedGate, loadHeatmap, loadPulse, loadChannel, channelScope])
 
+  const scopedHeatmap = useMemo(
+    () => filterHeatmapByMentorMajor(heatmap, effectiveMentorMajorId),
+    [heatmap, effectiveMentorMajorId],
+  )
+
   const activeStatuses: Array<WidgetStatus | 'skipped'> = isStudent
     ? [pinnedStatus, commentsStatus, heatmapStatus, channelStatus]
     : [pinnedStatus, commentsStatus, heatmapStatus, pulseStatus, channelStatus]
@@ -244,7 +275,7 @@ export function ProjectHubContainer({
     <ProjectHubPanel
       pinnedResources={pinnedResources}
       anchoredComments={anchoredComments}
-      heatmap={heatmap}
+      heatmap={scopedHeatmap}
       healthPulse={healthPulse}
       gateCode={selectedGate}
       onGateCodeChange={setSelectedGate}
@@ -447,16 +478,27 @@ export function GateAnchoredCommentsCard({
   )
 }
 
-export function ProjectHeatmapCompact({ projectId }: { projectId: number }) {
-  const [heatmap, setHeatmap] = useState<InternalContributionHeatmap | null>(null)
+export function ProjectHeatmapCompact({ projectId, mentorMajorId }: { projectId: number; mentorMajorId?: number | null }) {
+  const executionAccess = useContext(ExecutionAccessContext)
+  const effectiveMentorMajorId = mentorMajorId !== undefined
+    ? mentorMajorId
+    : (executionAccess && (executionAccess.actor === 'mentor' || executionAccess.supervisor?.assignmentType === 'DISCIPLINE_MENTOR')
+        ? (executionAccess.supervisor?.majorId ?? null)
+        : null)
+  const [rawHeatmap, setRawHeatmap] = useState<InternalContributionHeatmap | null>(null)
 
   useEffect(() => {
     let active = true
     void getInternalHeatmap(projectId, 4)
-      .then((res) => { if (active) setHeatmap(res) })
+      .then((res) => { if (active) setRawHeatmap(res) })
       .catch(() => { /* optional reference */ })
     return () => { active = false }
   }, [projectId])
+
+  const heatmap = useMemo(
+    () => filterHeatmapByMentorMajor(rawHeatmap, effectiveMentorMajorId),
+    [rawHeatmap, effectiveMentorMajorId],
+  )
 
   if (!heatmap || heatmap.members.length === 0) return null
 

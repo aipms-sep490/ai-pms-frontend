@@ -17,6 +17,7 @@ import { TaskTaxonomyPanel } from './TaskTaxonomyPanel'
 import { useTaskExecutionCapabilities } from '../../execution/hooks/useTaskExecutionCapabilities'
 import { canApproveTaskDone, canUseTaskExecutionAction } from '../../execution/execution-authority'
 import * as disciplineApi from '../../projects/api/discipline-governance-api'
+import { saveEditedTask } from '../task-edit-persistence'
 import {
   TaskContentEditor,
   AssigneeEditor,
@@ -251,11 +252,22 @@ export function TaskDetailModal({
             />
             {editing === 'content' && (
               <TaskContentEditor
+                projectId={project.id}
                 task={task}
                 timeline={timeline}
                 busy={mutation.busy}
                 onCancel={() => setEditing(null)}
-                onSubmit={payload => task.concurrencyToken ? mutation.run(() => services.task.updateTask(task.id, { ...payload, concurrencyToken: task.concurrencyToken! }), saved) : Promise.resolve(false)}
+                onSubmit={payload => task.concurrencyToken
+                  ? mutation.run(
+                      () => saveEditedTask(task, payload, {
+                        onTaskProgress: (latest) => {
+                          setTask(prev => (prev ? { ...prev, ...latest } : latest))
+                          onTaskUpdated?.()
+                        },
+                      }),
+                      saved,
+                    )
+                  : Promise.resolve(false)}
               />
             )}
 

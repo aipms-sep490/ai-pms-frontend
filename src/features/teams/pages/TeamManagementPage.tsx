@@ -17,7 +17,25 @@ import { StatTileRow, WorkspaceTabs } from '../../../components/ui'
 import { services } from '../../../services/service-gateway'
 import { EligibilityHistoryPanel } from '../components/EligibilityHistoryPanel'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
+import { getActionReasons } from '../../../types/backend'
 import { TeamSkillGapPanel } from '../../ai-suite/TeamAgreementAiPanels'
+
+function describeCreateTeamBlockedReason(reasons: readonly string[]): string {
+  const normalized = reasons.map((r) => r.trim().toUpperCase())
+  if (normalized.some((r) => r === 'REGISTRATION_WINDOW_CLOSED' || r === 'REGISTRATION_WINDOW_UNAVAILABLE' || r === 'NO_ACTIVE_PERIOD')) {
+    return 'Đợt đăng ký nhóm (N1) hiện chưa mở hoặc đã khóa. Liên hệ Khoa / Bộ môn nếu cần hỗ trợ ghép nhóm ngoại lệ.'
+  }
+  if (normalized.some((r) => r === 'QUALIFICATION_REQUIRED' || r === 'QUALIFICATION_NOT_VERIFIED' || r === 'QUALIFICATION_EXPIRED')) {
+    return 'Hồ sơ đủ điều kiện làm đồ án của bạn chưa được xác minh hoặc đã hết hạn.'
+  }
+  if (normalized.includes('ACADEMIC_PROFILE_NOT_VERIFIED')) {
+    return 'Hồ sơ học vụ của bạn chưa được xác minh nên chưa thể tạo nhóm.'
+  }
+  if (normalized.includes('STUDENT_ALREADY_IN_TEAM')) {
+    return 'Bạn đã thuộc một nhóm đang hoạt động trong học kỳ này.'
+  }
+  return 'Hiện chưa thể tạo nhóm mới theo điều kiện học vụ hiện tại. Vui lòng kiểm tra hồ sơ hoặc liên hệ Khoa / Bộ môn.'
+}
 
 export function TeamManagementPage() {
   const navigate = useNavigate()
@@ -50,6 +68,9 @@ export function TeamManagementPage() {
     && (hasNonRejectedProject || !rosterLocked)
     && project?.status !== 'COMPLETED'
     && project?.status !== 'ARCHIVED',
+  )
+  const createTeamBlockedMessage = describeCreateTeamBlockedReason(
+    getActionReasons(management.teamActions?.actions ?? workflowContext?.actions ?? [], 'create_team'),
   )
   const isN1ClosedReadOnly = Boolean(
     team
@@ -310,7 +331,7 @@ export function TeamManagementPage() {
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">badge</span>
                 Xem trạng thái hồ sơ học vụ
               </button>
-            ) : (
+            ) : permissions.canCreateTeam ? (
               <button
                 type="button"
                 onClick={() => setIsCreateModalOpen(true)}
@@ -319,6 +340,10 @@ export function TeamManagementPage() {
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
                 Bắt đầu tạo nhóm ngay
               </button>
+            ) : (
+              <p role="status" className="rounded-lg border border-status-warning-border bg-status-warning-bg px-4 py-2.5 text-xs font-medium text-status-warning-text">
+                {createTeamBlockedMessage}
+              </p>
             )}
           </div>
 
@@ -536,7 +561,7 @@ export function TeamManagementPage() {
       )}
 
       {/* Modals */}
-      {isCreateModalOpen && (
+      {isCreateModalOpen && permissions.canCreateTeam && (
         <CreateTeamModal
           isOpen={isCreateModalOpen}
           semesterId={semester?.id}

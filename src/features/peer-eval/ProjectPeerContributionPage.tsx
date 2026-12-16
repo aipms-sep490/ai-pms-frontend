@@ -6,6 +6,9 @@ import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../components/ui/Table'
 import { StudentJourneyContext } from '../../app/context'
 import { AuthSessionContext } from '../auth/context/auth-session-context'
+import { ExecutionAccessContext } from '../execution/context/ExecutionAccessContext'
+import { getStudentReviewTimeline } from '../review-gates/api/review-gates-api'
+import { getAssignments } from '../../services/api/supervisors.api'
 import { HttpError } from '../../services/http/http-client'
 import { humanizeHttpError } from '../../services/http/humanize-http-error'
 import {
@@ -57,10 +60,11 @@ export function ProjectPeerContributionPage() {
   const { projectId: rawProjectId } = useParams<{ projectId: string }>()
   const auth = useContext(AuthSessionContext)
   const journey = useContext(StudentJourneyContext)
+  const executionAccess = useContext(ExecutionAccessContext)
 
   const user = auth?.session?.user ?? null
   const myUserId = user?.id ?? journey?.profile?.id ?? 0
-  const normalizedRoles = (user?.roles ?? []).map((r) => r.toUpperCase())
+  const normalizedRoles = useMemo(() => (user?.roles ?? []).map((r) => r.toUpperCase()), [user?.roles])
   const isStudent = normalizedRoles.includes('STUDENT') && !normalizedRoles.some((r) =>
     r === 'LECTURER' || r === 'DEPARTMENT_STAFF' || r === 'ADMIN')
 
@@ -74,6 +78,10 @@ export function ProjectPeerContributionPage() {
   const [mine, setMine] = useState<MyPeerEvaluation | null>(null)
   const [summary, setSummary] = useState<BoxVotingSummary | null>(null)
   const [items, setItems] = useState<BoxItemState[]>([])
+  const [gate3Passed, setGate3Passed] = useState(false)
+  const [timelineLookupError, setTimelineLookupError] = useState<string | null>(null)
+  const [timelineIsLeader, setTimelineIsLeader] = useState<boolean | null>(null)
+  const [resolvedPrimarySupervisor, setResolvedPrimarySupervisor] = useState<boolean | null>(null)
   const [overrideReason, setOverrideReason] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -117,6 +125,47 @@ export function ProjectPeerContributionPage() {
         setSummary(null)
       }
 
+      if (!latest) {
+        let timelineData: Awaited<ReturnType<typeof getStudentReviewTimeline>> | null = null
+        try {
+          timelineData = await getStudentReviewTimeline(String(projectId))
+          setTimelineLookupError(null)
+        } catch (timelineErr) {
+          setTimelineLookupError(
+            humanizeHttpError(
+              timelineErr,
+              'Không thể kiểm tra điều kiện Chặng 3 (G3) lúc này. Vui lòng thử tải lại để mở đợt Đánh giá chéo.',
+            ),
+          )
+        }
+        const g3 = timelineData?.gates?.find((g) => g.code.toUpperCase() === 'G3')
+        setGate3Passed(g3?.status === 'PASSED')
+        setTimelineIsLeader(
+          typeof timelineData?.capabilities?.isTeamLeader === 'boolean'
+            ? timelineData.capabilities.isTeamLeader
+            : null,
+        )
+        if (!isStudent && !executionAccess && normalizedRoles.includes('LECTURER')) {
+          const assignmentPage = await Promise.resolve(getAssignments(projectId, { page: 1, pageSize: 50 })).catch(() => null)
+          const isPrimary = Boolean(
+            assignmentPage?.items?.some(
+              (a) => Number(a.supervisorUserId) === Number(myUserId)
+                && !a.endedAt
+                && a.isPrimary === true
+                && a.assignmentType !== 'DISCIPLINE_MENTOR',
+            ),
+          )
+          setResolvedPrimarySupervisor(isPrimary)
+        } else {
+          setResolvedPrimarySupervisor(null)
+        }
+      } else {
+        setTimelineLookupError(null)
+        setGate3Passed(false)
+        setTimelineIsLeader(null)
+        setResolvedPrimarySupervisor(null)
+      }
+
       if (isStudent) {
         const myEval = await getMyPeerEvaluation(projectId, latest?.id)
         setMine(myEval)
@@ -150,7 +199,30 @@ export function ProjectPeerContributionPage() {
     } finally {
       setLoading(false)
     }
-  }, [projectId, isStudent, myUserId])
+  }, [projectId, isStudent, myUserId, executionAccess, normalizedRoles])
+
+  const isTeamLeader = Boolean(
+    isStudent && (
+      timelineIsLeader !== null
+        ? timelineIsLeader
+        : journey?.team?.members?.some((m) => Number(m.userId) === Number(myUserId) && m.isLeader)
+    ),
+  )
+  const isPrimarySupervisor = Boolean(
+    !isStudent && (
+      executionAccess
+        ? (executionAccess.actor === 'supervisor'
+            && executionAccess.supervisor?.assignmentType !== 'DISCIPLINE_MENTOR')
+        : resolvedPrimarySupervisor === true
+    ),
+  )
+  const isConfirmedNonLeaderStudent = Boolean(
+    isStudent
+    && journey?.team?.members?.length
+    && !journey.team.members.some((m) => Number(m.userId) === Number(myUserId) && m.isLeader),
+  )
+  const mayBeEligibleToOpenM4 = isTeamLeader || isPrimarySupervisor || (isStudent && !isConfirmedNonLeaderStudent)
+  const canOpenMilestone4 = !timelineLookupError && (isTeamLeader || isPrimarySupervisor) && gate3Passed
 
   useEffect(() => {
     void loadAll()
@@ -233,6 +305,7 @@ export function ProjectPeerContributionPage() {
   }
 
   async function handleOpenMilestone4() {
+    if (!canOpenMilestone4) return
     setBusy(true)
     setFeedback(null)
     try {
@@ -312,20 +385,45 @@ export function ProjectPeerContributionPage() {
         <section className="space-y-4">
           {!currentRound && (
             <div className="rounded-xl border border-hairline bg-card p-6 space-y-3">
-              <InlineAlert tone="info">
-                <p className="font-semibold">Chưa mở đợt Đánh giá chéo Mốc 4</p>
-                <p className="mt-1">
-                  Sau khi Chặng 3 đạt yêu cầu, Trưởng nhóm hoặc Giảng viên hướng dẫn chính có thể kích hoạt đợt Đánh giá chéo (Champion Box Voting).
-                </p>
-              </InlineAlert>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void handleOpenMilestone4()}
-                className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50"
-              >
-                Mở đợt Đánh giá chéo Mốc 4
-              </button>
+              {timelineLookupError && mayBeEligibleToOpenM4 ? (
+                <InlineAlert
+                  tone="warning"
+                  action={
+                    <button
+                      type="button"
+                      disabled={loading || busy}
+                      onClick={() => void loadAll()}
+                      className="min-h-9 rounded-lg border border-hairline bg-card px-3 text-xs font-semibold text-ink hover:bg-canvas disabled:opacity-50"
+                    >
+                      Thử tải lại
+                    </button>
+                  }
+                >
+                  <p className="font-semibold">Chưa thể xác minh điều kiện Chặng 3 (G3)</p>
+                  <p className="mt-1">{timelineLookupError}</p>
+                </InlineAlert>
+              ) : (
+                <InlineAlert tone="info">
+                  <p className="font-semibold">Chưa mở đợt Đánh giá chéo Mốc 4</p>
+                  <p className="mt-1">
+                    {canOpenMilestone4
+                      ? 'Chặng 3 đã đạt yêu cầu. Bạn có thể kích hoạt đợt Đánh giá chéo (Champion Box Voting) cho nhóm.'
+                      : (isTeamLeader || isPrimarySupervisor)
+                        ? 'Chặng 3 (G3) chưa đạt điều kiện. Đợt Đánh giá chéo Mốc 4 chỉ có thể mở sau khi Chặng 3 đạt (PASSED).'
+                        : 'Sau khi Chặng 3 đạt yêu cầu, Trưởng nhóm hoặc Giảng viên hướng dẫn chính sẽ kích hoạt đợt Đánh giá chéo (Champion Box Voting).'}
+                  </p>
+                </InlineAlert>
+              )}
+              {canOpenMilestone4 && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleOpenMilestone4()}
+                  className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50"
+                >
+                  Mở đợt Đánh giá chéo Mốc 4
+                </button>
+              )}
             </div>
           )}
 

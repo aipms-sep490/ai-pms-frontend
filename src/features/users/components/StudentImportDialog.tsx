@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { AcademicWorkflowContext } from '../../../app/context'
 import { todayVnIso } from '../../../components/ui/format'
 import { ImportDialog } from '../../../components/ui/ImportDialog'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
@@ -38,10 +39,38 @@ function errorMessage(reason: unknown, saving: boolean) {
   return humanizeHttpError(reason, fallback)
 }
 
-export function StudentImportDialog({ onClose, onImported }: { onClose: () => void; onImported: () => void }) {
+export function StudentImportDialog({
+  onClose,
+  onImported,
+  lockedDepartmentId,
+}: {
+  onClose: () => void
+  onImported: () => void
+  lockedDepartmentId?: number | null
+}) {
   const { session } = useAuthSession()
-  const isAdmin = getWorkspaceRole(session?.user) === 'admin'
-  const [scope, setScope] = useState({ departmentId: '', majorId: '' })
+  const workflow = useContext(AcademicWorkflowContext)
+  const workspaceRole = getWorkspaceRole(session?.user)
+  const isAdmin = workspaceRole === 'admin'
+  const isDepartmentStaff = workspaceRole === 'department'
+  const canImport = isAdmin || isDepartmentStaff
+  const authorizedDeptIds = (workflow?.authorization?.departmentIds ?? []).filter(
+    (id): id is number => typeof id === 'number' && Number.isSafeInteger(id) && id > 0,
+  )
+  const singleAcademicDeptId = workflow?.academic?.departments?.length === 1
+    ? workflow.academic.departments[0].id
+    : null
+  const userDepartmentId = (session?.user as { departmentId?: number | null } | undefined)?.departmentId ?? null
+  const rawStaffDepartmentId = isDepartmentStaff
+    ? (lockedDepartmentId
+      ?? authorizedDeptIds[0]
+      ?? (userDepartmentId && userDepartmentId > 0 ? userDepartmentId : null)
+      ?? singleAcademicDeptId)
+    : null
+  const staffDepartmentId = rawStaffDepartmentId != null && rawStaffDepartmentId > 0 ? rawStaffDepartmentId : null
+  const lockedDeptStr = staffDepartmentId != null ? String(staffDepartmentId) : ''
+  const staffScopeMissing = isDepartmentStaff && !lockedDeptStr
+  const [scope, setScope] = useState({ departmentId: lockedDeptStr, majorId: '' })
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<StudentImportPreview | null>(null)
   const [confirmed, setConfirmed] = useState(false)
@@ -52,6 +81,12 @@ export function StudentImportDialog({ onClose, onImported }: { onClose: () => vo
   const [credentials, setCredentials] = useState<StudentImportedCredential[] | null>(null)
   const request = useRef<AbortController | null>(null)
   useEffect(() => () => { request.current?.abort() }, [])
+  useEffect(() => {
+    if (isDepartmentStaff) {
+      setScope(prev => (prev.departmentId === lockedDeptStr ? prev : { departmentId: lockedDeptStr, majorId: '' }))
+    }
+  }, [isDepartmentStaff, lockedDeptStr])
+  const effectiveDepartmentId = isDepartmentStaff ? lockedDeptStr : scope.departmentId
   function resetPreview() { setPreview(null); setConfirmed(false); setError(null); setCreated(null); setCredentials(null) }
   function downloadCredentialsCsv(rows: StudentImportedCredential[]) {
     const escape = (v: string) => `"${v.replace(/"/g, '""')}"`
@@ -78,7 +113,7 @@ export function StudentImportDialog({ onClose, onImported }: { onClose: () => vo
     && preview.rows.length > 0 && preview.rows.length <= 500 && preview.rows.every(row => row.errors.length === 0)
 
   async function run(action: 'preview' | 'commit') {
-    if (request.current || !session || !isAdmin || !file || !scope.majorId || (action === 'commit' && (!canCommit || !confirmed))) return
+    if (request.current || !session || !canImport || staffScopeMissing || !file || !scope.majorId || (action === 'commit' && (!canCommit || !confirmed))) return
     const controller = new AbortController(); request.current = controller
     setPending(action); setError(null); setCreated(null); setConfirmed(false)
     if (action === 'preview') setPreview(null)
@@ -110,13 +145,34 @@ export function StudentImportDialog({ onClose, onImported }: { onClose: () => vo
 
   return <ImportDialog<StudentImportPreview['rows'][number]> title="Nhập tài khoản sinh viên từ Excel"
     description="Tạo tài khoản hàng loạt. Mặc định hỗ trợ đăng nhập Email + Mật khẩu ban đầu (và có thể liên kết Google SSO)."
-    onClose={onClose} authorized={isAdmin && !!session} unauthorizedMessage="Chỉ Admin được nhập tài khoản sinh viên."
+    onClose={onClose} authorized={canImport && !!session} unauthorizedMessage="Chỉ Admin hoặc Cán bộ Khoa/Bộ môn được nhập tài khoản sinh viên."
     busy={!!pending} notice={<><p>Bắt buộc: <strong>MSSV, Họ tên, Email</strong>. Tùy chọn: SĐT, Khung, Lớp, Chuyên ngành hẹp. Tối đa 500 sinh viên, 5 MB; hỗ trợ Excel (XLSX một trang tính) hoặc CSV UTF-8.</p><p>Mỗi lô thuộc một chuyên ngành. Ở chế độ mặc định, hệ thống sinh mật khẩu ban đầu (yêu cầu đổi lần đầu) và cung cấp nút tải CSV bàn giao 1 lần.</p></>}
     templateHref="/templates/student-accounts-import.xlsx" templateLabel="Tải mẫu Excel (.xlsx)" fileLabel="File danh sách sinh viên" file={file}
     accept=".xlsx,.csv" limits="5 MB · 500 dòng" onFileChange={chooseFile}
     beforeFile={
       <div className="space-y-3">
-        <AcademicScopeFields {...scope} disabled={!!pending} onChange={next => { setScope(next); resetPreview() }} />
+        <AcademicScopeFields
+          departmentId={effectiveDepartmentId}
+          majorId={scope.majorId}
+          lockDepartment={isDepartmentStaff}
+          disabled={!!pending || staffScopeMissing}
+          onChange={next => {
+            if (staffScopeMissing) return
+            const safeDepartmentId = isDepartmentStaff ? lockedDeptStr : next.departmentId
+            setScope({ departmentId: safeDepartmentId, majorId: next.majorId })
+            resetPreview()
+          }}
+        />
+        {isDepartmentStaff && lockedDeptStr && (
+          <p className="text-xs text-ink-muted">
+            Phạm vi Bộ môn được cố định theo đơn vị bạn phụ trách (V5-POL-03).
+          </p>
+        )}
+        {staffScopeMissing && (
+          <p role="alert" className="rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs text-status-warning-text">
+            Chưa xác định được phạm vi Khoa/Bộ môn được phân quyền cho tài khoản này nên chưa thể nhập danh sách sinh viên (V5-POL-03). Vui lòng liên hệ quản trị viên.
+          </p>
+        )}
         <div className="rounded-xl border border-hairline bg-canvas p-3 space-y-2 text-sm">
           <label className="flex items-start gap-2 text-ink">
             <input type="checkbox" checked={requireGoogleSso} disabled={!!pending} onChange={e => setRequireGoogleSso(e.target.checked)} />
@@ -142,7 +198,7 @@ export function StudentImportDialog({ onClose, onImported }: { onClose: () => vo
         )}
       </div>
     }
-    previewButtonLabel="Xem trước danh sách" previewDisabled={!file || !scope.majorId}
+    previewButtonLabel="Xem trước danh sách" previewDisabled={!file || !scope.majorId || staffScopeMissing}
     onPreview={() => void run('preview')} error={error}
     success={created === null ? null : requireGoogleSso
       ? `Đã tạo và tự động xác thực ${created} tài khoản sinh viên (chế độ Google SSO).`

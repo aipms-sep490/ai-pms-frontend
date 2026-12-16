@@ -99,6 +99,7 @@ export function ReportEvidenceBundlePanel({
   editable,
   disabled = false,
   routeBase,
+  attachmentCount,
   onAttachmentsCountChange,
   onMeetingMinutesCountChange,
   onDocumentAnnotationsChange,
@@ -109,12 +110,14 @@ export function ReportEvidenceBundlePanel({
   editable: boolean
   disabled?: boolean
   routeBase?: string
+  attachmentCount?: number
   onAttachmentsCountChange?: (count: number) => void
   onMeetingMinutesCountChange?: (count: number) => void
   onDocumentAnnotationsChange?: (items: ReportFileAnnotationItem[]) => void
   externalOpenRequest?: { fileId: number; annotationId?: number | null; seq: number } | null
 }) {
   const [loading, setLoading] = useState(true)
+  const [hasLoadedEvidence, setHasLoadedEvidence] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [attachedFiles, setAttachedFiles] = useState<ProjectFile[]>([])
   const [candidates, setCandidates] = useState<ProgressReportEvidenceCandidate[]>([])
@@ -202,6 +205,7 @@ export function ReportEvidenceBundlePanel({
       setAttachedFiles(files)
       setCandidates(cands)
       setMeetingMinutes(minutes)
+      setHasLoadedEvidence(true)
       onAttachmentsCountChange?.(files.length)
       const activePeriodMinutesCount = editable
         ? minutes.filter(m => m.inReportWindow || m.includedInBundle).length
@@ -233,6 +237,10 @@ export function ReportEvidenceBundlePanel({
       if (!signal?.aborted) setLoading(false)
     }
   }, [report.id, editable, onAttachmentsCountChange, onMeetingMinutesCountChange])
+
+  useEffect(() => {
+    setHasLoadedEvidence(false)
+  }, [report.id])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -366,6 +374,8 @@ export function ReportEvidenceBundlePanel({
     }
   }
 
+  const fallbackAttachmentCount = attachmentCount ?? report.attachmentCount ?? 0
+  const displayedAttachmentCount = hasLoadedEvidence ? attachedFiles.length : fallbackAttachmentCount
   const periodRange = `${formatReportDate(report.periodStart)} – ${formatReportDate(report.periodEnd)}`
 
   return (
@@ -394,8 +404,10 @@ export function ReportEvidenceBundlePanel({
               {editable ? inWindowMinutes.length : meetingMinutes.length} biên bản họp
             </span>
           )}
-          <span className={`report-evidence-count ${attachedFiles.length > 0 ? 'has-files' : ''}`}>
-            {attachedFiles.length} tệp đính kèm
+          <span className={`report-evidence-count ${displayedAttachmentCount > 0 ? 'has-files' : ''}`}>
+            {loading && !hasLoadedEvidence && displayedAttachmentCount === 0
+              ? 'Đang kiểm tra tệp…'
+              : `${displayedAttachmentCount} tệp đính kèm`}
           </span>
         </div>
       </div>
@@ -409,11 +421,28 @@ export function ReportEvidenceBundlePanel({
       {actionError && <p role="alert" className="report-notice report-notice--error report-evidence-alert">{actionError}</p>}
 
       {loading ? (
-        <p className="report-help">Đang tải danh sách minh chứng của báo cáo…</p>
+        <div role="status" aria-busy="true" className="space-y-2.5 py-1">
+          <p className="report-help">
+            {fallbackAttachmentCount > 0
+              ? `Đang tải danh sách minh chứng của báo cáo (${fallbackAttachmentCount} tệp đính kèm)…`
+              : 'Đang tải danh sách minh chứng của báo cáo…'}
+          </p>
+          <div className="space-y-2" aria-hidden="true">
+            <div className="h-12 w-full animate-pulse rounded-lg border border-hairline bg-canvas" />
+            {fallbackAttachmentCount > 1 && (
+              <div className="h-12 w-full animate-pulse rounded-lg border border-hairline bg-canvas" />
+            )}
+          </div>
+        </div>
       ) : loadError ? (
         <div className="report-evidence-error-row">
-          <p role="alert" className="report-validation">{loadError}</p>
-          <button type="button" className="report-button report-button--secondary" onClick={() => void loadEvidence()}>
+          <p role="alert" className="report-validation">
+            {loadError}
+            {!hasLoadedEvidence && fallbackAttachmentCount > 0
+              ? ` (Báo cáo hiện ghi nhận ${fallbackAttachmentCount} tệp đính kèm.)`
+              : ''}
+          </p>
+          <button type="button" className="report-button report-button--secondary min-h-10" onClick={() => void loadEvidence()}>
             Thử tải lại
           </button>
         </div>

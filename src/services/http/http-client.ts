@@ -1,6 +1,8 @@
 ﻿import { env } from '../../app/config/env'
 import type { ApiProblem } from '../../types/api.types'
 
+export const DEFAULT_HTTP_TIMEOUT_MS = 15_000
+
 export interface HttpRequestOptions {
   signal?: AbortSignal
   accessToken?: string
@@ -8,6 +10,12 @@ export interface HttpRequestOptions {
   skipAuthRefresh?: boolean
   /** Keep request alive across immediate page transitions (e.g. logout). */
   keepalive?: boolean
+  /**
+   * Optional per-request timeout in milliseconds.
+   * Non-upload JSON/GET requests default to 15s (`DEFAULT_HTTP_TIMEOUT_MS`).
+   * Pass `null` or `0` to disable timeout on long-running operations.
+   */
+  timeoutMs?: number | null
 }
 
 export interface HttpAuthenticationBridge {
@@ -218,6 +226,44 @@ export async function httpDelete<TResponse = void>(
   return send<TResponse>('DELETE', path, undefined, options)
 }
 
+function createTimeoutError(): HttpError {
+  return new HttpError(
+    'Yêu cầu vượt quá thời gian chờ phản hồi từ máy chủ. Vui lòng thử lại.',
+    408,
+    {
+      status: 408,
+      code: 'REQUEST_TIMEOUT',
+      errorCode: 'REQUEST_TIMEOUT',
+      title: 'Request Timeout',
+      retryable: true,
+    },
+  )
+}
+
+function raceWithAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise
+  if (signal.aborted) {
+    promise.catch(() => undefined)
+    return Promise.reject(signal.reason ?? new DOMException('The operation was aborted.', 'AbortError'))
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => {
+      reject(signal.reason ?? new DOMException('The operation was aborted.', 'AbortError'))
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort)
+        resolve(value)
+      },
+      (error) => {
+        signal.removeEventListener('abort', onAbort)
+        reject(error)
+      },
+    )
+  })
+}
+
 async function send<TResponse>(
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
@@ -227,6 +273,71 @@ async function send<TResponse>(
 ): Promise<TResponse> {
   const requestInit = createRequestInit(options)
   const isFormData = typeof FormData !== 'undefined' && body instanceof FormData
+  const effectiveTimeoutMs = options?.timeoutMs !== undefined
+    ? (options.timeoutMs && options.timeoutMs > 0 ? options.timeoutMs : null)
+    : (isFormData ? null : DEFAULT_HTTP_TIMEOUT_MS)
+
+  if (effectiveTimeoutMs !== null) {
+    const controller = new AbortController()
+    const callerSignal = options?.signal
+    let timedOut = false
+    let cleanedUp = false
+    const onCallerAbort = () => controller.abort(callerSignal?.reason)
+    if (callerSignal) {
+      if (callerSignal.aborted) {
+        controller.abort(callerSignal.reason)
+      } else {
+        callerSignal.addEventListener('abort', onCallerAbort, { once: true })
+      }
+    }
+    const timer = globalThis.setTimeout(() => {
+      timedOut = true
+      controller.abort(new DOMException('Request timeout', 'TimeoutError'))
+    }, effectiveTimeoutMs)
+    const cleanup = () => {
+      if (cleanedUp) return
+      cleanedUp = true
+      globalThis.clearTimeout(timer)
+      callerSignal?.removeEventListener('abort', onCallerAbort)
+    }
+
+    try {
+      const response = await fetch(resolveUrl(path), {
+        ...requestInit,
+        signal: controller.signal,
+        method,
+        headers: body === undefined || isFormData
+          ? requestInit.headers
+          : { ...requestInit.headers, 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
+      })
+
+      if (response.status === 401 && !options?.skipAuthRefresh && !hasRetriedAfterRefresh) {
+        const refreshedAccessToken = await raceWithAbort(refreshAccessToken(), controller.signal)
+        if (refreshedAccessToken) {
+          cleanup()
+          return send<TResponse>(
+            method,
+            path,
+            body,
+            { ...options, accessToken: refreshedAccessToken, skipAuthRefresh: true },
+            true,
+          )
+        }
+        return await raceWithAbort(readResponse<TResponse>(response), controller.signal)
+      }
+
+      return await raceWithAbort(readResponse<TResponse>(response), controller.signal)
+    } catch (error) {
+      if (timedOut && !callerSignal?.aborted) {
+        throw createTimeoutError()
+      }
+      throw error
+    } finally {
+      cleanup()
+    }
+  }
+
   const response = await fetch(resolveUrl(path), {
     ...requestInit,
     method,
@@ -237,7 +348,7 @@ async function send<TResponse>(
   })
 
   if (response.status === 401 && !options?.skipAuthRefresh && !hasRetriedAfterRefresh) {
-    const refreshedAccessToken = await refreshAccessToken()
+    const refreshedAccessToken = await raceWithAbort(refreshAccessToken(), options?.signal)
     if (refreshedAccessToken) {
       return send<TResponse>(
         method,
@@ -249,7 +360,7 @@ async function send<TResponse>(
     }
   }
 
-  return readResponse<TResponse>(response)
+  return await raceWithAbort(readResponse<TResponse>(response), options?.signal)
 }
 
 export async function refreshAccessToken(): Promise<string | null> {

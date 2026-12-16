@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { AuthSessionContext, type AuthSessionContextValue } from '../auth/context/auth-session-context'
 
 const api = vi.hoisted(() => ({ getLockedFinalSubmission: vi.fn(), downloadLockedFile: vi.fn() }))
 const checklistsApi = vi.hoisted(() => ({ getPreDefenseLockStatus: vi.fn() }))
@@ -12,12 +13,21 @@ import { FinalSubmissionViewerPage } from './FinalSubmissionPage'
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 describe('FinalSubmissionViewerPage', () => {
-  it('returns from evidence to the scoring assignment that opened it', async () => {
+  it('uses configured V5.2 back navigation instead of legacy /evaluator/ redirects', async () => {
     api.getLockedFinalSubmission.mockResolvedValue(null)
     checklistsApi.getPreDefenseLockStatus.mockResolvedValue(null)
-    render(<MemoryRouter initialEntries={[{ pathname: '/evaluator/projects/9/final-submission', state: { assignmentReturn: '/evaluator/assignments/41' } }]}><Routes><Route path="/evaluator/projects/:projectId/final-submission" element={<FinalSubmissionViewerPage backTo="/evaluator/workspace" />} /></Routes></MemoryRouter>)
+    render(
+      <MemoryRouter initialEntries={['/supervisor/projects/9/final-submission']}>
+        <Routes>
+          <Route
+            path="/supervisor/projects/:projectId/final-submission"
+            element={<FinalSubmissionViewerPage backTo="/supervisor/projects/9/workspace" backLabel="Tổng quan đồ án" />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    )
     await screen.findByText('Đồ án chưa hoàn tất xác nhận phiên bản cuối kỳ.')
-    expect(screen.getByRole('link', { name: 'Quay lại chấm điểm' }).getAttribute('href')).toBe('/evaluator/assignments/41')
+    expect(screen.getByRole('link', { name: 'Tổng quan đồ án' }).getAttribute('href')).toBe('/supervisor/projects/9/workspace')
   })
   it('renders only the immutable package snapshot for an authorized reader', async () => {
     api.getLockedFinalSubmission.mockResolvedValue({ id: 7, projectId: 9, projectPeriodId: 3, status: 'LOCKED', isLocked: true, submittedBy: 2, submittedAt: '2026-09-28T00:00:00Z', deadline: '2026-09-29T00:00:00Z', notes: 'Final review complete', items: [{ deliverableVersionId: 11, deliverableId: 4, title: 'Báo cáo cuối', versionNumber: 2, statusAtSubmission: 'ACCEPTED', wasRequired: true, files: [{ id: 21, fileName: 'final.pdf', contentType: 'application/pdf', sizeBytes: 2048 }] }] })
@@ -69,7 +79,7 @@ describe('FinalSubmissionViewerPage', () => {
     expect(screen.queryByText('Chưa có hồ sơ bàn giao cuối đã xác nhận')).toBeNull()
   })
 
-  it('displays Mentor MKT review panel when mentorReviewActions is enabled and PENDING_MENTOR_CHECK', async () => {
+  it('displays dynamic Mentor discipline review panel when mentorReviewActions is enabled and PENDING_MENTOR_CHECK', async () => {
     api.getLockedFinalSubmission.mockResolvedValue(null)
     checklistsApi.getPreDefenseLockStatus.mockResolvedValue({
       projectId: 9,
@@ -77,11 +87,48 @@ describe('FinalSubmissionViewerPage', () => {
       lockWorkflowStatus: 'PENDING_MENTOR_CHECK',
       lockRequestedAt: '2026-12-02T08:23:32Z',
       draftConcurrencyToken: 'tok-m1',
+      mentorReviews: [
+        {
+          reviewId: 101,
+          reviewerUserId: 7,
+          reviewerName: 'TS. Nguyễn SE',
+          majorId: 1,
+          majorCode: 'SE',
+          majorName: 'Kỹ thuật phần mềm',
+          decision: 'PENDING',
+          concurrencyToken: 'rev-tok-101',
+        },
+      ],
       draftItems: [],
     })
-    render(<MemoryRouter initialEntries={['/lecturer/projects/9/final-submission']}><Routes><Route path="/lecturer/projects/:projectId/final-submission" element={<FinalSubmissionViewerPage mentorReviewActions />} /></Routes></MemoryRouter>)
-    expect(await screen.findByText('Kiểm tra phần Marketing (Cố vấn chuyên ngành)')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Xác nhận phần Marketing đạt' })).toBeTruthy()
+    const mentorAuth: AuthSessionContextValue = {
+      session: {
+        accessToken: 'tok',
+        tokenType: 'Bearer',
+        expiresAtUtc: '2026-12-31T00:00:00Z',
+        refreshToken: 'ref',
+        refreshTokenExpiresAtUtc: '2026-12-31T00:00:00Z',
+        user: { id: 7, email: 'se.mentor@fpt.edu.vn', fullName: 'TS. Nguyễn SE', roles: ['LECTURER'] },
+      },
+      status: 'authenticated',
+      error: null,
+      login: vi.fn(),
+      refreshProfile: vi.fn(),
+      logout: vi.fn(),
+      restoreSession: vi.fn(),
+    }
+    render(
+      <AuthSessionContext.Provider value={mentorAuth}>
+        <MemoryRouter initialEntries={['/lecturer/projects/9/final-submission']}>
+          <Routes>
+            <Route path="/lecturer/projects/:projectId/final-submission" element={<FinalSubmissionViewerPage mentorReviewActions />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthSessionContext.Provider>,
+    )
+    expect(await screen.findByText('Kiểm tra phần Kỹ thuật phần mềm (Cố vấn chuyên ngành)')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Xác nhận phần Kỹ thuật phần mềm đạt' })).toBeTruthy()
+    expect(api.getLockedFinalSubmission).not.toHaveBeenCalled()
   })
 
   it('deduplicates ColdManifest SHA-256 and override metadata when PreDefenseLockPanel is shown for a COMPLETED project', async () => {

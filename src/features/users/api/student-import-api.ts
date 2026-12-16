@@ -23,5 +23,5 @@ export const commitStudentImport = (
       ...(options?.requireGoogleSso !== undefined ? { requireGoogleSso: options.requireGoogleSso } : {}),
       ...(options?.markProfilesVerified !== undefined ? { markProfilesVerified: options.markProfilesVerified } : {}),
     },
-    { accessToken, signal },
+    { accessToken, signal, timeoutMs: null },
   )

@@ -21,6 +21,7 @@ import { WeeklyFocusComparisonCard } from './components/WeeklyFocusComparisonCar
 import { ReportAiSummary } from '../ai/components/ReportAiSummary'
 import { HistoryTimeline } from '../../components/ui/HistoryTimeline'
 import { env } from '../../app/config/env'
+import { resolveMajorDisplayName } from '../../shared/major-labels'
 import type { PagedResult } from '../../types/backend'
 
 const QUICK_SUPERVISOR_FEEDBACKS: ReadonlyArray<string> = [
@@ -89,6 +90,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
   const readOnly = Boolean(access.readOnly)
   const createReportCap = executionCapabilities?.get('create_progress_report')
   const canCreate = actor === 'student' && createReportCap?.allowed === true
+  const canCreateInCreateMode = create && canCreate
   const createReportBlockedMessage = project.status === 'FINAL_SUBMISSION'
     ? 'Đồ án đã khóa bàn giao cuối kỳ (FINAL_SUBMISSION) nên tạm khóa tạo báo cáo tiến độ mới. Nếu cần tiếp tục thực hiện, Khoa/Bộ môn cần mở lại hồ sơ (Reopen) tại trang Gói bàn giao cuối.'
     : project.status === 'COMPLETED' || project.status === 'ARCHIVED'
@@ -167,7 +169,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
     setLoading(true)
     setLoadError('')
 
-    if (create && !canCreate) {
+    if (create && !canCreateInCreateMode) {
       setLoading(false)
       return
     }
@@ -236,7 +238,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
     })
 
     return () => controller.abort()
-  }, [actor, canCreate, create, id, project.id, revision])
+  }, [actor, canCreateInCreateMode, create, id, project.id, revision])
 
   async function mutate(action: () => Promise<void>) {
     if (locked.current) return
@@ -497,13 +499,27 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
           <div className="report-feedback-history">
             <HistoryTimeline
               label="Lịch sử phản hồi"
-              emptyLabel="Chưa có phản hồi. Phản hồi của GVHD sẽ xuất hiện tại đây."
-              items={report.feedbacks.map((item) => ({
-                at: item.createdAt,
-                actor: item.supervisorName,
-                action: 'Phản hồi của GVHD',
-                note: item.feedbackText,
-              }))}
+              emptyLabel="Chưa có phản hồi. Phản hồi của giảng viên sẽ xuất hiện tại đây."
+              items={report.feedbacks.map((item) => {
+                const normalizedRole = item.supervisorRole?.trim().toUpperCase()
+                const action = normalizedRole === 'PRIMARY' ? (
+                  <span className="inline-flex items-center rounded-full border border-primary/25 bg-primary-subtle px-2 py-0.5 text-xs font-semibold text-primary">
+                    GVHD Chính
+                  </span>
+                ) : normalizedRole === 'DISCIPLINE_MENTOR' || normalizedRole === 'MENTOR' ? (
+                  <span className="inline-flex items-center rounded-full border border-status-warning-border bg-status-warning-bg px-2 py-0.5 text-xs font-semibold text-status-warning-text">
+                    {resolveMajorDisplayName(item) ? `Cố vấn ${resolveMajorDisplayName(item)}` : 'Cố vấn chuyên ngành'}
+                  </span>
+                ) : (
+                  'Phản hồi giảng viên'
+                )
+                return {
+                  at: item.createdAt,
+                  actor: item.supervisorName,
+                  action,
+                  note: item.feedbackText,
+                }
+              })}
             />
           </div>
         )}
@@ -761,6 +777,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                   editable={actor === 'student' && report.status === 'DRAFT'}
                   disabled={busy}
                   routeBase={routeBase}
+                  attachmentCount={report.attachmentCount}
                   onAttachmentsCountChange={handleAttachmentsCountChange}
                   onMeetingMinutesCountChange={handleMeetingMinutesCountChange}
                   onDocumentAnnotationsChange={handleDocumentAnnotationsChange}

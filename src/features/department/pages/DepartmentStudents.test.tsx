@@ -196,6 +196,21 @@ describe('DepartmentStudentsPage', () => {
     expect(await screen.findByText(/Đã xuất danh sách sinh viên Khoa/)).toBeTruthy()
     expect(mocks.exportDepartmentStudents).toHaveBeenCalledOnce()
   })
+
+  it('opens StudentImportDialog locked to the department scope from /department/students (T05)', async () => {
+    render(
+      <MemoryRouter initialEntries={['/department/students']}>
+        <DepartmentStudentsPage />
+      </MemoryRouter>,
+    )
+
+    await screen.findByText('Nguyễn Minh Quân')
+    fireEvent.click(screen.getByRole('button', { name: /Nhập tài khoản SV/ }))
+    expect(await screen.findByRole('heading', { name: 'Nhập tài khoản sinh viên từ Excel' })).toBeTruthy()
+    const deptSelect = screen.getByLabelText('Bộ môn') as HTMLSelectElement
+    await waitFor(() => expect(deptSelect.value).toBe('2'))
+    expect(deptSelect.disabled).toBe(true)
+  })
 })
 
 describe('DepartmentStudentDetailPage', () => {

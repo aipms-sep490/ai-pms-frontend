@@ -70,4 +70,48 @@ describe('Team workspace cleanup', () => {
     expect(await screen.findByText('Đang lập nhóm')).toBeTruthy()
     expect(screen.queryByText(/kiện toàn/i)).toBeNull()
   })
+
+  it('hides "Bắt đầu tạo nhóm ngay" when permissions.canCreateTeam is false (N1 registration window locked — T05)', async () => {
+    mocks.getMajors.mockResolvedValue([])
+    const noTeamBase = {
+      ...locked,
+      team: null,
+      rosterLocked: false,
+      candidates: { items: [], page: 1, pageSize: 12, totalCount: 0, totalPages: 0 },
+      candidateSearch: '',
+      isLoadingCandidates: false,
+      setCandidateSearch: vi.fn(),
+      setCandidatePage: vi.fn(),
+      retryCandidates: vi.fn(),
+    }
+    mocks.useTeamManagement.mockReturnValue({
+      ...noTeamBase,
+      permissions: { canCreateTeam: false },
+      teamActions: { actions: [{ code: 'create_team', allowed: false, reasons: ['REGISTRATION_WINDOW_CLOSED'] }] },
+    })
+
+    const { unmount } = render(<MemoryRouter><TeamManagementPage /></MemoryRouter>)
+    expect(await screen.findByText('Bạn chưa tham gia nhóm đồ án nào')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Bắt đầu tạo nhóm ngay/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Thành lập Nhóm Mới/i })).toBeNull()
+    expect(screen.getByText(/Đợt đăng ký nhóm \(N1\) hiện chưa mở hoặc đã khóa/i)).toBeTruthy()
+    unmount()
+
+    mocks.useTeamManagement.mockReturnValue({
+      ...noTeamBase,
+      permissions: { canCreateTeam: false },
+      teamActions: { actions: [{ code: 'create_team', allowed: false, reasons: ['QUALIFICATION_NOT_VERIFIED'] }] },
+    })
+    const { unmount: unmountQual } = render(<MemoryRouter><TeamManagementPage /></MemoryRouter>)
+    expect(await screen.findByText(/đủ điều kiện làm đồ án của bạn chưa được xác minh/i)).toBeTruthy()
+    expect(screen.queryByText(/Đợt đăng ký nhóm \(N1\)/i)).toBeNull()
+    unmountQual()
+
+    mocks.useTeamManagement.mockReturnValue({
+      ...noTeamBase,
+      permissions: { canCreateTeam: true },
+    })
+    render(<MemoryRouter><TeamManagementPage /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: /Bắt đầu tạo nhóm ngay/i })).toBeTruthy()
+  })
 })
