@@ -14,8 +14,10 @@ export interface DocumentPreviewModalProps {
   contentType?: string
   loadBlob: (signal?: AbortSignal) => Promise<Blob>
   loadSafePreview?: (signal?: AbortSignal) => Promise<OfficePreview>
+  loadStreamPdf?: (signal?: AbortSignal) => Promise<Blob>
   onDownload?: () => Promise<void> | void
   annotationContext?: DocumentAnnotationContext
+  preferPdfJsViewer?: boolean
 }
 
 type PreviewCategory = 'pdf' | 'image' | 'code' | 'office' | 'archive' | 'other'
@@ -62,8 +64,10 @@ export function DocumentPreviewModal({
   contentType,
   loadBlob,
   loadSafePreview,
+  loadStreamPdf,
   onDownload,
   annotationContext,
+  preferPdfJsViewer = false,
 }: DocumentPreviewModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [blob, setBlob] = useState<Blob | null>(null)
@@ -86,13 +90,18 @@ export function DocumentPreviewModal({
   // on the file identity (fileName/contentType) instead, which still re-fetches when the file changes.
   const loadBlobRef = useRef(loadBlob)
   const loadSafePreviewRef = useRef(loadSafePreview)
+  const loadStreamPdfRef = useRef(loadStreamPdf)
 
   useEffect(() => {
     loadBlobRef.current = loadBlob
     loadSafePreviewRef.current = loadSafePreview
-  }, [loadBlob, loadSafePreview])
+    loadStreamPdfRef.current = loadStreamPdf
+  }, [loadBlob, loadSafePreview, loadStreamPdf])
 
   const category = getFileCategory(fileName, contentType)
+  const hasAnnotationContext = Boolean(annotationContext)
+  const hasStreamPdf = Boolean(loadStreamPdf)
+  const usePdfJsViewer = hasAnnotationContext || preferPdfJsViewer
 
   // Dialog open/close lifecycle
   useEffect(() => {
@@ -137,7 +146,9 @@ export function DocumentPreviewModal({
     setError(null)
     setBlob(null)
     setUrl(null)
+    setOfficePdfBlob(null)
     setOfficePdfUrl(null)
+    setOfficeStreamLoading(false)
     setTextContent(null)
     setOfficePreview(null)
     setOfficeError(null)
@@ -157,8 +168,69 @@ export function DocumentPreviewModal({
       return
     }
 
-    // When a server-cached safe-preview endpoint is supplied for Office or ZIP files,
-    // fetch it directly without downloading and re-uploading via POST /files/office-preview!
+    // For Office documents with an annotation context or explicit PDF stream loader,
+    // automatically render faithful PDF via Gotenberg first so users immediately get the
+    // V5.3 viewer (layout-accurate pages + inline highlighting), falling back to safe-preview
+    // only if PDF conversion fails.
+    const canAutoStreamOfficePdf =
+      category === 'office'
+      && OFFICE_PDF_PREVIEW_EXTENSIONS.test(fileName)
+      && (hasStreamPdf || (hasAnnotationContext && fileId != null))
+
+    if (canAutoStreamOfficePdf) {
+      const fetchPdf = loadStreamPdfRef.current
+        ? loadStreamPdfRef.current(controller.signal)
+        : fetchFileStreamPdf(Number(fileId), controller.signal)
+      fetchPdf
+        .then((rawPdf) => {
+          if (!active) return
+          if (!rawPdf || rawPdf.size === 0) throw new Error('Empty PDF stream response')
+          const displayPdf = rawPdf.type === 'application/pdf'
+            ? rawPdf
+            : new Blob([rawPdf], { type: 'application/pdf' })
+          setOfficePdfBlob(displayPdf)
+          const pdfUrl = URL.createObjectURL(displayPdf)
+          officePdfUrlRef.current = pdfUrl
+          setOfficePdfUrl(pdfUrl)
+        })
+        .catch(async (streamErr) => {
+          if (!active || controller.signal.aborted) return
+          if (loadSafePreviewRef.current) {
+            try {
+              const preview = await loadSafePreviewRef.current(controller.signal)
+              if (active) setOfficePreview(preview)
+              return
+            } catch (safeErr) {
+              if (!active || controller.signal.aborted) return
+              setError(
+                humanizeHttpError(
+                  safeErr,
+                  'Không thể tải bản xem trước an toàn của tài liệu. Hãy tải bản gốc về máy.',
+                ),
+              )
+              return
+            }
+          }
+          setOfficeError(
+            humanizeHttpError(
+              streamErr,
+              'Chưa tạo được bản xem trước định dạng PDF cho tệp này. Bạn có thể tải bản gốc về máy.',
+            ),
+          )
+        })
+        .finally(() => {
+          if (active) setLoading(false)
+        })
+      return () => {
+        active = false
+        controller.abort()
+        if (objectUrlRef.current) { URL.revokeObjectURL(objectUrlRef.current); objectUrlRef.current = null }
+        if (officePdfUrlRef.current) { URL.revokeObjectURL(officePdfUrlRef.current); officePdfUrlRef.current = null }
+      }
+    }
+
+    // When a server-cached safe-preview endpoint is supplied for Office (without stream-pdf)
+    // or ZIP files, fetch it directly without downloading and re-uploading via POST /files/office-preview.
     if ((category === 'office' || isZipPreviewable) && loadSafePreviewRef.current) {
       loadSafePreviewRef.current(controller.signal)
         .then((preview) => {
@@ -258,7 +330,7 @@ export function DocumentPreviewModal({
         officePdfUrlRef.current = null
       }
     }
-  }, [open, fileId, fileName, fileSize, contentType, category])
+  }, [open, fileId, fileName, fileSize, contentType, category, hasAnnotationContext, hasStreamPdf])
 
   // Handle direct download
   const handleDownload = async () => {
@@ -366,15 +438,21 @@ export function DocumentPreviewModal({
             </>
           )}
 
-          {category === 'office' && !officePdfBlob && fileId && OFFICE_PDF_PREVIEW_EXTENSIONS.test(fileName) && (
+          {category === 'office' && !loading && !officePdfBlob && (hasStreamPdf || fileId != null) && OFFICE_PDF_PREVIEW_EXTENSIONS.test(fileName) && (
             <button
               type="button"
               className="doc-preview-btn"
               disabled={officeStreamLoading}
               onClick={() => {
                 setOfficeStreamLoading(true)
-                void fetchFileStreamPdf(Number(fileId))
-                  .then(pdfBlob => {
+                const fetchPdf = loadStreamPdfRef.current
+                  ? loadStreamPdfRef.current()
+                  : fetchFileStreamPdf(Number(fileId))
+                void fetchPdf
+                  .then(rawPdf => {
+                    const pdfBlob = rawPdf.type === 'application/pdf'
+                      ? rawPdf
+                      : new Blob([rawPdf], { type: 'application/pdf' })
                     setOfficePdfBlob(pdfBlob)
                     const nextPdfUrl = URL.createObjectURL(pdfBlob)
                     if (officePdfUrlRef.current) URL.revokeObjectURL(officePdfUrlRef.current)
@@ -456,7 +534,7 @@ export function DocumentPreviewModal({
         {!loading && !error && (
           <>
             {category === 'pdf' && (
-              annotationContext && blob ? (
+              usePdfJsViewer && blob ? (
                 <div className="flex h-full min-h-0 w-full flex-1 flex-col p-2">
                   <AnnotatableDocumentViewer
                     mode="pdf"
@@ -508,7 +586,7 @@ export function DocumentPreviewModal({
             )}
 
             {category === 'office' && (officePdfBlob || officePdfUrl) && (
-              annotationContext && officePdfBlob ? (
+              usePdfJsViewer && officePdfBlob ? (
                 <div className="flex h-full min-h-0 w-full flex-1 flex-col p-2">
                   <AnnotatableDocumentViewer
                     mode="pdf"

@@ -22,7 +22,7 @@ function getFileIcon(name: string): string {
   return 'draft'
 }
 
-export function TaskEvidenceAndComments({ taskId, canAddEvidence, onSuspendParentModal }: { taskId: number; projectId: number; majors: Array<{ majorId: number; majorCode: string; majorName: string }>; mentorMajorId: number | null; canAddEvidence: boolean; onSuspendParentModal?: (suspended: boolean) => void }) {
+export function TaskEvidenceAndComments({ taskId, projectId, canAddEvidence, onSuspendParentModal }: { taskId: number; projectId: number; majors: Array<{ majorId: number; majorCode: string; majorName: string }>; mentorMajorId: number | null; canAddEvidence: boolean; onSuspendParentModal?: (suspended: boolean) => void }) {
   const [selectedFileName, setSelectedFileName] = useState('')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [uploadPolicy, setUploadPolicy] = useState<UploadPolicy | null>(null)
@@ -196,6 +196,13 @@ export function TaskEvidenceAndComments({ taskId, canAddEvidence, onSuspendParen
         contentType={preview.kind === 'local' ? preview.file.type : preview.file.contentType}
         loadBlob={signal => preview.kind === 'local' ? Promise.resolve(preview.file) : api.downloadTaskEvidence(preview.file.id, signal)}
         loadSafePreview={preview.kind === 'stored' ? signal => getFileSafePreview(preview.file.id, signal) : undefined}
+        annotationContext={preview.kind === 'stored' ? {
+          projectId,
+          targetType: 'PROJECT_FILE',
+          targetId: preview.file.id,
+          fileVersion: 1,
+        } : undefined}
+        preferPdfJsViewer
         onDownload={preview.kind === 'stored' ? () => download(preview.file) : undefined}
         onClose={() => setPreview(null)}
       />,

@@ -942,6 +942,12 @@ function DeliverablesView() {
               : api.downloadDeliverableFile(previewTarget.id, signal)
           }}
           loadSafePreview={signal => getFileSafePreview(previewTarget.id, signal)}
+          annotationContext={{
+            projectId: project.id,
+            targetType: 'PROJECT_FILE',
+            targetId: previewTarget.id,
+            fileVersion: 1,
+          }}
           onDownload={() => download(previewTarget)}
           onClose={() => setPreviewTarget(null)}
         />

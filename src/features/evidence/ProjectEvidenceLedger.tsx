@@ -197,14 +197,14 @@ function EvidenceLedger({ projectId, projectLabel, routeBase, majors = [], locke
       )}
       {loading && <ListLoading label="Đang tải minh chứng…" />}
       {!loading && !error && result && visibleItems.length === 0 && <div className="p-6 text-center text-sm text-ink-soft"><h2 className="font-semibold text-ink">Chưa có minh chứng phù hợp</h2><p className="mt-1 leading-6 text-ink-muted">Hãy thử điều chỉnh bộ lọc. Trạng thái xác minh được lấy trực tiếp từ hệ thống.</p></div>}
-      {!loading && !error && visibleItems.length > 0 ? <EvidenceList items={visibleItems} majorMap={majorMap} routeBase={routeBase} actor={actor} onReviewed={() => void load()} /> : null}
+      {!loading && !error && visibleItems.length > 0 ? <EvidenceList projectId={projectId} items={visibleItems} majorMap={majorMap} routeBase={routeBase} actor={actor} onReviewed={() => void load()} /> : null}
     </section>
 
     {!loading && !error && result && result.totalPages > 1 && <nav aria-label="Phân trang minh chứng" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-card p-4 text-sm"><button type="button" disabled={page <= 1} onClick={() => setPage(current => current - 1)} className="min-h-11 whitespace-nowrap rounded-lg border border-hairline px-4 font-semibold text-primary disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Trang trước</button><span aria-live="polite">Trang {page} / {totalPages} · {result.totalCount} minh chứng</span><button type="button" disabled={page >= totalPages} onClick={() => setPage(current => current + 1)} className="min-h-11 whitespace-nowrap rounded-lg border border-hairline px-4 font-semibold text-primary disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Trang sau</button></nav>}
   </WorkspacePage>
 }
 
-function EvidenceList({ items, majorMap, routeBase, actor, onReviewed }: { items: ProjectEvidence[]; majorMap: Record<number, string>; routeBase: string; actor?: 'student' | 'supervisor' | 'mentor' | 'reviewer'; onReviewed: () => void }) {
+function EvidenceList({ projectId, items, majorMap, routeBase, actor, onReviewed }: { projectId: number; items: ProjectEvidence[]; majorMap: Record<number, string>; routeBase: string; actor?: 'student' | 'supervisor' | 'mentor' | 'reviewer'; onReviewed: () => void }) {
   const [previewTarget, setPreviewTarget] = useState<{ fileName: string; apiPath: string } | null>(null)
   const downloadApiPath = async (apiPath: string, fileName: string) => {
     const blob = await httpGetBlob(apiPath.startsWith('/api/v1/') ? apiPath.slice('/api/v1'.length) : apiPath)
@@ -283,6 +283,13 @@ function EvidenceList({ items, majorMap, routeBase, actor, onReviewed }: { items
           fileName={previewTarget.fileName}
           loadBlob={(signal) => httpGetBlob(previewTarget.apiPath.startsWith('/api/v1/') ? previewTarget.apiPath.slice('/api/v1'.length) : previewTarget.apiPath, { signal })}
           loadSafePreview={matchedFileId != null ? (signal) => getFileSafePreview(matchedFileId, signal) : undefined}
+          annotationContext={matchedFileId != null ? {
+            projectId,
+            targetType: 'PROJECT_FILE',
+            targetId: matchedFileId,
+            fileVersion: 1,
+          } : undefined}
+          preferPdfJsViewer
           onDownload={() => void downloadApiPath(previewTarget.apiPath, previewTarget.fileName)}
           onClose={() => setPreviewTarget(null)}
         />

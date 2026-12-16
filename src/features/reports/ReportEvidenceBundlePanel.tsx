@@ -730,6 +730,12 @@ export function ReportEvidenceBundlePanel({
           contentType={previewTarget.contentType}
           loadBlob={(signal) => fetchFileViaPreviewToken(previewTarget.id, signal)}
           loadSafePreview={(signal) => getFileSafePreview(previewTarget.id, signal)}
+          annotationContext={{
+            projectId: report.projectId,
+            targetType: 'PROJECT_FILE',
+            targetId: previewTarget.id,
+            fileVersion: 1,
+          }}
           onDownload={() => void saveProjectFile({
             id: previewTarget.id,
             parentType: 'REPORT',

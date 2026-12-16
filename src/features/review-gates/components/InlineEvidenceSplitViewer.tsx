@@ -63,7 +63,29 @@ export function InlineEvidenceSplitViewer({
 
     const load = async () => {
       try {
-        if (category === 'office' || category === 'archive') {
+        if (category === 'office') {
+          try {
+            const pdfBlob = await fetchGateEvidenceStreamPdf(
+              target.projectId, target.gateCode, target.requirementId, target.version, controller.signal,
+            )
+            if (!active) return
+            if (pdfBlob && pdfBlob.size > 0) {
+              const displayPdf = pdfBlob.type === 'application/pdf'
+                ? pdfBlob
+                : new Blob([pdfBlob], { type: 'application/pdf' })
+              setOfficePdfBlob(displayPdf)
+              return
+            }
+          } catch {
+            if (!active || controller.signal.aborted) return
+          }
+          const preview = await getEvidenceSafePreview(
+            target.projectId, target.gateCode, target.requirementId, target.version, controller.signal,
+          )
+          if (active) setOfficePreview(preview)
+          return
+        }
+        if (category === 'archive') {
           const preview = await getEvidenceSafePreview(
             target.projectId, target.gateCode, target.requirementId, target.version, controller.signal,
           )
@@ -147,7 +169,7 @@ export function InlineEvidenceSplitViewer({
           <p className="truncate text-xs text-ink-muted">{target.filename} · v{target.version}</p>
         </div>
         <div className="flex items-center gap-1.5">
-          {category === 'office' && !officePdfBlob && (
+          {category === 'office' && !loading && !officePdfBlob && (
             <button
               type="button"
               disabled={officePdfLoading}

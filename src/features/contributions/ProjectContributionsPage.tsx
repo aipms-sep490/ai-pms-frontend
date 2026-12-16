@@ -480,6 +480,13 @@ export function ProjectContributionsPage() {
               fileName={previewEvidenceFile.fileName}
               loadBlob={(signal) => downloadProjectFile(previewEvidenceFile.id, signal)}
               loadSafePreview={(signal) => getFileSafePreview(previewEvidenceFile.id, signal)}
+              annotationContext={projectId ? {
+                projectId,
+                targetType: 'PROJECT_FILE',
+                targetId: previewEvidenceFile.id,
+                fileVersion: 1,
+              } : undefined}
+              preferPdfJsViewer
               onDownload={() => void downloadEvidenceFile(previewEvidenceFile.id, previewEvidenceFile.fileName)}
               onClose={() => setPreviewEvidenceFile(null)}
             />

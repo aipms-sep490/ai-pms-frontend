@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { DocumentPreviewModal } from '../../../components/ui/DocumentPreviewModal'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { downloadReviewGateEvidence, fetchEvidenceViaPreviewToken, getEvidenceSafePreview } from '../api/review-gates-api'
+import { fetchGateEvidenceStreamPdf } from '../../../services/api/document-annotations.api'
 import type { StudentGateRequirement } from '../types/review-gates.types'
 import { evidenceLinkLabel, isLinkArtifact, safeEvidenceLink } from '../utils/evidence-link'
 import { displayLabel } from '../../../components/ui/display-label'
@@ -96,6 +97,14 @@ export function EvidenceDownloadButton({ projectId, gateCode, requirement }: {
         contentType={artifact.contentType}
         loadBlob={(signal) => fetchEvidenceViaPreviewToken(projectId, gateCode, requirement.id, artifact.version, signal)}
         loadSafePreview={(signal) => getEvidenceSafePreview(projectId, gateCode, requirement.id, artifact.version, signal)}
+        loadStreamPdf={(signal) => fetchGateEvidenceStreamPdf(projectId, gateCode, requirement.id, artifact.version, signal)}
+        annotationContext={{
+          projectId: Number(projectId),
+          targetType: 'GATE_EVIDENCE',
+          targetId: Number(requirement.id),
+          fileVersion: artifact.version,
+          gateCode,
+        }}
         onDownload={() => void download()}
         onClose={() => setPreviewOpen(false)}
       />

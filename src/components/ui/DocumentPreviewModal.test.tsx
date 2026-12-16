@@ -7,7 +7,15 @@ const office = vi.hoisted(() => ({
   previewOfficeFile: vi.fn(),
   previewOfficeAsPdf: vi.fn(),
 }))
+const annotationsApi = vi.hoisted(() => ({
+  fetchFileStreamPdf: vi.fn(),
+  listDocumentAnnotations: vi.fn().mockResolvedValue({
+    draftCount: 0, openCount: 0, resolvedCount: 0, verifiedCount: 0, reopenedCount: 0, items: [],
+  }),
+  getDocumentRevisionChecklist: vi.fn().mockResolvedValue(null),
+}))
 vi.mock('../../services/api/office-preview.api', () => office)
+vi.mock('../../services/api/document-annotations.api', () => annotationsApi)
 
 describe('getFileCategory', () => {
   it('identifies PDF, images, code, and office documents', () => {
@@ -25,6 +33,8 @@ describe('DocumentPreviewModal', () => {
     office.previewOfficeFile.mockReset()
     office.previewOfficeAsPdf.mockReset()
     office.previewOfficeAsPdf.mockRejectedValue(new Error('pdf preview disabled'))
+    annotationsApi.fetchFileStreamPdf.mockReset()
+    annotationsApi.listDocumentAnnotations.mockClear()
     vi.stubGlobal('URL', {
       ...URL,
       createObjectURL: vi.fn(() => 'blob:mock-url'),
@@ -322,5 +332,63 @@ describe('DocumentPreviewModal', () => {
     expect(document.body.style.overflow).toBe('auto')
     unmount()
     document.body.style.overflow = ''
+  })
+
+  it('auto-streams Office documents as faithful PDF in the V5.3 viewer when annotationContext is supplied', async () => {
+    const loadBlob = vi.fn()
+    const loadSafePreview = vi.fn()
+    annotationsApi.fetchFileStreamPdf.mockResolvedValueOnce(new Blob(['%PDF-1.7'], { type: 'application/pdf' }))
+
+    render(
+      <DocumentPreviewModal
+        open
+        fileId={501}
+        onClose={vi.fn()}
+        fileName="spec-v53.docx"
+        fileSize={102400}
+        loadBlob={loadBlob}
+        loadSafePreview={loadSafePreview}
+        annotationContext={{
+          projectId: 120017,
+          targetType: 'PROJECT_FILE',
+          targetId: 501,
+          fileVersion: 1,
+        }}
+      />,
+    )
+
+    expect(await screen.findByLabelText('Nội dung tài liệu spec-v53.docx')).toBeTruthy()
+    expect(annotationsApi.fetchFileStreamPdf).toHaveBeenCalledWith(501, expect.any(AbortSignal))
+    expect(loadSafePreview).not.toHaveBeenCalled()
+    expect(screen.queryByText(/Nội dung xem nhanh chỉ đọc/)).toBeNull()
+  })
+
+  it('falls back seamlessly to loadSafePreview when Office PDF streaming fails', async () => {
+    const loadBlob = vi.fn()
+    const loadStreamPdf = vi.fn().mockRejectedValueOnce(new Error('Gotenberg unavailable'))
+    const loadSafePreview = vi.fn().mockResolvedValueOnce({
+      kind: 'DOCX_TEXT',
+      paragraphs: ['Nội dung dự phòng khi Gotenberg tạm bận'],
+      sheets: [],
+      truncated: false,
+    })
+
+    render(
+      <DocumentPreviewModal
+        open
+        fileId={502}
+        onClose={vi.fn()}
+        fileName="fallback-doc.docx"
+        fileSize={51200}
+        loadBlob={loadBlob}
+        loadStreamPdf={loadStreamPdf}
+        loadSafePreview={loadSafePreview}
+      />,
+    )
+
+    expect(await screen.findByText('Nội dung dự phòng khi Gotenberg tạm bận')).toBeTruthy()
+    expect(loadStreamPdf).toHaveBeenCalledTimes(1)
+    expect(loadSafePreview).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: /Mở PDF & Tô đen/ })).toBeTruthy()
   })
 })

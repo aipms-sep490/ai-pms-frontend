@@ -13,6 +13,7 @@ import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { HttpError } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { downloadReviewGateEvidence, fetchEvidenceViaPreviewToken, getEvidenceSafePreview } from '../api/review-gates-api'
+import { fetchGateEvidenceStreamPdf } from '../../../services/api/document-annotations.api'
 import { EvidenceDownloadButton } from './EvidenceDownloadButton'
 import { InlineEvidenceSplitViewer, type SplitViewTarget } from './InlineEvidenceSplitViewer'
 import { downloadDepartmentDocument } from '../../department-documents/department-documents-api'
@@ -1015,6 +1016,20 @@ export function AssignedReviewQueue({
                   previewingArtifact.version,
                   signal,
                 )}
+                loadStreamPdf={(signal) => fetchGateEvidenceStreamPdf(
+                  previewingArtifact.projectId,
+                  previewingArtifact.gateCode,
+                  previewingArtifact.requirementId,
+                  previewingArtifact.version,
+                  signal,
+                )}
+                annotationContext={{
+                  projectId: Number(previewingArtifact.projectId),
+                  targetType: 'GATE_EVIDENCE',
+                  targetId: Number(previewingArtifact.requirementId),
+                  fileVersion: previewingArtifact.version,
+                  gateCode: previewingArtifact.gateCode,
+                }}
                 onDownload={() => void downloadPreviewingArtifact()}
                 onClose={() => setPreviewDocOpen(false)}
               />

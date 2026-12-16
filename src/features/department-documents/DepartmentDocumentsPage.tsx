@@ -3,7 +3,7 @@ import { Link, useInRouterContext } from 'react-router-dom'
 import { env } from '../../app/config/env'
 import { Button } from '../../components/ui/Button'
 import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal'
-import { getDepartmentDocumentSafePreview } from '../../services/api/office-preview.api'
+import { getDepartmentDocumentSafePreview, previewOfficeAsPdf } from '../../services/api/office-preview.api'
 import { FilterToolbar } from '../../components/ui/FilterToolbar'
 import { InlineAlert } from '../../components/ui/InlineAlert'
 import { Modal } from '../../components/ui/Modal'
@@ -443,6 +443,8 @@ export function DepartmentDocumentsPage({ manager = false }: { manager?: boolean
     {preview && <DocumentPreviewModal open fileId={preview.id} fileName={preview.fileName} contentType={preview.contentType}
       fileSize={preview.sizeBytes} loadBlob={signal => downloadDepartmentDocument(preview.id, signal)}
       loadSafePreview={signal => getDepartmentDocumentSafePreview(preview.id, signal)}
+      loadStreamPdf={signal => downloadDepartmentDocument(preview.id, signal).then(blob => previewOfficeAsPdf(blob, preview.fileName, signal))}
+      preferPdfJsViewer
       onDownload={() => saveDownload(preview)} onClose={() => setPreview(null)} />}
   </WorkspacePage>
 }
