@@ -30,13 +30,10 @@ describe('useSupervisorOperationalSummary', () => {
     expect(reports.getProgressReports).toHaveBeenCalledWith(9, { status: 'SUBMITTED', page: 1, pageSize: 1 })
   })
 
-  it('exposes an Evaluation entry only when a later page contains an ACTIVE assignment for this project', async () => {
-    evaluations.getMyEvaluationAssignments.mockReset()
-      .mockResolvedValueOnce({ items: [], totalCount: 101, totalPages: 2 })
-      .mockResolvedValueOnce({ items: [{ id: 7, projectId: 9, status: 'ACTIVE' }], totalCount: 101, totalPages: 2 })
+  it('does not call decommissioned V4 evaluation-assignments in V5.2', async () => {
     const { result } = renderHook(() => useSupervisorOperationalSummary(9))
-    await waitFor(() => expect(result.current.evaluator).toEqual({ state: 'ready', data: true }))
-    expect(evaluations.getMyEvaluationAssignments).toHaveBeenNthCalledWith(2, 2, 100)
+    await waitFor(() => expect(result.current.evaluator).toEqual({ state: 'ready', data: false }))
+    expect(evaluations.getMyEvaluationAssignments).not.toHaveBeenCalled()
   })
 
 })

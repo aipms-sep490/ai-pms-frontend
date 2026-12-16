@@ -3,7 +3,6 @@ import { useAuthSession } from '../../features/auth/context/useAuthSession'
 import { getWorkspaceRole, type WorkspaceRole } from '../../features/auth/utils/role-access'
 import type { Permission } from '../../features/auth/policies/access-policy'
 import type { AcademicReferenceDto, WorkflowActionDto } from '../../types/backend'
-import { getMyEvaluationAssignments } from '../../services/api/evaluations.api'
 import { useAcademicWorkflow } from './useAcademicWorkflow'
 import { StudentJourneyContext } from './StudentJourneyContext'
 
@@ -59,26 +58,8 @@ export function useWorkspaceAccess(): WorkspaceAccess {
       setEvaluatorState({ status: 'unknown', hasAssignment: false })
       return
     }
-    let activeController: AbortController | null = null
-    const fetchAssignments = (initial: boolean) => {
-      activeController?.abort()
-      const controller = new AbortController()
-      activeController = controller
-      if (initial) setEvaluatorState({ status: 'loading', hasAssignment: false })
-      void getMyEvaluationAssignments(1, 1, controller.signal)
-        .then((result) => { if (!controller.signal.aborted) setEvaluatorState({ status: 'ready', hasAssignment: result.items.length > 0 }) })
-        .catch(() => { if (!controller.signal.aborted && initial) setEvaluatorState({ status: 'unavailable', hasAssignment: false }) })
-    }
-    fetchAssignments(true)
-    const onRefresh = () => fetchAssignments(false)
-    const onVisibility = () => { if (document.visibilityState === 'visible') fetchAssignments(false) }
-    window.addEventListener('aipms:evaluator-assignments-changed', onRefresh)
-    document.addEventListener('visibilitychange', onVisibility)
-    return () => {
-      activeController?.abort()
-      window.removeEventListener('aipms:evaluator-assignments-changed', onRefresh)
-      document.removeEventListener('visibilitychange', onVisibility)
-    }
+    // AI-PMS V5.2: /evaluation-assignments/my is decommissioned (410 Gone); avoid calling it on init/focus.
+    setEvaluatorState({ status: 'ready', hasAssignment: false })
   }, [user])
 
   return useMemo(() => {

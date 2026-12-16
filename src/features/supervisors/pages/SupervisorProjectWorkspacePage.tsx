@@ -29,6 +29,7 @@ const quickLinks: QuickLinkItem[] = [
   { key: 'files', icon: 'folder_open', title: 'Kho tệp đồ án', path: 'files' },
   { key: 'evidence', icon: 'verified', title: 'Sổ minh chứng', path: 'evidence' },
   { key: 'contributions', icon: 'analytics', title: 'Đóng góp', path: 'contributions' },
+  { key: 'peer-contribution', icon: 'groups', title: 'Đánh giá chéo (Box Voting)', path: 'peer-contribution' },
   { key: 'final', icon: 'task_alt', title: 'Bàn giao cuối kỳ', path: 'final-submission' },
   { key: 'result', icon: 'workspace_premium', title: 'Kết quả công bố', path: 'result' },
 ]
