@@ -16,6 +16,7 @@ export function PdfPageCanvas({
   areaMode,
   activeAnnotationId,
   pulsingAnnotationId,
+  pendingRects,
   onSelectAnnotation,
   onAreaCaptured,
 }: {
@@ -30,6 +31,7 @@ export function PdfPageCanvas({
   areaMode: boolean
   activeAnnotationId: number | null
   pulsingAnnotationId: number | null
+  pendingRects?: AnnotationRectDto[]
   onSelectAnnotation: (id: number) => void
   onAreaCaptured: (pageNumber: number, rect: AnnotationRectDto, clientX: number, clientY: number) => void
 }) {
@@ -68,7 +70,8 @@ export function PdfPageCanvas({
         const textHost = textLayerRef.current
         if (textHost) {
           textHost.innerHTML = ''
-          textHost.style.setProperty('--scale-factor', String(scale))
+          textHost.style.setProperty('--scale-factor', String(viewport.scale))
+          textHost.style.setProperty('--total-scale-factor', String(viewport.scale))
           const textContent = await page.getTextContent()
           if (cancelled) return
           const pdfjs = ensurePdfJsWorker()
@@ -79,6 +82,11 @@ export function PdfPageCanvas({
           })
           textLayerInstance = tl
           await tl.render()
+          if (!cancelled && !textHost.querySelector('.endOfContent')) {
+            const end = document.createElement('div')
+            end.className = 'endOfContent'
+            textHost.appendChild(end)
+          }
         }
       } catch {
         // Render cancelled or page unmounted
@@ -105,11 +113,37 @@ export function PdfPageCanvas({
       {isVisible ? (
         <>
           <canvas ref={canvasRef} className="ann-pdf-canvas" />
-          <div ref={textLayerRef} className="ann-text-layer" />
+          <div
+            ref={textLayerRef}
+            className="ann-text-layer textLayer"
+            onMouseDown={() => {
+              const host = textLayerRef.current
+              if (!host) return
+              host.classList.add('selecting')
+              const clear = () => {
+                host.classList.remove('selecting')
+                window.removeEventListener('mouseup', clear)
+              }
+              window.addEventListener('mouseup', clear, { once: true })
+            }}
+          />
         </>
       ) : (
         <div className="flex h-full w-full items-center justify-center bg-canvas/40 text-xs text-ink-muted">
           Trang {pageNumber}
+          {pendingRects && pendingRects.length > 0 && pendingRects.map((rect, idx) => (
+            <div
+              key={`pending-${idx}`}
+              aria-hidden="true"
+              className="ann-highlight-rect ann-highlight-rect--pending"
+              style={{
+                left: `${rect.x * 100}%`,
+                top: `${rect.y * 100}%`,
+                width: `${rect.w * 100}%`,
+                height: `${rect.h * 100}%`,
+              }}
+            />
+          ))}
         </div>
       )}
 
@@ -154,6 +188,19 @@ export function PdfPageCanvas({
               )
             }),
           )}
+          {pendingRects && pendingRects.length > 0 && pendingRects.map((rect, idx) => (
+            <div
+              key={`pending-${idx}`}
+              aria-hidden="true"
+              className="ann-highlight-rect ann-highlight-rect--pending"
+              style={{
+                left: `${rect.x * 100}%`,
+                top: `${rect.y * 100}%`,
+                width: `${rect.w * 100}%`,
+                height: `${rect.h * 100}%`,
+              }}
+            />
+          ))}
         </div>
       )}
 

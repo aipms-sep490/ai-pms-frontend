@@ -44,40 +44,100 @@ export function normalizeClientRectToPage(
 }
 
 /**
+ * Coalesces adjacent/overlapping normalized rects that lie on the same visual text line
+ * (e.g. Vietnamese diacritic or multi-font PDF spans) into clean single-line highlight bars
+ * without bridging across multi-column page gutters.
+ */
+export function mergeLineRects(rects: AnnotationRectDto[], maxRects = 30): AnnotationRectDto[] {
+  if (rects.length <= 1) return rects.slice(0, maxRects)
+
+  const merged: AnnotationRectDto[] = []
+  for (const r of rects) {
+    const rRight = r.x + r.w
+    const rBottom = r.y + r.h
+    const rCenterY = r.y + r.h / 2
+
+    let combined = false
+    for (let i = merged.length - 1; i >= 0; i--) {
+      const m = merged[i]
+      const mRight = m.x + m.w
+      const mBottom = m.y + m.h
+      const mCenterY = m.y + m.h / 2
+
+      const overlapY = Math.min(rBottom, mBottom) - Math.max(r.y, m.y)
+      const minH = Math.min(r.h, m.h)
+      const sameLine = overlapY >= minH * 0.45 || Math.abs(rCenterY - mCenterY) <= Math.max(r.h, m.h) * 0.4
+      if (!sameLine) continue
+
+      // Horizontal gap <= 1.8% of page width merges words/diacritics within a column
+      // without accidentally bridging across 2-column academic journal gutters (~3-5%).
+      const horizGap = Math.max(r.x - mRight, m.x - rRight)
+      if (horizGap <= 0.018) {
+        const nextX = Math.min(m.x, r.x)
+        const nextY = Math.min(m.y, r.y)
+        const nextRight = Math.max(mRight, rRight)
+        const nextBottom = Math.max(mBottom, rBottom)
+        merged[i] = {
+          x: round4(nextX),
+          y: round4(nextY),
+          w: round4(nextRight - nextX),
+          h: round4(nextBottom - nextY),
+        }
+        combined = true
+        break
+      }
+    }
+
+    if (!combined) {
+      merged.push(r)
+    }
+  }
+
+  return merged.slice(0, maxRects)
+}
+
+function resolvePageElement(node: Node | null, container: HTMLElement): HTMLElement | null {
+  if (!node) return null
+  const el = node.nodeType === Node.ELEMENT_NODE ? (node as HTMLElement) : node.parentElement
+  const pageEl = el?.closest<HTMLElement>('[data-page-number]') ?? null
+  return pageEl && container.contains(pageEl) ? pageEl : null
+}
+
+/**
  * Captures the active browser text Selection inside a `[data-page-number]` container
- * and normalizes all visible client rects into [0..1] coordinates.
+ * and normalizes + coalesces all visible client rects into [0..1] coordinates.
  */
 export function captureTextSelectionOnPage(
   container: HTMLElement | null,
   selection: Selection | null = typeof window !== 'undefined' ? window.getSelection() : null,
 ): NormalizedSelectionCapture | null {
   if (!container || !selection || selection.rangeCount === 0 || selection.isCollapsed) return null
-  const quoteText = selection.toString().trim().slice(0, 1000)
+  const quoteText = selection.toString().replace(/\s+/g, ' ').trim().slice(0, 1000)
   if (!quoteText) return null
 
   const range = selection.getRangeAt(0)
-  const rawRects = Array.from(range.getClientRects()).filter(r => r.width >= 2 && r.height >= 2)
+  const rawRects = Array.from(range.getClientRects()).filter(r => r.width >= 1.5 && r.height >= 2)
   if (rawRects.length === 0) return null
 
-  const startEl = range.startContainer.nodeType === Node.ELEMENT_NODE
-    ? (range.startContainer as HTMLElement)
-    : range.startContainer.parentElement
-  const pageEl = startEl?.closest<HTMLElement>('[data-page-number]')
-  if (!pageEl || !container.contains(pageEl)) return null
+  const pageEl =
+    resolvePageElement(range.startContainer, container)
+    ?? resolvePageElement(range.endContainer, container)
+    ?? resolvePageElement(range.commonAncestorContainer, container)
+  if (!pageEl) return null
 
   const pageNumber = Number(pageEl.dataset.pageNumber)
   if (!Number.isInteger(pageNumber) || pageNumber < 1) return null
 
   const pageBox = pageEl.getBoundingClientRect()
-  const normalized: AnnotationRectDto[] = []
+  const rawNormalized: AnnotationRectDto[] = []
   for (const r of rawRects) {
     // Only collect rects overlapping this page vertically
     if (r.bottom < pageBox.top - 2 || r.top > pageBox.bottom + 2) continue
     const norm = normalizeClientRectToPage(r, pageBox)
-    if (norm) normalized.push(norm)
-    if (normalized.length >= 30) break
+    if (norm) rawNormalized.push(norm)
   }
 
+  const normalized = mergeLineRects(rawNormalized, 30)
   if (normalized.length === 0) return null
   const lastRect = rawRects[rawRects.length - 1]
   return {

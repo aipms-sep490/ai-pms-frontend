@@ -14,15 +14,25 @@
 }
 
 .ann-text-layer {
+  color-scheme: only light;
   position: absolute;
+  text-align: initial;
   inset: 0;
-  overflow: hidden;
+  overflow: clip;
+  opacity: 1;
   line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  -webkit-text-size-adjust: none;
   text-size-adjust: none;
   forced-color-adjust: none;
   transform-origin: 0 0;
+  caret-color: transparent;
   z-index: 10;
-  user-select: text;
+  --min-font-size: 1;
+  --total-scale-factor: var(--scale-factor, 1);
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
 }
 
 .ann-text-layer span,
@@ -32,10 +42,62 @@
   white-space: pre;
   cursor: text;
   transform-origin: 0% 0%;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.ann-text-layer > :not(.markedContent),
+.ann-text-layer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+
+.ann-text-layer .markedContent {
+  display: contents;
+}
+
+.ann-text-layer span[role="img"] {
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
 }
 
 .ann-text-layer ::selection {
+  background: rgba(37, 99, 235, 0.30);
+  color: transparent;
+}
+
+.ann-text-layer br::selection {
+  background: transparent;
+}
+
+.ann-text-layer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.ann-text-layer.selecting .endOfContent {
+  top: 0;
+}
+
+.ann-text-layer.selecting ~ .ann-overlay-layer .ann-highlight-rect {
+  pointer-events: none;
+}
+
+.ann-highlight-rect--pending {
   background: rgba(37, 99, 235, 0.28);
+  border: 1px dashed rgba(37, 99, 235, 0.85);
+  pointer-events: none;
+  z-index: 24;
 }
 
 .ann-overlay-layer {

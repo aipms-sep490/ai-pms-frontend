@@ -195,16 +195,19 @@ export function AnnotatableDocumentViewer({
 
   const handleMouseUpOnDocument = () => {
     if (!canAnnotate || toolMode !== 'text' || mode !== 'pdf') return
-    const captured = captureTextSelectionOnPage(scrollContainerRef.current)
-    if (!captured) return
-    setDraftError(null)
-    setPendingDraft({
-      pageNumber: captured.pageNumber,
-      anchorType: 'TEXT_HIGHLIGHT',
-      rects: captured.rects,
-      quoteText: captured.quoteText,
-      anchorClientX: captured.anchorClientX,
-      anchorClientY: captured.anchorClientY,
+    // Defer one animation frame so browser finishes finalizing double/triple-click or drag Selection
+    window.requestAnimationFrame(() => {
+      const captured = captureTextSelectionOnPage(scrollContainerRef.current)
+      if (!captured) return
+      setDraftError(null)
+      setPendingDraft({
+        pageNumber: captured.pageNumber,
+        anchorType: 'TEXT_HIGHLIGHT',
+        rects: captured.rects,
+        quoteText: captured.quoteText,
+        anchorClientX: captured.anchorClientX,
+        anchorClientY: captured.anchorClientY,
+      })
     })
   }
 
@@ -332,21 +335,23 @@ export function AnnotatableDocumentViewer({
           aria-label={`Nội dung tài liệu ${fileName}`}
         >
           {pendingDraft && (
-            <div className="sticky top-2 z-40 mx-auto mb-3 max-w-md">
-              {draftError && (
-                <p role="alert" className="mb-1.5 rounded bg-status-error-bg px-2.5 py-1 text-xs text-status-error-text">
-                  {draftError}
-                </p>
-              )}
-              <AnnotationComposerPopover
-                draft={pendingDraft}
-                busy={savingDraft}
-                onCancel={() => {
-                  setPendingDraft(null)
-                  window.getSelection()?.removeAllRanges()
-                }}
-                onSave={handleSaveDraft}
-              />
+            <div className="sticky top-2 z-40 h-0 overflow-visible pointer-events-none">
+              <div className="pointer-events-auto mx-auto max-w-md">
+                {draftError && (
+                  <p role="alert" className="mb-1.5 rounded bg-status-error-bg px-2.5 py-1 text-xs text-status-error-text">
+                    {draftError}
+                  </p>
+                )}
+                <AnnotationComposerPopover
+                  draft={pendingDraft}
+                  busy={savingDraft}
+                  onCancel={() => {
+                    setPendingDraft(null)
+                    window.getSelection()?.removeAllRanges()
+                  }}
+                  onSave={handleSaveDraft}
+                />
+              </div>
             </div>
           )}
 
@@ -376,6 +381,7 @@ export function AnnotatableDocumentViewer({
                     areaMode={canAnnotate && toolMode === 'area'}
                     activeAnnotationId={activeAnnotationId}
                     pulsingAnnotationId={pulsingAnnotationId}
+                    pendingRects={pendingDraft?.pageNumber === pageNum ? pendingDraft.rects : undefined}
                     onSelectAnnotation={id => setActiveAnnotationId(id)}
                     onAreaCaptured={handleAreaCaptured}
                   />
