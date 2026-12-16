@@ -59,7 +59,7 @@ export function useSupervisorOperationalSummary(projectId: number) {
       getDeliverables(projectId, { page: 1, pageSize: 1 }),
       getProgressReports(projectId, { status: 'SUBMITTED', page: 1, pageSize: 1 }),
       // AI-PMS V5.2: /evaluation-assignments/my is decommissioned (410 Gone).
-      Promise.resolve([] as Array<{ projectId: number }>),
+      Promise.resolve([] as Array<{ projectId: number; status: string }>),
     ])
     if (requestId !== requestSequence.current) return
     const [meetings, milestones, deliverables, pendingReports, assignments] = results
