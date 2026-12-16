@@ -65,6 +65,8 @@ export interface DocumentAnnotationListDto {
   verifiedCount: number
   reopenedCount: number
   items: DocumentAnnotationDto[]
+  boundMilestoneId?: number | null
+  boundMilestoneTitle?: string | null
 }
 
 export interface CreateDocumentAnnotationRequest {
@@ -111,6 +113,10 @@ export interface ConvertAnnotationToTaskRequest {
   priority?: string | null
   dueAt?: string | null
   pinWeeklyFocus?: boolean
+  disciplines?: Array<{ majorId: number; role: 'PRIMARY' | 'SUPPORTING' }> | null
+  labels?: string[] | null
+  taskCategory?: string | null
+  startAt?: string | null
 }
 
 export interface ConvertAnnotationToTaskResultDto {

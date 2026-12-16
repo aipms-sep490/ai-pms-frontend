@@ -1,13 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../ui/Button'
 import { InlineAlert } from '../ui/InlineAlert'
 import { Modal } from '../ui/Modal'
 import { StatusBadge } from '../ui/StatusBadge'
-import { getProjectMilestones } from '../../services/api/milestones.api'
 import {
   addDocumentAnnotationReply,
-  convertDocumentAnnotationToTask,
   deleteDocumentAnnotation,
   publishDocumentAnnotationsBatch,
   updateDocumentAnnotation,
@@ -16,7 +14,7 @@ import {
   type RevisionChecklistDto,
 } from '../../services/api/document-annotations.api'
 import { humanizeHttpError } from '../../services/http/humanize-http-error'
-import type { MilestoneDto } from '../../types/backend'
+import { ConvertAnnotationToTaskModal } from './ConvertAnnotationToTaskModal'
 
 function severityLabel(severity: string): { label: string; tone: 'danger' | 'warning' | 'info' } {
   if (severity === 'MUST_FIX') return { label: 'Bắt buộc sửa', tone: 'danger' }
@@ -43,6 +41,8 @@ export function AnnotationSidebarPanel({
   currentUserId,
   annotations,
   draftCount,
+  boundMilestoneId,
+  boundMilestoneTitle,
   revisionChecklist,
   activeAnnotationId,
   onSelectAnnotation,
@@ -57,6 +57,8 @@ export function AnnotationSidebarPanel({
   currentUserId?: number
   annotations: DocumentAnnotationDto[]
   draftCount: number
+  boundMilestoneId?: number | null
+  boundMilestoneTitle?: string | null
   revisionChecklist: RevisionChecklistDto | null
   activeAnnotationId: number | null
   onSelectAnnotation: (ann: DocumentAnnotationDto) => void
@@ -71,27 +73,6 @@ export function AnnotationSidebarPanel({
   const [resolutionNote, setResolutionNote] = useState('')
   const [replyDrafts, setReplyDrafts] = useState<Record<number, string>>({})
   const [taskModalFor, setTaskModalFor] = useState<DocumentAnnotationDto | null>(null)
-  const [milestones, setMilestones] = useState<MilestoneDto[]>([])
-  const [taskMilestoneId, setTaskMilestoneId] = useState('')
-  const [taskTitle, setTaskTitle] = useState('')
-  const [pinWeeklyFocus, setPinWeeklyFocus] = useState(true)
-
-  useEffect(() => {
-    if (!taskModalFor) return
-    setTaskTitle(`[Trang ${taskModalFor.pageNumber}] ${taskModalFor.commentBody}`.slice(0, 200))
-    setPinWeeklyFocus(true)
-    const controller = new AbortController()
-    void getProjectMilestones(projectId, controller.signal)
-      .then(list => {
-        if (controller.signal.aborted) return
-        const eligible = list.filter(m => !['COMPLETED', 'CANCELLED'].includes(m.status))
-        const target = eligible.length > 0 ? eligible : list
-        setMilestones(target)
-        if (target[0]) setTaskMilestoneId(String(target[0].id))
-      })
-      .catch(() => {})
-    return () => controller.abort()
-  }, [taskModalFor, projectId])
 
   const handlePublishBatch = async () => {
     setPublishing(true)
@@ -190,32 +171,6 @@ export function AnnotationSidebarPanel({
     }
   }
 
-  const handleConvertToTask = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!taskModalFor || !taskMilestoneId) return
-    setBusyId(taskModalFor.id)
-    setFeedback(null)
-    try {
-      const res = await convertDocumentAnnotationToTask(projectId, taskModalFor.id, {
-        milestoneId: Number(taskMilestoneId),
-        title: taskTitle.trim() || null,
-        pinWeeklyFocus,
-      })
-      setTaskModalFor(null)
-      setFeedback({
-        tone: 'success',
-        text: res.pinnedToWeeklyFocus
-          ? `Đã tạo ${res.taskCode} và gắn vào ★ Trọng tâm tuần này.`
-          : `Đã tạo công việc ${res.taskCode} từ góp ý tài liệu.`,
-      })
-      onRefresh()
-    } catch (err) {
-      setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể chuyển góp ý thành công việc.') })
-    } finally {
-      setBusyId(null)
-    }
-  }
-
   const displayedItems = activeTab === 'revision' && revisionChecklist
     ? revisionChecklist.items
     : annotations
@@ -223,7 +178,7 @@ export function AnnotationSidebarPanel({
   return (
     <aside
       aria-label="Danh sách góp ý trực tiếp trên tài liệu"
-      className="flex h-full flex-col border-l border-hairline bg-card text-xs"
+      className="ann-sidebar flex h-full flex-col border-l border-hairline bg-card text-xs"
     >
       <div className="border-b border-hairline p-3 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
@@ -252,7 +207,7 @@ export function AnnotationSidebarPanel({
 
         {canAnnotate && draftCount > 0 && (
           <div className="rounded-lg border border-primary/30 bg-primary-subtle/50 p-2.5 space-y-2">
-            <label className="flex items-center gap-1.5 text-xs text-ink-soft cursor-pointer">
+            <label className="ann-task-check-row text-xs text-ink-soft">
               <input
                 type="checkbox"
                 checked={autoCreateActionItems}
@@ -464,49 +419,24 @@ export function AnnotationSidebarPanel({
       )}
 
       {taskModalFor && (
-        <Modal
-          open
-          title="Chuyển góp ý tài liệu thành Công việc"
-          description="Tạo Task trực tiếp trên TaskBoard từ điểm bôi đen này."
+        <ConvertAnnotationToTaskModal
+          projectId={projectId}
+          annotation={taskModalFor}
+          currentUserId={currentUserId}
+          boundMilestoneId={boundMilestoneId}
+          boundMilestoneTitle={boundMilestoneTitle}
           onClose={() => setTaskModalFor(null)}
-        >
-          <form className="space-y-3" onSubmit={e => void handleConvertToTask(e)}>
-            <label className="block space-y-1 text-xs font-semibold text-ink">
-              <span>Tiêu đề công việc *</span>
-              <input
-                type="text"
-                required
-                value={taskTitle}
-                onChange={e => setTaskTitle(e.target.value)}
-                className="w-full rounded-lg border border-hairline bg-card px-3 py-2 text-sm font-normal text-ink"
-              />
-            </label>
-            <label className="block space-y-1 text-xs font-semibold text-ink">
-              <span>Mốc đồ án *</span>
-              <select
-                required
-                value={taskMilestoneId}
-                onChange={e => setTaskMilestoneId(e.target.value)}
-                className="w-full rounded-lg border border-hairline bg-card px-3 py-2 text-sm font-normal text-ink"
-              >
-                <option value="">-- Chọn mốc --</option>
-                {milestones.map(m => <option key={m.id} value={m.id}>{m.title}</option>)}
-              </select>
-            </label>
-            <label className="flex items-center gap-2 rounded-lg border border-status-warning-border bg-status-warning-bg/40 px-3 py-2 text-xs font-semibold text-ink cursor-pointer">
-              <input
-                type="checkbox"
-                checked={pinWeeklyFocus}
-                onChange={e => setPinWeeklyFocus(e.target.checked)}
-              />
-              <span>Gắn vào ★ Trọng tâm tuần này</span>
-            </label>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="secondary" onClick={() => setTaskModalFor(null)}>Hủy</Button>
-              <Button type="submit" disabled={busyId === taskModalFor.id || !taskMilestoneId}>Tạo Công việc</Button>
-            </div>
-          </form>
-        </Modal>
+          onConverted={res => {
+            setTaskModalFor(null)
+            setFeedback({
+              tone: 'success',
+              text: res.pinnedToWeeklyFocus
+                ? `Đã tạo ${res.taskCode} và gắn vào ★ Trọng tâm tuần này.`
+                : `Đã tạo công việc ${res.taskCode} từ góp ý tài liệu.`,
+            })
+            onRefresh()
+          }}
+        />
       )}
     </aside>
   )

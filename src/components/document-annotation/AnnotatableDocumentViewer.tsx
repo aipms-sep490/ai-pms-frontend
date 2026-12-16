@@ -442,6 +442,8 @@ export function AnnotatableDocumentViewer({
               currentUserId={currentUserId}
               annotations={annList?.items ?? []}
               draftCount={annList?.draftCount ?? 0}
+              boundMilestoneId={annList?.boundMilestoneId ?? null}
+              boundMilestoneTitle={annList?.boundMilestoneTitle ?? null}
               revisionChecklist={revisionChecklist}
               activeAnnotationId={activeAnnotationId}
               onSelectAnnotation={ann => scrollToPageAndPulse(ann.pageNumber, ann.id)}
