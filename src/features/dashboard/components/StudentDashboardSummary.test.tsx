@@ -10,9 +10,13 @@ const mockDashboardApi = vi.hoisted(() => ({
 const mockReviewGatesApi = vi.hoisted(() => ({
   getStudentReviewTimeline: vi.fn(),
 }))
+const mockTasksApi = vi.hoisted(() => ({
+  getTaskBoardSummary: vi.fn(),
+}))
 
 vi.mock('../api/dashboard-api', () => mockDashboardApi)
 vi.mock('../../review-gates/api/review-gates-api', () => mockReviewGatesApi)
+vi.mock('../../../services/api/tasks.api', () => mockTasksApi)
 
 afterEach(() => {
   cleanup()
@@ -78,5 +82,87 @@ describe('StudentDashboardSummary (V5.2)', () => {
 
     expect(await screen.findByText('Hoàn thiện tài liệu kiến trúc')).toBeTruthy()
     expect(screen.getByText(/PROJ-10/)).toBeTruthy()
+  })
+
+  it('localizes INSUFFICIENT_DATA without leaking raw enum (T06)', async () => {
+    mockDashboardApi.getStudentDashboard.mockResolvedValue({
+      ...baseDashboard,
+      contributionDataStatus: 'INSUFFICIENT_DATA',
+    })
+    mockReviewGatesApi.getStudentReviewTimeline.mockResolvedValue({
+      projectId: '10',
+      currentGateCode: 'G1',
+      taskProgress: 100,
+      gates: [],
+    })
+
+    render(
+      <MemoryRouter>
+        <StudentDashboardSummary />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText(/Chưa đủ dữ liệu tổng hợp/)).toBeTruthy()
+    expect(screen.queryByText(/INSUFFICIENT_DATA/)).toBeNull()
+  })
+
+  it('reconciles task progress % using timeline.taskProgress (non-CANCELLED) over stale analysis.progressPercentage (T06)', async () => {
+    mockDashboardApi.getStudentDashboard.mockResolvedValue({
+      ...baseDashboard,
+      project: {
+        ...baseDashboard.project!,
+        analysis: {
+          dataStatus: 'READY',
+          riskLevel: 'LOW',
+          trendStatus: 'STABLE',
+          progressSummary: { progressPercentage: 50, overdueTasks: 0, blockedTasks: 0 },
+        },
+      },
+    })
+    mockReviewGatesApi.getStudentReviewTimeline.mockResolvedValue({
+      projectId: '10',
+      currentGateCode: 'G1',
+      taskProgress: 100,
+      academicProgress: 0,
+      gates: [],
+    })
+
+    render(
+      <MemoryRouter>
+        <StudentDashboardSummary />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('100%')).toBeTruthy()
+    expect(screen.queryByText('50%')).toBeNull()
+  })
+
+  it('falls back to active non-CANCELLED task board ratio when timeline.taskProgress is absent (T06)', async () => {
+    mockDashboardApi.getStudentDashboard.mockResolvedValue({
+      ...baseDashboard,
+      project: {
+        ...baseDashboard.project!,
+        analysis: {
+          dataStatus: 'READY',
+          riskLevel: 'LOW',
+          trendStatus: 'STABLE',
+          progressSummary: { progressPercentage: 50, overdueTasks: 0, blockedTasks: 0 },
+        },
+      },
+    })
+    mockReviewGatesApi.getStudentReviewTimeline.mockResolvedValue(null)
+    mockTasksApi.getTaskBoardSummary.mockResolvedValue([
+      { status: 'DONE', count: 1 },
+      { status: 'CANCELLED', count: 1 },
+    ])
+
+    render(
+      <MemoryRouter>
+        <StudentDashboardSummary />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('100%')).toBeTruthy()
+    expect(screen.queryByText('50%')).toBeNull()
   })
 })

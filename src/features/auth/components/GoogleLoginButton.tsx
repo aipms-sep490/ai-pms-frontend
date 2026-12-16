@@ -106,7 +106,7 @@ export function GoogleLoginButton({ purpose = 'LOGIN', currentPassword = '', onL
               if (!acceptExternalLogin) return
               const session = await loginWithGoogle(challenge.challengeId, response.credential)
               const completed = await acceptExternalLogin(session)
-              if (active) navigate(resolveIntendedDestination(location.state, getHomePath(completed.user)), { replace: true })
+              if (active) navigate(resolveIntendedDestination(location.state, getHomePath(completed.user), completed.user), { replace: true })
             } catch (reason) {
               if (active) { expired = true; host.current?.replaceChildren(); setError(errorMessage(reason, purpose)) }
             } finally {

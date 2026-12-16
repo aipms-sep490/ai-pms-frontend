@@ -216,7 +216,6 @@ export function AcademicAssistantPage() {
     const detail = url.match(/^\/api\/v1\/(tasks|milestones|meetings|progress-reports)\/(\d+)$/)
     if (detail) { handleOpenTarget(detail[1] === 'progress-reports' ? 'reports' : detail[1], Number(detail[2])); return }
     if (/^\/api\/v1\/deliverables\/\d+$/.test(url)) { handleOpenTarget('deliverables'); return }
-    if (url.includes('/cold/')) { handleOpenTarget('cold-reports'); return }
     if (url.includes('/review-gates')) { handleOpenTarget('timeline'); return }
     if (url.includes('/evidence')) { handleOpenTarget('files'); return }
   }

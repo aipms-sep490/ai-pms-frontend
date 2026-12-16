@@ -38,7 +38,7 @@ function updateErrorText(reason: unknown): string {
 
 export function AcademicProfileSummary() {
   const { session } = useAuthSession()
-  const isStudent = Boolean(session?.user.roles.includes('STUDENT'))
+  const isStudent = Boolean(session?.user.roles.some((role) => role.toUpperCase() === 'STUDENT'))
   const [profile, setProfile] = useState<AcademicProfile | null>(null)
   const [error, setError] = useState<'missing' | 'failed' | null>(null)
   const [revision, setRevision] = useState(0)
@@ -52,6 +52,7 @@ export function AcademicProfileSummary() {
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null)
 
   useEffect(() => {
+    if (!isStudent) return
     let active = true
     void getMyAcademicProfile()
       .then(result => {
@@ -65,7 +66,7 @@ export function AcademicProfileSummary() {
         if (active) setError(reason instanceof HttpError && reason.status === 404 ? 'missing' : 'failed')
       })
     return () => { active = false }
-  }, [revision])
+  }, [isStudent, revision])
 
   useEffect(() => {
     if (!isStudent || !profile?.departmentId) return
@@ -116,6 +117,8 @@ export function AcademicProfileSummary() {
   }
 
   const isLocked = profile?.status === 'VERIFIED'
+
+  if (!isStudent) return null
 
   return (
     <section className="flex flex-1 flex-col border-t border-hairline pt-5" aria-labelledby="academic-profile-title">

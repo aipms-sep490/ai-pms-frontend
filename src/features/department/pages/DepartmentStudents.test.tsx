@@ -363,4 +363,13 @@ describe('AcademicProfileSummary student self-update and lock', () => {
     expect(await screen.findByText(/đã được Khoa xác minh và khóa tự chỉnh sửa/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Cập nhật lớp & chuyên ngành hẹp' })).toBeNull()
   })
+
+  it.each([['LECTURER'], ['DEPARTMENT_STAFF'], ['ADMIN']])('does not invoke getMyAcademicProfile() for non-student role %s (T07 zero 404)', (role) => {
+    mocks.useAuthSession.mockReturnValue({
+      session: { accessToken: 'tok', user: { id: 99, roles: [role] } },
+    })
+    const { container } = render(<AcademicProfileSummary />)
+    expect(mocks.getMyAcademicProfile).not.toHaveBeenCalled()
+    expect(container.innerHTML).toBe('')
+  })
 })

@@ -16,7 +16,6 @@ export function ProjectSectionNavigation() {
     ? [
         ['workspace', 'Tổng quan'],
         ['review-gates', 'Đánh giá Chặng (1–3)'],
-        ['mentor-notes', 'Nhận xét chuyên ngành'],
         ['tasks', 'Công việc'],
         ['milestones', 'Mốc đồ án'],
         ['gantt', 'Lịch thực hiện'],

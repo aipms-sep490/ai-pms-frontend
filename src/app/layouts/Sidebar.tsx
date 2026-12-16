@@ -1,12 +1,13 @@
 import { TOUR_ANCHOR } from '../../features/onboarding/tour-anchors'
 import { useContext, useEffect, useRef, useCallback, useState, useMemo, type RefObject } from 'react'
-import { Link, matchPath, useLocation } from 'react-router-dom'
+import { Link, matchPath, useLocation, useNavigate } from 'react-router-dom'
 import { getWorkspaceNavigation, type WorkspaceRouteMeta } from '../router/workspace-route-registry'
 import { StudentJourneyContext } from '../context'
 import { useAcademicWorkflow } from '../context/useAcademicWorkflow'
 import { useWorkspaceAccess } from '../context/workspace-access'
 import { useAuthSession } from '../../features/auth/context/useAuthSession'
 import { getWorkspaceRole } from '../../features/auth/utils/role-access'
+import { markExplicitLogout } from '../../features/auth/utils/intended-destination'
 import '../../components/ui/page-loading.css'
 import { useChat } from '../../features/chat/ChatProvider'
 import { BrandLogo } from '../../components/ui/BrandLogo'
@@ -52,6 +53,7 @@ const SECTION_LABELS: Record<string, string> = {
 export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse, triggerRef }: SidebarProps) {
   const { unreadCount: chatUnread } = useChat()
   const location = useLocation()
+  const navigate = useNavigate()
   const asideRef = useRef<HTMLElement | null>(null)
   const journey = useContext(StudentJourneyContext)
   const { academic } = useAcademicWorkflow()
@@ -183,6 +185,16 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
     onClose()
     triggerRef?.current?.focus()
   }, [onClose, triggerRef])
+
+  const handleLogout = useCallback(async () => {
+    if (window.innerWidth < 1024) handleClose()
+    markExplicitLogout()
+    try {
+      await logout()
+    } finally {
+      navigate('/login', { replace: true, state: { loggedOut: true } })
+    }
+  }, [handleClose, logout, navigate])
 
   useEffect(() => {
     if (!isOpen) return
@@ -484,7 +496,7 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
           </Link>
           <button
             type="button"
-            onClick={() => void logout()}
+            onClick={() => void handleLogout()}
             aria-label="Đăng xuất"
             title="Đăng xuất"
             className="min-h-[40px] min-w-[40px] p-1.5 text-ink-muted hover:text-ink hover:bg-canvas rounded-lg transition-colors shrink-0 flex items-center justify-center"

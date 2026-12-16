@@ -1,14 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthSessionContext, type AuthSessionContextValue } from '../../features/auth/context/auth-session-context'
+import { clearExplicitLogout, isExplicitLogout } from '../../features/auth/utils/intended-destination'
 import { AcademicWorkflowContext } from '../context/academic-workflow-context'
 import { StudentJourneyContext, type StudentJourneyContextValue } from '../context/StudentJourneyContext'
 import { Sidebar } from './Sidebar'
 
 vi.mock('../../features/auth/components/SelfAvatarImage', () => ({ SelfAvatarImage: ({ initials }: { initials: string }) => <span>{initials}</span> }))
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  clearExplicitLogout()
+})
 
 function mount(path = '/project/home', loading = false, roles: string[] = ['STUDENT'], projectStatus: string | null = 'ACTIVE') {
   const auth: AuthSessionContextValue = {
@@ -144,5 +148,59 @@ describe('Sidebar grouped role navigation with V5.2 screens', () => {
     expect(groupButtons).toHaveLength(2)
     expect(groupButtons[0]).toContain('Hồ sơ & Đề tài')
     expect(groupButtons[1]).toContain('Nghiệm thu & Kết quả')
+  })
+
+  it('marks explicit logout and navigates cleanly to /login without state.from (T07)', async () => {
+    const logoutSpy = vi.fn().mockResolvedValue(undefined)
+    function LoginSpy() {
+      const loc = useLocation()
+      return <p data-testid="sidebar-login-state">{JSON.stringify(loc.state ?? null)}</p>
+    }
+    const auth: AuthSessionContextValue = {
+      session: {
+        accessToken: 'unit-test',
+        tokenType: 'Bearer',
+        expiresAtUtc: '',
+        refreshToken: '',
+        refreshTokenExpiresAtUtc: '',
+        user: { id: 1, fullName: 'Sinh viên', email: 'sv@fpt.edu.vn', roles: ['STUDENT'] },
+      },
+      status: 'authenticated',
+      error: null,
+      login: async () => { throw new Error('unused') },
+      logout: logoutSpy,
+      refreshProfile: async () => {},
+      restoreSession: async () => {},
+    }
+    render(
+      <AuthSessionContext.Provider value={auth}>
+        <AcademicWorkflowContext.Provider
+          value={{
+            currentUser: auth.session?.user ?? null,
+            workflowContext: null,
+            academic: null,
+            authorization: { roles: [], permissions: [], departmentIds: [], majorIds: [] },
+            status: 'ready',
+            error: null,
+            errorKind: null,
+            refresh: async () => {},
+          }}
+        >
+          <MemoryRouter initialEntries={['/profile']}>
+            <Routes>
+              <Route path="/login" element={<LoginSpy />} />
+              <Route path="*" element={<Sidebar isOpen={false} onClose={() => {}} />} />
+            </Routes>
+          </MemoryRouter>
+        </AcademicWorkflowContext.Provider>
+      </AuthSessionContext.Provider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }))
+    expect(isExplicitLogout()).toBe(true)
+    await waitFor(() => {
+      expect(logoutSpy).toHaveBeenCalledTimes(1)
+      expect(JSON.parse(screen.getByTestId('sidebar-login-state').textContent ?? 'null')).toEqual({ loggedOut: true })
+    })
   })
 })

@@ -9,7 +9,8 @@ export const V5_TERMS = {
   stageReviewer: 'Phản biện Chặng',
   stageReviewSession: 'Phiên đánh giá Chặng',
   referenceGuide: 'Tài liệu gợi ý tham khảo',
-  confirmedFinal: 'Đã xác nhận',
+  confirmedFinal: 'Đã xác nhận bản cuối',
+  finalSubmissionLocked: 'Đã xác nhận bản cuối',
   confirmFinalAction: 'Xác nhận phiên bản cuối',
   overrideConfirmAction: 'Xác nhận thay (Quá hạn)',
   mentorMkt: 'Cố vấn Marketing',
@@ -32,9 +33,11 @@ export const V5_LABELS: Record<string, string> = {
 
   // Quy trình xác nhận hồ sơ cuối kỳ V5.2 (Mentor MKT -> GVHD -> EduNext)
   OPEN: 'Đang soạn thảo',
-  PENDING_MENTOR_CHECK: 'Chờ Cố vấn Marketing kiểm tra',
+  PENDING_MENTOR_CHECK: 'Chờ Cố vấn chuyên ngành kiểm tra',
   PENDING_SUPERVISOR_LOCK: 'Chờ GVHD chính xác nhận',
-  LOCKED: 'Đã xác nhận',
+  // Trạng thái chung (Chặng đánh giá / Gantt): LOCKED luôn là "Chưa mở";
+  // Riêng trạng thái khóa Bàn giao cuối kỳ dùng `finalSubmissionStatusLabel` ("Đã xác nhận bản cuối").
+  LOCKED: 'Chưa mở',
   REOPENED: 'Đã mở lại chỉnh sửa',
   APPROVE_MENTOR_CHECK: 'Xác nhận phần Marketing đạt',
   RETURN_TO_OPEN: 'Trả về chỉnh sửa',
@@ -67,6 +70,24 @@ export const V5_LABELS: Record<string, string> = {
   DISCIPLINE_MENTOR: 'Cố vấn chuyên ngành',
   PRIMARY_SUPERVISOR: 'GVHD chính',
   CO_SUPERVISOR: 'Giảng viên đồng hướng dẫn',
+}
+
+/** Nhãn trạng thái riêng cho Bàn giao cuối kỳ (phân biệt LOCKED = "Đã xác nhận bản cuối" với Chặng/Gantt "Chưa mở"). */
+export const V5_FINAL_SUBMISSION_LABELS: Record<string, string> = {
+  OPEN: 'Đang soạn thảo',
+  PENDING_MENTOR_CHECK: 'Chờ Cố vấn chuyên ngành kiểm tra',
+  PENDING_SUPERVISOR_LOCK: 'Chờ GVHD chính xác nhận',
+  LOCKED: 'Đã xác nhận bản cuối',
+  REOPENED: 'Đã mở lại chỉnh sửa',
+}
+
+/** Tra cứu nhãn tiếng Việt riêng cho trạng thái Bàn giao cuối kỳ (Final Submission). */
+export function finalSubmissionStatusLabel(code: string | null | undefined, fallback = 'Chưa có'): string {
+  if (!code) return fallback
+  const trimmed = code.trim()
+  if (!trimmed) return fallback
+  const upper = trimmed.toUpperCase()
+  return V5_FINAL_SUBMISSION_LABELS[upper] ?? V5_LABELS[trimmed] ?? V5_LABELS[upper] ?? fallback
 }
 
 /** Tra cứu nhãn tiếng Việt chuẩn V5.2 theo mã trạng thái; luôn ưu tiên không để lộ mã thô. */

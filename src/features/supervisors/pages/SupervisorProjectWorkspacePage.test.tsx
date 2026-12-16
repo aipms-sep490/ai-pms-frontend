@@ -6,11 +6,9 @@ import { SupervisorProjectWorkspacePage } from './SupervisorProjectWorkspacePage
 const access = vi.hoisted(() => ({ useExecutionAccess: vi.fn() }))
 const operational = vi.hoisted(() => ({ useSupervisorOperationalSummary: vi.fn() }))
 const review = vi.hoisted(() => ({ useSupervisorProgressReview: vi.fn() }))
-const peer = vi.hoisted(() => ({ panel: vi.fn(() => null) }))
 vi.mock('../../execution/context/ExecutionAccessContext', () => access)
 vi.mock('../hooks/useSupervisorOperationalSummary', () => operational)
 vi.mock('../hooks/useSupervisorProgressReview', () => review)
-vi.mock('../../student-collaboration/TeamReflectionPanel', () => ({ TeamReflectionPanel: peer.panel }))
 
 const ready = <T,>(data: T) => ({ state: 'ready' as const, data })
 const state = (overrides: Record<string, unknown> = {}) => ({
@@ -33,7 +31,7 @@ describe('SupervisorProjectWorkspacePage', () => {
     { status: 'FINAL_SUBMISSION', primary: true, endedAt: '2026-10-01', allowed: false },
     { status: 'FINAL_SUBMISSION', primary: false, endedAt: null, allowed: false },
     { status: 'COMPLETED', primary: true, endedAt: null, allowed: false },
-  ])('peer evaluation write is $allowed for $status with primary=$primary and endedAt=$endedAt', ({ status, primary, endedAt, allowed }) => {
+  ])('shows V5.2 Box Voting Mốc 4 card with coordination badge=$allowed for $status (primary=$primary, endedAt=$endedAt)', ({ status, primary, endedAt, allowed }) => {
     access.useExecutionAccess.mockReturnValue({
       project: { id: 9, code: 'SE-09', title: 'AI-PMS', status },
       supervisor: { assignmentType: primary ? 'PRIMARY' : 'DISCIPLINE_MENTOR', isPrimary: primary, endedAt },
@@ -42,7 +40,9 @@ describe('SupervisorProjectWorkspacePage', () => {
     operational.useSupervisorOperationalSummary.mockReturnValue(state())
     review.useSupervisorProgressReview.mockReturnValue({ attention: ready({ overdueTasks: [], blockedTasks: [] }), reload: vi.fn() })
     render(<MemoryRouter><SupervisorProjectWorkspacePage /></MemoryRouter>)
-    expect(peer.panel).toHaveBeenCalledWith(expect.objectContaining({ canManagePeer: allowed }), undefined)
+    expect(screen.getByRole('heading', { name: /Đánh giá chéo nội bộ \(Box Voting — Mốc 4\)/ })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Mở Đánh giá chéo \(Box Voting\)/ }).getAttribute('href')).toBe('/supervisor/projects/9/peer-contribution')
+    expect(screen.getByText(allowed ? 'Có quyền điều phối' : 'Chế độ theo dõi')).toBeTruthy()
   })
   it('renders a read-oriented supervision workspace without student-leader controls', () => {
     access.useExecutionAccess.mockReturnValue({ project: { id: 9, code: 'SE-09', title: 'AI-PMS', status: 'ACTIVE', teamName: 'Team Alpha' }, supervisor: { supervisorName: 'Dr. Lan' }, routeBase: '/supervisor/projects/9' })

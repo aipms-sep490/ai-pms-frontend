@@ -13,6 +13,8 @@ import { PageLoading } from '../../components/ui/PageLoading'
 import { env } from '../config/env'
 import { getProjectProgressAnalysis, type ProjectProgressAnalysis } from '../../features/ai/ai-api'
 import { getFinalHandoverLockStatus, type FinalHandoverLockStatusDto } from '../../features/final-submission/final-submission-api'
+import { getStudentReviewTimeline } from '../../features/review-gates/api/review-gates-api'
+import type { StudentReviewTimelineDto } from '../../features/review-gates/types/review-gates.types'
 import { displayLabel } from '../../components/ui/display-label'
 
 const journey15WeekSteps = [
@@ -32,16 +34,72 @@ const riskTone = (level: string | undefined): 'danger' | 'warning' | 'success' |
   return 'info'
 }
 
+export function resolveJourney15WeekStepIndex(params: {
+  journeyState: string
+  projectStatus?: string | null
+  timeline?: StudentReviewTimelineDto | null
+  handoverStatus?: FinalHandoverLockStatusDto | null
+}): number {
+  const normalizedStatus = (params.projectStatus ?? '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase()
+  const lockStatus = (params.handoverStatus?.lockWorkflowStatus ?? '').toUpperCase()
+  const boxVotingStatus = (params.handoverStatus?.boxVotingStatus ?? '').toUpperCase()
+
+  if (normalizedStatus === 'ARCHIVED' || normalizedStatus === 'COMPLETED' || lockStatus === 'LOCKED') {
+    return 5
+  }
+
+  if (
+    normalizedStatus === 'FINALSUBMISSION'
+    || normalizedStatus === 'EVALUATION'
+    || lockStatus === 'PENDING_MENTOR_CHECK'
+    || lockStatus === 'PENDING_SUPERVISOR_LOCK'
+    || lockStatus === 'REOPENED'
+  ) {
+    return 4
+  }
+
+  const isActiveExecution = normalizedStatus === 'ACTIVE' || params.journeyState === 'ACTIVE'
+  if (!isActiveExecution) {
+    return 0
+  }
+
+  const gates = params.timeline?.gates ?? []
+  const g1 = gates.find((g) => g.code.toUpperCase() === 'G1')
+  const g2 = gates.find((g) => g.code.toUpperCase() === 'G2')
+  const g3 = gates.find((g) => g.code.toUpperCase() === 'G3')
+  const g3Passed = g3?.status === 'PASSED' || (gates.length >= 3 && gates.every((g) => g.status === 'PASSED'))
+
+  const boxVotingClosed = ['CLOSED', 'CLOSED_BY_OVERRIDE', 'EXEMPT'].includes(boxVotingStatus)
+  if (g3Passed && boxVotingClosed) {
+    return 4
+  }
+  if (g3Passed || boxVotingStatus === 'OPEN') {
+    return 3
+  }
+
+  const currentGateCode = (params.timeline?.currentGateCode ?? '').trim().toUpperCase()
+  if (currentGateCode === 'G3' || (g1?.status === 'PASSED' && g2?.status === 'PASSED')) {
+    return 2
+  }
+  if (currentGateCode === 'G1' || currentGateCode === 'G2') {
+    return 1
+  }
+
+  return 1
+}
+
 export function OverviewPage() {
   const { journeyState, error, project, assignments, isLoading } = useStudentJourney()
   const navigate = useNavigate()
   const [riskState, setRiskState] = useState<{ projectId: number; data: ProjectProgressAnalysis | null } | null>(null)
   const [handoverState, setHandoverState] = useState<{ projectId: number; data: FinalHandoverLockStatusDto | null } | null>(null)
+  const [timelineState, setTimelineState] = useState<{ projectId: number; data: StudentReviewTimelineDto | null } | null>(null)
 
   const projectId = project?.id ?? 0
   const normalizedStatus = (project?.status ?? '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase()
   const riskAnalysis = projectId && riskState?.projectId === projectId ? riskState.data : null
   const handoverStatus = projectId && handoverState?.projectId === projectId ? handoverState.data : null
+  const reviewTimeline = projectId && timelineState?.projectId === projectId ? timelineState.data : null
 
   useEffect(() => {
     if (!projectId) return
@@ -56,18 +114,22 @@ export function OverviewPage() {
         .then((res) => { if (!controller.signal.aborted) setHandoverState({ projectId, data: res }) })
         .catch(() => { if (!controller.signal.aborted) setHandoverState({ projectId, data: null }) })
     }
+    if (['ACTIVE', 'FINALSUBMISSION', 'EVALUATION', 'COMPLETED', 'ARCHIVED'].includes(normalizedStatus)) {
+      void getStudentReviewTimeline(String(projectId), controller.signal)
+        .then((res) => { if (!controller.signal.aborted) setTimelineState({ projectId, data: res }) })
+        .catch(() => { if (!controller.signal.aborted) setTimelineState({ projectId, data: null }) })
+    }
     return () => controller.abort()
   }, [projectId, normalizedStatus])
 
   if (isLoading) return <PageLoading />
 
-  const stepIndex = normalizedStatus === 'ARCHIVED' || normalizedStatus === 'COMPLETED'
-    ? 5
-    : normalizedStatus === 'FINALSUBMISSION' || normalizedStatus === 'EVALUATION'
-      ? 4
-      : journeyState === 'ACTIVE'
-        ? 2
-        : 0
+  const stepIndex = resolveJourney15WeekStepIndex({
+    journeyState,
+    projectStatus: project?.status,
+    timeline: reviewTimeline,
+    handoverStatus,
+  })
 
   const hasActivePrimarySupervisor = Boolean(getActivePrimaryAssignment(assignments))
   const nextAction = resolveStudentNextAction({

@@ -156,7 +156,6 @@ function SessionAssistantDock({
       return
     }
     if (/^\/api\/v1\/deliverables\/\d+$/.test(url)) { openTarget('deliverables'); return }
-    if (url.includes('/cold/')) { openTarget('cold-reports'); return }
     if (url.includes('/review-gates')) { openTarget('timeline'); return }
     if (url.includes('/evidence')) { openTarget('files'); return }
   }

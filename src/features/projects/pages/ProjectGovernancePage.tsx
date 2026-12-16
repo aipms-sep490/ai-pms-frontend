@@ -25,7 +25,6 @@ import { getProgressReports, getProjectReportingCycleTemplate, type ReportingCyc
 import { BulkReportingCycleGeneratorModal } from '../../reports/BulkReportingCycleGeneratorModal'
 import { describeReportingTemplate } from '../../reports/reporting-cycle-template-utils'
 import { getProject } from '../../../services/api/projects.api'
-import { getProjectIndividualProcessScores } from '../../../services/api/evaluations.api'
 import { getStudentReviewTimeline } from '../../review-gates/api/review-gates-api'
 import { expandEachStudentRequirements } from '../../review-gates/api/project-checklists-api'
 import { readAllPages } from '../../../services/api/paged-read'
@@ -524,7 +523,6 @@ export function ProjectGovernancePage() {
           <DepartmentGovernanceOverview
             governance={data.governance}
             gateTimeline={data.gateTimeline}
-            processScores={data.processScores}
           />
           <ProposalComplianceSummaryCard
             compact
@@ -1144,7 +1142,7 @@ export function ProjectGovernancePage() {
 }
 
 async function loadData(projectId: number, cyclePage = 1, actionPage = 1, evidencePage = 1) {
-  const [project, cycles, actions, evidence, reports, meetings, governance, gateTimeline, processScores] = await Promise.all([
+  const [project, cycles, actions, evidence, reports, meetings, governance, gateTimeline] = await Promise.all([
     getProject(projectId),
     api.getReportingCycles(projectId, undefined, cyclePage),
     api.getProjectActionItems(projectId, undefined, actionPage),
@@ -1153,13 +1151,11 @@ async function loadData(projectId: number, cyclePage = 1, actionPage = 1, eviden
     readAllPages(page => getMeetings(projectId, { page, pageSize: 100 })),
     api.getProjectGovernance(projectId),
     getStudentReviewTimeline(String(projectId)).catch(() => null),
-    getProjectIndividualProcessScores(projectId).catch(() => null),
   ])
   return {
     project,
     governance,
     gateTimeline,
-    processScores,
     totalPages: {
       cycles: Math.max(1, Math.ceil(cycles.totalCount / Math.max(1, cycles.pageSize))),
       actions: Math.max(1, Math.ceil(actions.totalCount / Math.max(1, actions.pageSize))),

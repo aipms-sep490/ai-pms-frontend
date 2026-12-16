@@ -80,5 +80,43 @@ describe('MentorProjectWorkspacePage (CL-01 & CL-02 mounts)', () => {
       expect.objectContaining({ projectId: 42, gateCode: 'G3' }),
       undefined,
     )
+
+    // T04: zero dead /mentor-notes links and dynamic major name on final submission card
+    const links = screen.getAllByRole('link')
+    expect(links.some((link) => (link.getAttribute('href') ?? '').includes('/mentor-notes'))).toBe(false)
+    expect(screen.getByText(/Bàn giao cuối kỳ \(Kiểm tra phần Marketing số\)/)).toBeTruthy()
+  })
+
+  it('uses non-Marketing dynamic major name on final submission card without hardcoded Marketing label', () => {
+    accessMock.useExecutionAccess.mockReturnValue({
+      project: {
+        id: 43,
+        code: 'PRJ-43',
+        title: 'AI Logistics',
+        status: 'ACTIVE',
+        teamName: 'Team SE',
+        majors: [{ id: 1, majorId: 5, majorCode: 'SE', majorName: 'Kỹ thuật phần mềm' }],
+      },
+      supervisor: { assignmentType: 'DISCIPLINE_MENTOR', majorId: 5, isPrimary: false, endedAt: null },
+      team: { name: 'Team SE', members: [] },
+      readOnly: false,
+      currentUserId: 99,
+      routeBase: '/mentor/projects/43/majors/5',
+    })
+    progressMock.useSupervisorProgressReview.mockReturnValue({
+      summary: { state: 'ready', data: { progressPercentage: 50, doneTasks: 5, totalTasks: 10, completedMilestones: 1, totalMilestones: 2 } },
+      attention: { state: 'ready', data: { overdueTasks: [], blockedTasks: [] } },
+      reports: { state: 'ready', data: { totalCount: 0, items: [] } },
+      reload: vi.fn(),
+    })
+
+    render(
+      <MemoryRouter>
+        <MentorProjectWorkspacePage />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText(/Bàn giao cuối kỳ \(Kiểm tra phần Kỹ thuật phần mềm\)/)).toBeTruthy()
+    expect(screen.queryByText(/phần Marketing/i)).toBeNull()
   })
 })

@@ -15,10 +15,12 @@ it('keeps navigation in the current project and highlights the parent of a detai
   expect(screen.getByRole('link', { name: 'Báo cáo' }).getAttribute('href')).toBe('/supervisor/projects/2/reports')
   expect(screen.getByRole('link', { name: 'Đánh giá chéo' }).getAttribute('href')).toBe('/supervisor/projects/2/peer-contribution')
 })
-it('keeps the mentor major scope without exposing supervisor-only areas', () => {
+it('keeps the mentor major scope without exposing supervisor-only or dead /mentor-notes areas', () => {
   page('mentor', '/tasks/9')
   expect(screen.getByRole('link', { name: 'Báo cáo' }).getAttribute('href')).toBe('/mentor/projects/2/majors/3/reports')
+  expect(screen.getByRole('link', { name: 'Đánh giá Chặng (1–3)' }).getAttribute('href')).toBe('/mentor/projects/2/majors/3/review-gates')
   expect(screen.getByRole('link', { name: 'Đánh giá chéo' }).getAttribute('href')).toBe('/mentor/projects/2/majors/3/peer-contribution')
+  expect(screen.queryByRole('link', { name: /Nhận xét chuyên ngành/ })).toBeNull()
   expect(screen.queryByRole('link', { name: 'Bàn giao' })).toBeNull()
 })
 it('does not crowd the video room with project navigation', () => {

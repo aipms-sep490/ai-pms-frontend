@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { TeamReflectionPanel } from '../../student-collaboration/TeamReflectionPanel'
 import { Link } from 'react-router-dom'
 import { env } from '../../../app/config/env'
 import { Button } from '../../../components/ui/Button'
@@ -65,6 +64,12 @@ export function SupervisorProjectWorkspacePage() {
   const overdueTasks = progress.attention.state === 'ready' ? progress.attention.data.overdueTasks : []
   const blockedTasks = progress.attention.state === 'ready' ? progress.attention.data.blockedTasks : []
   const normalizedStatus = access.project.status.replaceAll('_', '').toUpperCase()
+  const canManageBoxVoting = Boolean(
+    access.supervisor?.assignmentType === 'PRIMARY'
+    && access.supervisor.isPrimary
+    && !access.supervisor.endedAt
+    && ['ACTIVE', 'FINALSUBMISSION'].includes(normalizedStatus),
+  )
 
   return (
     <WorkspacePage
@@ -208,11 +213,42 @@ export function SupervisorProjectWorkspacePage() {
 
         <div className="grid gap-6 xl:grid-cols-2 xl:items-stretch">
           {(env.aiAdvisoryEnabled || env.aiProgressRiskEnabled) && <ProjectProgressAnalysisPanel projectId={access.project.id} compact />}
-          <TeamReflectionPanel
-            projectId={access.project.id}
-            audience="primary"
-            canManagePeer={access.supervisor?.assignmentType === 'PRIMARY' && access.supervisor.isPrimary && !access.supervisor.endedAt && ['ACTIVE', 'FINALSUBMISSION'].includes(normalizedStatus)}
-          />
+          <section
+            aria-labelledby="box-voting-card-heading"
+            className="flex h-full flex-col justify-between gap-4 rounded-xl border border-hairline bg-card p-5 shadow-xs"
+          >
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary">
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">groups</span>
+                  <span>Mốc 4 · Box Voting</span>
+                </span>
+                <StatusBadge
+                  tone={canManageBoxVoting ? 'info' : 'neutral'}
+                  label={canManageBoxVoting ? 'Có quyền điều phối' : 'Chế độ theo dõi'}
+                />
+              </div>
+              <h2 id="box-voting-card-heading" className="font-heading text-base font-bold text-ink">
+                Đánh giá chéo nội bộ (Box Voting — Mốc 4)
+              </h2>
+              <p className="text-xs leading-relaxed text-ink-muted">
+                Sinh viên phân bổ điểm đóng góp nội bộ và đề cử Thành viên nổi bật sau khi đạt Chặng 3.{' '}
+                {canManageBoxVoting
+                  ? 'GVHD chính theo dõi tỷ lệ hoàn tất và có thể đóng đợt ngoại lệ khi quá hạn để nhóm chuyển sang bước xác nhận cuối kỳ.'
+                  : 'Theo dõi kết quả tổng hợp đánh giá chéo nội bộ của nhóm trong phạm vi phân công.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3">
+              <span className="text-xs text-ink-muted">Thay thế hoàn toàn bảng đánh giá sao cũ.</span>
+              <Link
+                to={`${access.routeBase}/peer-contribution`}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <span>Mở Đánh giá chéo (Box Voting)</span>
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+              </Link>
+            </div>
+          </section>
         </div>
 
         <section className="space-y-3 rounded-xl border border-hairline bg-card p-5 shadow-xs" aria-labelledby="supervision-checklist-heading">

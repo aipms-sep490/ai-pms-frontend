@@ -4,12 +4,25 @@ import { HttpError } from '../../../services/http/http-client'
 import { getStudentDashboard, type StudentDashboard } from '../api/dashboard-api'
 import { getStudentReviewTimeline } from '../../review-gates/api/review-gates-api'
 import type { StudentReviewTimelineDto } from '../../review-gates/types/review-gates.types'
+import { getTaskBoardSummary, type TaskBoardStatusCount } from '../../../services/api/tasks.api'
 import { projectStatusLabel } from '../../projects/utils/project-status'
 import { PageLoading } from '../../../components/ui/PageLoading'
+
+export function computeActiveTaskProgressRatio(counts: TaskBoardStatusCount[] | null | undefined): number | null {
+  if (!Array.isArray(counts) || counts.length === 0) return null
+  const activeCounts = counts.filter((item) => (item.status ?? '').toUpperCase() !== 'CANCELLED')
+  const totalActive = activeCounts.reduce((sum, item) => sum + Math.max(0, Number(item.count) || 0), 0)
+  if (totalActive === 0) return null
+  const doneActive = activeCounts
+    .filter((item) => (item.status ?? '').toUpperCase() === 'DONE')
+    .reduce((sum, item) => sum + Math.max(0, Number(item.count) || 0), 0)
+  return Math.round((doneActive / totalActive) * 100)
+}
 
 export function StudentDashboardSummary() {
   const [data, setData] = useState<StudentDashboard | null>(null)
   const [timeline, setTimeline] = useState<StudentReviewTimelineDto | null>(null)
+  const [activeTaskRatio, setActiveTaskRatio] = useState<number | null>(null)
   const [taskTab, setTaskTab] = useState<'urgent' | 'upcoming' | 'all'>('urgent')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -22,12 +35,27 @@ export function StudentDashboardSummary() {
       setError(null)
 
       if (dashboard.project?.id) {
+        let resolvedTimeline: StudentReviewTimelineDto | null = null
         try {
-          const tl = await getStudentReviewTimeline(String(dashboard.project.id))
-          setTimeline(tl)
+          resolvedTimeline = await getStudentReviewTimeline(String(dashboard.project.id))
+          setTimeline(resolvedTimeline)
         } catch {
           setTimeline(null)
         }
+
+        if (resolvedTimeline?.taskProgress == null) {
+          try {
+            const counts = await getTaskBoardSummary(dashboard.project.id)
+            setActiveTaskRatio(computeActiveTaskProgressRatio(counts))
+          } catch {
+            setActiveTaskRatio(null)
+          }
+        } else {
+          setActiveTaskRatio(null)
+        }
+      } else {
+        setTimeline(null)
+        setActiveTaskRatio(null)
       }
     } catch (reason) {
       setError(
@@ -64,7 +92,13 @@ export function StudentDashboardSummary() {
 
   const project = data.project
   const analysis = project?.analysis
-  const taskProgress = analysis?.progressSummary?.progressPercentage
+  // Prefer timeline.taskProgress (excludes CANCELLED tasks, matching /project/stages) or active non-CANCELLED task board ratio
+  const taskProgress =
+    timeline?.taskProgress != null
+      ? timeline.taskProgress
+      : activeTaskRatio != null
+        ? activeTaskRatio
+        : analysis?.progressSummary?.progressPercentage
   const academicProgress = timeline?.academicProgress
   const blockingReasonsCount = timeline?.capabilities?.blockingReasons?.length ?? 0
   const isDefenseReady = timeline?.isDefenseReady === true && blockingReasonsCount === 0
@@ -406,7 +440,9 @@ function contributionStatusLabel(value: string) {
     ({
       CURRENT: 'Đã cập nhật',
       SUFFICIENT: 'Đủ dữ liệu',
-      INSUFFICIENT: 'Chưa đủ dữ liệu',
+      SUFFICIENT_DATA: 'Đủ dữ liệu',
+      INSUFFICIENT_DATA: 'Chưa đủ dữ liệu tổng hợp',
+      INSUFFICIENT: 'Chưa đủ dữ liệu tổng hợp',
       UNAVAILABLE: 'Chưa có dữ liệu',
     } as Record<string, string>)[value] ?? value
   )

@@ -1,7 +1,8 @@
-import { useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { AssignedReviewItem } from '../types/review-gates.types'
 import { formatSessionRoleShort } from '../api/online-gate-schedule-api'
+import { listStageReviewSessions, type StageReviewSessionDto } from '../../../services/api/stage-reviews.api'
 import { Button } from '../../../components/ui/Button'
 import { DocumentPreviewModal } from '../../../components/ui/DocumentPreviewModal'
 import { EntityIdentityStrip } from '../../../components/ui/EntityIdentityStrip'
@@ -21,7 +22,6 @@ import { evidenceArtifactLabel, isLinkArtifact, safeEvidenceLink } from '../util
 import { requirementTypeLabel } from '../utils/review-gate-labels'
 import { displayLabel } from '../../../components/ui/display-label'
 import { dateTimeLabel } from '../../execution/execution-utils'
-import { GateScriptAiPanel } from '../../ai-suite/DefenseMockPanel'
 import { ProjectChecklistPanel } from './ProjectChecklistPanel'
 import { GateAnchoredCommentsCard } from '../../projects/components/ProjectHubContainer'
 
@@ -111,6 +111,7 @@ export function AssignedReviewQueue({
   const [splitTarget, setSplitTarget] = useState<SplitViewTarget | null>(null)
   const [modalDownloading, setModalDownloading] = useState(false)
   const [modalDownloadError, setModalDownloadError] = useState<string | null>(null)
+  const [stageSessionsByProject, setStageSessionsByProject] = useState<Record<number, StageReviewSessionDto[]>>({})
 
   const downloadPreviewingArtifact = async () => {
     if (!previewingArtifact || !previewingArtifact.downloadUrl) return
@@ -192,6 +193,38 @@ export function AssignedReviewQueue({
     setSortBy('status-pending')
   }
 
+  const selectedItem = filteredAssignments.find((a) => a.id === selectedId) || filteredAssignments[0] || null
+  const selectedProjectNumericId = selectedItem ? Number(selectedItem.projectId) : NaN
+
+  useEffect(() => {
+    if (!Number.isInteger(selectedProjectNumericId) || selectedProjectNumericId <= 0) return
+    const controller = new AbortController()
+    void listStageReviewSessions(selectedProjectNumericId, controller.signal)
+      .then((sessions) => {
+        if (controller.signal.aborted) return
+        setStageSessionsByProject((prev) => ({
+          ...prev,
+          [selectedProjectNumericId]: Array.isArray(sessions) ? sessions : [],
+        }))
+      })
+      .catch(() => { /* Keep queue interactive when stage review session schedule is unavailable. */ })
+    return () => controller.abort()
+  }, [selectedProjectNumericId])
+
+  const publishedStageSession = useMemo(() => {
+    if (!selectedItem || !Number.isInteger(selectedProjectNumericId) || selectedProjectNumericId <= 0) return null
+    const sessions = stageSessionsByProject[selectedProjectNumericId] ?? []
+    const targetGateInstanceId = selectedItem.gateInstanceId != null ? Number(selectedItem.gateInstanceId) : null
+    const targetGateCode = (selectedItem.gateCode ?? '').trim().toUpperCase()
+    return (
+      sessions.find((session) => {
+        if ((session.status ?? '').toUpperCase() !== 'PUBLISHED') return false
+        if (targetGateInstanceId && Number(session.gateInstanceId) === targetGateInstanceId) return true
+        return Boolean(targetGateCode && (session.gateCode ?? '').trim().toUpperCase() === targetGateCode)
+      }) ?? null
+    )
+  }, [selectedItem, selectedProjectNumericId, stageSessionsByProject])
+
   if (assignments.length === 0) {
     return (
       <div className="rounded-xl border border-hairline bg-card p-12 text-center text-ink-muted">
@@ -202,7 +235,6 @@ export function AssignedReviewQueue({
     )
   }
 
-  const selectedItem = filteredAssignments.find((a) => a.id === selectedId) || filteredAssignments[0] || null
   const isDecided = selectedItem ? (selectedItem.status === 'DECIDED' || selectedItem.status === 'REVOKED') : false
   const isGateClosed = Boolean(selectedItem && (selectedItem.gateStatus === 'PASSED' || selectedItem.gateStatus === 'FAILED'))
   const isAwaitingStudentPackage = Boolean(
@@ -421,8 +453,63 @@ export function AssignedReviewQueue({
                 { icon: 'fact_check', label: 'Trạng thái', value: queueStatusLabel[selectedItem.status] ?? displayLabel(selectedItem.status) },
               ]} />
 
+              {/* Published V5.2 Stage Review Session (with external meetingUrl or physical room) */}
+              {publishedStageSession && (() => {
+                const isOnlineSession = (publishedStageSession.mode ?? '').toUpperCase() === 'ONLINE'
+                const externalMeetingUrl = isOnlineSession ? safeEvidenceLink(publishedStageSession.meetingUrl) : null
+                return (
+                  <div
+                    className="rounded-xl border border-primary/25 bg-primary-subtle/50 p-4 text-xs space-y-2.5"
+                    data-testid="published-stage-review-session"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-bold text-primary">
+                        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                          {isOnlineSession ? 'videocam' : 'meeting_room'}
+                        </span>
+                        <span>
+                          {isOnlineSession
+                            ? `Phiên đánh giá Chặng ${publishedStageSession.gateCode || selectedItem.gateCode} · Trực tuyến`
+                            : `Phiên đánh giá Chặng ${publishedStageSession.gateCode || selectedItem.gateCode} · Trực tiếp${publishedStageSession.roomCode ? ` (Phòng ${publishedStageSession.roomCode})` : ''}`}
+                        </span>
+                      </div>
+                      <StatusBadge tone="success" label="Đã công bố" />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="space-y-1 text-ink-soft">
+                        <div>
+                          Thời gian:{' '}
+                          <strong className="text-ink">
+                            {dateTimeLabel(publishedStageSession.scheduledStartAt)} → {dateTimeLabel(publishedStageSession.scheduledEndAt)}
+                          </strong>
+                        </div>
+                        {!isOnlineSession && publishedStageSession.roomCode && (
+                          <div>
+                            Phòng học / địa điểm: <strong className="text-ink">{publishedStageSession.roomCode}</strong>
+                          </div>
+                        )}
+                        {isOnlineSession && !externalMeetingUrl && (
+                          <div className="text-ink-muted">Chưa cập nhật đường dẫn phòng họp trực tuyến.</div>
+                        )}
+                      </div>
+                      {externalMeetingUrl && (
+                        <a
+                          href={externalMeetingUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                        >
+                          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">open_in_new</span>
+                          <span>Mở phòng họp trực tuyến</span>
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )
+              })()}
+
               {/* Scheduled Review Gate Session (Online LiveKit or Offline Room) */}
-              {selectedItem.scheduledSession && (
+              {!publishedStageSession && selectedItem.scheduledSession && (
                 <div className="rounded-xl border border-primary/25 bg-primary-subtle/50 p-4 text-xs space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 font-bold text-primary">
@@ -872,7 +959,6 @@ export function AssignedReviewQueue({
                     key={`${selectedItem.projectId}-${selectedItem.gateCode}`}
                     projectId={Number(selectedItem.projectId)}
                     gateCode={selectedItem.gateCode}
-                    canScore={!isDecided && !isGateClosed}
                     hideOnNotFound
                   />
                   <GateAnchoredCommentsCard
@@ -882,11 +968,6 @@ export function AssignedReviewQueue({
                     canCreate={!isDecided && !isGateClosed}
                     canResolve={!isDecided && !isGateClosed}
                   />
-                </div>
-              )}
-              {Number.isInteger(Number(selectedItem.gateInstanceId)) && Number(selectedItem.gateInstanceId) > 0 && (
-                <div className="mt-4">
-                  <GateScriptAiPanel key={selectedItem.gateInstanceId} gateInstanceId={Number(selectedItem.gateInstanceId)} />
                 </div>
               )}
             </div>

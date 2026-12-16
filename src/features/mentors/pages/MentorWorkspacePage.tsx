@@ -266,8 +266,7 @@ export function MentorWorkspacePage() {
                             <ButtonLink variant={isActiveStage ? 'primary' : 'secondary'} to={`${base}/workspace`}>
                               {isActiveStage ? 'Mở phạm vi theo dõi' : 'Xem phạm vi (Chỉ xem)'}
                             </ButtonLink>
-                            <ButtonLink to={`${base}/review-gates`}>Đánh giá Chặng</ButtonLink>
-                            <ButtonLink to={`${base}/mentor-notes`}>Nhận xét chuyên ngành</ButtonLink>
+                            <ButtonLink to={`${base}/review-gates`}>Đánh giá Chặng &amp; Nhận xét</ButtonLink>
                             <ButtonLink to={`${base}/tasks`}>Công việc</ButtonLink>
                             <ButtonLink to={`${base}/deliverables`}>Hạng mục cần nộp</ButtonLink>
                             <ButtonLink to={`${base}/reports`}>Báo cáo tiến độ</ButtonLink>
@@ -303,9 +302,11 @@ export function MentorProjectWorkspacePage() {
   const progress = useSupervisorProgressReview(access.project.id)
   const [activeGateCode, setActiveGateCode] = useState<'G1' | 'G2' | 'G3'>('G1')
 
-  const mentorMajorName = access.supervisor?.majorId
-    ? access.project.majors?.find(m => m.majorId === access.supervisor?.majorId)?.majorName ?? 'Hướng dẫn chuyên ngành'
-    : 'Hướng dẫn chuyên ngành'
+  const resolvedMajorName = access.supervisor?.majorId
+    ? access.project.majors?.find(m => m.majorId === access.supervisor?.majorId)?.majorName ?? null
+    : null
+  const mentorMajorName = resolvedMajorName ?? 'Hướng dẫn chuyên ngành'
+  const majorPartLabel = resolvedMajorName ? `phần ${resolvedMajorName}` : 'phần chuyên ngành'
 
   const majorMembers = useMemo(() => {
     const all = access.team?.members ?? []
@@ -319,8 +320,7 @@ export function MentorProjectWorkspacePage() {
   const reportsData = progress.reports.state === 'ready' ? progress.reports.data : null
 
   const areas: Array<[string, string, string, string]> = [
-    ['review-gates', 'fact_check', 'Đánh giá Chặng (1–3)', 'Theo dõi tiến trình nộp minh chứng và phản hồi của hội đồng phản biện Chặng.'],
-    ['mentor-notes', 'rate_review', 'Nhận xét chuyên ngành (Chặng 1–3)', 'Gửi góp ý định hướng chuyên ngành hỗ trợ nhóm và GVHD chính.'],
+    ['review-gates', 'fact_check', 'Đánh giá Chặng (1–3) & Nhận xét chuyên ngành', 'Theo dõi tiến trình nộp minh chứng, gửi góp ý định hướng chuyên ngành và xem phản hồi của hội đồng phản biện Chặng.'],
     ['tasks', 'checklist', 'Công việc theo phạm vi', 'Theo dõi phần việc trong chuyên ngành được phân công.'],
     ['milestones', 'flag', 'Mốc đồ án & Lịch thực hiện', 'Theo dõi các mốc tiến độ và kế hoạch thực hiện của nhóm.'],
     ['deliverables', 'assignment_turned_in', 'Hạng mục cần nộp & Kho tệp', 'Kiểm tra phiên bản sản phẩm và tài liệu bàn giao theo chuyên ngành.'],
@@ -328,7 +328,7 @@ export function MentorProjectWorkspacePage() {
     ['meetings', 'groups', 'Cuộc họp & Phòng trực tuyến', 'Xem lịch trao đổi, tham gia phòng họp trực tuyến và biên bản.'],
     ['contributions', 'leaderboard', 'Đóng góp thành viên', 'Theo dõi mức độ đóng góp và khối lượng thực hiện của sinh viên.'],
     ['evidence', 'verified', 'Sổ minh chứng', 'Đối chiếu tài liệu và kết quả theo nguồn, chuyên ngành.'],
-    ['final-submission', 'inventory_2', 'Bàn giao cuối kỳ (Kiểm tra phần Marketing)', 'Rà soát tài liệu chuyên ngành, xác nhận phần Marketing đạt hoặc trả về chỉnh sửa.'],
+    ['final-submission', 'inventory_2', `Bàn giao cuối kỳ (Kiểm tra ${majorPartLabel})`, `Rà soát tài liệu chuyên ngành, xác nhận ${majorPartLabel} đạt hoặc trả về chỉnh sửa.`],
   ]
 
   return (

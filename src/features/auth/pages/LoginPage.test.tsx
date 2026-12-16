@@ -162,4 +162,42 @@ describe('LoginPage', () => {
 
     await vi.waitFor(() => expect(screen.getByText('student workspace')).toBeDefined())
   })
+
+  it('lands LECTURER on /lecturer/inbox even if location.state carries a stale /profile redirect (T07)', async () => {
+    authSession.login.mockResolvedValue({ user: { id: 88, roles: ['LECTURER'] } })
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/login', state: { from: '/profile' } }]}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/lecturer/inbox" element={<p>lecturer inbox</p>} />
+          <Route path="/profile" element={<p>profile page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'lecturer@example.edu.vn' } })
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'secret' } })
+    fireEvent.submit(screen.getByRole('button', { name: 'Đăng nhập' }))
+
+    await vi.waitFor(() => expect(screen.getByText('lecturer inbox')).toBeDefined())
+  })
+
+  it('lands LECTURER on /lecturer/inbox after switching from a logged-out Student session (T07)', async () => {
+    authSession.login.mockResolvedValue({ user: { id: 88, roles: ['LECTURER'] } })
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/login', state: { from: '/project/home', fromUserId: 12, fromRole: 'student' } }]}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/lecturer/inbox" element={<p>lecturer inbox</p>} />
+          <Route path="/project/home" element={<p>student workspace</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'lecturer@example.edu.vn' } })
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'secret' } })
+    fireEvent.submit(screen.getByRole('button', { name: 'Đăng nhập' }))
+
+    await vi.waitFor(() => expect(screen.getByText('lecturer inbox')).toBeDefined())
+  })
 })

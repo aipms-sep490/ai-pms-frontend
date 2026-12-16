@@ -11,7 +11,6 @@ import { FilterToolbar } from '../../../components/ui/FilterToolbar'
 import { PageLoading } from '../../../components/ui/PageLoading'
 import { Pagination } from '../../../components/ui/Pagination'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
-import { ActorDashboardCard } from '../components/ActorDashboardCard'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
 
 const statuses = ['DRAFT', 'UNDER_REVIEW', 'APPROVED', 'ACTIVE', 'FINAL_SUBMISSION', 'COMPLETED', 'ARCHIVED']
@@ -113,8 +112,6 @@ export function SupervisorDashboardPage() {
   }
 
   return <WorkspacePage size="wide" className="mk-page-enter space-y-6" title="Hộp thư hành động" description="Theo dõi báo cáo chờ phản hồi, hồ sơ cần xác nhận và các đồ án phụ trách." action={<div className="flex flex-wrap items-center gap-2"><Link to="/lecturer/stage-reviews" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:border-primary hover:text-primary"><span className="material-symbols-outlined text-[16px]" aria-hidden="true">rate_review</span><span>Phản biện Chặng</span></Link><Link to="/lecturer/projects" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:border-primary hover:text-primary"><span className="material-symbols-outlined text-[16px]" aria-hidden="true">folder_managed</span><span>Đồ án phụ trách</span></Link><Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" disabled={loading} onClick={() => void load()} /></div>}>
-    <ActorDashboardCard />
-
     {error && <div role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg p-4 text-sm text-status-error-text"><p className="font-semibold">Chưa tải được tổng quan</p><p className="mt-1">{error}</p><button type="button" className="mt-2 min-h-11 font-semibold underline underline-offset-4" onClick={() => void load()}>Tải lại</button></div>}
     {loading && <PageLoading label="Đang tải tổng quan hướng dẫn…" />}
     {!loading && !error && data && <>
@@ -123,8 +120,14 @@ export function SupervisorDashboardPage() {
           { icon: 'folder_managed', label: 'Đồ án được phân công', value: data.workload.assignedProjects, hero: true, caption: 'Phạm vi GVHD chính hiện tại.' },
           { icon: 'fact_check', label: 'Báo cáo chờ duyệt', value: data.pendingProgressReviews, tone: data.pendingProgressReviews > 0 ? 'warning' : 'neutral', caption: data.pendingProgressReviews > 0 ? 'Cần xem xét và gửi phản hồi.' : 'Không có báo cáo tồn đọng.' },
           { icon: 'event_busy', label: 'Công việc quá hạn', value: data.overdueTasks, tone: data.overdueTasks > 0 ? 'danger' : 'neutral', caption: data.overdueTasks > 0 ? 'Cần nhắc nhóm cập nhật tiến độ.' : 'Các công việc đang đúng hạn.' },
+          {
+            icon: 'assignment_ind',
+            label: 'Đồ án / hạn mức',
+            value: data.workload.profileMaxActiveProjects === null ? 'Chưa cấu hình' : `${data.workload.assignedProjects}/${data.workload.profileMaxActiveProjects}`,
+            tone: !data.workload.hasProfile || !data.workload.isAvailable ? 'warning' : 'neutral',
+            caption: !data.workload.hasProfile || !data.workload.isAvailable ? 'Hồ sơ hướng dẫn hiện chưa sẵn sàng nhận thêm.' : 'Sẵn sàng tiếp nhận phân công mới.',
+          },
         ]} />
-        <p className="rounded-lg border border-hairline bg-card px-4 py-3 text-sm text-ink-soft">Đồ án / hạn mức: <strong className="tabular-nums text-ink">{data.workload.profileMaxActiveProjects === null ? 'Chưa cấu hình' : `${data.workload.assignedProjects}/${data.workload.profileMaxActiveProjects}`}</strong>{!data.workload.hasProfile || !data.workload.isAvailable ? ' · Hồ sơ hướng dẫn hiện chưa sẵn sàng nhận thêm.' : ''}</p>
       </section>
 
       {(() => {
