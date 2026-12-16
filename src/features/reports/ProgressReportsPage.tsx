@@ -25,7 +25,10 @@ function ReportList({ projectId, projectTitle, actor, routeBase, canCreate }: { 
   const [params, setParams] = useSearchParams()
   const rawStatus = params.get('status') ?? ''
   const rawType = params.get('reportType') ?? ''
-  const status = Object.hasOwn(reportStatusLabels, rawStatus) ? rawStatus as ReportStatus : undefined
+  const isStudent = actor === 'student'
+  const status = Object.hasOwn(reportStatusLabels, rawStatus) && (isStudent || rawStatus !== 'DRAFT')
+    ? rawStatus as ReportStatus
+    : undefined
   const reportType = Object.hasOwn(reportTypeLabels, rawType) ? rawType as ReportType : undefined
   const rawPage = Number(params.get('page') ?? 1)
   const page = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1
@@ -99,7 +102,9 @@ function ReportList({ projectId, projectTitle, actor, routeBase, canCreate }: { 
   const pageReports = data?.items ?? []
   const reviewedCount = pageReports.filter((r) => r.status === 'REVIEWED').length
   const submittedCount = pageReports.filter((r) => r.status === 'SUBMITTED').length
-  const draftOrLateCount = pageReports.filter((r) => r.status === 'DRAFT' || r.isLate === true).length
+  const draftOrLateCount = isStudent
+    ? pageReports.filter((r) => r.status === 'DRAFT' || r.isLate === true).length
+    : pageReports.filter((r) => r.isLate === true).length
 
   return (
     <ReportShell
@@ -125,7 +130,13 @@ function ReportList({ projectId, projectTitle, actor, routeBase, canCreate }: { 
             { icon: 'description', label: 'Tổng báo cáo', value: data ? data.totalCount : null, caption: 'Theo phạm vi bộ lọc hiện tại', hero: true },
             { icon: 'mark_email_read', label: 'Chờ nhận xét', value: data ? submittedCount : null, caption: 'Đã nộp cho GVHD trên trang này', tone: submittedCount > 0 ? 'warning' : 'neutral' },
             { icon: 'verified', label: 'Đã có nhận xét', value: data ? reviewedCount : null, caption: 'GVHD đã phản hồi trên trang này', tone: 'success' },
-            { icon: 'edit_note', label: 'Nháp / Trễ hạn', value: data ? draftOrLateCount : null, caption: 'Cần hoàn thiện hoặc lưu ý hạn nộp', tone: draftOrLateCount > 0 ? 'danger' : 'neutral' },
+            {
+              icon: 'edit_note',
+              label: isStudent ? 'Nháp / Trễ hạn' : 'Nộp trễ hạn',
+              value: data ? draftOrLateCount : null,
+              caption: isStudent ? 'Cần hoàn thiện hoặc lưu ý hạn nộp' : 'Báo cáo nộp sau hạn trên trang này',
+              tone: draftOrLateCount > 0 ? 'danger' : 'neutral',
+            },
           ]}
         />
       </div>
@@ -135,7 +146,9 @@ function ReportList({ projectId, projectTitle, actor, routeBase, canCreate }: { 
           embedded
           tabs={[
             { value: '', label: 'Tất cả' },
-            ...Object.entries(reportStatusLabels).map(([key, label]) => ({ value: key, label })),
+            ...Object.entries(reportStatusLabels)
+              .filter(([key]) => isStudent || key !== 'DRAFT')
+              .map(([key, label]) => ({ value: key, label })),
           ]}
           activeTab={status ?? ''}
           onTabChange={(val) => filter('status', val)}
