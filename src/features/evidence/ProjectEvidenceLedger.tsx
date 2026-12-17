@@ -8,6 +8,7 @@ import { IconActionButton } from '../../components/ui/IconActionButton'
 import { InlineAlert } from '../../components/ui/InlineAlert'
 import { ListLoading } from '../../components/ui/ListLoading'
 import { StatusBadge } from '../../components/ui/StatusBadge'
+import { Table } from '../../components/ui/Table'
 import { getFileSafePreview } from '../../services/api/office-preview.api'
 import { httpGetBlob, HttpError } from '../../services/http/http-client'
 import { useExecutionAccess } from '../execution/context/ExecutionAccessContext'
@@ -432,7 +433,7 @@ function EvidenceTable({
   return (
     <div aria-label="Danh sách minh chứng">
       <div className="ui-table-wrap">
-        <table className="ui-table ev-table">
+        <Table className="ui-table ev-table">
           <thead>
             <tr>
               <th>Minh chứng</th>
@@ -548,7 +549,7 @@ function EvidenceTable({
               )
             })}
           </tbody>
-        </table>
+        </Table>
       </div>
 
       {previewTarget && (() => {

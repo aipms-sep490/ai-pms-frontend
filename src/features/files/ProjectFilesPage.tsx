@@ -8,6 +8,7 @@ import { ListLoading } from '../../components/ui/ListLoading'
 import { Modal } from '../../components/ui/Modal'
 import { Pagination } from '../../components/ui/Pagination'
 import { ScanStatusBadge } from '../../components/ui/ScanStatusBadge'
+import { Table } from '../../components/ui/Table'
 import { useStudentJourney } from '../../app/context'
 import { getDeliverables, getDeliverableVersions } from '../../services/api/deliverables.api'
 import {
@@ -778,7 +779,7 @@ export function ProjectFilesPage() {
         ) : data ? (
           <>
             <div className="ui-table-wrap">
-              <table className="ui-table pf-table">
+              <Table className="ui-table pf-table">
                 <thead>
                   <tr>
                     <th>Tệp tin</th>
@@ -932,7 +933,7 @@ export function ProjectFilesPage() {
                     )
                   })}
                 </tbody>
-              </table>
+              </Table>
             </div>
             {(totalPages > 1 || data.totalCount > data.pageSize) && (
               <div className="pf-sheet-footer">
