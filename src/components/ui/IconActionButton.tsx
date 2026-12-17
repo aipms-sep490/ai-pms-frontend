@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, MouseEventHandler } from 'react'
 import { Link } from 'react-router-dom'
+import { InstantTooltip } from './InstantTooltip'
 
 export type IconActionTone = 'neutral' | 'primary' | 'danger' | 'success' | 'warning'
 
@@ -67,44 +68,50 @@ export function IconActionButton({
 
   if (to && !isDisabled) {
     return (
-      <Link
-        to={to}
-        className={classes}
-        aria-label={label}
-        title={label}
-        onClick={onClick as unknown as MouseEventHandler<HTMLAnchorElement>}
-      >
-        {content}
-      </Link>
+      <InstantTooltip content={label}>
+        <Link
+          to={to}
+          className={classes}
+          aria-label={label}
+          title={label}
+          onClick={onClick as unknown as MouseEventHandler<HTMLAnchorElement>}
+        >
+          {content}
+        </Link>
+      </InstantTooltip>
     )
   }
 
   if (href && !isDisabled) {
     return (
-      <a
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={classes}
-        aria-label={label}
-        title={label}
-      >
-        {content}
-      </a>
+      <InstantTooltip content={label}>
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={classes}
+          aria-label={label}
+          title={label}
+        >
+          {content}
+        </a>
+      </InstantTooltip>
     )
   }
 
   return (
-    <button
-      type={type}
-      className={classes}
-      aria-label={label}
-      title={label}
-      disabled={isDisabled}
-      onClick={onClick}
-      {...rest}
-    >
-      {content}
-    </button>
+    <InstantTooltip content={label} disabled={isDisabled}>
+      <button
+        type={type}
+        className={classes}
+        aria-label={label}
+        title={label}
+        disabled={isDisabled}
+        onClick={onClick}
+        {...rest}
+      >
+        {content}
+      </button>
+    </InstantTooltip>
   )
 }

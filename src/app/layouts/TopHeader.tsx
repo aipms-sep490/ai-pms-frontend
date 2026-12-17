@@ -16,6 +16,8 @@ import { useChat } from '../../features/chat/ChatProvider'
 import { env } from '../config/env'
 import { toggleAssistant, toggleChatDock } from '../../features/ai/assistant-dock-events'
 import { getProjectExternalPortals, type ExternalPortalsDto } from '../../services/api/external-portals.api'
+import { InstantTooltip } from '../../components/ui/InstantTooltip'
+import { getInitials } from '../../components/ui/initials'
 
 const DEFAULT_FPTU_PORTALS: ExternalPortalsDto = {
   flmUrl: 'https://flm.fpt.edu.vn',
@@ -325,6 +327,9 @@ export function TopHeader({
     ? journey?.team?.code || journey?.team?.name || (unavailableStudent ? 'Chưa tải ngữ cảnh' : 'Chưa có nhóm')
     : session?.user.fullName || 'Tài khoản'
 
+  const teamMembers = role === 'student' && !pendingStudent ? (journey?.team?.members ?? []) : []
+  const avatarTones = ['', 'ui-avatar-dot--emerald', 'ui-avatar-dot--mkt', 'ui-avatar-dot--amber', ''] as const
+
   return (
     <header className="app-top-header sticky top-0 h-14 bg-card border-b border-hairline z-30 px-3 sm:px-4 md:px-6 flex items-center justify-between gap-4">
       <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
@@ -387,6 +392,28 @@ export function TopHeader({
           </span>
         )}
         <QuickNavigation access={workspaceAccess} />
+
+        {teamMembers.length > 0 && (
+          <InstantTooltip content={`Nhóm đồ án · ${teamMembers.length} thành viên`}>
+            <Link
+              to="/project/profile-team"
+              className="hidden xl:inline-flex items-center gap-2 rounded-full border border-hairline bg-canvas px-2.5 py-1 text-xs font-semibold text-ink-soft transition-colors hover:border-primary/40 hover:text-primary shrink-0"
+              aria-label={`Xem nhóm đồ án (${teamMembers.length} thành viên)`}
+            >
+              <span className="ui-avatar-stack" aria-hidden="true">
+                {teamMembers.slice(0, 4).map((member, index) => (
+                  <span
+                    key={member.userId}
+                    className={`ui-avatar-dot ${avatarTones[index % avatarTones.length]}`}
+                  >
+                    {getInitials(member.fullName)}
+                  </span>
+                ))}
+              </span>
+              <span className="tabular-nums">{teamMembers.length} thành viên</span>
+            </Link>
+          </InstantTooltip>
+        )}
 
         {/* Cổng FPTU quick popover (FLM / EduNext / FAP) */}
         <div className="relative" ref={portalsRef}>
@@ -485,45 +512,51 @@ export function TopHeader({
         </div>
 
         {role !== 'admin' && (
-          <Link
-            to="/calendar"
-            aria-label="Lịch tổng hợp"
-            title="Lịch tổng hợp"
-            className="ws-icon-btn"
-          >
-            <span className="material-symbols-outlined" aria-hidden="true">calendar_month</span>
-          </Link>
+          <InstantTooltip content="Lịch tổng hợp">
+            <Link
+              to="/calendar"
+              aria-label="Lịch tổng hợp"
+              title="Lịch tổng hợp"
+              className="ws-icon-btn"
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">calendar_month</span>
+            </Link>
+          </InstantTooltip>
         )}
 
         {!chatDenied && (
-          <button
-            type="button"
-            data-chat-trigger
-            onClick={handleOpenChat}
-            aria-label={chatUnread > 0 ? `Tin nhắn, ${chatUnread} chưa đọc` : 'Tin nhắn'}
-            title="Tin nhắn"
-            className="ws-icon-btn"
-          >
-            <span className="material-symbols-outlined" aria-hidden="true">chat</span>
-            {chatUnread > 0 && (
-              <span aria-hidden="true" className="ws-icon-btn__badge">
-                {chatUnread > 99 ? '99+' : chatUnread}
-              </span>
-            )}
-          </button>
+          <InstantTooltip content={chatUnread > 0 ? `Tin nhắn (${chatUnread} chưa đọc)` : 'Tin nhắn'}>
+            <button
+              type="button"
+              data-chat-trigger
+              onClick={handleOpenChat}
+              aria-label={chatUnread > 0 ? `Tin nhắn, ${chatUnread} chưa đọc` : 'Tin nhắn'}
+              title="Tin nhắn"
+              className="ws-icon-btn"
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">chat</span>
+              {chatUnread > 0 && (
+                <span aria-hidden="true" className="ws-icon-btn__badge">
+                  {chatUnread > 99 ? '99+' : chatUnread}
+                </span>
+              )}
+            </button>
+          </InstantTooltip>
         )}
 
         {env.academicAiAssistantEnabled && (
-          <button
-            type="button"
-            data-assistant-trigger
-            onClick={handleOpenAssistant}
-            aria-label="Trợ lý AI (Alt+A)"
-            title="Trợ lý AI (Alt+A)"
-            className="ws-icon-btn text-assistant-primary"
-          >
-            <span className="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
-          </button>
+          <InstantTooltip content="Trợ lý AI (Alt+A)">
+            <button
+              type="button"
+              data-assistant-trigger
+              onClick={handleOpenAssistant}
+              aria-label="Trợ lý AI (Alt+A)"
+              title="Trợ lý AI (Alt+A)"
+              className="ws-icon-btn text-assistant-primary"
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+            </button>
+          </InstantTooltip>
         )}
 
         <TourLauncher />

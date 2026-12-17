@@ -11,6 +11,7 @@ import '../../components/ui/workspace-system.css'
 import { useAuthSession } from '../../features/auth/context/useAuthSession'
 import { NotificationLiveProvider } from '../../features/notifications/NotificationLiveContext'
 import { TourProvider } from '../../features/onboarding/TourProvider'
+import { InstantTooltipProvider } from '../../components/ui/InstantTooltip'
 
 export function AppLayout() {
   const location = useLocation()
@@ -96,6 +97,7 @@ export function AppLayout() {
   }
 
   return (
+    <InstantTooltipProvider delayDuration={110}>
     <TourProvider>
     <NotificationLiveProvider>
     <a
@@ -153,7 +155,7 @@ export function AppLayout() {
           tabIndex={-1}
           ref={entrance}
           data-experience="enhanced"
-          className={`app-page-content flex-1 ${isFullPageChat ? 'p-4 md:p-6 is-full-chat w-full' : 'px-4 py-4 sm:px-6 md:py-5 lg:px-7 pb-10 md:pb-12 max-w-[1680px] w-full mx-auto'}`}
+          className={`app-page-content flex-1 ${isFullPageChat ? 'p-4 md:p-6 is-full-chat w-full' : 'px-4 py-5 sm:px-6 md:py-6 lg:px-8 pb-12 md:pb-14 max-w-[1380px] w-full mx-auto'}`}
         >
           <Outlet />
         </main>
@@ -163,5 +165,6 @@ export function AppLayout() {
     </div>
     </NotificationLiveProvider>
     </TourProvider>
+    </InstantTooltipProvider>
   )
 }

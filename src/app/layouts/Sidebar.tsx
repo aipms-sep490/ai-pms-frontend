@@ -19,6 +19,7 @@ import '../../components/ui/page-loading.css'
 import { BrandLogo } from '../../components/ui/BrandLogo'
 import { getInitials } from '../../components/ui/initials'
 import { SelfAvatarImage } from '../../features/auth/components/SelfAvatarImage'
+import { InstantTooltip } from '../../components/ui/InstantTooltip'
 
 interface SidebarProps {
   isOpen: boolean
@@ -357,11 +358,12 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
   const renderNavLink = (item: WorkspaceRouteMeta, isPrimaryTourAnchor: boolean) => {
     const active = isRouteItemActive(item.path, location.pathname, location.search)
     const liveCount = liveBadgeCounts[item.id] ?? 0
+    const tooltipLabel = liveCount > 0 ? `${item.title} (${liveCount} mục cần xử lý)` : item.title
     return (
+      <InstantTooltip key={item.id} content={tooltipLabel} side="right" disabled={!isCollapsed}>
       <Link
-        key={item.id}
         to={item.path}
-        title={liveCount > 0 ? `${item.title} (${liveCount} mục cần xử lý)` : item.title}
+        title={tooltipLabel}
         aria-current={active ? 'page' : undefined}
         data-active={active || undefined}
         data-tour={isPrimaryTourAnchor ? TOUR_ANCHOR.sidebarPrimary : undefined}
@@ -400,13 +402,20 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
             />
           </>
         ) : item.actionDot ? (
-          <span
-            className="sidebar-item-badge h-2 w-2 shrink-0 rounded-full bg-danger-strong"
-            aria-hidden="true"
-            title="Có mục cần lưu ý"
-          />
+          <>
+            <span
+              className="sidebar-item-badge h-2 w-2 shrink-0 rounded-full bg-danger-strong"
+              aria-hidden="true"
+              title="Có mục cần lưu ý"
+            />
+            <span
+              className="sidebar-item-dot absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-danger-strong"
+              aria-hidden="true"
+            />
+          </>
         ) : null}
       </Link>
+      </InstantTooltip>
     )
   }
 
@@ -435,10 +444,10 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
           {/* Brand & Context Header */}
           <div className="sidebar-header-box p-3.5 pb-3 border-b border-hairline flex flex-col gap-2.5">
             <div className="sidebar-brand-full flex items-center justify-between gap-2">
-              <div className="flex min-w-0 flex-col">
+              <div className="flex min-w-0 flex-col gap-1">
                 <BrandLogo />
                 <span
-                  className="font-mono text-xs text-ink-muted leading-tight truncate"
+                  className="font-mono text-xs text-ink-muted leading-snug truncate"
                   title={pendingStudent ? undefined : brandSubtitle}
                 >
                   {pendingStudent ? <span className="app-context-skeleton" aria-hidden="true" /> : brandSubtitle}

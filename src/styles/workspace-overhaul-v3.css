@@ -1415,3 +1415,182 @@ select:not([multiple])::-ms-expand {
   font-size: 30px;
   opacity: 0.55;
 }
+
+
+/* ==========================================================================
+   V5 LIGHT-MODE STUDIO FUSION GRAMMAR (Sunlit Command + Craft x Amie Tactile)
+   100% token-driven (zero raw hex literals, minimum 12px micro floor)
+   ========================================================================== */
+
+/* Instant Radix Tooltip (Light-Mode Crisp Popover) */
+.ui-instant-tooltip {
+  z-index: 80;
+  max-width: 260px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--color-ink);
+  color: var(--color-card);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  box-shadow: 0 8px 22px color-mix(in oklab, var(--color-brand-navy) 22%, transparent);
+  pointer-events: none;
+  user-select: none;
+}
+
+.ui-instant-tooltip__arrow {
+  fill: var(--color-ink);
+}
+
+/* Sunlit Light Command Card (Replaces dark banners & stacked warning boxes) */
+.ui-command-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid var(--color-assistant-border);
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--color-primary-subtle) 72%, var(--color-card)) 0%,
+    var(--color-card) 68%
+  );
+  box-shadow:
+    0 1px 2px color-mix(in oklab, var(--color-brand-navy) 5%, transparent),
+    0 10px 28px -12px color-mix(in oklab, var(--color-primary) 12%, transparent);
+}
+
+.ui-command-hero::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    var(--color-primary) 0%,
+    var(--color-academic-emerald) 60%,
+    var(--color-primary) 100%
+  );
+}
+
+/* Tactile Light Surface Card (Craft x Amie subtle physical depth) */
+.ui-tactile-card {
+  border-radius: 16px;
+  border: 1px solid var(--color-hairline);
+  background: var(--color-card);
+  box-shadow:
+    0 1px 2px color-mix(in oklab, var(--color-brand-navy) 4%, transparent),
+    0 8px 24px -14px color-mix(in oklab, var(--color-brand-navy) 10%, transparent);
+  transition: border-color var(--ws-transition-fast), box-shadow var(--ws-transition-fast);
+}
+
+.ui-tactile-card:hover {
+  border-color: color-mix(in oklab, var(--color-primary) 22%, var(--color-hairline));
+}
+
+/* Craft.do-inspired Tinted Document Preview Cards (PDF / DOCX / ZIP) */
+.ui-file-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1.5px solid var(--color-hairline);
+  background: var(--color-card);
+  box-shadow: 0 2px 10px -6px color-mix(in oklab, var(--color-brand-navy) 10%, transparent);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms ease, box-shadow 150ms ease;
+  min-width: 0;
+}
+
+.ui-file-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px -12px color-mix(in oklab, var(--color-brand-navy) 16%, transparent);
+}
+
+.ui-file-card--pdf {
+  border-color: color-mix(in oklab, var(--color-status-error-border) 85%, var(--color-hairline));
+  background: linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--color-status-error-bg) 38%, var(--color-card)) 0%,
+    var(--color-card) 55%
+  );
+}
+
+.ui-file-card--doc {
+  border-color: color-mix(in oklab, var(--color-assistant-border) 90%, var(--color-hairline));
+  background: linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--color-primary-subtle) 45%, var(--color-card)) 0%,
+    var(--color-card) 55%
+  );
+}
+
+.ui-file-card--zip {
+  border-color: color-mix(in oklab, var(--color-status-warning-border) 85%, var(--color-hairline));
+  background: linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--color-status-warning-bg) 42%, var(--color-card)) 0%,
+    var(--color-card) 55%
+  );
+}
+
+/* Overlapping Team Member Avatar Stack */
+.ui-avatar-stack {
+  display: inline-flex;
+  align-items: center;
+}
+
+.ui-avatar-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: 2px solid var(--color-card);
+  background: var(--color-primary-subtle);
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  margin-left: -7px;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.ui-avatar-dot:first-child {
+  margin-left: 0;
+}
+
+.ui-avatar-dot--emerald {
+  background: var(--color-status-success-bg);
+  color: var(--color-status-success-text);
+}
+
+.ui-avatar-dot--mkt {
+  background: var(--color-tag-mkt-bg);
+  color: var(--color-tag-mkt);
+}
+
+.ui-avatar-dot--amber {
+  background: var(--color-status-warning-bg);
+  color: var(--color-status-warning-text);
+}
+
+/* Non-wrapping crisp code chip (fixes GB-M3-28 line breaks) */
+.ui-code-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--color-hairline);
+  background: var(--color-canvas);
+  color: var(--color-ink-soft);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
