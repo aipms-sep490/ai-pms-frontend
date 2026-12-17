@@ -74,7 +74,7 @@ describe('AssignedGateReviewPage (Cross-Role RV-01)', () => {
     // PASS button should be disabled because SDD is REJECTED
     const passBtn = screen.getByRole('button', { name: 'Xác nhận Đạt Chặng' }) as HTMLButtonElement
     expect(passBtn.disabled).toBe(true)
-    expect(screen.getByText(/Chưa đủ điều kiện đạt cổng/)).toBeTruthy()
+    expect(screen.getByText(/Chưa đủ điều kiện đạt Chặng/)).toBeTruthy()
   })
 
   it('allows Gate PASS after all mandatory evidence items are ACCEPTED', async () => {
@@ -91,7 +91,7 @@ describe('AssignedGateReviewPage (Cross-Role RV-01)', () => {
     fireEvent.click(acceptBtns[1])
 
     await waitFor(() => {
-      expect(screen.getByText(/Đủ điều kiện phê duyệt đạt cổng/)).toBeTruthy()
+      expect(screen.getByText(/Đủ điều kiện phê duyệt đạt Chặng/)).toBeTruthy()
     })
 
     const passBtn = screen.getByRole('button', { name: 'Xác nhận Đạt Chặng' }) as HTMLButtonElement

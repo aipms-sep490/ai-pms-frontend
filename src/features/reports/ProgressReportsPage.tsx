@@ -12,20 +12,66 @@ import { formatReportDate, reportStatusLabels, reportTypeLabels, type ProgressRe
 import { ReportBadge, ReportError, ReportLoading, ReportShell } from './report-ui'
 import { formatMeetingTime } from '../meetings/meeting-utils'
 import { utcTimestamp } from '../projects/utils/collaboration-workspace'
+import {
+  classifyMajorDiscipline,
+  classifyTextDiscipline,
+  DISCIPLINE_PILLS,
+  isInterdisciplinaryMajors,
+  resolveDefaultMentorDiscipline,
+  type DisciplinePillKey,
+} from '../../shared/discipline-filter'
+import type { ProjectMajorDto, TeamMemberDto } from '../../types/backend'
 
 type ReportSort = 'newest' | 'oldest'
 
 export function ProgressReportsPage() {
-  const { project, actor, routeBase, executionCapabilities } = useExecutionAccess()
+  const { project, team, actor, supervisor, routeBase, executionCapabilities } = useExecutionAccess()
   const canCreate = actor === 'student' && executionCapabilities?.get('create_progress_report').allowed === true
-  return <ReportList key={project.id} projectId={project.id} projectTitle={project.title} actor={actor} routeBase={routeBase} canCreate={canCreate} />
+  return (
+    <ReportList
+      key={`${project.id}:${actor}:${supervisor?.majorId ?? 0}`}
+      projectId={project.id}
+      projectTitle={project.title}
+      projectMajors={project.majors ?? []}
+      teamMembers={team?.members ?? []}
+      mentorMajorId={supervisor?.majorId ?? null}
+      actor={actor}
+      routeBase={routeBase}
+      canCreate={canCreate}
+    />
+  )
 }
 
-function ReportList({ projectId, projectTitle, actor, routeBase, canCreate }: { projectId: number; projectTitle: string; actor: string; routeBase: string; canCreate: boolean }) {
+function ReportList({
+  projectId,
+  projectTitle,
+  projectMajors,
+  teamMembers,
+  mentorMajorId,
+  actor,
+  routeBase,
+  canCreate,
+}: {
+  projectId: number
+  projectTitle: string
+  projectMajors: readonly ProjectMajorDto[]
+  teamMembers: readonly TeamMemberDto[]
+  mentorMajorId: number | null
+  actor: string
+  routeBase: string
+  canCreate: boolean
+}) {
   const [params, setParams] = useSearchParams()
   const rawStatus = params.get('status') ?? ''
   const rawType = params.get('reportType') ?? ''
   const isStudent = actor === 'student'
+  const showDisciplineFilter = isInterdisciplinaryMajors(projectMajors) || actor === 'mentor'
+  const defaultDiscipline = useMemo<DisciplinePillKey>(
+    () => (actor === 'mentor' ? resolveDefaultMentorDiscipline(projectMajors, mentorMajorId) : 'ALL'),
+    [actor, projectMajors, mentorMajorId],
+  )
+  const [disciplineFilter, setDisciplineFilter] = useState<DisciplinePillKey>(defaultDiscipline)
+  const memberById = useMemo(() => new Map(teamMembers.map(member => [member.userId, member])), [teamMembers])
   const status = Object.hasOwn(reportStatusLabels, rawStatus) && (isStudent || rawStatus !== 'DRAFT')
     ? rawStatus as ReportStatus
     : undefined
@@ -66,6 +112,7 @@ function ReportList({ projectId, projectTitle, actor, routeBase, canCreate }: { 
     setSearch('')
     setLateOnly(false)
     setSortBy('newest')
+    setDisciplineFilter('ALL')
     setParams({})
   }
 
@@ -74,6 +121,16 @@ function ReportList({ projectId, projectTitle, actor, routeBase, canCreate }: { 
     const needle = search.trim().toLowerCase()
     const filtered = list.filter((report) => {
       if (lateOnly && report.isLate !== true) return false
+      if (showDisciplineFilter && disciplineFilter !== 'ALL') {
+        const textDiscipline = classifyTextDiscipline(
+          `${report.summary} ${report.completedWork ?? ''} ${report.inProgressWork ?? ''} ${report.plannedWork ?? ''}`,
+        )
+        const submitter = memberById.get(report.submittedBy)
+        const submitterDiscipline = classifyMajorDiscipline(submitter)
+        const matched = textDiscipline === disciplineFilter
+          || (textDiscipline === 'INTEGRATION' && submitterDiscipline === disciplineFilter)
+        if (!matched) return false
+      }
       if (!needle) return true
       const periodText = `${formatReportDate(report.periodStart)} – ${formatReportDate(report.periodEnd)}`.toLowerCase()
       return (
@@ -87,16 +144,20 @@ function ReportList({ projectId, projectTitle, actor, routeBase, canCreate }: { 
         ? utcTimestamp(a.periodStart) - utcTimestamp(b.periodStart)
         : utcTimestamp(b.periodStart) - utcTimestamp(a.periodStart),
     )
-  }, [data, search, lateOnly, sortBy])
+  }, [data, search, lateOnly, sortBy, showDisciplineFilter, disciplineFilter, memberById])
 
   const activeChips = useMemo<FilterChipItem[]>(() => {
     const chips: FilterChipItem[] = []
     if (status) chips.push({ id: 'status', label: 'Trạng thái', value: reportStatusLabels[status] })
     if (reportType) chips.push({ id: 'reportType', label: 'Loại', value: reportTypeLabels[reportType] })
+    if (showDisciplineFilter && disciplineFilter !== 'ALL') {
+      const label = DISCIPLINE_PILLS.find(p => p.key === disciplineFilter)?.label ?? disciplineFilter
+      chips.push({ id: 'discipline', label: 'Chuyên ngành', value: label })
+    }
     if (search.trim()) chips.push({ id: 'search', label: 'Từ khóa', value: search.trim() })
     if (lateOnly) chips.push({ id: 'lateOnly', label: 'Nộp hạn', value: 'Chỉ nộp trễ hạn' })
     return chips
-  }, [status, reportType, search, lateOnly])
+  }, [status, reportType, showDisciplineFilter, disciplineFilter, search, lateOnly])
 
   const hasActiveFilters = activeChips.length > 0 || sortBy !== 'newest'
   const pageReports = data?.items ?? []
@@ -172,6 +233,21 @@ function ReportList({ projectId, projectTitle, actor, routeBase, canCreate }: { 
           searchPlaceholder="Tìm báo cáo…"
           controls={
             <>
+              {showDisciplineFilter && (
+                <div className="ws-toolbar__segments" role="group" aria-label="Lọc theo chuyên ngành">
+                  {DISCIPLINE_PILLS.map((pill) => (
+                    <button
+                      key={pill.key}
+                      type="button"
+                      className="ws-toolbar__segment"
+                      aria-pressed={disciplineFilter === pill.key}
+                      onClick={() => setDisciplineFilter(pill.key)}
+                    >
+                      {pill.label}
+                    </button>
+                  ))}
+                </div>
+              )}
               <select aria-label="Loại báo cáo" value={reportType ?? ''} onChange={(event) => filter('reportType', event.target.value)}>
                 <option value="">Tuần & tháng</option>
                 {Object.entries(reportTypeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
@@ -199,6 +275,7 @@ function ReportList({ projectId, projectTitle, actor, routeBase, canCreate }: { 
           onRemoveChip={(id) => {
             if (id === 'search') setSearch('')
             else if (id === 'lateOnly') setLateOnly(false)
+            else if (id === 'discipline') setDisciplineFilter('ALL')
             else filter(id, '')
           }}
           hasActiveFilters={hasActiveFilters}

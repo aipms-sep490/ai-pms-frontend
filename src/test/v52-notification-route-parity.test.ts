@@ -21,6 +21,8 @@ vi.mock('../app/config/env', async (importOriginal) => {
 })
 
 import { appRouter } from '../app/router'
+import { RedirectParamPreserveQuery, RedirectPreserveQuery } from '../app/router/RedirectPreserveQuery'
+import { utilityRouteRegistry, workspaceRouteRegistry } from '../app/router/workspace-route-registry'
 import { RoleRoute } from '../features/auth/components/RoleRoute'
 import { getWorkspaceRole } from '../features/auth/utils/role-access'
 import { notificationCopy } from '../features/notifications/notification-copy'
@@ -336,5 +338,107 @@ describe('T30 CI Gate: V5.2/V5.3 NotificationType × Actor Role Route Parity', (
       url: '/project/tasks/42',
       label: 'Xem công việc',
     })
+  })
+
+  it('guards 100% of Option A workspaceRouteRegistry and utilityRouteRegistry paths against 404, role mismatch, and banned V4 paths', () => {
+    const allRegistered = [...workspaceRouteRegistry, ...utilityRouteRegistry]
+    expect(allRegistered.length).toBeGreaterThanOrEqual(35)
+
+    for (const entry of allRegistered) {
+      for (const banned of BANNED_ROUTE_PATTERNS) {
+        expect(entry.path, `${entry.id} (${entry.path}) must not use a removed V4 path`).not.toMatch(banned)
+      }
+      const matches = matchRoutes(appRouter.routes, entry.path)
+      expect(matches, `${entry.id} (${entry.path}) must match a route in appRouter`).not.toBeNull()
+      expect(matches?.at(-1)?.route.path, `${entry.id} (${entry.path}) must not fall through to * 404`).not.toBe('*')
+
+      for (const rawRole of entry.identityRoles) {
+        const workspaceRole = getWorkspaceRole({ roles: [rawRole] })
+        for (const match of matches ?? []) {
+          const element = match.route.element
+          if (isValidElement<{ allowed: readonly string[] }>(element) && element.type === RoleRoute) {
+            expect(
+              element.props.allowed,
+              `${entry.id} (${entry.path}) must allow role ${rawRole}`,
+            ).toContain(workspaceRole)
+          }
+        }
+      }
+    }
+  })
+
+  it('guards ALL Option A soft redirects (RedirectPreserveQuery) and verifies every redirect destination is valid for its role', () => {
+    const optionARedirects: ReadonlyArray<{ from: string; to: string; role: (typeof ALL_ROLES)[number] }> = [
+      // Student legacy -> Option A canonical
+      { from: '/project/workspace', to: '/project/home', role: 'STUDENT' },
+      { from: '/project/overview', to: '/project/home', role: 'STUDENT' },
+      { from: '/project/timeline', to: '/project/stages', role: 'STUDENT' },
+      { from: '/project/review-gates', to: '/project/stages', role: 'STUDENT' },
+      { from: '/project/peer-evaluation', to: '/project/peer-contribution', role: 'STUDENT' },
+      { from: '/project/final-submission', to: '/project/final-handover', role: 'STUDENT' },
+      // Lecturer legacy -> Option A canonical
+      { from: '/supervisor/dashboard', to: '/lecturer/inbox', role: 'LECTURER' },
+      { from: '/supervisor/workspace', to: '/lecturer/projects', role: 'LECTURER' },
+      { from: '/mentor/workspace', to: '/lecturer/projects', role: 'LECTURER' },
+      { from: '/supervisor/profile', to: '/profile', role: 'LECTURER' },
+      { from: '/supervisor/projects/12/progress', to: '/supervisor/projects/12/reports', role: 'LECTURER' },
+      { from: '/review/gate-assignments', to: '/lecturer/stage-reviews', role: 'LECTURER' },
+      // Department legacy -> Option A consolidated
+      { from: '/department/workspace', to: '/department/control-tower', role: 'DEPARTMENT_STAFF' },
+      { from: '/department/portfolio', to: '/department/control-tower', role: 'DEPARTMENT_STAFF' },
+      { from: '/department/student-operations', to: '/department/students', role: 'DEPARTMENT_STAFF' },
+      { from: '/department/student-qualifications', to: '/department/students', role: 'DEPARTMENT_STAFF' },
+      { from: '/academic/profile-verifications', to: '/department/students', role: 'DEPARTMENT_STAFF' },
+      { from: '/department/pre-semester-setup', to: '/department/academic-setup', role: 'DEPARTMENT_STAFF' },
+      { from: '/department/blueprints', to: '/department/academic-setup', role: 'DEPARTMENT_STAFF' },
+      { from: '/academic/review-gates', to: '/department/academic-setup', role: 'DEPARTMENT_STAFF' },
+      { from: '/academic/rubrics', to: '/department/academic-setup', role: 'DEPARTMENT_STAFF' },
+      { from: '/academic', to: '/department/academic-setup', role: 'DEPARTMENT_STAFF' },
+      { from: '/academic/governance', to: '/department/academic-setup', role: 'DEPARTMENT_STAFF' },
+      { from: '/academic/knowledge', to: '/department/academic-setup', role: 'DEPARTMENT_STAFF' },
+      { from: '/department/documents', to: '/department/academic-setup', role: 'DEPARTMENT_STAFF' },
+      { from: '/department/milestone-templates', to: '/department/academic-setup', role: 'DEPARTMENT_STAFF' },
+      // Admin legacy -> Option A canonical
+      { from: '/admin/access', to: '/admin/users', role: 'ADMIN' },
+      { from: '/admin/access/rbac', to: '/admin/audit-security', role: 'ADMIN' },
+      { from: '/admin/portfolio', to: '/admin/users', role: 'ADMIN' },
+      { from: '/admin/projects/99', to: '/admin/users', role: 'ADMIN' },
+    ]
+
+    for (const { from, to, role } of optionARedirects) {
+      const fromMatches = matchRoutes(appRouter.routes, from)
+      expect(fromMatches, `Redirect ${from} must match a route`).not.toBeNull()
+      const leaf = fromMatches?.at(-1)?.route.element
+      expect(
+        isValidElement(leaf) && (leaf.type === RedirectPreserveQuery || leaf.type === RedirectParamPreserveQuery),
+        `Redirect ${from} must render RedirectPreserveQuery or RedirectParamPreserveQuery`,
+      ).toBe(true)
+
+      const toMatches = matchRoutes(appRouter.routes, to)
+      expect(toMatches, `Redirect target ${to} must match a route`).not.toBeNull()
+      expect(toMatches?.at(-1)?.route.path, `Redirect target ${to} must not hit * 404`).not.toBe('*')
+
+      const workspaceRole = getWorkspaceRole({ roles: [role] })
+      for (const match of toMatches ?? []) {
+        const element = match.route.element
+        if (isValidElement<{ allowed: readonly string[] }>(element) && element.type === RoleRoute) {
+          expect(element.props.allowed, `Redirect target ${to} must allow ${role}`).toContain(workspaceRole)
+        }
+      }
+    }
+  })
+
+  it('ensures removed V4 410 routes are unmounted and fall through to the wildcard NotFound route', () => {
+    const removedV4Routes = [
+      '/evaluator/evaluations',
+      '/evaluator/projects/12/final-submission',
+      '/projects/12/mentor-notes',
+      '/department/evaluation-schemes',
+      '/projects/12/cold/checklist',
+    ]
+    for (const deadPath of removedV4Routes) {
+      const matches = matchRoutes(appRouter.routes, deadPath)
+      expect(matches?.at(-1)?.route.path, `${deadPath} must remain unmounted (*)`).toBe('*')
+    }
   })
 })

@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useInRouterContext } from 'react-router-dom'
 import { env } from '../../app/config/env'
+import { StudentJourneyContext } from '../../app/context/StudentJourneyContext'
 import { Button } from '../../components/ui/Button'
 import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal'
+import { getProjectExternalPortals } from '../../services/api/external-portals.api'
 import { getDepartmentDocumentSafePreview, previewOfficeAsPdf } from '../../services/api/office-preview.api'
 import { FilterToolbar } from '../../components/ui/FilterToolbar'
 import { InlineAlert } from '../../components/ui/InlineAlert'
@@ -59,9 +61,26 @@ async function saveDownload(row: DepartmentDocument) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+const DEFAULT_FLM_PORTAL_URL = 'https://flm.fpt.edu.vn'
+
+function resolveSafePortalUrl(raw?: string | null): string {
+  const trimmed = raw?.trim()
+  if (!trimmed) return DEFAULT_FLM_PORTAL_URL
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.toString()
+  } catch {
+    // Fall back to default FPTU FLM portal
+  }
+  return DEFAULT_FLM_PORTAL_URL
+}
+
 export function DepartmentDocumentsPage({ manager = false }: { manager?: boolean }) {
   const { session } = useAuthSession()
+  const journey = useContext(StudentJourneyContext)
   const inRouter = useInRouterContext()
+  const [flmPortalUrl, setFlmPortalUrl] = useState(DEFAULT_FLM_PORTAL_URL)
+  const [flmProjectId, setFlmProjectId] = useState<number | null>(journey?.project?.id ?? null)
   const [majors, setMajors] = useState<MajorOption[]>([])
   const [periods, setPeriods] = useState<PeriodOption[]>([])
   const [majorId, setMajorId] = useState('')
@@ -126,11 +145,29 @@ export function DepartmentDocumentsPage({ manager = false }: { manager?: boolean
           const values = [...options.values()]
           setMajors(values)
           setMajorId(current => current || String(values[0]?.id ?? ''))
+          if (!journey?.project?.id && projects[0]?.id) setFlmProjectId(projects[0].id)
           setCatalogError('')
         }).catch(() => { if (active) setCatalogError('Chưa tải được ngành thuộc hồ sơ hoặc đồ án của bạn.') })
     }
     return () => { active = false }
-  }, [session, manager])
+  }, [session, manager, journey?.project?.id])
+
+  useEffect(() => {
+    const activeProjectId = journey?.project?.id ?? flmProjectId
+    if (!session || !activeProjectId) {
+      setFlmPortalUrl(DEFAULT_FLM_PORTAL_URL)
+      return
+    }
+    const controller = new AbortController()
+    void getProjectExternalPortals(activeProjectId, controller.signal)
+      .then(portals => {
+        if (!controller.signal.aborted) setFlmPortalUrl(resolveSafePortalUrl(portals?.flmUrl))
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFlmPortalUrl(DEFAULT_FLM_PORTAL_URL)
+      })
+    return () => controller.abort()
+  }, [session, journey?.project?.id, flmProjectId])
 
   const readDocuments = useCallback(async (id: string, period: string, signal?: AbortSignal) => {
     const key = `${id}:${period}`
@@ -257,10 +294,11 @@ export function DepartmentDocumentsPage({ manager = false }: { manager?: boolean
   return <WorkspacePage
     size="wide"
     className="space-y-5"
-    title={manager ? 'Tài liệu mẫu của bộ môn' : 'Tài liệu mẫu theo ngành'}
+    title="Tài liệu gợi ý tham khảo của Khoa"
     eyebrow={manager ? 'Điều hành học vụ' : 'Tiến trình đồ án'}
-    description={manager ? 'Tải lên theo ngành/kỳ, kiểm tra bản nháp rồi công bố phiên bản. Bản cũ được lưu để truy vết.'
-      : 'Xem tài liệu đã được bộ môn công bố cho ngành hoặc kỳ đồ án của bạn.'}
+    description={manager
+      ? 'Quản lý tài liệu gợi ý tham khảo bổ sung theo ngành/kỳ. Biểu mẫu chuẩn chính thức được phát hành trực tiếp trên cổng FLM (V5-POL-02).'
+      : 'Xem tài liệu gợi ý tham khảo do Khoa công bố cho ngành hoặc kỳ đồ án của bạn. Biểu mẫu chuẩn nộp bài được tải trực tiếp từ cổng FLM.'}
     action={
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" onClick={() => void retryList()} disabled={loading || !majorId} />
@@ -282,6 +320,35 @@ export function DepartmentDocumentsPage({ manager = false }: { manager?: boolean
         ]}
       />
     )}
+
+    <section
+      aria-label="Cổng FLM tải biểu mẫu chuẩn"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary-subtle/60 px-4 py-3.5"
+    >
+      <div className="flex min-w-0 flex-1 items-start gap-3">
+        <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-card text-primary border border-primary/20">
+          <span className="material-symbols-outlined text-[20px]" aria-hidden="true">school</span>
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-ink">
+            Biểu mẫu chuẩn chính thức phát hành trên cổng FLM (V5-POL-02)
+          </p>
+          <p className="mt-0.5 text-xs text-ink-soft">
+            Các tệp bên dưới là tài liệu gợi ý tham khảo bổ sung của Khoa. Để tải đúng bộ biểu mẫu chuẩn của học kỳ, vui lòng mở trực tiếp cổng FLM FPTU.
+          </p>
+        </div>
+      </div>
+      <a
+        href={flmPortalUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      >
+        <span>Mở FLM tải biểu mẫu chuẩn</span>
+        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">open_in_new</span>
+      </a>
+    </section>
+
     {catalogError && <InlineAlert tone="error">{catalogError}</InlineAlert>}
 
     {manager && !unsupported && uploadOpen && (

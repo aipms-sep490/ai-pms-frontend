@@ -1,5 +1,5 @@
 import { TOUR_ANCHOR } from '../../features/onboarding/tour-anchors'
-import { useContext, useEffect, useRef, useCallback, useMemo, type RefObject } from 'react'
+import { useContext, useEffect, useRef, useCallback, useMemo, useState, type RefObject } from 'react'
 import { Link, matchPath, useLocation, useNavigate } from 'react-router-dom'
 import { getWorkspaceNavigation, type WorkspaceRouteMeta } from '../router/workspace-route-registry'
 import { StudentJourneyContext } from '../context'
@@ -8,6 +8,13 @@ import { useWorkspaceAccess } from '../context/workspace-access'
 import { useAuthSession } from '../../features/auth/context/useAuthSession'
 import { getWorkspaceRole } from '../../features/auth/utils/role-access'
 import { markExplicitLogout } from '../../features/auth/utils/intended-destination'
+import {
+  getDepartmentUrgentActions,
+  getStudentNextActions,
+  getSupervisorTriageQueue,
+  type ActionAggregatorItem,
+} from '../../features/calendar/action-aggregators-api'
+import { useNotificationLive } from '../../features/notifications/NotificationLiveContext'
 import '../../components/ui/page-loading.css'
 import { BrandLogo } from '../../components/ui/BrandLogo'
 import { getInitials } from '../../components/ui/initials'
@@ -95,6 +102,17 @@ const SECTION_LABELS: Record<string, string> = {
   account: 'Tài khoản & Tiện ích',
 }
 
+function countMatchingActions(
+  items: readonly ActionAggregatorItem[],
+  predicate: (item: ActionAggregatorItem) => boolean,
+): number {
+  let count = 0
+  for (const item of items) {
+    if (predicate(item)) count += 1
+  }
+  return count
+}
+
 export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse, triggerRef }: SidebarProps) {
   const location = useLocation()
   const navigate = useNavigate()
@@ -103,10 +121,101 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
   const { academic } = useAcademicWorkflow()
   const access = useWorkspaceAccess()
   const { logout, session } = useAuthSession()
+  const notificationLive = useNotificationLive()
+  const [liveBadgeCounts, setLiveBadgeCounts] = useState<Record<string, number>>({})
   const role = getWorkspaceRole(session?.user)
   const { profile, semester, team, project } = journey ?? {}
   const pendingStudent = role === 'student' && access.contextStatus === 'loading'
   const unavailableStudent = role === 'student' && access.contextStatus === 'unavailable'
+  const userId = session?.user?.id ?? 0
+  const hasToken = Boolean(session?.accessToken)
+  const activeDeptId = academic?.departments[0]?.id ?? access.departmentIds[0] ?? null
+  const activeProjectId = project?.id ?? access.projectId ?? null
+  const notificationSyncVersion = notificationLive?.syncVersion ?? 0
+
+  useEffect(() => {
+    if (!hasToken || !userId || access.contextStatus !== 'ready') {
+      setLiveBadgeCounts({})
+      return
+    }
+    const controller = new AbortController()
+    let active = true
+
+    const loadCounters = async () => {
+      try {
+        if (role === 'lecturer') {
+          const queue = await getSupervisorTriageQueue(controller.signal)
+          if (!active || controller.signal.aborted) return
+          const items = queue?.items ?? []
+          const totalInbox = queue?.totalCount ?? items.length
+          const stageReviewCount = countMatchingActions(
+            items,
+            (item) =>
+              item.kind === 'GATE_REVIEW_ASSIGNMENT'
+              || item.kind === 'REVIEWER_ASSIGNMENT'
+              || item.kind === 'REVIEW_GATE'
+              || Boolean(item.deepLink && /\/stage-reviews|\/review-gates|\/gate-assignments/i.test(item.deepLink)),
+          )
+          setLiveBadgeCounts({
+            'lecturer-inbox': totalInbox,
+            'lecturer-stage-reviews': stageReviewCount,
+          })
+          return
+        }
+
+        if (role === 'student' && activeProjectId) {
+          const nextActions = await getStudentNextActions(controller.signal)
+          if (!active || controller.signal.aborted) return
+          const items = nextActions?.items ?? []
+          const reportsCount = countMatchingActions(
+            items,
+            (item) =>
+              item.kind === 'PROGRESS_REPORT'
+              || item.kind === 'PROGRESS_REVIEW'
+              || Boolean(item.deepLink && /\/reports(?:\/|$)/i.test(item.deepLink)),
+          )
+          const peerCount = countMatchingActions(
+            items,
+            (item) =>
+              /PEER|VOTING/i.test(item.kind)
+              || Boolean(item.deepLink && /\/peer-contribution|\/peer-evaluation/i.test(item.deepLink)),
+          )
+          setLiveBadgeCounts({
+            'student-reports': reportsCount,
+            'student-peer-contribution': peerCount,
+          })
+          return
+        }
+
+        if (role === 'department' && activeDeptId) {
+          const urgent = await getDepartmentUrgentActions(activeDeptId, controller.signal)
+          if (!active || controller.signal.aborted) return
+          const items = urgent?.items ?? []
+          const proposalReviewCount = countMatchingActions(
+            items,
+            (item) =>
+              /PROPOSAL|PROJECT_REVIEW|APPROVAL/i.test(item.kind)
+              || Boolean(item.deepLink && /\/department\/projects\/review/i.test(item.deepLink)),
+          )
+          setLiveBadgeCounts({
+            'governance-review': proposalReviewCount,
+          })
+          return
+        }
+
+        setLiveBadgeCounts({})
+      } catch {
+        // Silent graceful fallback when action aggregator endpoint is unavailable
+        if (active && !controller.signal.aborted) setLiveBadgeCounts({})
+      }
+    }
+
+    void loadCounters()
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [hasToken, userId, role, access.contextStatus, activeProjectId, activeDeptId, notificationSyncVersion])
 
   const roleLabel = role === 'student'
     ? team?.code?.trim() || team?.name?.trim() || (unavailableStudent ? 'Chưa tải ngữ cảnh' : 'Chưa có nhóm')
@@ -247,11 +356,12 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
 
   const renderNavLink = (item: WorkspaceRouteMeta, isPrimaryTourAnchor: boolean) => {
     const active = isRouteItemActive(item.path, location.pathname, location.search)
+    const liveCount = liveBadgeCounts[item.id] ?? 0
     return (
       <Link
         key={item.id}
         to={item.path}
-        title={item.title}
+        title={liveCount > 0 ? `${item.title} (${liveCount} mục cần xử lý)` : item.title}
         aria-current={active ? 'page' : undefined}
         data-active={active || undefined}
         data-tour={isPrimaryTourAnchor ? TOUR_ANCHOR.sidebarPrimary : undefined}
@@ -273,7 +383,23 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
           </span>
           <span className="sidebar-item-label truncate" title={item.title}>{item.title}</span>
         </div>
-        {item.actionDot ? (
+        {liveCount > 0 ? (
+          <>
+            <span
+              data-testid={`sidebar-badge-${item.id}`}
+              data-badge-count={liveCount}
+              className="sidebar-item-badge inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary-subtle px-1.5 font-mono text-xs font-bold text-primary tabular-nums"
+              aria-hidden="true"
+              title={`${liveCount} mục cần xử lý`}
+            >
+              {liveCount > 99 ? '99+' : liveCount}
+            </span>
+            <span
+              className="sidebar-item-dot absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-primary"
+              aria-hidden="true"
+            />
+          </>
+        ) : item.actionDot ? (
           <span
             className="sidebar-item-badge h-2 w-2 shrink-0 rounded-full bg-danger-strong"
             aria-hidden="true"

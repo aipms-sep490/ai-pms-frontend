@@ -329,4 +329,55 @@ describe('DeliverablesPage authority, scope, and past due-date validation', () =
     expect(screen.getAllByRole('article')).toHaveLength(1)
     expect(screen.getByText('SRS do AI tạo')).toBeTruthy()
   })
+
+  it('renders 1-tap IT_MKT discipline pills and auto-focuses Mentor major on interdisciplinary projects (T29)', async () => {
+    api.getDeliverables.mockResolvedValue({
+      items: [
+        { ...item, id: 31, title: 'Đặc tả hệ thống Backend', evidenceScope: 'MAJOR_SPECIFIC', targetMajorId: 1 },
+        { ...item, id: 32, title: 'Kế hoạch chiến dịch Marketing', evidenceScope: 'MAJOR_SPECIFIC', targetMajorId: 2 },
+        { ...item, id: 33, title: 'Báo cáo tích hợp liên ngành', evidenceScope: 'COMMON', targetMajorId: null },
+      ],
+      page: 1, pageSize: 10, totalCount: 3, totalPages: 1,
+    })
+
+    render(
+      <MemoryRouter>
+        <ExecutionAccessProvider
+          value={{
+            project: {
+              id: 9, teamId: 1, teamName: 'IT_MKT', code: 'P9', title: 'Interdisciplinary', status: 'ACTIVE',
+              registeredAt: '2026-09-01', createdBy: 1, createdByName: 'Demo', createdAt: '2026-09-01', updatedAt: '2026-09-01', concurrencyToken: 'tok',
+              majors: [
+                { id: 1, majorId: 1, majorCode: 'SE', majorName: 'Kỹ thuật phần mềm' },
+                { id: 2, majorId: 2, majorCode: 'MKT', majorName: 'Marketing' },
+              ],
+              tags: [],
+            },
+            actor: 'mentor',
+            supervisor: { assignmentId: 7, majorId: 2, assignmentType: 'DISCIPLINE_MENTOR' } as never,
+            canManageStructure: false,
+            readOnly: false,
+            routeBase: '/mentor/projects/9/majors/2',
+          }}
+        >
+          <DeliverablesPage />
+        </ExecutionAccessProvider>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Kế hoạch chiến dịch Marketing')).toBeTruthy()
+    const pills = screen.getByRole('group', { name: 'Lọc theo chuyên ngành' })
+    expect(within(pills).getByRole('button', { name: 'Marketing' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.queryByText('Đặc tả hệ thống Backend')).toBeNull()
+
+    fireEvent.click(within(pills).getByRole('button', { name: 'CNTT' }))
+    expect(screen.getByText('Đặc tả hệ thống Backend')).toBeTruthy()
+    expect(screen.queryByText('Kế hoạch chiến dịch Marketing')).toBeNull()
+
+    fireEvent.click(within(pills).getByRole('button', { name: 'Tích hợp' }))
+    expect(screen.getByText('Báo cáo tích hợp liên ngành')).toBeTruthy()
+
+    fireEvent.click(within(pills).getByRole('button', { name: 'Tất cả' }))
+    expect(screen.getAllByRole('article')).toHaveLength(3)
+  })
 })

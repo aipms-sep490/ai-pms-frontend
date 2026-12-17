@@ -5,6 +5,7 @@ import { formatSessionRoleShort } from '../api/online-gate-schedule-api'
 import { listStageReviewSessions, type StageReviewSessionDto } from '../../../services/api/stage-reviews.api'
 import { Button } from '../../../components/ui/Button'
 import { DocumentPreviewModal } from '../../../components/ui/DocumentPreviewModal'
+import { EmbeddedDocumentViewer } from '../../../components/ui/EmbeddedDocumentViewer'
 import { EntityIdentityStrip } from '../../../components/ui/EntityIdentityStrip'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
 import { Modal } from '../../../components/ui/Modal'
@@ -16,7 +17,7 @@ import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { downloadReviewGateEvidence, fetchEvidenceViaPreviewToken, getEvidenceSafePreview } from '../api/review-gates-api'
 import { fetchGateEvidenceStreamPdf } from '../../../services/api/document-annotations.api'
 import { EvidenceDownloadButton } from './EvidenceDownloadButton'
-import { InlineEvidenceSplitViewer, type SplitViewTarget } from './InlineEvidenceSplitViewer'
+import type { SplitViewTarget } from './InlineEvidenceSplitViewer'
 import { downloadDepartmentDocument } from '../../department-documents/department-documents-api'
 import { evidenceArtifactLabel, isLinkArtifact, safeEvidenceLink } from '../utils/evidence-link'
 import { requirementTypeLabel } from '../utils/review-gate-labels'
@@ -418,8 +419,118 @@ export function AssignedReviewQueue({
       ) : (
         <div className={splitTarget ? 'grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.63fr)_minmax(0,1fr)]' : 'grid grid-cols-1 items-start gap-6 lg:grid-cols-12'}>
           {splitTarget ? (
-            <div className="min-w-0">
-              <InlineEvidenceSplitViewer target={splitTarget} onClose={() => setSplitTarget(null)} />
+            <div className="min-w-0 space-y-2.5">
+              {(() => {
+                const fileTargets = selectedItem.requirements.filter(
+                  (r) =>
+                    r.latestArtifact
+                    && !isLinkArtifact(r.latestArtifact)
+                    && r.type !== 'LINK'
+                    && r.type !== 'EXTERNAL_LINK'
+                    && Boolean(r.latestArtifact.downloadUrl)
+                    && r.verificationStatus !== 'QUARANTINED'
+                    && r.latestArtifact.scanStatus !== 'QUARANTINED',
+                )
+                if (fileTargets.length <= 1) return null
+                return (
+                  <div
+                    className="flex flex-wrap items-center gap-1.5 rounded-xl border border-hairline bg-card p-2"
+                    role="tablist"
+                    aria-label="Chuyển nhanh minh chứng xem song song"
+                  >
+                    {fileTargets.map((req) => {
+                      const active = req.id === splitTarget.requirementId
+                      return (
+                        <button
+                          key={req.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() =>
+                            setSplitTarget({
+                              projectId: selectedItem.projectId,
+                              gateCode: selectedItem.gateCode,
+                              requirementId: req.id,
+                              requirementTitle: req.title,
+                              filename: req.latestArtifact!.filename,
+                              version: req.latestArtifact!.version,
+                              contentType: req.latestArtifact!.contentType,
+                            })
+                          }
+                          className={`inline-flex min-h-8 max-w-[240px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                            active
+                              ? 'border-primary bg-primary-subtle text-primary'
+                              : 'border-hairline bg-canvas text-ink-soft hover:border-primary/40 hover:text-primary'
+                          }`}
+                          title={`${req.title} · ${req.latestArtifact!.filename}`}
+                        >
+                          <span className="material-symbols-outlined shrink-0 text-[15px]" aria-hidden="true">description</span>
+                          <span className="truncate">{req.latestArtifact!.filename}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )
+              })()}
+              <EmbeddedDocumentViewer
+                variant="pane"
+                className="xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)]"
+                ariaLabel="Trình xem tài liệu Split-View"
+                fileId={`${splitTarget.projectId}:${splitTarget.gateCode}:${splitTarget.requirementId}:v${splitTarget.version}`}
+                heading={splitTarget.requirementTitle}
+                fileName={splitTarget.filename}
+                subtitle={`v${splitTarget.version}`}
+                contentType={splitTarget.contentType}
+                preferPdfJsViewer
+                annotationContext={{
+                  projectId: Number(splitTarget.projectId),
+                  targetType: 'GATE_EVIDENCE',
+                  targetId: Number(splitTarget.requirementId),
+                  fileVersion: splitTarget.version,
+                  gateCode: splitTarget.gateCode,
+                  initialAnnotationId: splitTarget.initialAnnotationId ?? null,
+                }}
+                loadBlob={(signal) => fetchEvidenceViaPreviewToken(
+                  splitTarget.projectId,
+                  splitTarget.gateCode,
+                  splitTarget.requirementId,
+                  splitTarget.version,
+                  signal,
+                )}
+                loadSafePreview={(signal) => getEvidenceSafePreview(
+                  splitTarget.projectId,
+                  splitTarget.gateCode,
+                  splitTarget.requirementId,
+                  splitTarget.version,
+                  signal,
+                )}
+                loadStreamPdf={(signal) => fetchGateEvidenceStreamPdf(
+                  splitTarget.projectId,
+                  splitTarget.gateCode,
+                  splitTarget.requirementId,
+                  splitTarget.version,
+                  signal,
+                )}
+                onDownload={async () => {
+                  const blob = await downloadReviewGateEvidence(
+                    splitTarget.projectId,
+                    splitTarget.gateCode,
+                    splitTarget.requirementId,
+                    splitTarget.version,
+                  )
+                  const url = URL.createObjectURL(blob)
+                  const anchor = document.createElement('a')
+                  anchor.href = url
+                  anchor.download = splitTarget.filename
+                  document.body.appendChild(anchor)
+                  anchor.click()
+                  anchor.remove()
+                  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+                }}
+                onClose={() => setSplitTarget(null)}
+                closeLabel="Đóng Split-View"
+                downloadLabel="Tải gốc"
+              />
             </div>
           ) : (
           /* Left Column: Assigned Queue */

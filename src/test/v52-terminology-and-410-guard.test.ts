@@ -62,8 +62,44 @@ describe('T30 CI Static Guard: V5.2 Terminology, Dead Paths & 410 Endpoint Purge
     ['banned V4 string "hồ sơ chấm nguội"', /hồ sơ chấm nguội/i],
     ['banned V4 string "3 cổng kiểm duyệt"', /3 cổng kiểm duyệt/i],
     ['banned V4 string "khóa cưỡng chế"', /khóa cưỡng chế/i],
+    ['banned V4 string "Leader Bar"', /Leader Bar/i],
+    ['banned V4 string "My Focus"', /My Focus/i],
+    ['retired V4 heading "Tài liệu mẫu theo ngành"', /Tài liệu mẫu theo ngành/i],
   ])('has zero production references to %s', (_label, pattern) => {
     expect(findOffenders(pattern)).toEqual([])
+  })
+
+  it('never leaks raw technical strings (readinessPercent, is_integration, WAIVED_WITHDRAWN) in UI components or JSX', () => {
+    // 1. readinessPercent must NEVER appear in any .tsx or .css file (only optional DTO wire types)
+    const readinessAllow = new Set([
+      '../features/ai/ai-api.ts',
+      '../features/deliverables/deliverable-types.ts',
+    ])
+    expect(findOffenders(/\breadinessPercent\b/, readinessAllow)).toEqual([])
+
+    // 2. is_integration must NEVER appear outside backend DTO snake_case fallback & defensive UI sanitizer
+    const isIntegrationAllow = new Set([
+      '../services/api/external-portals.api.ts',
+      '../features/student-collaboration/StudentReferenceRubricsPage.tsx',
+    ])
+    expect(findOffenders(/\bis_integration\b/, isIntegrationAllow)).toEqual([])
+    const jsxRawIsIntegration = productionSources
+      .filter(([relPath, text]) => relPath.endsWith('.tsx') && /(?<![=-])>[^<>{}='"]*is_integration/i.test(text))
+      .map(([relPath]) => relPath)
+    expect(jsxRawIsIntegration).toEqual([])
+
+    // 3. WAIVED_WITHDRAWN must NEVER be rendered raw in JSX; allowed only in backend wire-enum / Vietnamese label mapping
+    const waivedAllow = new Set([
+      '../components/ui/display-label.ts',
+      '../features/review-gates/types/review-gates.types.ts',
+      '../features/review-gates/components/AssignedReviewQueue.tsx',
+      '../features/review-gates/components/StudentReviewTimeline.tsx',
+    ])
+    expect(findOffenders(/\bWAIVED_WITHDRAWN\b/, waivedAllow)).toEqual([])
+    const jsxRawWaived = productionSources
+      .filter(([relPath, text]) => relPath.endsWith('.tsx') && /(?<![=-])>[^<>{}='"]*WAIVED_WITHDRAWN/.test(text))
+      .map(([relPath]) => relPath)
+    expect(jsxRawWaived).toEqual([])
   })
 
   it('has zero /evaluator/ navigation links outside intended-destination rejection guard', () => {

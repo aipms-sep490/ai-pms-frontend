@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { StudentJourneyContext, type StudentJourneyContextValue } from '../../app/context/StudentJourneyContext'
 import { DepartmentDocumentsPage } from './DepartmentDocumentsPage'
 import type { DepartmentDocument } from './department-documents-api'
 import { HttpError } from '../../services/http/http-client'
 
 const api = vi.hoisted(() => ({ listDepartmentDocuments: vi.fn(), uploadDepartmentDocument: vi.fn(),
   publishDepartmentDocument: vi.fn(), retireDepartmentDocument: vi.fn(), downloadDepartmentDocument: vi.fn() }))
+const portalApi = vi.hoisted(() => ({ getProjectExternalPortals: vi.fn() }))
 vi.mock('./department-documents-api', () => api)
+vi.mock('../../services/api/external-portals.api', () => portalApi)
 const demoSession = { accessToken: 'token' }
 vi.mock('../auth/context/useAuthSession', () => ({ useAuthSession: () => ({ session: demoSession }) }))
 vi.mock('../academic/api/academic-api', () => ({ getAcademicHierarchy: () => Promise.resolve([{ departments: [{ department: { id: 1 }, majors: [{ id: 12, name: 'Phần mềm', code: 'SE' }] }] }]) }))
@@ -20,7 +23,11 @@ const row: DepartmentDocument = { id: 5, departmentId: 1, majorId: 12, projectPe
   contentType: 'application/pdf', sizeBytes: 12, sha256: 'a'.repeat(64), concurrencyToken: 'token',
   uploadedAt: '2026-11-15T00:00:00Z', publishedAt: null }
 
-beforeEach(() => { vi.resetAllMocks(); api.listDepartmentDocuments.mockResolvedValue([row]) })
+beforeEach(() => {
+  vi.resetAllMocks()
+  api.listDepartmentDocuments.mockResolvedValue([row])
+  portalApi.getProjectExternalPortals.mockResolvedValue({ flmUrl: 'https://flm.fpt.edu.vn/sep490', eduNextUrl: 'https://edunext.fpt.edu.vn', fapUrl: 'https://fap.fpt.edu.vn' })
+})
 afterEach(cleanup)
 
 describe('DepartmentDocumentsPage', () => {
@@ -54,10 +61,13 @@ describe('DepartmentDocumentsPage', () => {
     await screen.findByText('Tài liệu đã được công bố.')
   })
 
-  it('shows students published documents without management controls', async () => {
+  it('shows students published documents without management controls, V5-POL-02 FLM banner, and updated title (T27)', async () => {
     api.listDepartmentDocuments.mockResolvedValue([{ ...row, status: 'PUBLISHED' }])
     render(<DepartmentDocumentsPage />)
     await screen.findByText('Mẫu báo cáo')
+    expect(screen.getByRole('heading', { level: 1, name: 'Tài liệu gợi ý tham khảo của Khoa' })).toBeTruthy()
+    const flmLink = screen.getByRole('link', { name: /Mở FLM tải biểu mẫu chuẩn/i })
+    expect(flmLink.getAttribute('href')).toBe('https://flm.fpt.edu.vn')
     expect(screen.queryByRole('button', { name: 'Công bố' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Tải lên bản nháp' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Xem trước' }))
@@ -134,5 +144,34 @@ describe('DepartmentDocumentsPage', () => {
     await waitFor(() => expect(screen.getByText(/Đã tải lên bản nháp REPORT \(v1\)/)).toBeTruthy(), { timeout: 3000 })
     expect(screen.getByText('Mẫu báo cáo')).toBeTruthy()
     expect(api.uploadDepartmentDocument).toHaveBeenCalledTimes(1)
+  })
+
+  it('uses live external-portals FLM URL when project context is available and falls back gracefully on error (T27)', async () => {
+    api.listDepartmentDocuments.mockResolvedValue([{ ...row, status: 'PUBLISHED' }])
+    portalApi.getProjectExternalPortals.mockResolvedValueOnce({
+      flmUrl: 'https://flm.fpt.edu.vn/sep490-fa26',
+      eduNextUrl: 'https://edunext.fpt.edu.vn',
+      fapUrl: 'https://fap.fpt.edu.vn',
+    })
+    const journey = { project: { id: 77 } } as StudentJourneyContextValue
+
+    const { unmount } = render(
+      <StudentJourneyContext.Provider value={journey}>
+        <DepartmentDocumentsPage />
+      </StudentJourneyContext.Provider>,
+    )
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: /Mở FLM tải biểu mẫu chuẩn/i }).getAttribute('href')).toBe('https://flm.fpt.edu.vn/sep490-fa26')
+    })
+    unmount()
+
+    portalApi.getProjectExternalPortals.mockRejectedValueOnce(new Error('503'))
+    render(
+      <StudentJourneyContext.Provider value={journey}>
+        <DepartmentDocumentsPage />
+      </StudentJourneyContext.Provider>,
+    )
+    await screen.findByText('Mẫu báo cáo')
+    expect(screen.getByRole('link', { name: /Mở FLM tải biểu mẫu chuẩn/i }).getAttribute('href')).toBe('https://flm.fpt.edu.vn')
   })
 })

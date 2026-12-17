@@ -14,6 +14,40 @@ import { assistantOpenEvent, assistantToggleEvent, floatingPanelEvent } from './
 import { resolveAssistantDraftPath, resolveAssistantTargetPath } from './assistant-target-routes'
 import './assistant-dock.css'
 
+export function getContextualAssistantChips(pathname: string): readonly string[] {
+  if (/\/final-handover(?:\/|$)|\/final-submission(?:\/|$)/.test(pathname)) {
+    return [
+      'Tóm tắt điều kiện còn thiếu trước khi nộp EduNext',
+      'Rà soát danh mục tệp bắt buộc trong gói bàn giao',
+      'Kiểm tra trạng thái xác nhận của Cố vấn và GVHD',
+    ]
+  }
+  if (/^\/department\/council-proposals(?:\/|$)/.test(pathname)) {
+    return [
+      'Tóm tắt xung đột H1–H6 Hội đồng',
+      'Gợi ý cân bằng phân bổ giảng viên trong Hội đồng',
+      'Kiểm tra điều kiện xuất tệp đề xuất Hội đồng (.xlsx)',
+    ]
+  }
+  if (/\/stages(?:\/|$)|\/review-gates(?:\/|$)|\/stage-reviews(?:\/|$)/.test(pathname)) {
+    return [
+      'Rà soát minh chứng còn thiếu ở Chặng hiện tại',
+      'Tóm tắt góp ý cần chỉnh sửa từ phản biện Chặng',
+      'Kiểm tra điều kiện đạt Chặng trước hạn chót',
+    ]
+  }
+  if (/\/tasks(?:\/|$)/.test(pathname)) {
+    return [
+      'Tóm tắt công việc bị chặn và quá hạn tuần này',
+      'Rà soát công việc Trọng tâm tuần chưa hoàn thành',
+    ]
+  }
+  return [
+    'Tóm tắt tiến độ & rủi ro tuần này',
+    'Kiểm tra các mốc và đầu việc sắp tới hạn',
+  ]
+}
+
 export function AssistantDock() {
   const { session } = useAuthSession()
   const journey = useContext(StudentJourneyContext)
@@ -40,6 +74,7 @@ export function AssistantDock() {
       key={session.user.id}
       scopeKey={scopeKey}
       projectId={projectId}
+      pathname={pathname}
       pageContext={pageContext}
       routeBase={routeBase}
       workflowBase={workflowBase}
@@ -57,6 +92,7 @@ export function AssistantDock() {
 function SessionAssistantDock({
   scopeKey,
   projectId,
+  pathname,
   autoOpen,
   pageContext,
   routeBase,
@@ -69,6 +105,7 @@ function SessionAssistantDock({
 }: {
   scopeKey: string
   projectId?: number
+  pathname: string
   autoOpen: boolean
   pageContext: string
   routeBase?: string
@@ -279,6 +316,7 @@ function SessionAssistantDock({
           <AssistantDockContent
             key={scopeKey}
             projectId={projectId}
+            pathname={pathname}
             reset={reset}
             workflowBase={workflowBase}
             onNavigate={path => { hide(); navigate(path) }}
@@ -304,6 +342,7 @@ function SessionAssistantDock({
 
 function AssistantDockContent({
   projectId,
+  pathname,
   reset,
   pageContext,
   allowReportForm,
@@ -322,6 +361,7 @@ function AssistantDockContent({
   onNavigate,
 }: {
   projectId?: number
+  pathname: string
   reset: number
   pageContext: string
   allowReportForm: boolean
@@ -341,15 +381,30 @@ function AssistantDockContent({
 }) {
   const [view, setView] = useState<'chat' | 'risk' | 'workflow'>('chat')
   const [riskOpened, setRiskOpened] = useState(false)
+  const [externalPrompt, setExternalPrompt] = useState<{ id: number; text: string } | null>(null)
+  const promptSeqRef = useRef(0)
   const normalizedRoles = (userRoles ?? []).map(role => role.toUpperCase())
   const isStudentOnly = normalizedRoles.includes('STUDENT') && !normalizedRoles.includes('LECTURER') && !normalizedRoles.includes('DEPARTMENT_STAFF')
   const hasRisk = env.aiProgressRiskEnabled && !!projectId && !isStudentOnly
   const showRisk = hasRisk && view === 'risk'
   const showWorkflow = !!projectId && view === 'workflow'
-  useEffect(() => { setView('chat') }, [reset])
+  const contextualChips = getContextualAssistantChips(pathname)
+  useEffect(() => { setView('chat'); setExternalPrompt(null) }, [reset])
+
+  const triggerContextChip = (text: string) => {
+    setView('chat')
+    promptSeqRef.current += 1
+    setExternalPrompt({ id: promptSeqRef.current, text })
+  }
 
   return (
     <>
+      <div className="assistant-policy-strip" role="note" aria-label="Phạm vi hỗ trợ của Trợ lý AI">
+        <span className="assistant-policy-badge">
+          <span className="material-symbols-outlined text-[14px]" aria-hidden="true">verified_user</span>
+          <span>AI hỗ trợ rà soát · Không chấm điểm</span>
+        </span>
+      </div>
       {projectId && (
         <nav className="assistant-view-switch" aria-label="Chức năng trợ lý">
           <button type="button" aria-pressed={!showRisk && !showWorkflow} onClick={() => setView('chat')}>
@@ -365,6 +420,21 @@ function AssistantDockContent({
           </button>
         </nav>
       )}
+      {!showRisk && !showWorkflow && contextualChips.length > 0 && (
+        <div className="assistant-context-chips" role="group" aria-label="Gợi ý nhanh theo trang hiện tại">
+          {contextualChips.map((chip) => (
+            <button
+              key={chip}
+              type="button"
+              className="assistant-context-chip"
+              onClick={() => triggerContextChip(chip)}
+            >
+              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">auto_awesome</span>
+              <span>{chip}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="assistant-chat-view" hidden={showRisk || showWorkflow}>
         <AcademicAssistantPanel
           allowReportForm={allowReportForm}
@@ -373,6 +443,7 @@ function AssistantDockContent({
           academicSemesterId={academicSemesterId}
           userDisplayName={userDisplayName}
           userRoles={userRoles}
+          externalPrompt={externalPrompt}
           onConversationChange={onConversationChange}
           onBusyChange={onBusyChange}
           key={reset}

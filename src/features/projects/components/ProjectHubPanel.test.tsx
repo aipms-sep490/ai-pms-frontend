@@ -78,7 +78,7 @@ it('blocks javascript: XSS URLs, renders empty states, confirms pin deletion, sh
 
   expect(screen.queryByRole('link', { name: 'Mở liên kết' })).toBeNull()
   expect(screen.getByText('Liên kết không hợp lệ (đã chặn)')).toBeTruthy()
-  expect(screen.getByText(/Chưa có nhận xét ghim nào cho cổng G1/)).toBeTruthy()
+  expect(screen.getByText(/Chưa có nhận xét ghim nào cho Chặng G1/)).toBeTruthy()
   expect(screen.getByText('Bạn')).toBeTruthy()
 
   // Delete pin requires modal confirmation

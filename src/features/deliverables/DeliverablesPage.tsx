@@ -25,6 +25,14 @@ import { DeliverableAiReviewModal } from './DeliverableAiReviewModal'
 import { env } from '../../app/config/env'
 import { compareSpecVersions, createSpecVersion, type SpecVersionCompareDto } from '../projects/api/project-hub-api'
 import { humanizeHttpError } from '../../services/http/humanize-http-error'
+import {
+  classifyMajorDiscipline,
+  classifyTextDiscipline,
+  DISCIPLINE_PILLS,
+  isInterdisciplinaryMajors,
+  resolveDefaultMentorDiscipline,
+  type DisciplinePillKey,
+} from '../../shared/discipline-filter'
 
 const statusLabel: Record<DeliverableStatus, string> = {
   DRAFT: 'Bản nháp', OPEN: 'Đang mở', SUBMITTED: 'Chờ duyệt', ACCEPTED: 'Đã chấp nhận', REJECTED: 'Cần chỉnh sửa', CLOSED: 'Đã khóa',
@@ -59,7 +67,7 @@ export function DeliverablesPage() {
 }
 
 function DeliverablesView() {
-  const { project, team, actor, canManageStructure, readOnly, routeBase } = useExecutionAccess()
+  const { project, team, actor, supervisor, canManageStructure, readOnly, routeBase } = useExecutionAccess()
   const canCreateDeliverable = !readOnly && (actor === 'supervisor' || actor === 'mentor' || canManageStructure)
   const canReviewDeliverable = !readOnly && (actor === 'supervisor' || actor === 'mentor')
   const canManageItem = (item: Deliverable) => canCreateDeliverable && !(actor === 'student' && item.isSupervisorCreated)
@@ -67,6 +75,12 @@ function DeliverablesView() {
   const teamMembers = useMemo(() => team?.members ?? [], [team?.members])
   const majorById = useMemo(() => new Map(projectMajors.map(m => [m.majorId, m])), [projectMajors])
   const memberById = useMemo(() => new Map(teamMembers.map(m => [m.userId, m])), [teamMembers])
+  const showDisciplineFilter = isInterdisciplinaryMajors(projectMajors) || actor === 'mentor'
+  const defaultDiscipline = useMemo<DisciplinePillKey>(
+    () => (actor === 'mentor' ? resolveDefaultMentorDiscipline(projectMajors, supervisor?.majorId ?? null) : 'ALL'),
+    [actor, projectMajors, supervisor?.majorId],
+  )
+  const [disciplineFilter, setDisciplineFilter] = useState<DisciplinePillKey>(defaultDiscipline)
   const [params, setParams] = useSearchParams()
   const page = positivePage(params.get('page'))
   const status = statuses.includes(params.get('status') as DeliverableStatus) ? params.get('status') as DeliverableStatus : undefined
@@ -230,6 +244,7 @@ function DeliverablesView() {
   function clearAll() {
     setSortBy('default')
     setRequirementFilter('ALL')
+    setDisciplineFilter('ALL')
     setParams({})
   }
 
@@ -391,11 +406,21 @@ function DeliverablesView() {
 
   const sortedItems = useMemo(() => {
     const rawItems = data?.items ?? []
-    const items = requirementFilter === 'REQUIRED'
+    const byRequirement = requirementFilter === 'REQUIRED'
       ? rawItems.filter(item => requiredDeliverableIds.has(item.id))
       : requirementFilter === 'INTERNAL'
         ? rawItems.filter(item => !requiredDeliverableIds.has(item.id))
         : rawItems
+    const items = showDisciplineFilter && disciplineFilter !== 'ALL'
+      ? byRequirement.filter((item) => {
+          if (item.evidenceScope === 'MAJOR_SPECIFIC' && item.targetMajorId) {
+            const majorClass = classifyMajorDiscipline(majorById.get(item.targetMajorId))
+            if (majorClass) return majorClass === disciplineFilter
+          }
+          if (item.evidenceScope === 'COMMON') return disciplineFilter === 'INTEGRATION'
+          return classifyTextDiscipline(`${item.title} ${item.description ?? ''} ${item.deliverableType ?? ''}`) === disciplineFilter
+        })
+      : byRequirement
     if (sortBy === 'default') {
       if (requiredDeliverableIds.size === 0) return items
       return [...items].sort((a, b) => Number(requiredDeliverableIds.has(b.id)) - Number(requiredDeliverableIds.has(a.id)))
@@ -406,13 +431,17 @@ function DeliverablesView() {
       if (sortBy === 'version_desc') return b.latestVersion - a.latestVersion
       return 0
     })
-  }, [data, sortBy, requirementFilter, requiredDeliverableIds])
+  }, [data, sortBy, requirementFilter, requiredDeliverableIds, showDisciplineFilter, disciplineFilter, majorById])
 
   const activeChips = useMemo<FilterChipItem[]>(() => {
     const chips: FilterChipItem[] = []
     if (search) chips.push({ id: 'search', label: 'Từ khóa', value: search })
     if (status) chips.push({ id: 'status', label: 'Trạng thái', value: statusLabel[status] })
     if (deliverableType) chips.push({ id: 'deliverableType', label: 'Loại', value: displayLabel(deliverableType) })
+    if (showDisciplineFilter && disciplineFilter !== 'ALL') {
+      const label = DISCIPLINE_PILLS.find(p => p.key === disciplineFilter)?.label ?? disciplineFilter
+      chips.push({ id: 'discipline', label: 'Chuyên ngành', value: label })
+    }
     if (requirementFilter !== 'ALL') {
       chips.push({
         id: 'requirementFilter',
@@ -421,7 +450,7 @@ function DeliverablesView() {
       })
     }
     return chips
-  }, [search, status, deliverableType, requirementFilter])
+  }, [search, status, deliverableType, showDisciplineFilter, disciplineFilter, requirementFilter])
 
   const hasActiveFilters = activeChips.length > 0 || sortBy !== 'default'
   const pageDeliverables = data?.items ?? []
@@ -640,10 +669,27 @@ function DeliverablesView() {
           searchLabel="Tìm theo tên"
           searchPlaceholder="Tìm theo tên hạng mục cần nộp…"
           controls={
-            <select aria-label="Loại hạng mục" value={deliverableType ?? ''} onChange={(e) => updateParam('deliverableType', e.target.value)}>
-              <option value="">Tất cả loại hạng mục</option>
-              {typeOptions.map((value) => <option key={value} value={value}>{displayLabel(value)}</option>)}
-            </select>
+            <>
+              {showDisciplineFilter && (
+                <div className="ws-toolbar__segments" role="group" aria-label="Lọc theo chuyên ngành">
+                  {DISCIPLINE_PILLS.map((pill) => (
+                    <button
+                      key={pill.key}
+                      type="button"
+                      className="ws-toolbar__segment"
+                      aria-pressed={disciplineFilter === pill.key}
+                      onClick={() => setDisciplineFilter(pill.key)}
+                    >
+                      {pill.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <select aria-label="Loại hạng mục" value={deliverableType ?? ''} onChange={(e) => updateParam('deliverableType', e.target.value)}>
+                <option value="">Tất cả loại hạng mục</option>
+                {typeOptions.map((value) => <option key={value} value={value}>{displayLabel(value)}</option>)}
+              </select>
+            </>
           }
           sort={{
             value: sortBy,
@@ -658,6 +704,7 @@ function DeliverablesView() {
           activeChips={activeChips}
           onRemoveChip={(id) => {
             if (id === 'requirementFilter') setRequirementFilter('ALL')
+            else if (id === 'discipline') setDisciplineFilter('ALL')
             else updateParam(id, '')
           }}
           hasActiveFilters={hasActiveFilters}

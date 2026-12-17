@@ -1,17 +1,30 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthSessionContext, type AuthSessionContextValue } from '../../features/auth/context/auth-session-context'
 import { clearExplicitLogout, isExplicitLogout } from '../../features/auth/utils/intended-destination'
+import * as actionApi from '../../features/calendar/action-aggregators-api'
 import { AcademicWorkflowContext } from '../context/academic-workflow-context'
 import { StudentJourneyContext, type StudentJourneyContextValue } from '../context/StudentJourneyContext'
 import { Sidebar } from './Sidebar'
 
 vi.mock('../../features/auth/components/SelfAvatarImage', () => ({ SelfAvatarImage: ({ initials }: { initials: string }) => <span>{initials}</span> }))
+vi.mock('../../features/calendar/action-aggregators-api', () => ({
+  getSupervisorTriageQueue: vi.fn(),
+  getStudentNextActions: vi.fn(),
+  getDepartmentUrgentActions: vi.fn(),
+}))
+
+beforeEach(() => {
+  vi.mocked(actionApi.getSupervisorTriageQueue).mockResolvedValue({ asOfUtc: '', items: [], totalCount: 0, hasMore: false })
+  vi.mocked(actionApi.getStudentNextActions).mockResolvedValue({ asOfUtc: '', projectId: 1, items: [], totalCount: 0, hasMore: false })
+  vi.mocked(actionApi.getDepartmentUrgentActions).mockResolvedValue({ asOfUtc: '', departmentId: 1, items: [], totalCount: 0, hasMore: false })
+})
 
 afterEach(() => {
   cleanup()
   clearExplicitLogout()
+  vi.clearAllMocks()
 })
 
 function mount(path = '/project/home', loading = false, roles: string[] = ['STUDENT'], projectStatus: string | null = 'ACTIVE') {
@@ -59,7 +72,7 @@ function mount(path = '/project/home', loading = false, roles: string[] = ['STUD
           currentUser: auth.session?.user ?? null,
           workflowContext: null,
           academic: null,
-          authorization: { roles: [], permissions: [], departmentIds: [], majorIds: [] },
+          authorization: { roles: [], permissions: [], departmentIds: roles.includes('DEPARTMENT_STAFF') ? [5] : [], majorIds: [] },
           status: 'ready',
           error: null,
           errorKind: null,
@@ -232,5 +245,57 @@ describe('Sidebar Option A balanced role navigation', () => {
       expect(logoutSpy).toHaveBeenCalledTimes(1)
       expect(JSON.parse(screen.getByTestId('sidebar-login-state').textContent ?? 'null')).toEqual({ loggedOut: true })
     })
+  })
+
+  it('wires subtle live numeric action counters onto hot nav items for Lecturer, Student, and Department with silent fallback (T29)', async () => {
+    vi.mocked(actionApi.getSupervisorTriageQueue).mockResolvedValueOnce({
+      asOfUtc: '2026-10-10T00:00:00Z',
+      totalCount: 6,
+      hasMore: false,
+      items: [
+        { kind: 'GATE_REVIEW_ASSIGNMENT', id: 1, projectId: 9, title: 'Phản biện Chặng 2', status: 'PENDING', severity: 'HIGH', dueAt: null, deepLink: '/lecturer/stage-reviews' },
+        { kind: 'REVIEWER_ASSIGNMENT', id: 2, projectId: 10, title: 'Phản biện Chặng 3', status: 'PENDING', severity: 'NORMAL', dueAt: null, deepLink: '/lecturer/stage-reviews' },
+      ],
+    })
+    const lecturerView = mount('/lecturer/inbox', false, ['LECTURER'])
+    expect((await screen.findByTestId('sidebar-badge-lecturer-inbox')).textContent).toBe('6')
+    expect(screen.getByTestId('sidebar-badge-lecturer-stage-reviews').textContent).toBe('2')
+    lecturerView.unmount()
+
+    vi.mocked(actionApi.getStudentNextActions).mockResolvedValueOnce({
+      asOfUtc: '2026-10-10T00:00:00Z',
+      projectId: 1,
+      totalCount: 3,
+      hasMore: false,
+      items: [
+        { kind: 'PROGRESS_REPORT', id: 11, projectId: 1, title: 'Báo cáo tuần 6', status: 'DRAFT', severity: 'HIGH', dueAt: null, deepLink: '/project/reports' },
+        { kind: 'PEER_VOTING_OPENED', id: 12, projectId: 1, title: 'Đánh giá chéo Mốc 4', status: 'OPEN', severity: 'HIGH', dueAt: null, deepLink: '/project/peer-contribution' },
+      ],
+    })
+    const studentView = mount('/project/home', false, ['STUDENT'], 'ACTIVE')
+    expect((await screen.findByTestId('sidebar-badge-student-reports')).textContent).toBe('1')
+    expect(screen.getByTestId('sidebar-badge-student-peer-contribution').textContent).toBe('1')
+    studentView.unmount()
+
+    vi.mocked(actionApi.getDepartmentUrgentActions).mockResolvedValueOnce({
+      asOfUtc: '2026-10-10T00:00:00Z',
+      departmentId: 5,
+      totalCount: 4,
+      hasMore: false,
+      items: [
+        { kind: 'PROJECT_REVIEW', id: 21, projectId: 3, title: 'Đề cương chờ duyệt 1', status: 'SUBMITTED', severity: 'HIGH', dueAt: null, deepLink: '/department/projects/review/3' },
+        { kind: 'PROJECT_REVIEW', id: 22, projectId: 4, title: 'Đề cương chờ duyệt 2', status: 'SUBMITTED', severity: 'NORMAL', dueAt: null, deepLink: '/department/projects/review/4' },
+      ],
+    })
+    const deptView = mount('/department/control-tower', false, ['DEPARTMENT_STAFF'])
+    expect((await screen.findByTestId('sidebar-badge-governance-review')).textContent).toBe('2')
+    deptView.unmount()
+
+    // Graceful silent fallback on API failure (zero alerts or spinners)
+    vi.mocked(actionApi.getSupervisorTriageQueue).mockRejectedValueOnce(new Error('503 unavailable'))
+    mount('/lecturer/inbox', false, ['LECTURER'])
+    await waitFor(() => expect(actionApi.getSupervisorTriageQueue).toHaveBeenCalledTimes(2))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByTestId('sidebar-badge-lecturer-inbox')).toBeNull()
   })
 })

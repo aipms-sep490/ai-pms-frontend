@@ -365,7 +365,7 @@ export function ProjectHubPanel({
           </div>
         ) : anchoredComments.length === 0 ? (
           <p className="rounded border border-dashed border-hairline bg-card px-3 py-2.5 text-xs text-ink-muted">
-            Chưa có nhận xét ghim nào cho cổng {gateCode}.
+            Chưa có nhận xét ghim nào cho Chặng {gateCode}.
           </p>
         ) : (
           <ul className="space-y-1.5 text-xs">
@@ -397,39 +397,43 @@ export function ProjectHubPanel({
         )}
 
         {onCreateAnchoredComment && (
-          <div className="grid gap-2 pt-1 sm:grid-cols-12">
-            <input
-              aria-label="Vị trí neo góp ý"
-              className="sm:col-span-3 min-h-11 rounded border border-hairline bg-card px-2 text-xs text-ink"
-              placeholder="VD: Trang 12 / Mục 3.2"
-              value={anchorRef}
-              onChange={e => setAnchorRef(e.target.value)}
-            />
-            <select
-              aria-label="Mức độ góp ý"
-              className="sm:col-span-2 min-h-11 rounded border border-hairline bg-card px-2 text-xs text-ink"
-              value={commentSeverity}
-              onChange={e => setCommentSeverity(e.target.value as typeof commentSeverity)}
-            >
-              <option value="INFO">Thông tin</option>
-              <option value="WARNING">Cần lưu ý</option>
-              {!isStudent && <option value="CRITICAL">Nghiêm trọng (chặn cổng)</option>}
-            </select>
-            <input
-              aria-label="Nội dung góp ý neo"
-              className="sm:col-span-5 min-h-11 rounded border border-hairline bg-card px-2 text-xs text-ink"
-              placeholder="Nhập góp ý gắn với vị trí tài liệu…"
-              value={commentContent}
-              onChange={e => setCommentContent(e.target.value)}
-            />
-            <button
-              type="button"
-              disabled={busy || !anchorRef.trim() || !commentContent.trim()}
-              onClick={() => void handleCreateComment()}
-              className="sm:col-span-2 min-h-11 rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
-            >
-              Gửi góp ý
-            </button>
+          <div className="space-y-2 pt-1">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <input
+                aria-label="Vị trí neo góp ý"
+                className="min-h-10 min-w-0 w-full rounded-lg border border-hairline bg-card px-2.5 text-xs text-ink"
+                placeholder="VD: Trang 12 / Mục 3.2"
+                value={anchorRef}
+                onChange={e => setAnchorRef(e.target.value)}
+              />
+              <select
+                aria-label="Mức độ góp ý"
+                className="min-h-10 min-w-0 w-full rounded-lg border border-hairline bg-card px-2.5 text-xs text-ink"
+                value={commentSeverity}
+                onChange={e => setCommentSeverity(e.target.value as typeof commentSeverity)}
+              >
+                <option value="INFO">Thông tin</option>
+                <option value="WARNING">Cần lưu ý</option>
+                {!isStudent && <option value="CRITICAL">Nghiêm trọng (chặn Chặng)</option>}
+              </select>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                aria-label="Nội dung góp ý neo"
+                className="min-h-10 min-w-0 flex-1 rounded-lg border border-hairline bg-card px-2.5 text-xs text-ink"
+                placeholder="Nhập góp ý gắn với vị trí tài liệu…"
+                value={commentContent}
+                onChange={e => setCommentContent(e.target.value)}
+              />
+              <button
+                type="button"
+                disabled={busy || !anchorRef.trim() || !commentContent.trim()}
+                onClick={() => void handleCreateComment()}
+                className="min-h-10 shrink-0 whitespace-nowrap rounded-lg bg-primary px-3.5 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
+              >
+                Gửi góp ý
+              </button>
+            </div>
           </div>
         )}
       </div>}

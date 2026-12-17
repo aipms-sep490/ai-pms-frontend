@@ -22,6 +22,15 @@ vi.mock('./final-submission-api', () => ({
   mentorReviewFinalSubmission: vi.fn(),
 }))
 
+vi.mock('../../components/ui/EmbeddedDocumentViewer', () => ({
+  EmbeddedDocumentViewer: ({ fileName, heading }: { fileName: string; heading?: string }) => (
+    <section aria-label="Trình xem tài liệu bàn giao cuối kỳ" data-testid="mock-embedded-viewer">
+      <span>{heading}</span>
+      <span>{fileName}</span>
+    </section>
+  ),
+}))
+
 const mockedApi = vi.mocked(checklistApi)
 const mockedFinalApi = vi.mocked(finalApi)
 
@@ -373,5 +382,75 @@ describe('PreDefenseLockPanel (V5.2 Mentor + GVHD + Department)', () => {
     fireEvent.change(reasonInput, { target: { value: 'GVHD chính vắng mặt quá hạn nộp bài' } })
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận thay (Quá hạn)' }))
     expect(await screen.findByText(/Chốt bất biến 7 tệp \(SHA-256\)/i)).toBeTruthy()
+  })
+
+  it('renders side-by-side Split-Pane EmbeddedDocumentViewer and auto-focuses Mentor major pill on IT_MKT drafts (T28/T29)', async () => {
+    mockedApi.getPreDefenseLockStatus.mockResolvedValue({
+      ...baseStatus,
+      lockWorkflowStatus: 'PENDING_MENTOR_CHECK',
+      mentorReviews: [
+        {
+          reviewId: 701,
+          reviewerUserId: 88,
+          reviewerName: 'ThS. Trần MKT',
+          majorId: 3,
+          majorCode: 'MKT',
+          majorName: 'Marketing',
+          decision: 'PENDING',
+          concurrencyToken: 'rev-tok-mkt-701',
+        },
+      ],
+      draftItems: [
+        {
+          deliverableVersionId: 11,
+          deliverableId: 101,
+          title: 'Báo cáo chiến dịch Marketing & GTM',
+          versionNumber: 2,
+          versionStatus: 'ACCEPTED',
+          wasRequired: true,
+          files: [{ id: 801, fileName: 'Marketing_Campaign_v2.pdf', contentType: 'application/pdf', sizeBytes: 4096 }],
+        },
+        {
+          deliverableVersionId: 12,
+          deliverableId: 102,
+          title: 'Tài liệu kiến trúc hệ thống SRS',
+          versionNumber: 1,
+          versionStatus: 'ACCEPTED',
+          wasRequired: true,
+          files: [{ id: 802, fileName: 'SRS_Architecture_v1.docx', contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', sizeBytes: 8192 }],
+        },
+      ],
+    })
+
+    const mktMentorAuth: AuthSessionContextValue = {
+      session: {
+        accessToken: 'tok',
+        tokenType: 'Bearer',
+        expiresAtUtc: '2026-12-31T00:00:00Z',
+        refreshToken: 'ref',
+        refreshTokenExpiresAtUtc: '2026-12-31T00:00:00Z',
+        user: { id: 88, email: 'mkt.mentor@fpt.edu.vn', fullName: 'ThS. Trần MKT', roles: ['LECTURER'] },
+      },
+      status: 'authenticated',
+      error: null,
+      login: vi.fn(),
+      refreshProfile: vi.fn(),
+      logout: vi.fn(),
+      restoreSession: vi.fn(),
+    }
+
+    render(
+      <AuthSessionContext.Provider value={mktMentorAuth}>
+        <PreDefenseLockPanel projectId={12} mode="mentor" mentorMajorId={3} />
+      </AuthSessionContext.Provider>,
+    )
+
+    expect(await screen.findByTestId('final-check-split-pane')).toBeTruthy()
+    expect(screen.getByTestId('mock-embedded-viewer').textContent).toContain('Marketing_Campaign_v2.pdf')
+    const filterGroup = screen.getByRole('group', { name: 'Lọc chuyên ngành hồ sơ cuối kỳ' })
+    expect(within(filterGroup).getByRole('button', { name: 'Marketing' }).getAttribute('aria-pressed')).toBe('true')
+
+    fireEvent.click(within(filterGroup).getByRole('button', { name: 'CNTT' }))
+    expect(screen.getByTestId('mock-embedded-viewer').textContent).toContain('SRS_Architecture_v1.docx')
   })
 })

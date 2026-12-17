@@ -9,10 +9,11 @@ const state = vi.hoisted(() => ({ session: { user: { id: 1, roles: ['STUDENT'] }
 vi.mock('../../app/config/env', () => ({ env: { get academicAiAssistantEnabled() { return state.enabled }, get aiProgressRiskEnabled() { return state.riskEnabled }, isMockMode: false } }))
 vi.mock('../auth/context/useAuthSession', () => ({ useAuthSession: () => ({ session: state.session }) }))
 vi.mock('./components/AcademicAssistantPanel', () => ({
-  AcademicAssistantPanel: ({ projectId, canApplyProjectSetup, onUseDraft }: { projectId?: number; canApplyProjectSetup?: boolean; onUseDraft?: unknown }) => (
+  AcademicAssistantPanel: ({ projectId, canApplyProjectSetup, onUseDraft, externalPrompt }: { projectId?: number; canApplyProjectSetup?: boolean; onUseDraft?: unknown; externalPrompt?: { id: number; text: string } | null }) => (
     <>
       <label>Draft {projectId ?? 'general'}<textarea /></label>
       <span data-testid="dock-meta">{`${projectId ?? 'none'}|${Boolean(canApplyProjectSetup)}|${Boolean(onUseDraft)}`}</span>
+      {externalPrompt && <span data-testid="dock-prompt">{externalPrompt.text}</span>}
     </>
   ),
 }))
@@ -183,4 +184,28 @@ it('binds active student leader project and draft actions even outside /project 
   )
   fireEvent(window, new Event(assistantOpenEvent))
   expect(screen.getByTestId('dock-meta').textContent).toBe('77|true|true')
+})
+
+it('shows neutral non-grading AI badge and pathname-tailored contextual chips across key routes (T29)', () => {
+  const routes: Array<[string, string[], string]> = [
+    ['/project/final-handover', ['STUDENT'], 'Tóm tắt điều kiện còn thiếu trước khi nộp EduNext'],
+    ['/department/council-proposals', ['DEPARTMENT_STAFF'], 'Tóm tắt xung đột H1–H6 Hội đồng'],
+    ['/project/stages', ['STUDENT'], 'Rà soát minh chứng còn thiếu ở Chặng hiện tại'],
+    ['/profile', ['STUDENT'], 'Tóm tắt tiến độ & rủi ro tuần này'],
+  ]
+
+  for (const [route, roles, expectedChip] of routes) {
+    state.session = { user: { id: 1, roles } }
+    const view = render(
+      <MemoryRouter initialEntries={[route]}>
+        <AssistantDock />
+      </MemoryRouter>,
+    )
+    fireEvent(window, new Event(assistantOpenEvent))
+    expect(screen.getByText('AI hỗ trợ rà soát · Không chấm điểm')).toBeTruthy()
+    const chipBtn = screen.getByRole('button', { name: expectedChip })
+    fireEvent.click(chipBtn)
+    expect(screen.getByTestId('dock-prompt').textContent).toBe(expectedChip)
+    view.unmount()
+  }
 })

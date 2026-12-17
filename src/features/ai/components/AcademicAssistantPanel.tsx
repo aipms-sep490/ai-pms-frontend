@@ -136,6 +136,7 @@ export function AcademicAssistantPanel({
   userDisplayName,
   userRoles,
   externalConversationId,
+  externalPrompt,
   onConversationChange,
   onBusyChange,
   onInspectSource,
@@ -156,6 +157,7 @@ export function AcademicAssistantPanel({
   userDisplayName?: string
   userRoles?: readonly string[]
   externalConversationId?: number | null
+  externalPrompt?: { id: number; text: string } | null
   onConversationChange?: (conversation: AssistantConversation | null) => void
   onBusyChange?: (busy: boolean) => void
   onInspectSource?: (source: InspectedSource | null) => void
@@ -217,9 +219,17 @@ export function AcademicAssistantPanel({
   const [error, setError] = useState<string | null>(null)
   const request = useRef<AbortController | null>(null)
   const download = useRef<AbortController | null>(null)
+  const lastExternalPromptId = useRef<number>(0)
 
   const ttsSupported = useMemo(() => typeof window !== 'undefined' && 'speechSynthesis' in window, [])
   const quickCards = useMemo(() => buildQuickCards(projectId, userRoles), [projectId, userRoles])
+
+  useEffect(() => {
+    if (!externalPrompt || externalPrompt.id === lastExternalPromptId.current) return
+    lastExternalPromptId.current = externalPrompt.id
+    setShowHistory(false)
+    setQuery(externalPrompt.text)
+  }, [externalPrompt])
 
   const updateInspected = (next: InspectedSource | null) => {
     setInspected(next)
@@ -979,7 +989,10 @@ export function AcademicAssistantPanel({
                 </form>
               ) : (
                 <button type="button" disabled={historyBusy} onClick={() => void openConversation(item.id)}>
-                  <strong>{item.isPinned ? '📌 ' : ''}{item.title}</strong>
+                  <strong className="inline-flex items-center gap-1">
+                    {item.isPinned && <span className="material-symbols-outlined text-[14px]" aria-hidden="true">push_pin</span>}
+                    <span>{item.title}</span>
+                  </strong>
                   <small>{new Date(item.updatedAt).toLocaleString('vi-VN')}</small>
                 </button>
               )}
