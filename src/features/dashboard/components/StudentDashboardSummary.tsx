@@ -354,14 +354,18 @@ function formatDate(value: string) {
 }
 
 function contributionStatusLabel(value: string) {
+  const normalized = value.trim().toUpperCase()
   return (
     ({
       CURRENT: 'Đã cập nhật',
-      SUFFICIENT: 'Đủ dữ liệu',
-      SUFFICIENT_DATA: 'Đủ dữ liệu',
+      READY: 'Đủ dữ liệu tổng hợp',
+      AVAILABLE: 'Đủ dữ liệu tổng hợp',
+      COMPLETE: 'Đủ dữ liệu tổng hợp',
+      SUFFICIENT: 'Đủ dữ liệu tổng hợp',
+      SUFFICIENT_DATA: 'Đủ dữ liệu tổng hợp',
       INSUFFICIENT_DATA: 'Chưa đủ dữ liệu tổng hợp',
       INSUFFICIENT: 'Chưa đủ dữ liệu tổng hợp',
       UNAVAILABLE: 'Chưa có dữ liệu',
-    } as Record<string, string>)[value] ?? value
+    } as Record<string, string>)[normalized] ?? value
   )
 }

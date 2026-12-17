@@ -165,4 +165,26 @@ describe('StudentDashboardSummary (V5.2)', () => {
     expect(await screen.findByText('100%')).toBeTruthy()
     expect(screen.queryByText('50%')).toBeNull()
   })
+
+  it('localizes READY contributionDataStatus to Vietnamese without leaking raw enum', async () => {
+    mockDashboardApi.getStudentDashboard.mockResolvedValue({
+      ...baseDashboard,
+      contributionDataStatus: 'READY',
+    })
+    mockReviewGatesApi.getStudentReviewTimeline.mockResolvedValue({
+      projectId: '10',
+      currentGateCode: 'G2',
+      taskProgress: 68,
+      gates: [],
+    })
+
+    render(
+      <MemoryRouter>
+        <StudentDashboardSummary />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText(/Đủ dữ liệu tổng hợp/)).toBeTruthy()
+    expect(screen.queryByText(/\bREADY\b/)).toBeNull()
+  })
 })
