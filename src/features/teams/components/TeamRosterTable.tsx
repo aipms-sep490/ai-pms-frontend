@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { TeamMemberDto } from '../../../types/backend'
 import { Avatar } from '../../../components/ui/Avatar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../../components/ui/Table'
 import { badgeToneClass } from '../../../components/ui/status-badge-tone'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
@@ -47,11 +48,11 @@ export function TeamRosterTable({
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-hairline bg-card">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-3.5">
+    <div className="ui-tactile-card overflow-hidden">
+      <div className="ui-sheet__bar">
         <div className="flex items-center gap-2.5">
-          <h3 className="text-base font-bold text-ink">Danh sách thành viên</h3>
-          <span className="inline-flex items-center rounded-full border border-hairline bg-canvas px-2.5 py-0.5 font-mono text-xs font-semibold text-ink-soft">
+          <h3 className="ui-sheet__title">Danh sách thành viên</h3>
+          <span className="ws-page-header__pill">
             {members.length} thành viên
           </span>
         </div>
@@ -96,7 +97,7 @@ export function TeamRosterTable({
                         )}
                       </div>
                       {isSelf && currentUserStudentCode && (
-                        <span className="mt-0.5 block font-mono text-xs text-ink-muted">{currentUserStudentCode}</span>
+                        <span className="ui-code-pill mt-1">{currentUserStudentCode}</span>
                       )}
                     </div>
                   </div>
@@ -153,13 +154,15 @@ export function TeamRosterTable({
                             </button>
                           </div>
                         ) : (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmKickId(member.userId)}
-                            className="min-h-9 rounded-lg px-2.5 py-1 text-xs font-semibold text-status-error-text transition-colors hover:bg-status-error-bg"
-                          >
-                            Xóa khỏi nhóm
-                          </button>
+                          <div className="ui-icon-group">
+                            <IconActionButton
+                              icon="person_remove"
+                              label="Xóa khỏi nhóm"
+                              tone="danger"
+                              size="sm"
+                              onClick={() => setConfirmKickId(member.userId)}
+                            />
+                          </div>
                         )}
                       </div>
                     )}

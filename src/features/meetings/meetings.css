@@ -2,19 +2,21 @@
 .meetings { max-width: 100%; margin: 0; padding-bottom: 40px; color: var(--color-ink); font-size: 14px; line-height: 1.6; }
 .meetings * { box-sizing: border-box; }
 .meetings h1, .meetings h2, .meetings h3, .meetings p { margin: 0; }
-.meetings h1 { font-size: clamp(26px, 2.1vw, 32px); font-weight: 750; letter-spacing: -.035em; line-height: 1.22; overflow-wrap: anywhere; font-family: var(--font-heading); color: var(--color-ink); }
+.meetings h1 { font-size: 24px; font-weight: 700; letter-spacing: -.025em; line-height: 1.25; overflow-wrap: anywhere; font-family: var(--font-heading); color: var(--color-ink); }
 .meetings h2 { font-size: 16px; font-weight: 700; color: var(--color-ink); }
 .meetings h3 { font-size: 16px; font-weight: 650; overflow-wrap: anywhere; color: var(--color-ink); }
 .meetings button, .meetings input, .meetings select, .meetings textarea { font: inherit; }
 .meetings button, .meetings a { -webkit-tap-highlight-color: transparent; }
 .meetings :is(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
 .meetings button:disabled, .meetings fieldset:disabled { opacity: .55; cursor: not-allowed; }
-.mtg-back { display: inline-flex; align-items: center; gap: 6px; color: var(--color-ink-muted); margin-bottom: 24px; text-decoration: none; font-size: 13px; font-weight: 500; }
+.mtg-back { display: inline-flex; align-items: center; gap: 6px; color: var(--color-ink-muted); margin-bottom: 4px; text-decoration: none; font-size: 13px; font-weight: 600; width: fit-content; }
 .mtg-back:hover, .mtg-text-button:hover:not(:disabled) { color: var(--color-primary); text-decoration: underline; }
 .mtg-header { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
 .mtg-header > div { min-width: 0; }
 .mtg-header h1 { margin: 7px 0 10px; }
-.mtg-header p:not(.mtg-eyebrow), .mtg-help { color: var(--color-ink-muted); font-size: 14px; line-height: 1.6; }
+.mtg-header-desc, .mtg-header p:not(.mtg-eyebrow), .mtg-help { color: var(--color-ink-muted); font-size: 14px; line-height: 1.6; max-width: 68ch; }
+.mtg-hero-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 16px 0; font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) { .mtg-hero-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 6px 0; } .mtg-hero-strip .ws-metric-strip__item { padding: 8px 14px; } .mtg-hero-strip .ws-metric-strip__item:nth-child(odd) { border-left: 0; } .mtg-hero-strip .ws-metric-strip__item:nth-child(n + 3) { border-top: 1px solid var(--color-hairline); } }
 .mtg-eyebrow { color: var(--color-primary); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-family: var(--font-mono); }
 .mtg-button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 40px; padding: 8px 18px; border: 1px solid var(--color-primary); border-radius: 8px; background: var(--color-primary); color: white; font-size: 13px; font-weight: 600; white-space: nowrap; text-decoration: none; cursor: pointer; flex-shrink: 0; box-shadow: 0 2px 8px -2px color-mix(in oklab, var(--color-primary) 30%, transparent); transition: all 180ms cubic-bezier(.16,1,.3,1); }
 .mtg-button:hover:not(:disabled) { background: var(--color-primary-hover); border-color: var(--color-primary-hover); box-shadow: 0 4px 12px -2px color-mix(in oklab, var(--color-primary) 35%, transparent); }
@@ -43,7 +45,7 @@
 .mtg-section-heading { margin-bottom: 15px; flex-wrap: wrap; }
 .mtg-list { margin: 0; padding: 0; list-style: none; }
 .mtg-list li + li { border-top: 1px solid var(--color-line); }
-.mtg-row { display: grid; grid-template-columns: 78px minmax(0, 1.55fr) minmax(180px, 0.78fr) auto; align-items: center; gap: 16px; padding: 14px 20px; background: var(--color-card); color: inherit; text-decoration: none; transition: background-color 150ms ease; }
+.mtg-row { display: grid; grid-template-columns: 78px minmax(0, 1.55fr) minmax(180px, 0.78fr) auto; align-items: center; gap: 16px; min-height: 68px; padding: 15px 20px; background: var(--color-card); color: inherit; text-decoration: none; transition: background-color 150ms ease; }
 .mtg-row:hover { background: color-mix(in oklab, var(--color-canvas) 78%, var(--color-card)); }
 .mtg-date-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 52px; border-radius: 10px; border: 1px solid color-mix(in oklab, var(--color-primary) 22%, transparent); background: var(--color-primary-subtle); text-align: center; font-variant-numeric: tabular-nums; flex-shrink: 0; }
 .mtg-date-tile strong { font-family: var(--font-mono); font-size: 14px; font-weight: 750; color: var(--color-primary); line-height: 1.2; }
@@ -149,7 +151,7 @@
 .mtg-button--danger { border-color: var(--color-status-error-border); background: var(--color-card); color: var(--color-status-error-text); }
 .mtg-button--danger:hover:not(:disabled) { border-color: var(--color-status-error-border); background: var(--color-status-error-bg); color: var(--color-status-error-text); }
 .meetings :is(input:not([type=checkbox]):not([type=radio]), select, textarea):focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 15%, transparent); }
-.mtg-panel { border: 1px solid var(--color-hairline); border-radius: 10px; box-shadow: 0 1px 3px color-mix(in oklab, var(--color-brand-navy) 4%, transparent); }
+.mtg-panel { border: 1px solid var(--color-hairline); border-radius: 16px; }
 
 .mtg-loading { display: grid; gap: 10px; padding: 22px; border: 1px solid var(--color-hairline); border-radius: 12px; background: var(--color-card); }
 .mtg-loading p { margin-bottom: 4px; color: var(--color-ink-muted); font-size: 13px; }
@@ -271,7 +273,8 @@
 .mtg-schedule-main { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .mtg-schedule-aside { display: flex; flex-direction: column; gap: 20px; min-width: 0; position: sticky; top: 82px; }
 
-.mtg-schedule-card { border: 1px solid var(--color-hairline); border-radius: 14px; background: var(--color-card); overflow: hidden; box-shadow: 0 1px 3px color-mix(in oklab, var(--color-brand-navy) 4%, transparent); }
+.mtg-schedule-card { border: 1px solid var(--color-hairline); border-radius: 16px; background: var(--color-card); overflow: hidden; box-shadow: 0 1px 2px color-mix(in oklab, var(--color-brand-navy) 4%, transparent), 0 8px 24px -14px color-mix(in oklab, var(--color-brand-navy) 10%, transparent); transition: border-color var(--ws-transition-fast), box-shadow var(--ws-transition-fast); }
+.mtg-schedule-card:hover { border-color: color-mix(in oklab, var(--color-primary) 22%, var(--color-hairline)); }
 .mtg-schedule-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 22px 14px; border-bottom: 1px solid var(--color-hairline); background: var(--color-card); }
 .mtg-schedule-card__title-group { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
 .mtg-schedule-card__icon { width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: var(--color-primary-subtle); color: var(--color-primary); border: 1px solid color-mix(in oklab, var(--color-primary) 22%, transparent); }
@@ -367,7 +370,7 @@
 .mtg-detail-page { display: flex; flex-direction: column; gap: 20px; }
 .mtg-help--tight { margin-bottom: 0; font-size: 13px; line-height: 1.55; }
 
-.mtg-detail-hero { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 20px 24px; border-radius: 16px; border: 1px solid color-mix(in oklab, var(--color-primary) 24%, transparent); background: linear-gradient(135deg, var(--color-primary-subtle) 0%, var(--color-card) 68%); box-shadow: 0 2px 8px -2px color-mix(in oklab, var(--color-brand-navy) 5%, transparent); }
+.mtg-detail-hero { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 22px 24px; }
 .mtg-detail-hero__left { display: flex; flex-direction: column; gap: 12px; min-width: 0; flex: 1; }
 .mtg-detail-hero__badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .mtg-detail-meta-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--color-card); color: var(--color-ink-soft); border: 1px solid var(--color-hairline); }

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import { Modal } from '../../components/ui/Modal'
-import { StatTileRow } from '../../components/ui/StatTileRow'
 import { WorkspacePage } from '../../components/ui/WorkspacePage'
 import { Button } from '../../components/ui/Button'
 import { ActionVerdict } from '../../components/ui/ActionVerdict'
@@ -37,12 +37,10 @@ export function ProjectAgreementReadPage() {
       eyebrow="Theo dõi đồ án"
       action={
         validId ? (
-          <Button
-            variant="secondary"
-            size="sm"
+          <IconActionButton
             icon="refresh"
-            aria-label="Làm mới"
-            title="Làm mới"
+            label="Làm mới"
+            bordered
             onClick={() => setRefreshSignal(value => value + 1)}
           />
         ) : undefined
@@ -191,16 +189,30 @@ export function WorkingAgreementWorkspace({ projectId, readOnly = false, refresh
       )}
 
       {!loading && latest && (
-        <div className="mb-5">
-          <StatTileRow
-            tiles={[
-              { icon: 'handshake', label: 'Phiên bản hiện tại', value: `v${latest.version}`, hero: true, caption: statusLabel[latest.status] },
-              { icon: 'how_to_reg', label: 'Xác nhận thành viên', value: `${latest.acceptances.length}/${latest.memberCount}`, tone: latest.acceptances.length >= latest.memberCount ? 'success' : 'warning', caption: 'Các thành viên đã đồng ý cam kết.' },
-              { icon: 'list_alt', label: 'Số điều khoản', value: api.parseAgreementSections(latest.contentJson).length, tone: 'info', caption: 'Quy ước làm việc chung của nhóm.' },
-              { icon: 'verified', label: 'Yêu cầu chính sách', value: latest.required ? 'Bắt buộc' : 'Khuyến nghị', tone: 'neutral', caption: latest.required ? 'Cần đủ xác nhận để kích hoạt đồ án.' : 'Hỗ trợ minh bạch phối hợp nhóm.' },
-            ]}
-          />
-        </div>
+        <section className="ui-command-hero mb-5 py-4" aria-label="Tổng quan cam kết làm việc">
+          <div className="grid grid-cols-2 divide-hairline md:grid-cols-4 md:divide-x">
+            <div className="ws-metric-strip__item" data-tone="primary">
+              <span className="ws-metric-strip__label">Phiên bản hiện tại</span>
+              <span className="ws-metric-strip__value">v{latest.version}</span>
+              <span className="ws-metric-strip__sub">{statusLabel[latest.status]}</span>
+            </div>
+            <div className="ws-metric-strip__item" data-tone={latest.acceptances.length >= latest.memberCount ? 'success' : 'warning'}>
+              <span className="ws-metric-strip__label">Xác nhận thành viên</span>
+              <span className="ws-metric-strip__value">{latest.acceptances.length}/{latest.memberCount}</span>
+              <span className="ws-metric-strip__sub">Các thành viên đã đồng ý cam kết</span>
+            </div>
+            <div className="ws-metric-strip__item" data-tone="primary">
+              <span className="ws-metric-strip__label">Số điều khoản</span>
+              <span className="ws-metric-strip__value">{api.parseAgreementSections(latest.contentJson).length}</span>
+              <span className="ws-metric-strip__sub">Quy ước làm việc chung của nhóm</span>
+            </div>
+            <div className="ws-metric-strip__item">
+              <span className="ws-metric-strip__label">Yêu cầu chính sách</span>
+              <span className="ws-metric-strip__value text-lg">{latest.required ? 'Bắt buộc' : 'Khuyến nghị'}</span>
+              <span className="ws-metric-strip__sub">{latest.required ? 'Cần đủ xác nhận để kích hoạt đồ án' : 'Hỗ trợ minh bạch phối hợp nhóm'}</span>
+            </div>
+          </div>
+        </section>
       )}
 
       {!loading && latest && (

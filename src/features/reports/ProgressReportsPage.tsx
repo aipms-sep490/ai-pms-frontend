@@ -2,7 +2,7 @@ import { reportError } from './report-errors'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
-import { Button } from '../../components/ui/Button'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import { FilterToolbar } from '../../components/ui/FilterToolbar'
 import type { FilterChipItem } from '../../components/ui/FilterChips'
 import { useExecutionAccess } from '../execution/context/ExecutionAccessContext'
@@ -171,13 +171,19 @@ function ReportList({
 
   return (
     <ReportShell
-      title="Báo cáo tiến độ"
+      title="Báo cáo tiến độ tuần"
       projectTitle={projectTitle}
       backTo={actor === 'student' ? undefined : `${routeBase}/workspace`}
-      description={actor === 'student' ? 'Ghi lại kết quả, lên kế hoạch tiếp theo và trao đổi với giảng viên hướng dẫn.' : 'Theo dõi kết quả từng kỳ và gửi nhận xét để nhóm triển khai bước tiếp theo.'}
+      description={actor === 'student' ? 'Ghi nhận tiến độ từng tuần, đính kèm minh chứng và theo dõi nhận xét của giảng viên hướng dẫn.' : 'Theo dõi kết quả từng kỳ và gửi nhận xét để nhóm triển khai bước tiếp theo.'}
       action={
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" icon="refresh" aria-label="Làm mới" disabled={loading} onClick={() => setRevision((value) => value + 1)} />
+          <IconActionButton
+            icon="refresh"
+            label="Làm mới"
+            bordered
+            disabled={loading}
+            onClick={() => setRevision((value) => value + 1)}
+          />
           {canCreate && (
             <Link className="report-button" to={`${routeBase}/reports/new`}>
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
@@ -187,7 +193,7 @@ function ReportList({
         </div>
       }
     >
-      <div className={`ws-metric-strip ${isStudent ? 'ws-metric-strip--5' : ''}`} role="list" aria-label="Chỉ số báo cáo tiến độ">
+      <div className={`ui-command-hero report-hero-strip ${isStudent ? 'report-hero-strip--5' : ''}`} role="list" aria-label="Chỉ số báo cáo tiến độ">
         <div className="ws-metric-strip__item" data-tone="primary" role="listitem">
           <span className="ws-metric-strip__label">Tổng báo cáo</span>
           <span className="ws-metric-strip__value">{data ? data.totalCount : '—'}</span>
@@ -205,7 +211,7 @@ function ReportList({
         </div>
         {isStudent && (
           <div className="ws-metric-strip__item" role="listitem">
-            <span className="ws-metric-strip__label">Nháp</span>
+            <span className="ws-metric-strip__label">Bản nháp</span>
             <span className="ws-metric-strip__value">{data ? draftCount : '—'}</span>
             <span className="ws-metric-strip__sub">Chưa gửi GVHD{pageScopeHint}</span>
           </div>
@@ -217,7 +223,7 @@ function ReportList({
         </div>
       </div>
 
-      <section className="report-panel" aria-label="Danh sách báo cáo">
+      <section className="ui-tactile-card overflow-hidden report-panel" aria-label="Danh sách báo cáo">
         <FilterToolbar
           embedded
           tabs={[

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
 import { Modal } from '../../components/ui/Modal'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import { displayLabel } from '../../components/ui/display-label'
 import { useExecutionAccess } from '../execution/context/ExecutionAccessContext'
 import { useAssistantActionDraft } from '../ai/useAssistantActionDraft'
@@ -399,8 +400,8 @@ function MeetingDetailView({ id }: { id: number }) {
       ) : (
         meeting && (
           <div className="mtg-detail-page">
-            {/* Compact Hero Overview Bar */}
-            <div className="mtg-detail-hero">
+            {/* Compact Sunlit Studio Hero Overview Bar */}
+            <div className="ui-command-hero mtg-detail-hero">
               <div className="mtg-detail-hero__left">
                 <div className="mtg-detail-hero__badges">
                   <MeetingStatusBadge status={meeting.status} />
@@ -453,15 +454,13 @@ function MeetingDetailView({ id }: { id: number }) {
                   </a>
                 )}
                 {!needsRefresh && (
-                  <button
-                    type="button"
-                    className="mtg-button mtg-button--secondary"
+                  <IconActionButton
+                    icon="refresh"
+                    label="Làm mới"
+                    bordered
                     disabled={busy}
                     onClick={() => (dirty ? setConfirmation({ type: 'refresh' }) : reload())}
-                  >
-                    <span className="material-symbols-outlined" aria-hidden="true">refresh</span>
-                    Tải lại trạng thái
-                  </button>
+                  />
                 )}
               </div>
             </div>
@@ -618,7 +617,7 @@ function MeetingDetailView({ id }: { id: number }) {
                             value={unlockReason}
                             disabled={lockBusy}
                             onChange={(event) => setUnlockReason(event.target.value)}
-                            placeholder="Nêu rõ lý do cần chỉnh sửa lại biên bản đã khóa (ghi AuditLog)…"
+                            placeholder="Nêu rõ lý do cần chỉnh sửa lại biên bản đã khóa (ghi nhật ký kiểm toán)…"
                           />
                         </label>
                         <div className="mtg-actions mt-2">
@@ -984,17 +983,16 @@ function MeetingDetailView({ id }: { id: number }) {
                                 </div>
                               </div>
                               {manage && scheduled && (
-                                <button
-                                  type="button"
-                                  className="mtg-text-button mtg-remove-btn"
-                                  aria-label={`Bỏ ${participant.fullName} khỏi cuộc họp`}
+                                <IconActionButton
+                                  icon="person_remove"
+                                  label={`Bỏ ${participant.fullName} khỏi cuộc họp`}
+                                  tone="danger"
+                                  size="sm"
                                   disabled={disabled || dirty}
                                   onClick={() =>
                                     setConfirmation({ type: 'remove', userId: participant.userId, name: participant.fullName })
                                   }
-                                >
-                                  Bỏ
-                                </button>
+                                />
                               )}
                             </li>
                           )

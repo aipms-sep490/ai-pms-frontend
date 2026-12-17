@@ -1,9 +1,10 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { WorkspacePage } from '../../components/ui/WorkspacePage'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import { InlineAlert } from '../../components/ui/InlineAlert'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../components/ui/Table'
+import { useActionConfirmation } from '../../components/ui/useActionConfirmation'
 import { StudentJourneyContext } from '../../app/context'
 import { AuthSessionContext } from '../auth/context/auth-session-context'
 import { ExecutionAccessContext } from '../execution/context/ExecutionAccessContext'
@@ -79,6 +80,8 @@ export function ProjectPeerContributionPage() {
   const [mine, setMine] = useState<MyPeerEvaluation | null>(null)
   const [summary, setSummary] = useState<BoxVotingSummary | null>(null)
   const [items, setItems] = useState<BoxItemState[]>([])
+  const [savedItemsSnapshot, setSavedItemsSnapshot] = useState('[]')
+  const { requestConfirmation, confirmationDialog } = useActionConfirmation()
   const [gate3Passed, setGate3Passed] = useState(false)
   const [timelineLookupError, setTimelineLookupError] = useState<string | null>(null)
   const [timelineIsLeader, setTimelineIsLeader] = useState<boolean | null>(null)
@@ -173,23 +176,24 @@ export function ProjectPeerContributionPage() {
         if (latest) {
           const peers = latest.roster.filter((m) => !m.isWaived && m.userId !== myUserId)
           const existingMap = new Map((myEval.submission?.items ?? []).map((x) => [x.targetUserId, x]))
-          setItems(
-            peers.map((p) => {
-              const ex = existingMap.get(p.userId)
-              return {
-                targetUserId: p.userId,
-                fullName: p.fullName,
-                allocationPoints: ex?.allocationPoints ?? 0,
-                isChampionVote: ex?.isChampionVote ?? false,
-                scheduleScore: ex?.scheduleScore ?? 4,
-                qualityScore: ex?.qualityScore ?? 4,
-                collabScore: ex?.collabScore ?? 4,
-                comment: ex?.comment ?? '',
-              }
-            }),
-          )
+          const nextItems: BoxItemState[] = peers.map((p) => {
+            const ex = existingMap.get(p.userId)
+            return {
+              targetUserId: p.userId,
+              fullName: p.fullName,
+              allocationPoints: ex?.allocationPoints ?? 0,
+              isChampionVote: ex?.isChampionVote ?? false,
+              scheduleScore: ex?.scheduleScore ?? 4,
+              qualityScore: ex?.qualityScore ?? 4,
+              collabScore: ex?.collabScore ?? 4,
+              comment: ex?.comment ?? '',
+            }
+          })
+          setItems(nextItems)
+          setSavedItemsSnapshot(JSON.stringify(nextItems))
         } else {
           setItems([])
+          setSavedItemsSnapshot('[]')
         }
       }
     } catch (err) {
@@ -373,29 +377,74 @@ export function ProjectPeerContributionPage() {
   }
 
   const currentStatusLabel = currentRound ? (roundStatusLabel[currentRound.status] ?? currentRound.status) : ''
+  const hasUnsavedChanges = useMemo(() => {
+    if (!isStudent || !currentRound || currentRound.status !== 'OPEN' || mine?.status === 'SUBMITTED') {
+      return false
+    }
+    return JSON.stringify(items) !== savedItemsSnapshot
+  }, [isStudent, currentRound, mine?.status, items, savedItemsSnapshot])
+
+  async function handleRefresh() {
+    if (hasUnsavedChanges) {
+      const decision = await requestConfirmation({
+        title: 'Tải lại dữ liệu và bỏ thay đổi chưa lưu?',
+        description: 'Bạn đang có thay đổi chưa lưu nháp (phân bổ điểm, bình chọn Champion hoặc nhận xét). Tải lại từ máy chủ sẽ thay thế toàn bộ chỉnh sửa này.',
+        confirmLabel: 'Tải lại',
+        danger: true,
+      })
+      if (decision === null) return
+    }
+    await loadAll()
+  }
 
   return (
-    <WorkspacePage
-      className="space-y-5"
-      title="Đánh giá chéo (Champion Box Voting) & Đóng góp"
-      eyebrow="AI-PMS V5.2 · Mốc 4"
-      description="Phân bổ quỹ 100 điểm đóng góp cho đồng đội, bình chọn 1 Champion tiêu biểu và đối chiếu minh chứng hệ thống (chỉ tham khảo, không chấm điểm chính thức)."
-    >
+    <div className="workspace-page workspace-flat workspace-page--wide space-y-5">
+      {confirmationDialog}
+      <header className="ui-canvas-header">
+        <div className="ui-canvas-header__left">
+          <div className="ui-canvas-header__meta">
+            <span>AI-PMS V5.2</span>
+            <span aria-hidden="true">·</span>
+            <span className="ui-code-pill">Mốc 4</span>
+            {currentRound && <StatusBadge tone={currentRound.status === 'CLOSED' || currentRound.status === 'CLOSED_BY_OVERRIDE' || currentRound.status === 'EXEMPT' ? 'success' : currentRound.status === 'OPEN' ? 'info' : 'neutral'} label={currentStatusLabel} />}
+          </div>
+          <h1 className="ui-canvas-header__title">Đánh giá chéo Mốc 4 &amp; Đóng góp</h1>
+          <p className="text-sm text-ink-muted">
+            Phân bổ quỹ 100 điểm đóng góp cho đồng đội, bình chọn 1 Champion tiêu biểu và đối chiếu minh chứng hệ thống (chỉ tham khảo, không chấm điểm chính thức).
+          </p>
+        </div>
+        {projectId > 0 && (
+          <div className="ui-canvas-header__actions">
+            <IconActionButton
+              icon="refresh"
+              label="Làm mới"
+              bordered
+              disabled={loading || busy}
+              onClick={() => void handleRefresh()}
+            />
+          </div>
+        )}
+      </header>
+
       {!isStudent && (
-        <div className="flex flex-wrap gap-2 border-b border-hairline pb-3">
+        <div className="ws-subnav-tabs" role="group" aria-label="Phân mục đánh giá chéo">
           <button
             type="button"
+            aria-pressed={activeTab === 'box-voting'}
             onClick={() => setActiveTab('box-voting')}
-            className={`min-h-10 rounded-lg px-4 text-sm font-semibold ${activeTab === 'box-voting' ? 'bg-primary text-white' : 'border border-hairline bg-card text-ink'}`}
+            className={`ws-subnav-tab ${activeTab === 'box-voting' ? 'is-active' : ''}`}
           >
-            Trạng thái đợt bình chọn
+            <span className="material-symbols-outlined" aria-hidden="true">how_to_vote</span>
+            <span>Trạng thái đợt bình chọn</span>
           </button>
           <button
             type="button"
+            aria-pressed={activeTab === 'comparison'}
             onClick={() => setActiveTab('comparison')}
-            className={`min-h-10 rounded-lg px-4 text-sm font-semibold ${activeTab === 'comparison' ? 'bg-primary text-white' : 'border border-hairline bg-card text-ink'}`}
+            className={`ws-subnav-tab ${activeTab === 'comparison' ? 'is-active' : ''}`}
           >
-            Đối chiếu Đóng góp 2 cột
+            <span className="material-symbols-outlined" aria-hidden="true">compare</span>
+            <span>Đối chiếu Đóng góp 2 cột</span>
           </button>
         </div>
       )}
@@ -412,7 +461,7 @@ export function ProjectPeerContributionPage() {
       {!loading && projectId > 0 && activeTab === 'box-voting' && (
         <section className="space-y-4">
           {!currentRound && (
-            <div className="rounded-xl border border-hairline bg-card p-6 space-y-3">
+            <div className="ui-tactile-card p-6 space-y-4">
               {timelineLookupError && mayBeEligibleToOpenM4 ? (
                 <InlineAlert
                   tone="warning"
@@ -437,7 +486,7 @@ export function ProjectPeerContributionPage() {
                     {canOpenMilestone4
                       ? 'Chặng 3 đã đạt yêu cầu. Bạn có thể kích hoạt đợt Đánh giá chéo (Champion Box Voting) cho nhóm.'
                       : (isTeamLeader || isPrimarySupervisor)
-                        ? 'Chặng 3 (G3) chưa đạt điều kiện. Đợt Đánh giá chéo Mốc 4 chỉ có thể mở sau khi Chặng 3 đạt (PASSED).'
+                        ? 'Chặng 3 (G3) chưa đạt điều kiện. Đợt Đánh giá chéo Mốc 4 chỉ có thể mở sau khi Chặng 3 đạt yêu cầu.'
                         : 'Sau khi Chặng 3 đạt yêu cầu, Trưởng nhóm hoặc Giảng viên hướng dẫn chính sẽ kích hoạt đợt Đánh giá chéo (Champion Box Voting).'}
                   </p>
                 </InlineAlert>
@@ -474,28 +523,36 @@ export function ProjectPeerContributionPage() {
           )}
 
           {currentRound && currentRound.status === 'OPEN' && isStudent && mine?.status !== 'SUBMITTED' && (
-            <div className="rounded-xl border border-hairline bg-card p-6 space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-bold text-ink">{currentRound.title}</h2>
-                  <p className="text-xs text-ink-muted">
-                    Quỹ điểm hiện tại:{' '}
-                    <strong className={totalPoints === 100 ? 'text-status-success-text' : 'text-status-error-text'}>
-                      {totalPoints}/100
-                    </strong>{' '}
-                    · Champion đã chọn: <strong>{championCount}/1</strong>
-                  </p>
+            <div className="ui-tactile-card overflow-clip">
+              <div className="ui-command-hero rounded-t-[inherit] rounded-b-none border-x-0 border-t-0 px-6 py-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-heading text-base font-bold text-ink">{currentRound.title}</h2>
+                    <p className="mt-0.5 text-sm text-ink-soft">
+                      Quỹ điểm hiện tại:{' '}
+                      <strong className={totalPoints === 100 ? 'text-status-success-text' : 'text-status-error-text'}>
+                        {totalPoints}/100
+                      </strong>{' '}
+                      · Champion đã chọn: <strong>{championCount}/1</strong>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={distributeEvenly}
+                    className="min-h-9 rounded-lg border border-hairline bg-card px-3.5 text-xs font-semibold text-primary transition-colors hover:border-primary/40 hover:bg-primary-subtle"
+                  >
+                    Chia đều nháp
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={distributeEvenly}
-                  className="min-h-9 rounded-lg border border-hairline px-3 text-xs font-semibold text-primary"
-                >
-                  Chia đều nháp
-                </button>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-hairline/70" aria-hidden="true">
+                  <div
+                    className={`h-full rounded-full transition-all ${totalPoints === 100 ? 'bg-academic-emerald' : totalPoints > 100 ? 'bg-danger-strong' : 'bg-primary'}`}
+                    style={{ width: `${Math.min(100, Math.max(0, totalPoints))}%` }}
+                  />
+                </div>
               </div>
 
-              <div className="space-y-4">
+              <div className="divide-y divide-hairline px-6">
                 {items.map((item) => {
                   const requiresReason = needsLowReason(item.allocationPoints)
                   const requiresChampionNote = item.isChampionVote
@@ -508,7 +565,7 @@ export function ProjectPeerContributionPage() {
                       ? MIN_CHAMPION_COMMENT
                       : 0
                   return (
-                    <div key={item.targetUserId} className="rounded-lg border border-hairline p-4 space-y-3">
+                    <div key={item.targetUserId} className="py-5 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <span className="font-semibold text-ink">{item.fullName}</span>
                         <label className="inline-flex items-center gap-2 text-sm font-medium text-ink cursor-pointer">
@@ -623,7 +680,7 @@ export function ProjectPeerContributionPage() {
 
               {/* Sticky Bottom Form Action Bar */}
               <div
-                className="sticky bottom-0 z-20 -mx-6 -mb-6 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-b-xl border-t border-hairline bg-card px-6 py-3.5 shadow-xs"
+                className="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 border-t border-hairline bg-card px-6 py-4"
                 role="region"
                 aria-label="Thanh hành động gửi phiếu đánh giá chéo"
               >
@@ -679,7 +736,7 @@ export function ProjectPeerContributionPage() {
             return (
               <section
                 aria-label="Kết quả ẩn danh đợt Đánh giá chéo"
-                className="rounded-xl border border-hairline bg-card p-5 space-y-3 shadow-xs"
+                className="ui-command-hero p-6 space-y-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -722,11 +779,11 @@ export function ProjectPeerContributionPage() {
 
       {!loading && projectId > 0 && !isStudent && activeTab === 'comparison' && (
         summary ? (
-          <section className="rounded-xl border border-hairline bg-card p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <section className="ui-tactile-card overflow-hidden">
+            <div className="ui-sheet__bar">
               <div>
-                <h2 className="text-base font-bold text-ink">Bảng đối chiếu 2 cột: Số liệu Hệ thống vs Champion Box Voting</h2>
-                <p className="text-xs text-ink-muted">
+                <h2 className="ui-sheet__title">Bảng đối chiếu 2 cột: Số liệu Hệ thống vs Champion Box Voting</h2>
+                <p className="mt-0.5 text-xs text-ink-muted">
                   Đã nộp: {summary.submittedCount}/{summary.activeMemberCount}
                   {summary.pendingVoterNames.length > 0 ? ` · Chưa nộp: ${summary.pendingVoterNames.join(', ')}` : ' · Đủ 100%'}
                 </p>
@@ -737,55 +794,57 @@ export function ProjectPeerContributionPage() {
               />
             </div>
 
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableHeaderCell>Thành viên</TableHeaderCell>
-                  <TableHeaderCell>Ngành</TableHeaderCell>
-                  <TableHeaderCell>Task hoàn thành / Tổng</TableHeaderCell>
-                  <TableHeaderCell>Minh chứng · BC tuần · Họp</TableHeaderCell>
-                  <TableHeaderCell>TB Quỹ 100đ</TableHeaderCell>
-                  <TableHeaderCell>★ Champion</TableHeaderCell>
-                  <TableHeaderCell>Cờ lệch pha</TableHeaderCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {summary.members.map((m) => (
-                  <TableRow key={m.userId}>
-                    <TableCell>
-                      <span className="inline-flex items-center gap-1.5">
-                        <span>{m.fullName}</span>
-                        {summary.championUserIds.includes(m.userId) && (
-                          <span
-                            className="material-symbols-outlined text-[16px] text-status-warning-text"
-                            title="Champion của nhóm"
-                            aria-label="Champion"
-                          >
-                            emoji_events
-                          </span>
-                        )}
-                        {m.isWaived && <span className="text-ink-muted">(Đã rút)</span>}
-                      </span>
-                    </TableCell>
-                    <TableCell>{m.majorCode}</TableCell>
-                    <TableCell>{m.systemMetrics.tasksDone}/{m.systemMetrics.tasksTotal}</TableCell>
-                    <TableCell>
-                      {m.systemMetrics.evidenceCount} MC · {m.systemMetrics.weeklyReportsSubmitted} BC · {m.systemMetrics.meetingAttendancePercent}%
-                    </TableCell>
-                    <TableCell>{m.boxVoting.avgAllocationPoints}</TableCell>
-                    <TableCell>{m.boxVoting.championVotesReceived}</TableCell>
-                    <TableCell>
-                      {m.boxVoting.anomalyFlags.length > 0
-                        ? m.boxVoting.anomalyFlags.map(formatAnomalyFlag).join('; ')
-                        : 'Bình thường'}
-                    </TableCell>
+            <div className="ui-table-wrap">
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    <TableHeaderCell>Thành viên</TableHeaderCell>
+                    <TableHeaderCell>Ngành</TableHeaderCell>
+                    <TableHeaderCell>Công việc hoàn thành / Tổng</TableHeaderCell>
+                    <TableHeaderCell>Minh chứng · BC tuần · Họp</TableHeaderCell>
+                    <TableHeaderCell>TB Quỹ 100đ</TableHeaderCell>
+                    <TableHeaderCell>★ Champion</TableHeaderCell>
+                    <TableHeaderCell>Cờ lệch pha</TableHeaderCell>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHead>
+                <TableBody>
+                  {summary.members.map((m) => (
+                    <TableRow key={m.userId}>
+                      <TableCell>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="font-semibold text-ink">{m.fullName}</span>
+                          {summary.championUserIds.includes(m.userId) && (
+                            <span
+                              className="material-symbols-outlined text-[16px] text-status-warning-text"
+                              title="Champion của nhóm"
+                              aria-label="Champion"
+                            >
+                              emoji_events
+                            </span>
+                          )}
+                          {m.isWaived && <span className="text-ink-muted">(Đã rút)</span>}
+                        </span>
+                      </TableCell>
+                      <TableCell><span className="ui-code-pill">{m.majorCode}</span></TableCell>
+                      <TableCell>{m.systemMetrics.tasksDone}/{m.systemMetrics.tasksTotal}</TableCell>
+                      <TableCell>
+                        {m.systemMetrics.evidenceCount} MC · {m.systemMetrics.weeklyReportsSubmitted} BC · {m.systemMetrics.meetingAttendancePercent}%
+                      </TableCell>
+                      <TableCell>{m.boxVoting.avgAllocationPoints}</TableCell>
+                      <TableCell>{m.boxVoting.championVotesReceived}</TableCell>
+                      <TableCell>
+                        {m.boxVoting.anomalyFlags.length > 0
+                          ? m.boxVoting.anomalyFlags.map(formatAnomalyFlag).join('; ')
+                          : 'Bình thường'}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
 
             {currentRound?.canManage && currentRound.status === 'OPEN' && (
-              <div className="pt-4 border-t border-hairline space-y-2 max-w-xl">
+              <div className="border-t border-hairline px-6 py-4 space-y-2 max-w-xl">
                 <p className="text-sm font-semibold text-ink">Xác nhận thay khi quá hạn (Giảng viên hướng dẫn chính / Khoa Chủ trì)</p>
                 <input
                   type="text"
@@ -811,6 +870,6 @@ export function ProjectPeerContributionPage() {
           </InlineAlert>
         )
       )}
-    </WorkspacePage>
+    </div>
   )
 }

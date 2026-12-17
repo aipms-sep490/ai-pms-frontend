@@ -80,6 +80,22 @@ function fileIconName(fileName: string, contentType?: string): string {
   return 'description'
 }
 
+function fileCardVariant(fileName: string, contentType?: string): string {
+  const lower = fileName.toLowerCase()
+  const mime = (contentType ?? '').toLowerCase()
+  if (lower.endsWith('.pdf') || mime === 'application/pdf') return 'ui-file-card--pdf'
+  if (lower.endsWith('.zip') || lower.endsWith('.rar') || mime.includes('zip')) return 'ui-file-card--zip'
+  return 'ui-file-card--doc'
+}
+
+function fileTileKind(fileName: string, contentType?: string): 'pdf' | 'archive' | 'doc' {
+  const lower = fileName.toLowerCase()
+  const mime = (contentType ?? '').toLowerCase()
+  if (lower.endsWith('.pdf') || mime === 'application/pdf') return 'pdf'
+  if (lower.endsWith('.zip') || lower.endsWith('.rar') || mime.includes('zip')) return 'archive'
+  return 'doc'
+}
+
 function getBundleBadgeLabel(file: ProjectFile): string | null {
   const lower = file.fileName.toLowerCase()
   if (!lower.endsWith('.zip')) return null
@@ -402,7 +418,7 @@ export function ReportEvidenceBundlePanel({
   return (
     <section
       id="report-evidence-section"
-      className="report-panel report-evidence-panel"
+      className="ui-tactile-card report-panel report-evidence-panel"
       aria-labelledby="report-evidence-heading"
     >
       <div className="report-section-heading report-evidence-head">
@@ -491,10 +507,12 @@ export function ReportEvidenceBundlePanel({
                   const verifiedAnnCount = annSummary?.verifiedCount ?? 0
                   const draftAnnCount = annSummary?.draftCount ?? 0
                   return (
-                    <li key={file.id} className={`report-evidence-file-card ${bundleBadge ? 'is-bundle' : ''}`}>
+                    <li key={file.id} className={`ui-file-card ${fileCardVariant(file.fileName, file.contentType)} report-evidence-file-card ${bundleBadge ? 'is-bundle' : ''}`}>
                       <div className="report-evidence-file-main">
-                        <span className="report-evidence-file-icon material-symbols-outlined" aria-hidden="true">
-                          {fileIconName(file.fileName, file.contentType)}
+                        <span className="ui-file-tile" data-kind={fileTileKind(file.fileName, file.contentType)} aria-hidden="true">
+                          <span className="material-symbols-outlined">
+                            {fileIconName(file.fileName, file.contentType)}
+                          </span>
                         </span>
                         <div className="min-w-0">
                           <div className="report-evidence-file-title-row">
@@ -601,10 +619,10 @@ export function ReportEvidenceBundlePanel({
               </div>
               <ul className="report-evidence-file-list" aria-label="Biên bản cuộc họp trong kỳ báo cáo">
                 {meetingMinutes.map(minutes => (
-                  <li key={minutes.meetingId} className="report-evidence-file-card is-minutes">
+                  <li key={minutes.meetingId} className="ui-file-card ui-file-card--doc report-evidence-file-card is-minutes">
                     <div className="report-evidence-file-main">
-                      <span className="report-evidence-file-icon report-evidence-file-icon--minutes material-symbols-outlined" aria-hidden="true">
-                        assignment
+                      <span className="ui-file-tile" aria-hidden="true">
+                        <span className="material-symbols-outlined">assignment</span>
                       </span>
                       <div className="min-w-0">
                         <div className="report-evidence-file-title-row">

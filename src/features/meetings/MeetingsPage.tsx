@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
-import { Button } from '../../components/ui/Button'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import { FilterToolbar } from '../../components/ui/FilterToolbar'
 import type { FilterChipItem } from '../../components/ui/FilterChips'
-import { StatTileRow } from '../../components/ui/StatTileRow'
 import { useExecutionAccess } from '../execution/context/ExecutionAccessContext'
 import { getMeetings } from '../../services/api/meetings.api'
 import type { PagedResult } from '../../types/backend'
@@ -135,12 +134,18 @@ function MeetingList() {
 
   return (
     <MeetingShell
-      title="Lịch họp và biên bản"
+      title="Lịch họp & Biên bản"
       projectTitle={project.title}
       backTo={actor === 'student' ? undefined : `${routeBase}/workspace`}
       action={
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" icon="refresh" aria-label="Làm mới" disabled={loading} onClick={() => setRevision(v => v + 1)} />
+          <IconActionButton
+            icon="refresh"
+            label="Làm mới"
+            bordered
+            disabled={loading}
+            onClick={() => setRevision(v => v + 1)}
+          />
           {canSchedule && (
             <Link className="mtg-button" to={`${routeBase}/meetings/new`}>
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
@@ -150,22 +155,34 @@ function MeetingList() {
         </div>
       }
     >
-      <div className="mb-5">
-        <StatTileRow
-          tiles={[
-            { icon: 'calendar_month', label: 'Tổng cuộc họp', value: data ? data.totalCount : null, caption: 'Toàn bộ lịch họp theo bộ lọc', hero: true },
-            { icon: 'upcoming', label: 'Sắp diễn ra', value: data ? scheduledCount : null, caption: 'Cuộc họp đang lên lịch trên trang này', tone: scheduledCount > 0 ? 'warning' : 'neutral' },
-            { icon: 'event_available', label: 'Đã hoàn tất', value: data ? completedCount : null, caption: 'Đã kết thúc & lưu biên bản trang này', tone: 'success' },
-            { icon: 'event_busy', label: 'Đã hủy', value: data ? cancelledCount : null, caption: 'Lịch đã hủy trên trang này', tone: 'neutral' },
-          ]}
-        />
+      <div className="ui-command-hero mtg-hero-strip" role="list" aria-label="Tổng quan lịch họp">
+        <div className="ws-metric-strip__item" data-tone="primary" role="listitem">
+          <span className="ws-metric-strip__label">Tổng cuộc họp</span>
+          <span className="ws-metric-strip__value">{data ? data.totalCount : '—'}</span>
+          <span className="ws-metric-strip__sub">Theo bộ lọc hiện tại</span>
+        </div>
+        <div className="ws-metric-strip__item" data-tone={scheduledCount > 0 ? 'warning' : undefined} role="listitem">
+          <span className="ws-metric-strip__label">Sắp diễn ra</span>
+          <span className="ws-metric-strip__value">{data ? scheduledCount : '—'}</span>
+          <span className="ws-metric-strip__sub">Đang lên lịch trên trang này</span>
+        </div>
+        <div className="ws-metric-strip__item" data-tone="success" role="listitem">
+          <span className="ws-metric-strip__label">Đã hoàn tất</span>
+          <span className="ws-metric-strip__value">{data ? completedCount : '—'}</span>
+          <span className="ws-metric-strip__sub">Đã kết thúc &amp; lưu biên bản</span>
+        </div>
+        <div className="ws-metric-strip__item" role="listitem">
+          <span className="ws-metric-strip__label">Đã hủy</span>
+          <span className="ws-metric-strip__value">{data ? cancelledCount : '—'}</span>
+          <span className="ws-metric-strip__sub">Lịch đã hủy trên trang này</span>
+        </div>
       </div>
       {assistant.draft && (
         <p role="status" className="mtg-notice">
           Bản nháp biên bản đã sẵn sàng. Chọn cuộc họp để kiểm tra và đưa nội dung vào biểu mẫu; chưa lưu biên bản hoặc điểm danh.
         </p>
       )}
-      <section className="mtg-panel" aria-label="Danh sách cuộc họp">
+      <section className="ui-tactile-card overflow-hidden mtg-panel" aria-label="Danh sách cuộc họp">
         <FilterToolbar
           embedded
           tabs={[

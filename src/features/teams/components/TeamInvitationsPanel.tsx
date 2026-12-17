@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Avatar } from '../../../components/ui/Avatar'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { Pagination } from '../../../components/ui/Pagination'
 import { useClientPagination } from '../../../components/ui/useClientPagination'
 import type { PagedResult, TeamInvitationCandidateDto, TeamInvitationDto } from '../../../types/backend'
@@ -120,7 +121,7 @@ export function TeamInvitationsPanel({
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-hairline bg-card">
+    <div className="ui-tactile-card overflow-hidden">
       <div className="flex items-center justify-between gap-4 border-b border-hairline px-5 py-4">
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -177,14 +178,13 @@ export function TeamInvitationsPanel({
                       className="min-h-11 w-full min-w-0 rounded-lg border border-line-strong bg-card pl-9 pr-9 py-2 text-sm text-ink focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
                     />
                     {candidateSearch && (
-                      <button
-                        type="button"
-                        aria-label="Xóa từ khóa tìm kiếm"
+                      <IconActionButton
+                        icon="close"
+                        label="Xóa từ khóa tìm kiếm"
+                        size="sm"
                         onClick={() => onCandidateSearchChange('')}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-muted hover:bg-canvas hover:text-ink"
-                      >
-                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
-                      </button>
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2"
+                      />
                     )}
                   </div>
                 </label>
@@ -266,7 +266,7 @@ export function TeamInvitationsPanel({
                             <div className="flex flex-wrap items-center gap-1.5">
                               <p className="truncate text-sm font-bold text-ink">{candidate.fullName}</p>
                               {candidate.studentCode && (
-                                <span className="rounded border border-hairline bg-canvas px-1.5 py-0.5 font-mono text-xs font-semibold text-ink-soft">
+                                <span className="ui-code-pill">
                                   {candidate.studentCode}
                                 </span>
                               )}
@@ -393,14 +393,14 @@ export function TeamInvitationsPanel({
                           </span>
 
                           {isLeader && inv.status === 'PENDING' && !rosterLocked && (
-                            <button
-                              type="button"
-                              disabled={isMutationPending('cancel', inv.id)}
+                            <IconActionButton
+                              icon="cancel"
+                              label="Hủy lời mời"
+                              tone="danger"
+                              size="sm"
+                              loading={isMutationPending('cancel', inv.id)}
                               onClick={() => handleCancel(inv.id)}
-                              className="min-h-11 rounded-lg px-3 py-1.5 text-xs font-semibold text-status-error-text transition-colors hover:bg-status-error-bg disabled:opacity-50"
-                            >
-                              {isMutationPending('cancel', inv.id) ? 'Đang hủy...' : 'Hủy lời mời'}
-                            </button>
+                            />
                           )}
                         </div>
                       </div>

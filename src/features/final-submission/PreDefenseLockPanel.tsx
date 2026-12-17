@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { Link, useInRouterContext } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { EmbeddedDocumentViewer } from '../../components/ui/EmbeddedDocumentViewer'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import { InlineAlert } from '../../components/ui/InlineAlert'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { ImpactDiffSheet } from '../../components/ui/WorkspacePrimitives'
@@ -416,7 +417,7 @@ export function PreDefenseLockPanel({ projectId, mode, projectStatus, mentorMajo
   }
 
   const decisionPanel = (
-    <section className="rounded-xl border border-hairline bg-card p-5 space-y-4" aria-label="Quy trình xác nhận hồ sơ bàn giao cuối kỳ">
+    <section className="ui-tactile-card p-5 space-y-4" aria-label="Quy trình xác nhận hồ sơ bàn giao cuối kỳ">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-heading text-base font-bold text-ink">
@@ -500,16 +501,14 @@ export function PreDefenseLockPanel({ projectId, mode, projectStatus, mentorMajo
           <p className="min-w-0 flex-1 font-mono text-xs text-ink-soft break-all">
             <strong>Mã kiểm toàn vẹn SHA-256:</strong> {status.coldManifestSha256}
           </p>
-          <button
-            type="button"
+          <IconActionButton
+            icon={copiedSha ? 'check' : 'content_copy'}
+            label={copiedSha ? 'Đã sao chép mã SHA-256' : 'Sao chép mã SHA-256'}
+            tone={copiedSha ? 'success' : 'neutral'}
+            size="sm"
+            bordered
             onClick={handleCopySha}
-            className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-hairline bg-card px-2.5 py-1 text-xs font-semibold text-ink-soft transition-colors hover:border-primary/35 hover:text-primary"
-          >
-            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-              {copiedSha ? 'check' : 'content_copy'}
-            </span>
-            <span>{copiedSha ? 'Đã sao chép' : 'Sao chép'}</span>
-          </button>
+          />
         </div>
       )}
 
@@ -741,7 +740,7 @@ export function PreDefenseLockPanel({ projectId, mode, projectStatus, mentorMajo
           <div className="min-w-0 space-y-2.5">
             {draftFiles.length > 1 && (
               <div
-                className="flex flex-wrap items-center gap-1.5 rounded-xl border border-hairline bg-card p-2"
+                className="ui-tactile-card flex flex-wrap items-center gap-1.5 p-2.5"
                 role="tablist"
                 aria-label="Chọn tài liệu xem song song"
               >
