@@ -219,12 +219,12 @@ it('ignores a late version response after closing and opening another deliverabl
   api.getDeliverableVersions.mockImplementation((id: number) => id === 4 ? new Promise(resolve => { resolveOld = resolve }) : Promise.resolve({ items: [], page: 1, pageSize: 10, totalCount: 0, totalPages: 0 }))
   page(); await screen.findByText('Báo cáo thiết kế')
   fireEvent.click(screen.getAllByRole('button', { name: 'Xem phiên bản' })[0])
-  fireEvent.click(screen.getByRole('button', { name: 'Đóng hộp thoại' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Đóng lịch sử phiên bản' }))
   fireEvent.click(screen.getAllByRole('button', { name: 'Xem phiên bản' })[1])
   await screen.findByRole('heading', { name: 'Chưa có phiên bản' })
   resolveOld({ items: [{ id: 7, versionNumber: 1, note: 'Phản hồi tải cũ', status: 'OPEN', files: [] }], totalCount: 1 })
   await waitFor(() => expect(screen.queryByText('Phản hồi tải cũ')).toBeNull())
-  expect(screen.getByRole('dialog', { name: 'Lịch sử phiên bản' }).textContent).toContain('Sản phẩm cuối')
+  expect(screen.getByRole('region', { name: 'Lịch sử phiên bản' }).textContent).toContain('Sản phẩm cuối')
 })
 
 describe('DeliverablesPage authority, scope, and past due-date validation', () => {
@@ -379,5 +379,27 @@ describe('DeliverablesPage authority, scope, and past due-date validation', () =
 
     fireEvent.click(within(pills).getByRole('button', { name: 'Tất cả' }))
     expect(screen.getAllByRole('article')).toHaveLength(3)
+  })
+
+  it('keeps server pagination visible when a local discipline filter empties page 1 and preserves spaces in search draft', async () => {
+    api.getDeliverables.mockResolvedValue({
+      items: [
+        { ...item, id: 41, title: 'Đặc tả hệ thống Backend', evidenceScope: 'MAJOR_SPECIFIC', targetMajorId: 1, dueAt: '2026-12-20T16:59:00Z' },
+      ],
+      page: 1, pageSize: 10, totalCount: 15, totalPages: 2,
+    })
+
+    renderWithAccess({ actor: 'supervisor', canManageStructure: true })
+    await screen.findByText('Đặc tả hệ thống Backend')
+
+    const pills = screen.getByRole('group', { name: 'Lọc theo chuyên ngành' })
+    fireEvent.click(within(pills).getByRole('button', { name: 'Marketing' }))
+    expect(screen.getByText(/Chưa có hạng mục phù hợp/)).toBeTruthy()
+    expect(screen.getByRole('navigation', { name: 'Phân trang' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Sau/ })).toBeTruthy()
+
+    const searchInput = screen.getByLabelText('Tìm theo tên') as HTMLInputElement
+    fireEvent.change(searchInput, { target: { value: 'Báo ' } })
+    expect(searchInput.value).toBe('Báo ')
   })
 })

@@ -35,7 +35,8 @@ describe('ProjectEvidenceLedger', () => {
     api.getProjectEvidence.mockResolvedValue({ ...page, items: [{ ...page.items[0], sourceType: 'FILE', sourceId: 44, sourceTitle: 'spec.pdf', sourceUrl: '/api/v1/files/44/download' }] })
     renderLedger()
     await screen.findByText('Tệp: spec.pdf')
-    expect(screen.getByRole('button', { name: 'Mở nguồn' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Xem trước' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Tải xuống' })).toBeTruthy()
   })
 
   it('passes source, status, major and pagination filters to the real evidence query', async () => {

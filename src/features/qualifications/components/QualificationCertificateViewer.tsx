@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Modal } from '../../../components/ui/Modal'
 import { Button } from '../../../components/ui/Button'
 import { DocumentPreviewModal } from '../../../components/ui/DocumentPreviewModal'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { departmentError } from '../../department/hooks/useDepartmentSection'
 import * as api from '../api/certificate-api'
 
@@ -49,13 +50,24 @@ export function QualificationCertificateViewer({ qualificationId }: { qualificat
         </div>
       )}
       {data && <div className="space-y-3 text-sm text-ink">
-        <button type="button" disabled={busy} onClick={() => setPreviewOpen(true)} className="block break-all text-left font-semibold text-ink transition-colors hover:text-primary hover:underline">{data.fileName}</button>
-        <p className="text-ink-muted">{data.contentType} · {Math.ceil(data.sizeBytes / 1024)} KB</p>
-        {data.checksumSha256 && <p className="break-all font-mono text-xs text-ink-muted">SHA-256: {data.checksumSha256}</p>}
-        <div className="flex flex-wrap gap-2">
-          <Button className="min-h-10" icon="visibility" disabled={busy} onClick={() => setPreviewOpen(true)}>Xem trước</Button>
-          <Button className="min-h-10" variant="secondary" icon="download" disabled={busy} onClick={() => void download()}>Tải chứng chỉ</Button>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas p-3.5">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <span className="ui-file-tile" data-kind={data.fileName.toLowerCase().endsWith('.pdf') ? 'pdf' : 'doc'}>
+              <span className="material-symbols-outlined" aria-hidden="true">
+                {data.fileName.toLowerCase().endsWith('.pdf') ? 'picture_as_pdf' : 'description'}
+              </span>
+            </span>
+            <div className="min-w-0">
+              <button type="button" disabled={busy} onClick={() => setPreviewOpen(true)} className="block break-all text-left text-sm font-semibold text-ink transition-colors hover:text-primary hover:underline">{data.fileName}</button>
+              <p className="mt-0.5 text-xs text-ink-muted">{data.contentType} · {Math.ceil(data.sizeBytes / 1024)} KB</p>
+            </div>
+          </div>
+          <div className="ui-icon-group">
+            <IconActionButton icon="visibility" label="Xem trước" tone="primary" bordered disabled={busy} onClick={() => setPreviewOpen(true)} />
+            <IconActionButton icon="download" label="Tải chứng chỉ" bordered loading={busy} onClick={() => void download()} />
+          </div>
         </div>
+        {data.checksumSha256 && <p className="break-all font-mono text-xs text-ink-muted">SHA-256: {data.checksumSha256}</p>}
       </div>}
     </Modal>}
     {previewOpen && data && (

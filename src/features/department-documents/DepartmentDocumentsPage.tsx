@@ -1,9 +1,10 @@
 import { useCallback, useContext, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link, useInRouterContext } from 'react-router-dom'
+import { useInRouterContext } from 'react-router-dom'
 import { env } from '../../app/config/env'
 import { StudentJourneyContext } from '../../app/context/StudentJourneyContext'
 import { Button } from '../../components/ui/Button'
 import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import { getProjectExternalPortals } from '../../services/api/external-portals.api'
 import { getDepartmentDocumentSafePreview, previewOfficeAsPdf } from '../../services/api/office-preview.api'
 import { FilterToolbar } from '../../components/ui/FilterToolbar'
@@ -96,6 +97,7 @@ export function DepartmentDocumentsPage({ manager = false }: { manager?: boolean
   const [actionError, setActionError] = useState('')
   const [success, setSuccess] = useState('')
   const [busyId, setBusyId] = useState<number | null>(null)
+  const [downloadingId, setDownloadingId] = useState<number | null>(null)
   const [preview, setPreview] = useState<DepartmentDocument | null>(null)
   const [code, setCode] = useState('')
   const [title, setTitle] = useState('')
@@ -256,9 +258,11 @@ export function DepartmentDocumentsPage({ manager = false }: { manager?: boolean
   }
 
   async function download(row: DepartmentDocument) {
+    setDownloadingId(row.id)
     setError('')
     try { await saveDownload(row) }
     catch (reason) { setError(errorText(reason)) }
+    finally { setDownloadingId(null) }
   }
 
   async function retryList() {
@@ -301,7 +305,7 @@ export function DepartmentDocumentsPage({ manager = false }: { manager?: boolean
       : 'Xem tài liệu gợi ý tham khảo do Khoa công bố cho ngành hoặc kỳ đồ án của bạn. Biểu mẫu chuẩn nộp bài được tải trực tiếp từ cổng FLM.'}
     action={
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" onClick={() => void retryList()} disabled={loading || !majorId} />
+        <IconActionButton icon="refresh" label="Tải lại" bordered onClick={() => void retryList()} disabled={loading || !majorId} />
         {manager && !unsupported && (
           <button type="button" className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50" disabled={!majorId} onClick={() => { if (!uploadedNeedsReload) setActionError(''); setUploadOpen(true) }}>
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">upload_file</span>
@@ -467,44 +471,80 @@ export function DepartmentDocumentsPage({ manager = false }: { manager?: boolean
             <button type="button" className="mt-2 font-semibold text-primary underline" onClick={clearLocalFilters}>Xóa bộ lọc</button>
           </div>
         )}
-        {docPager.paginatedItems.map(row => <article key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-card p-4 transition-colors hover:border-primary/30">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-semibold text-ink">
-                <button type="button" className="text-left transition-colors hover:text-primary hover:underline" onClick={() => setPreview(row)}>
-                  {row.title}
-                </button>
-              </h3>
-              <StatusBadge tone={row.status === 'PUBLISHED' ? 'success' : row.status === 'DRAFT' ? 'warning' : 'neutral'} label={row.status === 'PUBLISHED' ? 'Đã công bố' : row.status === 'DRAFT' ? 'Bản nháp' : 'Đã thu hồi'} />
-            </div>
-            <p className="mt-1 text-sm text-ink-muted">{row.code} · v{row.version} · {row.fileName}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="inline-flex min-h-9 items-center justify-center whitespace-nowrap rounded-lg border border-hairline bg-card px-3 py-1.5 text-sm font-medium text-ink-soft transition-colors hover:border-primary hover:bg-primary-subtle hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" onClick={() => setPreview(row)}>Xem trước</button>
-            <button type="button" className="inline-flex min-h-9 items-center justify-center whitespace-nowrap rounded-lg border border-hairline bg-card px-3 py-1.5 text-sm font-medium text-ink-soft transition-colors hover:border-primary hover:bg-primary-subtle hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" onClick={() => void download(row)}>Tải về</button>
-            {manager && row.status === 'DRAFT' && <button type="button" className="inline-flex min-h-9 items-center justify-center whitespace-nowrap rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50" disabled={busyId !== null}
-              onClick={() => void changeStatus(row, 'PUBLISHED')}>Công bố</button>}
-            {env.academicAiAssistantEnabled && manager && row.status === 'PUBLISHED' && (
-              inRouter ? (
-                <Link
-                  to={`/academic/knowledge?fromDepartmentDocId=${row.id}`}
-                  className="inline-flex min-h-9 items-center justify-center whitespace-nowrap rounded-lg border border-primary/30 bg-primary-subtle px-3 py-1.5 text-sm font-semibold text-primary transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                >
-                  Đẩy sang Kho tri thức AI
-                </Link>
-              ) : (
-                <a
-                  href={`/academic/knowledge?fromDepartmentDocId=${row.id}`}
-                  className="inline-flex min-h-9 items-center justify-center whitespace-nowrap rounded-lg border border-primary/30 bg-primary-subtle px-3 py-1.5 text-sm font-semibold text-primary transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                >
-                  Đẩy sang Kho tri thức AI
-                </a>
-              )
-            )}
-            {manager && row.status === 'PUBLISHED' && <button type="button" className="inline-flex min-h-9 items-center justify-center whitespace-nowrap rounded-lg border border-hairline bg-card px-3 py-1.5 text-sm font-medium text-ink-soft transition-colors hover:border-primary hover:bg-primary-subtle hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50" disabled={busyId !== null}
-              onClick={() => void changeStatus(row, 'RETIRED')}>Thu hồi</button>}
-          </div>
-        </article>)}
+        {docPager.paginatedItems.map(row => {
+          const lowerName = row.fileName.toLowerCase()
+          const tileKind = lowerName.endsWith('.pdf') ? 'pdf' : /\.(xlsx?|csv)$/.test(lowerName) ? 'sheet' : 'doc'
+          const tileIcon = tileKind === 'pdf' ? 'picture_as_pdf' : tileKind === 'sheet' ? 'table_chart' : 'description'
+          return (
+            <article key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-card p-4 transition-colors hover:border-primary/30">
+              <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                <span className="ui-file-tile" data-kind={tileKind}>
+                  <span className="material-symbols-outlined" aria-hidden="true">{tileIcon}</span>
+                </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-semibold text-ink">
+                      <button type="button" className="text-left transition-colors hover:text-primary hover:underline" onClick={() => setPreview(row)}>
+                        {row.title}
+                      </button>
+                    </h3>
+                    <StatusBadge tone={row.status === 'PUBLISHED' ? 'success' : row.status === 'DRAFT' ? 'warning' : 'neutral'} label={row.status === 'PUBLISHED' ? 'Đã công bố' : row.status === 'DRAFT' ? 'Bản nháp' : 'Đã thu hồi'} />
+                  </div>
+                  <p className="mt-1 text-sm text-ink-muted">{row.code} · v{row.version} · {row.fileName}</p>
+                </div>
+              </div>
+              <div className="ui-icon-group">
+                <IconActionButton icon="visibility" label="Xem trước" tone="primary" onClick={() => setPreview(row)} />
+                <IconActionButton
+                  icon="download"
+                  label="Tải xuống"
+                  loading={downloadingId === row.id}
+                  disabled={downloadingId !== null && downloadingId !== row.id}
+                  onClick={() => void download(row)}
+                />
+                {manager && row.status === 'DRAFT' && (
+                  <IconActionButton
+                    icon="publish"
+                    label="Công bố"
+                    tone="success"
+                    loading={busyId === row.id}
+                    disabled={busyId !== null && busyId !== row.id}
+                    onClick={() => void changeStatus(row, 'PUBLISHED')}
+                  />
+                )}
+                {env.academicAiAssistantEnabled && manager && row.status === 'PUBLISHED' && (
+                  inRouter ? (
+                    <IconActionButton
+                      icon="auto_awesome"
+                      label="Đẩy sang Kho tri thức AI"
+                      tone="primary"
+                      to={`/academic/knowledge?fromDepartmentDocId=${row.id}`}
+                    />
+                  ) : (
+                    <a
+                      href={`/academic/knowledge?fromDepartmentDocId=${row.id}`}
+                      className="ui-icon-action ui-icon-action--primary ui-icon-action--md"
+                      aria-label="Đẩy sang Kho tri thức AI"
+                      title="Đẩy sang Kho tri thức AI"
+                    >
+                      <span className="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+                    </a>
+                  )
+                )}
+                {manager && row.status === 'PUBLISHED' && (
+                  <IconActionButton
+                    icon="delete_outline"
+                    label="Thu hồi"
+                    tone="danger"
+                    loading={busyId === row.id}
+                    disabled={busyId !== null && busyId !== row.id}
+                    onClick={() => void changeStatus(row, 'RETIRED')}
+                  />
+                )}
+              </div>
+            </article>
+          )
+        })}
         {docPager.showPagination && (
           <Pagination
             page={docPager.page}

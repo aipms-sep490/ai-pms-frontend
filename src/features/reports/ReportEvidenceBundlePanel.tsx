@@ -14,6 +14,7 @@ import {
   type ProjectFile,
 } from '../files/project-files-api'
 import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import { Modal } from '../../components/ui/Modal'
 import {
   getDocumentAnnotationSummary,
@@ -144,6 +145,7 @@ export function ReportEvidenceBundlePanel({
   const [includeSummary, setIncludeSummary] = useState(true)
   const [replaceOldBundle, setReplaceOldBundle] = useState(true)
   const [working, setWorking] = useState(false)
+  const [downloadingFileId, setDownloadingFileId] = useState<number | null>(null)
   const [statusMessage, setStatusMessage] = useState('')
   const [warnings, setWarnings] = useState<string[]>([])
   const [actionError, setActionError] = useState('')
@@ -370,11 +372,14 @@ export function ReportEvidenceBundlePanel({
   }
 
   const handleDownload = async (file: ProjectFile) => {
+    setDownloadingFileId(file.id)
     setActionError('')
     try {
       await saveProjectFile(file)
     } catch (reason) {
       setActionError(humanizeHttpError(reason, 'Chưa tải xuống được tệp đính kèm.'))
+    } finally {
+      setDownloadingFileId(null)
     }
   }
 
@@ -546,10 +551,12 @@ export function ReportEvidenceBundlePanel({
                           </small>
                         </div>
                       </div>
-                      <div className="report-evidence-file-actions">
-                        <button
-                          type="button"
-                          className="report-button report-button--secondary report-evidence-btn-sm"
+                      <div className="report-evidence-file-actions ui-icon-group">
+                        <IconActionButton
+                          icon={openAnnCount > 0 ? 'chat_bubble' : 'visibility'}
+                          label={openAnnCount > 0 ? 'Xem góp ý' : 'Xem trước'}
+                          tone={openAnnCount > 0 ? 'warning' : 'primary'}
+                          badgeCount={openAnnCount > 0 ? openAnnCount : undefined}
                           onClick={() => setPreviewTarget({
                             id: file.id,
                             fileName: file.fileName,
@@ -557,29 +564,22 @@ export function ReportEvidenceBundlePanel({
                             contentType: file.contentType,
                             initialAnnotationId: annSummary?.firstOpenAnnotationId ?? annSummary?.firstAnnotationId ?? null,
                           })}
-                        >
-                          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">visibility</span>
-                          <span>{openAnnCount > 0 ? 'Xem góp ý' : 'Xem trước'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="report-button report-button--secondary report-evidence-btn-sm"
+                        />
+                        <IconActionButton
+                          icon="download"
+                          label="Tải xuống"
+                          loading={downloadingFileId === file.id}
+                          disabled={downloadingFileId !== null && downloadingFileId !== file.id}
                           onClick={() => void handleDownload(file)}
-                        >
-                          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
-                          <span>Tải xuống</span>
-                        </button>
+                        />
                         {editable && file.canDelete && (
-                          <button
-                            type="button"
-                            className="report-button report-button--secondary report-evidence-btn-sm report-evidence-btn-danger"
+                          <IconActionButton
+                            icon="delete_outline"
+                            label={`Xóa tệp ${file.fileName}`}
+                            tone="danger"
                             disabled={working || disabled}
-                            aria-label={`Xóa tệp ${file.fileName}`}
                             onClick={() => void handleDeleteFile(file)}
-                          >
-                            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">delete</span>
-                            <span>Gỡ</span>
-                          </button>
+                          />
                         )}
                       </div>
                     </li>
@@ -621,31 +621,24 @@ export function ReportEvidenceBundlePanel({
                         )}
                       </div>
                     </div>
-                    <div className="report-evidence-file-actions">
-                      <button
-                        type="button"
-                        className="report-button report-button--secondary report-evidence-btn-sm"
+                    <div className="report-evidence-file-actions ui-icon-group">
+                      <IconActionButton
+                        icon="visibility"
+                        label="Xem biên bản"
+                        tone="primary"
                         onClick={() => setPreviewMinutes(minutes)}
-                      >
-                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">visibility</span>
-                        <span>Xem biên bản</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="report-button report-button--secondary report-evidence-btn-sm"
+                      />
+                      <IconActionButton
+                        icon="download"
+                        label="Tải biên bản (.txt)"
                         onClick={() => downloadMinutesTextFile(minutes)}
-                      >
-                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
-                        <span>Tải (.txt)</span>
-                      </button>
+                      />
                       {routeBase && (
-                        <Link
+                        <IconActionButton
+                          icon="open_in_new"
+                          label="Mở cuộc họp"
                           to={`${routeBase}/meetings/${minutes.meetingId}`}
-                          className="report-button report-button--secondary report-evidence-btn-sm"
-                        >
-                          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">open_in_new</span>
-                          <span>Mở cuộc họp</span>
-                        </Link>
+                        />
                       )}
                     </div>
                   </li>
@@ -996,15 +989,13 @@ function MeetingMinutesRow({
           )}
         </span>
       </label>
-      <button
-        type="button"
-        className="report-evidence-preview-icon"
-        aria-label={`Xem biên bản ${minutes.title}`}
-        title="Xem đầy đủ biên bản cuộc họp"
+      <IconActionButton
+        icon="visibility"
+        label={`Xem biên bản ${minutes.title}`}
+        tone="primary"
+        size="sm"
         onClick={onPreview}
-      >
-        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>
-      </button>
+      />
     </li>
   )
 }
@@ -1054,15 +1045,13 @@ function CandidateRow({
           </small>
         </span>
       </label>
-      <button
-        type="button"
-        className="report-evidence-preview-icon"
-        aria-label={`Xem trước ${candidate.fileName}`}
-        title="Xem trước tệp"
+      <IconActionButton
+        icon="visibility"
+        label={`Xem trước ${candidate.fileName}`}
+        tone="primary"
+        size="sm"
         onClick={onPreview}
-      >
-        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>
-      </button>
+      />
     </li>
   )
 }
