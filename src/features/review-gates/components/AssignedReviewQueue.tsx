@@ -8,6 +8,7 @@ import { DocumentPreviewModal } from '../../../components/ui/DocumentPreviewModa
 import { EmbeddedDocumentViewer } from '../../../components/ui/EmbeddedDocumentViewer'
 import { EntityIdentityStrip } from '../../../components/ui/EntityIdentityStrip'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { Modal } from '../../../components/ui/Modal'
 import { Pagination } from '../../../components/ui/Pagination'
 import { useClientPagination } from '../../../components/ui/useClientPagination'
@@ -273,10 +274,10 @@ export function AssignedReviewQueue({
 
   if (assignments.length === 0) {
     return (
-      <div className="rounded-xl border border-hairline bg-card p-12 text-center text-ink-muted">
+      <div className="ui-tactile-card p-12 text-center text-ink-muted">
         <span className="material-symbols-outlined text-4xl text-ink-muted" aria-hidden="true">task_alt</span>
-        <h3 className="mt-2 text-base font-bold text-ink">Không có đợt thẩm định nào được phân công</h3>
-        <p className="mt-1 text-xs">Hiện tại bạn đã hoàn tất mọi nhiệm vụ thẩm định hoặc chưa có đợt phân công mới.</p>
+        <h3 className="mt-2 font-heading text-base font-bold text-ink">Không có đợt thẩm định nào được phân công</h3>
+        <p className="mt-1 text-sm">Hiện tại bạn đã hoàn tất mọi nhiệm vụ thẩm định hoặc chưa có đợt phân công mới.</p>
       </div>
     )
   }
@@ -412,14 +413,28 @@ export function AssignedReviewQueue({
       />
 
       {!selectedItem ? (
-        <div className="rounded-xl border border-hairline bg-card p-10 text-center text-sm text-ink-muted">
+        <div className="ui-tactile-card p-10 text-center text-sm text-ink-muted">
           <p>Không tìm thấy đợt thẩm định phù hợp với bộ lọc hiện tại.</p>
           <Button variant="secondary" className="mt-3" onClick={clearFilters}>Xóa bộ lọc</Button>
         </div>
       ) : (
-        <div className={splitTarget ? 'grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.63fr)_minmax(0,1fr)]' : 'grid grid-cols-1 items-start gap-6 lg:grid-cols-12'}>
+        <div className={splitTarget ? 'grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]' : 'grid grid-cols-1 items-start gap-6 lg:grid-cols-12'}>
           {splitTarget ? (
-            <div className="min-w-0 space-y-2.5">
+            <div className="ui-tactile-card min-w-0 overflow-hidden xl:sticky xl:top-20">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-canvas/70 px-4 py-2.5">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">vertical_split</span>
+                  <span className="truncate text-sm font-semibold text-ink">Xem song song tài liệu minh chứng</span>
+                  <span className="ui-code-pill">v{splitTarget.version}</span>
+                </div>
+                <IconActionButton
+                  icon="close"
+                  label="Đóng chế độ xem song song"
+                  size="sm"
+                  bordered
+                  onClick={() => setSplitTarget(null)}
+                />
+              </div>
               {(() => {
                 const fileTargets = selectedItem.requirements.filter(
                   (r) =>
@@ -434,7 +449,7 @@ export function AssignedReviewQueue({
                 if (fileTargets.length <= 1) return null
                 return (
                   <div
-                    className="flex flex-wrap items-center gap-1.5 rounded-xl border border-hairline bg-card p-2"
+                    className="flex flex-wrap items-center gap-1.5 border-b border-hairline bg-card px-4 py-2"
                     role="tablist"
                     aria-label="Chuyển nhanh minh chứng xem song song"
                   >
@@ -474,8 +489,8 @@ export function AssignedReviewQueue({
               })()}
               <EmbeddedDocumentViewer
                 variant="pane"
-                className="xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)]"
-                ariaLabel="Trình xem tài liệu Split-View"
+                className="border-0 rounded-none shadow-none xl:max-h-[calc(100vh-10rem)]"
+                ariaLabel="Trình xem tài liệu song song"
                 fileId={`${splitTarget.projectId}:${splitTarget.gateCode}:${splitTarget.requirementId}:v${splitTarget.version}`}
                 heading={splitTarget.requirementTitle}
                 fileName={splitTarget.filename}
@@ -528,17 +543,28 @@ export function AssignedReviewQueue({
                   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
                 }}
                 onClose={() => setSplitTarget(null)}
-                closeLabel="Đóng Split-View"
+                closeLabel="Đóng xem song song"
                 downloadLabel="Tải gốc"
               />
             </div>
           ) : (
           /* Left Column: Assigned Queue */
           <div className="space-y-3 lg:sticky lg:top-6 lg:col-span-4">
-            <div className="rounded-xl border border-hairline bg-card p-4 shadow-xs">
-              <h3 className="border-b border-hairline pb-2.5 text-sm font-bold text-ink">
-                Hàng đợi Thẩm định ({filteredAssignments.length})
-              </h3>
+            <div className="ui-tactile-card p-4">
+              <div className="flex items-center justify-between gap-2 border-b border-hairline pb-3">
+                <h3 className="font-heading text-sm font-bold text-ink">
+                  Hàng đợi Thẩm định ({filteredAssignments.length})
+                </h3>
+                {onReload && (
+                  <IconActionButton
+                    icon="refresh"
+                    label="Tải lại hàng đợi"
+                    size="sm"
+                    loading={loading}
+                    onClick={() => void onReload()}
+                  />
+                )}
+              </div>
               <div className="mt-3 space-y-2.5">
                 {queuePager.paginatedItems.map((item) => {
                   const isSelected = item.id === selectedItem.id
@@ -552,22 +578,24 @@ export function AssignedReviewQueue({
                         setActionError(null)
                         setSuccessMsg(null)
                       }}
-                      className={`w-full rounded-lg p-3 text-left transition-all border ${
+                      className={`w-full rounded-xl p-3.5 text-left transition-all border ${
                         isSelected
-                          ? 'border-primary bg-primary-subtle/60 shadow-2xs ring-1 ring-primary'
-                          : 'border-hairline bg-card hover:bg-canvas'
+                          ? 'border-primary bg-primary-subtle/60 shadow-2xs ring-1 ring-primary/30'
+                          : 'border-hairline bg-card hover:border-primary/30 hover:bg-canvas'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="rounded-md border border-primary/20 bg-primary-subtle px-2 py-0.5 text-xs font-bold text-primary">
+                        <span className="ui-code-pill text-primary border-primary/20 bg-primary-subtle">
                           {item.gateCode}
                         </span>
                         <span className="text-xs font-semibold text-ink-muted">{displayLabel(item.scope)}</span>
                       </div>
-                      <h4 className="mt-2 text-xs font-bold text-ink">{item.projectName}</h4>
-                      <p className="font-mono text-xs text-ink-muted">{item.projectCode}</p>
+                      <h4 className="mt-2 text-sm font-bold text-ink leading-snug">{item.projectName}</h4>
+                      <div className="mt-1">
+                        <span className="ui-code-pill">{item.projectCode}</span>
+                      </div>
                       <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-hairline pt-2 text-xs">
-                        <span className="text-ink-muted">Hạn: {dateTimeLabel(item.dueAt)}</span>
+                        <span className="text-ink-muted tabular-nums">Hạn: {dateTimeLabel(item.dueAt)}</span>
                         <StatusBadge
                           tone={item.gateStatus === 'LOCKED' && item.status !== 'DECIDED' ? 'neutral' : itemStatusTone(item.status)}
                           label={
@@ -599,7 +627,7 @@ export function AssignedReviewQueue({
 
           {/* Right Column: Review Details & Decision */}
           <div className={splitTarget ? 'min-w-0 space-y-4' : 'space-y-4 lg:col-span-8'}>
-            <div className="rounded-xl border border-hairline bg-card p-5 shadow-xs space-y-5">
+            <div className="ui-tactile-card p-5 sm:p-6 space-y-5">
               {/* Header */}
               <div className="space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -869,19 +897,19 @@ export function AssignedReviewQueue({
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2">
-                            <strong className="text-xs font-bold text-ink">{req.title}</strong>
+                            <strong className="text-sm font-bold text-ink">{req.title}</strong>
                             {studentIdentityLabel && (
                               <span
                                 data-testid={`req-student-${req.id}`}
-                                className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary-subtle px-2 py-0.5 text-xs font-semibold text-primary"
+                                className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary-subtle px-2.5 py-0.5 text-xs font-semibold text-primary"
                               >
                                 <span className="material-symbols-outlined text-[14px]" aria-hidden="true">person</span>
                                 <span>{studentIdentityLabel}</span>
                               </span>
                             )}
-                            <span className="rounded border border-hairline bg-canvas px-1.5 py-0.5 text-xs text-ink-soft font-medium">{requirementTypeLabel(req.type)}</span>
+                            <span className="ui-code-pill">{requirementTypeLabel(req.type)}</span>
                             {req.isMandatory && (
-                              <span className="rounded border border-status-error-border bg-status-error-bg px-1.5 py-0.5 text-xs font-bold text-status-error-text">Bắt buộc</span>
+                              <span className="rounded-md border border-status-error-border bg-status-error-bg px-2 py-0.5 text-xs font-bold text-status-error-text">Bắt buộc</span>
                             )}
                           </div>
                           <StatusBadge tone={badgeTone} label={badgeLabel} />
@@ -945,7 +973,7 @@ export function AssignedReviewQueue({
                               className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-primary/30 bg-card px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary-subtle transition-colors"
                             >
                               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">vertical_split</span>
-                              <span>Split-View 62/38</span>
+                              <span>Xem song song</span>
                             </button>
                           )}
                           {req.templateDocumentId && (

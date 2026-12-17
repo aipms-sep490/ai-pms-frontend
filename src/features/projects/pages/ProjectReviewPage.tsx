@@ -9,9 +9,9 @@ import { ActionVerdict } from '../../../components/ui/ActionVerdict'
 import { ChangeDiff } from '../../../components/ui/ChangeDiff'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
 import { HistoryTimeline } from '../../../components/ui/HistoryTimeline'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { Pagination } from '../../../components/ui/Pagination'
 import { Modal } from '../../../components/ui/Modal'
-import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { useAcademicStructure } from '../../academic/hooks/useAcademicStructure'
 import { createAcademicNameResolver, type AcademicNameResolver } from '../components/academic-name-resolver'
@@ -192,22 +192,35 @@ export function ProjectReviewPage() {
 
     return (
       <div className="workspace-page workspace-page--wide review-page mk-page-enter">
-        <header className="workspace-heading review-page__header">
-          <div className="workspace-heading-copy">
-            <span className="workspace-kicker">Thẩm định đề cương</span>
-            <h1>Danh sách đề cương chờ xử lý</h1>
-            <p className="mt-1 text-sm text-ink-muted">Tìm và mở hồ sơ đề cương thuộc phạm vi bộ môn của bạn.</p>
+        <header className="ui-command-hero px-5 py-5 sm:px-6">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+                <span className="ui-code-pill">Thẩm định đề cương</span>
+                <span>Phạm vi bộ môn</span>
+              </div>
+              <h1 className="font-heading text-2xl font-bold tracking-tight text-ink">Danh sách đề cương chờ xử lý</h1>
+              <p className="text-sm text-ink-soft">Tìm và mở hồ sơ đề cương thuộc phạm vi bộ môn để xem xét và ra quyết định.</p>
+            </div>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-end">
+              <ul className="grid grid-cols-3 divide-x divide-hairline" role="list" aria-label="Thống kê hàng đợi đề cương">
+                <li className="pr-4 sm:pr-5">
+                  <span className="block font-heading text-2xl font-bold tabular-nums text-primary">{queue?.totalCount ?? 0}</span>
+                  <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Tổng hồ sơ</span>
+                </li>
+                <li className="px-4 sm:px-5">
+                  <span className={`block font-heading text-2xl font-bold tabular-nums ${queueCounts.SUBMITTED > 0 ? 'text-status-warning-text' : 'text-ink'}`}>{queueCounts.SUBMITTED}</span>
+                  <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Đã nộp mới</span>
+                </li>
+                <li className="pl-4 sm:pl-5">
+                  <span className="block font-heading text-2xl font-bold tabular-nums text-ink">{queueCounts.UNDER_REVIEW}</span>
+                  <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Đang thẩm định</span>
+                </li>
+              </ul>
+              <IconActionButton icon="refresh" label="Tải lại" bordered onClick={() => void review.refresh()} />
+            </div>
           </div>
-          <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" onClick={() => void review.refresh()} />
         </header>
-
-        <StatTileRow
-          tiles={[
-            { icon: 'fact_check', label: 'Tổng hồ sơ trong hàng đợi', value: queue?.totalCount ?? 0, hero: true },
-            { icon: 'inbox', label: 'Đã nộp mới', value: queueCounts.SUBMITTED, tone: queueCounts.SUBMITTED > 0 ? 'warning' : 'neutral' },
-            { icon: 'rate_review', label: 'Đang thẩm định', value: queueCounts.UNDER_REVIEW },
-          ]}
-        />
 
         <FilterToolbar
           search={search}
@@ -256,20 +269,20 @@ export function ProjectReviewPage() {
 
         <div className="grid items-stretch gap-4 md:grid-cols-2">
           {visibleQueueItems.map((project) => (
-            <article key={project.id} className="flex h-full flex-col justify-between gap-3 rounded-xl border border-hairline bg-card p-5 shadow-xs transition-all hover:border-primary/40">
+            <article key={project.id} className="ui-tactile-card flex h-full flex-col justify-between gap-3 p-5">
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-bold text-primary">{project.code}</span>
+                  <span className="ui-code-pill text-primary border-primary/20 bg-primary-subtle">{project.code}</span>
                   <StatusBadge tone={queueStatusTone(project.status)} label={projectStatusLabel(project.status)} />
                 </div>
-                <h2 className="mt-2 font-heading text-base font-bold text-ink">{project.title}</h2>
-                <p className="mt-1 text-xs text-ink-muted">
+                <h2 className="mt-2.5 font-heading text-base font-bold text-ink">{project.title}</h2>
+                <p className="mt-1 text-sm text-ink-muted">
                   {project.teamName} · {(project.majors ?? []).map((major) => major.majorCode).join(', ') || 'Chưa xác định ngành'}
                 </p>
               </div>
               <div className="flex items-center justify-between border-t border-hairline pt-3">
-                <span className="text-xs text-ink-muted">{project.submittedAt ? `Nộp ${dateTimeLabel(project.submittedAt)}` : 'Chờ xử lý'}</span>
-                <Link className="review-page__open-link !mt-0 !min-h-11" to={`/department/projects/review/${project.id}`}>Mở hồ sơ</Link>
+                <span className="text-xs text-ink-muted tabular-nums">{project.submittedAt ? `Nộp ${dateTimeLabel(project.submittedAt)}` : 'Chờ xử lý'}</span>
+                <Link className="review-page__open-link !mt-0 !min-h-10" to={`/department/projects/review/${project.id}`}>Mở hồ sơ</Link>
               </div>
             </article>
           ))}
@@ -388,7 +401,7 @@ export function ProjectReviewPage() {
         </Link>
       </header>
 
-      <section className="space-y-4">
+      <section className="ui-command-hero space-y-4 !p-5 sm:!p-6">
         <h2 className="!mb-0 text-xl font-bold">{review.project?.title ?? (review.project?.code ? `${review.project.code} — Chưa có tên đề cương` : 'Hồ sơ đề cương')}</h2>
         <EntityIdentityStrip
           chips={[

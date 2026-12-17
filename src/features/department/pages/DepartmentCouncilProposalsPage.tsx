@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { EntitySearchSelect, type EntitySearchOption } from '../../../components/ui/EntitySearchSelect'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { InlineAlert } from '../../../components/ui/InlineAlert'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { Modal } from '../../../components/ui/Modal'
@@ -686,14 +687,15 @@ export function DepartmentCouncilProposalsPage() {
                           )}
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
+                          <IconActionButton
+                            icon="edit"
+                            label="Sửa hội đồng"
+                            tone="primary"
+                            bordered
+                            size="sm"
                             disabled={busy}
                             onClick={() => openEditProposal(p)}
-                            className="min-h-9 rounded-lg border border-hairline bg-canvas px-3 text-xs font-semibold text-ink hover:border-primary/40 hover:text-primary disabled:opacity-50"
-                          >
-                            Sửa hội đồng
-                          </button>
+                          />
                           <StatusBadge
                             tone={p.status === 'CONFLICT_FREE' ? 'success' : p.status === 'HAS_CONFLICTS' ? 'danger' : 'neutral'}
                             label={councilStatusLabel[p.status] ?? p.status}
@@ -838,8 +840,8 @@ export function DepartmentCouncilProposalsPage() {
             )}
           </section>
 
-          <section className="rounded-xl border border-hairline bg-card p-6 space-y-4 max-w-2xl">
-            <h2 className="text-base font-bold text-ink">Tạo Đề xuất Hội đồng mới</h2>
+          <section className="ui-tactile-card p-6 space-y-4 max-w-2xl">
+            <h2 className="font-heading text-base font-bold text-ink">Tạo Đề xuất Hội đồng mới</h2>
             <form onSubmit={handleCreateProposal} className="grid gap-3">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label className="grid gap-1 text-xs font-medium text-ink">
@@ -927,8 +929,8 @@ export function DepartmentCouncilProposalsPage() {
 
       {tab === 'archive' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <section className="rounded-xl border border-hairline bg-card p-6 space-y-4">
-            <h2 className="text-base font-bold text-ink">Hoàn tất Bảo vệ cho từng đồ án</h2>
+          <section className="ui-tactile-card p-6 space-y-4">
+            <h2 className="font-heading text-base font-bold text-ink">Hoàn tất Bảo vệ cho từng đồ án</h2>
             <p className="text-sm text-ink-muted">
               Chuyển đồ án từ trạng thái Bàn giao cuối kỳ sang Hoàn thành (không cần bảng điểm nội bộ) để Khoa Chủ trì tiến hành Đóng Lưu trữ cuối kỳ.
             </p>

@@ -1,43 +1,44 @@
-.lecturer-workspace .lecturer-projects:not(:has(.lecturer-project)) { padding: 24px; border: 1px solid var(--color-hairline); border-radius: 14px; background: var(--color-card); }
+.lecturer-workspace .lecturer-projects:not(:has(.lecturer-project)) { padding: 24px; border: 1px solid var(--color-hairline); border-radius: 16px; background: var(--color-card); }
 .lecturer-workspace .lecturer-project-list:empty { display: none; margin: 0; }
-.lecturer-workspace .lecturer-project-list { margin-top: 16px; display: grid; grid-template-columns: 1fr; gap: 16px; align-items: stretch; }
+.lecturer-workspace .lecturer-project-list { margin-top: 16px; display: grid; grid-template-columns: 1fr; gap: 18px; align-items: stretch; }
 @media (min-width: 1120px) {
   .lecturer-workspace .lecturer-project-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-.lecturer-workspace .lecturer-project { min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: space-between; background: var(--color-card); border: 1px solid var(--color-hairline); border-radius: 14px; padding: 20px; box-shadow: 0 2px 5px color-mix(in oklab, var(--color-brand-navy) 4%, transparent); }
+.lecturer-workspace .lecturer-project { min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: space-between; background: var(--color-card); border: 1px solid var(--color-hairline); border-radius: 16px; padding: 20px; box-shadow: 0 1px 2px color-mix(in oklab, var(--color-brand-navy) 4%, transparent), 0 8px 24px -14px color-mix(in oklab, var(--color-brand-navy) 10%, transparent); transition: border-color var(--ws-transition-fast), box-shadow var(--ws-transition-fast); }
+.lecturer-workspace .lecturer-project:hover { border-color: color-mix(in oklab, var(--color-primary) 24%, var(--color-hairline)); }
 .lecturer-project h3 { max-width: 76ch; font-size: 16px; line-height: 1.45; }
 .lecturer-signals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; align-items: stretch; margin: 16px 0; }
-.lecturer-signal { min-width: 0; display: flex; flex-direction: column; justify-content: space-between; font-size: 13px; line-height: 1.6; }
-.lecturer-signal dd { font-size: 15px; }
+.lecturer-signal { min-width: 0; display: flex; flex-direction: column; justify-content: space-between; font-size: 13px; line-height: 1.55; }
+.lecturer-signal dd { font-size: 14px; font-variant-numeric: tabular-nums; }
 .lecturer-project-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 10px; padding-top: 14px; border-top: 1px solid var(--color-hairline); }
-.lecturer-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--color-hairline); font-size: 12px; font-weight: 600; color: var(--color-primary); background: var(--color-primary-subtle); text-decoration: none; white-space: nowrap; }
+.lecturer-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 6px 14px; border-radius: 10px; border: 1px solid var(--color-hairline); font-size: 13px; font-weight: 600; color: var(--color-primary); background: var(--color-primary-subtle); text-decoration: none; white-space: nowrap; transition: background-color var(--ws-transition-fast), border-color var(--ws-transition-fast), color var(--ws-transition-fast); }
 .lecturer-action:hover { background: var(--color-hairline); color: var(--color-primary-hover); }
 .lecturer-action-primary { border-color: var(--color-primary); background: var(--color-primary); color: var(--color-card); }
 .lecturer-action-primary:hover { border-color: var(--color-primary-hover); background: var(--color-primary-hover); color: var(--color-card); }
 .lecturer-action:focus-visible, .lecturer-request-summary:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; }
-.lecturer-requests { padding: 24px; border: 1px solid var(--color-hairline); border-radius: 14px; background: var(--color-card); }
+.lecturer-requests { padding: 24px; border: 1px solid var(--color-hairline); border-radius: 16px; background: var(--color-card); box-shadow: 0 1px 2px color-mix(in oklab, var(--color-brand-navy) 4%, transparent), 0 8px 24px -14px color-mix(in oklab, var(--color-brand-navy) 10%, transparent); }
 .lecturer-request { padding: 18px 0; }
 .lecturer-request-summary { cursor: pointer; list-style: none; position: relative; padding-right: 44px; min-height: 28px; display: flex; align-items: center; }
 .lecturer-request-summary > div { width: 100%; }
 .lecturer-request-summary::-webkit-details-marker { display: none; }
-.lecturer-request-summary::after { content: '+'; position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; display: grid; place-items: center; border-radius: 6px; background: var(--color-primary-subtle); color: var(--color-primary); font-size: 18px; font-weight: 700; line-height: 1; }
+.lecturer-request-summary::after { content: '+'; position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px; background: var(--color-primary-subtle); color: var(--color-primary); font-size: 18px; font-weight: 700; line-height: 1; }
 .lecturer-request details[open] > summary::after { content: '−'; }
-.lecturer-request-summary strong { max-width: 85ch; line-height: 1.6; }
+.lecturer-request-summary strong { max-width: 85ch; line-height: 1.55; }
 .lecturer-team { padding-left: 16px; border-left: 2px solid var(--color-hairline); }
 @media (max-width: 720px) {
-  .lecturer-workspace .lecturer-project { padding: 20px; }
-  .lecturer-signals { grid-template-columns: 1fr 1fr; gap: 20px 16px; }
+  .lecturer-workspace .lecturer-project { padding: 18px; }
+  .lecturer-signals { grid-template-columns: 1fr 1fr; gap: 16px; }
   .lecturer-project h3 { font-size: 16px; }
   .lecturer-project-actions { align-items: stretch; }
   .lecturer-action { flex: 1 1 140px; }
 }
 
-.lecturer-project > div:first-child { margin: -20px -20px 0; padding: 16px 20px; background: var(--color-canvas); border-radius: 13px 13px 0 0; border-bottom: 1px solid var(--color-hairline); }
+.lecturer-project > div:first-child { margin: -20px -20px 0; padding: 16px 20px; background: linear-gradient(180deg, color-mix(in oklab, var(--color-primary-subtle) 48%, var(--color-card)) 0%, var(--color-card) 100%); border-radius: 15px 15px 0 0; border-bottom: 1px solid var(--color-hairline); }
 .lecturer-project > div:first-child > div { flex: 1 1 220px; }
-@media(max-width:720px) { .lecturer-project > div:first-child { margin:-20px -20px 0; padding:20px; } .lecturer-requests { padding:20px; } }
+@media(max-width:720px) { .lecturer-project > div:first-child { margin:-18px -18px 0; padding:18px; } .lecturer-requests { padding:18px; } }
 .lecturer-roster { margin-top: 16px; border-top: 1px solid var(--color-hairline); padding-top: 14px; }
 .lecturer-roster summary { width: fit-content; cursor: pointer; color: var(--color-primary); font-size: 13px; font-weight: 700; }
 .lecturer-roster summary:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; }
 .lecturer-roster ul { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
-.lecturer-roster li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--color-ink-soft); }
+.lecturer-roster li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13.5px; color: var(--color-ink-soft); }
 .lecturer-roster-leader { border-radius: 999px; background: var(--color-primary-subtle); padding: 2px 8px; color: var(--color-primary); font-size: 12px; font-weight: 700; }

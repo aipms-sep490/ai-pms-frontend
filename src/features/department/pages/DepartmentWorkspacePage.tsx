@@ -1,6 +1,6 @@
 import { displayLabel } from '../../../components/ui/display-label'
 import { DepartmentWorkflowGuide } from '../components/DepartmentWorkflowGuide'
-import { WorkspacePage } from '../../../components/ui/WorkspacePage'
+import { DepartmentPortfolioChart } from '../components/DepartmentPortfolioChart'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAcademicWorkflow } from '../../../app/context/useAcademicWorkflow'
@@ -8,9 +8,9 @@ import { Button } from '../../../components/ui/Button'
 import { BulkActionBar } from '../../../components/ui/BulkActionBar'
 import { EmbeddedWorkspaceProvider } from '../../../components/ui/EmbeddedWorkspaceContext'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { ListLoading } from '../../../components/ui/ListLoading'
 import { Pagination } from '../../../components/ui/Pagination'
-import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../../components/ui/Table'
 import { WorkspaceTabs } from '../../../components/ui/WorkspaceTabs'
@@ -169,30 +169,83 @@ export function DepartmentWorkspacePage() {
   ]
 
   return (
-    <WorkspacePage
-      size="wide"
-      className="space-y-8"
-      title="Quản lý đồ án bộ môn"
-      eyebrow="Không gian bộ môn"
-      description={`${departmentName}. Theo dõi danh mục đồ án, hồ sơ chờ thẩm định và nguồn lực hướng dẫn.`}
-      action={
-        <div className="flex flex-wrap items-center gap-2">
-          <Link className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-primary/20 bg-primary-subtle px-3.5 text-xs font-semibold text-primary transition-all hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" to="/department/projects/progress-matrix">
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">view_timeline</span>
-            Ma trận tiến độ kiểm duyệt
-          </Link>
-          <Link className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-white shadow-2xs transition-all hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" to="/department/projects/review">
-            Thẩm định đề cương
-          </Link>
+    <div className="workspace-page workspace-flat workspace-page--wide space-y-6 pb-10">
+      {/* Sunlit Light-Mode Studio Command Hero */}
+      <header className="ui-command-hero px-5 py-5 sm:px-6">
+        <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+              <span className="ui-code-pill">Điều hành Khoa</span>
+              <span>{departmentName}</span>
+              {academic.academic?.selectedSemester?.name && (
+                <span className="inline-flex items-center rounded-full border border-hairline bg-card/85 px-2.5 py-0.5 text-xs font-medium text-ink-soft">
+                  {academic.academic.selectedSemester.name}
+                </span>
+              )}
+            </div>
+            <h1 className="font-heading text-2xl font-bold tracking-tight text-ink">Quản lý đồ án bộ môn</h1>
+            <p className="text-sm text-ink-soft">
+              Theo dõi danh mục đồ án, hồ sơ đề cương chờ thẩm định và nguồn lực hướng dẫn trong học kỳ.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between xl:justify-end">
+            <ul
+              className="grid grid-cols-2 divide-y divide-hairline sm:flex sm:items-stretch sm:divide-x sm:divide-y-0"
+              role="list"
+              aria-label="Chỉ số tổng quan"
+            >
+              <li className="min-w-0 py-1.5 pr-4 sm:py-0 sm:pr-5">
+                <span className={`block font-heading text-2xl font-bold tabular-nums ${(urgent.data?.totalCount ?? 0) > 0 ? 'text-status-warning-text' : 'text-ink'}`}>
+                  {urgent.data?.totalCount ?? '—'}
+                </span>
+                <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Việc cần xử lý</span>
+                <span className="mt-0.5 block text-xs text-ink-muted">
+                  {urgent.data?.hasMore ? 'Còn trang tiếp theo' : 'Theo phạm vi bộ môn'}
+                </span>
+              </li>
+              <li className="min-w-0 py-1.5 pl-4 sm:px-5 sm:py-0">
+                <span className={`block font-heading text-2xl font-bold tabular-nums ${(reviews.data?.totalCount ?? 0) > 0 ? 'text-status-warning-text' : 'text-ink'}`}>
+                  {reviews.data?.totalCount ?? '—'}
+                </span>
+                <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Chờ thẩm định</span>
+                <span className="mt-0.5 block text-xs text-ink-muted">Hồ sơ đề cương mới</span>
+              </li>
+              <li className="min-w-0 py-1.5 pr-4 sm:px-5 sm:py-0">
+                <span className="block font-heading text-2xl font-bold tabular-nums text-primary">
+                  {portfolio.data?.summary.totalProjects ?? '—'}
+                </span>
+                <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Đồ án quản lý</span>
+                <span className="mt-0.5 block text-xs text-ink-muted">{academic.academic?.selectedSemester?.name ?? 'Học kỳ hiện tại'}</span>
+              </li>
+              <li className="min-w-0 py-1.5 pl-4 sm:py-0 sm:pl-5">
+                <span className="block font-heading text-2xl font-bold tabular-nums text-status-success-text">
+                  {supervisors.data?.totalCount ?? '—'}
+                </span>
+                <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Giảng viên trong bộ môn</span>
+                <span className="mt-0.5 block text-xs text-ink-muted">Nguồn lực hướng dẫn</span>
+              </li>
+            </ul>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Link
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                to="/department/projects/review"
+              >
+                <span>Thẩm định đề cương</span>
+                <span className="material-symbols-outlined text-[17px]" aria-hidden="true">arrow_forward</span>
+              </Link>
+              <IconActionButton
+                icon="view_timeline"
+                label="Ma trận tiến độ kiểm duyệt"
+                to="/department/projects/progress-matrix"
+                tone="primary"
+                bordered
+              />
+            </div>
+          </div>
         </div>
-      }
-    >
-      <StatTileRow tiles={[
-        { icon: 'priority_high', label: 'Việc cần xử lý', value: urgent.data?.totalCount ?? null, caption: urgent.data?.hasMore ? 'Danh sách việc khẩn còn trang tiếp theo.' : 'Theo bộ môn trong phiên hiện tại.', hero: true },
-        { icon: 'fact_check', label: 'Chờ thẩm định', value: reviews.data?.totalCount ?? null, tone: (reviews.data?.totalCount ?? 0) > 0 ? 'warning' : 'neutral', caption: 'Hồ sơ đề cương cần xem xét.' },
-        { icon: 'folder_managed', label: 'Đồ án quản lý', value: portfolio.data?.summary.totalProjects ?? null, tone: 'info', caption: academic.academic?.selectedSemester?.name ?? 'Học kỳ hiện tại.' },
-        { icon: 'supervisor_account', label: 'Giảng viên trong bộ môn', value: supervisors.data?.totalCount ?? null, tone: 'success', caption: 'Nguồn lực hướng dẫn thuộc bộ môn.' },
-      ]} />
+      </header>
 
       <div className="space-y-3">
         <WorkspaceTabs
@@ -212,7 +265,7 @@ export function DepartmentWorkspacePage() {
       {preSemReadiness && preSemReadiness.readyCount < preSemReadiness.totalRelevantCount && (
         <section
           aria-label="Chuẩn bị đầu kỳ"
-          className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-primary/25 bg-primary-subtle/50 px-5 py-4"
+          className="ui-tactile-card flex flex-wrap items-center justify-between gap-4 border-primary/25 bg-primary-subtle/50 px-5 py-4"
         >
           <div className="space-y-1">
             <p className="text-xs font-bold uppercase tracking-wider text-primary">
@@ -236,85 +289,96 @@ export function DepartmentWorkspacePage() {
       {!['success', 'empty', 'loading'].includes(supervisors.state) && <SectionState section={supervisors} onRetry={supervisors.refresh}><span /></SectionState>}
 
       {activeTab === 'all' && (
-        <DepartmentExecutiveBriefPanel
-          departmentId={academic.academic?.departments?.[0]?.id}
-          semesterId={semesterId}
-        />
+        <>
+          <DepartmentPortfolioChart
+            summary={attentionPortfolio.data?.summary}
+            loading={attentionPortfolio.state === 'loading'}
+            error={
+              !['success', 'empty', 'loading'].includes(attentionPortfolio.state)
+                ? attentionPortfolio.message
+                : null
+            }
+            onRetry={attentionPortfolio.refresh}
+            semesterName={academic.academic?.selectedSemester?.name}
+          />
+          <DepartmentExecutiveBriefPanel
+            departmentId={academic.academic?.departments?.[0]?.id}
+            semesterId={semesterId}
+          />
+        </>
       )}
 
       {/* TIER 1: URGENT ACTION QUEUE */}
       {(activeTab === 'all' || activeTab === 'queue') && (
-      <section id="action-queue" aria-labelledby="urgent-actions-heading" className="space-y-4 rounded-2xl border border-status-warning-border/70 bg-gradient-to-b from-status-warning-bg/40 to-transparent p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-status-warning-border/50 pb-3">
+      <section id="action-queue" aria-labelledby="urgent-actions-heading" className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-status-warning-bg px-2 py-0.5 text-xs font-bold text-status-warning-text uppercase tracking-wider">
-              <span className="w-1.5 h-1.5 rounded-full bg-status-warning-text motion-safe:animate-pulse" />
-              Khu vực 1: Tác vụ khẩn cấp
-            </span>
-            <h2 id="urgent-actions-heading" className="mt-1 font-heading text-xl font-bold text-ink">
+            <h2 id="urgent-actions-heading" className="font-heading text-lg font-bold text-ink">
               Việc cần xử lý
             </h2>
-            <p className="mt-1 text-xs text-ink-muted">
+            <p className="mt-0.5 text-sm text-ink-muted">
               Tập trung các đề cương chờ duyệt và đồ án có tín hiệu nguy cơ trễ hạn hoặc bị chặn.
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
-          <div className="flex h-full flex-col space-y-3 rounded-xl border border-hairline bg-card/80 p-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-ink flex items-center gap-2">
-                <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">fact_check</span>
+        <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
+          <div className="ui-tactile-card flex h-full flex-col overflow-hidden">
+            <div className="flex items-center justify-between gap-2 border-b border-hairline px-5 py-4">
+              <h3 className="font-heading text-base font-bold text-ink flex items-center gap-2">
+                <span className="material-symbols-outlined text-[19px] text-primary" aria-hidden="true">fact_check</span>
                 Đề cương chờ thẩm định
               </h3>
-              <span className="text-xs font-semibold text-ink-muted">
+              <span className="ui-code-pill">
                 {reviews.data?.totalCount ?? '—'} hồ sơ
               </span>
             </div>
 
-            <div className="flex-1">
+            <div className="flex-1 p-4 sm:p-5">
               <SectionState section={reviews} onRetry={reviews.refresh}>
-                <div className="space-y-2.5">
+                <div className="divide-y divide-hairline">
                   {reviewPager.paginatedItems.map((project) => (
-                    <article key={project.id} className="rounded-xl border border-hairline bg-card p-4 transition-all hover:border-primary/40 hover:shadow-2xs">
+                    <article key={project.id} className="py-3.5 first:pt-0 last:pb-0">
                       <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="text-xs font-mono font-bold text-primary">{project.code}</p>
-                          <h4 className="mt-1 break-words font-semibold text-ink text-sm">{project.title}</h4>
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="ui-code-pill">{project.code}</span>
+                            <StatusBadge tone={statusTone(project.status)} label={projectStatusLabel(project.status)} />
+                          </div>
+                          <h4 className="break-words font-semibold text-ink text-sm leading-snug">{project.title}</h4>
+                          <p className="text-xs text-ink-muted truncate">
+                            {project.teamName} · {project.majors.map((major) => major.majorCode).join(', ') || 'Chưa xác định ngành'}
+                          </p>
                         </div>
-                        <StatusBadge tone={statusTone(project.status)} label={projectStatusLabel(project.status)} />
-                      </div>
-                      <p className="mt-2 text-xs text-ink-muted truncate">
-                        {project.teamName} · {project.majors.map((major) => major.majorCode).join(', ') || 'Chưa xác định ngành'}
-                      </p>
-                      <div className="mt-3 flex justify-end">
-                        <Link className="workspace-action-link text-xs font-semibold" to={`/department/projects/review/${project.id}`}>
+                        <Link className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-primary/25 bg-primary-subtle px-3 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-white" to={`/department/projects/review/${project.id}`}>
                           Xem thẩm định
-                          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+                          <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
                         </Link>
                       </div>
                     </article>
                   ))}
                   {reviewPager.showPagination && (
-                    <Pagination
-                      page={reviewPager.page}
-                      pages={reviewPager.pages}
-                      total={reviewPager.total}
-                      pageSize={reviewPager.pageSize}
-                      pageSizeOptions={[5, 10, 12]}
-                      onPage={reviewPager.setPage}
-                      onPageSizeChange={reviewPager.setPageSize}
-                    />
+                    <div className="pt-3">
+                      <Pagination
+                        page={reviewPager.page}
+                        pages={reviewPager.pages}
+                        total={reviewPager.total}
+                        pageSize={reviewPager.pageSize}
+                        pageSizeOptions={[5, 10, 12]}
+                        onPage={reviewPager.setPage}
+                        onPageSizeChange={reviewPager.setPageSize}
+                      />
+                    </div>
                   )}
                 </div>
               </SectionState>
             </div>
           </div>
 
-          <div id="attention" className="flex h-full flex-col space-y-3 rounded-xl border border-hairline bg-card/80 p-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-ink flex items-center gap-2">
-                <span className="material-symbols-outlined text-[18px] text-status-warning-text" aria-hidden="true">warning</span>
+          <div id="attention" className="ui-tactile-card flex h-full flex-col overflow-hidden">
+            <div className="flex items-center justify-between gap-2 border-b border-hairline px-5 py-4">
+              <h3 className="font-heading text-base font-bold text-ink flex items-center gap-2">
+                <span className="material-symbols-outlined text-[19px] text-status-warning-text" aria-hidden="true">warning</span>
                 Đồ án có tín hiệu cần chú ý
               </h3>
               {attention.length > 0 && (
@@ -322,45 +386,52 @@ export function DepartmentWorkspacePage() {
               )}
             </div>
 
-            <div className="flex-1">
+            <div className="flex-1 p-4 sm:p-5">
               <SectionState section={attentionPortfolio} onRetry={attentionPortfolio.refresh}>
                 {attention.length ? (
-                  <div className="space-y-2.5">
+                  <div className="divide-y divide-hairline">
                     {attentionPager.paginatedItems.map((project) => (
-                      <article key={project.id} className="rounded-xl border border-hairline bg-card p-4 transition-all hover:border-status-warning-border hover:shadow-2xs">
+                      <article key={project.id} className="py-3.5 first:pt-0 last:pb-0">
                         <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <h4 className="truncate font-semibold text-ink text-sm">{project.code} · {project.title}</h4>
-                            <div className="mt-2 flex flex-wrap gap-3 text-xs text-ink-muted">
+                          <div className="min-w-0 space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="ui-code-pill">{project.code}</span>
+                              <h4 className="truncate font-semibold text-ink text-sm">{project.title}</h4>
+                            </div>
+                            <div className="flex flex-wrap gap-3 text-xs text-ink-muted">
                               <Signal label="Báo cáo chờ duyệt" value={project.pendingProgressReviews} />
                               <Signal label="Bị chặn" value={project.analysis?.progressSummary.blockedTasks ?? 0} />
                               <Signal label="Quá hạn" value={project.analysis?.progressSummary.overdueTasks ?? 0} />
                             </div>
                           </div>
-                          <Link
-                            className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg border border-hairline px-3 text-xs font-semibold text-primary transition-colors hover:border-primary hover:bg-primary-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                          <IconActionButton
+                            icon="open_in_new"
+                            label={`Mở hồ sơ ${project.code}`}
                             to={`/department/projects/${project.id}/governance`}
-                          >
-                            Mở hồ sơ
-                          </Link>
+                            tone="primary"
+                            bordered
+                            size="sm"
+                          />
                         </div>
                       </article>
                     ))}
                     {attentionPager.showPagination && (
-                      <Pagination
-                        page={attentionPager.page}
-                        pages={attentionPager.pages}
-                        total={attentionPager.total}
-                        pageSize={attentionPager.pageSize}
-                        pageSizeOptions={[5, 10, 12]}
-                        onPage={attentionPager.setPage}
-                        onPageSizeChange={attentionPager.setPageSize}
-                      />
+                      <div className="pt-3">
+                        <Pagination
+                          page={attentionPager.page}
+                          pages={attentionPager.pages}
+                          total={attentionPager.total}
+                          pageSize={attentionPager.pageSize}
+                          pageSizeOptions={[5, 10, 12]}
+                          onPage={attentionPager.setPage}
+                          onPageSizeChange={attentionPager.setPageSize}
+                        />
+                      </div>
                     )}
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2.5 rounded-xl border border-hairline border-l-4 border-l-status-success-text bg-card p-4 text-xs font-medium text-ink">
-                    <span className="material-symbols-outlined shrink-0 text-[18px] text-status-success-text" aria-hidden="true">check_circle</span>
+                  <div className="flex items-center gap-2.5 rounded-xl border border-status-success-border bg-status-success-bg/60 p-4 text-sm font-medium text-status-success-text">
+                    <span className="material-symbols-outlined shrink-0 text-[19px]" aria-hidden="true">check_circle</span>
                     <span>Không có đồ án nào có tín hiệu cần chú ý ở thời điểm hiện tại.</span>
                   </div>
                 )}
@@ -395,10 +466,10 @@ export function DepartmentWorkspacePage() {
           </p>
         </div>
 
-        <section aria-labelledby="portfolio-heading" className="overflow-hidden rounded-xl border border-hairline bg-card shadow-xs">
+        <section aria-labelledby="portfolio-heading" className="ui-tactile-card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-4">
             <div>
-              <h3 id="portfolio-heading" className="font-heading text-base font-semibold text-ink">Danh mục đồ án gần đây</h3>
+              <h3 id="portfolio-heading" className="font-heading text-base font-bold text-ink">Danh mục đồ án gần đây</h3>
               <p className="text-sm text-ink-muted">{departmentName} · {academic.academic?.selectedSemester?.name ?? 'Kỳ đang chọn'}</p>
             </div>
             <Link to="/department/control-tower?tab=portfolio" className="workspace-action-link">Mở danh mục đầy đủ →</Link>
@@ -430,12 +501,12 @@ export function DepartmentWorkspacePage() {
               ],
             }}
             rightActions={
-              <Button
-                variant="secondary"
-                size="sm"
+              <IconActionButton
                 icon="refresh"
-                aria-label="Tải lại"
-                disabled={portfolio.state === 'loading'}
+                label="Tải lại"
+                bordered
+                size="sm"
+                loading={portfolio.state === 'loading'}
                 onClick={() => portfolio.refresh()}
               />
             }
@@ -473,8 +544,8 @@ export function DepartmentWorkspacePage() {
                 )}
               </BulkActionBar>
               <Table stack aria-label="Danh mục đồ án">
-                <TableHead><TableRow head><TableHeaderCell>Chọn</TableHeaderCell><TableHeaderCell>Đồ án</TableHeaderCell><TableHeaderCell>Trạng thái</TableHeaderCell><TableHeaderCell>Mở hồ sơ</TableHeaderCell></TableRow></TableHead>
-                <TableBody>{portfolioClientPager.paginatedItems.map(project => <TableRow key={project.id}><TableCell label="Chọn"><input type="checkbox" aria-label={`Chọn ${project.code}`} checked={selectedIds.includes(project.id)} onChange={() => toggleProject(project.id)} /></TableCell><TableCell label="Đồ án"><strong className="block text-ink">{project.title}</strong><span className="font-mono text-xs text-ink-muted">{project.code} · {project.departmentName ?? departmentName}</span></TableCell><TableCell label="Trạng thái" className="whitespace-nowrap"><StatusBadge tone={statusTone(project.status)} label={projectStatusLabel(project.status)} /></TableCell><TableCell label="Mở hồ sơ" className="whitespace-nowrap"><Link to={`/department/projects/${project.id}/governance`} className="workspace-action-link whitespace-nowrap">Xem hồ sơ</Link></TableCell></TableRow>)}</TableBody>
+                <TableHead><TableRow head><TableHeaderCell>Chọn</TableHeaderCell><TableHeaderCell>Đồ án</TableHeaderCell><TableHeaderCell>Trạng thái</TableHeaderCell><TableHeaderCell align="right">Thao tác</TableHeaderCell></TableRow></TableHead>
+                <TableBody>{portfolioClientPager.paginatedItems.map(project => <TableRow key={project.id}><TableCell label="Chọn"><input type="checkbox" aria-label={`Chọn ${project.code}`} checked={selectedIds.includes(project.id)} onChange={() => toggleProject(project.id)} /></TableCell><TableCell label="Đồ án"><strong className="block text-sm font-semibold text-ink">{project.title}</strong><span className="mt-0.5 inline-flex items-center gap-2 text-xs text-ink-muted"><span className="ui-code-pill">{project.code}</span><span>{project.departmentName ?? departmentName}</span></span></TableCell><TableCell label="Trạng thái" className="whitespace-nowrap"><StatusBadge tone={statusTone(project.status)} label={projectStatusLabel(project.status)} /></TableCell><TableCell label="Thao tác" align="right" className="whitespace-nowrap"><div className="ui-icon-group"><IconActionButton icon="visibility" label={`Xem hồ sơ ${project.code}`} to={`/department/projects/${project.id}/governance`} tone="primary" size="sm" /><IconActionButton icon="grading" label={`Kết quả ${project.code}`} to={`/department/projects/${project.id}/result`} size="sm" /></div></TableCell></TableRow>)}</TableBody>
               </Table>
               {portfolio.data.projects.totalPages > 1 ? (
                 <div className="mt-4">
@@ -503,7 +574,7 @@ export function DepartmentWorkspacePage() {
           </div>
         </section>
 
-        <nav aria-label="Lối tắt giám sát bộ môn" className="grid items-stretch overflow-hidden rounded-xl border border-hairline bg-card sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-hairline">
+        <nav aria-label="Lối tắt giám sát bộ môn" className="ui-tactile-card grid items-stretch overflow-hidden sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-hairline">
           <Link className="flex h-full min-h-14 items-center gap-3 px-4 py-3 text-xs font-semibold text-ink-soft transition-colors hover:bg-primary-subtle hover:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary" to="/department/supervisors">
             <span className="material-symbols-outlined text-[20px] shrink-0 text-primary" aria-hidden="true">supervisor_account</span>
             Giảng viên hướng dẫn
@@ -557,7 +628,7 @@ export function DepartmentWorkspacePage() {
                 <div className="flex flex-1 flex-col gap-3">
                   <div className="grid flex-1 items-stretch gap-3 sm:grid-cols-2">
                     {periodPager.paginatedItems.map((period) => (
-                      <article key={period.id} className="flex h-full flex-col justify-between gap-2 rounded-xl border border-hairline bg-card p-4">
+                      <article key={period.id} className="ui-tactile-card flex h-full flex-col justify-between gap-2 p-4">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
                             <p className="font-mono text-xs font-semibold uppercase text-primary">
@@ -605,7 +676,7 @@ export function DepartmentWorkspacePage() {
               <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">rule_settings</span>
               Thiết lập chính sách
             </h3>
-            <div className="flex flex-col gap-1.5 rounded-xl border border-hairline bg-card p-3">
+            <div className="ui-tactile-card flex flex-col gap-1.5 p-3">
               <Link className="flex min-h-11 items-center justify-between rounded-lg px-3 py-2 text-xs font-semibold text-ink transition-colors hover:bg-primary-subtle hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" to="/academic/review-gates">
                 <span className="flex items-center gap-2">
                   <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">rule_settings</span>
@@ -639,7 +710,7 @@ export function DepartmentWorkspacePage() {
         </div>
       </section>
       )}
-    </WorkspacePage>
+    </div>
   )
 }
 

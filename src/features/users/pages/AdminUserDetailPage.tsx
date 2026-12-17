@@ -345,31 +345,33 @@ export function AdminUserDetailPage() {
 
       {state === 'ready' && user && (
         <>
-          <header className="admin-heading admin-user-heading">
-            <div className="admin-user-identity">
-              <Avatar name={user.fullName} size="lg" />
-              <div>
-                <div className="workspace-context">
-                  <BackLink className="workspace-back-inline" fallback={returnTo}>
-                    <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                    <span>Danh sách tài khoản</span>
-                  </BackLink>
-                  <span className="workspace-context-sep" aria-hidden="true" />
-                  <p className="admin-kicker !m-0">{user.studentCode || user.employeeCode || 'Hồ sơ tài khoản'}</p>
+          <header className="ui-command-hero px-5 py-5 sm:px-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="admin-user-identity">
+                <Avatar name={user.fullName} size="lg" />
+                <div className="space-y-1">
+                  <div className="workspace-context">
+                    <BackLink className="workspace-back-inline" fallback={returnTo}>
+                      <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                      <span>Danh sách tài khoản</span>
+                    </BackLink>
+                    <span className="workspace-context-sep" aria-hidden="true" />
+                    <span className="ui-code-pill">{user.studentCode || user.employeeCode || 'Hồ sơ tài khoản'}</span>
+                  </div>
+                  <h1 id="admin-user-title" className="font-heading text-2xl font-bold tracking-tight text-ink">{user.fullName}</h1>
+                  <p className="text-sm text-ink-soft">{user.email}</p>
                 </div>
-                <h1 id="admin-user-title">{user.fullName}</h1>
-                <p>{user.email}</p>
               </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {user.roles.map(role => (
-                <StatusBadge
-                  key={role}
-                  tone="neutral"
-                  label={role === 'LECTURER' ? 'Giảng viên' : role === 'EVALUATOR' ? 'Người chấm' : displayLabel(role)}
-                />
-              ))}
-              <StatusBadge tone={userStatusTone[user.status]} label={displayLabel(user.status)} />
+              <div className="flex flex-wrap items-center gap-2">
+                {user.roles.map(role => (
+                  <StatusBadge
+                    key={role}
+                    tone="neutral"
+                    label={role === 'LECTURER' ? 'Giảng viên' : role === 'EVALUATOR' ? 'Người chấm' : displayLabel(role)}
+                  />
+                ))}
+                <StatusBadge tone={userStatusTone[user.status]} label={displayLabel(user.status)} />
+              </div>
             </div>
           </header>
 
@@ -504,13 +506,13 @@ export function AdminUserDetailPage() {
                 {lockModal.obligations && lockModal.obligations.totalCount > 0 ? (
                   <div className="rounded-xl border border-status-error-border bg-status-error-bg p-4 space-y-3 text-sm">
                     <p className="font-semibold text-status-error-text">
-                      Cảnh báo: Tài khoản đang giữ {lockModal.obligations.totalCount} vai trò/phân công hoạt động. Khi khóa khẩn cấp, hệ thống sẽ tự động gửi thông báo (In-App + Email) tới các Khoa bị ảnh hưởng.
+                      Cảnh báo: Tài khoản đang giữ {lockModal.obligations.totalCount} vai trò/phân công hoạt động. Khi khóa khẩn cấp, hệ thống sẽ tự động gửi thông báo trong ứng dụng và qua Email tới các Khoa bị ảnh hưởng.
                     </p>
                     <ul className="space-y-1 text-xs text-ink">
                       <li>• Nhóm / Đồ án sinh viên: <strong>{lockModal.obligations.teamMemberships.length}</strong></li>
-                      <li>• Hướng dẫn (GVHD / Mentor): <strong>{lockModal.obligations.supervisions.length}</strong></li>
+                      <li>• Hướng dẫn (GVHD / Cố vấn chuyên ngành): <strong>{lockModal.obligations.supervisions.length}</strong></li>
                       <li>• Phản biện Chặng đánh giá đang mở: <strong>{lockModal.obligations.gateReviews.length}</strong></li>
-                      <li>• Hội đồng chấm (Cold/Defense) &amp; Phúc khảo đang mở: <strong>{lockModal.obligations.evaluationsAndAppeals.length}</strong></li>
+                      <li>• Hội đồng chấm &amp; Phúc khảo đang mở: <strong>{lockModal.obligations.evaluationsAndAppeals.length}</strong></li>
                     </ul>
                     <div className="max-h-36 overflow-y-auto rounded-lg border border-hairline bg-card p-2 text-xs">
                       {[
@@ -531,7 +533,7 @@ export function AdminUserDetailPage() {
               </>
             )}
             <label className="block text-sm font-medium text-ink-soft">
-              Lý do khóa / vô hiệu hóa (ghi Audit Log &amp; gửi Khoa)
+              Lý do khóa / vô hiệu hóa (ghi nhật ký bảo mật &amp; gửi Khoa)
               <textarea
                 className="mt-1 w-full rounded-lg border border-hairline bg-canvas p-2.5 text-sm text-ink"
                 rows={2}

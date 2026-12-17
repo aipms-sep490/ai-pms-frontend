@@ -134,20 +134,20 @@ export function ExternalPortalsConfigSection({
   }
 
   return (
-    <section className="rounded-xl border border-hairline bg-card p-6 space-y-4">
+    <section className="ui-tactile-card p-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-bold text-ink">
+        <h2 className="font-heading text-base font-bold text-ink">
           {adminOrgDefaultMode
             ? 'Cấu hình đường dẫn Cổng Trường Mặc định Toàn trường (FLM · EduNext · FAP)'
             : 'Cấu hình đường dẫn Cổng Trường (FLM · EduNext · FAP)'}
         </h2>
         {adminOrgDefaultMode && (
-          <StatusBadge tone="info" label="Mặc định Toàn trường (Org-wide)" />
+          <StatusBadge tone="info" label="Mặc định toàn trường" />
         )}
       </div>
-      <p className="text-sm text-ink-muted">
+      <p className="text-sm text-ink-soft">
         {adminOrgDefaultMode
-          ? 'Thiết lập đường dẫn mặc định áp dụng toàn trường (departmentId = null) cho các cổng FLM, EduNext và FAP theo học kỳ. Các Khoa vẫn có thể cấu hình riêng ghi đè nếu cần.'
+          ? 'Thiết lập đường dẫn mặc định áp dụng toàn trường cho các cổng FLM, EduNext và FAP theo học kỳ. Các Khoa vẫn có thể cấu hình riêng ghi đè nếu cần.'
           : <>Biểu mẫu chuẩn do Trường đăng trên <strong>FLM</strong>; Khoa chỉ đăng <strong>Tài liệu gợi ý tham khảo</strong>. Khi đồ án kích hoạt hoặc mở Chặng 1–3, hệ thống tự động gửi kèm đường dẫn FLM tương ứng.</>}
       </p>
 
@@ -354,11 +354,11 @@ export function DepartmentAcademicSetupPage({ adminPortalOnly = false }: { admin
   return (
     <WorkspacePage
       className="space-y-5"
-      title={isAdminOnly ? 'Cấu hình Cổng Trường Mặc định (Admin)' : 'Cấu hình Học vụ (6 Tab)'}
-      eyebrow={isAdminOnly ? 'AI-PMS V5.2 · Quản trị Hệ thống' : 'AI-PMS V5.2 · Học vụ Khoa'}
+      title={isAdminOnly ? 'Cấu hình Cổng Trường Mặc định' : 'Cấu hình Học vụ (6 Tab)'}
+      eyebrow={isAdminOnly ? 'Quản trị Hệ thống' : 'Học vụ Khoa'}
       description={
         isAdminOnly
-          ? 'Quản trị viên thiết lập đường dẫn mặc định toàn trường cho FLM, EduNext và FAP (departmentId = null).'
+          ? 'Quản trị viên thiết lập đường dẫn mặc định toàn trường cho các cổng FLM, EduNext và FAP theo học kỳ.'
           : 'Cấu hình tập trung 6 nhóm thiết lập học vụ: Cổng FPTU, Kỳ & Cửa sổ N1, 3 Chặng + Mốc 4, Chu kỳ & Mẫu cột mốc, Cấu trúc đào tạo & Phòng, Tiêu chí & Tri thức AI.'
       }
     >
@@ -393,7 +393,7 @@ export function DepartmentAcademicSetupPage({ adminPortalOnly = false }: { admin
                 aria-pressed={periodsView === 'pre-semester'}
                 onClick={() => handleSubChange('pre-semester')}
               >
-                Chuẩn bị đầu kỳ (Checklist &amp; Kế thừa)
+                Chuẩn bị đầu kỳ (Bảng kiểm &amp; Kế thừa)
               </button>
             </div>
           </div>
@@ -433,7 +433,7 @@ export function DepartmentAcademicSetupPage({ adminPortalOnly = false }: { admin
                 aria-pressed={templatesView === 'blueprints'}
                 onClick={() => handleSubChange('blueprints')}
               >
-                Khung kế hoạch học vụ (Blueprints)
+                Khung kế hoạch học vụ
               </button>
             </div>
           </div>
@@ -449,11 +449,11 @@ export function DepartmentAcademicSetupPage({ adminPortalOnly = false }: { admin
       {activeTab === 'structure' && (
         <div className="space-y-4">
           {env.roomPlannerEnabled && primaryPeriodId && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-card px-4 py-3 text-xs">
-              <span className="text-ink-soft">Quản lý danh mục phòng họp / phòng Review theo đợt đồ án hiện tại.</span>
+            <div className="ui-tactile-card flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-sm">
+              <span className="text-ink-soft">Quản lý danh mục phòng họp và phòng thẩm định theo đợt đồ án hiện tại.</span>
               <Link
                 to={`/academic/project-periods/${primaryPeriodId}/room-planner`}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 font-semibold text-white hover:bg-primary-hover"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-xs font-semibold text-white hover:bg-primary-hover"
               >
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">meeting_room</span>
                 Mở Xếp phòng &amp; Lịch phiên

@@ -5,9 +5,10 @@ import { Button } from '../../../components/ui/Button'
 import { displayLabel } from '../../../components/ui/display-label'
 import { AUDIT_ACTION_LABELS, auditActionLabel } from '../../../components/ui/audit-labels'
 import { FilterToolbar, type ActiveFilterChip } from '../../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
+import { InstantTooltip } from '../../../components/ui/InstantTooltip'
 import { ListLoading } from '../../../components/ui/ListLoading'
 import { Modal } from '../../../components/ui/Modal'
-import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import '../../../components/ui/workspace-tabs.css'
 import type { BadgeTone } from '../../../components/ui/status-badge-tone'
@@ -341,16 +342,60 @@ export function AdminWorkspacePage() {
 
   return (
     <div className="workspace-page admin-workspace" aria-labelledby="admin-title">
-      <header className="admin-heading">
-        <div>
-          <p className="admin-kicker">Quản trị nền tảng</p>
-          <h1 id="admin-title">Hệ thống và quyền truy cập</h1>
-          <p>Quản lý tài khoản, phân quyền và theo dõi hoạt động trên hệ thống.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" onClick={admin.refresh} />
-          <Link className="admin-link-button" to="/admin/organization">Tổ chức & Học kỳ</Link>
-          <Link className="admin-link-button" to="/admin/audit">Nhật ký kiểm toán</Link>
+      {/* Sunlit Light-Mode Studio Command Hero */}
+      <header className="ui-command-hero px-5 py-5 sm:px-6">
+        <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+              <span className="ui-code-pill">Quản trị nền tảng</span>
+              <span>Tài khoản · Vai trò · Nhật ký bảo mật</span>
+            </div>
+            <h1 id="admin-title" className="font-heading text-2xl font-bold tracking-tight text-ink">
+              Hệ thống và quyền truy cập
+            </h1>
+            <p className="text-sm text-ink-soft">
+              Quản lý tài khoản, phân quyền toàn hệ thống và theo dõi nhật ký bảo mật trên nền tảng.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between xl:justify-end">
+            <ul
+              className="grid grid-cols-2 divide-y divide-hairline sm:flex sm:items-stretch sm:divide-x sm:divide-y-0"
+              role="list"
+              aria-label="Chỉ số quản trị hệ thống"
+            >
+              <li className="min-w-0 py-1.5 pr-4 sm:py-0 sm:pr-5">
+                <span className="block font-heading text-2xl font-bold tabular-nums text-primary">
+                  {admin.users.state === 'ready' ? admin.users.value.totalCount : admin.users.state === 'error' ? 'Lỗi' : '—'}
+                </span>
+                <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Tài khoản theo bộ lọc</span>
+              </li>
+              <li className="min-w-0 py-1.5 pl-4 sm:px-5 sm:py-0">
+                <span className="block font-heading text-2xl font-bold tabular-nums text-ink">
+                  {admin.rbac.state === 'ready' ? globalRoles.length : admin.rbac.state === 'error' ? 'Lỗi' : '—'}
+                </span>
+                <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Vai trò hệ thống</span>
+              </li>
+              <li className="min-w-0 py-1.5 pr-4 sm:px-5 sm:py-0">
+                <span className="block font-heading text-2xl font-bold tabular-nums text-ink">
+                  {admin.audit.state === 'ready' ? admin.audit.value.totalCount : admin.audit.state === 'error' ? 'Lỗi' : '—'}
+                </span>
+                <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Hoạt động ghi nhận</span>
+              </li>
+              <li className="min-w-0 py-1.5 pl-4 sm:py-0 sm:pl-5">
+                <span className="block font-heading text-2xl font-bold tabular-nums text-status-success-text">
+                  {admin.rbac.state === 'ready' ? (admin.rbac.value?.permissions.length ?? 0) : admin.rbac.state === 'error' ? 'Lỗi' : '—'}
+                </span>
+                <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Danh mục quyền</span>
+              </li>
+            </ul>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Link className="admin-link-button" to="/admin/organization">Tổ chức &amp; Học kỳ</Link>
+              <Link className="admin-link-button" to="/admin/audit-security">Phân quyền</Link>
+              <IconActionButton icon="refresh" label="Tải lại" bordered onClick={admin.refresh} />
+            </div>
+          </div>
         </div>
       </header>
 
@@ -361,41 +406,6 @@ export function AdminWorkspacePage() {
         </p>
       ) : null}
       {errorNotice ? <p className="admin-error" role="alert">{errorNotice}</p> : null}
-
-      <div className="mt-5">
-        <StatTileRow
-          tiles={[
-            {
-              icon: 'group',
-              label: 'Tài khoản theo bộ lọc',
-              value: admin.users.state === 'ready' ? admin.users.value.totalCount : admin.users.state === 'error' ? 'Lỗi' : null,
-              hero: true,
-              caption: admin.users.state === 'error' ? 'Chưa tải được danh sách tài khoản.' : 'Tài khoản trong phạm vi bộ lọc hiện tại.',
-            },
-            {
-              icon: 'admin_panel_settings',
-              label: 'Vai trò hệ thống',
-              value: admin.rbac.state === 'ready' ? globalRoles.length : admin.rbac.state === 'error' ? 'Lỗi' : null,
-              tone: 'info',
-              caption: admin.rbac.state === 'error' ? 'Chưa tải được danh mục vai trò.' : 'Vai trò toàn cục được phép gán.',
-            },
-            {
-              icon: 'verified_user',
-              label: 'Hoạt động đã ghi nhận',
-              value: admin.audit.state === 'ready' ? admin.audit.value.totalCount : admin.audit.state === 'error' ? 'Lỗi' : null,
-              tone: 'neutral',
-              caption: admin.audit.state === 'error' ? 'Chưa tải được nhật ký bảo mật.' : 'Sự kiện quản trị và bảo mật hệ thống.',
-            },
-            {
-              icon: 'key',
-              label: 'Danh mục quyền',
-              value: admin.rbac.state === 'ready' ? (admin.rbac.value?.permissions.length ?? 0) : admin.rbac.state === 'error' ? 'Lỗi' : null,
-              tone: 'success',
-              caption: 'Tổng quyền phân hệ đang được áp dụng.',
-            },
-          ]}
-        />
-      </div>
 
       <SystemStatusPanel />
 
@@ -548,38 +558,42 @@ export function AdminWorkspacePage() {
 
         {admin.users.state === 'ready' && filteredUsers.length > 0 ? (
           <div className="mt-4 -mx-4 sm:-mx-5">
-            <Table stack className="text-[13px]">
+            <Table stack className="text-sm">
               <TableHead>
                 <TableRow head>
-                  <TableHeaderCell className="px-2 first:pl-3">Người dùng</TableHeaderCell>
-                  <TableHeaderCell className="px-2">Vai trò hệ thống</TableHeaderCell>
-                  <TableHeaderCell className="px-2">Trạng thái</TableHeaderCell>
-                  <TableHeaderCell className="px-2">Đăng nhập gần nhất</TableHeaderCell>
-                  <TableHeaderCell className="px-2">Phạm vi học thuật</TableHeaderCell>
-                  <TableHeaderCell className="px-2 text-right last:pr-3">Thao tác</TableHeaderCell>
+                  <TableHeaderCell className="px-3 first:pl-5">Người dùng</TableHeaderCell>
+                  <TableHeaderCell className="px-3">Vai trò hệ thống</TableHeaderCell>
+                  <TableHeaderCell className="px-3">Trạng thái</TableHeaderCell>
+                  <TableHeaderCell className="px-3">Đăng nhập gần nhất</TableHeaderCell>
+                  <TableHeaderCell className="px-3">Phạm vi học thuật</TableHeaderCell>
+                  <TableHeaderCell className="px-3 text-right last:pr-5">Thao tác</TableHeaderCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {filteredUsers.map((user) => (
                   <TableRow key={user.id}>
-                    <TableCell label="Người dùng" className="px-2 first:pl-3">
-                      <div className="flex items-center gap-2">
+                    <TableCell label="Người dùng" className="px-3 first:pl-5">
+                      <div className="flex items-center gap-2.5">
                         <Avatar name={user.fullName} size="sm" />
-                        <div className="flex min-w-0 flex-col">
-                          <strong className="truncate max-w-[220px] xl:max-w-[280px] text-ink" title={user.fullName}>{user.fullName}</strong>
+                        <div className="flex min-w-0 flex-col gap-0.5">
+                          <strong className="truncate max-w-[220px] xl:max-w-[280px] text-sm text-ink" title={user.fullName}>{user.fullName}</strong>
                           <span className="truncate max-w-[220px] xl:max-w-[280px] text-xs text-ink-muted" title={user.email}>{user.email}</span>
-                          <span className="font-mono text-xs text-ink-muted">{user.studentCode ?? user.employeeCode ?? 'Không có mã'}</span>
+                          {user.studentCode || user.employeeCode ? (
+                            <span className="ui-code-pill mt-0.5 w-fit">{user.studentCode ?? user.employeeCode}</span>
+                          ) : (
+                            <span className="font-mono text-xs text-ink-muted">Không có mã</span>
+                          )}
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell label="Vai trò hệ thống" className="px-2">
+                    <TableCell label="Vai trò hệ thống" className="px-3">
                       {user.roles
                         .filter((role) => globalRoles.some((globalRole) => globalRole.code === role))
                         .map(role => (role === 'LECTURER' ? 'Giảng viên' : role === 'EVALUATOR' ? 'Người chấm' : displayLabel(role)))
                         .join(', ') || 'Chưa gán'}
                     </TableCell>
-                    <TableCell label="Trạng thái" className="whitespace-nowrap px-2"><Status status={user.status} /></TableCell>
-                    <TableCell label="Đăng nhập gần nhất" className="whitespace-nowrap px-2 text-xs tabular-nums">
+                    <TableCell label="Trạng thái" className="whitespace-nowrap px-3"><Status status={user.status} /></TableCell>
+                    <TableCell label="Đăng nhập gần nhất" className="whitespace-nowrap px-3 text-xs tabular-nums">
                       {user.lastLoginAt ? (
                         <time dateTime={user.lastLoginAt}>
                           {formatSafeTimestamp(user.lastLoginAt, {
@@ -592,7 +606,7 @@ export function AdminWorkspacePage() {
                         </time>
                       ) : 'Chưa ghi nhận'}
                     </TableCell>
-                    <TableCell label="Phạm vi học thuật" className="px-2">
+                    <TableCell label="Phạm vi học thuật" className="px-3">
                       <div className="flex flex-col">
                         <span>
                           {user.departmentId ? academicNames.departments[user.departmentId] ?? 'Chưa tải được tên bộ môn' : 'Chưa liên kết bộ môn'}
@@ -605,10 +619,20 @@ export function AdminWorkspacePage() {
                         )}
                       </div>
                     </TableCell>
-                    <TableCell label="Thao tác" className="whitespace-nowrap px-2 text-right last:pr-3">
-                      <Link className="whitespace-nowrap font-semibold text-primary hover:underline" to={`/admin/access/users/${user.id}`} state={{ returnTo: `/admin/access?${params.toString()}` }}>
-                        Xem chi tiết
-                      </Link>
+                    <TableCell label="Thao tác" className="whitespace-nowrap px-3 text-right last:pr-5">
+                      <div className="ui-icon-group">
+                        <InstantTooltip content="Xem chi tiết">
+                          <Link
+                            className="ui-icon-action ui-icon-action--primary ui-icon-action--md"
+                            aria-label="Xem chi tiết"
+                            title="Xem chi tiết"
+                            to={`/admin/access/users/${user.id}`}
+                            state={{ returnTo: `/admin/access?${params.toString()}` }}
+                          >
+                            <span className="material-symbols-outlined" aria-hidden="true">visibility</span>
+                          </Link>
+                        </InstantTooltip>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -689,7 +713,7 @@ export function AdminWorkspacePage() {
             <h2 id="audit-title">Nhật ký bảo mật</h2>
             <p>Theo dõi thời gian, người thực hiện và nội dung hoạt động quản trị.</p>
           </div>
-          <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại nhật ký bảo mật" onClick={admin.refresh} />
+          <IconActionButton icon="refresh" label="Tải lại nhật ký bảo mật" bordered onClick={admin.refresh} />
         </div>
         <div className="mt-4">
           <FilterToolbar
@@ -867,7 +891,7 @@ export function AdminWorkspacePage() {
         <Modal
           open
           onClose={() => { if (!busy) setJsonImportOpen(false) }}
-          title="Nhập nhiều tài khoản (JSON Batch)"
+          title="Nhập nhiều tài khoản (Tệp JSON)"
           description="Nhập từ 1 đến 500 tài khoản bằng tệp JSON. Cả lô chỉ được lưu khi tất cả tài khoản hợp lệ."
           className="max-w-2xl"
         >
