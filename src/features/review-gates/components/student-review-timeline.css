@@ -15,15 +15,24 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px 10px;
   list-style: none;
   margin: 0;
   padding: 0;
+  font-size: var(--ws-meta-size);
+  color: var(--color-ink-muted);
 }
 
 .srt-meta-list > li {
   display: inline-flex;
   align-items: center;
+}
+
+.srt-meta-sep::before {
+  content: '·';
+  margin-right: 10px;
+  color: var(--color-hairline-strong);
+  font-weight: 700;
 }
 
 .srt-project-name {
@@ -453,7 +462,23 @@
 
 /* Clean Evidence Table refinements on top of .ui-table */
 .srt-evidence-table {
-  min-width: 720px;
+  width: 100%;
+  min-width: 640px;
+}
+
+.srt-evidence-table thead th,
+.srt-evidence-table tbody td {
+  padding: 12px 12px;
+}
+
+.srt-evidence-table thead th:first-child,
+.srt-evidence-table tbody td:first-child {
+  padding-left: 18px;
+}
+
+.srt-evidence-table thead th:last-child,
+.srt-evidence-table tbody td:last-child {
+  padding-right: 18px;
 }
 
 .srt-evidence-table tbody td {

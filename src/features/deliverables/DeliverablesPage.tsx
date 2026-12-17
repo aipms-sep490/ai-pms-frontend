@@ -46,9 +46,12 @@ const statuses = Object.keys(statusLabel) as DeliverableStatus[]
 const defaultTypeOptions = ['SRS', 'DOCUMENT', 'DESIGN', 'REPORT', 'SOURCE_CODE', 'PRESENTATION', 'PROTOTYPE', 'DATASET', 'OTHER']
 const typeLabelMap: Record<string, string> = {
   SRS: 'Đặc tả yêu cầu (SRS)',
+  SRS_DOCUMENT: 'Đặc tả yêu cầu (SRS)',
   DOCUMENT: 'Tài liệu kỹ thuật',
   DESIGN: 'Thiết kế kiến trúc / SDD',
+  SDD_DOCUMENT: 'Thiết kế kiến trúc / SDD',
   REPORT: 'Báo cáo tiến độ / tổng kết',
+  TEST_REPORT: 'Báo cáo kiểm thử',
   SOURCE_CODE: 'Mã nguồn',
   PRESENTATION: 'Slide thuyết trình',
   PROTOTYPE: 'Bản thử nghiệm (Prototype)',

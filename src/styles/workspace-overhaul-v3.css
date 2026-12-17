@@ -1384,10 +1384,10 @@ select:not([multiple])::-ms-expand {
   }
 }
 
-/* Open Asymmetric Workbench (24px generous breathing gap) */
+/* Open Asymmetric Workbench (20px generous breathing gap, roomy master table at 1366px+) */
 .ui-workbench-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr);
+  grid-template-columns: minmax(0, 1fr) 336px;
   gap: 20px;
   align-items: start;
 }

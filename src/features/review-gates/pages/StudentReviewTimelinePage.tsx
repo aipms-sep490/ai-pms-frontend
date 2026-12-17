@@ -286,38 +286,38 @@ export function StudentReviewTimelinePage() {
                 </li>
               )}
               {visibleTimeline.major && (
-                <li>
-                  <span className="srt-pill">{visibleTimeline.major}</span>
+                <li className="srt-meta-sep">
+                  <span>{visibleTimeline.major}</span>
                 </li>
               )}
-              <li>
-                <span className="srt-pill">
+              <li className="srt-meta-sep">
+                <span>
                   {visibleTimeline.projectMode === 'SINGLE_MAJOR' ? 'Đơn ngành' : 'Liên ngành'}
                 </span>
               </li>
-              <li>
-                <span className="srt-pill">
+              <li className="srt-meta-sep">
+                <span>
                   Vai trò: <strong className={isLeader || viewerRole === 'staff' ? 'text-primary' : 'text-ink'}>{roleLabel}</strong>
                 </span>
               </li>
               {totalGatesCount > 0 && (
-                <li>
-                  <span className="srt-pill" title="Tiến độ học vụ (chặng đã đạt)">
-                    Học vụ {visibleTimeline.academicProgress != null ? formatStagePct(visibleTimeline.academicProgress) : '—'} ({completedGatesCount}/{totalGatesCount})
+                <li className="srt-meta-sep">
+                  <span title="Tiến độ học vụ (chặng đã đạt)">
+                    Học vụ <strong className="text-ink tabular-nums">{visibleTimeline.academicProgress != null ? formatStagePct(visibleTimeline.academicProgress) : '—'}</strong> ({completedGatesCount}/{totalGatesCount})
                   </span>
                 </li>
               )}
               {visibleTimeline.taskProgress != null && (
-                <li>
-                  <span className="srt-pill" title="Tiến độ công việc">
-                    Công việc {formatStagePct(visibleTimeline.taskProgress)}
+                <li className="srt-meta-sep">
+                  <span title="Tiến độ công việc">
+                    Công việc <strong className="text-ink tabular-nums">{formatStagePct(visibleTimeline.taskProgress)}</strong>
                   </span>
                 </li>
               )}
               {visibleTimeline.effectivePolicyVersion && (
                 <li>
                   <span className="srt-pill srt-pill--success">
-                    Chính sách: v{visibleTimeline.effectivePolicyVersion} (Đã ban hành)
+                    Chính sách: {/^v/i.test(visibleTimeline.effectivePolicyVersion) ? visibleTimeline.effectivePolicyVersion : `v${visibleTimeline.effectivePolicyVersion}`} (Đã ban hành)
                   </span>
                 </li>
               )}
