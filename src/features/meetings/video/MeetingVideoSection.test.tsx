@@ -53,4 +53,18 @@ describe('MeetingVideoSection', () => {
     expect(screen.getByRole('link', { name: 'Mở liên kết họp ngoài' }).getAttribute('href')).toBe('https://meet.google.com/abc-defg-hij')
     ;(access.state.resource as { denialReasons: string[] }).denialReasons = []
   })
+
+  it('treats VIDEO_SESSION_NOT_STARTED as calm waiting notice and filters VIDEO_START_FORBIDDEN/VIDEO_END_FORBIDDEN without red alerts', () => {
+    ;(access.state.resource as { denialReasons: string[] }).denialReasons = [
+      'VIDEO_SESSION_NOT_STARTED',
+      'VIDEO_START_FORBIDDEN',
+      'VIDEO_END_FORBIDDEN',
+      'VIDEO_SESSION_NOT_STARTED',
+    ]
+    render(<MemoryRouter><MeetingVideoSection meeting={meeting} routeBase="/project" /></MemoryRouter>)
+    expect(screen.getAllByText('Người tổ chức chưa mở phòng họp.')).toHaveLength(1)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText(/không được phép bắt đầu Video|không được phép kết thúc Video/)).toBeNull()
+    ;(access.state.resource as { denialReasons: string[] }).denialReasons = []
+  })
 })

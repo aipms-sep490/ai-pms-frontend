@@ -5,12 +5,12 @@ import { Avatar } from '../../components/ui/Avatar'
 import { Button } from '../../components/ui/Button'
 import { FilterToolbar } from '../../components/ui/FilterToolbar'
 import type { FilterChipItem } from '../../components/ui/FilterChips'
-import { StatTileRow } from '../../components/ui/StatTileRow'
 import { useExecutionAccess } from '../execution/context/ExecutionAccessContext'
 import * as api from '../../services/api/progress-reports.api'
 import type { PagedResult } from '../../types/backend'
 import { formatReportDate, reportStatusLabels, reportTypeLabels, type ProgressReport, type ReportStatus, type ReportType } from './report-types'
 import { ReportBadge, ReportError, ReportLoading, ReportShell } from './report-ui'
+import { formatMeetingTime } from '../meetings/meeting-utils'
 import { utcTimestamp } from '../projects/utils/collaboration-workspace'
 
 type ReportSort = 'newest' | 'oldest'
@@ -102,9 +102,11 @@ function ReportList({ projectId, projectTitle, actor, routeBase, canCreate }: { 
   const pageReports = data?.items ?? []
   const reviewedCount = pageReports.filter((r) => r.status === 'REVIEWED').length
   const submittedCount = pageReports.filter((r) => r.status === 'SUBMITTED').length
-  const draftOrLateCount = isStudent
-    ? pageReports.filter((r) => r.status === 'DRAFT' || r.isLate === true).length
-    : pageReports.filter((r) => r.isLate === true).length
+  const draftCount = pageReports.filter((r) => r.status === 'DRAFT').length
+  const lateCount = pageReports.filter((r) => r.isLate === true).length
+
+  const isMultiPage = Boolean(data && data.totalPages > 1)
+  const pageScopeHint = isMultiPage ? ' · trang này' : ''
 
   return (
     <ReportShell
@@ -124,21 +126,34 @@ function ReportList({ projectId, projectTitle, actor, routeBase, canCreate }: { 
         </div>
       }
     >
-      <div className="mb-5">
-        <StatTileRow
-          tiles={[
-            { icon: 'description', label: 'Tổng báo cáo', value: data ? data.totalCount : null, caption: 'Theo phạm vi bộ lọc hiện tại', hero: true },
-            { icon: 'mark_email_read', label: 'Chờ nhận xét', value: data ? submittedCount : null, caption: 'Đã nộp cho GVHD trên trang này', tone: submittedCount > 0 ? 'warning' : 'neutral' },
-            { icon: 'verified', label: 'Đã có nhận xét', value: data ? reviewedCount : null, caption: 'GVHD đã phản hồi trên trang này', tone: 'success' },
-            {
-              icon: 'edit_note',
-              label: isStudent ? 'Nháp / Trễ hạn' : 'Nộp trễ hạn',
-              value: data ? draftOrLateCount : null,
-              caption: isStudent ? 'Cần hoàn thiện hoặc lưu ý hạn nộp' : 'Báo cáo nộp sau hạn trên trang này',
-              tone: draftOrLateCount > 0 ? 'danger' : 'neutral',
-            },
-          ]}
-        />
+      <div className={`ws-metric-strip ${isStudent ? 'ws-metric-strip--5' : ''}`} role="list" aria-label="Chỉ số báo cáo tiến độ">
+        <div className="ws-metric-strip__item" data-tone="primary" role="listitem">
+          <span className="ws-metric-strip__label">Tổng báo cáo</span>
+          <span className="ws-metric-strip__value">{data ? data.totalCount : '—'}</span>
+          <span className="ws-metric-strip__sub">Theo bộ lọc hiện tại</span>
+        </div>
+        <div className="ws-metric-strip__item" data-tone={submittedCount > 0 ? 'warning' : undefined} role="listitem">
+          <span className="ws-metric-strip__label">Chờ nhận xét</span>
+          <span className="ws-metric-strip__value">{data ? submittedCount : '—'}</span>
+          <span className="ws-metric-strip__sub">Đã nộp cho GVHD{pageScopeHint}</span>
+        </div>
+        <div className="ws-metric-strip__item" data-tone="success" role="listitem">
+          <span className="ws-metric-strip__label">Đã có nhận xét</span>
+          <span className="ws-metric-strip__value">{data ? reviewedCount : '—'}</span>
+          <span className="ws-metric-strip__sub">GVHD đã phản hồi{pageScopeHint}</span>
+        </div>
+        {isStudent && (
+          <div className="ws-metric-strip__item" role="listitem">
+            <span className="ws-metric-strip__label">Nháp</span>
+            <span className="ws-metric-strip__value">{data ? draftCount : '—'}</span>
+            <span className="ws-metric-strip__sub">Chưa gửi GVHD{pageScopeHint}</span>
+          </div>
+        )}
+        <div className="ws-metric-strip__item" data-tone={lateCount > 0 ? 'danger' : undefined} role="listitem">
+          <span className="ws-metric-strip__label">Trễ hạn</span>
+          <span className="ws-metric-strip__value">{data ? lateCount : '—'}</span>
+          <span className="ws-metric-strip__sub">Nộp sau hạn kỳ{pageScopeHint}</span>
+        </div>
       </div>
 
       <section className="report-panel" aria-label="Danh sách báo cáo">
@@ -223,9 +238,12 @@ function ReportList({ projectId, projectTitle, actor, routeBase, canCreate }: { 
                           <small>{yearText}</small>
                         </div>
                         <div className="report-row-main">
-                          <h3>{report.summary || `${startFmt} – ${endFmt}`}</h3>
+                          <p className="report-row-summary">{report.summary || `${startFmt} – ${endFmt}`}</p>
                           <div className="report-row-sub">
                             <span>Kỳ {startFmt} – {endFmt}</span>
+                            {report.dueAt && (
+                              <span className="report-due-meta">Hạn nộp: {formatMeetingTime(report.dueAt)}</span>
+                            )}
                             {(report.attachmentCount ?? 0) > 0 && (
                               <span className="report-attachment-pill">
                                 <span className="material-symbols-outlined text-[13px]" aria-hidden="true">folder_zip</span>

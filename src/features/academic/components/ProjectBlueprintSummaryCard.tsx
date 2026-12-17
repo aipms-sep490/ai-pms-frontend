@@ -8,6 +8,8 @@ interface ProjectBlueprintSummaryCardProps {
   canApplyManually?: boolean
   projectStatus?: string
   onApplied?: () => void
+  collapsible?: boolean
+  defaultExpanded?: boolean
 }
 
 const TRACK_LABELS: Record<api.AcademicTrackCode, string> = {
@@ -29,12 +31,15 @@ export function ProjectBlueprintSummaryCard({
   canApplyManually = false,
   projectStatus,
   onApplied,
+  collapsible = false,
+  defaultExpanded = true,
 }: ProjectBlueprintSummaryCardProps) {
   const [snapshot, setSnapshot] = useState<api.ProjectAppliedBlueprintDto | null>(null)
   const [dryRun, setDryRun] = useState<api.BlueprintDryRunDiffDto | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [expanded, setExpanded] = useState(defaultExpanded)
 
   const reload = useCallback(async () => {
     if (!Number.isInteger(projectId) || projectId <= 0) return
@@ -101,6 +106,67 @@ export function ProjectBlueprintSummaryCard({
   const coreTaskCount = (snapshot.config?.milestoneRules ?? []).reduce((sum, m) => sum + (m.coreTasks?.length ?? 0), 0)
   const integrationItems = snapshot.config?.integrationDeliverables ?? []
   const trackLabel = snapshot.trackCode ? TRACK_LABELS[snapshot.trackCode] : ''
+
+  if (collapsible) {
+    return (
+      <section
+        aria-label="Khung kế hoạch học vụ đang áp dụng"
+        className="ws-section-flat"
+      >
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((prev) => !prev)}
+          className="ws-section-flat__head w-full cursor-pointer text-left hover:bg-canvas/70"
+        >
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">architecture</span>
+            <h2 className="ws-section-flat__title">Khung kế hoạch học vụ</h2>
+            {snapshot.isApplied && (
+              <span className="ws-page-header__pill border-status-success-border bg-status-success-bg text-status-success-text">
+                v{snapshot.blueprintVersion}
+              </span>
+            )}
+            {trackLabel && <span className="ws-page-header__pill">{trackLabel}</span>}
+          </div>
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted shrink-0">
+            <span>{expanded ? 'Thu gọn' : 'Chi tiết'}</span>
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+              {expanded ? 'expand_less' : 'expand_more'}
+            </span>
+          </span>
+        </button>
+        {expanded && (
+          <div className="ws-section-flat__body space-y-2.5 text-xs">
+            <p className="text-ink-muted">
+              Bản chụp bất biến từ <strong className="text-ink">{snapshot.blueprintName}</strong> (<code>{snapshot.blueprintCode}</code>), áp dụng lúc {formatViDate(snapshot.appliedAt)}.
+            </p>
+            <div className="flex flex-wrap gap-3 text-ink-soft">
+              <span>Chặng đánh giá: <strong className="text-ink">{gateRules.length}</strong></span>
+              <span>Sprint mẫu: <strong className="text-ink">{sprintCount}</strong></span>
+              {coreTaskCount > 0 ? (
+                <span>Công việc lõi: <strong className="text-ink">{coreTaskCount}</strong></span>
+              ) : (
+                <span>Công việc: <strong className="text-ink">Trưởng nhóm tự tạo</strong></span>
+              )}
+            </div>
+            {integrationItems.length > 0 && (
+              <div className="rounded-lg border border-primary/20 bg-primary-subtle px-3 py-2 text-ink">
+                <strong>Sản phẩm tích hợp liên ngành:</strong>{' '}
+                {integrationItems.map(item => `${item.code} — ${item.title}`).join('; ')}
+              </div>
+            )}
+            {audience === 'student' && (
+              <ul className="list-disc pl-4 space-y-1 text-ink-muted">
+                <li>Hạn nộp 3 Chặng đánh giá được tính theo <strong>ngày làm việc</strong> (đã trừ cuối tuần và ngày lễ).</li>
+                <li>Cần lùi hạn nộp Chặng? Trưởng nhóm hoặc GVHD gửi <strong>Đề nghị dời hạn</strong> để Khoa phê duyệt.</li>
+              </ul>
+            )}
+          </div>
+        )}
+      </section>
+    )
+  }
 
   return (
     <section
@@ -200,7 +266,7 @@ export function ProjectBlueprintSummaryCard({
               ) : (
                 <li>Các <strong>mốc tiến độ và Sprint</strong> được khởi tạo tự động theo khung học vụ; Trưởng nhóm chủ động tạo và phân công công việc (task) cho từng mốc.</li>
               )}
-              <li>Nếu nhóm có lý do chính đáng cần lùi hạn nộp cổng, Trưởng nhóm hoặc GVHD hãy gửi <strong>Đề nghị dời hạn</strong> ở mục bên dưới để Khoa chủ trì phê duyệt.</li>
+              <li>Nếu nhóm có lý do chính đáng cần lùi hạn nộp Chặng, Trưởng nhóm hoặc GVHD hãy gửi <strong>Đề nghị dời hạn</strong> ở mục bên dưới để Khoa chủ trì phê duyệt.</li>
             </ul>
           )}
         </div>

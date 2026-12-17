@@ -84,10 +84,17 @@
 }
 
 .ui-pagination-size {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
   font-size: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ui-pagination-size label,
+.ui-pagination-size span {
+  white-space: nowrap;
 }
 
 .ui-pagination-size select {

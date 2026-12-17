@@ -109,4 +109,25 @@ describe('MilestoneDetailPage', () => {
     expect(await screen.findByText('Mô tả & mục tiêu mốc')).toBeTruthy()
     expect(screen.getByText('Thống nhất phạm vi đề tài, phân công WBS và bàn giao SRS sơ bộ.')).toBeTruthy()
   })
+
+  it('keeps READY_TO_CLOSE and IN_PROGRESS tab counts mutually exclusive (4/4) and displays Box Voting badge on Milestone 4', async () => {
+    api.getProjectMilestones.mockResolvedValue([
+      { ...m, id: 1, title: 'Mốc 1', status: 'IN_PROGRESS', sortOrder: 0 },
+      { ...m, id: 2, title: 'Mốc 2', status: 'IN_PROGRESS', sortOrder: 1 },
+      { ...m, id: 3, title: 'Mốc 3', status: 'IN_PROGRESS', sortOrder: 2 },
+      { ...m, id: 4, title: 'Mốc 4 — Hoàn thiện & Đánh giá chéo', status: 'IN_PROGRESS', sortOrder: 3 },
+    ])
+    api.getProjectMilestoneProgress.mockResolvedValue([
+      { milestoneId: 1, totalTasks: 2, doneTasks: 2, progressPercentage: 100 },
+      { milestoneId: 2, totalTasks: 2, doneTasks: 1, progressPercentage: 50 },
+      { milestoneId: 3, totalTasks: 2, doneTasks: 0, progressPercentage: 0 },
+      { milestoneId: 4, totalTasks: 2, doneTasks: 0, progressPercentage: 0 },
+    ])
+    renderPage(false, '/project/milestones', false, 'student')
+    await screen.findByText('4 mốc đồ án')
+    expect(screen.getByRole('tab', { name: /Tất cả.*4/ })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: /Đã xong 100% việc.*1/ })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: /Đang thực hiện.*3/ })).toBeTruthy()
+    expect(screen.getByText('Box Voting')).toBeTruthy()
+  })
 })

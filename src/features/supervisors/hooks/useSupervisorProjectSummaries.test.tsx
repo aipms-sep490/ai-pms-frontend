@@ -43,4 +43,24 @@ describe('useSupervisorProjectSummaries', () => {
     }))
     expect(meetings.getMeetings).toHaveBeenNthCalledWith(2, 9, expect.objectContaining({ status: 'SCHEDULED', page: 2, pageSize: 100 }))
   })
+
+  it('fetches summaries cleanly for FINAL_SUBMISSION, COMPLETED, and ARCHIVED primary projects instead of leaving them stuck loading', async () => {
+    meetings.getMeetings.mockResolvedValue({ items: [], totalCount: 0, totalPages: 1 })
+    const multiAssignments = [
+      { ...activeAssignments[0], id: 10, projectId: 10 },
+      { ...activeAssignments[0], id: 11, projectId: 11 },
+      { ...activeAssignments[0], id: 12, projectId: 12 },
+    ]
+    const multiProjects: Record<number, ProjectDto> = {
+      10: { id: 10, status: 'FINAL_SUBMISSION' } as ProjectDto,
+      11: { id: 11, status: 'COMPLETED' } as ProjectDto,
+      12: { id: 12, status: 'ARCHIVED' } as ProjectDto,
+    }
+    const { result } = renderHook(() => useSupervisorProjectSummaries(multiAssignments, multiProjects))
+    await waitFor(() => {
+      expect(result.current[10]?.progress.state).toBe('ready')
+      expect(result.current[11]?.progress.state).toBe('ready')
+      expect(result.current[12]?.progress.state).toBe('ready')
+    })
+  })
 })

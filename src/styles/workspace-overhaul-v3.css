@@ -648,7 +648,373 @@ select:not([multiple])::-ms-expand {
   .ws-subnav-tab,
   .ws-toolbar__segment,
   .ws-portals-trigger,
-  .ws-portals-item {
+  .ws-portals-item,
+  .ws-journey-step,
+  .ws-flat-row {
     transition: none;
   }
+}
+
+/* ==========================================================================
+   8. Wave 4A Inside-Page Operate-Mode Primitives
+      Flat hairline surfaces, compact <= 120px above-the-fold chrome,
+      asymmetric workbenches, inline journey rail & Linear-style dual bars.
+   ========================================================================== */
+.ws-metric-strip--5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+@media (max-width: 1024px) {
+  .ws-metric-strip--5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .ws-metric-strip--5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Flat hairline section — zero nested cards, zero drop-shadow soup */
+.ws-section-flat {
+  border: 1px solid var(--color-hairline);
+  border-radius: 12px;
+  background-color: var(--color-card);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ws-section-flat__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--color-hairline);
+  background-color: var(--color-card);
+}
+
+.ws-section-flat__title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--ws-h2-size);
+  font-weight: var(--ws-h2-weight);
+  line-height: var(--ws-h2-lh);
+  color: var(--color-ink);
+}
+
+.ws-section-flat__body {
+  padding: 14px 16px;
+}
+
+.ws-flat-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ws-flat-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--color-hairline);
+  transition: background-color var(--ws-transition-fast);
+}
+
+.ws-flat-row:last-child {
+  border-bottom: 0;
+}
+
+.ws-flat-row:hover {
+  background-color: color-mix(in oklab, var(--color-canvas) 75%, var(--color-card));
+}
+
+/* Compact ~68px Identity Header Strip (Student Home / Project Context) */
+.ws-identity-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  min-height: 64px;
+  padding: 11px 16px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 12px;
+  background-color: var(--color-card);
+}
+
+.ws-identity-strip__main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 360px;
+}
+
+.ws-identity-strip__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.ws-identity-strip__title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--ws-h1-size);
+  font-weight: var(--ws-h1-weight);
+  letter-spacing: var(--ws-h1-tracking);
+  line-height: var(--ws-h1-lh);
+  color: var(--color-ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ws-identity-strip__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: var(--ws-meta-size);
+  color: var(--color-ink-muted);
+  line-height: 1.4;
+}
+
+.ws-identity-strip__actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* Compact inline 15-week Journey Rail */
+.ws-journey-rail {
+  border: 1px solid var(--color-hairline);
+  border-radius: 12px;
+  background-color: var(--color-card);
+  padding: 10px 14px;
+}
+
+.ws-journey-rail__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+
+.ws-journey-rail__steps {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+@media (max-width: 1120px) {
+  .ws-journey-rail__steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .ws-journey-rail__steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.ws-journey-step {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--color-hairline);
+  background-color: var(--color-canvas);
+  color: var(--color-ink-muted);
+  text-decoration: none;
+  min-width: 0;
+  transition: border-color var(--ws-transition-fast), background-color var(--ws-transition-fast), color var(--ws-transition-fast);
+}
+
+.ws-journey-step:hover {
+  border-color: var(--color-line-strong);
+  color: var(--color-ink);
+}
+
+.ws-journey-step--active {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-subtle);
+  color: var(--color-primary);
+}
+
+.ws-journey-step--done {
+  border-color: var(--color-status-success-border);
+  background-color: var(--color-status-success-bg);
+  color: var(--color-status-success-text);
+}
+
+.ws-journey-step__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-journey-step__label {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ws-journey-step--active .ws-journey-step__label {
+  color: var(--color-primary);
+}
+
+/* Asymmetric 65/35 Workbench */
+.ws-workbench-2col {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(280px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+@media (max-width: 1024px) {
+  .ws-workbench-2col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Stage Context Strip (~48px) + Master-Detail */
+.ws-stage-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 10px;
+  background-color: var(--color-card);
+}
+
+.ws-stage-master-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(300px, 0.95fr);
+  gap: 14px;
+  align-items: start;
+}
+
+@media (max-width: 1180px) {
+  .ws-stage-master-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Linear-style compact dual bars for Kanban */
+.ws-linear-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 10px;
+  background-color: var(--color-card);
+}
+
+.ws-linear-bar--filters {
+  padding: 6px 10px;
+  gap: 6px 8px;
+}
+
+.ws-linear-bar__group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.ws-linear-select {
+  min-height: 32px !important;
+  height: 32px;
+  padding: 4px 30px 4px 9px !important;
+  border: 1px solid var(--color-hairline);
+  border-radius: 8px;
+  background-color: var(--color-card);
+  color: var(--color-ink);
+  font-size: var(--ws-meta-size);
+  font-weight: 500;
+  max-width: 170px;
+}
+
+.ws-linear-search {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 1 1 180px;
+  min-width: 148px;
+  max-width: 260px;
+}
+
+.ws-linear-search__icon {
+  position: absolute;
+  left: 9px;
+  font-size: 16px;
+  color: var(--color-ink-muted);
+  pointer-events: none;
+}
+
+.ws-linear-search input {
+  width: 100%;
+  height: 32px;
+  min-height: 32px;
+  padding: 4px 10px 4px 30px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 8px;
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  font-size: var(--ws-meta-size);
+}
+
+.ws-linear-search input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  background-color: var(--color-card);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 16%, transparent);
+}
+
+/* Compact inline alert strip */
+.ws-inline-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: var(--ws-meta-size);
+  line-height: 1.45;
 }

@@ -73,13 +73,12 @@ function RunDetail({ projectId, runId }: { projectId: number; runId: number }) {
     }
     return (
       <div className="mt-2 space-y-2 text-sm">
-        {(rev.rubricName || rev.readiness || typeof rev.readinessPercent === 'number') && (
+        {(rev.rubricName || rev.readiness) && (
           <div className="flex flex-wrap items-center gap-2 text-xs text-ink">
             {rev.rubricName && <span className="font-semibold">Bộ tiêu chí: {rev.rubricName}</span>}
             {rev.readiness && (
               <span className="rounded-full border border-hairline bg-canvas px-2 py-0.5 font-medium text-ink">
                 Mức sẵn sàng: {readinessLabel[rev.readiness] ?? rev.readiness}
-                {typeof rev.readinessPercent === 'number' ? ` (${rev.readinessPercent}%)` : ''}
               </span>
             )}
           </div>

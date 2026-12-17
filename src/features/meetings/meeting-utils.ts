@@ -15,9 +15,18 @@ export function validCalendarDate(value: string | null): value is string {
 }
 export function formatMeetingTime(value: string): string {
   const date = meetingDate(value)
-  return Number.isNaN(date.getTime()) ? 'Chưa rõ thời gian' : new Intl.DateTimeFormat('vi-VN', {
-    timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short',
-  }).format(date)
+  if (Number.isNaN(date.getTime())) return 'Chưa rõ thời gian'
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date)
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? ''
+  return `${get('hour')}:${get('minute')} · ${get('day')}/${get('month')}/${get('year')}`
 }
 export function toMeetingInput(value: string | null): string {
   if (!value) return ''

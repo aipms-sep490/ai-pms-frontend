@@ -11,7 +11,6 @@ import { ListLoading } from '../../../components/ui/ListLoading'
 import { Modal } from '../../../components/ui/Modal'
 import { Pagination } from '../../../components/ui/Pagination'
 import { useClientPagination } from '../../../components/ui/useClientPagination'
-import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { WorkspaceTabs } from '../../../components/ui/WorkspaceTabs'
 import { WorkspaceEmptyState } from '../../../components/ui/WorkspaceState'
@@ -350,36 +349,66 @@ export function LecturerWorkspacePage() {
   return (
     <WorkspacePage
       size="wide"
-      className="lecturer-workspace space-y-6"
+      className="lecturer-workspace space-y-3.5"
       title="Đồ án phụ trách"
-      description="Hợp nhất danh sách đồ án hướng dẫn chính, Cố vấn chuyên ngành và yêu cầu hướng dẫn."
       action={
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" icon="refresh" aria-label="Làm mới" disabled={inbox.loading} onClick={() => void inbox.refresh()} />
           <Button size="sm" icon="campaign" onClick={() => setBroadcastModalOpen(true)}>
             Giao mốc kiểm tra chung
           </Button>
-          <Link to="/lecturer/availability" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3.5 py-1.5 text-xs font-semibold text-ink-soft hover:border-primary hover:bg-primary-subtle hover:text-primary">
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">event_busy</span>
-            Lịch bận cá nhân
+          <Link
+            to="/lecturer/availability"
+            aria-label="Lịch bận cá nhân"
+            title="Lịch bận cá nhân"
+            className="ws-icon-btn ws-icon-btn--bordered"
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">event_busy</span>
           </Link>
-          <Link to="/lecturer/stage-reviews" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3.5 py-1.5 text-xs font-semibold text-ink-soft hover:border-primary hover:bg-primary-subtle hover:text-primary">
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">fact_check</span>
-            Phản biện Chặng
+          <Link
+            to="/lecturer/stage-reviews"
+            aria-label="Phản biện Chặng"
+            title="Phản biện Chặng"
+            className="ws-icon-btn ws-icon-btn--bordered"
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">fact_check</span>
           </Link>
+          <button
+            type="button"
+            className="ws-icon-btn ws-icon-btn--bordered"
+            aria-label="Làm mới"
+            title="Làm mới danh sách"
+            disabled={inbox.loading}
+            onClick={() => void inbox.refresh()}
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">refresh</span>
+          </button>
         </div>
       }
     >
       {inbox.error ? <section role="alert" className="rounded-xl border border-status-error-border bg-status-error-bg p-4 text-sm text-status-error-text">{inbox.error.message}</section> : null}
 
-      <StatTileRow
-        tiles={[
-          { icon: 'folder_managed', label: 'Đồ án được phân công', value: assignedProjects.length, hero: true, caption: 'Tổng số đồ án trong phạm vi hướng dẫn.' },
-          { icon: 'play_circle', label: 'Đang thực hiện', value: projectStatusCounts.ACTIVE, tone: 'success', caption: `${projectStatusCounts.FINALSUBMISSION} bàn giao · ${projectStatusCounts.COMPLETED} hoàn thành.` },
-          { icon: 'mail', label: 'Yêu cầu chờ phản hồi', value: pendingRequestCount, tone: pendingRequestCount > 0 ? 'warning' : 'neutral', caption: `${inbox.requests.length} tổng yêu cầu hướng dẫn.` },
-          { icon: 'manage_accounts', label: 'Đề nghị đổi trưởng nhóm', value: leaderChangeRequests.length, tone: leaderChangeRequests.length > 0 ? 'warning' : 'neutral', caption: leaderChangeRequests.length > 0 ? 'Cần xem xét và phê duyệt.' : 'Không có đề nghị tồn đọng.' },
-        ]}
-      />
+      <div className="ws-metric-strip !mb-0" role="list" aria-label="Chỉ số đồ án phụ trách">
+        <div className="ws-metric-strip__item" data-tone="primary" role="listitem">
+          <span className="ws-metric-strip__label">Đồ án được phân công</span>
+          <span className="ws-metric-strip__value">{assignedProjects.length}</span>
+          <span className="ws-metric-strip__sub">Phạm vi hướng dẫn</span>
+        </div>
+        <div className="ws-metric-strip__item" data-tone="success" role="listitem">
+          <span className="ws-metric-strip__label">Đang thực hiện</span>
+          <span className="ws-metric-strip__value">{projectStatusCounts.ACTIVE}</span>
+          <span className="ws-metric-strip__sub">{projectStatusCounts.FINALSUBMISSION} bàn giao · {projectStatusCounts.COMPLETED} hoàn thành</span>
+        </div>
+        <div className="ws-metric-strip__item" data-tone={pendingRequestCount > 0 ? 'warning' : undefined} role="listitem">
+          <span className="ws-metric-strip__label">Yêu cầu chờ phản hồi</span>
+          <span className="ws-metric-strip__value">{pendingRequestCount}</span>
+          <span className="ws-metric-strip__sub">{inbox.requests.length} tổng yêu cầu</span>
+        </div>
+        <div className="ws-metric-strip__item" data-tone={leaderChangeRequests.length > 0 ? 'warning' : undefined} role="listitem">
+          <span className="ws-metric-strip__label">Đề nghị đổi trưởng nhóm</span>
+          <span className="ws-metric-strip__value">{leaderChangeRequests.length}</span>
+          <span className="ws-metric-strip__sub">{leaderChangeRequests.length > 0 ? 'Cần phê duyệt' : 'Không tồn đọng'}</span>
+        </div>
+      </div>
 
       <WorkspaceTabs
         ariaLabel="Khu vực làm việc giảng viên"
@@ -581,15 +610,46 @@ export function LecturerWorkspacePage() {
                   </Button>
                 </div>
               ) : null}
-              {mentorAssignments.length > 0 ? <nav className="lecturer-project-actions" aria-label={`Hướng dẫn chuyên ngành đồ án ${project?.code ?? assignment.projectId}`}>{mentorAssignments.map(item => <Link key={item.id} className="lecturer-action lecturer-action-primary" to={`/mentor/projects/${assignment.projectId}/majors/${item.majorId}/workspace`}>Mở hướng dẫn chuyên ngành{mentorAssignments.length > 1 ? ` · ${project?.majors?.find(major => major.majorId === item.majorId)?.majorName ?? 'Chưa tải được tên ngành'}` : ''}</Link>)}</nav> : null}
-              {canOpen ? <nav className="lecturer-project-actions" aria-label={`Chức năng đồ án ${project?.code ?? assignment.projectId}`}>
-                <Link className="lecturer-action lecturer-action-primary" to={`/supervisor/projects/${assignment.projectId}/workspace`}>Tổng quan đồ án <span aria-hidden="true">→</span></Link>
-                <Link className="lecturer-action" to={`/supervisor/projects/${assignment.projectId}/tasks`}>Công việc</Link>
-                <Link className="lecturer-action" to={`/supervisor/projects/${assignment.projectId}/review-gates`}>Đánh giá Chặng</Link>
-                <Link className="lecturer-action" to={`/supervisor/projects/${assignment.projectId}/reports`}>Báo cáo tiến độ</Link>
-                <Link className="lecturer-action" to={`/supervisor/projects/${assignment.projectId}/meetings`}>Lịch họp</Link>
-                <Link className="lecturer-action" to={`/supervisor/projects/${assignment.projectId}/deliverables`}>Hạng mục cần nộp</Link>
-              </nav> : null}
+              {(canOpen || mentorAssignments.length > 0) && (
+                <nav className="lecturer-project-actions" aria-label={`Chức năng đồ án ${project?.code ?? assignment.projectId}`}>
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    {canOpen && (
+                      <Link className="lecturer-action lecturer-action-primary" to={`/supervisor/projects/${assignment.projectId}/workspace`}>
+                        <span>Tổng quan đồ án</span>
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+                      </Link>
+                    )}
+                    {mentorAssignments.map((item) => (
+                      <Link
+                        key={item.id}
+                        className={`lecturer-action ${canOpen ? '' : 'lecturer-action-primary'}`}
+                        to={`/mentor/projects/${assignment.projectId}/majors/${item.majorId}/workspace`}
+                      >
+                        Mở hướng dẫn chuyên ngành{mentorAssignments.length > 1 ? ` · ${project?.majors?.find(major => major.majorId === item.majorId)?.majorName ?? 'Chưa tải được tên ngành'}` : ''}
+                      </Link>
+                    ))}
+                  </div>
+                  {canOpen && (
+                    <div className="flex items-center gap-1 ml-auto shrink-0">
+                      <Link className="ws-icon-btn ws-icon-btn--bordered" to={`/supervisor/projects/${assignment.projectId}/tasks`} aria-label="Công việc" title="Công việc">
+                        <span className="material-symbols-outlined" aria-hidden="true">view_kanban</span>
+                      </Link>
+                      <Link className="ws-icon-btn ws-icon-btn--bordered" to={`/supervisor/projects/${assignment.projectId}/review-gates`} aria-label="Đánh giá Chặng" title="Đánh giá Chặng">
+                        <span className="material-symbols-outlined" aria-hidden="true">fact_check</span>
+                      </Link>
+                      <Link className="ws-icon-btn ws-icon-btn--bordered" to={`/supervisor/projects/${assignment.projectId}/reports`} aria-label="Báo cáo tiến độ" title="Báo cáo tiến độ">
+                        <span className="material-symbols-outlined" aria-hidden="true">description</span>
+                      </Link>
+                      <Link className="ws-icon-btn ws-icon-btn--bordered" to={`/supervisor/projects/${assignment.projectId}/meetings`} aria-label="Lịch họp" title="Lịch họp">
+                        <span className="material-symbols-outlined" aria-hidden="true">videocam</span>
+                      </Link>
+                      <Link className="ws-icon-btn ws-icon-btn--bordered" to={`/supervisor/projects/${assignment.projectId}/deliverables`} aria-label="Hạng mục cần nộp" title="Hạng mục cần nộp">
+                        <span className="material-symbols-outlined" aria-hidden="true">inventory_2</span>
+                      </Link>
+                    </div>
+                  )}
+                </nav>
+              )}
             </li>
           })}</ul>
           {projectPager.showPagination && (
@@ -677,11 +737,11 @@ export function LecturerWorkspacePage() {
             return <li key={request.id} className="lecturer-request text-sm">
               <details open={isPending} className="group">
                 <summary className="lecturer-request-summary">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2 min-w-0">
-                      <span className="material-symbols-outlined text-primary text-base" aria-hidden="true">mail</span>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+                      <span className="material-symbols-outlined text-primary text-base shrink-0" aria-hidden="true">mail</span>
                       <span
-                        className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-bold ${
+                        className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-bold ${
                           role.isMentor
                             ? 'border-tag-se/25 bg-tag-se-bg text-tag-se'
                             : 'border-primary/25 bg-primary-subtle text-primary'
@@ -689,12 +749,14 @@ export function LecturerWorkspacePage() {
                       >
                         {role.badgeLabel}
                       </span>
-                      <strong className="text-ink">{project?.title ?? 'Đồ án gửi lời mời'}{project?.code ? ` · ${project.code}` : ''}</strong>
+                      <strong className="min-w-0 truncate text-ink">{project?.title ?? 'Đồ án gửi lời mời'}{project?.code ? ` · ${project.code}` : ''}</strong>
                     </div>
-                    <StatusBadge
-                      tone={isPending ? 'warning' : request.status === 'REJECTED' ? 'danger' : 'success'}
-                      label={displayLabel(request.status)}
-                    />
+                    <span className="shrink-0">
+                      <StatusBadge
+                        tone={isPending ? 'warning' : request.status === 'REJECTED' ? 'danger' : 'success'}
+                        label={displayLabel(request.status)}
+                      />
+                    </span>
                   </div>
                 </summary>
                 <p className="mt-2.5 text-xs text-ink-muted">
@@ -772,12 +834,12 @@ export function LecturerWorkspacePage() {
                   </div>
                 )}
                 {request.requestMessage ? (
-                  <p className="mt-3 rounded-lg border border-hairline border-l-4 border-l-primary bg-canvas/55 px-3 py-2 text-xs leading-relaxed text-ink-soft">
+                  <p className="mt-3 rounded-lg border border-hairline bg-canvas px-3 py-2 text-xs leading-relaxed text-ink-soft">
                     <strong className="text-ink">Lời nhắn của nhóm:</strong> {request.requestMessage}
                   </p>
                 ) : null}
                 {request.responseMessage ? (
-                  <p className="mt-2 rounded-lg border border-hairline border-l-4 border-l-status-success-text bg-canvas/55 px-3 py-2 text-xs leading-relaxed text-ink-soft">
+                  <p className="mt-2 rounded-lg border border-status-success-border bg-status-success-bg/50 px-3 py-2 text-xs leading-relaxed text-ink-soft">
                     <strong className="text-ink">Phản hồi của bạn:</strong> {request.responseMessage}
                   </p>
                 ) : null}

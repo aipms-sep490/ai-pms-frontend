@@ -17,12 +17,14 @@
 .app-modal__close span { font-size: 20px; }
 .app-modal[open] { display: flex; flex-direction: column; overflow: hidden; }
 .app-modal__header { flex-shrink: 0; }
-.app-modal__body { padding: 24px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.app-modal__body { flex: 1 1 auto; padding: 20px 24px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.app-modal__footer { flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 14px 24px; border-top: 1px solid var(--color-hairline); background: var(--color-card); }
 .app-confirmation__reason { display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.5; color: var(--color-ink-soft); }
 .app-modal__body textarea { width: 100%; border: 1px solid var(--color-line-strong); border-radius: 8px; padding: 10px 14px; font-size: 14px; resize: vertical; color: var(--color-ink); }
 .app-modal__body textarea:focus { border-color: var(--color-primary); outline: none; box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 15%, transparent); }
-.app-modal__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 24px; }
-.app-modal__body > .app-modal__actions:first-child { margin-top: 0; }
+.app-modal__actions,
+.app-modal__body .ex-form-footer { position: sticky; bottom: -20px; z-index: 2; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin: 20px -24px -20px; padding: 14px 24px; border-top: 1px solid var(--color-hairline); background: var(--color-card); }
+.app-modal__body > .app-modal__actions:first-child { margin-top: 0; border-top: 0; }
 .app-modal__button { min-height: 44px; display: inline-flex; justify-content: center; align-items: center; padding: 8px 18px; border: 1px solid var(--color-line-strong); border-radius: 8px; background: var(--color-card); color: var(--color-ink); font-size: 13px; line-height: 1.5; font-weight: 600; white-space: nowrap; cursor: pointer; transition: all 180ms ease; }
 .app-modal__button:hover:not(:disabled) { background: var(--color-primary-subtle); color: var(--color-primary); }
 .app-modal__button:active:not(:disabled) { transform: scale(0.98); }
@@ -34,6 +36,6 @@
 .app-modal :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
 .app-modal--drawer { height: 100dvh; max-height: 100dvh; width: min(600px, 100%); max-width: 100%; margin: 0 0 0 auto; border-radius: 0; border-width: 0 0 0 1px; }
 .app-modal--drawer.app-modal--drawer-wide { width: min(740px, 100%); }
-@media (max-width: 600px) { .app-modal__header { padding: 18px; } .app-modal__body { padding: 18px; } }
+@media (max-width: 600px) { .app-modal__header { padding: 18px; } .app-modal__body { padding: 18px; } .app-modal__footer { padding: 12px 18px; } .app-modal__actions, .app-modal__body .ex-form-footer { bottom: -18px; margin: 18px -18px -18px; padding: 12px 18px; } }
 .app-confirmation__reason input { width: 100%; min-height: 44px; border: 1px solid var(--color-line-strong); border-radius: 8px; padding: 10px 14px; font-size: 14px; color: var(--color-ink); }
 .app-confirmation__reason input:focus { border-color: var(--color-primary); outline: none; box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 15%, transparent); }

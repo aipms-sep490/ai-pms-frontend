@@ -289,7 +289,7 @@
 .calendar-event {
   position: relative;
   display: grid;
-  grid-template-columns: 54px 112px minmax(0, 1fr) auto;
+  grid-template-columns: 54px minmax(112px, max-content) minmax(0, 1fr) auto;
   gap: 0.75rem;
   align-items: center;
   text-decoration: none;
@@ -777,6 +777,10 @@
   .attention-panel {
     position: sticky;
     top: 72px;
+    align-self: start;
+    height: auto;
+    max-height: calc(100dvh - 88px);
+    overflow-y: auto;
   }
 }
 

@@ -42,7 +42,7 @@ import {
 } from '../../academic/api/academic-blueprints-api'
 import { HttpError } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
-import { gateWeightTotal, validateGateWeights } from '../api/review-gates-contract'
+import { validateGateWeights } from '../api/review-gates-contract'
 import { AcademicWorkflowContext } from '../../../app/context/academic-workflow-context'
 import { getMajors } from '../../../services/api/academic.api'
 import { getDepartmentUrgentActions } from '../../calendar/action-aggregators-api'
@@ -50,14 +50,18 @@ import { DepartmentAiDraftBar } from '../../ai-suite/DepartmentAiDraftBar'
 import { AssistantReviewGateSetupCard } from '../../ai/components/AssistantReviewGateSetupCard'
 import { useActionConfirmation } from '../../../components/ui/useActionConfirmation'
 
-function templateError(error: unknown, template: ReviewGateTemplate): string {
-  if (error instanceof HttpError && error.status === 409) return 'Mẫu đã công bố không thể sửa hoặc phiên bản đã thay đổi. Giữ lại nội dung đang nhập; tải lại để đối chiếu hoặc nhân bản thành phiên bản nháp mới.'
-  if (error instanceof HttpError && error.status === 422) {
-    const errors = error.problem?.errors
-    if (errors && Object.keys(errors).some(key => key.toLowerCase() === 'weights')) {
-      return `Trọng số chưa hợp lệ. Nhập đủ các cổng trong khoảng 0–100%, tổng đúng 100%, hoặc để trống tất cả. Tổng hiện tại: ${gateWeightTotal(template.gates)}%.`
-    }
+function normalizeTemplateForV52Write(template: ReviewGateTemplate): ReviewGateTemplate {
+  // V5.2 templates are weight-free: if a legacy draft has partial/invalid weights, clear them
+  // so `toTemplateRequest` serializes cleanly with `weight: null` on every Chặng.
+  if (validateGateWeights(template.gates) === null) return template
+  return {
+    ...template,
+    gates: template.gates.map(gate => ({ ...gate, weight: undefined })),
   }
+}
+
+function templateError(error: unknown): string {
+  if (error instanceof HttpError && error.status === 409) return 'Mẫu đã công bố không thể sửa hoặc phiên bản đã thay đổi. Giữ lại nội dung đang nhập; tải lại để đối chiếu hoặc nhân bản thành phiên bản nháp mới.'
   return humanizeHttpError(error, 'Không thể lưu mẫu tiến trình. Nội dung đang nhập được giữ lại.')
 }
 
@@ -224,7 +228,7 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
       const list = await listDepartmentGateDeadlineChangeRequests()
       setDeadlineRequests(Array.isArray(list) ? list : [])
     } catch (err) {
-      setDeadlinesError(humanizeHttpError(err, 'Không thể tải danh sách đề nghị dời hạn cổng.'))
+      setDeadlinesError(humanizeHttpError(err, 'Không thể tải danh sách đề nghị dời hạn Chặng.'))
     } finally {
       setDeadlinesLoading(false)
     }
@@ -320,19 +324,18 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
 
   async function handleSaveDraft() {
     if (!currentTemplate) return
-    const validation = validateGateWeights(currentTemplate.gates)
-    if (validation) { setError(validation); return }
+    const payloadTemplate = normalizeTemplateForV52Write(currentTemplate)
     setBusy(true)
     setError(null)
     setNotice(null)
     try {
-      const saved = await saveReviewGateTemplate(currentTemplate)
+      const saved = await saveReviewGateTemplate(payloadTemplate)
       setTemplates(prev => prev.map(t => (t.id === currentTemplate.id ? saved : t)))
       setDirtyTemplateIds(previous => { const next = new Set(previous); next.delete(currentTemplate.id); return next })
       setSelectedTemplateId(saved.id)
       setNotice('Đã lưu bản nháp tiến trình thành công.')
     } catch (err) {
-      setError(templateError(err, currentTemplate))
+      setError(templateError(err))
     } finally {
       setBusy(false)
     }
@@ -340,13 +343,12 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
 
   async function handlePublish() {
     if (!currentTemplate) return
-    const validation = validateGateWeights(currentTemplate.gates)
-    if (validation) { setError(validation); return }
+    const payloadTemplate = normalizeTemplateForV52Write(currentTemplate)
     setBusy(true)
     setError(null)
     setNotice(null)
     try {
-      const saved = await saveReviewGateTemplate(currentTemplate)
+      const saved = await saveReviewGateTemplate(payloadTemplate)
       setTemplates(prev => prev.map(t => (t.id === currentTemplate.id ? saved : t)))
       setDirtyTemplateIds(previous => { const next = new Set(previous); next.delete(currentTemplate.id); return next })
       setSelectedTemplateId(saved.id)
@@ -354,7 +356,7 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
       setTemplates(prev => prev.map(t => (t.id === saved.id ? published : t)))
       setNotice(`Đã công bố chính thức mẫu tiến trình ${published.name} (phiên bản v${published.version}).`)
     } catch (err) {
-      setError(templateError(err, currentTemplate))
+      setError(templateError(err))
     } finally {
       setBusy(false)
     }
@@ -372,7 +374,7 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
     if (templateToDelete.status !== 'DRAFT' || busy) return
     const decision = await requestConfirmation({
       title: `Xóa bản nháp "${templateToDelete.name}"?`,
-      description: `Bản nháp ${templateToDelete.code} (v${templateToDelete.version}) và toàn bộ cổng/yêu cầu bên trong sẽ bị xóa vĩnh viễn. Thao tác này không thể hoàn tác.`,
+      description: `Bản nháp ${templateToDelete.code} (v${templateToDelete.version}) và toàn bộ Chặng/yêu cầu bên trong sẽ bị xóa vĩnh viễn. Thao tác này không thể hoàn tác.`,
       confirmLabel: 'Xóa bản nháp',
       danger: true,
     })
@@ -682,7 +684,7 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
         </button>
         <button type="button" aria-pressed={activeTab === 'deadlines'} onClick={() => setActiveTab('deadlines')} className={`ui-workspace-tab ${activeTab === 'deadlines' ? 'is-active' : ''}`}>
           <span className="material-symbols-outlined ui-workspace-tab-icon" aria-hidden="true">schedule</span>
-          <span>Đề nghị dời hạn Gate</span>
+          <span>Đề nghị dời hạn Chặng</span>
           <span
             className={`ui-workspace-tab-count ${pendingDeadlineCount > 0 ? '!bg-status-warning-bg !text-status-warning-text !border !border-status-warning-border' : ''}`}
             aria-hidden="true"
@@ -704,7 +706,7 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
           className={`ui-workspace-tab ${activeTab === 'hybrid' ? 'is-active' : ''}`}
         >
           <span className="material-symbols-outlined ui-workspace-tab-icon" aria-hidden="true">hub</span>
-          <span>Cổng liên ngành</span>
+          <span>Chặng liên ngành</span>
         </button>
         <button type="button" aria-pressed={activeTab === 'defense'} onClick={() => setActiveTab('defense')} className={`ui-workspace-tab ${activeTab === 'defense' ? 'is-active' : ''}`}>
           <span className="material-symbols-outlined ui-workspace-tab-icon" aria-hidden="true">verified_user</span>
@@ -757,7 +759,7 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
               {/* Active-in-semester Spotlight */}
               {blueprintsLoaded && activeCurrentTemplates.length > 0 && (
                 <section
-                  aria-label="Mẫu cổng đang áp dụng cho học kỳ hiện tại"
+                  aria-label="Mẫu Chặng đang áp dụng cho học kỳ hiện tại"
                   className="rounded-xl border border-status-success-border bg-status-success-bg/35 p-4 shadow-2xs space-y-3"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -797,7 +799,7 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
                                     v{tmpl.version}
                                   </span>
                                   <span className="rounded border border-hairline bg-canvas px-1.5 py-0.5 text-xs font-medium text-ink-soft">
-                                    {tmpl.gatesCount} cổng
+                                    {tmpl.gatesCount} Chặng
                                   </span>
                                 </div>
                                 <div className="mt-0.5 font-mono text-xs text-ink-muted">{tmpl.code}</div>
@@ -836,7 +838,7 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
                               className="inline-flex min-h-9 items-center gap-1 rounded-md bg-primary px-3 py-1 text-xs font-semibold text-white hover:bg-primary-hover"
                             >
                               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">visibility</span>
-                              <span>Xem cấu trúc cổng</span>
+                              <span>Xem cấu trúc Chặng</span>
                             </button>
                           </div>
                         </div>
@@ -851,7 +853,7 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
                   <div className="flex items-start gap-2.5">
                     <span className="material-symbols-outlined mt-0.5 text-[18px]" aria-hidden="true">info</span>
                     <div>
-                      <strong className="block text-sm text-ink">Học kỳ {resolvedPeriodLabel} chưa gắn Mẫu cổng nào đang hiệu lực</strong>
+                      <strong className="block text-sm text-ink">Học kỳ {resolvedPeriodLabel} chưa gắn Mẫu Chặng nào đang hiệu lực</strong>
                       <span>Hãy công bố một mẫu bên dưới rồi chọn gắn vào Khung kế hoạch học vụ (Blueprint) để áp dụng cho các nhóm.</span>
                     </div>
                   </div>
@@ -1003,7 +1005,7 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
                                   v{tmpl.version}
                                 </span>
                                 <span className="rounded border border-hairline bg-canvas px-1.5 py-0.5 text-xs font-medium text-ink-muted">
-                                  {tmpl.gatesCount} cổng
+                                  {tmpl.gatesCount} Chặng
                                 </span>
                               </div>
                               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
@@ -1121,7 +1123,7 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
                                   <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
                                     {isDraft ? 'tune' : 'visibility'}
                                   </span>
-                                  <span>{isDraft ? 'Thiết kế cổng' : 'Xem cổng'}</span>
+                                  <span>{isDraft ? 'Thiết kế Chặng' : 'Xem Chặng'}</span>
                                 </button>
                               </div>
                             </td>
@@ -1181,7 +1183,7 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
                               : '[Chưa dùng] '
                         return (
                           <option key={t.id} value={t.id}>
-                            {prefix}{t.code} · v{t.version} ({t.gatesCount} cổng)
+                            {prefix}{t.code} · v{t.version} ({t.gatesCount} Chặng)
                           </option>
                         )
                       })}
@@ -1378,7 +1380,7 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
                   Chọn đồ án và Chặng đánh giá (Chặng 1, Chặng 2, Chặng 3) để cá nhân hóa tiêu chí, đối chiếu thay đổi và phát hành cho GVHD, Phản biện và Sinh viên.
                 </p>
               </div>
-              <div className="inline-flex rounded-lg border border-hairline bg-canvas p-0.5 text-xs" role="group" aria-label="Chọn cổng Bảng kiểm đồ án">
+              <div className="inline-flex rounded-lg border border-hairline bg-canvas p-0.5 text-xs" role="group" aria-label="Chọn Chặng Bảng kiểm đồ án">
                 {(['G1', 'G2', 'G3'] as const).map(code => (
                   <button
                     key={code}
@@ -1417,7 +1419,7 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
                   if (!Number.isInteger(numericProjectId) || numericProjectId <= 0) {
                     return (
                       <p className="rounded-lg border border-hairline bg-canvas p-3 text-xs text-ink-muted">
-                        Chọn một đồ án có mã định danh hợp lệ để tùy chỉnh Bảng kiểm cổng {checklistGateCode}.
+                        Chọn một đồ án có mã định danh hợp lệ để tùy chỉnh Bảng kiểm Chặng {checklistGateCode}.
                       </p>
                     )
                   }
@@ -1479,14 +1481,14 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
         open={aiDraftOpen}
         onClose={() => setAiDraftOpen(false)}
         title="Soạn nháp Khung Chặng đánh giá bằng AI"
-        description="Tải tệp Đề cương / Lịch học kỳ (PDF, DOCX, XLSX) hoặc mô tả yêu cầu để AI đề xuất các cổng G1..Gn với trọng số 100% và minh chứng theo ngành."
+        description="Tải tệp Đề cương / Lịch học kỳ (PDF, DOCX, XLSX) hoặc mô tả yêu cầu để AI đề xuất các Chặng G1..Gn cùng danh mục minh chứng theo ngành."
         toolMode="REVIEW_GATE_SETUP"
         pageContext="/department/review-gates"
         projectPeriodId={periodId && /^\d+$/.test(periodId) ? Number(periodId) : undefined}
         placeholder="VD: Thiết kế 3 Chặng đánh giá (Chặng 1 khởi tạo & SRS, Chặng 2 thử nghiệm giữa kỳ, Chặng 3 điều kiện bảo vệ) cho đồ án tốt nghiệp chuyên ngành Kỹ thuật phần mềm..."
         starters={[
           {
-            label: 'Khung 3 cổng đơn ngành chuẩn (G1–G3)',
+            label: 'Khung 3 Chặng đơn ngành chuẩn (G1–G3)',
             prompt: 'Đề xuất khung 3 Chặng đánh giá: Chặng 1 (khởi tạo & SRS), Chặng 2 (thiết kế & sản phẩm giữa kỳ), Chặng 3 (nghiệm thu & điều kiện bảo vệ) với đầy đủ yêu cầu minh chứng.',
           },
           {
@@ -1506,7 +1508,7 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
               defaultPeriodId={periodId && /^\d+$/.test(periodId) ? Number(periodId) : undefined}
               onApplied={result => {
                 setAiDraftOpen(false)
-                setNotice(`Đã tạo bản nháp khung cổng "${result.name}" (${result.code}) ở trạng thái DRAFT.`)
+                setNotice(`Đã tạo bản nháp khung Chặng "${result.name}" (${result.code}) ở trạng thái bản nháp.`)
                 void refreshDataSilently().then(() => {
                   setSelectedTemplateId(String(result.templateId))
                   setActiveTab('builder')

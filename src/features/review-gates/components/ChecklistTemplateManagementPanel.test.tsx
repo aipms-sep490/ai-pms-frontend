@@ -46,10 +46,10 @@ describe('ChecklistTemplateManagementPanel (CL-01)', () => {
     fireEvent.change(majorSelect, { target: { value: '10' } })
     expect(majorSelect.value).toBe('10')
 
-    // Edit section, conditionTag, weight on Item 2
+    // Verify no V4 weight input exists; edit section & conditionTag on Item 2
+    expect(screen.queryByLabelText(/Trọng số/i)).toBeNull()
     fireEvent.change(screen.getByLabelText('Nhóm mục 2'), { target: { value: 'Kiến trúc Backend' } })
     fireEvent.change(screen.getByLabelText('Điều kiện áp dụng 2'), { target: { value: 'HAS_API' } })
-    fireEvent.change(screen.getByLabelText('Trọng số 2'), { target: { value: '2' } })
 
     // Switch item 1 to MKT, pick MKT major, then switch back to COMMON -> majorId clears
     fireEvent.change(screen.getByLabelText('Phạm vi 1'), { target: { value: 'MKT' } })
@@ -62,7 +62,7 @@ describe('ChecklistTemplateManagementPanel (CL-01)', () => {
     // User types custom template name -> switching gatePrefix must NOT clobber it
     const nameInput = screen.getByLabelText('Tên mẫu Bảng kiểm') as HTMLInputElement
     fireEvent.change(nameInput, { target: { value: 'Mẫu tùy chỉnh Khoa CNTT' } })
-    fireEvent.change(screen.getByLabelText('Cổng áp dụng'), { target: { value: 'G1' } })
+    fireEvent.change(screen.getByLabelText('Chặng áp dụng'), { target: { value: 'G1' } })
     expect(nameInput.value).toBe('Mẫu tùy chỉnh Khoa CNTT')
 
     fireEvent.click(screen.getByRole('button', { name: 'Lưu mẫu Bảng kiểm Master (Bản nháp)' }))
@@ -78,7 +78,7 @@ describe('ChecklistTemplateManagementPanel (CL-01)', () => {
               majorId: 10,
               section: 'Kiến trúc Backend',
               conditionTag: 'HAS_API',
-              weight: 2,
+              weight: 1,
             }),
           ]),
         }),
