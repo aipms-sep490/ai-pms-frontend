@@ -51,11 +51,27 @@ export function MeetingVideoSection({ meeting, routeBase }: { meeting: MeetingDe
   if (!env.videoMeetingEnabled || !isInApp) return null
 
   const resource = state.status === 'ready' ? state.resource : null
+  const rawDenialReasons = [...new Set(resource?.denialReasons ?? [])]
   const softWindowCodes = new Set(['VIDEO_JOIN_TOO_EARLY', 'VIDEO_JOIN_WINDOW_CLOSED'])
-  const waitingHostCodes = new Set(['VIDEO_SESSION_NOT_LIVE', 'VIDEO_HOST_ONLY_START', 'MEETING_VIDEO_NOT_STARTED'])
-  const windowWarningMessages = (resource?.denialReasons ?? []).filter(code => softWindowCodes.has(code)).map(meetingVideoErrorCode)
-  const waitingMessages = (resource?.denialReasons ?? []).filter(code => waitingHostCodes.has(code)).map(meetingVideoErrorCode)
-  const denialMessages = (resource?.denialReasons ?? []).filter(code => !softWindowCodes.has(code) && !waitingHostCodes.has(code)).map(meetingVideoErrorCode)
+  const waitingHostCodes = new Set([
+    'VIDEO_SESSION_NOT_STARTED',
+    'VIDEO_SESSION_NOT_LIVE',
+    'MEETING_VIDEO_NOT_STARTED',
+  ])
+  // Host-only start/end/recording permissions are not join blockers and must not spam red alerts.
+  const nonJoinPermissionCodes = new Set([
+    'VIDEO_START_FORBIDDEN',
+    'VIDEO_END_FORBIDDEN',
+    'VIDEO_HOST_ONLY_START',
+    'VIDEO_RECORDING_FORBIDDEN',
+  ])
+  const windowWarningMessages = [...new Set(rawDenialReasons.filter(code => softWindowCodes.has(code)).map(meetingVideoErrorCode))]
+  const waitingMessages = [...new Set(rawDenialReasons.filter(code => waitingHostCodes.has(code)).map(meetingVideoErrorCode))]
+  const denialMessages = [...new Set(
+    rawDenialReasons
+      .filter(code => !softWindowCodes.has(code) && !waitingHostCodes.has(code) && !nonJoinPermissionCodes.has(code))
+      .map(meetingVideoErrorCode),
+  )]
   const roomPath = `${routeBase}/meetings/${meeting.id}/video`
   const badge = sessionBadge(resource?.session ?? null)
   const hasActions = Boolean(resource && (resource.capabilities.canStart || resource.capabilities.canJoin))

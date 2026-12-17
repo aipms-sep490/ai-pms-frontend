@@ -34,12 +34,12 @@ const MODULE_LABELS: Record<string, string> = {
   REPORT: 'Công việc & Báo cáo',
   MEETING: 'Lịch họp & Biên bản',
   DELIVERABLE: 'Hạng mục bàn giao',
-  EVALUATION: 'Đánh giá & Chấm điểm',
-  RUBRIC: 'Đánh giá & Chấm điểm',
-  REVIEW: 'Thẩm định cổng',
-  DEFENSE: 'Bảo vệ & Công bố điểm',
-  RESULT: 'Bảo vệ & Công bố điểm',
-  APPEAL: 'Phúc khảo & Điều chỉnh',
+  EVALUATION: 'Tiêu chí & Thẩm định',
+  RUBRIC: 'Tiêu chí & Thẩm định',
+  REVIEW: 'Thẩm định Chặng',
+  DEFENSE: 'Bảo vệ & Kết quả FAP',
+  RESULT: 'Bảo vệ & Kết quả FAP',
+  APPEAL: 'Rà soát & Phản hồi',
   INDUSTRY: 'Chuyên gia doanh nghiệp',
   EXPERT: 'Chuyên gia doanh nghiệp',
   AI: 'Trợ lý AI & Kho tri thức',
@@ -437,7 +437,7 @@ export function AdminRbacPage() {
             </div>
           </div>
 
-          <p className="admin-gap">Các vai trò theo đồ án như trưởng nhóm, giảng viên hướng dẫn và người chấm được cấp qua phân công, không gán tại đây.</p>
+          <p className="admin-gap">Các vai trò theo đồ án như trưởng nhóm, giảng viên hướng dẫn, cố vấn chuyên ngành và giảng viên phản biện Chặng được cấp qua phân công, không gán tại đây.</p>
         </section>
       ) : null}
 

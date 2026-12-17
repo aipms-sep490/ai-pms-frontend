@@ -178,7 +178,7 @@ describe('TaskDetailModal', () => {
       ],
     })
     renderModal()
-    expect(await screen.findByText('Việc lõi Gate (không thể xóa)')).toBeTruthy()
+    expect(await screen.findByText('Việc lõi Chặng (không thể xóa)')).toBeTruthy()
     expect(screen.getByText(/Công việc tiền đề \(phụ thuộc\)/i)).toBeTruthy()
     expect(screen.getByText(/Phải hoàn thành việc tiền đề trước khi bắt đầu/)).toBeTruthy()
     expect(screen.queryByText(/Ảnh hưởng từ công việc tiền nhiệm/i)).toBeNull()

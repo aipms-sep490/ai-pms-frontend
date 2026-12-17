@@ -150,6 +150,23 @@ export function TaskDetailModal({
       busy={mutation.busy}
       onClose={onClose}
       className="app-modal--xl"
+      footer={(
+        <div className="flex w-full flex-wrap items-center justify-between gap-3">
+          <Link
+            to={`${routeBase}/tasks/${taskId}`}
+            className="inline-flex min-h-10 items-center text-sm font-semibold text-primary underline"
+          >
+            Mở trang chi tiết đầy đủ →
+          </Link>
+          <button
+            type="button"
+            className="app-modal__button app-modal__button--primary"
+            onClick={onClose}
+          >
+            Đóng
+          </button>
+        </div>
+      )}
     >
       <div className="space-y-4">
         {/* Badges and actions bar */}
@@ -167,7 +184,7 @@ export function TaskDetailModal({
                   label={`Ưu tiên ${priorityLabels[task.priority ?? '']?.toLowerCase() ?? 'chưa chọn'}`}
                 />
                 {task.isCoreGateTask && (
-                  <StatusBadge tone="info" label="Việc lõi Gate (không thể xóa)" />
+                  <StatusBadge tone="info" label="Việc lõi Chặng (không thể xóa)" />
                 )}
               </>
             )}
@@ -214,7 +231,7 @@ export function TaskDetailModal({
         {task && deleting && mayDelete && (
           <ExConfirm
             title="Xóa công việc này?"
-            description="Công việc sẽ được chuyển sang trạng thái đã xóa (có thể hoàn tác trong 5 giây). Các công việc lõi Gate, đã hoàn thành (DONE), thuộc Sprint đã đóng hoặc đã gắn minh chứng học thuật không thể xóa."
+            description="Công việc sẽ được chuyển sang trạng thái đã xóa (có thể hoàn tác trong 5 giây). Các công việc lõi Chặng, đã hoàn thành (DONE), thuộc Sprint đã đóng hoặc đã gắn minh chứng học thuật không thể xóa."
             busy={mutation.busy}
             onCancel={() => setDeleting(false)}
             onConfirm={() => {
@@ -571,23 +588,6 @@ export function TaskDetailModal({
             </div>
           </>
         ) : null}
-
-        {/* Modal Footer */}
-        <div className="flex flex-wrap items-center justify-between border-t border-hairline pt-4">
-          <Link
-            to={`${routeBase}/tasks/${taskId}`}
-            className="inline-flex min-h-10 items-center text-sm font-semibold text-primary underline"
-          >
-            Mở trang chi tiết đầy đủ →
-          </Link>
-          <button
-            type="button"
-            className="app-modal__button app-modal__button--primary"
-            onClick={onClose}
-          >
-            Đóng
-          </button>
-        </div>
       </div>
     </Modal>
   )

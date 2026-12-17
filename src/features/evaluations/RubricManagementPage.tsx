@@ -228,12 +228,16 @@ export function RubricManagementPage({ readOnly = false }: { readOnly?: boolean 
     } catch { if (request === selectionRequest.current) setError('Không thể tải bộ tiêu chí này.') }
     finally { if (request === selectionRequest.current) setDetailLoading(false) }
   }, [])
+  const activeRubrics = useMemo(
+    () => rubrics.filter(item => !/\[V4\]|chấm nguội/i.test(`${item.code} ${item.name}`)),
+    [rubrics],
+  )
   useEffect(() => {
-    if (!initialSelectionDone && !loading && rubrics.length && !creating && !selected) {
+    if (!initialSelectionDone && !loading && activeRubrics.length && !creating && !selected) {
       setInitialSelectionDone(true)
-      void select((rubrics.find(item => item.status === 'PUBLISHED') ?? rubrics[0]).id)
+      void select((activeRubrics.find(item => item.status === 'PUBLISHED') ?? activeRubrics[0]).id)
     }
-  }, [initialSelectionDone, loading, rubrics, creating, selected, select])
+  }, [initialSelectionDone, loading, activeRubrics, creating, selected, select])
   const newDraft = () => { ++selectionRequest.current; setDetailLoading(false); setCreating(true); setSelected(null); setCode(''); setName(''); setDescription(''); setScopeFields(rubricScope()); setCriteria([newCriterion()]); setExpandedCriteria({}); setModalCriterionPath(null); setDepartmentId(0); setSemesterId(0); setPreview(false); setError(null) }
   const dirty = creating
     ? Boolean(code || name || description || departmentId || semesterId || Object.values(scopeFields).some(value => value != null) || JSON.stringify(stripUids(criteria)) !== JSON.stringify(stripUids([newCriterion()])))
@@ -249,14 +253,14 @@ export function RubricManagementPage({ readOnly = false }: { readOnly?: boolean 
 
   const filteredRubrics = useMemo(() => {
     const q = listSearch.trim().toLowerCase()
-    return rubrics.filter(item => {
+    return activeRubrics.filter(item => {
       if (deptFilter && String(item.departmentId) !== deptFilter) return false
       if (semesterFilter && String(item.academicSemesterId) !== semesterFilter) return false
       if (stageFilter && item.evaluationStage !== stageFilter) return false
       if (q && !`${item.code} ${item.name} v${item.version}`.toLowerCase().includes(q)) return false
       return true
     })
-  }, [rubrics, listSearch, deptFilter, semesterFilter, stageFilter])
+  }, [activeRubrics, listSearch, deptFilter, semesterFilter, stageFilter])
 
   const rubricPager = useClientPagination(filteredRubrics, 10)
   const useServerPaging = total > rubrics.length && total > pageSize

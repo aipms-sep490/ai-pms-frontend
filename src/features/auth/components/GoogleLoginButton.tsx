@@ -126,7 +126,16 @@ export function GoogleLoginButton({ purpose = 'LOGIN', currentPassword = '', onL
   }, [acceptExternalLogin, navigate, attempt, purpose, currentPassword, onLinked, location.state])
 
   return <div className="auth-google">
-    <div ref={host} hidden={busy || Boolean(error)} aria-label={purpose === 'LINK' ? 'Liên kết tài khoản Google' : 'Đăng nhập với Google'} />
+    <div className="auth-google-surface" hidden={busy || Boolean(error)}>
+      <div ref={host} className="auth-google-host" aria-label={purpose === 'LINK' ? 'Liên kết tài khoản Google' : 'Đăng nhập với Google'} />
+      {!loading && !busy && !error && (
+        <p className="auth-google-hint">
+          {purpose === 'LINK'
+            ? 'Nếu nút Google chưa hiển thị, hãy tạm tắt trình chặn nội dung cho trang này hoặc bấm Thử lại.'
+            : 'Nếu nút Google bị trình duyệt chặn hiển thị, bạn có thể đăng nhập bằng email & mật khẩu phía trên.'}
+        </p>
+      )}
+    </div>
     {busy && <p className="auth-google-status" role="status">{purpose === 'LINK' ? 'Đang liên kết tài khoản Google…' : 'Đang xác thực tài khoản Google…'}</p>}
     {loading && <p className="auth-google-status" role="status">Đang tải đăng nhập Google…</p>}
     {error && (

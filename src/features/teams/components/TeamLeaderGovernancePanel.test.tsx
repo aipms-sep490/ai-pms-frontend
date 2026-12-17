@@ -66,7 +66,7 @@ describe('TeamLeaderGovernancePanel (CL-06 mid-semester withdrawal)', () => {
     )
 
     const withdrawBtn = await screen.findByRole('button', {
-      name: 'Đánh dấu rút học (Miễn trừ Gate/Cold) cho Trần Thị B',
+      name: 'Đánh dấu rút học (Miễn trừ Chặng & Hồ sơ cuối kỳ) cho Trần Thị B',
     })
     fireEvent.click(withdrawBtn)
 
@@ -86,8 +86,10 @@ describe('TeamLeaderGovernancePanel (CL-06 mid-semester withdrawal)', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Xác nhận đánh dấu rút học giữa kỳ?' })
     expect(dialog.textContent).toContain('Trần Thị B')
-    expect(dialog.textContent).toContain('WAIVED_WITHDRAWN')
-    expect(dialog.textContent).toContain('LeftAt')
+    expect(dialog.textContent).toContain('Miễn nộp (SV đã rút)')
+    expect(dialog.textContent).toContain('Ghi nhận rời nhóm')
+    expect(dialog.textContent).not.toContain('WAIVED_WITHDRAWN')
+    expect(dialog.textContent).not.toContain('Gate & Cold')
 
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đánh dấu rút học' }))
 
@@ -154,7 +156,7 @@ describe('TeamLeaderGovernancePanel (CL-06 mid-semester withdrawal)', () => {
     )
 
     fireEvent.click(await screen.findByRole('button', {
-      name: 'Đánh dấu rút học (Miễn trừ Gate/Cold) cho Trần Thị B',
+      name: 'Đánh dấu rút học (Miễn trừ Chặng & Hồ sơ cuối kỳ) cho Trần Thị B',
     }))
     fireEvent.change(screen.getByLabelText('Lý do rút học giữa kỳ'), {
       target: { value: 'Sinh viên rút môn hợp lệ theo quyết định Khoa.' },

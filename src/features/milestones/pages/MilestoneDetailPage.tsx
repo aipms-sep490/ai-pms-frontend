@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
 import { Modal } from '../../../components/ui/Modal'
-import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { SubnavLinkTabs } from '../../../components/ui/SubnavTabs'
 import { useExecutionAccess } from '../../execution/context/ExecutionAccessContext'
 import { ExecutionPage, ExConfirm, ExIcon, ExProgress, ExState } from '../../execution/execution-ui'
@@ -16,6 +15,11 @@ import { useMilestoneExecutionCapabilities } from '../../execution/hooks/useMile
 import { canUseMilestoneExecutionAction, canUseProjectExecutionAction } from '../../execution/execution-authority'
 
 type MilestoneSort = 'order' | 'due_asc' | 'progress_desc' | 'progress_asc'
+
+function isBoxVotingMilestone(item: MilestoneDto) {
+  const haystack = `${item.title} ${item.description ?? ''}`
+  return /\bbox\s*voting\b|đánh giá chéo|bỏ phiếu\s*box/i.test(haystack)
+}
 
 function isTasksFullyDoneButUnclosed(item: MilestoneDto, itemProgress?: MilestoneProgressDto) {
   return Boolean(
@@ -160,8 +164,11 @@ export function MilestoneDetailPage() {
     const needle = search.trim().toLowerCase()
     const list = milestones.filter((item) => {
       const itemProgress = progressMap.get(item.id)
+      const readyToClose = isTasksFullyDoneButUnclosed(item, itemProgress)
       if (statusFilter === 'READY_TO_CLOSE') {
-        if (!isTasksFullyDoneButUnclosed(item, itemProgress)) return false
+        if (!readyToClose) return false
+      } else if (statusFilter === 'IN_PROGRESS' || statusFilter === 'PLANNED') {
+        if (readyToClose || item.status !== statusFilter) return false
       } else if (statusFilter !== 'ALL' && item.status !== statusFilter) {
         return false
       }
@@ -177,11 +184,20 @@ export function MilestoneDetailPage() {
     })
   }, [milestones, progressMap, search, statusFilter, sortBy])
 
+  const inProgressExclusiveCount = useMemo(
+    () => milestones.filter(m => m.status === 'IN_PROGRESS' && !isTasksFullyDoneButUnclosed(m, progressMap.get(m.id))).length,
+    [milestones, progressMap],
+  )
+  const plannedExclusiveCount = useMemo(
+    () => milestones.filter(m => m.status === 'PLANNED' && !isTasksFullyDoneButUnclosed(m, progressMap.get(m.id))).length,
+    [milestones, progressMap],
+  )
+
   const statusTabs = useMemo(() => {
     const base = [
       { value: 'ALL', label: 'Tất cả', count: milestones.length },
-      { value: 'IN_PROGRESS', label: 'Đang thực hiện', count: milestones.filter(m => m.status === 'IN_PROGRESS').length },
-      { value: 'PLANNED', label: 'Chưa bắt đầu', count: milestones.filter(m => m.status === 'PLANNED').length },
+      { value: 'IN_PROGRESS', label: 'Đang thực hiện', count: inProgressExclusiveCount },
+      { value: 'PLANNED', label: 'Chưa bắt đầu', count: plannedExclusiveCount },
       { value: 'COMPLETED', label: 'Hoàn thành', count: completedCount },
     ]
     if (readyToCloseCount > 0) {
@@ -192,7 +208,7 @@ export function MilestoneDetailPage() {
       base.push({ value: 'CANCELLED', label: 'Đã hủy', count: cancelledCount })
     }
     return base
-  }, [milestones, completedCount, readyToCloseCount])
+  }, [milestones, completedCount, readyToCloseCount, inProgressExclusiveCount, plannedExclusiveCount])
 
   const title = selected?.title ?? 'Mốc đồ án'
   const selectedStatusInfo = selected ? milestoneStatusDisplay(selected, stats) : null
@@ -298,7 +314,15 @@ export function MilestoneDetailPage() {
           <>
             <section className="ex-panel">
               <div className="ex-panel-heading">
-                <h2>Thông tin mốc</h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2>Thông tin mốc</h2>
+                  {isBoxVotingMilestone(selected) && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary-subtle px-2.5 py-0.5 text-xs font-semibold text-primary">
+                      <span className="material-symbols-outlined text-[14px]" aria-hidden="true">how_to_vote</span>
+                      Box Voting
+                    </span>
+                  )}
+                </div>
                 {selectedStatusInfo && (
                   <span className={`ex-badge ${selectedStatusInfo.badgeClass}`}>{selectedStatusInfo.label}</span>
                 )}
@@ -381,15 +405,27 @@ export function MilestoneDetailPage() {
         )
       ) : (
         <>
-          <div className="mb-5">
-            <StatTileRow
-              tiles={[
-                { icon: 'flag', label: 'Tổng mốc đồ án', value: milestones.length, caption: 'Toàn bộ lộ trình các giai đoạn', hero: true },
-                { icon: 'pending_actions', label: 'Đang thực hiện', value: milestones.filter(m => m.status === 'IN_PROGRESS').length, caption: readyToCloseCount > 0 ? `${readyToCloseCount} mốc đã xong 100% việc, sẵn sàng chốt` : 'Các mốc đang mở công việc', tone: 'info' },
-                { icon: 'task_alt', label: 'Đã hoàn thành', value: completedCount, caption: 'Các mốc đã chốt hoàn tất', tone: 'success' },
-                { icon: 'event_note', label: 'Chưa bắt đầu', value: milestones.filter(m => m.status === 'PLANNED').length, caption: 'Kế hoạch cho giai đoạn tiếp theo', tone: 'neutral' },
-              ]}
-            />
+          <div className="ws-metric-strip" role="list" aria-label="Tổng quan mốc đồ án">
+            <div className="ws-metric-strip__item" data-tone="primary" role="listitem">
+              <span className="ws-metric-strip__label">Tổng mốc đồ án</span>
+              <span className="ws-metric-strip__value">{milestones.length}</span>
+              <span className="ws-metric-strip__sub">Lộ trình các giai đoạn</span>
+            </div>
+            <div className="ws-metric-strip__item" role="listitem">
+              <span className="ws-metric-strip__label">Đang thực hiện</span>
+              <span className="ws-metric-strip__value">{inProgressExclusiveCount}</span>
+              <span className="ws-metric-strip__sub">{readyToCloseCount > 0 ? `${readyToCloseCount} mốc đã xong 100% việc` : 'Đang triển khai'}</span>
+            </div>
+            <div className="ws-metric-strip__item" data-tone="success" role="listitem">
+              <span className="ws-metric-strip__label">Đã hoàn thành</span>
+              <span className="ws-metric-strip__value">{completedCount}</span>
+              <span className="ws-metric-strip__sub">Các mốc đã chốt</span>
+            </div>
+            <div className="ws-metric-strip__item" role="listitem">
+              <span className="ws-metric-strip__label">Chưa bắt đầu</span>
+              <span className="ws-metric-strip__value">{plannedExclusiveCount}</span>
+              <span className="ws-metric-strip__sub">Kế hoạch tiếp theo</span>
+            </div>
           </div>
           <section className="ex-panel" aria-label="Kế hoạch các mốc">
           <div className="ex-panel-heading">
@@ -494,7 +530,15 @@ export function MilestoneDetailPage() {
                     <Link className="ex-milestone-row" to={`${routeBase}/milestones/${item.id}`}>
                       <span className="ex-milestone-number">{String(planIndex + 1).padStart(2, '0')}</span>
                       <div className="min-w-0">
-                        <h3 className="text-sm font-semibold text-ink">{item.title}</h3>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <h3 className="text-sm font-semibold text-ink">{item.title}</h3>
+                          {isBoxVotingMilestone(item) && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary-subtle px-2 py-0.5 text-xs font-semibold text-primary">
+                              <span className="material-symbols-outlined text-[13px]" aria-hidden="true">how_to_vote</span>
+                              Box Voting
+                            </span>
+                          )}
+                        </div>
                         <p className="ex-milestone-desc">
                           {item.description?.trim() || 'Chưa có mô tả chi tiết cho mốc này.'}
                         </p>

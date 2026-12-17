@@ -49,12 +49,16 @@ export interface ReferenceRubricCriterionDto {
   weightPercent: number
   maxScore: number
   sortOrder: number
+  isIntegration?: boolean | null
+  is_integration?: boolean | null
 }
 
 export interface ReferenceRubricDto {
   id: number
+  code?: string | null
   name: string
   description?: string | null
+  evaluationStage?: string | null
   departmentId: number
   majorId?: number | null
   status: string

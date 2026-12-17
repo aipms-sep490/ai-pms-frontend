@@ -249,10 +249,15 @@ function AuthenticatedProfile({ session, status, error, refreshProfile, updatePr
         <section className="workspace-surface flex h-full flex-col gap-5 p-5 sm:p-6 xl:col-span-8" aria-label="Thông tin chi tiết và học vụ">
           <div>
             <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Thông tin liên hệ</h3>
-            <div className={`mt-3 grid grid-cols-1 gap-3 ${!isPureStudent ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
-              <div className="rounded-xl border border-hairline/80 bg-canvas/65 px-4 py-3">
+            <div className={`mt-3 grid grid-cols-1 gap-3 ${!isPureStudent ? 'sm:grid-cols-2 lg:grid-cols-[minmax(220px,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]' : 'sm:grid-cols-[minmax(220px,1.4fr)_minmax(0,1fr)]'}`}>
+              <div className="min-w-0 rounded-xl border border-hairline/80 bg-canvas/65 px-4 py-3">
                 <span className="block text-xs text-ink-muted">Email đăng nhập</span>
-                <strong className="mt-1 block break-all font-mono text-xs font-semibold text-ink sm:text-sm">{session.user.email}</strong>
+                <strong
+                  className="mt-1 block truncate font-mono text-xs font-semibold text-ink sm:text-sm"
+                  title={session.user.email}
+                >
+                  {session.user.email}
+                </strong>
               </div>
               <div className="rounded-xl border border-hairline/80 bg-canvas/65 px-4 py-3">
                 <span className="block text-xs text-ink-muted">Số điện thoại</span>

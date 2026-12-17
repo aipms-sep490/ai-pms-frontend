@@ -111,7 +111,7 @@ describe('ReviewGateGovernancePage (Academic Review Gates Vertical Slice)', () =
     expect(screen.getAllByText(/System Design & Prototype/)[0]).toBeTruthy()
 
     // Add a new gate
-    const addGateBtn = screen.getByRole('button', { name: '＋ Thêm Gate' })
+    const addGateBtn = screen.getByRole('button', { name: '＋ Thêm Chặng' })
     fireEvent.click(addGateBtn)
 
     expect(screen.getByText('Review 5 (Bản nháp)')).toBeTruthy()
@@ -171,7 +171,7 @@ describe('ReviewGateGovernancePage (Academic Review Gates Vertical Slice)', () =
     )
 
     await screen.findByText('IT Capstone – Review 1–4')
-    fireEvent.click(screen.getByRole('button', { name: 'Cổng liên ngành' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Chặng liên ngành' }))
 
     expect(await screen.findByText('Điều phối thẩm định các phân nhánh chuyên môn liên ngành')).toBeTruthy()
     expect(screen.getByText('CHỜ THẨM ĐỊNH CÁC NGÀNH')).toBeTruthy()
@@ -481,7 +481,7 @@ describe('ReviewGateGovernancePage (Academic Review Gates Vertical Slice)', () =
       expect(screen.getByText(/Hiển thị 1\//)).toBeTruthy()
 
       // Open Builder from spotlight and verify template switcher & active badge
-      fireEvent.click(screen.getByRole('button', { name: /Xem cấu trúc cổng/ }))
+      fireEvent.click(screen.getByRole('button', { name: /Xem cấu trúc Chặng/ }))
       expect(await screen.findByLabelText('Chuyển nhanh mẫu tiến trình')).toBeTruthy()
       expect(screen.getByText(/Đang áp dụng \(Liên ngành IT × MKT · Đơn ngành CNTT\)/)).toBeTruthy()
     } finally {

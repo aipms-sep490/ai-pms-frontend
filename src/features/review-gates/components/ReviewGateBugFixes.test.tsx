@@ -152,10 +152,10 @@ describe('Review Gate fixes regression (Bugs 1-5)', () => {
     render(<StudentReviewTimeline timeline={timeline} isLeader={false} onSubmitRevision={vi.fn()} />)
 
     // Partial approval progress shown for 1/2
-    expect(screen.getByText('1/2 phản biện đã chấp thuận')).toBeTruthy()
-    expect(screen.getByText('Đang chờ phản biện còn lại')).toBeTruthy()
+    expect(screen.getByText('1/2 đã duyệt')).toBeTruthy()
+    expect(screen.getByText('Chờ phản biện còn lại')).toBeTruthy()
     // Full approval progress shown for 2/2 and BOTH comments rendered
-    expect(screen.getByText('✓ Chấp thuận (2/2)')).toBeTruthy()
+    expect(screen.getByText('Chấp thuận (2/2)')).toBeTruthy()
     expect(screen.getByText('Nhận xét của phản biện 1')).toBeTruthy()
     expect(screen.getByText('Nhận xét của phản biện 2')).toBeTruthy()
   })
@@ -290,7 +290,7 @@ describe('Review Gate fixes regression (Bugs 1-5)', () => {
     // Green confirmation banner shown with round number and progress chip
     expect(screen.getByRole('status')).toBeTruthy()
     expect(screen.getByText(/Đã gửi gói hồ sơ thẩm định Vòng 1 — đang chờ Hội đồng Phản biện duyệt/)).toBeTruthy()
-    expect(screen.getByText('0/1 minh chứng bắt buộc đã duyệt')).toBeTruthy()
+    expect(screen.getByText('0/1 bắt buộc đạt')).toBeTruthy()
 
     // Submit button is locked/replaced so student cannot spam Round 2/3
     expect(screen.queryByRole('button', { name: /Gửi hồ sơ thẩm định/ })).toBeNull()

@@ -86,15 +86,41 @@ function ReviewContent({ projectId, versionId, versionNumber, onClose }: { proje
   </Modal>
 }
 
+function qualitativeReadinessLabel(readiness?: string | null): string {
+  const map: Record<string, string> = {
+    COMPLETE_SECTION: 'Đủ mục',
+    READY: 'Đủ mục',
+    PASS: 'Đủ mục',
+    MET: 'Đủ mục',
+    NEEDS_REVIEW: 'Cần rà soát',
+    PARTIAL: 'Cần rà soát',
+    PARTIALLY_MET: 'Cần rà soát',
+    NEEDS_REVISION: 'Cần rà soát',
+    NEEDS_WORK: 'Cần rà soát',
+    NOT_FOUND: 'Chưa thấy',
+    MISSING: 'Chưa thấy',
+    UNMET: 'Chưa thấy',
+    NOT_READY: 'Chưa thấy',
+    INSUFFICIENT_EVIDENCE: 'Chưa thấy',
+  }
+  return (readiness && map[readiness.toUpperCase()]) || 'Cần rà soát'
+}
+
 export function DeliverableAiReviewResult({ result }: { result: DeliverableReviewResponse }) {
   return <section className="space-y-4" aria-label="Kết quả kiểm tra">
     <div className="rounded-lg border border-hairline bg-canvas p-3">
-      <h3 className="font-semibold">{result.insufficientEvidence ? 'Chưa đủ căn cứ' : result.generationStatus === 'FALLBACK' ? 'Kết quả sơ bộ (fallback)' : `Mức độ đáp ứng nội dung: ${result.readinessPercent}%`}</h3>
+      <h3 className="font-semibold">
+        {result.insufficientEvidence
+          ? 'Chưa đủ căn cứ'
+          : result.generationStatus === 'FALLBACK'
+            ? 'Kết quả sơ bộ (dự phòng)'
+            : `Đánh giá định tính: ${qualitativeReadinessLabel(result.readiness)}`}
+      </h3>
       <p className="mt-1 text-sm">{result.summary}</p>
     </div>
     {result.criteria.map(c => <article key={c.criterionId} className="rounded-lg border border-hairline p-3">
       <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">{c.criterionName}</h4>
-        <span className="ex-badge">{({ PASS: 'Đạt', PARTIAL: 'Một phần', MISSING: 'Thiếu' } as Record<string, string>)[c.status] ?? 'Chưa xác định'}</span></div>
+        <span className="ex-badge">{qualitativeReadinessLabel(c.status)}</span></div>
       {c.findings.map((item, i) => <p key={i} className="mt-2 text-sm text-ink-soft">{item}</p>)}
       {c.missingEvidence.map((item, i) => <p key={i} className="mt-1 text-sm text-status-warning-text">Minh chứng: {item}</p>)}
       {c.suggestions.map((item, i) => <p key={i} className="mt-1 text-sm text-primary">Gợi ý: {item}</p>)}
