@@ -8,7 +8,9 @@ for (const width of [390, 768, 1280, 1440]) {
     await page.goto('/e2e/fe1-preview.html')
     await page.evaluate(() => document.fonts.ready)
     await expect(page.getByText('Kiểm thử luồng nhóm và báo cáo', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: /Bộ lọc/ }).click()
     await expect(page.getByRole('combobox', { name: 'Người phụ trách' })).toContainText('Thành viên chưa có task')
+    await page.keyboard.press('Escape')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await page.screenshot({ path: `logs/leader-tasks-${width}.png`, fullPage: true })
     expect(errors).toEqual([])
@@ -22,7 +24,7 @@ test('denied capability hides task creation', async ({ page }) => {
 test('readonly supervisor cannot drag a task', async ({ page }) => {
   await page.goto('/e2e/fe1-preview.html?scenario=readonly')
   await page.getByRole('button', { name: 'Bảng Kanban' }).click()
-  await expect(page.getByText(/Bảng công việc chỉ xem/)).toBeVisible()
+  await expect(page.getByText(/^Chỉ xem$/)).toBeVisible()
   expect(await page.locator('[draggable="true"]').count()).toBe(0)
 })
 test('service failure offers retry without false empty success', async ({ page }) => {

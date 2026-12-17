@@ -380,12 +380,12 @@ export function TopHeader({
           {!pendingStudent && teamLabel.trim() ? (
             <>
               <span className="font-medium text-ink-muted hidden sm:inline shrink-0 truncate max-w-[180px]">{teamLabel}</span>
-              <span aria-hidden="true" className="material-symbols-outlined text-[15px] text-ink-muted hidden sm:inline shrink-0">chevron_right</span>
+              <span aria-hidden="true" className="text-line-strong hidden sm:inline shrink-0 select-none font-semibold">›</span>
             </>
           ) : selectedSemester?.code ? (
             <>
               <span className="font-mono text-xs font-semibold text-ink-muted hidden sm:inline shrink-0">{selectedSemester.code}</span>
-              <span aria-hidden="true" className="material-symbols-outlined text-[15px] text-ink-muted hidden sm:inline shrink-0">chevron_right</span>
+              <span aria-hidden="true" className="text-line-strong hidden sm:inline shrink-0 select-none font-semibold">›</span>
             </>
           ) : null}
           <span className="text-ink font-semibold truncate max-w-[200px] sm:max-w-xs md:max-w-none">

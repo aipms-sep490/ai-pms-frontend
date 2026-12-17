@@ -22,7 +22,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 14px;
+  gap: 8px 10px;
   min-height: 44px;
   min-width: 0;
 }
@@ -31,7 +31,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 12px;
+  gap: 8px 10px;
   min-width: 0;
 }
 
@@ -86,10 +86,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 4px;
   height: 30px;
   min-height: 30px;
-  padding: 0 11px;
+  padding: 0 9px;
   border: 0;
   border-radius: 9px;
   background-color: transparent;
@@ -125,7 +125,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   margin-left: auto;
   min-width: 0;
 }
@@ -134,12 +134,12 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  width: clamp(168px, 16vw, 232px);
+  width: clamp(144px, 12vw, 178px);
   transition: width 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tb-search-pill:focus-within {
-  width: clamp(204px, 20vw, 268px);
+  width: clamp(188px, 17vw, 240px);
 }
 
 .tb-search-pill__icon {
@@ -586,7 +586,7 @@
 
 .task-board-scroll {
   display: grid;
-  gap: 14px;
+  gap: 10px;
   max-width: 100%;
   overflow-x: auto;
   padding: 2px 2px 16px;
@@ -595,11 +595,20 @@
 }
 
 .task-board-scroll--5 {
-  grid-template-columns: repeat(5, minmax(226px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .task-board-scroll--6 {
-  grid-template-columns: repeat(6, minmax(214px, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+@media (max-width: 1220px) {
+  .task-board-scroll--5 {
+    grid-template-columns: repeat(5, minmax(214px, 1fr));
+  }
+  .task-board-scroll--6 {
+    grid-template-columns: repeat(6, minmax(206px, 1fr));
+  }
 }
 
 .task-board-scroll:focus-visible {
@@ -612,7 +621,7 @@
   flex-direction: column;
   min-width: 0;
   min-height: 440px;
-  padding: 12px 10px;
+  padding: 10px 8px;
   border: 1px solid transparent;
   border-radius: 16px;
   background-color: var(--studio-lane-bg);
