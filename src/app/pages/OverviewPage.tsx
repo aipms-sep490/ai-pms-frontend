@@ -1,37 +1,24 @@
-import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { StatusBadge } from '../../components/ui/StatusBadge'
-import { StudentJourneyHero } from '../../features/dashboard/components'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { StudentJourneyHero, type HeroKpiMetrics, type Journey15WeekStep } from '../../features/dashboard/components'
 import { StudentDashboardSummary } from '../../features/dashboard/components/StudentDashboardSummary'
 import { StudentBroadcastChecklistCard } from '../../features/dashboard/components/StudentBroadcastChecklistCard'
 import { useStudentJourney } from '../context'
-import { resolveStudentNextAction } from '../../features/auth/utils/resolve-student-next-action'
-import { getActivePrimaryAssignment } from '../../features/projects/utils/project-resolution.utils'
 import { PageLoading } from '../../components/ui/PageLoading'
 import { env } from '../config/env'
 import { getProjectProgressAnalysis, type ProjectProgressAnalysis } from '../../features/ai/ai-api'
 import { getFinalHandoverLockStatus, type FinalHandoverLockStatusDto } from '../../features/final-submission/final-submission-api'
 import { getStudentReviewTimeline } from '../../features/review-gates/api/review-gates-api'
 import type { StudentReviewTimelineDto } from '../../features/review-gates/types/review-gates.types'
-import { displayLabel } from '../../components/ui/display-label'
 import '../../features/dashboard/components/student-home-v4.css'
 
-const journey15WeekSteps = [
+const journey15WeekSteps: readonly Journey15WeekStep[] = [
   { label: 'Lập nhóm & Đề cương', weeks: 'T1–2', detail: 'Thành lập nhóm & duyệt đề cương', route: '/team' },
   { label: 'Chặng 1 & 2', weeks: 'T4–9', detail: 'Thực thi & góp ý Chặng', route: '/project/stages' },
   { label: 'Chặng 3', weeks: 'T11', detail: 'Xét điều kiện bảo vệ', route: '/project/stages' },
   { label: 'Mốc 4 & Đánh giá chéo', weeks: 'T12', detail: 'Phân bổ đóng góp nội bộ', route: '/project/peer-contribution' },
-  { label: 'Xác nhận cuối', weeks: 'T13', detail: 'Cố vấn MKT → GVHD chính', route: '/project/final-handover' },
-  { label: 'EduNext & FAP', weeks: 'T14–15', detail: 'Nộp EduNext & xem kết quả FAP', route: '/project/result' },
+  { label: 'Xác nhận cuối', weeks: 'T13', detail: 'Cố vấn chuyên ngành → GVHD chính', route: '/project/final-handover' },
+  { label: 'Nộp EduNext & FAP', weeks: 'T14–15', detail: 'Nộp EduNext & xem kết quả FAP', route: '/project/result' },
 ] as const
-
-const riskTone = (level: string | undefined): 'danger' | 'warning' | 'success' | 'info' => {
-  const key = (level ?? '').toUpperCase()
-  if (key === 'HIGH' || key === 'CRITICAL' || key === 'SEVERE') return 'danger'
-  if (key === 'MEDIUM' || key === 'MODERATE') return 'warning'
-  if (key === 'LOW') return 'success'
-  return 'info'
-}
 
 export function resolveJourney15WeekStepIndex(params: {
   journeyState: string
@@ -88,38 +75,87 @@ export function resolveJourney15WeekStepIndex(params: {
 }
 
 export function OverviewPage() {
-  const { journeyState, error, project, assignments, isLoading } = useStudentJourney()
-  const navigate = useNavigate()
-  const [riskState, setRiskState] = useState<{ projectId: number; data: ProjectProgressAnalysis | null } | null>(null)
-  const [handoverState, setHandoverState] = useState<{ projectId: number; data: FinalHandoverLockStatusDto | null } | null>(null)
-  const [timelineState, setTimelineState] = useState<{ projectId: number; data: StudentReviewTimelineDto | null } | null>(null)
+  const { journeyState, error, project, team, semester, profile, isLoading } = useStudentJourney()
+  const [refreshSeq, setRefreshSeq] = useState(0)
+  const [riskState, setRiskState] = useState<{ requestKey: string; data: ProjectProgressAnalysis | null } | null>(null)
+  const [handoverState, setHandoverState] = useState<{ requestKey: string; data: FinalHandoverLockStatusDto | null } | null>(null)
+  const [timelineState, setTimelineState] = useState<{
+    requestKey: string
+    loaded: boolean
+    data: StudentReviewTimelineDto | null
+  } | null>(null)
+  const [summaryMetrics, setSummaryMetrics] = useState<{ projectId: number; metrics: HeroKpiMetrics } | null>(null)
 
   const projectId = project?.id ?? 0
   const normalizedStatus = (project?.status ?? '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase()
-  const riskAnalysis = projectId && riskState?.projectId === projectId ? riskState.data : null
-  const handoverStatus = projectId && handoverState?.projectId === projectId ? handoverState.data : null
-  const reviewTimeline = projectId && timelineState?.projectId === projectId ? timelineState.data : null
+  const shouldFetchTimeline = Boolean(
+    projectId && ['ACTIVE', 'FINALSUBMISSION', 'EVALUATION', 'COMPLETED', 'ARCHIVED'].includes(normalizedStatus),
+  )
+  const requestKey = `${projectId}:${normalizedStatus}:${refreshSeq}`
+
+  const riskAnalysis = projectId && riskState?.requestKey === requestKey ? riskState.data : null
+  const handoverStatus = projectId && handoverState?.requestKey === requestKey ? handoverState.data : null
+  const reviewTimeline = projectId && timelineState?.requestKey === requestKey ? timelineState.data : null
+  const timelineLoaded = !shouldFetchTimeline || Boolean(projectId && timelineState?.requestKey === requestKey && timelineState.loaded)
 
   useEffect(() => {
     if (!projectId) return
     const controller = new AbortController()
     if (env.aiProgressRiskEnabled && ['ACTIVE', 'FINALSUBMISSION'].includes(normalizedStatus)) {
       void getProjectProgressAnalysis(projectId, controller.signal)
-        .then((res) => { if (!controller.signal.aborted) setRiskState({ projectId, data: res }) })
-        .catch(() => { if (!controller.signal.aborted) setRiskState({ projectId, data: null }) })
+        .then((res) => { if (!controller.signal.aborted) setRiskState({ requestKey, data: res }) })
+        .catch(() => { if (!controller.signal.aborted) setRiskState({ requestKey, data: null }) })
     }
     if (['ACTIVE', 'FINALSUBMISSION', 'EVALUATION'].includes(normalizedStatus)) {
       void getFinalHandoverLockStatus(projectId, controller.signal)
-        .then((res) => { if (!controller.signal.aborted) setHandoverState({ projectId, data: res }) })
-        .catch(() => { if (!controller.signal.aborted) setHandoverState({ projectId, data: null }) })
+        .then((res) => { if (!controller.signal.aborted) setHandoverState({ requestKey, data: res }) })
+        .catch(() => { if (!controller.signal.aborted) setHandoverState({ requestKey, data: null }) })
     }
-    if (['ACTIVE', 'FINALSUBMISSION', 'EVALUATION', 'COMPLETED', 'ARCHIVED'].includes(normalizedStatus)) {
+    if (shouldFetchTimeline) {
       void getStudentReviewTimeline(String(projectId), controller.signal)
-        .then((res) => { if (!controller.signal.aborted) setTimelineState({ projectId, data: res }) })
-        .catch(() => { if (!controller.signal.aborted) setTimelineState({ projectId, data: null }) })
+        .then((res) => { if (!controller.signal.aborted) setTimelineState({ requestKey, loaded: true, data: res }) })
+        .catch(() => { if (!controller.signal.aborted) setTimelineState({ requestKey, loaded: true, data: null }) })
     }
     return () => controller.abort()
-  }, [projectId, normalizedStatus])
+  }, [projectId, normalizedStatus, shouldFetchTimeline, requestKey])
+
+  const handleRefreshExternal = useCallback(() => {
+    setRefreshSeq((seq) => seq + 1)
+  }, [])
+
+  const handleMetricsComputed = useCallback(
+    (metrics: HeroKpiMetrics) => {
+      if (!projectId) return
+      setSummaryMetrics({ projectId, metrics })
+    },
+    [projectId],
+  )
+
+  const heroKpiMetrics = useMemo<HeroKpiMetrics | null>(() => {
+    if (!projectId) return null
+    const gates = reviewTimeline?.gates ?? []
+    const allRequirements = gates.flatMap((g) => g.requirements ?? [])
+    const acceptedRequirements = allRequirements.filter((r) => r.verificationStatus === 'ACCEPTED').length
+    const totalRequirements = allRequirements.length
+    const reported = summaryMetrics?.projectId === projectId ? summaryMetrics.metrics : null
+
+    const currentGateCode = reviewTimeline?.currentGateCode ?? reported?.currentGateCode ?? null
+    const normalizedGateCode = (currentGateCode ?? '').trim().toUpperCase()
+    const isCurrentGatePassed = gates.length > 0
+      ? (normalizedGateCode
+          ? gates.some((g) => g.code.toUpperCase() === normalizedGateCode && g.status === 'PASSED')
+          : gates.every((g) => g.status === 'PASSED'))
+      : Boolean(reported?.isCurrentGatePassed)
+
+    return {
+      taskProgress: reviewTimeline?.taskProgress ?? reported?.taskProgress ?? null,
+      academicProgress: reviewTimeline?.academicProgress ?? reported?.academicProgress ?? null,
+      currentGateCode,
+      isCurrentGatePassed,
+      acceptedRequirements: totalRequirements > 0 ? acceptedRequirements : (reported?.acceptedRequirements ?? 0),
+      totalRequirements: totalRequirements > 0 ? totalRequirements : (reported?.totalRequirements ?? 0),
+    }
+  }, [projectId, reviewTimeline, summaryMetrics])
 
   if (isLoading) return <PageLoading />
 
@@ -130,144 +166,54 @@ export function OverviewPage() {
     handoverStatus,
   })
 
-  const hasActivePrimarySupervisor = Boolean(getActivePrimaryAssignment(assignments))
-  const nextAction = resolveStudentNextAction({
-    journeyState,
-    projectStatus: project?.status,
-    hasActivePrimarySupervisor,
-  })
-
-  const currentStep = journey15WeekSteps[Math.min(stepIndex, journey15WeekSteps.length - 1)]
-  const needsEdunextReceipt = Boolean(
-    projectId
-    && (normalizedStatus === 'FINALSUBMISSION' || handoverStatus?.lockWorkflowStatus === 'LOCKED')
-    && !handoverStatus?.edunextReceipt?.receiptCode
-    && !handoverStatus?.edunextReceipt?.submissionUrl,
+  const isTeamLeader = Boolean(
+    team?.members.some((member) => member.userId === profile?.id && member.isLeader)
+    || reviewTimeline?.capabilities?.isTeamLeader === true,
   )
 
-  const topRiskMessage =
-    riskAnalysis?.recommendations?.[0]
-    ?? riskAnalysis?.factors?.[0]?.explanation
-    ?? riskAnalysis?.summary
-    ?? null
+  const needsEdunextReceipt = Boolean(
+    projectId
+    && handoverStatus
+    && (normalizedStatus === 'FINALSUBMISSION' || handoverStatus.lockWorkflowStatus === 'LOCKED')
+    && !handoverStatus.edunextReceipt?.receiptCode
+    && !handoverStatus.edunextReceipt?.submissionUrl,
+  )
 
   return (
     <div className="workspace-page workspace-flat workspace-page--wide sh-page">
-      {/* Canvas-first Executive Project Header (ZERO white box wrapper) */}
-      <StudentJourneyHero />
+      {/* Unified Sunlit Light Command Card (Hero + KPIs + Single Cobalt CTA + Integrated 15-week Journey Track) */}
+      <StudentJourneyHero
+        kpiMetrics={heroKpiMetrics}
+        needsEdunextReceipt={needsEdunextReceipt}
+        canUpdateEdunextReceipt={isTeamLeader}
+        journeySteps={journey15WeekSteps}
+        journeyStepIndex={stepIndex}
+        showJourneyTrack={!error}
+      />
 
-      {/* Quiet contextual alert strips — only rendered when an action is needed */}
-      {needsEdunextReceipt && (
-        <section
-          aria-label="Nhắc nộp bài lên EduNext"
-          className="sh-notice-bar border border-status-warning-border bg-status-warning-bg text-status-warning-text"
-        >
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-            <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">warning</span>
-            <strong className="font-semibold">Nhắc nộp bài chính thức trên cổng EduNext:</strong>
-            <span className="text-ink-soft">Chưa ghi nhận mã biên nhận sau khi chốt hồ sơ cuối kỳ.</span>
-          </div>
-          <Link
-            to="/project/final-handover"
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-semibold text-white hover:bg-primary-hover"
-          >
-            <span>Cập nhật biên nhận</span>
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
-          </Link>
-        </section>
-      )}
-
-      {riskAnalysis && topRiskMessage && (
-        <section
-          aria-label="Cảnh báo rủi ro tiến độ từ AI"
-          className="sh-notice-bar border border-assistant-border bg-assistant-subtle"
-        >
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-            <StatusBadge
-              tone={riskTone(riskAnalysis.riskLevel)}
-              label={`Gợi ý AI · Rủi ro ${displayLabel(riskAnalysis.riskLevel)}`}
-            />
-            <p className="m-0 min-w-0 text-sm text-ink">{topRiskMessage}</p>
-          </div>
-          <Link
-            to="/project/ai"
-            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-assistant-border bg-card px-3 text-sm font-semibold text-assistant-primary hover:bg-assistant-subtle"
-          >
-            <span>Phân tích AI</span>
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
-          </Link>
-        </section>
-      )}
-
+      {/* Actionable lecturer broadcast checklists — only rendered when an unread/pending broadcast exists */}
       {projectId > 0 && (
         <StudentBroadcastChecklistCard projectId={projectId} projectStatus={normalizedStatus} />
       )}
 
-      {/* ONE Unified Progress & KPI Sheet + Spacious 65/35 Workbench */}
-      <div className="sh-overview-flow">
-        {!error && (
-          <section className="sh-journey-sheet" aria-labelledby="journey-15w-heading">
-            <div className="sh-journey-sheet__head">
-              <div className="sh-journey-sheet__left">
-                <h2 id="journey-15w-heading" className="ui-sheet__title">
-                  Hành trình đồ án 15 tuần
-                </h2>
-                <StatusBadge tone="info" label={`Đang ở: ${currentStep.label}`} />
-                {reviewTimeline?.currentGateCode && (
-                  <span className="sh-meta-chip sh-meta-chip--mono">
-                    {reviewTimeline.currentGateCode}
-                  </span>
-                )}
-              </div>
-
-              <div className="sh-journey-sheet__right">
-                <span className="sh-next-step-hint" title={`${nextAction.label}: ${nextAction.detail}`}>
-                  Ưu tiên: <strong>{nextAction.label}</strong>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => navigate(nextAction.route)}
-                  className="sh-next-step-btn"
-                >
-                  <span>Tiếp tục</span>
-                  <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
-                </button>
-              </div>
-            </div>
-
-            <ol className="ui-progress-track sh-progress-list" aria-label="Sáu chặng hành trình đồ án 15 tuần">
-              {journey15WeekSteps.map((step, index) => {
-                const done = index < stepIndex
-                const active = index === stepIndex
-                const state = done ? 'done' : active ? 'current' : 'upcoming'
-                return (
-                  <li key={step.label} className="ui-progress-node" data-state={state}>
-                    <Link
-                      to={step.route}
-                      title={step.detail}
-                      aria-current={active ? 'step' : undefined}
-                      className="sh-progress-node"
-                    >
-                      <span className="ui-progress-node__bar" aria-hidden="true" />
-                      <span className="sh-progress-node__meta">
-                        <span className="ui-progress-node__week">{step.weeks}</span>
-                        {done && (
-                          <span className="material-symbols-outlined sh-progress-node__check" aria-hidden="true">
-                            check_circle
-                          </span>
-                        )}
-                      </span>
-                      <span className="ui-progress-node__label">{step.label}</span>
-                    </Link>
-                  </li>
-                )
-              })}
-            </ol>
-          </section>
-        )}
-
-        <StudentDashboardSummary fusedWithJourney={!error} />
-      </div>
+      {/* Middle 60/40 Workbench + Bottom Recent Project Files Strip */}
+      <StudentDashboardSummary
+        fusedWithJourney={!error}
+        semesterId={semester?.id}
+        expectedProjectId={projectId || undefined}
+        useExternalTimeline
+        externalTimeline={reviewTimeline}
+        externalTimelineLoaded={timelineLoaded}
+        handoverStatus={handoverStatus}
+        needsEdunextReceipt={needsEdunextReceipt}
+        canUpdateEdunextReceipt={isTeamLeader}
+        riskAnalysis={riskAnalysis}
+        projectMajors={project?.majors ?? null}
+        currentStudentName={profile?.fullName ?? null}
+        refreshNonce={refreshSeq}
+        onRefreshExternal={handleRefreshExternal}
+        onMetricsComputed={handleMetricsComputed}
+      />
     </div>
   )
 }

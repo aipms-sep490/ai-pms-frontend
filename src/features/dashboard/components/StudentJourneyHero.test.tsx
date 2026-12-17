@@ -79,4 +79,31 @@ describe('StudentJourneyHero', () => {
     fireEvent.click(screen.getByRole('button', { name: /Xem hồ sơ cá nhân/ }))
     expect(screen.getByTestId('location').textContent).toBe('/profile')
   })
+
+  it('replaces the primary CTA with Cập nhật biên nhận EduNext for leader when needsEdunextReceipt is true and renders passed gate KPI', () => {
+    state.journeyState = 'FINAL_SUBMISSION'
+    render(
+      <MemoryRouter>
+        <StudentJourneyHero
+          needsEdunextReceipt
+          canUpdateEdunextReceipt
+          kpiMetrics={{
+            taskProgress: 91,
+            academicProgress: 100,
+            currentGateCode: 'G3',
+            isCurrentGatePassed: true,
+            acceptedRequirements: 7,
+            totalRequirements: 7,
+          }}
+        />
+        <Location />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('91%')).toBeTruthy()
+    expect(screen.getByText('100%')).toBeTruthy()
+    expect(screen.getByText('7/7')).toBeTruthy()
+    expect(screen.getByText('Đạt Chặng G3')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Cập nhật biên nhận EduNext/ }))
+    expect(screen.getByTestId('location').textContent).toBe('/project/final-handover')
+  })
 })

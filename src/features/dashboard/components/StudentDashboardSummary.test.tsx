@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { StudentDashboardSummary } from './StudentDashboardSummary'
 import type { StudentDashboard } from '../api/dashboard-api'
@@ -12,11 +12,46 @@ const mockReviewGatesApi = vi.hoisted(() => ({
 }))
 const mockTasksApi = vi.hoisted(() => ({
   getTaskBoardSummary: vi.fn(),
+  getTask: vi.fn(),
+}))
+const mockMeetingsApi = vi.hoisted(() => ({
+  getMeetings: vi.fn(),
+}))
+const mockProjectHubApi = vi.hoisted(() => ({
+  getInternalHeatmap: vi.fn(),
+}))
+const mockFilesApi = vi.hoisted(() => ({
+  getProjectFiles: vi.fn(),
+  downloadProjectFile: vi.fn(),
+  saveProjectFile: vi.fn(),
+  fetchFileViaPreviewToken: vi.fn(),
+  getFileSafePreview: vi.fn(),
+}))
+const mockCapabilities = vi.hoisted(() => ({
+  useProjectExecutionCapabilities: vi.fn(),
 }))
 
 vi.mock('../api/dashboard-api', () => mockDashboardApi)
 vi.mock('../../review-gates/api/review-gates-api', () => mockReviewGatesApi)
 vi.mock('../../../services/api/tasks.api', () => mockTasksApi)
+vi.mock('../../../services/api/meetings.api', () => mockMeetingsApi)
+vi.mock('../../projects/api/project-hub-api', () => mockProjectHubApi)
+vi.mock('../../files/project-files-api', () => mockFilesApi)
+vi.mock('../../execution/hooks/useProjectExecutionCapabilities', () => mockCapabilities)
+vi.mock('../../../components/ui/DocumentPreviewModal', () => ({
+  getFileCategory: () => 'pdf',
+  DocumentPreviewModal: () => null,
+}))
+
+beforeEach(() => {
+  mockMeetingsApi.getMeetings.mockResolvedValue({ items: [], page: 1, pageSize: 10, totalCount: 0, totalPages: 0 })
+  mockProjectHubApi.getInternalHeatmap.mockResolvedValue({ projectId: 10, weeks: 4, generatedAtUtc: '2026-11-14T00:00:00Z', members: [], silentMemberIds: [] })
+  mockFilesApi.getProjectFiles.mockResolvedValue({ items: [], page: 1, pageSize: 3, totalCount: 0, totalPages: 0 })
+  mockCapabilities.useProjectExecutionCapabilities.mockReturnValue({
+    status: 'ready',
+    get: () => ({ state: 'allowed', allowed: true, reasons: [] }),
+  })
+})
 
 afterEach(() => {
   cleanup()
@@ -186,5 +221,49 @@ describe('StudentDashboardSummary (V5.2)', () => {
 
     expect(await screen.findByText(/Đủ dữ liệu tổng hợp/)).toBeTruthy()
     expect(screen.queryByText(/\bREADY\b/)).toBeNull()
+  })
+
+  it('pins the warm-amber EduNext receipt row at top of priority queue and removes orphan timestamp', async () => {
+    mockDashboardApi.getStudentDashboard.mockResolvedValue({
+      ...baseDashboard,
+      asOfUtc: '2026-12-17T07:41:00Z',
+    })
+    mockReviewGatesApi.getStudentReviewTimeline.mockResolvedValue(null)
+
+    render(
+      <MemoryRouter>
+        <StudentDashboardSummary needsEdunextReceipt />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Ghi nhận mã biên nhận nộp bài trên cổng EduNext')).toBeTruthy()
+    expect(screen.getByText('Bắt buộc')).toBeTruthy()
+    expect(screen.queryByText('14:41')).toBeNull()
+  })
+
+  it('allows expanding truncated overdue milestones so counted deadlines are never unreachable', async () => {
+    mockDashboardApi.getStudentDashboard.mockResolvedValue({
+      ...baseDashboard,
+      taskDeadlines: [],
+      milestoneDeadlines: [
+        { id: 1, title: 'Mốc quá hạn 1', status: 'OPEN', dueDate: '2026-10-01', isOverdue: true },
+        { id: 2, title: 'Mốc quá hạn 2', status: 'OPEN', dueDate: '2026-10-02', isOverdue: true },
+        { id: 3, title: 'Mốc quá hạn 3', status: 'OPEN', dueDate: '2026-10-03', isOverdue: true },
+        { id: 4, title: 'Mốc quá hạn 4', status: 'OPEN', dueDate: '2026-10-04', isOverdue: true },
+      ],
+    })
+    mockReviewGatesApi.getStudentReviewTimeline.mockResolvedValue(null)
+
+    render(
+      <MemoryRouter>
+        <StudentDashboardSummary />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Mốc quá hạn 1')).toBeTruthy()
+    expect(screen.queryByText('Mốc quá hạn 4')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /Xem thêm 1 mục còn lại/ }))
+    expect(screen.getByText('Mốc quá hạn 4')).toBeTruthy()
   })
 })
