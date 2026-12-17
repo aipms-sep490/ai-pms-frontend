@@ -223,10 +223,16 @@ describe('StudentDashboardSummary (V5.2)', () => {
     expect(screen.queryByText(/\bREADY\b/)).toBeNull()
   })
 
-  it('pins the warm-amber EduNext receipt row at top of priority queue and removes orphan timestamp', async () => {
+  it('keeps EduNext alert out of priority queue (absorbed into Hero footer) and parses bracketed task codes cleanly', async () => {
     mockDashboardApi.getStudentDashboard.mockResolvedValue({
       ...baseDashboard,
       asOfUtc: '2026-12-17T07:41:00Z',
+      taskDeadlines: [
+        { id: 68178, title: '[GB-M3-28] Rà soát tài liệu đặc tả SRS', status: 'IN_PROGRESS', dueAtUtc: '2026-11-20T00:00:00Z', isOverdue: true },
+      ],
+      milestoneDeadlines: [
+        { id: 50, title: 'Chốt nguyên mẫu sản phẩm Mốc 2', status: 'OPEN', dueDate: '2026-12-28', isOverdue: false },
+      ],
     })
     mockReviewGatesApi.getStudentReviewTimeline.mockResolvedValue(null)
 
@@ -236,9 +242,19 @@ describe('StudentDashboardSummary (V5.2)', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText('Ghi nhận mã biên nhận nộp bài trên cổng EduNext')).toBeTruthy()
-    expect(screen.getByText('Bắt buộc')).toBeTruthy()
+    // Bracketed code renders as ONE clean mono pill without doubled TASK-68178 prefix
+    expect(await screen.findByText('GB-M3-28')).toBeTruthy()
+    expect(screen.getByText('Rà soát tài liệu đặc tả SRS')).toBeTruthy()
+    expect(screen.queryByText('TASK-68178')).toBeNull()
+    expect(screen.queryByText(/\[GB-M3-28\]/)).toBeNull()
+
+    // Yellow EduNext alert banner is no longer duplicated inside Việc cần xử lý ưu tiên
+    expect(screen.queryByText('Ghi nhận mã biên nhận nộp bài trên cổng EduNext')).toBeNull()
     expect(screen.queryByText('14:41')).toBeNull()
+
+    // Real milestones automatically feed TodayScheduleReadinessCard when no upcoming meetings exist
+    expect(await screen.findByText('Mốc sắp tới')).toBeTruthy()
+    expect(screen.getByText('Chốt nguyên mẫu sản phẩm Mốc 2')).toBeTruthy()
   })
 
   it('allows expanding truncated overdue milestones so counted deadlines are never unreachable', async () => {

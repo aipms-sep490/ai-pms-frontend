@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { HttpError } from '../../../services/http/http-client'
 import * as stageReviewsApi from '../../../services/api/stage-reviews.api'
+import * as projectHubApi from '../../projects/api/project-hub-api'
 import * as checklistsApi from '../api/project-checklists-api'
 import { canUploadGateRequirement, StudentReviewTimeline } from './StudentReviewTimeline'
 import type { StudentGateRequirement, StudentReviewTimelineDto } from '../types/review-gates.types'
@@ -10,6 +11,16 @@ import type { StudentGateRequirement, StudentReviewTimelineDto } from '../types/
 vi.mock('../../../services/api/stage-reviews.api', () => ({
   listStageReviewSessions: vi.fn(),
 }))
+
+vi.mock('../../projects/api/project-hub-api', async (importOriginal) => {
+  const actual = await importOriginal<typeof projectHubApi>()
+  return {
+    ...actual,
+    listAnchoredComments: vi.fn(),
+    createAnchoredComment: vi.fn(),
+    resolveAnchoredComment: vi.fn(),
+  }
+})
 
 vi.mock('../api/project-checklists-api', async (importOriginal) => {
   const actual = await importOriginal<typeof checklistsApi>()
@@ -250,5 +261,164 @@ describe('StudentReviewTimeline (T08 Stage Review Sessions, Leader INDIVIDUAL & 
         isCurrentGate: true,
       }).allowed,
     ).toBe(false)
+  })
+
+  it('isolates anchored comments & drafts per gate, reconciles mutations via authoritative readback, and restores clear-all filter + accessible verdict/disabled labels', async () => {
+    vi.mocked(stageReviewsApi.listStageReviewSessions).mockResolvedValue([])
+    vi.mocked(checklistsApi.getProjectGateChecklist).mockRejectedValue(new HttpError('Not published', 403))
+
+    const g1Comment: projectHubApi.AnchoredComment = {
+      id: 1,
+      projectId: 42,
+      gateInstanceId: 101,
+      evidenceId: null,
+      anchorRef: 'Mục 1.1',
+      severity: 'WARNING',
+      content: 'Góp ý riêng của G1',
+      status: 'OPEN',
+      createdBy: 101,
+      resolvedBy: null,
+      createdAt: '2026-10-10T01:00:00Z',
+      resolvedAt: null,
+    }
+    const g2Created: projectHubApi.AnchoredComment = {
+      id: 2,
+      projectId: 42,
+      gateInstanceId: 102,
+      evidenceId: null,
+      anchorRef: 'Mục 2.4',
+      severity: 'INFO',
+      content: 'Góp ý mới của G2',
+      status: 'OPEN',
+      createdBy: 101,
+      resolvedBy: null,
+      createdAt: '2026-10-12T01:00:00Z',
+      resolvedAt: null,
+    }
+    let g2Stored: projectHubApi.AnchoredComment[] = []
+    vi.mocked(projectHubApi.listAnchoredComments).mockImplementation(async (_pid, gateCode) => (
+      gateCode === 'G1' ? [g1Comment] : [...g2Stored]
+    ))
+    vi.mocked(projectHubApi.createAnchoredComment).mockImplementation(async () => {
+      g2Stored = [g2Created]
+      return g2Created
+    })
+    const onReload = vi.fn().mockResolvedValue(undefined)
+
+    const multiGateTimeline: StudentReviewTimelineDto = {
+      ...baseTimeline,
+      gates: [
+        {
+          ...baseTimeline.gates[0],
+          requirements: [
+            {
+              id: 'req-mixed',
+              code: 'DOC_SRS',
+              title: 'Đặc tả hệ thống SRS',
+              type: 'FILE',
+              scope: 'COMMON',
+              isMandatory: true,
+              verificationStatus: 'REJECTED',
+              reviewerFeedback: 'Bổ sung sơ đồ triển khai tổng thể',
+              verifications: [
+                {
+                  assignmentId: 1,
+                  reviewerId: 301,
+                  reviewerName: 'TS. Trần An',
+                  decision: 'ACCEPTED',
+                  feedback: 'Phần nghiệp vụ đạt',
+                  verifiedAt: '2026-10-10T02:00:00Z',
+                },
+                {
+                  assignmentId: 2,
+                  reviewerId: 302,
+                  reviewerName: 'ThS. Lê Bình',
+                  decision: 'REJECTED',
+                  feedback: 'Thiếu kiểm thử bảo mật',
+                  verifiedAt: '2026-10-10T03:00:00Z',
+                },
+              ],
+            },
+            {
+              id: 'req-blocked-member',
+              code: 'COMMON_PLAN',
+              title: 'Kế hoạch chung dự án',
+              type: 'DOCUMENT',
+              scope: 'COMMON',
+              isMandatory: false,
+              verificationStatus: 'PENDING',
+            },
+          ],
+        },
+        {
+          gateInstanceId: '102',
+          code: 'G2',
+          title: 'Chặng 2 — Hiện thực',
+          objective: 'Hoàn thiện MVP',
+          status: 'PLANNED',
+          reviewEligibility: 'READY',
+          isRequired: true,
+          windowStart: null,
+          windowEnd: null,
+          blockingReasons: [],
+          requirements: [],
+        },
+      ],
+    }
+
+    render(
+      <MemoryRouter>
+        <StudentReviewTimeline
+          timeline={multiGateTimeline}
+          isLeader={false}
+          isAuthenticated
+          viewerRole="student"
+          currentUserId={101}
+          enableAnchoredComments
+          canCreateComment
+          canResolveComments
+          onReload={onReload}
+          onSubmitRevision={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
+
+    // Distinct requirement-level feedback AND accessible reviewer decision labels are both rendered
+    expect(await screen.findByText('Góp ý riêng của G1')).toBeTruthy()
+    expect(screen.getByText('Bổ sung sơ đồ triển khai tổng thể')).toBeTruthy()
+    expect(screen.getByText('Chấp thuận')).toBeTruthy()
+    expect(screen.getByText('Yêu cầu sửa')).toBeTruthy()
+
+    // Disabled upload button exposes accessible aria-describedby pointing to visible reason text
+    const disabledUpload = screen.getByRole('button', { name: 'Nộp tài liệu' }) as HTMLButtonElement
+    expect(disabledUpload.disabled).toBe(true)
+    const describedById = disabledUpload.getAttribute('aria-describedby')
+    expect(describedById).toBeTruthy()
+    expect(document.getElementById(describedById!)?.textContent).toContain('Chỉ Trưởng nhóm')
+
+    // Filter + search empty state exposes Xóa bộ lọc which clears BOTH search and filter
+    fireEvent.change(screen.getByLabelText('Tìm minh chứng'), { target: { value: 'khong-khop' } })
+    expect(screen.getByText('Không có yêu cầu minh chứng khớp bộ lọc.')).toBeTruthy()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Xóa bộ lọc' })[0])
+    expect(screen.getByText('Đặc tả hệ thống SRS')).toBeTruthy()
+
+    // Type a draft on G1, then switch to G2 -> G1 comments & draft MUST NOT leak into G2
+    fireEvent.change(screen.getByLabelText('Vị trí neo góp ý'), { target: { value: 'Mục G1' } })
+    fireEvent.change(screen.getByLabelText('Nội dung góp ý neo'), { target: { value: 'Bản nháp G1' } })
+
+    fireEvent.click(screen.getByRole('button', { name: /G2/ }))
+    await waitFor(() => {
+      expect(screen.queryByText('Góp ý riêng của G1')).toBeNull()
+    })
+    expect((screen.getByLabelText('Vị trí neo góp ý') as HTMLInputElement).value).toBe('')
+    expect((screen.getByLabelText('Nội dung góp ý neo') as HTMLInputElement).value).toBe('')
+
+    // Submit on G2 triggers authoritative readback + onReload timeline sync
+    fireEvent.change(screen.getByLabelText('Vị trí neo góp ý'), { target: { value: 'Mục 2.4' } })
+    fireEvent.change(screen.getByLabelText('Nội dung góp ý neo'), { target: { value: 'Góp ý mới của G2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi' }))
+
+    expect(await screen.findByText('Góp ý mới của G2')).toBeTruthy()
+    expect(onReload).toHaveBeenCalledTimes(1)
   })
 })

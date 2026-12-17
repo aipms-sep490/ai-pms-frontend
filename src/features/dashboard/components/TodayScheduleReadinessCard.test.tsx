@@ -132,7 +132,8 @@ describe('TodayScheduleReadinessCard', () => {
     // Backend explicitly reports isDefenseReady: false with 1 blocking reason -> MUST NOT claim ready!
     expect(screen.getByText('Còn 1 điều kiện chặn')).toBeTruthy()
     expect(screen.queryByText('Đủ điều kiện bảo vệ')).toBeNull()
-    expect(screen.getByText('Chặng 2/2')).toBeTruthy()
+    expect(screen.getByText('Chặng 1')).toBeTruthy()
+    expect(screen.getByText('Chặng 3')).toBeTruthy()
     expect(screen.getByText('2/2 Minh chứng')).toBeTruthy()
     expect(screen.getByText('91%')).toBeTruthy()
     expect(screen.getByText('Biên nhận EduNext')).toBeTruthy()
@@ -225,5 +226,29 @@ describe('TodayScheduleReadinessCard', () => {
 
     expect(pickNextScheduledMeeting([finishedThisMorning, upcomingAfternoon], now)?.id).toBe(2)
     expect(pickNextScheduledMeeting([finishedThisMorning], now)).toBeNull()
+  })
+
+  it('shows up to 2 real upcoming/overdue milestones when no upcoming meetings exist, prioritizing overdue first', async () => {
+    mockMeetingsApi.getMeetings.mockResolvedValue({ items: [], page: 1, pageSize: 10, totalCount: 0, totalPages: 0 })
+
+    render(
+      <MemoryRouter>
+        <TodayScheduleReadinessCard
+          projectId={10}
+          projectStatus="ACTIVE"
+          milestones={[
+            { id: 1, code: 'Mốc 3', title: 'Hoàn thiện báo cáo tổng kết', dueDate: '2026-12-30', isOverdue: false, href: '/project/milestones/1' },
+            { id: 2, code: 'Mốc 1', title: 'Chốt đặc tả kiến trúc', dueDate: '2026-12-10', isOverdue: true, href: '/project/milestones/2' },
+            { id: 3, code: 'Mốc 2', title: 'Demo MVP vòng 1', dueDate: '2026-12-22', isOverdue: false, href: '/project/milestones/3' },
+          ]}
+        />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Mốc sắp tới')).toBeTruthy()
+    expect(screen.getByText('Chốt đặc tả kiến trúc')).toBeTruthy()
+    expect(screen.getByText('Demo MVP vòng 1')).toBeTruthy()
+    expect(screen.queryByText('Hoàn thiện báo cáo tổng kết')).toBeNull()
+    expect(screen.queryByText('Không có lịch họp sắp tới')).toBeNull()
   })
 })

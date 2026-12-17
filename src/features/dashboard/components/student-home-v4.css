@@ -1,8 +1,11 @@
 /* ==========================================================================
-   V5 Light-Mode Studio Fusion — Student Home
-   Sunlit Light Command Card, Asymmetric 60/40 Tactile Workbench,
-   Apache ECharts 6 Four-Week Rhythm, and Craft-inspired Recent Files Strip.
-   100% token-driven (zero raw hex literals, minimum 12px floor).
+   V6 Warm Daylight Studio — Student Home
+   Craft.do x Amie.so x Linear Light aesthetic on Warm Porcelain Canvas:
+   - Commanding 1-line Hero with integrated 15-week track & EduNext action strip
+   - Asymmetric 60/40 Workbench with subtle priority rails & mono code pills
+   - Tactile Amie-style Schedule / Upcoming Milestones & Visual Readiness Strip
+   - Apache ECharts 6 Four-Week Rhythm & Craft-inspired Recent Files Strip
+   100% token-driven (zero raw hex/rgb literals, minimum 12px floor).
    ========================================================================== */
 
 .sh-page {
@@ -32,7 +35,7 @@
 .sh-command-hero__identity {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
   flex: 1 1 340px;
 }
@@ -41,55 +44,113 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
-  font-size: var(--ws-meta-size);
-  color: var(--color-ink-soft);
+  gap: 8px;
+  font-size: var(--ws-micro-size);
   line-height: 1.4;
 }
 
-.sh-command-hero__dot-sep {
-  color: var(--color-line-strong);
-  user-select: none;
-}
-
-.sh-command-hero__majors {
-  font-weight: 500;
+/* Status pill (max 1) + compact major tag */
+.sh-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  border: 1px solid var(--studio-border);
+  background-color: var(--color-card);
   color: var(--color-ink-soft);
-}
-
-.sh-command-hero__supervisor {
+  font-size: var(--ws-micro-size);
   font-weight: 600;
-  color: var(--color-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
+.sh-meta-chip--success {
+  border-color: var(--color-status-success-border);
+  background-color: var(--color-status-success-bg);
+  color: var(--color-status-success-text);
+}
+
+.sh-meta-chip--warning {
+  border-color: var(--color-status-warning-border);
+  background-color: var(--color-status-warning-bg);
+  color: var(--color-status-warning-text);
+}
+
+.sh-meta-chip--danger {
+  border-color: var(--color-status-error-border);
+  background-color: var(--color-status-error-bg);
+  color: var(--color-status-error-text);
+}
+
+.sh-major-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  border: 1px solid var(--studio-border);
+  background-color: var(--studio-surface-soft);
+  color: var(--color-ink-soft);
+  font-size: var(--ws-micro-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sh-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  background-color: var(--color-primary);
+}
+
+.sh-status-dot--success {
+  background-color: var(--color-academic-emerald);
+}
+
+.sh-status-dot--warning {
+  background-color: var(--color-academic-amber);
+}
+
+.sh-status-dot--danger {
+  background-color: var(--color-academic-coral);
+}
+
+/* Commanding 1-line 26px-28px H1 (never inflates hero to 4-5 lines on 125-char titles) */
 .sh-command-hero__title {
-  margin: 0;
+  margin: 2px 0 0;
   font-family: var(--font-heading);
-  font-size: clamp(1.5rem, 1.38rem + 0.45vw, 1.625rem);
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.22;
+  font-size: clamp(1.625rem, 1.54rem + 0.35vw, 1.75rem);
+  font-weight: 800;
+  letter-spacing: -0.028em;
+  line-height: 1.2;
   color: var(--color-ink);
-  text-wrap: balance;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
+/* Single muted line-clamp-1 subtitle with full hover tooltip */
 .sh-command-hero__subtitle {
   margin: 0;
   font-size: var(--ws-body-size);
   line-height: 1.45;
   color: var(--color-ink-muted);
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  max-width: 66ch;
+  max-width: 68ch;
 }
 
 .sh-command-hero__right {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px 20px;
+  gap: 16px 22px;
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
@@ -118,7 +179,7 @@
 }
 
 .sh-command-kpi + .sh-command-kpi {
-  border-left: 1px solid var(--color-hairline);
+  border-left: 1px solid var(--studio-border);
 }
 
 .sh-command-kpi__value {
@@ -151,61 +212,6 @@
   max-width: 100%;
 }
 
-/* Status chip inside hero meta for pre-project / final / completed states */
-.sh-meta-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 24px;
-  padding: 0 9px;
-  border-radius: 9999px;
-  border: 1px solid var(--color-hairline);
-  background-color: var(--color-card);
-  color: var(--color-ink-soft);
-  font-size: var(--ws-micro-size);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.sh-meta-chip--success {
-  border-color: var(--color-status-success-border);
-  background-color: var(--color-status-success-bg);
-  color: var(--color-status-success-text);
-}
-
-.sh-meta-chip--warning {
-  border-color: var(--color-status-warning-border);
-  background-color: var(--color-status-warning-bg);
-  color: var(--color-status-warning-text);
-}
-
-.sh-meta-chip--danger {
-  border-color: var(--color-status-error-border);
-  background-color: var(--color-status-error-bg);
-  color: var(--color-status-error-text);
-}
-
-.sh-status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 9999px;
-  flex-shrink: 0;
-  background-color: var(--color-primary);
-}
-
-.sh-status-dot--success {
-  background-color: var(--color-academic-emerald);
-}
-
-.sh-status-dot--warning {
-  background-color: var(--color-academic-amber);
-}
-
-.sh-status-dot--danger {
-  background-color: var(--color-academic-coral);
-}
-
 /* Single Primary FPTU Cobalt CTA button */
 .sh-primary-cta {
   display: inline-flex;
@@ -215,7 +221,7 @@
   height: 42px;
   padding: 0 18px;
   border: 1px solid var(--color-primary);
-  border-radius: 10px;
+  border-radius: 12px;
   background-color: var(--color-primary);
   color: var(--color-on-primary);
   font-size: var(--ws-body-size);
@@ -224,13 +230,23 @@
   white-space: nowrap;
   cursor: pointer;
   box-shadow: var(--shadow-primary);
-  transition: background-color var(--ws-transition-fast), border-color var(--ws-transition-fast), box-shadow var(--ws-transition-fast);
+  transition: background-color var(--ws-transition-fast), border-color var(--ws-transition-fast), box-shadow var(--ws-transition-fast), transform 120ms ease;
+}
+
+.sh-primary-cta--compact {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 10px;
 }
 
 .sh-primary-cta:hover:not(:disabled) {
   background-color: var(--color-primary-hover);
   border-color: var(--color-primary-hover);
   box-shadow: var(--shadow-primary-hover);
+}
+
+.sh-primary-cta:active:not(:disabled) {
+  transform: scale(0.985);
 }
 
 .sh-primary-cta:focus-visible {
@@ -244,9 +260,9 @@
 
 /* Integrated 6-step Horizontal 15-week Journey Track inside Command Hero */
 .sh-command-hero__journey {
-  padding: 14px 24px 18px;
-  border-top: 1px solid var(--color-hairline);
-  background-color: color-mix(in oklab, var(--color-card) 82%, var(--color-canvas));
+  padding: 14px 24px 16px;
+  border-top: 1px solid var(--studio-border);
+  background-color: color-mix(in oklab, var(--studio-surface-soft) 68%, var(--color-card));
 }
 
 .sh-journey-track {
@@ -283,7 +299,7 @@
   height: 4px;
   width: 100%;
   border-radius: 9999px;
-  background-color: var(--color-hairline);
+  background-color: var(--studio-surface-hover);
 }
 
 .sh-journey-step[data-state="done"] .sh-journey-step__bar {
@@ -353,6 +369,60 @@
   font-weight: 600;
 }
 
+/* Integrated Hero Footer Action Strip (absorbs EduNext capstone readiness prompt + CTA) */
+.sh-command-hero__action-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--color-status-warning-border);
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--color-status-warning-bg) 82%, var(--color-card)) 0%,
+    color-mix(in oklab, var(--color-status-warning-bg) 38%, var(--color-card)) 100%
+  );
+}
+
+.sh-hero-strip__copy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 300px;
+}
+
+.sh-hero-strip__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background-color: var(--color-card);
+  border: 1px solid var(--color-status-warning-border);
+  color: var(--color-status-warning-text);
+  flex-shrink: 0;
+}
+
+.sh-hero-strip__icon .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.sh-hero-strip__text {
+  margin: 0;
+  font-size: var(--ws-body-size);
+  line-height: 1.4;
+  color: var(--color-ink-soft);
+  min-width: 0;
+}
+
+.sh-hero-strip__lead {
+  font-weight: 700;
+  color: var(--color-status-warning-text);
+}
+
 /* --------------------------------------------------------------------------
    2. Middle Asymmetric 2-Column Workbench (60% / 40%, 20px gap)
    -------------------------------------------------------------------------- */
@@ -391,7 +461,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px 14px;
-  padding: 16px 20px 12px;
+  padding: 18px 20px 12px;
 }
 
 .sh-card__head-group {
@@ -421,8 +491,8 @@
   height: 24px;
   padding: 0 10px;
   border-radius: 9999px;
-  border: 1px solid var(--color-hairline);
-  background-color: var(--color-subtle);
+  border: 1px solid var(--studio-border);
+  background-color: var(--studio-surface-soft);
   color: var(--color-ink-soft);
   font-size: var(--ws-micro-size);
   font-weight: 600;
@@ -452,9 +522,9 @@
   flex-wrap: wrap;
   gap: 2px;
   padding: 3px;
-  border: 1px solid var(--color-hairline);
-  border-radius: 10px;
-  background-color: var(--color-canvas);
+  border: 1px solid var(--studio-border);
+  border-radius: 11px;
+  background-color: var(--studio-surface-soft);
 }
 
 .sh-segment {
@@ -462,9 +532,9 @@
   align-items: center;
   gap: 5px;
   min-height: 28px;
-  padding: 4px 10px;
+  padding: 4px 11px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 8px;
   background-color: transparent;
   color: var(--color-ink-soft);
   font-size: var(--ws-micro-size);
@@ -472,18 +542,18 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color var(--ws-transition-fast), color var(--ws-transition-fast);
+  transition: background-color var(--ws-transition-fast), color var(--ws-transition-fast), box-shadow var(--ws-transition-fast);
 }
 
 .sh-segment:hover:not([aria-selected="true"]) {
   color: var(--color-ink);
-  background-color: color-mix(in oklab, var(--color-primary) 6%, transparent);
+  background-color: color-mix(in oklab, var(--color-card) 60%, transparent);
 }
 
 .sh-segment[aria-selected="true"] {
   background-color: var(--color-card);
   color: var(--color-primary);
-  box-shadow: 0 1px 2px color-mix(in oklab, var(--color-brand-navy) 8%, transparent);
+  box-shadow: var(--studio-shadow-pill);
 }
 
 .sh-segment:focus-visible {
@@ -499,115 +569,58 @@
   padding: 0 20px 20px;
 }
 
-/* Warm-amber pinned EduNext priority card */
-.sh-priority-pin {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 13px 16px;
-  border-radius: 12px;
-  border: 1px solid var(--color-status-warning-border);
-  background: linear-gradient(
-    135deg,
-    var(--color-status-warning-bg) 0%,
-    color-mix(in oklab, var(--color-status-warning-bg) 72%, var(--color-card)) 100%
-  );
-  color: var(--color-ink);
-  text-decoration: none;
-  transition: border-color var(--ws-transition-fast), transform 140ms ease;
-}
-
-.sh-priority-pin:hover {
-  border-color: var(--color-warning-strong);
-  transform: translateY(-1px);
-}
-
-.sh-priority-pin:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
-.sh-priority-pin__main {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.sh-priority-pin__badge {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 9px;
-  border-radius: 6px;
-  background-color: var(--color-warning-strong);
-  color: var(--color-on-primary);
-  font-size: var(--ws-micro-size);
-  font-weight: 700;
-  white-space: nowrap;
-  flex-shrink: 0;
-  margin-top: 1px;
-}
-
-.sh-priority-pin__copy {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.sh-priority-pin__title {
-  font-size: var(--ws-body-size);
-  font-weight: 700;
-  line-height: 1.38;
-  color: var(--color-ink);
-}
-
-.sh-priority-pin__sub {
-  font-size: var(--ws-meta-size);
-  line-height: 1.4;
-  color: var(--color-status-warning-text);
-}
-
-.sh-priority-pin__arrow {
-  font-size: 19px;
-  color: var(--color-status-warning-text);
-  flex-shrink: 0;
-  transition: transform var(--ws-transition-fast);
-}
-
-.sh-priority-pin:hover .sh-priority-pin__arrow {
-  transform: translateX(2px);
-}
-
-/* Tactile task & milestone row cards */
+/* Tactile task & milestone row cards with subtle left rose/amber priority rail */
 .sh-queue-ul {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
 .sh-task-row {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px solid var(--color-hairline);
+  padding: 11px 14px 11px 17px;
+  border-radius: 13px;
+  border: 1px solid var(--studio-border);
   background-color: var(--color-card);
   min-width: 0;
-  transition: border-color var(--ws-transition-fast), background-color var(--ws-transition-fast);
+  overflow: hidden;
+  transition: border-color var(--ws-transition-fast), background-color var(--ws-transition-fast), box-shadow var(--ws-transition-fast);
+}
+
+.sh-task-row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background-color: var(--color-line-strong);
+}
+
+.sh-task-row[data-tone="danger"]::before {
+  background-color: var(--color-academic-coral);
+}
+
+.sh-task-row[data-tone="warning"]::before {
+  background-color: var(--color-academic-amber);
+}
+
+.sh-task-row[data-tone="primary"]::before {
+  background-color: var(--color-primary);
 }
 
 .sh-task-row:hover {
-  border-color: color-mix(in oklab, var(--color-primary) 26%, var(--color-hairline));
-  background-color: color-mix(in oklab, var(--color-canvas) 65%, var(--color-card));
+  border-color: var(--studio-border-strong);
+  background-color: color-mix(in oklab, var(--studio-surface-soft) 58%, var(--color-card));
+  box-shadow: var(--studio-shadow-pill);
 }
 
 .sh-task-row__left {
@@ -618,49 +631,27 @@
   flex: 1 1 auto;
 }
 
-.sh-task-row__marker {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
-  color: var(--color-ink-muted);
-  flex-shrink: 0;
+.sh-task-row__code {
+  background-color: var(--studio-surface-soft);
+  border-color: var(--studio-border);
 }
 
-.sh-task-row__marker .material-symbols-outlined {
-  font-size: 19px;
-}
-
-.sh-task-row__marker--danger {
-  color: var(--color-status-error-text);
-  background-color: var(--color-status-error-bg);
-}
-
-.sh-task-row__marker--warning {
-  color: var(--color-status-warning-text);
-  background-color: var(--color-status-warning-bg);
-}
-
-.sh-task-row__marker--primary {
+.sh-task-row__code--milestone {
+  gap: 4px;
   color: var(--color-primary);
   background-color: var(--color-primary-subtle);
+  border-color: var(--color-assistant-border);
+}
+
+.sh-code-icon {
+  font-size: 14px;
 }
 
 .sh-task-row__content {
   display: flex;
   flex-direction: column;
-  gap: 3px;
   min-width: 0;
   flex: 1 1 auto;
-}
-
-.sh-task-row__headline {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
 }
 
 .sh-task-row__title {
@@ -685,28 +676,48 @@
   border-radius: 4px;
 }
 
-.sh-task-row__meta {
-  display: flex;
-  flex-wrap: wrap;
+.sh-task-row__right {
+  display: inline-flex;
   align-items: center;
-  gap: 6px 10px;
-  font-size: var(--ws-micro-size);
-  font-variant-numeric: tabular-nums;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.sh-task-date-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 9999px;
+  border: 1px solid var(--studio-border);
+  background-color: var(--studio-surface-soft);
   color: var(--color-ink-muted);
+  font-size: var(--ws-micro-size);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.sh-task-row__due--overdue {
+.sh-task-date-pill--danger {
+  border-color: var(--color-status-error-border);
+  background-color: var(--color-status-error-bg);
   color: var(--color-status-error-text);
-  font-weight: 600;
 }
 
-.sh-task-row__due--warning {
+.sh-task-date-pill--warning {
+  border-color: var(--color-status-warning-border);
+  background-color: var(--color-status-warning-bg);
   color: var(--color-status-warning-text);
-  font-weight: 600;
+}
+
+.sh-task-date-pill--primary {
+  border-color: var(--color-assistant-border);
+  background-color: var(--color-primary-subtle);
+  color: var(--color-primary);
 }
 
 /* --------------------------------------------------------------------------
-   3. Right Card 1: TodayScheduleReadinessCard
+   3. Right Card 1: TodayScheduleReadinessCard (Amie Schedule / Milestones + Strip)
    -------------------------------------------------------------------------- */
 .sh-date-pill {
   display: inline-flex;
@@ -734,9 +745,9 @@
   justify-content: space-between;
   gap: 12px;
   padding: 13px 14px;
-  border-radius: 12px;
-  border: 1px solid var(--color-hairline);
-  background-color: var(--color-canvas);
+  border-radius: 14px;
+  border: 1px solid var(--studio-border);
+  background-color: var(--studio-surface-soft);
   min-width: 0;
 }
 
@@ -806,15 +817,129 @@
   color: var(--color-primary);
 }
 
+/* Warm tactile Amie-style Upcoming Milestones block (replaces dead empty box when milestones exist) */
+.sh-upcoming-milestones {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sh-upcoming-milestones__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sh-upcoming-milestones__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--ws-micro-size);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--color-ink-muted);
+}
+
+.sh-upcoming-milestones__label .material-symbols-outlined {
+  font-size: 15px;
+  color: var(--color-primary);
+}
+
+.sh-milestone-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sh-milestone-card {
+  border-radius: 13px;
+  border: 1px solid var(--studio-border);
+  background-color: var(--studio-surface-soft);
+  transition: border-color var(--ws-transition-fast), background-color var(--ws-transition-fast), transform 130ms ease;
+}
+
+.sh-milestone-card--overdue {
+  border-color: var(--color-status-error-border);
+  background-color: color-mix(in oklab, var(--color-status-error-bg) 55%, var(--color-card));
+}
+
+.sh-milestone-card:hover {
+  border-color: var(--studio-border-strong);
+  background-color: var(--color-card);
+  box-shadow: var(--studio-shadow-pill);
+}
+
+.sh-milestone-card__link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 13px;
+  text-decoration: none;
+  color: var(--color-ink);
+  min-width: 0;
+}
+
+.sh-milestone-card__link:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+.sh-milestone-card__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.sh-milestone-card__title {
+  font-size: var(--ws-body-size);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--color-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sh-milestone-card__meta {
+  font-size: var(--ws-micro-size);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-muted);
+}
+
+.sh-milestone-card--overdue .sh-milestone-card__meta {
+  color: var(--color-status-error-text);
+}
+
+.sh-milestone-card__arrow {
+  font-size: 16px;
+  color: var(--color-ink-muted);
+  flex-shrink: 0;
+  transition: transform var(--ws-transition-fast), color var(--ws-transition-fast);
+}
+
+.sh-milestone-card:hover .sh-milestone-card__arrow {
+  color: var(--color-primary);
+  transform: translateX(2px);
+}
+
 .sh-meeting-empty {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px dashed var(--color-hairline);
-  background-color: var(--color-canvas);
+  padding: 11px 14px;
+  border-radius: 13px;
+  border: 1px dashed var(--studio-border-strong);
+  background-color: var(--studio-surface-soft);
   font-size: var(--ws-meta-size);
   color: var(--color-ink-muted);
 }
@@ -831,21 +956,26 @@
   color: var(--color-ink-muted);
 }
 
-/* 4-item inline Defense Readiness checklist */
+/* Crisp Visual Readiness Strip */
+.sh-readiness-strip {
+  padding-top: 10px;
+  border-top: 1px solid var(--studio-border);
+}
+
 .sh-readiness-list {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  gap: 7px;
   list-style: none;
   margin: 0;
-  padding: 2px 0 0;
+  padding: 0;
 }
 
 .sh-readiness-item {
   display: inline-flex;
   align-items: center;
-  font-size: var(--ws-meta-size);
+  font-size: var(--ws-micro-size);
   font-weight: 600;
 }
 
@@ -853,14 +983,19 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  border: 1px solid var(--studio-border);
+  background-color: var(--studio-surface-soft);
   color: inherit;
   text-decoration: none;
-  border-radius: 6px;
-  transition: opacity var(--ws-transition-fast);
+  transition: border-color var(--ws-transition-fast), background-color var(--ws-transition-fast);
 }
 
 .sh-readiness-link:hover {
-  opacity: 0.85;
+  border-color: var(--studio-border-strong);
+  background-color: var(--color-card);
 }
 
 .sh-readiness-link:focus-visible {
@@ -869,7 +1004,7 @@
 }
 
 .sh-readiness-icon {
-  font-size: 16px;
+  font-size: 15px;
   flex-shrink: 0;
 }
 
@@ -877,8 +1012,36 @@
   color: var(--color-status-success-text);
 }
 
+.sh-readiness-item--done .sh-readiness-link {
+  border-color: var(--color-status-success-border);
+  background-color: var(--color-status-success-bg);
+}
+
 .sh-readiness-item--warning {
   color: var(--color-status-warning-text);
+}
+
+.sh-readiness-item--warning .sh-readiness-link {
+  border-color: var(--color-status-warning-border);
+  background-color: var(--color-status-warning-bg);
+}
+
+.sh-readiness-item--danger {
+  color: var(--color-status-error-text);
+}
+
+.sh-readiness-item--danger .sh-readiness-link {
+  border-color: var(--color-status-error-border);
+  background-color: var(--color-status-error-bg);
+}
+
+.sh-readiness-item--info {
+  color: var(--color-primary);
+}
+
+.sh-readiness-item--info .sh-readiness-link {
+  border-color: var(--color-assistant-border);
+  background-color: var(--color-primary-subtle);
 }
 
 .sh-readiness-item--pending {
@@ -931,6 +1094,10 @@
   background-color: var(--color-accent-violet);
 }
 
+.sh-legend-dot--neutral {
+  background-color: var(--color-ink-muted);
+}
+
 .sh-chart-legend__label {
   font-weight: 500;
 }
@@ -962,8 +1129,8 @@
   gap: 6px;
   min-height: 132px;
   padding: 16px 12px;
-  border-radius: 12px;
-  background-color: var(--color-canvas);
+  border-radius: 14px;
+  background-color: var(--studio-surface-soft);
   text-align: center;
 }
 
@@ -985,8 +1152,8 @@
   justify-content: space-between;
   gap: 8px 12px;
   padding: 12px 20px;
-  border-top: 1px solid var(--color-hairline);
-  background-color: var(--color-table-header-bg);
+  border-top: 1px solid var(--studio-border);
+  background-color: var(--studio-surface-soft);
   font-size: var(--ws-meta-size);
   line-height: 1.45;
   color: var(--color-ink-soft);
@@ -1153,8 +1320,8 @@
   justify-content: space-between;
   gap: 10px 16px;
   padding: 14px 18px;
-  border-radius: 14px;
-  border: 1px dashed var(--color-hairline);
+  border-radius: 16px;
+  border: 1px dashed var(--studio-border-strong);
   background-color: var(--color-card);
   font-size: var(--ws-meta-size);
   color: var(--color-ink-muted);
@@ -1174,7 +1341,7 @@
   justify-content: space-between;
   gap: 10px 16px;
   padding: 12px 18px;
-  border-radius: 12px;
+  border-radius: 14px;
   font-size: var(--ws-body-size);
   line-height: 1.45;
 }
@@ -1226,19 +1393,11 @@
   justify-content: space-between;
   gap: 12px;
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: 13px;
   border: 1px solid var(--color-status-error-border);
   background-color: var(--color-status-error-bg);
   font-size: var(--ws-meta-size);
   color: var(--color-status-error-text);
-}
-
-.sh-readiness-item--info {
-  color: var(--color-primary);
-}
-
-.sh-legend-dot--neutral {
-  background-color: var(--color-ink-muted);
 }
 
 .sh-chart-error {
@@ -1249,7 +1408,7 @@
   gap: 8px;
   min-height: 132px;
   padding: 16px 12px;
-  border-radius: 12px;
+  border-radius: 14px;
   border: 1px solid var(--color-status-error-border);
   background-color: var(--color-status-error-bg);
   color: var(--color-status-error-text);
@@ -1275,9 +1434,9 @@
   gap: 4px;
   min-height: 34px;
   padding: 4px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--color-hairline);
-  background-color: var(--color-canvas);
+  border-radius: 9px;
+  border: 1px solid var(--studio-border);
+  background-color: var(--studio-surface-soft);
   color: var(--color-primary);
   font-size: var(--ws-meta-size);
   font-weight: 600;
@@ -1333,9 +1492,9 @@
   gap: 8px;
   min-height: 40px;
   padding: 8px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--color-hairline);
-  background-color: var(--color-canvas);
+  border-radius: 12px;
+  border: 1px solid var(--studio-border);
+  background-color: var(--studio-surface-soft);
   color: var(--color-ink);
   font-size: var(--ws-meta-size);
   font-weight: 600;
@@ -1381,7 +1540,8 @@
   .sh-command-hero__top {
     padding: 16px;
   }
-  .sh-command-hero__journey {
+  .sh-command-hero__journey,
+  .sh-command-hero__action-strip {
     padding: 12px 16px 14px;
   }
   .sh-command-hero__right {
@@ -1415,6 +1575,14 @@
   .sh-journey-track {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .sh-task-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .sh-task-row__right {
+    width: 100%;
+    justify-content: flex-end;
+  }
   .sh-files-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1433,9 +1601,9 @@
   .sh-primary-cta,
   .sh-journey-step__link,
   .sh-segment,
-  .sh-priority-pin,
-  .sh-priority-pin__arrow,
   .sh-task-row,
+  .sh-milestone-card,
+  .sh-milestone-card__arrow,
   .sh-readiness-link,
   .sh-inline-link,
   .ui-file-card,

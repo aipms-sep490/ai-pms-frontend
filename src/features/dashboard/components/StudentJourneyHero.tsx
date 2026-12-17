@@ -4,6 +4,7 @@ import { env } from '../../../app/config/env'
 import { useStudentJourney } from '../../../app/context'
 import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { isActionAllowed } from '../../../types/backend'
+import { humanizeDisciplineTag, splitProjectDisplayTitle } from '../../../utils/projectDisplayTitle'
 import { getActivePrimaryAssignment } from '../../projects/utils/project-resolution.utils'
 import './student-home-v4.css'
 
@@ -38,6 +39,7 @@ interface JourneyHeaderConfig {
   badge: string
   tone: HeroTone
   title: string
+  titleTooltip?: string
   subtitle: string
   ctaText: string
   ctaRoute: string
@@ -88,15 +90,22 @@ export function StudentJourneyHero({
     || workflowContext?.academic?.hasEligibleStudentProfile === false,
   )
 
+  const splitTitle = splitProjectDisplayTitle(project?.title)
+  const hasRealProjectTitle = Boolean(project?.title?.trim())
+
   const projectSubtitleFallback = [
     semester?.name,
     team ? `${team.members.length} thành viên` : null,
-    team?.code || (team ? teamDisplayName : null),
+    activeSupervisor?.supervisorName ? `GVHD: ${activeSupervisor.supervisorName}` : null,
   ]
     .filter(Boolean)
     .join(' · ')
 
-  const projectDescription = project?.description?.trim() || project?.objectives?.trim() || projectSubtitleFallback
+  const conciseProjectSubtitle =
+    splitTitle.subtitle
+    || project?.description?.trim()
+    || project?.objectives?.trim()
+    || projectSubtitleFallback
 
   const getJourneyConfig = (): JourneyHeaderConfig => {
     if (error) {
@@ -114,7 +123,7 @@ export function StudentJourneyHero({
       return {
         badge: 'Chờ xác minh hồ sơ học vụ',
         tone: 'warning',
-        title: 'Hồ sơ học vụ của bạn đang chờ Khoa / Bộ môn xác minh',
+        title: 'Hồ sơ học vụ đang chờ Khoa / Bộ môn xác minh',
         subtitle: 'Cần Cán bộ Bộ môn xác minh hồ sơ trước khi tạo hoặc tham gia nhóm đồ án.',
         ctaText: 'Xem hồ sơ cá nhân',
         ctaRoute: '/profile',
@@ -181,8 +190,11 @@ export function StudentJourneyHero({
         return {
           badge: 'Khoa đang thẩm định',
           tone: 'warning',
-          title: project?.title ?? 'Đề cương đang được khoa xét duyệt',
-          subtitle: `Nhóm ${team?.code || teamDisplayName} · Chờ Bộ môn thẩm định`,
+          title: hasRealProjectTitle ? splitTitle.shortTitle : 'Đề cương đang được khoa xét duyệt',
+          titleTooltip: hasRealProjectTitle ? splitTitle.fullTitle : undefined,
+          subtitle: splitTitle.subtitle
+            ? `${splitTitle.subtitle} · Chờ Bộ môn thẩm định`
+            : `Nhóm ${team?.code || teamDisplayName} · Chờ Bộ môn thẩm định`,
           ctaText: 'Xem tiến trình thẩm định',
           ctaRoute: '/project/status',
           ctaIcon: 'arrow_forward',
@@ -191,7 +203,8 @@ export function StudentJourneyHero({
         return {
           badge: 'Cần chỉnh sửa đề cương',
           tone: 'danger',
-          title: project?.title ? `${project.title} — Cần chỉnh sửa đề cương` : 'Bộ môn yêu cầu chỉnh sửa đề cương',
+          title: hasRealProjectTitle ? splitTitle.shortTitle : 'Bộ môn yêu cầu chỉnh sửa đề cương',
+          titleTooltip: hasRealProjectTitle ? splitTitle.fullTitle : undefined,
           subtitle: canEditRevision
             ? 'Đã có phản hồi thẩm định · Cập nhật và nộp lại trước hạn.'
             : 'Đã có phản hồi thẩm định · Phối hợp cùng Trưởng nhóm cập nhật.',
@@ -236,7 +249,8 @@ export function StudentJourneyHero({
           return {
             badge: 'Thiếu Mentor chuyên ngành',
             tone: 'warning',
-            title: project?.title ?? `Cần mời Mentor (${missingNames})`,
+            title: hasRealProjectTitle ? splitTitle.shortTitle : `Cần mời Mentor (${missingNames})`,
+            titleTooltip: hasRealProjectTitle ? splitTitle.fullTitle : undefined,
             subtitle: `GVHD: ${activeSupervisor.supervisorName} · Thiếu Mentor: ${missingNames}`,
             ctaText: 'Mời Mentor chuyên ngành',
             ctaRoute: '/project/supervisor',
@@ -250,7 +264,8 @@ export function StudentJourneyHero({
           return {
             badge: 'Chờ ký Cam kết nhóm',
             tone: 'warning',
-            title: project?.title ?? 'Hoàn tất Cam kết nhóm để kích hoạt đồ án',
+            title: hasRealProjectTitle ? splitTitle.shortTitle : 'Hoàn tất Cam kết nhóm để kích hoạt đồ án',
+            titleTooltip: hasRealProjectTitle ? splitTitle.fullTitle : undefined,
             subtitle: `GVHD: ${activeSupervisor.supervisorName} · Nhóm ${teamDisplayName}`,
             ctaText: env.workingAgreementEnabled ? 'Mở Cam kết nhóm' : 'Xem GVHD & Mentor',
             ctaRoute: env.workingAgreementEnabled ? '/project/agreement' : '/project/supervisor',
@@ -263,7 +278,8 @@ export function StudentJourneyHero({
         return {
           badge: 'Chờ chốt GVHD / Mentor',
           tone: 'success',
-          title: project?.title ?? 'Đề cương đã duyệt — Chọn Giảng viên Hướng dẫn',
+          title: hasRealProjectTitle ? splitTitle.shortTitle : 'Đề cương đã duyệt — Chọn GVHD',
+          titleTooltip: hasRealProjectTitle ? splitTitle.fullTitle : undefined,
           subtitle: `Nhóm ${teamDisplayName} · Gửi lời mời giảng viên hướng dẫn`,
           ctaText: 'Chọn giảng viên hướng dẫn',
           ctaRoute: '/project/supervisor',
@@ -274,8 +290,9 @@ export function StudentJourneyHero({
         return {
           badge: 'Giai đoạn Bàn giao cuối kỳ',
           tone: 'warning',
-          title: project?.title ?? 'Đồ án tốt nghiệp',
-          subtitle: projectDescription || 'Hoàn tất hồ sơ bàn giao và biên nhận nộp bài cuối kỳ.',
+          title: splitTitle.shortTitle,
+          titleTooltip: splitTitle.fullTitle,
+          subtitle: conciseProjectSubtitle || 'Hoàn tất hồ sơ bàn giao và biên nhận nộp bài cuối kỳ.',
           ctaText: 'Mở bàn giao cuối kỳ',
           ctaRoute: '/project/final-submission',
           ctaIcon: 'arrow_forward',
@@ -284,8 +301,9 @@ export function StudentJourneyHero({
         return {
           badge: 'Đã hoàn thành đồ án',
           tone: 'success',
-          title: project?.title ?? 'Đồ án tốt nghiệp',
-          subtitle: projectDescription || 'Đồ án đã hoàn tất và sẵn sàng xem kết quả công bố.',
+          title: splitTitle.shortTitle,
+          titleTooltip: splitTitle.fullTitle,
+          subtitle: conciseProjectSubtitle || 'Đồ án đã hoàn tất và sẵn sàng xem kết quả công bố.',
           ctaText: 'Xem kết quả đồ án',
           ctaRoute: '/project/result',
           ctaIcon: 'arrow_forward',
@@ -295,8 +313,9 @@ export function StudentJourneyHero({
         return {
           badge: 'Đang thực hiện',
           tone: 'success',
-          title: project?.title ?? 'Đồ án tốt nghiệp',
-          subtitle: projectDescription || 'Theo dõi tiến độ thực hiện và các chặng đánh giá của đồ án.',
+          title: splitTitle.shortTitle,
+          titleTooltip: splitTitle.fullTitle,
+          subtitle: conciseProjectSubtitle || 'Theo dõi tiến độ thực hiện và các chặng đánh giá của đồ án.',
           ctaText: 'Xem mốc và công việc',
           ctaRoute: '/project/milestones',
           ctaIcon: 'arrow_forward',
@@ -307,25 +326,38 @@ export function StudentJourneyHero({
   const config = getJourneyConfig()
   const majors = project?.majors ?? []
   const isExecutionStage = journeyState === 'ACTIVE' || journeyState === 'FINAL_SUBMISSION' || journeyState === 'COMPLETED'
-  const showStatusChip = !isExecutionStage || journeyState !== 'ACTIVE' || (majors.length === 0 && !activeSupervisor)
   const chipToneClass = config.tone !== 'neutral' ? `sh-meta-chip--${config.tone}` : ''
   const dotToneClass = config.tone !== 'neutral' ? `sh-status-dot--${config.tone}` : ''
 
-  const majorSummaryText = (() => {
+  // Compact single major tag (e.g. "CNTT · Marketing") — zero pill crowd in the hero header.
+  const compactMajorTag = (() => {
     if (majors.length === 0) return null
-    const names = majors.map((m) => m.majorName?.trim() || m.majorCode?.trim()).filter(Boolean)
-    if (names.length === 0) return null
-    return names.length > 1 ? `Liên ngành ${names.join(' & ')}` : names[0]
+    const names = majors
+      .map((m) => humanizeDisciplineTag(m.majorCode?.trim() || m.majorName?.trim()))
+      .filter(Boolean)
+    const unique = [...new Set(names)]
+    return unique.length > 0 ? unique.join(' · ') : null
+  })()
+
+  const majorTooltip = (() => {
+    if (majors.length === 0) return undefined
+    const fullNames = majors.map((m) => m.majorName?.trim() || m.majorCode?.trim()).filter(Boolean)
+    const parts = [
+      fullNames.length > 1 ? `Liên ngành: ${fullNames.join(' & ')}` : fullNames[0],
+      activeSupervisor?.supervisorName ? `GVHD: ${activeSupervisor.supervisorName}` : null,
+    ].filter(Boolean)
+    return parts.join(' · ') || undefined
   })()
 
   // Only team leaders get the primary EduNext receipt update CTA; non-leader members get view/coordination CTA.
-  const showLeaderEdunextCta = Boolean(needsEdunextReceipt && effectiveCanUpdateEdunext && !error)
+  const showEdunextActionStrip = Boolean(needsEdunextReceipt && !error)
+  const showLeaderEdunextCta = Boolean(showEdunextActionStrip && effectiveCanUpdateEdunext)
   const primaryCtaText = showLeaderEdunextCta
     ? 'Cập nhật biên nhận EduNext'
-    : needsEdunextReceipt && !error
+    : showEdunextActionStrip
       ? 'Xem trạng thái bàn giao'
       : config.ctaText
-  const primaryCtaRoute = needsEdunextReceipt && !error ? '/project/final-handover' : config.ctaRoute
+  const primaryCtaRoute = showEdunextActionStrip ? '/project/final-handover' : config.ctaRoute
   const primaryCtaIcon = error ? 'refresh' : 'arrow_forward'
 
   const showKpis = Boolean(!error && kpiMetrics && isExecutionStage)
@@ -353,36 +385,20 @@ export function StudentJourneyHero({
       <div className="sh-command-hero__top">
         <div className="sh-command-hero__identity">
           <div className="sh-command-hero__meta">
-            {project?.code && (
-              <span className="ui-code-pill">{project.code}</span>
-            )}
-            {showStatusChip && (
-              <span className={`sh-meta-chip ${chipToneClass}`}>
-                <span className={`sh-status-dot ${dotToneClass}`} aria-hidden="true" />
-                <span>{config.badge}</span>
+            <span className={`sh-meta-chip ${chipToneClass}`}>
+              <span className={`sh-status-dot ${dotToneClass}`} aria-hidden="true" />
+              <span>{config.badge}</span>
+            </span>
+            {compactMajorTag && (
+              <span className="sh-major-tag" title={majorTooltip}>
+                {compactMajorTag}
               </span>
-            )}
-            {majorSummaryText && (
-              <>
-                {(project?.code || showStatusChip) && (
-                  <span className="sh-command-hero__dot-sep" aria-hidden="true">·</span>
-                )}
-                <span className="sh-command-hero__majors">{majorSummaryText}</span>
-              </>
-            )}
-            {activeSupervisor?.supervisorName && (
-              <>
-                {(project?.code || showStatusChip || majorSummaryText) && (
-                  <span className="sh-command-hero__dot-sep" aria-hidden="true">·</span>
-                )}
-                <span className="sh-command-hero__supervisor">
-                  GVHD: {activeSupervisor.supervisorName}
-                </span>
-              </>
             )}
           </div>
 
-          <h1 className="sh-command-hero__title">{config.title}</h1>
+          <h1 className="sh-command-hero__title" title={config.titleTooltip ?? config.title}>
+            {config.title}
+          </h1>
 
           {config.subtitle && (
             <p className="sh-command-hero__subtitle" title={config.subtitle}>
@@ -425,25 +441,27 @@ export function StudentJourneyHero({
             </div>
           )}
 
-          <div className="sh-command-hero__actions">
-            {!needsEdunextReceipt && !isExecutionStage && config.secondaryText && config.secondaryRoute && (
-              <IconActionButton
-                bordered
-                icon={config.secondaryIcon ?? 'visibility'}
-                label={config.secondaryText}
-                onClick={() => navigate(config.secondaryRoute!)}
-              />
-            )}
+          {!showEdunextActionStrip && (
+            <div className="sh-command-hero__actions">
+              {!isExecutionStage && config.secondaryText && config.secondaryRoute && (
+                <IconActionButton
+                  bordered
+                  icon={config.secondaryIcon ?? 'visibility'}
+                  label={config.secondaryText}
+                  onClick={() => navigate(config.secondaryRoute!)}
+                />
+              )}
 
-            <button
-              type="button"
-              onClick={() => (error ? void refreshAll() : navigate(primaryCtaRoute))}
-              className="sh-primary-cta"
-            >
-              <span>{primaryCtaText}</span>
-              <span className="material-symbols-outlined" aria-hidden="true">{primaryCtaIcon}</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => (error ? void refreshAll() : navigate(primaryCtaRoute))}
+                className="sh-primary-cta"
+              >
+                <span>{primaryCtaText}</span>
+                <span className="material-symbols-outlined" aria-hidden="true">{primaryCtaIcon}</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -487,6 +505,33 @@ export function StudentJourneyHero({
             })}
           </ol>
         </nav>
+      )}
+
+      {showEdunextActionStrip && (
+        <div className="sh-command-hero__action-strip" role="region" aria-label="Bước chốt điều kiện bảo vệ">
+          <div className="sh-hero-strip__copy">
+            <span className="sh-hero-strip__icon" aria-hidden="true">
+              <span className="material-symbols-outlined">assignment_turned_in</span>
+            </span>
+            <p className="sh-hero-strip__text">
+              <strong className="sh-hero-strip__lead">Chưa cập nhật biên nhận EduNext:</strong>{' '}
+              <span>
+                {showLeaderEdunextCta
+                  ? 'Ghi nhận mã biên nhận nộp bài trên cổng EduNext'
+                  : 'Nhắc Trưởng nhóm cập nhật mã biên nhận EduNext'}
+              </span>
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => navigate(primaryCtaRoute)}
+            className="sh-primary-cta sh-primary-cta--compact"
+          >
+            <span>{primaryCtaText}</span>
+            <span className="material-symbols-outlined" aria-hidden="true">{primaryCtaIcon}</span>
+          </button>
+        </div>
       )}
     </motion.header>
   )

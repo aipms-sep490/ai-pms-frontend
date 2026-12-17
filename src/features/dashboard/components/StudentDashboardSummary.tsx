@@ -15,6 +15,7 @@ import { PageLoading } from '../../../components/ui/PageLoading'
 import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { Modal } from '../../../components/ui/Modal'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
+import { splitTaskBracketCode } from '../../../utils/projectDisplayTitle'
 import { TodayScheduleReadinessCard } from './TodayScheduleReadinessCard'
 import { ContributionFourWeekChart, type ContributionMajorRef } from './ContributionFourWeekChart'
 import { RecentProjectFilesStrip } from './RecentProjectFilesStrip'
@@ -105,6 +106,7 @@ export function StudentDashboardSummary({
 
   const [previewTaskStub, setPreviewTaskStub] = useState<{
     id: number
+    displayCode: string
     title: string
     status: string
     dueAtUtc: string
@@ -421,13 +423,13 @@ export function StudentDashboardSummary({
     id: item.id,
     code: `Mốc ${idx + 1}`,
     title: item.title,
-    date: item.dueDate,
-    overdue: item.isOverdue,
+    dueDate: item.dueDate,
+    isOverdue: item.isOverdue,
     href: dashboardProject?.status === 'FINAL_SUBMISSION' ? '/project/final-submission' : `/project/milestones/${item.id}`,
   }))
-  const overdueMilestones = milestoneItems.filter((item) => item.overdue)
+  const overdueMilestones = milestoneItems.filter((item) => item.isOverdue)
 
-  const urgentItemsCount = urgentTaskList.length + overdueMilestones.length + (effectiveNeedsEdunext ? 1 : 0)
+  const urgentItemsCount = urgentTaskList.length + overdueMilestones.length
   const effectiveTaskTab =
     taskTab === 'urgent' && urgentItemsCount === 0 && (upcomingTaskList.length > 0 || milestoneItems.length > 0)
       ? 'upcoming'
@@ -444,7 +446,7 @@ export function StudentDashboardSummary({
     effectiveTaskTab === 'urgent'
       ? overdueMilestones
       : effectiveTaskTab === 'upcoming'
-        ? milestoneItems.filter((item) => !item.overdue)
+        ? milestoneItems.filter((item) => !item.isOverdue)
         : milestoneItems
 
   const displayedTasks = showAllQueue ? visibleTasks : visibleTasks.slice(0, MAX_COLLAPSED_TASKS)
@@ -453,9 +455,7 @@ export function StudentDashboardSummary({
     (visibleTasks.length - displayedTasks.length) + (visibleMilestones.length - displayedMilestones.length)
   const canExpandQueue = visibleTasks.length > MAX_COLLAPSED_TASKS || visibleMilestones.length > MAX_COLLAPSED_MILESTONES
 
-  const showPinnedEdunext = Boolean(effectiveNeedsEdunext && (effectiveTaskTab === 'urgent' || effectiveTaskTab === 'all'))
-  const totalAttentionCount =
-    taskDeadlines.length + milestoneItems.length + (effectiveNeedsEdunext ? 1 : 0)
+  const totalAttentionCount = taskDeadlines.length + milestoneItems.length
   const totalOverdueCount =
     taskDeadlines.filter((t) => t.isOverdue).length + overdueMilestones.length
 
@@ -466,7 +466,7 @@ export function StudentDashboardSummary({
       : null
 
   const studentInitials = currentStudentName ? getInitials(currentStudentName) : null
-  const hasVisibleQueueItems = showPinnedEdunext || visibleTasks.length > 0 || visibleMilestones.length > 0
+  const hasVisibleQueueItems = visibleTasks.length > 0 || visibleMilestones.length > 0
   const currentPreviewFetch = previewTaskDetail?.requestKey === previewRequestKey ? previewTaskDetail : null
 
   return (
@@ -488,7 +488,7 @@ export function StudentDashboardSummary({
               </h2>
               <span
                 className={`sh-count-pill ${
-                  totalOverdueCount > 0 || effectiveNeedsEdunext ? 'sh-count-pill--danger' : ''
+                  totalOverdueCount > 0 ? 'sh-count-pill--danger' : ''
                 }`}
               >
                 {totalAttentionCount} mục
@@ -547,31 +547,6 @@ export function StudentDashboardSummary({
           </div>
 
           <div className="sh-priority-list">
-            {showPinnedEdunext && (
-              <Link to="/project/final-handover" className="sh-priority-pin">
-                <span className="sh-priority-pin__main">
-                  <span className="sh-priority-pin__badge">
-                    {canUpdateEdunextReceipt ? 'Bắt buộc' : 'Cần Trưởng nhóm'}
-                  </span>
-                  <span className="sh-priority-pin__copy">
-                    <span className="sh-priority-pin__title">
-                      {canUpdateEdunextReceipt
-                        ? 'Ghi nhận mã biên nhận nộp bài trên cổng EduNext'
-                        : 'Nhắc Trưởng nhóm cập nhật mã biên nhận EduNext'}
-                    </span>
-                    <span className="sh-priority-pin__sub">
-                      {canUpdateEdunextReceipt
-                        ? 'Bước cuối cùng để đủ điều kiện bảo vệ đồ án'
-                        : 'Chỉ Trưởng nhóm có quyền ghi nhận biên nhận · Xem trạng thái bàn giao'}
-                    </span>
-                  </span>
-                </span>
-                <span className="material-symbols-outlined sh-priority-pin__arrow" aria-hidden="true">
-                  arrow_forward
-                </span>
-              </Link>
-            )}
-
             {!hasVisibleQueueItems ? (
               <div className="ui-empty-calm">
                 <span className="material-symbols-outlined text-status-success-text" aria-hidden="true">
@@ -592,25 +567,26 @@ export function StudentDashboardSummary({
                         ? '/project/final-submission'
                         : `/project/tasks/${task.id}`
                     const isBlocked = task.status === 'BLOCKED'
-                    const markerClass = task.isOverdue
-                      ? 'sh-task-row__marker--danger'
-                      : isBlocked
-                        ? 'sh-task-row__marker--warning'
-                        : ''
-                    const markerIcon = task.isOverdue
-                      ? 'schedule'
-                      : isBlocked
-                        ? 'warning'
-                        : 'check_box_outline_blank'
+                    const rowTone = task.isOverdue ? 'danger' : isBlocked ? 'warning' : 'neutral'
                     const formattedDue = formatShortDate(task.dueAtUtc)
+                    const fallbackCode = (task as { code?: string | null }).code?.trim() || `TASK-${task.id}`
+                    const parsed = splitTaskBracketCode(task.title, fallbackCode)
+                    const displayCode = parsed.code ?? fallbackCode
+                    const displayTitle = parsed.title || task.title
 
                     return (
-                      <li key={`task-${task.id}`} className="sh-task-row">
+                      <li key={`task-${task.id}`} className="sh-task-row" data-tone={rowTone}>
                         <div className="sh-task-row__left">
-                          <span className={`sh-task-row__marker ${markerClass}`} aria-hidden="true">
-                            <span className="material-symbols-outlined">{markerIcon}</span>
-                          </span>
+                          <span className="ui-code-pill sh-task-row__code">{displayCode}</span>
 
+                          <div className="sh-task-row__content">
+                            <Link to={taskHref} className="sh-task-row__title" title={displayTitle}>
+                              {displayTitle}
+                            </Link>
+                          </div>
+                        </div>
+
+                        <div className="sh-task-row__right">
                           {studentInitials && (
                             <span
                               className="ui-avatar-dot"
@@ -621,97 +597,79 @@ export function StudentDashboardSummary({
                             </span>
                           )}
 
-                          <div className="sh-task-row__content">
-                            <div className="sh-task-row__headline">
-                              <span className="ui-code-pill">TASK-{task.id}</span>
-                              <Link to={taskHref} className="sh-task-row__title" title={task.title}>
-                                {task.title}
-                              </Link>
-                            </div>
+                          <span className={`sh-task-date-pill sh-task-date-pill--${rowTone}`}>
+                            {task.isOverdue
+                              ? `Quá hạn ${formattedDue}`
+                              : isBlocked
+                                ? `Vướng mắc · ${formattedDue}`
+                                : `Hạn ${formattedDue}`}
+                          </span>
 
-                            <div className="sh-task-row__meta">
-                              {task.isOverdue ? (
-                                <span className="sh-task-row__due--overdue">
-                                  Quá hạn {formattedDue}
-                                </span>
-                              ) : isBlocked ? (
-                                <span className="sh-task-row__due--warning">
-                                  Đang vướng mắc · Hạn {formattedDue}
-                                </span>
-                              ) : (
-                                <span>Hạn {formattedDue}</span>
-                              )}
-                            </div>
+                          <div className="ui-icon-group">
+                            <IconActionButton
+                              icon="visibility"
+                              label={`Xem nhanh ${displayTitle}`}
+                              size="sm"
+                              onClick={() =>
+                                setPreviewTaskStub({
+                                  id: task.id,
+                                  displayCode,
+                                  title: displayTitle,
+                                  status: task.status,
+                                  dueAtUtc: task.dueAtUtc,
+                                  isOverdue: task.isOverdue,
+                                  href: taskHref,
+                                })
+                              }
+                            />
+                            <IconActionButton
+                              icon="arrow_forward"
+                              label={`Mở ${displayTitle}`}
+                              to={taskHref}
+                              tone="primary"
+                              size="sm"
+                            />
                           </div>
-                        </div>
-
-                        <div className="ui-icon-group">
-                          <IconActionButton
-                            icon="visibility"
-                            label={`Xem nhanh ${task.title}`}
-                            size="sm"
-                            onClick={() =>
-                              setPreviewTaskStub({
-                                id: task.id,
-                                title: task.title,
-                                status: task.status,
-                                dueAtUtc: task.dueAtUtc,
-                                isOverdue: task.isOverdue,
-                                href: taskHref,
-                              })
-                            }
-                          />
-                          <IconActionButton
-                            icon="arrow_forward"
-                            label={`Mở ${task.title}`}
-                            to={taskHref}
-                            tone="primary"
-                            size="sm"
-                          />
                         </div>
                       </li>
                     )
                   })}
 
-                  {displayedMilestones.map((item) => (
-                    <li key={`milestone-${item.id}`} className="sh-task-row">
-                      <div className="sh-task-row__left">
-                        <span
-                          className={`sh-task-row__marker ${
-                            item.overdue ? 'sh-task-row__marker--danger' : 'sh-task-row__marker--primary'
-                          }`}
-                          aria-hidden="true"
-                        >
-                          <span className="material-symbols-outlined">flag</span>
-                        </span>
+                  {displayedMilestones.map((item) => {
+                    const rowTone = item.isOverdue ? 'danger' : 'primary'
+                    return (
+                      <li key={`milestone-${item.id}`} className="sh-task-row" data-tone={rowTone}>
+                        <div className="sh-task-row__left">
+                          <span className="ui-code-pill sh-task-row__code sh-task-row__code--milestone">
+                            <span className="material-symbols-outlined sh-code-icon" aria-hidden="true">flag</span>
+                            <span>{item.code}</span>
+                          </span>
 
-                        <div className="sh-task-row__content">
-                          <div className="sh-task-row__headline">
-                            <span className="ui-code-pill">{item.code}</span>
+                          <div className="sh-task-row__content">
                             <Link to={item.href} className="sh-task-row__title" title={item.title}>
                               {item.title}
                             </Link>
                           </div>
+                        </div>
 
-                          <div className="sh-task-row__meta">
-                            <span className={item.overdue ? 'sh-task-row__due--overdue' : ''}>
-                              {item.overdue ? `Trễ ${formatShortDate(item.date)}` : `Hạn ${formatShortDate(item.date)}`}
-                            </span>
+                        <div className="sh-task-row__right">
+                          <span className={`sh-task-date-pill sh-task-date-pill--${rowTone}`}>
+                            {item.isOverdue ? `Trễ ${formatShortDate(item.dueDate)}` : `Hạn ${formatShortDate(item.dueDate)}`}
+                          </span>
+
+                          <div className="ui-icon-group">
+                            <IconActionButton
+                              icon="arrow_forward"
+                              label={`Mở ${item.title}`}
+                              to={item.href}
+                              tone="primary"
+                              size="sm"
+                            />
                           </div>
                         </div>
-                      </div>
-
-                      <div className="ui-icon-group">
-                        <IconActionButton
-                          icon="arrow_forward"
-                          label={`Mở ${item.title}`}
-                          to={item.href}
-                          tone="primary"
-                          size="sm"
-                        />
-                      </div>
-                    </li>
-                  ))}
+                      </li>
+                    )
+                  })}
                 </ul>
 
                 {canExpandQueue && (
@@ -744,6 +702,7 @@ export function StudentDashboardSummary({
             projectStatus={dashboardProject?.status}
             reviewTimeline={timeline}
             handoverStatus={effectiveHandoverStatus}
+            milestones={milestoneItems}
             taskProgress={taskProgress}
             weeklyReportsLast14Days={analysis?.healthPulseSignals?.weeklyReportsLast14Days ?? null}
             needsEdunextReceipt={effectiveNeedsEdunext}
@@ -771,7 +730,7 @@ export function StudentDashboardSummary({
         <Modal
           open
           title={previewTaskStub.title}
-          description={`Mã công việc: TASK-${previewTaskStub.id}`}
+          description={`Mã công việc: ${previewTaskStub.displayCode}`}
           onClose={() => setPreviewTaskStub(null)}
           footer={
             <div className="flex w-full items-center justify-end gap-2">

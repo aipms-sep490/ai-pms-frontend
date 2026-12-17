@@ -8,13 +8,23 @@ import { meetingDate, safeMeetingUrl } from '../../meetings/meeting-utils'
 import type { Meeting } from '../../meetings/meeting-types'
 import { useProjectExecutionCapabilities } from '../../execution/hooks/useProjectExecutionCapabilities'
 import type { FinalHandoverLockStatusDto } from '../../final-submission/final-submission-api'
-import type { StudentReviewTimelineDto } from '../../review-gates/types/review-gates.types'
+import type { GateStatus, StudentReviewTimelineDto } from '../../review-gates/types/review-gates.types'
+
+export interface UpcomingMilestoneItem {
+  id: number
+  code?: string
+  title: string
+  dueDate: string
+  isOverdue: boolean
+  href: string
+}
 
 export interface TodayScheduleReadinessCardProps {
   projectId: number
   projectStatus?: string | null
   reviewTimeline?: StudentReviewTimelineDto | null
   handoverStatus?: FinalHandoverLockStatusDto | null
+  milestones?: UpcomingMilestoneItem[]
   taskProgress?: number | null
   weeklyReportsLast14Days?: number | null
   needsEdunextReceipt?: boolean
@@ -39,6 +49,29 @@ function vnDayKey(date: Date): string {
     day: '2-digit',
     timeZone: VN_TZ,
   }).format(date)
+}
+
+function formatShortMilestoneDate(value: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return new Intl.DateTimeFormat('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    timeZone: VN_TZ,
+  }).format(date)
+}
+
+function formatGateShortLabel(code: string): string {
+  const match = code.trim().match(/^G(\d+)$/i)
+  if (match) return `Chặng ${match[1]}`
+  return code.trim() || 'Chặng'
+}
+
+function gateReadinessTone(status: GateStatus): 'done' | 'info' | 'danger' | 'pending' {
+  if (status === 'PASSED') return 'done'
+  if (status === 'IN_REVIEW') return 'info'
+  if (status === 'REVISION_REQUIRED' || status === 'FAILED') return 'danger'
+  return 'pending'
 }
 
 function formatMeetingClock(startAt: string, now: Date): string {
@@ -93,6 +126,19 @@ export function pickNextScheduledMeeting(items: Meeting[], now: Date = new Date(
   return upcoming[0] ?? null
 }
 
+export function pickHighlightMilestones(items: UpcomingMilestoneItem[] | undefined): UpcomingMilestoneItem[] {
+  if (!Array.isArray(items) || items.length === 0) return []
+  return [...items]
+    .sort((a, b) => {
+      if (a.isOverdue !== b.isOverdue) return a.isOverdue ? -1 : 1
+      const aTime = Date.parse(a.dueDate)
+      const bTime = Date.parse(b.dueDate)
+      if (Number.isFinite(aTime) && Number.isFinite(bTime)) return aTime - bTime
+      return 0
+    })
+    .slice(0, 2)
+}
+
 type FetchResultState = {
   requestKey: string
   status: 'ready' | 'denied' | 'error'
@@ -100,11 +146,14 @@ type FetchResultState = {
   errorMessage: string | null
 }
 
+type ReadinessChipStatus = 'done' | 'warning' | 'danger' | 'info' | 'pending'
+
 export function TodayScheduleReadinessCard({
   projectId,
   projectStatus,
   reviewTimeline,
   handoverStatus,
+  milestones,
   taskProgress,
   weeklyReportsLast14Days,
   needsEdunextReceipt = false,
@@ -166,6 +215,7 @@ export function TodayScheduleReadinessCard({
   const isLoadingMeetings = Boolean(projectId > 0 && !currentFetch)
   const nextMeeting = currentFetch?.status === 'ready' ? currentFetch.meeting : null
   const safeOnlineUrl = nextMeeting ? safeMeetingUrl(nextMeeting.onlineUrl) : null
+  const highlightMilestones = useMemo(() => pickHighlightMilestones(milestones), [milestones])
 
   // Backend-authoritative defense readiness (AGENTS.md Rule #1 & #3)
   const blockingReasons = reviewTimeline?.capabilities?.blockingReasons ?? []
@@ -174,10 +224,6 @@ export function TodayScheduleReadinessCard({
   const isBackendDefenseReady = reviewTimeline?.isDefenseReady === true && blockingReasonsCount === 0
 
   const gates = reviewTimeline?.gates ?? []
-  const passedGatesCount = gates.filter((g) => g.status === 'PASSED').length
-  const g3Passed = gates.some((g) => g.code.toUpperCase() === 'G3' && g.status === 'PASSED')
-  const allGatesPassed = gates.length > 0 && (g3Passed || passedGatesCount === gates.length)
-
   const allRequirements = gates.flatMap((g) => g.requirements ?? [])
   const acceptedRequirements = allRequirements.filter((r) => r.verificationStatus === 'ACCEPTED').length
   const totalRequirements = allRequirements.length
@@ -187,14 +233,79 @@ export function TodayScheduleReadinessCard({
     handoverStatus?.edunextReceipt?.receiptCode || handoverStatus?.edunextReceipt?.submissionUrl,
   )
 
-  const readinessItems = [
+  const stageChips: Array<{
+    key: string
+    status: ReadinessChipStatus
+    title: string
+    to: string
+    content: React.ReactNode
+  }> = gates.length > 0
+    ? gates.map((gate) => ({
+        key: `gate-${gate.gateInstanceId || gate.code}`,
+        status: gateReadinessTone(gate.status),
+        title: `${gate.title || formatGateShortLabel(gate.code)} — ${
+          gate.status === 'PASSED'
+            ? 'Đã đạt'
+            : gate.status === 'IN_REVIEW'
+              ? 'Đang thẩm định'
+              : gate.status === 'REVISION_REQUIRED'
+                ? 'Cần chỉnh sửa'
+                : 'Chưa hoàn tất'
+        }`,
+        to: '/project/stages',
+        content: <span>{formatGateShortLabel(gate.code)}</span>,
+      }))
+    : [
+        {
+          key: 'gates-fallback',
+          status: 'pending',
+          title: 'Theo dõi tiến độ Chặng G1–G3',
+          to: '/project/stages',
+          content: <span>Chặng G1–G3</span>,
+        },
+      ]
+
+  const readinessItems: Array<{
+    key: string
+    status: ReadinessChipStatus
+    title: string
+    to: string
+    content: React.ReactNode
+  }> = [
+    ...stageChips,
+    {
+      key: 'evidence',
+      status: evidenceSatisfied ? 'done' : 'pending',
+      title: totalRequirements > 0 ? `${acceptedRequirements}/${totalRequirements} minh chứng Chặng đã duyệt` : 'Chưa có yêu cầu minh chứng Chặng',
+      to: '/project/stages',
+      content: (
+        <span>
+          {totalRequirements > 0 ? `${acceptedRequirements}/${totalRequirements} Minh chứng` : 'Minh chứng Chặng'}
+        </span>
+      ),
+    },
+    {
+      key: 'edunext',
+      status: hasEdunextReceipt
+        ? 'done'
+        : needsEdunextReceipt
+          ? 'warning'
+          : 'pending',
+      title: hasEdunextReceipt
+        ? 'Đã ghi nhận biên nhận nộp bài EduNext'
+        : canUpdateEdunextReceipt
+          ? 'Cập nhật mã biên nhận nộp bài trên cổng EduNext'
+          : 'Xem trạng thái biên nhận nộp bài EduNext (Trưởng nhóm cập nhật)',
+      to: '/project/final-handover',
+      content: <span>Biên nhận EduNext</span>,
+    },
     {
       key: 'defense-verdict',
       status: !backendReadinessKnown
-        ? ('pending' as const)
+        ? 'pending'
         : isBackendDefenseReady
-          ? ('done' as const)
-          : ('warning' as const),
+          ? 'done'
+          : 'warning',
       title: !backendReadinessKnown
         ? 'Trạng thái điều kiện bảo vệ do hệ thống tổng hợp theo 3 Chặng'
         : isBackendDefenseReady
@@ -216,30 +327,8 @@ export function TodayScheduleReadinessCard({
       ),
     },
     {
-      key: 'gates',
-      status: allGatesPassed ? ('done' as const) : ('pending' as const),
-      title: gates.length > 0 ? `Đã đạt ${passedGatesCount}/${gates.length} Chặng đánh giá` : 'Theo dõi tiến độ Chặng G1–G3',
-      to: '/project/stages',
-      content: (
-        <span>
-          {gates.length > 0 ? `Chặng ${passedGatesCount}/${gates.length}` : 'Chặng G1–G3'}
-        </span>
-      ),
-    },
-    {
-      key: 'evidence',
-      status: evidenceSatisfied ? ('done' as const) : ('pending' as const),
-      title: totalRequirements > 0 ? `${acceptedRequirements}/${totalRequirements} minh chứng Chặng đã duyệt` : 'Chưa có yêu cầu minh chứng Chặng',
-      to: '/project/stages',
-      content: (
-        <span>
-          {totalRequirements > 0 ? `${acceptedRequirements}/${totalRequirements} Minh chứng` : 'Minh chứng Chặng'}
-        </span>
-      ),
-    },
-    {
       key: 'progress',
-      status: 'info' as const,
+      status: 'info',
       title:
         weeklyReportsLast14Days != null && weeklyReportsLast14Days > 0
           ? `Chỉ số tham khảo · ${weeklyReportsLast14Days} báo cáo tuần trong 14 ngày gần nhất`
@@ -253,21 +342,6 @@ export function TodayScheduleReadinessCard({
         ) : (
           <span>Báo cáo tuần</span>
         ),
-    },
-    {
-      key: 'edunext',
-      status: hasEdunextReceipt
-        ? ('done' as const)
-        : needsEdunextReceipt
-          ? ('warning' as const)
-          : ('pending' as const),
-      title: hasEdunextReceipt
-        ? 'Đã ghi nhận biên nhận nộp bài EduNext'
-        : canUpdateEdunextReceipt
-          ? 'Cập nhật mã biên nhận nộp bài trên cổng EduNext'
-          : 'Xem trạng thái biên nhận nộp bài EduNext (Trưởng nhóm cập nhật)',
-      to: '/project/final-handover',
-      content: <span>Biên nhận EduNext</span>,
     },
   ]
 
@@ -354,6 +428,49 @@ export function TodayScheduleReadinessCard({
               />
             )}
           </div>
+        ) : highlightMilestones.length > 0 ? (
+          <div className="sh-upcoming-milestones" aria-label="Mốc sắp tới">
+            <div className="sh-upcoming-milestones__head">
+              <span className="sh-upcoming-milestones__label">
+                <span className="material-symbols-outlined" aria-hidden="true">flag</span>
+                <span>Mốc sắp tới</span>
+              </span>
+              {projectId > 0 && (
+                <IconActionButton
+                  icon={canScheduleMeeting ? 'add' : 'calendar_month'}
+                  label={canScheduleMeeting ? 'Đặt lịch họp mới' : 'Xem lịch họp đồ án'}
+                  to={canScheduleMeeting ? '/project/meetings/new' : '/project/meetings'}
+                  tone="primary"
+                  size="sm"
+                  bordered
+                />
+              )}
+            </div>
+
+            <ul className="sh-milestone-cards">
+              {highlightMilestones.map((item) => (
+                <li
+                  key={item.id}
+                  className={`sh-milestone-card ${item.isOverdue ? 'sh-milestone-card--overdue' : ''}`}
+                >
+                  <Link to={item.href} className="sh-milestone-card__link" title={item.title}>
+                    <div className="sh-milestone-card__copy">
+                      <span className="sh-milestone-card__title">{item.title}</span>
+                      <span className="sh-milestone-card__meta">
+                        {item.code ? `${item.code} · ` : ''}
+                        {item.isOverdue
+                          ? `Quá hạn ${formatShortMilestoneDate(item.dueDate)}`
+                          : `Hạn ${formatShortMilestoneDate(item.dueDate)}`}
+                      </span>
+                    </div>
+                    <span className="material-symbols-outlined sh-milestone-card__arrow" aria-hidden="true">
+                      arrow_forward
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
         ) : (
           <div className="sh-meeting-empty">
             <div className="sh-meeting-empty__copy">
@@ -374,26 +491,32 @@ export function TodayScheduleReadinessCard({
           </div>
         )}
 
-        <ul className="sh-readiness-list" aria-label="Checklist điều kiện bảo vệ">
-          {readinessItems.map((item) => {
-            const iconName =
-              item.status === 'done'
-                ? 'check_circle'
-                : item.status === 'info'
-                  ? 'analytics'
-                  : 'radio_button_unchecked'
-            return (
-              <li key={item.key} className={`sh-readiness-item sh-readiness-item--${item.status}`}>
-                <Link to={item.to} title={item.title} className="sh-readiness-link">
-                  <span className="material-symbols-outlined sh-readiness-icon" aria-hidden="true">
-                    {iconName}
-                  </span>
-                  {item.content}
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
+        <div className="sh-readiness-strip">
+          <ul className="sh-readiness-list" aria-label="Checklist điều kiện bảo vệ">
+            {readinessItems.map((item) => {
+              const iconName =
+                item.status === 'done'
+                  ? 'check_circle'
+                  : item.status === 'danger'
+                    ? 'error'
+                    : item.status === 'warning'
+                      ? 'schedule'
+                      : item.status === 'info'
+                        ? 'analytics'
+                        : 'radio_button_unchecked'
+              return (
+                <li key={item.key} className={`sh-readiness-item sh-readiness-item--${item.status}`}>
+                  <Link to={item.to} title={item.title} className="sh-readiness-link">
+                    <span className="material-symbols-outlined sh-readiness-icon" aria-hidden="true">
+                      {iconName}
+                    </span>
+                    {item.content}
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
       </div>
     </motion.section>
   )

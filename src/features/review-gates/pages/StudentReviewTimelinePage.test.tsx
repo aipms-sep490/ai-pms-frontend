@@ -54,13 +54,19 @@ describe('StudentReviewTimelinePage (Cross-Role ST-01 & ST-02)', () => {
     )
 
     expect(await screen.findByText('Campus Support Platform')).toBeTruthy()
-    expect(screen.getByText('Chính sách: v1.0 (Đã ban hành)')).toBeTruthy()
+    expect(screen.getByText('v1.0')).toBeTruthy()
     expect(screen.getAllByText(/Requirement & Analysis/)[0]).toBeTruthy()
     expect(screen.getAllByText(/System Design & Prototype/)[0]).toBeTruthy()
     expect(screen.getByText('Architecture & Database ERD')).toBeTruthy()
     expect(screen.getByText('Software Design Document (SDD)')).toBeTruthy()
     expect(screen.getByText('Mốc hiện tại')).toBeTruthy()
-    expect(screen.getByRole('list', { name: 'Thông tin định danh' })).toBeTruthy()
+    // Modern 2-column Editorial Studio regions: horizontal stepper capsule, semantic evidence list, and unified feedback panel
+    expect(screen.getByRole('region', { name: 'Danh sách các Chặng đánh giá' })).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Danh mục minh chứng Chặng' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: /Phản hồi và nhận xét Chặng R2/ })).toBeTruthy()
+    // Humanized tags (no raw FILE / DOCUMENT / COMMON enum leaks)
+    expect(screen.queryByText('COMMON')).toBeNull()
+    expect(screen.queryByText('DOCUMENT')).toBeNull()
   })
 
   it('explains when no gate has been published for the project', async () => {
@@ -100,7 +106,7 @@ describe('StudentReviewTimelinePage (Cross-Role ST-01 & ST-02)', () => {
     await screen.findByText('Campus Support Platform')
 
     // Find the "Nộp bản sửa" button for rejected SDD
-    const submitRevisionBtn = within(screen.getByRole('row', { name: /Software Design Document \(SDD\)/ })).getByRole('button', { name: 'Nộp bản sửa' })
+    const submitRevisionBtn = within(screen.getByRole('listitem', { name: /Software Design Document \(SDD\)/ })).getByRole('button', { name: 'Nộp bản sửa' })
     fireEvent.click(submitRevisionBtn)
 
     // Modal opens
@@ -170,7 +176,7 @@ describe('StudentReviewTimelinePage (Cross-Role ST-01 & ST-02)', () => {
 
     await screen.findByText('Campus Support Platform')
 
-    const submitRevisionBtn = within(screen.getByRole('row', { name: /Software Design Document \(SDD\)/ })).getByRole('button', { name: 'Nộp bản sửa' })
+    const submitRevisionBtn = within(screen.getByRole('listitem', { name: /Software Design Document \(SDD\)/ })).getByRole('button', { name: 'Nộp bản sửa' })
     fireEvent.click(submitRevisionBtn)
 
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
@@ -239,7 +245,7 @@ describe('StudentReviewTimelinePage (Cross-Role ST-01 & ST-02)', () => {
 
     await screen.findByText('Campus Support Platform')
 
-    const submitRevisionBtn = within(screen.getByRole('row', { name: /Software Design Document \(SDD\)/ })).getByRole('button', { name: 'Nộp bản sửa' })
+    const submitRevisionBtn = within(screen.getByRole('listitem', { name: /Software Design Document \(SDD\)/ })).getByRole('button', { name: 'Nộp bản sửa' })
     fireEvent.click(submitRevisionBtn)
 
     const dropArea = screen.getByText(/Kéo thả tệp minh chứng vào đây/)
@@ -250,5 +256,33 @@ describe('StudentReviewTimelinePage (Cross-Role ST-01 & ST-02)', () => {
 
     expect(await screen.findByText('huge-file.pdf')).toBeTruthy()
     expect(screen.getByText(/Máy chủ sẽ kiểm tra giới hạn/)).toBeTruthy()
+  })
+
+  it('keeps AI Rà soát Tiền nộp in a slide-over drawer triggered from the minimal header', async () => {
+    const base = await reviewGatesMockAdapter.getStudentReviewTimeline('IT-01')
+    vi.spyOn(reviewGatesMockAdapter, 'getStudentReviewTimeline').mockResolvedValueOnce({
+      ...base,
+      projectId: '42',
+    })
+
+    render(
+      <AuthSessionContext.Provider value={mockLeaderContext as any}>
+        <MemoryRouter>
+          <StudentReviewTimelinePage />
+        </MemoryRouter>
+      </AuthSessionContext.Provider>,
+    )
+
+    await screen.findByText('Campus Support Platform')
+
+    // AI Preflight drawer is closed by default so it never clutters the stage workspace
+    const drawerToggle = screen.getByRole('button', { name: /AI Rà soát/ })
+    expect(drawerToggle).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    // 1-click opens the Slide-Over Drawer with SubmissionPreflightPanel
+    fireEvent.click(drawerToggle)
+    const drawer = await screen.findByRole('dialog')
+    expect(within(drawer).getByText(/AI Rà soát Tiền nộp · R2/)).toBeTruthy()
   })
 })

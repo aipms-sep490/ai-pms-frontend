@@ -103,7 +103,25 @@ describe('StudentJourneyHero', () => {
     expect(screen.getByText('100%')).toBeTruthy()
     expect(screen.getByText('7/7')).toBeTruthy()
     expect(screen.getByText('Đạt Chặng G3')).toBeTruthy()
+    const actionStrip = screen.getByRole('region', { name: 'Bước chốt điều kiện bảo vệ' })
+    expect(actionStrip.textContent).toContain('Chưa cập nhật biên nhận EduNext:')
+    expect(actionStrip.textContent).toContain('Ghi nhận mã biên nhận nộp bài trên cổng EduNext')
     fireEvent.click(screen.getByRole('button', { name: /Cập nhật biên nhận EduNext/ }))
+    expect(screen.getByTestId('location').textContent).toBe('/project/final-handover')
+  })
+
+  it('shows non-leader EduNext reminder inside the Hero Footer Action Strip without leader update CTA', () => {
+    state.journeyState = 'FINAL_SUBMISSION'
+    render(
+      <MemoryRouter>
+        <StudentJourneyHero needsEdunextReceipt canUpdateEdunextReceipt={false} />
+        <Location />
+      </MemoryRouter>,
+    )
+    const actionStrip = screen.getByRole('region', { name: 'Bước chốt điều kiện bảo vệ' })
+    expect(actionStrip.textContent).toContain('Nhắc Trưởng nhóm cập nhật mã biên nhận EduNext')
+    expect(screen.queryByRole('button', { name: /Cập nhật biên nhận EduNext/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Xem trạng thái bàn giao/ }))
     expect(screen.getByTestId('location').textContent).toBe('/project/final-handover')
   })
 })
