@@ -150,10 +150,10 @@
   min-height: 76px;
   margin: 0 0 20px;
   padding: 14px 0;
-  border: 1px solid var(--color-hairline);
-  border-radius: 16px;
+  border: 1px solid var(--studio-border);
+  border-radius: 20px;
   background-color: var(--color-card);
-  box-shadow: var(--ws-sheet-shadow);
+  box-shadow: var(--studio-shadow-card);
   font-variant-numeric: tabular-nums;
 }
 
@@ -230,11 +230,12 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 10px;
-  padding: 9px 12px;
+  padding: 10px 14px;
   margin-bottom: 14px;
-  border: 1px solid var(--color-hairline);
-  border-radius: 12px;
+  border: 1px solid var(--studio-border);
+  border-radius: 16px;
   background-color: var(--color-card);
+  box-shadow: var(--studio-shadow-pill);
   min-width: 0;
 }
 
@@ -679,12 +680,12 @@ select:not([multiple])::-ms-expand {
   }
 }
 
-/* Flat hairline section — zero nested cards, zero drop-shadow soup */
+/* Studio Elevated Section — crisp soft depth, zero nested card soup */
 .ws-section-flat {
-  border: 1px solid var(--color-hairline);
-  border-radius: 16px;
+  border: 1px solid var(--studio-border);
+  border-radius: 20px;
   background-color: var(--color-card);
-  box-shadow: var(--ws-sheet-shadow);
+  box-shadow: var(--studio-shadow-card);
   min-width: 0;
   overflow: hidden;
 }
@@ -1078,12 +1079,12 @@ select:not([multiple])::-ms-expand {
   flex-shrink: 0;
 }
 
-/* Primary elevated white Sheet (ONE surface layer — zero nested card soup) */
+/* Primary elevated white Sheet (V6 Warm Daylight Studio surface) */
 .ui-sheet {
   background: var(--color-card);
-  border: 1px solid var(--color-hairline);
-  border-radius: 16px;
-  box-shadow: var(--ws-sheet-shadow);
+  border: 1px solid var(--studio-border);
+  border-radius: 20px;
+  box-shadow: var(--studio-shadow-card);
   overflow: hidden;
   min-width: 0;
 }
@@ -1442,20 +1443,14 @@ select:not([multiple])::-ms-expand {
   fill: var(--color-ink);
 }
 
-/* Sunlit Light Command Card (Replaces dark banners & stacked warning boxes) */
+/* Sunlit Light Command Card (V6 Warm Daylight Craft x Amie Hero) */
 .ui-command-hero {
   position: relative;
   overflow: hidden;
-  border-radius: 18px;
-  border: 1px solid var(--color-assistant-border);
-  background: linear-gradient(
-    180deg,
-    color-mix(in oklab, var(--color-primary-subtle) 72%, var(--color-card)) 0%,
-    var(--color-card) 68%
-  );
-  box-shadow:
-    0 1px 2px color-mix(in oklab, var(--color-brand-navy) 5%, transparent),
-    0 10px 28px -12px color-mix(in oklab, var(--color-primary) 12%, transparent);
+  border-radius: 22px;
+  border: 1px solid var(--studio-border);
+  background: var(--studio-hero-wash);
+  box-shadow: var(--studio-shadow-card);
 }
 
 .ui-command-hero::before {
@@ -1467,25 +1462,23 @@ select:not([multiple])::-ms-expand {
   height: 3px;
   background: linear-gradient(
     90deg,
-    var(--color-primary) 0%,
-    var(--color-academic-emerald) 60%,
-    var(--color-primary) 100%
+    var(--color-academic-emerald) 0%,
+    var(--color-primary) 58%,
+    var(--color-assistant-accent) 100%
   );
 }
 
-/* Tactile Light Surface Card (Craft x Amie subtle physical depth) */
+/* Tactile Light Surface Card (Craft x Amie physical daylight depth) */
 .ui-tactile-card {
-  border-radius: 16px;
-  border: 1px solid var(--color-hairline);
+  border-radius: 20px;
+  border: 1px solid var(--studio-border);
   background: var(--color-card);
-  box-shadow:
-    0 1px 2px color-mix(in oklab, var(--color-brand-navy) 4%, transparent),
-    0 8px 24px -14px color-mix(in oklab, var(--color-brand-navy) 10%, transparent);
+  box-shadow: var(--studio-shadow-card);
   transition: border-color var(--ws-transition-fast), box-shadow var(--ws-transition-fast);
 }
 
 .ui-tactile-card:hover {
-  border-color: color-mix(in oklab, var(--color-primary) 22%, var(--color-hairline));
+  border-color: var(--studio-border-strong);
 }
 
 /* Craft.do-inspired Tinted Document Preview Cards (PDF / DOCX / ZIP) */

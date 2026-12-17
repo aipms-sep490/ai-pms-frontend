@@ -18,6 +18,7 @@ import { toggleAssistant, toggleChatDock } from '../../features/ai/assistant-doc
 import { getProjectExternalPortals, type ExternalPortalsDto } from '../../services/api/external-portals.api'
 import { InstantTooltip } from '../../components/ui/InstantTooltip'
 import { getInitials } from '../../components/ui/initials'
+import { splitProjectDisplayTitle } from '../../utils/projectDisplayTitle'
 
 const DEFAULT_FPTU_PORTALS: ExternalPortalsDto = {
   flmUrl: 'https://flm.fpt.edu.vn',
@@ -323,15 +324,18 @@ export function TopHeader({
   const role = getWorkspaceRole(session?.user)
   const pendingStudent = role === 'student' && workspaceAccess.contextStatus === 'loading'
   const unavailableStudent = role === 'student' && workspaceAccess.contextStatus === 'unavailable'
+  const projectShortTitle = role === 'student' && journey?.project?.title
+    ? splitProjectDisplayTitle(journey.project.title).shortTitle
+    : null
   const teamLabel = role === 'student'
-    ? journey?.team?.code || journey?.team?.name || (unavailableStudent ? 'Chưa tải ngữ cảnh' : 'Chưa có nhóm')
+    ? projectShortTitle || journey?.team?.code || journey?.team?.name || (unavailableStudent ? 'Chưa tải ngữ cảnh' : 'Chưa có nhóm')
     : session?.user.fullName || 'Tài khoản'
 
   const teamMembers = role === 'student' && !pendingStudent ? (journey?.team?.members ?? []) : []
   const avatarTones = ['', 'ui-avatar-dot--emerald', 'ui-avatar-dot--mkt', 'ui-avatar-dot--amber', ''] as const
 
   return (
-    <header className="app-top-header sticky top-0 h-14 bg-card border-b border-hairline z-30 px-3 sm:px-4 md:px-6 flex items-center justify-between gap-4">
+    <header className="app-top-header sticky top-0 z-30 px-3 sm:px-5 md:px-6 flex items-center justify-between gap-4">
       <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
         <button
           ref={triggerRef}
@@ -340,28 +344,30 @@ export function TopHeader({
           aria-label={isMobileMenuOpen ? 'Đóng thanh điều hướng' : 'Mở thanh điều hướng'}
           aria-expanded={isMobileMenuOpen}
           aria-controls="main-sidebar"
-          className="lg:hidden min-w-[40px] min-h-[40px] -ml-1 text-ink-muted hover:text-ink rounded-lg hover:bg-canvas flex items-center justify-center transition-colors"
+          className="lg:hidden min-w-[38px] min-h-[38px] -ml-1 text-ink-muted hover:text-ink rounded-xl hover:bg-canvas flex items-center justify-center transition-colors"
         >
-          <span className="material-symbols-outlined text-[22px] shrink-0" aria-hidden="true">
+          <span className="material-symbols-outlined text-[21px] shrink-0" aria-hidden="true">
             {isMobileMenuOpen ? 'close' : 'menu'}
           </span>
         </button>
 
         {onToggleSidebarCollapsed && (
           <>
-            <button
-              type="button"
-              onClick={onToggleSidebarCollapsed}
-              aria-label={isSidebarCollapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
-              aria-expanded={!isSidebarCollapsed}
-              aria-controls="main-sidebar"
-              title={isSidebarCollapsed ? 'Mở rộng thanh điều hướng (Ctrl+B)' : 'Thu gọn thanh điều hướng (Ctrl+B)'}
-              className="hidden lg:inline-flex min-h-10 min-w-10 h-10 w-10 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-primary-subtle hover:text-primary shrink-0"
-            >
-              <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
-                {isSidebarCollapsed ? 'left_panel_open' : 'left_panel_close'}
-              </span>
-            </button>
+            <InstantTooltip content={isSidebarCollapsed ? 'Mở rộng thanh điều hướng (Ctrl+B)' : 'Thu gọn thanh điều hướng (Ctrl+B)'}>
+              <button
+                type="button"
+                onClick={onToggleSidebarCollapsed}
+                aria-label={isSidebarCollapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
+                aria-expanded={!isSidebarCollapsed}
+                aria-controls="main-sidebar"
+                title={isSidebarCollapsed ? 'Mở rộng thanh điều hướng (Ctrl+B)' : 'Thu gọn thanh điều hướng (Ctrl+B)'}
+                className="hidden lg:inline-flex min-h-9 min-w-9 h-9 w-9 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-card hover:text-ink shrink-0"
+              >
+                <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
+                  {isSidebarCollapsed ? 'left_panel_open' : 'left_panel_close'}
+                </span>
+              </button>
+            </InstantTooltip>
             <span aria-hidden="true" className="hidden lg:block h-4 w-px bg-hairline shrink-0" />
           </>
         )}
@@ -369,17 +375,20 @@ export function TopHeader({
         <nav
           aria-label="Đường dẫn trang hiện tại"
           data-tour={TOUR_ANCHOR.breadcrumb}
-          className="flex items-center gap-1.5 sm:gap-2 text-xs text-ink-muted font-sans truncate"
+          className="flex items-center gap-1.5 text-[13px] text-ink-muted font-sans truncate"
         >
-          <span className="font-mono font-semibold text-ink-soft shrink-0">{selectedSemester?.code ?? 'AIPMS'}</span>
           {!pendingStudent && teamLabel.trim() ? (
             <>
-              <span aria-hidden="true" className="text-line-strong hidden sm:inline shrink-0">/</span>
-              <span className="text-ink-muted font-medium hidden sm:inline shrink-0">{teamLabel}</span>
+              <span className="font-medium text-ink-muted hidden sm:inline shrink-0 truncate max-w-[180px]">{teamLabel}</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-[15px] text-ink-muted hidden sm:inline shrink-0">chevron_right</span>
+            </>
+          ) : selectedSemester?.code ? (
+            <>
+              <span className="font-mono text-xs font-semibold text-ink-muted hidden sm:inline shrink-0">{selectedSemester.code}</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-[15px] text-ink-muted hidden sm:inline shrink-0">chevron_right</span>
             </>
           ) : null}
-          <span aria-hidden="true" className="text-line-strong shrink-0">/</span>
-          <span className="text-primary font-semibold truncate max-w-[200px] sm:max-w-xs md:max-w-none">
+          <span className="text-ink font-semibold truncate max-w-[200px] sm:max-w-xs md:max-w-none">
             {getBreadcrumbForPath(location.pathname)}
           </span>
         </nav>
@@ -393,15 +402,16 @@ export function TopHeader({
         )}
         <QuickNavigation access={workspaceAccess} />
 
-        {teamMembers.length > 0 && (
+        {/* Show compact team avatar pill in TopHeader only when Sidebar is collapsed */}
+        {isSidebarCollapsed && teamMembers.length > 0 && (
           <InstantTooltip content={`Nhóm đồ án · ${teamMembers.length} thành viên`}>
             <Link
               to="/project/profile-team"
-              className="hidden xl:inline-flex items-center gap-2 rounded-full border border-hairline bg-canvas px-2.5 py-1 text-xs font-semibold text-ink-soft transition-colors hover:border-primary/40 hover:text-primary shrink-0"
+              className="hidden md:inline-flex items-center gap-2 rounded-full border border-hairline bg-card px-2 py-1 text-xs font-semibold text-ink-soft transition-colors hover:border-primary/40 hover:text-primary shrink-0"
               aria-label={`Xem nhóm đồ án (${teamMembers.length} thành viên)`}
             >
               <span className="ui-avatar-stack" aria-hidden="true">
-                {teamMembers.slice(0, 4).map((member, index) => (
+                {teamMembers.slice(0, 3).map((member, index) => (
                   <span
                     key={member.userId}
                     className={`ui-avatar-dot ${avatarTones[index % avatarTones.length]}`}
@@ -410,30 +420,28 @@ export function TopHeader({
                   </span>
                 ))}
               </span>
-              <span className="tabular-nums">{teamMembers.length} thành viên</span>
+              <span className="tabular-nums">{teamMembers.length}</span>
             </Link>
           </InstantTooltip>
         )}
 
-        {/* Cổng FPTU quick popover (FLM / EduNext / FAP) */}
+        {/* Cổng FPTU sleek icon popover (FLM / EduNext / FAP) */}
         <div className="relative" ref={portalsRef}>
-          <button
-            ref={portalsTriggerRef}
-            type="button"
-            onClick={() => { setNotificationOpen(false); setPortalsOpen(open => !open) }}
-            aria-haspopup="menu"
-            aria-expanded={portalsOpen}
-            aria-controls="fptu-portals-popover"
-            aria-label="Cổng FPTU"
-            title="Cổng FPTU (FLM · EduNext · FAP)"
-            className="ws-portals-trigger"
-          >
-            <span className="material-symbols-outlined" aria-hidden="true">school</span>
-            <span className="ws-portals-trigger__label">Cổng FPTU</span>
-            <span className="material-symbols-outlined ws-portals-trigger__label" aria-hidden="true">
-              {portalsOpen ? 'expand_less' : 'expand_more'}
-            </span>
-          </button>
+          <InstantTooltip content="Cổng FPTU (FLM · EduNext · FAP)">
+            <button
+              ref={portalsTriggerRef}
+              type="button"
+              onClick={() => { setNotificationOpen(false); setPortalsOpen(open => !open) }}
+              aria-haspopup="menu"
+              aria-expanded={portalsOpen}
+              aria-controls="fptu-portals-popover"
+              aria-label="Cổng FPTU"
+              title="Cổng FPTU (FLM · EduNext · FAP)"
+              className={`ws-icon-btn ${portalsOpen ? 'bg-primary-subtle text-primary' : ''}`}
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">school</span>
+            </button>
+          </InstantTooltip>
           {portalsOpen && (
             <div
               id="fptu-portals-popover"

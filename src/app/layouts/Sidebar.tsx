@@ -16,10 +16,10 @@ import {
 } from '../../features/calendar/action-aggregators-api'
 import { useNotificationLive } from '../../features/notifications/NotificationLiveContext'
 import '../../components/ui/page-loading.css'
-import { BrandLogo } from '../../components/ui/BrandLogo'
 import { getInitials } from '../../components/ui/initials'
 import { SelfAvatarImage } from '../../features/auth/components/SelfAvatarImage'
 import { InstantTooltip } from '../../components/ui/InstantTooltip'
+import { splitProjectDisplayTitle } from '../../utils/projectDisplayTitle'
 
 interface SidebarProps {
   isOpen: boolean
@@ -246,6 +246,27 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
   const profileName = profile?.fullName?.trim() || session?.user.fullName || 'Tài khoản'
   const profileCode = role === 'student' ? profile?.studentCode || 'Sinh viên' : session?.user.email || 'Tài khoản'
   const profileInitials = getInitials(profileName, 'TK')
+  const projectSplit = splitProjectDisplayTitle(project?.title, 'AI-PMS Studio')
+  const workspacePrimaryName = role === 'student'
+    ? (project?.title ? projectSplit.shortTitle : 'AI-PMS Studio')
+    : role === 'lecturer'
+      ? 'Không gian Giảng viên'
+      : role === 'department'
+        ? 'Cổng Học vụ Khoa'
+        : role === 'admin'
+          ? 'Quản trị Nền tảng'
+          : 'AI-PMS Studio'
+  const workspaceMonogram = role === 'student'
+    ? (project?.title ? getInitials(projectSplit.shortTitle, 'AI') : 'AI')
+    : role === 'lecturer'
+      ? 'GV'
+      : role === 'department'
+        ? 'KH'
+        : role === 'admin'
+          ? 'AD'
+          : 'AI'
+  const studioMembers = role === 'student' && !pendingStudent ? (team?.members ?? []) : []
+  const studioAvatarTones = ['', 'ui-avatar-dot--emerald', 'ui-avatar-dot--mkt', 'ui-avatar-dot--amber', ''] as const
 
   const navigationItems = useMemo(
     () =>
@@ -436,66 +457,101 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
         aria-modal={isOpen ? true : undefined}
         aria-label="Thanh điều hướng chính"
         data-tour={TOUR_ANCHOR.sidebar}
-        className={`fixed left-0 top-0 bottom-0 w-[252px] max-w-[calc(100vw-48px)] bg-card border-r border-hairline z-(--z-index-drawer) flex flex-col justify-between select-none sidebar-rail ${
+        className={`fixed left-0 top-0 bottom-0 w-[256px] max-w-[calc(100vw-48px)] z-(--z-index-drawer) flex flex-col justify-between select-none sidebar-rail ${
           isOpen ? 'drawer-open' : ''
         } ${isCollapsed ? 'is-collapsed' : ''}`}
       >
         <div className="flex flex-col flex-1 min-h-0 overflow-y-auto">
-          {/* Brand & Context Header */}
-          <div className="sidebar-header-box p-3.5 pb-3 border-b border-hairline flex flex-col gap-2.5">
-            <div className="sidebar-brand-full flex items-center justify-between gap-2">
-              <div className="flex min-w-0 flex-col gap-1">
-                <BrandLogo />
-                <span
-                  className="font-mono text-xs text-ink-muted leading-snug truncate"
-                  title={pendingStudent ? undefined : brandSubtitle}
+          {/* V6 Warm Daylight Workspace Switcher Card */}
+          <div className="sidebar-header-box px-3 pt-3 pb-2 flex flex-col gap-2">
+            <div className="studio-workspace-card">
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <span
+                    role="img"
+                    aria-label="AIPMS"
+                    className="studio-workspace-monogram"
+                  >
+                    {workspaceMonogram}
+                  </span>
+                  <div className="flex min-w-0 flex-col">
+                    <span
+                      className="font-heading text-[14px] font-bold tracking-tight text-ink leading-tight truncate"
+                      title={projectSplit.fullTitle}
+                    >
+                      {pendingStudent ? <span className="app-context-skeleton" aria-hidden="true" /> : workspacePrimaryName}
+                    </span>
+                    <div className="mt-0.5 flex items-center gap-1.5 min-w-0">
+                      {!pendingStudent && hasReadyContext && (
+                        <span
+                          className="w-1.5 h-1.5 rounded-full bg-academic-emerald shrink-0"
+                          title="Đã đồng bộ ngữ cảnh học kỳ"
+                        />
+                      )}
+                      <span
+                        className="font-mono text-xs text-ink-muted leading-tight truncate"
+                        title={pendingStudent ? undefined : `${workspaceCode} · ${badgeScopeLabel} · ${brandSubtitle}`}
+                      >
+                        {pendingStudent ? <span className="app-context-skeleton" aria-hidden="true" /> : `${badgeScopeLabel} · ${academic?.selectedSemester?.code || semester?.code || brandSubtitle}`}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  aria-label="Đóng thanh điều hướng"
+                  className="lg:hidden min-w-[36px] min-h-[36px] rounded-lg text-ink-muted hover:text-ink hover:bg-canvas flex items-center justify-center transition-colors"
                 >
-                  {pendingStudent ? <span className="app-context-skeleton" aria-hidden="true" /> : brandSubtitle}
-                </span>
+                  <span className="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={handleClose}
-                aria-label="Đóng thanh điều hướng"
-                className="lg:hidden min-w-[40px] min-h-[40px] rounded-md text-ink-muted hover:text-ink hover:bg-canvas flex items-center justify-center transition-colors"
-              >
-                <span className="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
-              </button>
+
+              {studioMembers.length > 0 && (
+                <Link
+                  to="/project/profile-team"
+                  onClick={() => { if (window.innerWidth < 1024) handleClose() }}
+                  className="studio-workspace-team-row"
+                  aria-label={`Xem nhóm đồ án (${studioMembers.length} thành viên)`}
+                >
+                  <span className="ui-avatar-stack" aria-hidden="true">
+                    {studioMembers.slice(0, 4).map((member, index) => (
+                      <span
+                        key={member.userId}
+                        className={`ui-avatar-dot ${studioAvatarTones[index % studioAvatarTones.length]}`}
+                      >
+                        {getInitials(member.fullName)}
+                      </span>
+                    ))}
+                  </span>
+                  <span className="tabular-nums">{studioMembers.length} thành viên</span>
+                </Link>
+              )}
             </div>
 
             {isCollapsed && (
-              <button
-                type="button"
-                onClick={onToggleCollapse}
-                title="Mở rộng thanh điều hướng (Ctrl+B)"
-                aria-label="Mở rộng thanh điều hướng AIPMS"
-                className="sidebar-brand-mini min-h-10 min-w-10 h-10 w-10 items-center justify-center rounded-xl bg-primary text-xs font-extrabold tracking-tight text-white transition-transform hover:scale-105"
-              >
-                AI
-              </button>
+              <InstantTooltip content={`${workspacePrimaryName} · Mở rộng (Ctrl+B)`} side="right">
+                <button
+                  type="button"
+                  onClick={onToggleCollapse}
+                  title="Mở rộng thanh điều hướng (Ctrl+B)"
+                  aria-label="Mở rộng thanh điều hướng AIPMS"
+                  className="sidebar-brand-mini studio-workspace-monogram min-h-10 min-w-10 h-10 w-10 transition-transform hover:scale-105"
+                >
+                  {workspaceMonogram}
+                </button>
+              </InstantTooltip>
             )}
-
-            <div className="sidebar-context-badge px-2.5 py-1.5 rounded-lg bg-canvas border border-hairline flex items-center justify-between text-xs">
-              <span className="font-mono text-xs font-semibold text-ink-soft truncate">
-                {pendingStudent ? <span className="app-context-skeleton" aria-hidden="true" /> : `${workspaceCode} · ${badgeScopeLabel}`}
-              </span>
-              {!pendingStudent && hasReadyContext && (
-                <span
-                  className="w-2 h-2 rounded-full bg-academic-emerald shrink-0"
-                  title="Đã đồng bộ ngữ cảnh học kỳ"
-                />
-              )}
-            </div>
           </div>
 
-          {/* Open Flat Balanced Groups (Option A — zero nested accordions, zero duplicate bottom utilities) */}
-          <nav className="p-2.5 pb-4 flex flex-col gap-1 flex-1" aria-label="Danh mục chức năng">
+          {/* Open Flat Balanced Groups (Option A — 100% feature parity, tactile floating pills) */}
+          <nav className="px-3 pt-1 pb-4 flex flex-col gap-1 flex-1" aria-label="Danh mục chức năng">
             {pendingStudent ? (
               <div className="app-nav-skeleton" aria-label="Đang tải điều hướng" role="status">
                 {[0, 1, 2, 3, 4, 5].map((item) => <span key={item} />)}
               </div>
             ) : unavailableStudent ? (
-              <div className="rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs leading-5 text-status-warning-text" role="alert">
+              <div className="rounded-xl border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs leading-5 text-status-warning-text" role="alert">
                 Chưa tải được ngữ cảnh đồ án. Hãy tải lại trang.
               </div>
             ) : navigationGroups && navigationGroups.length > 0 ? (
@@ -503,7 +559,7 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
                 {navigationGroups.map(({ group, items }, groupIndex) => (
                   <div
                     key={group}
-                    className={`sidebar-group-block flex flex-col ${groupIndex > 0 ? 'mt-1 pt-1.5 border-t border-hairline/70' : ''}`}
+                    className={`sidebar-group-block flex flex-col ${groupIndex > 0 ? 'mt-1.5' : ''}`}
                     role="group"
                     aria-label={group}
                   >
@@ -520,7 +576,7 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
                 {Array.from(new Set(remainingItems.map((item) => item.section))).map((section) => {
                   const items = remainingItems.filter((item) => item.section === section)
                   return (
-                    <div key={section} className="sidebar-group-block mt-1 pt-1.5 border-t border-hairline flex flex-col">
+                    <div key={section} className="sidebar-group-block mt-2 flex flex-col">
                       <div className="sidebar-group-heading">
                         {SECTION_LABELS[section] ?? 'Chức năng'}
                       </div>
@@ -536,7 +592,7 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
                 {Array.from(new Set(navigationItems.map((item) => item.section))).map((section, sectionIdx) => {
                   const items = navigationItems.filter((item) => item.section === section)
                   return (
-                    <div key={section} className={`sidebar-group-block flex flex-col ${sectionIdx > 0 ? 'mt-1 pt-1.5 border-t border-hairline' : ''}`}>
+                    <div key={section} className={`sidebar-group-block flex flex-col ${sectionIdx > 0 ? 'mt-2' : ''}`}>
                       <div className="sidebar-group-heading">
                         {SECTION_LABELS[section] ?? 'Chức năng'}
                       </div>
@@ -551,36 +607,40 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
           </nav>
         </div>
 
-        {/* Profile Footer */}
-        <div data-tour={TOUR_ANCHOR.profile} className="sidebar-profile-footer p-3 border-t border-hairline bg-card flex items-center justify-between gap-2">
-          <Link
-            to="/profile"
-            onClick={() => { if (window.innerWidth < 1024) handleClose() }}
-            className="flex items-center gap-2.5 min-w-0 flex-1 rounded-lg p-1 -m-1 hover:bg-canvas transition-colors"
-            title={`${profileName} · Hồ sơ tài khoản`}
-          >
-            <div className="w-8 h-8 rounded-lg bg-primary-subtle border border-primary/20 flex items-center justify-center font-heading font-bold text-xs text-primary relative shrink-0">
-              <SelfAvatarImage key={session?.user.id} userId={session?.user.id} initials={profileInitials} />
-              <span className={`absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-card ${session ? 'bg-academic-emerald' : 'bg-line-strong'}`} />
-            </div>
-            <div className="sidebar-profile-meta flex flex-col min-w-0 flex-1">
-              <span className="text-[13px] font-semibold text-ink truncate" title={profileName}>
-                {profileName}
-              </span>
-              <span className="font-mono text-xs text-ink-muted truncate" title={profileCode}>
-                {profileCode}
-              </span>
-            </div>
-          </Link>
-          <button
-            type="button"
-            onClick={() => void handleLogout()}
-            aria-label="Đăng xuất"
-            title="Đăng xuất"
-            className="min-h-[36px] min-w-[36px] p-1.5 text-ink-muted hover:text-ink hover:bg-canvas rounded-lg transition-colors shrink-0 flex items-center justify-center"
-          >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
-          </button>
+        {/* Floating Tactile Profile Pill */}
+        <div data-tour={TOUR_ANCHOR.profile} className="sidebar-profile-footer">
+          <div className="studio-profile-pill">
+            <Link
+              to="/profile"
+              onClick={() => { if (window.innerWidth < 1024) handleClose() }}
+              className="flex items-center gap-2.5 min-w-0 flex-1 rounded-lg p-0.5 -m-0.5 transition-colors"
+              title={`${profileName} · Hồ sơ tài khoản`}
+            >
+              <div className="w-8 h-8 rounded-full bg-primary-subtle border border-primary/20 flex items-center justify-center font-heading font-bold text-xs text-primary relative shrink-0">
+                <SelfAvatarImage key={session?.user.id} userId={session?.user.id} initials={profileInitials} />
+                <span className={`absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-card ${session ? 'bg-academic-emerald' : 'bg-line-strong'}`} />
+              </div>
+              <div className="sidebar-profile-meta flex flex-col min-w-0 flex-1">
+                <span className="text-[13px] font-semibold text-ink truncate" title={profileName}>
+                  {profileName}
+                </span>
+                <span className="font-mono text-xs text-ink-muted truncate" title={profileCode}>
+                  {profileCode}
+                </span>
+              </div>
+            </Link>
+            <InstantTooltip content="Đăng xuất" side="top">
+              <button
+                type="button"
+                onClick={() => void handleLogout()}
+                aria-label="Đăng xuất"
+                title="Đăng xuất"
+                className="min-h-[34px] min-w-[34px] p-1.5 text-ink-muted hover:text-ink hover:bg-canvas rounded-lg transition-colors shrink-0 flex items-center justify-center"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+              </button>
+            </InstantTooltip>
+          </div>
         </div>
       </aside>
     </>

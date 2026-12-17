@@ -25,6 +25,7 @@ function SessionChatDock({ userId }: { userId: string }) {
   const [wide, setWide] = useState(false)
   const [incomingToast, setIncomingToast] = useState<{ id: string; title: string; snippet: string } | null>(null)
   const prevUnreadRef = useRef(unreadCount)
+  const hydratedUnreadRef = useRef(false)
   const dialog = useRef<HTMLDialogElement>(null)
   const fullPage = location.pathname === '/messages' || location.pathname.startsWith('/messages/')
   const expanded = !fullPage && (view.type === 'list' || view.type === 'conversation')
@@ -72,6 +73,13 @@ function SessionChatDock({ userId }: { userId: string }) {
   }, [expanded])
 
   useEffect(() => {
+    // Wait until unread count hydrates from server so initial page loads never pop an intrusive toast.
+    if (!unreadKnown) return
+    if (!hydratedUnreadRef.current) {
+      hydratedUnreadRef.current = true
+      prevUnreadRef.current = unreadCount
+      return
+    }
     const previous = prevUnreadRef.current
     prevUnreadRef.current = unreadCount
     if (unreadCount > previous && !expanded) {
@@ -82,11 +90,11 @@ function SessionChatDock({ userId }: { userId: string }) {
           title: room.title || 'Tin nhắn mới',
           snippet: room.lastMessage?.body || 'Bạn vừa nhận được một tin nhắn mới.',
         })
-        const timer = setTimeout(() => setIncomingToast(null), 6000)
+        const timer = setTimeout(() => setIncomingToast(null), 5000)
         return () => clearTimeout(timer)
       }
     }
-  }, [unreadCount, expanded, inbox?.items])
+  }, [unreadCount, unreadKnown, expanded, inbox?.items])
 
   useEffect(() => {
     if (expanded) setIncomingToast(null)
