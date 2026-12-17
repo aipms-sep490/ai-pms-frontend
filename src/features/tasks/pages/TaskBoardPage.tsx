@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams, useLocation, useNavigate } from 'react-router-dom'
 import { Avatar } from '../../../components/ui/Avatar'
 import type { FilterChipItem } from '../../../components/ui/FilterChips'
@@ -26,13 +26,16 @@ import {
 } from '../../../services/api/weekly-focus.api'
 import type { AssistantDraft } from '../../ai/academic-ai-api'
 import { readActionDraft } from '../../ai/assistant-action-draft'
+import { humanizeDisciplineTag } from '../../../utils/projectDisplayTitle'
+import { humanizeTaskChip, resolveTaskDisplayIdentity, safeOwnString } from '../task-display-utils'
 import './task-board.css'
 
 const statuses: BackendTaskStatus[] = ['TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW', 'DONE', 'CANCELLED']
 const primaryBoardStatuses: BackendTaskStatus[] = ['TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW', 'DONE']
 const disciplineRoles = ['PRIMARY', 'SUPPORTING'] as const
-const disciplineRoleLabels: Record<string, string> = { PRIMARY: 'Ngành chính', SUPPORTING: 'Ngành hỗ trợ' }
+const disciplineRoleLabels: Record<string, string> = { PRIMARY: 'Ngành chính', SUPPORTING: 'Ngành phối hợp' }
 const priorityWeight: Record<string, number> = { CRITICAL: 4, URGENT: 4, HIGH: 3, MEDIUM: 2, LOW: 1 }
+const COLUMN_DEFAULT_LIMIT = 12
 const positiveId = (value: string | null) => { const id = Number(value); return Number.isSafeInteger(id) && id > 0 ? id : undefined }
 
 const BLOCKER_REASON_PRESETS = [
@@ -50,6 +53,40 @@ interface BoardToast {
   message: string
   tone: ToastTone
   action?: { label: string; onClick: () => void }
+}
+
+const SORT_LABELS: Record<TaskSortMode, string> = {
+  default: 'Mặc định',
+  due_asc: 'Hạn gần nhất',
+  priority_desc: 'Ưu tiên cao nhất',
+  updated_desc: 'Mới cập nhật',
+}
+
+function compactPriorityDisplay(priority?: string | null): { code: string; label: string } | null {
+  const normalized = (priority ?? '').trim().toUpperCase()
+  if (!normalized) return null
+  if (normalized === 'CRITICAL' || normalized === 'URGENT') return { code: 'CRITICAL', label: 'Khẩn cấp' }
+  if (normalized === 'HIGH') return { code: 'HIGH', label: 'Cao' }
+  if (normalized === 'MEDIUM') return { code: 'MEDIUM', label: 'Bình thường' }
+  if (normalized === 'LOW') return { code: 'LOW', label: 'Thấp' }
+  return { code: 'NONE', label: safeOwnString(priorityLabels, normalized) ?? normalized }
+}
+
+function collectTaskChips(task: TaskDto): Array<{ key: string; label: string; tone: 'se' | 'mkt' | 'integration' | 'neutral' }> {
+  const seen = new Set<string>()
+  const result: Array<{ key: string; label: string; tone: 'se' | 'mkt' | 'integration' | 'neutral' }> = []
+  const pushRaw = (raw?: string | null) => {
+    const cleaned = (raw ?? '').trim()
+    if (!cleaned) return
+    const chip = humanizeTaskChip(cleaned)
+    const dedupeKey = chip.label.toLowerCase()
+    if (seen.has(dedupeKey)) return
+    seen.add(dedupeKey)
+    result.push({ key: `${cleaned}:${dedupeKey}`, ...chip })
+  }
+  pushRaw(task.taskCategory)
+  for (const label of task.labels ?? []) pushRaw(label)
+  return result
 }
 
 function blockedDropHint(source: BackendTaskStatus, target: BackendTaskStatus, canApproveDone = true): string {
@@ -76,6 +113,7 @@ export function TaskBoardPage() {
   const { project, team, teamLoadError, retryTeam, currentUserId, routeBase } = access
   const location = useLocation()
   const navigate = useNavigate()
+  const filterPopoverId = useId()
   const [assistantDraft, setAssistantDraft] = useState<(AssistantDraft & { draftKey: string; projectId: number }) | undefined>()
   const canCreate = canUseProjectExecutionAction(access, 'create_task')
   const canApproveDone = isTaskApprovalManager(access)
@@ -100,14 +138,22 @@ export function TaskBoardPage() {
   const effectivePageSize = view === 'board' ? 100 : 12
   const [sortBy, setSortBy] = useState<TaskSortMode>('default')
   const [showCancelledColumn, setShowCancelledColumn] = useState(false)
-  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false)
+  const [filterPopoverOpen, setFilterPopoverOpen] = useState(false)
+  const [expandedColumns, setExpandedColumns] = useState<Partial<Record<BackendTaskStatus, boolean>>>({})
   const [searchDraft, setSearchDraft] = useState(search)
   const [openQuickMenuTaskId, setOpenQuickMenuTaskId] = useState<number | null>(null)
+  const filterAnchorRef = useRef<HTMLDivElement | null>(null)
+  const filterTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const filterPopoverRef = useRef<HTMLDivElement | null>(null)
   const dragActive = useRef(false)
   const dragResetTimerRef = useRef<number | null>(null)
   const draggingTaskIdRef = useRef<number | null>(null)
   const toastTimerRef = useRef<number | null>(null)
   const searchDebounceRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    setExpandedColumns({})
+  }, [project.id])
 
   useEffect(() => {
     if (searchDebounceRef.current !== null) {
@@ -120,6 +166,66 @@ export function TaskBoardPage() {
   useEffect(() => () => {
     if (searchDebounceRef.current !== null) window.clearTimeout(searchDebounceRef.current)
   }, [])
+
+  const closeFilterPopover = (restoreFocus = false) => {
+    setFilterPopoverOpen(false)
+    if (restoreFocus) {
+      window.requestAnimationFrame(() => filterTriggerRef.current?.focus())
+    }
+  }
+
+  useEffect(() => {
+    if (!filterPopoverOpen) return
+    const popover = filterPopoverRef.current
+    const focusables = () => Array.from(
+      popover?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ) ?? [],
+    ).filter(el => el.offsetParent !== null || el === document.activeElement)
+
+    const initialTargets = focusables()
+    ;(initialTargets[0] ?? popover)?.focus()
+
+    const handleOutside = (event: MouseEvent) => {
+      if (!filterAnchorRef.current?.contains(event.target as Node)) {
+        setFilterPopoverOpen(false)
+      }
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        closeFilterPopover(true)
+        return
+      }
+      if (event.key === 'Tab' && popover) {
+        const items = focusables()
+        if (!items.length) {
+          event.preventDefault()
+          popover.focus()
+          return
+        }
+        const first = items[0]
+        const last = items[items.length - 1]
+        const active = document.activeElement as HTMLElement | null
+        if (!active || !popover.contains(active)) {
+          event.preventDefault()
+          ;(event.shiftKey ? last : first).focus()
+        } else if (event.shiftKey && active === first) {
+          event.preventDefault()
+          last.focus()
+        } else if (!event.shiftKey && active === last) {
+          event.preventDefault()
+          first.focus()
+        }
+      }
+    }
+    document.addEventListener('mousedown', handleOutside)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [filterPopoverOpen])
 
   const clearDragActiveSoon = () => {
     if (dragResetTimerRef.current !== null) {
@@ -141,6 +247,7 @@ export function TaskBoardPage() {
 
   const setView = (nextView: TaskViewMode) => {
     cancelPendingSearch()
+    setFilterPopoverOpen(false)
     setParams((prev) => {
       const next = new URLSearchParams(prev)
       next.delete('page')
@@ -297,6 +404,8 @@ export function TaskBoardPage() {
       ? { ...prev, items: prev.items.map(t => (t.id === currentTask.id ? { ...t, status: targetStatus } : t)) }
       : prev)
     setBoardSummary(prev => updateSummaryOptimistically(prev, currentTask.status, targetStatus))
+    // Keep target lane expanded if the moved task would otherwise fall below the 12-card cap.
+    setExpandedColumns(prev => (prev[targetStatus] ? prev : { ...prev, [targetStatus]: true }))
     showToast({ message: 'Đang cập nhật trạng thái công việc…', tone: 'info' }, 0)
 
     try {
@@ -400,8 +509,6 @@ export function TaskBoardPage() {
     const resolvedTaskId = draggingTaskIdRef.current ?? (Number.isSafeInteger(transferredId) && transferredId > 0 ? transferredId : null)
     draggingTaskIdRef.current = null
     setDraggingTaskId(null)
-    // Optimistic column moves unmount the dragged <li> before native dragend fires,
-    // so reset dragActive here to prevent card clicks from staying locked until reload.
     clearDragActiveSoon()
     if (access.readOnly || !resolvedTaskId || !data) return
     const currentTask = data.items.find(t => t.id === resolvedTaskId)
@@ -504,11 +611,9 @@ export function TaskBoardPage() {
   }
 
   function clearAllFilters() {
-    if (searchDebounceRef.current !== null) {
-      window.clearTimeout(searchDebounceRef.current)
-      searchDebounceRef.current = null
-    }
+    cancelPendingSearch()
     setSearchDraft('')
+    setShowCancelledColumn(false)
     const next = new URLSearchParams()
     if (view !== 'board') next.set('view', view)
     setSortBy('default')
@@ -593,7 +698,8 @@ export function TaskBoardPage() {
     if (status) chips.push({ id: 'status', label: 'Trạng thái', value: taskStatusLabel(status) })
     if (assigneeUserId) {
       const m = members.find(item => item.userId === assigneeUserId)
-      chips.push({ id: 'assignee', label: 'Phụ trách', value: m?.fullName ?? 'Đã chọn' })
+      const label = assigneeUserId === currentUserId ? 'Việc của tôi' : (m?.fullName ?? 'Đã chọn')
+      chips.push({ id: 'assignee', label: 'Phụ trách', value: label })
     }
     if (milestoneId) {
       const ms = milestones.find(item => item.id === milestoneId)
@@ -601,18 +707,31 @@ export function TaskBoardPage() {
     }
     if (priority) chips.push({ id: 'priority', label: 'Ưu tiên', value: priorityLabels[priority] ?? priority })
     if (overdue) chips.push({ id: 'overdue', label: 'Hạn', value: 'Chỉ việc quá hạn' })
-    if (focusOnly) chips.push({ id: 'focus', label: 'Trọng tâm', value: '★ Trọng tâm tuần này' })
+    if (focusOnly) chips.push({ id: 'focus', label: 'Trọng tâm', value: 'Trọng tâm tuần này' })
     if (majorId) {
       const mj = project.majors.find(item => item.majorId === majorId)
-      chips.push({ id: 'major', label: 'Ngành', value: mj?.majorName ?? `#${majorId}` })
+      chips.push({ id: 'major', label: 'Chuyên ngành', value: mj ? compactMajorLabel(mj) : `#${majorId}` })
     }
     if (disciplineRole) chips.push({ id: 'role', label: 'Vai trò ngành', value: disciplineRoleLabels[disciplineRole] ?? disciplineRole })
+    if (sortBy !== 'default') chips.push({ id: 'sort', label: 'Sắp xếp', value: SORT_LABELS[sortBy] })
+    if (view === 'board' && showCancelledColumn && status !== 'CANCELLED') {
+      chips.push({ id: 'cancelled', label: 'Hiển thị', value: 'Cột Đã hủy' })
+    }
     return chips
-  }, [search, status, assigneeUserId, members, milestoneId, milestones, priority, overdue, focusOnly, majorId, project.majors, disciplineRole])
+  }, [search, status, assigneeUserId, currentUserId, members, milestoneId, milestones, priority, overdue, focusOnly, majorId, project.majors, disciplineRole, sortBy, view, showCancelledColumn])
 
-  const advancedActiveCount = Number(Boolean(milestoneId)) + Number(Boolean(priority)) + (showMajorFilter ? Number(Boolean(majorId)) + Number(Boolean(disciplineRole)) : 0)
-  const hasActiveFilters = activeChips.length > 0 || sortBy !== 'default'
-  const activeMember = members.find(member => member.userId === assigneeUserId)
+  const popoverActiveCount =
+    Number(Boolean(status)) +
+    Number(Boolean(assigneeUserId)) +
+    Number(Boolean(milestoneId)) +
+    Number(Boolean(priority)) +
+    Number(overdue) +
+    Number(focusOnly) +
+    (showMajorFilter ? Number(Boolean(majorId)) + Number(Boolean(disciplineRole)) : 0) +
+    Number(sortBy !== 'default') +
+    Number(view === 'board' && showCancelledColumn && status !== 'CANCELLED')
+
+  const hasActiveFilters = activeChips.length > 0
   const currentTeamMember = members.find(member => member.userId === currentUserId)
   const memberLockedMajorId = access.actor === 'student' && !access.canManageStructure
     ? ((currentTeamMember as (typeof currentTeamMember & { majorId?: number | null }) | undefined)?.majorId ?? null)
@@ -625,26 +744,27 @@ export function TaskBoardPage() {
     return map
   }, [boardSummary])
   const canUseBoardSummary = Boolean(
-    summaryMap && !search.trim() && !status && !priority && !assigneeUserId && !overdue && !majorId && !disciplineRole
+    summaryMap && !search.trim() && !status && !priority && !assigneeUserId && !overdue && !focusOnly && !majorId && !disciplineRole
   )
-  const pageNonCancelledItems = pageItems.filter(item => item.status !== 'CANCELLED')
+  const activeScopedItems = focusOnly ? sortedItems : pageItems
+  const pageNonCancelledItems = activeScopedItems.filter(item => item.status !== 'CANCELLED')
   const totalNonCancelledCount = canUseBoardSummary && summaryMap
     ? (summaryMap.TODO ?? 0) + (summaryMap.IN_PROGRESS ?? 0) + (summaryMap.BLOCKED ?? 0) + (summaryMap.IN_REVIEW ?? 0) + (summaryMap.DONE ?? 0)
     : (data ? pageNonCancelledItems.length : null)
   const inProgressCount = canUseBoardSummary && summaryMap
     ? (summaryMap.IN_PROGRESS ?? 0) + (summaryMap.IN_REVIEW ?? 0)
-    : pageItems.filter(item => item.status === 'IN_PROGRESS' || item.status === 'IN_REVIEW').length
+    : activeScopedItems.filter(item => item.status === 'IN_PROGRESS' || item.status === 'IN_REVIEW').length
   const blockedCount = canUseBoardSummary && summaryMap
     ? (summaryMap.BLOCKED ?? 0)
-    : pageItems.filter(item => item.status === 'BLOCKED').length
-  const overdueCount = pageItems.filter(item => item.status !== 'BLOCKED' && isOverdue({ ...item, assignees: [] }, observedAt)).length
+    : activeScopedItems.filter(item => item.status === 'BLOCKED').length
+  const overdueCount = activeScopedItems.filter(item => item.status !== 'BLOCKED' && isOverdue({ ...item, assignees: [] }, observedAt)).length
   const isPageScopedStats = Boolean(!canUseBoardSummary && data && data.totalPages > 1)
   const doneCount = canUseBoardSummary && summaryMap
     ? (summaryMap.DONE ?? 0)
-    : pageItems.filter(item => item.status === 'DONE').length
+    : activeScopedItems.filter(item => item.status === 'DONE').length
   const cancelledCount = canUseBoardSummary && summaryMap
     ? (summaryMap.CANCELLED ?? 0)
-    : pageItems.filter(item => item.status === 'CANCELLED').length
+    : activeScopedItems.filter(item => item.status === 'CANCELLED').length
 
   const visibleBoardStatuses = useMemo<BackendTaskStatus[]>(() => (
     showCancelledColumn || status === 'CANCELLED' ? statuses : primaryBoardStatuses
@@ -667,71 +787,353 @@ export function TaskBoardPage() {
     : 0
 
   const showLeaderBar = !access.readOnly && access.canManageStructure
-  const compactMajorLabel = (major: { majorCode?: string | null; majorName: string }) => {
-    const code = (major.majorCode ?? '').trim().toUpperCase()
-    const name = major.majorName.trim()
-    if (code === 'SE' || code === 'IT' || code === 'CNTT' || /công nghệ thông tin|kỹ thuật phần mềm/i.test(name)) return 'CNTT'
-    if (code === 'MKT' || code === 'DM' || /marketing/i.test(name)) return 'Marketing'
-    return code || name
+
+  function removeFilterChip(chipId: string) {
+    if (chipId === 'sort') {
+      setSortBy('default')
+      return
+    }
+    if (chipId === 'cancelled') {
+      setShowCancelledColumn(false)
+      return
+    }
+    if (chipId === 'search') {
+      setSearchDraft('')
+    }
+    updateParam(chipId, '')
   }
 
   return (
     <div className="workspace-page workspace-flat workspace-page--wide execution-page tb-page">
-      {/* Canvas-first Executive Header (ZERO white box wrapper) */}
-      <header className="ui-canvas-header !mb-0" aria-label="Thanh tiêu đề công việc">
-        <div className="ui-canvas-header__left">
-          <div className="tb-title-row">
-            <h1 className="ui-canvas-header__title">Công việc</h1>
-            {project.code && <span className="tb-meta-pill tb-meta-pill--mono">{project.code}</span>}
-            {view !== 'sprint' && (
-              <span className="tb-meta-pill" title={totalNonCancelledCount !== null ? `Đang thực hiện: ${inProgressCount}` : undefined}>
-                {totalNonCancelledCount === null ? (
-                  <span>{initialLoading ? 'Đang tải…' : '—'}</span>
-                ) : (
-                  <>
-                    <span>
-                      {doneCount}/{totalNonCancelledCount} xong{isPageScopedStats ? ' (trang này)' : ''}
-                    </span>
-                    {blockedCount > 0 && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="text-status-error-text">{blockedCount} bị chặn</span>
-                      </>
-                    )}
-                    {!canUseBoardSummary && overdueCount > 0 && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="text-status-warning-text">{overdueCount} quá hạn</span>
-                      </>
-                    )}
-                  </>
-                )}
-              </span>
-            )}
-            {view !== 'sprint' && data && (
-              <span className="tb-total-meta">
-                Tổng số công việc: <strong>{data.totalCount}</strong>
-              </span>
-            )}
-            {access.readOnly && (
-              <span className="tb-meta-pill">Bảng công việc chỉ xem</span>
+      {/* Row 1: Single Sleek Frameless Command Header */}
+      <header className="tb-cmd-bar" aria-label="Thanh tiêu đề công việc">
+        <div className="tb-cmd-left">
+          <h1 className="tb-cmd-title">Công việc</h1>
+
+          {view !== 'sprint' && (
+            <span
+              className="tb-progress-pill"
+              title={totalNonCancelledCount !== null ? `Đang thực hiện: ${inProgressCount}` : undefined}
+            >
+              <span className="tb-progress-pill__dot" aria-hidden="true" />
+              {totalNonCancelledCount === null ? (
+                <span>{initialLoading ? 'Đang tải…' : '—'}</span>
+              ) : (
+                <>
+                  <span>
+                    {doneCount}/{totalNonCancelledCount} hoàn thành{isPageScopedStats ? ' (trang này)' : ''}
+                  </span>
+                  {blockedCount > 0 && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-status-error-text">{blockedCount} bị chặn</span>
+                    </>
+                  )}
+                  {!canUseBoardSummary && overdueCount > 0 && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-status-warning-text">{overdueCount} quá hạn</span>
+                    </>
+                  )}
+                </>
+              )}
+            </span>
+          )}
+
+          <div className="tb-view-switcher" role="group" aria-label="Cách hiển thị">
+            <button
+              type="button"
+              className="tb-view-tab"
+              aria-label="Bảng Kanban"
+              aria-pressed={view === 'board'}
+              onClick={() => setView('board')}
+            >
+              Bảng
+            </button>
+            <button
+              type="button"
+              className="tb-view-tab"
+              aria-label="Danh sách"
+              aria-pressed={view === 'list'}
+              onClick={() => setView('list')}
+            >
+              Danh sách
+            </button>
+            <button
+              type="button"
+              className="tb-view-tab"
+              aria-label="Theo trạng thái"
+              aria-pressed={view === 'status'}
+              onClick={() => setView('status')}
+            >
+              Trạng thái
+            </button>
+            {env.jiraSprintEnabled && (
+              <button
+                type="button"
+                className="tb-view-tab"
+                aria-label="Kế hoạch Sprint"
+                aria-pressed={view === 'sprint'}
+                onClick={() => setView('sprint')}
+              >
+                Sprint
+              </button>
             )}
           </div>
         </div>
 
-        <div className="ui-canvas-header__actions">
+        <div className="tb-cmd-right">
+          {view !== 'sprint' && (
+            <>
+              <div className="tb-search-pill">
+                <span className="material-symbols-outlined tb-search-pill__icon" aria-hidden="true">search</span>
+                <input
+                  type="search"
+                  aria-label="Tìm công việc"
+                  value={searchDraft}
+                  placeholder="Tìm công việc…"
+                  onChange={(e) => handleSearchInput(e.target.value)}
+                />
+                {searchDraft && (
+                  <button
+                    type="button"
+                    className="tb-search-pill__clear"
+                    aria-label="Xóa từ khóa tìm kiếm"
+                    onClick={() => handleSearchInput('')}
+                  >
+                    <span className="material-symbols-outlined" aria-hidden="true">close</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="tb-filter-anchor" ref={filterAnchorRef}>
+                <button
+                  ref={filterTriggerRef}
+                  type="button"
+                  className={`tb-filter-trigger ${popoverActiveCount > 0 ? 'has-filters' : ''}`}
+                  aria-expanded={filterPopoverOpen}
+                  aria-haspopup="dialog"
+                  aria-controls={filterPopoverId}
+                  onClick={() => setFilterPopoverOpen(open => !open)}
+                >
+                  <span className="material-symbols-outlined" aria-hidden="true">tune</span>
+                  <span>Bộ lọc</span>
+                  {popoverActiveCount > 0 && (
+                    <span className="tb-filter-badge" aria-label={`${popoverActiveCount} bộ lọc đang bật`}>
+                      {popoverActiveCount}
+                    </span>
+                  )}
+                </button>
+
+                {filterPopoverOpen && (
+                  <div
+                    ref={filterPopoverRef}
+                    id={filterPopoverId}
+                    role="dialog"
+                    tabIndex={-1}
+                    aria-label="Bộ lọc công việc"
+                    className="tb-filter-popover"
+                  >
+                    <div className="tb-filter-popover__head">
+                      <h2 className="tb-filter-popover__title">Bộ lọc công việc</h2>
+                      <div className="inline-flex items-center gap-1">
+                        {hasActiveFilters && (
+                          <button type="button" className="tb-clear-all-btn" onClick={clearAllFilters}>
+                            Xóa lọc
+                          </button>
+                        )}
+                        <IconActionButton
+                          icon="close"
+                          label="Đóng bộ lọc"
+                          size="sm"
+                          onClick={() => closeFilterPopover(true)}
+                        />
+                      </div>
+                    </div>
+
+                    {access.actor === 'student' && currentUserId && (
+                      <div className="tb-filter-popover__section">
+                        <span className="tb-filter-popover__label">Phạm vi</span>
+                        <div className="tb-pop-segments" role="group" aria-label="Phạm vi công việc">
+                          <button
+                            type="button"
+                            className="tb-pop-segment"
+                            aria-pressed={assigneeUserId === currentUserId}
+                            onClick={() => updateParam('assignee', String(currentUserId))}
+                          >
+                            Việc của tôi
+                          </button>
+                          <button
+                            type="button"
+                            className="tb-pop-segment"
+                            aria-pressed={!assigneeUserId}
+                            onClick={() => updateParam('assignee', '')}
+                          >
+                            Cả nhóm
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {showMajorFilter && (
+                      <div className="tb-filter-popover__section">
+                        <span className="tb-filter-popover__label">Chuyên ngành</span>
+                        <div className="tb-pop-segments" role="group" aria-label="Lọc theo chuyên ngành">
+                          <button
+                            type="button"
+                            className="tb-pop-segment"
+                            aria-pressed={!majorId}
+                            onClick={() => updateParam('major', '')}
+                          >
+                            Tất cả
+                          </button>
+                          {project.majors.map((item) => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              className="tb-pop-segment"
+                              aria-pressed={majorId === item.majorId}
+                              onClick={() => updateParam('major', majorId === item.majorId ? '' : String(item.majorId))}
+                            >
+                              {compactMajorLabel(item)}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="tb-pop-grid">
+                      <label className="tb-pop-field">
+                        <span>Trạng thái</span>
+                        <select
+                          aria-label="Trạng thái"
+                          className="tb-pop-select"
+                          value={status}
+                          onChange={(e) => updateParam('status', e.target.value)}
+                        >
+                          <option value="">Mọi trạng thái</option>
+                          {statuses.map(value => <option key={value} value={value}>{taskStatusLabel(value)}</option>)}
+                        </select>
+                      </label>
+
+                      {members.length > 0 && (
+                        <label className="tb-pop-field">
+                          <span>Thành viên</span>
+                          <select
+                            aria-label="Người phụ trách"
+                            className="tb-pop-select"
+                            value={String(assigneeUserId ?? '')}
+                            onChange={(e) => updateParam('assignee', e.target.value)}
+                          >
+                            <option value="">Mọi thành viên</option>
+                            {members.map(member => <option key={member.userId} value={member.userId}>{member.fullName}</option>)}
+                          </select>
+                        </label>
+                      )}
+
+                      <label className="tb-pop-field">
+                        <span>Mốc đồ án</span>
+                        <select
+                          aria-label="Mốc đồ án"
+                          className="tb-pop-select"
+                          value={String(milestoneId ?? '')}
+                          onChange={(e) => updateParam('milestone', e.target.value)}
+                        >
+                          <option value="">Tất cả mốc</option>
+                          {milestones.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+                        </select>
+                      </label>
+
+                      <label className="tb-pop-field">
+                        <span>Ưu tiên</span>
+                        <select
+                          aria-label="Mức ưu tiên"
+                          className="tb-pop-select"
+                          value={priority}
+                          onChange={(e) => updateParam('priority', e.target.value)}
+                        >
+                          <option value="">Mọi ưu tiên</option>
+                          {Object.entries(priorityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                        </select>
+                      </label>
+
+                      {showMajorFilter && (
+                        <label className="tb-pop-field">
+                          <span>Vai trò ngành</span>
+                          <select
+                            aria-label="Vai trò chuyên ngành"
+                            className="tb-pop-select"
+                            value={disciplineRole ?? ''}
+                            onChange={(e) => updateParam('role', e.target.value)}
+                          >
+                            <option value="">Mọi vai trò ngành</option>
+                            {disciplineRoles.map(role => (
+                              <option key={role} value={role}>{disciplineRoleLabels[role] ?? role}</option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+
+                      <label className="tb-pop-field">
+                        <span>Sắp xếp</span>
+                        <select
+                          aria-label="Sắp xếp"
+                          className="tb-pop-select"
+                          value={sortBy}
+                          onChange={(e) => setSortBy(e.target.value as TaskSortMode)}
+                        >
+                          <option value="default">Mặc định</option>
+                          <option value="due_asc">Hạn gần nhất</option>
+                          <option value="priority_desc">Ưu tiên cao nhất</option>
+                          <option value="updated_desc">Mới cập nhật</option>
+                        </select>
+                      </label>
+                    </div>
+
+                    <div className="tb-pop-toggles">
+                      <button
+                        type="button"
+                        className="tb-pop-toggle tb-pop-toggle--warning"
+                        aria-pressed={focusOnly}
+                        onClick={() => updateParam('focus', focusOnly ? '' : 'true')}
+                      >
+                        <span className={`material-symbols-outlined ${focusOnly ? 'material-symbols-fill' : ''}`} aria-hidden="true">star</span>
+                        <span>Trọng tâm tuần ({weeklyFocus?.studentPinnedCount ?? 0}/{weeklyFocus?.studentLimit ?? 5})</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        className="tb-pop-toggle tb-pop-toggle--warning"
+                        aria-pressed={overdue}
+                        onClick={() => updateParam('overdue', overdue ? '' : 'true')}
+                      >
+                        <span className="material-symbols-outlined" aria-hidden="true">schedule</span>
+                        <span>Chỉ việc quá hạn</span>
+                      </button>
+
+                      {view === 'board' && (
+                        <button
+                          type="button"
+                          className="tb-pop-toggle"
+                          aria-label={showCancelledColumn || status === 'CANCELLED' ? 'Ẩn việc đã hủy' : `Hiện việc đã hủy (${cancelledCount})`}
+                          aria-pressed={showCancelledColumn || status === 'CANCELLED'}
+                          onClick={() => setShowCancelledColumn(prev => !prev)}
+                        >
+                          <span className="material-symbols-outlined" aria-hidden="true">
+                            {showCancelledColumn || status === 'CANCELLED' ? 'visibility_off' : 'visibility'}
+                          </span>
+                          <span>Hiện cột Đã hủy ({cancelledCount})</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
           {showLeaderBar ? (
             <section aria-label="Điều phối công việc" className="tb-action-cluster">
-              {env.jiraSprintEnabled && (
-                <IconActionButton
-                  bordered
-                  icon="sprint"
-                  label="Quản lý Sprint"
-                  tone={view === 'sprint' ? 'primary' : 'neutral'}
-                  aria-pressed={view === 'sprint'}
-                  onClick={() => setView(view === 'sprint' ? 'board' : 'sprint')}
-                />
-              )}
               <IconActionButton
                 bordered
                 icon="flag"
@@ -748,6 +1150,14 @@ export function TaskBoardPage() {
                   onClick={() => updateParam('status', status === 'BLOCKED' ? '' : 'BLOCKED')}
                 />
               )}
+              <IconActionButton
+                bordered
+                icon="refresh"
+                label="Tải lại"
+                loading={loading && Boolean(data)}
+                disabled={loading}
+                onClick={refreshAll}
+              />
               {canCreate && (
                 <button
                   ref={createRef}
@@ -760,246 +1170,75 @@ export function TaskBoardPage() {
                 </button>
               )}
             </section>
-          ) : canCreate ? (
-            <button
-              ref={createRef}
-              type="button"
-              className="tb-primary-cta"
-              onClick={() => { setCreating(true); setCreated(false) }}
-            >
-              <span className="material-symbols-outlined" aria-hidden="true">add</span>
-              <span>Tạo công việc</span>
-            </button>
-          ) : null}
-
-          <div className="ui-icon-group">
-            {view === 'board' && (
+          ) : (
+            <div className="tb-action-cluster">
+              {access.actor !== 'mentor' && (
+                <IconActionButton
+                  bordered
+                  icon="flag"
+                  label="Quản lý mốc"
+                  to={`${routeBase}/milestones`}
+                />
+              )}
+              {view !== 'sprint' && (
+                <IconActionButton
+                  bordered
+                  icon="report_problem"
+                  label={status === 'BLOCKED' ? 'Hiện mọi trạng thái' : 'Lọc việc bị chặn'}
+                  tone={status === 'BLOCKED' ? 'danger' : 'neutral'}
+                  aria-pressed={status === 'BLOCKED'}
+                  onClick={() => updateParam('status', status === 'BLOCKED' ? '' : 'BLOCKED')}
+                />
+              )}
               <IconActionButton
                 bordered
-                icon={showCancelledColumn || status === 'CANCELLED' ? 'visibility_off' : 'visibility'}
-                label={showCancelledColumn || status === 'CANCELLED' ? 'Ẩn việc đã hủy' : `Hiện việc đã hủy (${cancelledCount})`}
-                tone={showCancelledColumn || status === 'CANCELLED' ? 'primary' : 'neutral'}
-                aria-pressed={showCancelledColumn || status === 'CANCELLED'}
-                onClick={() => setShowCancelledColumn(prev => !prev)}
+                icon="refresh"
+                label="Tải lại"
+                loading={loading && Boolean(data)}
+                disabled={loading}
+                onClick={refreshAll}
               />
-            )}
-            <IconActionButton
-              bordered
-              icon="refresh"
-              label="Tải lại"
-              loading={loading && Boolean(data)}
-              disabled={loading}
-              onClick={refreshAll}
-            />
-          </div>
+              {canCreate ? (
+                <button
+                  ref={createRef}
+                  type="button"
+                  className="tb-primary-cta"
+                  onClick={() => { setCreating(true); setCreated(false) }}
+                >
+                  <span className="material-symbols-outlined" aria-hidden="true">add</span>
+                  <span>Tạo công việc</span>
+                </button>
+              ) : access.readOnly ? (
+                <span className="tb-readonly-tag" title="Bảng công việc đang ở chế độ chỉ xem">
+                  <span className="material-symbols-outlined" aria-hidden="true">visibility</span>
+                  <span>Chỉ xem</span>
+                </span>
+              ) : null}
+            </div>
+          )}
         </div>
       </header>
 
-      {/* Single Airy Toolbar Sheet Strip */}
-      <div className="ui-sheet tb-toolbar-sheet" role="region" aria-label="Bộ lọc công việc">
-        <div className="tb-toolbar-row">
-          {view !== 'sprint' && (
-            <div className="tb-search">
-              <span className="material-symbols-outlined tb-search__icon" aria-hidden="true">search</span>
-              <input
-                type="search"
-                aria-label="Tìm công việc"
-                value={searchDraft}
-                placeholder="Tìm công việc…"
-                onChange={(e) => handleSearchInput(e.target.value)}
-              />
-            </div>
-          )}
-
-          <div className="tb-segments" role="group" aria-label="Cách hiển thị">
-            <button type="button" className="tb-segment" aria-pressed={view === 'board'} onClick={() => setView('board')}>
-              <ExIcon name="view_kanban" />
-              <span>Bảng Kanban</span>
+      {/* Active Filter Chips Strip — ONLY appears when >= 1 filter is active */}
+      {view !== 'sprint' && hasActiveFilters && (
+        <div className="tb-chips-strip" role="region" aria-label="Bộ lọc đang áp dụng">
+          {activeChips.map(chip => (
+            <button
+              key={chip.id}
+              type="button"
+              onClick={() => removeFilterChip(chip.id)}
+              className="tb-active-chip"
+              title={`Bỏ lọc ${chip.label}`}
+            >
+              <span>{chip.label}: {chip.value}</span>
+              <span className="material-symbols-outlined" aria-hidden="true">close</span>
             </button>
-            <button type="button" className="tb-segment" aria-pressed={view === 'list'} onClick={() => setView('list')}>
-              <ExIcon name="format_list_bulleted" />
-              <span>Danh sách</span>
-            </button>
-            <button type="button" className="tb-segment" aria-pressed={view === 'status'} onClick={() => setView('status')}>
-              <ExIcon name="view_agenda" />
-              <span>Theo trạng thái</span>
-            </button>
-            {env.jiraSprintEnabled && (
-              <button type="button" className="tb-segment" aria-pressed={view === 'sprint'} onClick={() => setView('sprint')}>
-                <ExIcon name="sprint" />
-                <span>Kế hoạch Sprint</span>
-              </button>
-            )}
-          </div>
-
-          {view !== 'sprint' && access.actor === 'student' && currentUserId && (
-            <div className="tb-segments" role="group" aria-label="Phạm vi công việc">
-              <button
-                type="button"
-                className="tb-segment"
-                aria-pressed={assigneeUserId === currentUserId}
-                onClick={() => updateParam('assignee', String(currentUserId))}
-              >
-                Việc của tôi
-              </button>
-              <button
-                type="button"
-                className="tb-segment"
-                aria-pressed={!assigneeUserId}
-                onClick={() => updateParam('assignee', '')}
-              >
-                Cả nhóm
-              </button>
-            </div>
-          )}
-
-          {view !== 'sprint' && showMajorFilter && (
-            <div className="tb-segments" role="group" aria-label="Lọc theo chuyên ngành">
-              <button
-                type="button"
-                className="tb-segment"
-                aria-pressed={!majorId}
-                onClick={() => updateParam('major', '')}
-              >
-                Tất cả
-              </button>
-              {project.majors.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="tb-segment"
-                  aria-pressed={majorId === item.majorId}
-                  onClick={() => updateParam('major', majorId === item.majorId ? '' : String(item.majorId))}
-                >
-                  {compactMajorLabel(item)}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {view !== 'sprint' && (
-            <>
-              <select
-                aria-label="Trạng thái"
-                className="tb-select"
-                value={status}
-                onChange={(e) => updateParam('status', e.target.value)}
-              >
-                <option value="">Mọi trạng thái</option>
-                {statuses.map(value => <option key={value} value={value}>{taskStatusLabel(value)}</option>)}
-              </select>
-
-              {members.length > 0 && (
-                <select
-                  aria-label="Người phụ trách"
-                  className="tb-select"
-                  value={String(assigneeUserId ?? '')}
-                  onChange={(e) => updateParam('assignee', e.target.value)}
-                >
-                  <option value="">Mọi thành viên</option>
-                  {members.map(member => <option key={member.userId} value={member.userId}>{member.fullName}</option>)}
-                </select>
-              )}
-
-              <div className="tb-toolbar-end">
-                <button
-                  type="button"
-                  className={`tb-focus-pill ${focusOnly ? 'is-active' : ''}`}
-                  aria-pressed={focusOnly}
-                  onClick={() => updateParam('focus', focusOnly ? '' : 'true')}
-                  title="Lọc công việc Trọng tâm tuần"
-                >
-                  <span className={`material-symbols-outlined ${focusOnly ? 'material-symbols-fill' : ''}`} aria-hidden="true">star</span>
-                  <span>Trọng tâm tuần ({weeklyFocus?.studentPinnedCount ?? 0}/{weeklyFocus?.studentLimit ?? 5})</span>
-                </button>
-
-                <IconActionButton
-                  bordered
-                  icon="schedule"
-                  label="Chỉ việc quá hạn"
-                  tone={overdue ? 'warning' : 'neutral'}
-                  aria-pressed={overdue}
-                  onClick={() => updateParam('overdue', overdue ? '' : 'true')}
-                />
-
-                <IconActionButton
-                  bordered
-                  icon="tune"
-                  label="Bộ lọc nâng cao (Mốc, Ưu tiên, Sắp xếp)"
-                  badgeCount={advancedActiveCount + (sortBy !== 'default' ? 1 : 0)}
-                  tone={moreFiltersOpen || advancedActiveCount > 0 || sortBy !== 'default' ? 'primary' : 'neutral'}
-                  aria-expanded={moreFiltersOpen}
-                  onClick={() => setMoreFiltersOpen(prev => !prev)}
-                />
-
-                {hasActiveFilters && (
-                  <IconActionButton
-                    bordered
-                    icon="filter_alt_off"
-                    label="Xóa bộ lọc"
-                    tone="danger"
-                    onClick={clearAllFilters}
-                  />
-                )}
-              </div>
-            </>
-          )}
+          ))}
+          <button type="button" className="tb-clear-all-btn" onClick={clearAllFilters}>
+            Xóa lọc
+          </button>
         </div>
-
-        {/* Collapsible advanced filter drawer inside the SAME Sheet */}
-        {view !== 'sprint' && moreFiltersOpen && (
-          <div className="tb-toolbar-drawer">
-            <select aria-label="Mốc đồ án" className="tb-select" value={String(milestoneId ?? '')} onChange={(e) => updateParam('milestone', e.target.value)}>
-              <option value="">Tất cả mốc</option>
-              {milestones.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
-            </select>
-            <select aria-label="Mức ưu tiên" className="tb-select" value={priority} onChange={(e) => updateParam('priority', e.target.value)}>
-              <option value="">Mọi ưu tiên</option>
-              {Object.entries(priorityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-            {showMajorFilter && (
-              <select
-                aria-label="Vai trò chuyên ngành"
-                className="tb-select"
-                value={disciplineRole ?? ''}
-                onChange={(e) => updateParam('role', e.target.value)}
-              >
-                <option value="">Mọi vai trò ngành</option>
-                {disciplineRoles.map(role => (
-                  <option key={role} value={role}>{disciplineRoleLabels[role] ?? role}</option>
-                ))}
-              </select>
-            )}
-            <select aria-label="Sắp xếp" className="tb-select" value={sortBy} onChange={(e) => setSortBy(e.target.value as TaskSortMode)}>
-              <option value="default">Sắp xếp: Mặc định</option>
-              <option value="due_asc">Hạn gần nhất</option>
-              <option value="priority_desc">Ưu tiên cao nhất</option>
-              <option value="updated_desc">Mới cập nhật</option>
-            </select>
-            {assigneeUserId && assigneeUserId !== currentUserId && activeMember && (
-              <span className="tb-meta-pill">
-                Phụ trách: {activeMember.fullName}
-              </span>
-            )}
-            {activeChips.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 ml-auto">
-                {activeChips.map(chip => (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    onClick={() => updateParam(chip.id, '')}
-                    className="tb-active-chip"
-                    title={`Bỏ lọc ${chip.label}`}
-                  >
-                    <span>{chip.label}: {chip.value}</span>
-                    <span className="material-symbols-outlined text-[14px]" aria-hidden="true">close</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+      )}
 
       {created && (
         <div className="ex-notice flex items-center justify-between !mb-0" role="status">
@@ -1053,53 +1292,59 @@ export function TaskBoardPage() {
               <ExState
                 title="Không có công việc phù hợp"
                 message="Thử đổi bộ lọc hoặc tạo công việc mới cho nhóm."
-                action={hasActiveFilters ? <button type="button" className="ex-button" onClick={clearAllFilters}>Xóa bộ lọc</button> : undefined}
+                action={hasActiveFilters ? <button type="button" className="ex-button" onClick={clearAllFilters}>Xóa lọc</button> : undefined}
               />
             ) : (
               <>
                 {view === 'board' ? (
-                  <>
-                    <section
-                      className={`task-board-scroll ${visibleBoardStatuses.length === 6 ? 'task-board-scroll--6' : 'task-board-scroll--5'} ${draggingTask ? 'is-board-dragging' : ''}`}
-                      aria-label="Bảng Kanban công việc"
-                      tabIndex={0}
-                    >
-                      {visibleBoardStatuses.map(value => {
-                        const colTasks = sortedItems.filter(task => task.status === value)
-                        const isSourceCol = Boolean(draggingTask && draggingTask.status === value)
-                        const isAllowedTarget = Boolean(draggingTask && !isSourceCol && allowedDropTargets.has(value))
-                        const isBlockedTarget = Boolean(draggingTask && !isSourceCol && !allowedDropTargets.has(value))
-                        const isOver = dragOverColumn === value && !isSourceCol
-                        const columnClasses = [
-                          'task-board-column',
-                          value === 'IN_PROGRESS' ? 'task-board-column--in-progress' : '',
-                          isAllowedTarget ? 'is-drop-allowed' : '',
-                          isBlockedTarget ? 'is-drop-blocked' : '',
-                          isOver && isAllowedTarget ? 'is-drag-over' : '',
-                          isOver && isBlockedTarget ? 'is-drag-over-blocked' : '',
-                        ].filter(Boolean).join(' ')
+                  <section
+                    className={`task-board-scroll ${visibleBoardStatuses.length === 6 ? 'task-board-scroll--6' : 'task-board-scroll--5'} ${draggingTask ? 'is-board-dragging' : ''}`}
+                    aria-label="Bảng Kanban công việc"
+                    tabIndex={0}
+                  >
+                    {visibleBoardStatuses.map(value => {
+                      const colTasks = sortedItems.filter(task => task.status === value)
+                      const isExpanded = Boolean(expandedColumns[value])
+                      const visibleTasks = isExpanded || colTasks.length <= COLUMN_DEFAULT_LIMIT
+                        ? colTasks
+                        : colTasks.slice(0, COLUMN_DEFAULT_LIMIT)
+                      const hiddenCount = colTasks.length - visibleTasks.length
 
-                        return (
-                          <section
-                            data-status={value}
-                            className={columnClasses}
-                            key={value}
-                            aria-label={taskStatusLabel(value)}
-                            onDragOver={e => {
-                              e.preventDefault()
-                              if (e.dataTransfer) e.dataTransfer.dropEffect = isBlockedTarget ? 'none' : 'move'
-                              if (dragOverColumn !== value) setDragOverColumn(value)
-                            }}
-                            onDragLeave={e => {
-                              if (e.currentTarget.contains(e.relatedTarget as Node)) return
-                              if (dragOverColumn === value) setDragOverColumn(null)
-                            }}
-                            onDrop={e => {
-                              e.preventDefault()
-                              handleDropOnColumn(value, e)
-                            }}
-                          >
-                            <header className="task-board-column-head">
+                      const isSourceCol = Boolean(draggingTask && draggingTask.status === value)
+                      const isAllowedTarget = Boolean(draggingTask && !isSourceCol && allowedDropTargets.has(value))
+                      const isBlockedTarget = Boolean(draggingTask && !isSourceCol && !allowedDropTargets.has(value))
+                      const isOver = dragOverColumn === value && !isSourceCol
+                      const columnClasses = [
+                        'task-board-column',
+                        value === 'IN_PROGRESS' ? 'task-board-column--in-progress' : '',
+                        isAllowedTarget ? 'is-drop-allowed' : '',
+                        isBlockedTarget ? 'is-drop-blocked' : '',
+                        isOver && isAllowedTarget ? 'is-drag-over' : '',
+                        isOver && isBlockedTarget ? 'is-drag-over-blocked' : '',
+                      ].filter(Boolean).join(' ')
+
+                      return (
+                        <section
+                          data-status={value}
+                          className={columnClasses}
+                          key={value}
+                          aria-label={taskStatusLabel(value)}
+                          onDragOver={e => {
+                            e.preventDefault()
+                            if (e.dataTransfer) e.dataTransfer.dropEffect = isBlockedTarget ? 'none' : 'move'
+                            if (dragOverColumn !== value) setDragOverColumn(value)
+                          }}
+                          onDragLeave={e => {
+                            if (e.currentTarget.contains(e.relatedTarget as Node)) return
+                            if (dragOverColumn === value) setDragOverColumn(null)
+                          }}
+                          onDrop={e => {
+                            e.preventDefault()
+                            handleDropOnColumn(value, e)
+                          }}
+                        >
+                          <header className="task-board-column-head">
+                            <div className="task-board-column-head__left">
                               <h2>
                                 <span className={`task-board-status-dot task-board-status-dot--${value}`} aria-hidden="true" />
                                 <span className="task-board-column-title">{taskStatusLabel(value)}</span>
@@ -1107,252 +1352,299 @@ export function TaskBoardPage() {
                               <span className="task-board-column-count" aria-label={`${colTasks.length} công việc`}>
                                 {colTasks.length}
                               </span>
-                            </header>
-
-                            {isBlockedTarget && draggingTask && (
-                              <p className="task-board-drop-hint task-board-drop-hint--blocked">
-                                {blockedDropHint(draggingTask.status as BackendTaskStatus, value, canApproveDone)}
-                              </p>
+                            </div>
+                            {value === 'TODO' && canCreate && !access.readOnly && (
+                              <IconActionButton
+                                icon="add"
+                                label="Thêm công việc"
+                                size="sm"
+                                onClick={() => { setCreating(true); setCreated(false) }}
+                              />
                             )}
+                          </header>
 
-                            {isOver && isAllowedTarget && (
-                              <div className="task-board-dropzone-cue" aria-hidden="true">
-                                {value === 'BLOCKED'
-                                  ? 'Thả vào đây để ghi nhận vướng mắc…'
-                                  : `Thả để chuyển sang "${taskStatusLabel(value)}"`}
-                              </div>
-                            )}
+                          {isBlockedTarget && draggingTask && (
+                            <p className="task-board-drop-hint task-board-drop-hint--blocked">
+                              {blockedDropHint(draggingTask.status as BackendTaskStatus, value, canApproveDone)}
+                            </p>
+                          )}
 
-                            <ul className="task-board-list">
-                              {colTasks.map(task => {
-                                const taskSaving = savingTaskIds.has(task.id)
-                                const canDrag = !taskSaving && !access.readOnly
-                                const taskOverdue = task.status !== 'DONE' && task.status !== 'CANCELLED' && isOverdue({ ...task, assignees: [] }, observedAt)
-                                const milestoneTitle = milestoneTitleById.get(task.milestoneId)
-                                const rawNextTransitions = taskTransitions[task.status] ?? []
-                                const nextTransitions = canApproveDone
-                                  ? rawNextTransitions
-                                  : rawNextTransitions.filter(nextStatus => nextStatus !== 'DONE')
-                                const isMenuOpen = openQuickMenuTaskId === task.id
+                          {isOver && isAllowedTarget && (
+                            <div className="task-board-dropzone-cue" aria-hidden="true">
+                              {value === 'BLOCKED'
+                                ? 'Thả vào đây để ghi nhận vướng mắc…'
+                                : `Thả để chuyển sang "${taskStatusLabel(value)}"`}
+                            </div>
+                          )}
 
-                                return (
-                                  <li
-                                    key={task.id}
-                                    draggable={canDrag}
-                                    onDragStart={e => {
-                                      if (!canDrag) { e.preventDefault(); return }
-                                      if (dragResetTimerRef.current !== null) {
-                                        window.clearTimeout(dragResetTimerRef.current)
-                                        dragResetTimerRef.current = null
-                                      }
-                                      e.dataTransfer?.setData?.(TASK_DND_MIME, String(task.id))
-                                      e.dataTransfer?.setData?.('text/plain', String(task.id))
-                                      if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
-                                      dragActive.current = true
-                                      draggingTaskIdRef.current = task.id
-                                      setOpenQuickMenuTaskId(null)
-                                      setDraggingTaskId(task.id)
-                                    }}
-                                    onDragEnd={() => {
-                                      draggingTaskIdRef.current = null
-                                      setDraggingTaskId(null)
-                                      setDragOverColumn(null)
-                                      clearDragActiveSoon()
-                                    }}
+                          <ul className="task-board-list">
+                            {visibleTasks.map(task => {
+                              const taskSaving = savingTaskIds.has(task.id)
+                              const canDrag = !taskSaving && !access.readOnly
+                              const taskOverdue = task.status !== 'DONE' && task.status !== 'CANCELLED' && isOverdue({ ...task, assignees: [] }, observedAt)
+                              const milestoneTitle = milestoneTitleById.get(task.milestoneId)
+                              const rawNextTransitions = taskTransitions[task.status] ?? []
+                              const nextTransitions = canApproveDone
+                                ? rawNextTransitions
+                                : rawNextTransitions.filter(nextStatus => nextStatus !== 'DONE')
+                              const isMenuOpen = openQuickMenuTaskId === task.id
+                              const parsedTitle = resolveTaskDisplayIdentity(task.title, task.taskCode, 'board')
+                              const priorityInfo = compactPriorityDisplay(task.priority)
+                              const chips = collectTaskChips(task)
+                              const handoffShort = handoffFlagShortLabel(task.handoffFlag)
+                              const visibleChips = chips.slice(0, 2)
+                              const extraChipCount = chips.length - visibleChips.length
+
+                              return (
+                                <li
+                                  key={task.id}
+                                  draggable={canDrag}
+                                  onDragStart={e => {
+                                    if (!canDrag) { e.preventDefault(); return }
+                                    if (dragResetTimerRef.current !== null) {
+                                      window.clearTimeout(dragResetTimerRef.current)
+                                      dragResetTimerRef.current = null
+                                    }
+                                    e.dataTransfer?.setData?.(TASK_DND_MIME, String(task.id))
+                                    e.dataTransfer?.setData?.('text/plain', String(task.id))
+                                    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
+                                    dragActive.current = true
+                                    draggingTaskIdRef.current = task.id
+                                    setOpenQuickMenuTaskId(null)
+                                    setDraggingTaskId(task.id)
+                                  }}
+                                  onDragEnd={() => {
+                                    draggingTaskIdRef.current = null
+                                    setDraggingTaskId(null)
+                                    setDragOverColumn(null)
+                                    clearDragActiveSoon()
+                                  }}
+                                  className={[
+                                    'task-board-item',
+                                    draggingTaskId === task.id ? 'is-card-dragging' : '',
+                                    taskSaving ? 'is-card-saving' : '',
+                                  ].filter(Boolean).join(' ')}
+                                >
+                                  <div
                                     className={[
-                                      'task-board-item',
-                                      draggingTaskId === task.id ? 'is-card-dragging' : '',
-                                      taskSaving ? 'is-card-saving' : '',
+                                      'task-board-card',
+                                      `task-board-card--${task.status}`,
+                                      taskOverdue ? 'is-overdue-card' : '',
+                                      task.priority === 'CRITICAL' ? 'is-critical-card' : '',
                                     ].filter(Boolean).join(' ')}
+                                    onClick={e => {
+                                      if ((e.target as HTMLElement).closest('button, a, [data-quick-move-root]')) return
+                                      if (!dragActive.current) openTaskDetail(task.id)
+                                    }}
                                   >
-                                    <div
-                                      className={[
-                                        'task-board-card',
-                                        `task-board-card--${task.status}`,
-                                        taskOverdue ? 'is-overdue-card' : '',
-                                        task.priority === 'CRITICAL' ? 'is-critical-card' : '',
-                                      ].filter(Boolean).join(' ')}
-                                      onClick={e => {
-                                        if ((e.target as HTMLElement).closest('button, a, [data-quick-move-root]')) return
-                                        if (!dragActive.current) openTaskDetail(task.id)
-                                      }}
-                                    >
-                                      <div className="task-board-card-top">
+                                    <div className="task-board-card-top">
+                                      <div className="tb-card-top-left">
+                                        {parsedTitle.code && (
+                                          <span className="tb-card-key">{parsedTitle.code}</span>
+                                        )}
+                                        {priorityInfo && (
+                                          <span className={`task-priority-badge task-priority-badge--${priorityInfo.code}`}>
+                                            <span className="task-priority-dot" aria-hidden="true" />
+                                            <span>{priorityInfo.label}</span>
+                                          </span>
+                                        )}
+                                      </div>
+
+                                      <div className="task-board-card-actions">
                                         {(() => {
-                                          const normalizedPriority = task.priority === 'URGENT' ? 'CRITICAL' : (task.priority ?? 'NONE')
-                                          const priorityText = task.priority === 'URGENT'
-                                            ? 'Khẩn cấp'
-                                            : (priorityLabels[task.priority ?? ''] ?? 'Chưa chọn ưu tiên')
+                                          const wf = weeklyFocusMap.get(task.id)
+                                          const isSupPin = Boolean(wf && wf.pinnedByRole !== 'STUDENT')
+                                          const lockedForStudent = isSupPin && access.actor === 'student'
+                                          if (task.status === 'CANCELLED' && !wf) return null
                                           return (
-                                            <span className={`task-priority-badge task-priority-badge--${normalizedPriority}`}>
-                                              <span className="task-priority-dot" aria-hidden="true" />
-                                              <span>{priorityText}</span>
-                                            </span>
+                                            <button
+                                              type="button"
+                                              disabled={focusBusyIds.has(task.id) || access.readOnly || lockedForStudent}
+                                              onClick={e => {
+                                                e.stopPropagation()
+                                                void toggleWeeklyFocus(task)
+                                              }}
+                                              aria-pressed={Boolean(wf)}
+                                              aria-label={wf ? `Bỏ sao Trọng tâm tuần cho ${task.title}` : `Gắn sao Trọng tâm tuần cho ${task.title}`}
+                                              title={
+                                                isSupPin
+                                                  ? `★ GVHD ghim${wf?.note ? `: ${wf.note}` : ''}${lockedForStudent ? ' (không thể tự gỡ)' : ''}`
+                                                  : wf
+                                                    ? '★ Trọng tâm tuần này (bấm để bỏ)'
+                                                    : 'Gắn vào ★ Trọng tâm tuần này'
+                                              }
+                                              className={`task-card-star ${isSupPin ? 'is-sup-pin' : wf ? 'is-pinned' : ''} ${lockedForStudent ? 'is-locked' : ''}`}
+                                            >
+                                              <span className={`material-symbols-outlined ${wf ? 'material-symbols-fill' : ''}`} aria-hidden="true">star</span>
+                                              {isSupPin && <span>GVHD</span>}
+                                            </button>
                                           )
                                         })()}
 
-                                        <div className="task-board-card-actions">
-                                          {(() => {
-                                            const wf = weeklyFocusMap.get(task.id)
-                                            const isSupPin = Boolean(wf && wf.pinnedByRole !== 'STUDENT')
-                                            const lockedForStudent = isSupPin && access.actor === 'student'
-                                            if (task.status === 'CANCELLED' && !wf) return null
-                                            return (
-                                              <button
-                                                type="button"
-                                                disabled={focusBusyIds.has(task.id) || access.readOnly || lockedForStudent}
-                                                onClick={e => {
-                                                  e.stopPropagation()
-                                                  void toggleWeeklyFocus(task)
-                                                }}
-                                                aria-pressed={Boolean(wf)}
-                                                aria-label={wf ? `Bỏ sao Trọng tâm tuần cho ${task.title}` : `Gắn sao Trọng tâm tuần cho ${task.title}`}
-                                                title={
-                                                  isSupPin
-                                                    ? `★ GVHD ghim${wf?.note ? `: ${wf.note}` : ''}${lockedForStudent ? ' (không thể tự gỡ)' : ''}`
-                                                    : wf
-                                                      ? '★ Trọng tâm tuần này (bấm để bỏ)'
-                                                      : 'Gắn vào ★ Trọng tâm tuần này'
-                                                }
-                                                className={`task-card-star ${isSupPin ? 'is-sup-pin' : wf ? 'is-pinned' : ''} ${lockedForStudent ? 'is-locked' : ''}`}
-                                              >
-                                                <span className={`material-symbols-outlined ${wf ? 'material-symbols-fill' : ''}`} aria-hidden="true">star</span>
-                                                {isSupPin && <span>GVHD</span>}
-                                              </button>
-                                            )
-                                          })()}
-
-                                          {taskSaving ? (
-                                            <span className="task-card-sync-pill" aria-label="Đang lưu">Đang lưu…</span>
-                                          ) : !access.readOnly && nextTransitions.length > 0 ? (
-                                            <div className="task-quick-move" data-quick-move-root>
-                                              <button
-                                                type="button"
-                                                className="task-quick-move-trigger"
-                                                aria-label={`Chuyển trạng thái ${task.title}`}
-                                                aria-expanded={isMenuOpen}
-                                                aria-haspopup="menu"
-                                                title="Chuyển trạng thái nhanh"
-                                                draggable={false}
-                                                onClick={e => {
-                                                  e.stopPropagation()
-                                                  setOpenQuickMenuTaskId(isMenuOpen ? null : task.id)
-                                                }}
-                                              >
-                                                <ExIcon name="more_horiz" />
-                                              </button>
-                                              {isMenuOpen && (
-                                                <div className="task-quick-move-menu" role="menu" aria-label={`Chuyển trạng thái cho ${task.title}`}>
-                                                  <p className="task-quick-move-heading">Chuyển sang</p>
-                                                  {nextTransitions.map(nextStatus => (
-                                                    <button
-                                                      key={nextStatus}
-                                                      type="button"
-                                                      role="menuitem"
-                                                      className="task-quick-move-item"
-                                                      onClick={e => {
-                                                        e.stopPropagation()
-                                                        initiateStatusTransition(task, nextStatus)
-                                                      }}
-                                                    >
-                                                      <span className={`task-board-status-dot task-board-status-dot--${nextStatus}`} aria-hidden="true" />
-                                                      <span>{taskStatusLabel(nextStatus)}</span>
-                                                    </button>
-                                                  ))}
-                                                </div>
-                                              )}
-                                            </div>
-                                          ) : null}
-                                        </div>
-                                      </div>
-
-                                      <Link
-                                        className="task-board-card-title"
-                                        to={`${routeBase}/tasks/${task.id}`}
-                                        state={{ taskListSearch: params.toString() }}
-                                        draggable={false}
-                                        onDragStart={e => e.preventDefault()}
-                                        onClick={e => {
-                                          if (e.metaKey || e.ctrlKey || e.shiftKey) return
-                                          e.preventDefault()
-                                          e.stopPropagation()
-                                          if (!dragActive.current) openTaskDetail(task.id)
-                                        }}
-                                      >
-                                        <strong>{task.title}</strong>
-                                      </Link>
-
-                                      {milestoneTitle && (
-                                        <p className="task-board-card-milestone" title={milestoneTitle}>
-                                          <span className="material-symbols-outlined text-[13px] shrink-0" aria-hidden="true">flag</span>
-                                          <span className="truncate">{milestoneTitle}</span>
-                                        </p>
-                                      )}
-
-                                      {(task.storyPoints != null || (task.labels?.length ?? 0) > 0 || handoffFlagShortLabel(task.handoffFlag) || task.taskCategory) && (
-                                        <span className="task-card-chips">
-                                          {handoffFlagShortLabel(task.handoffFlag) && (
-                                            <span className="inline-flex items-center rounded-full border border-status-warning-border bg-status-warning-bg px-2 py-0.5 text-xs font-bold text-status-warning-text">
-                                              {handoffFlagShortLabel(task.handoffFlag)}
-                                            </span>
-                                          )}
-                                          {task.taskCategory && <span className="sprint-label-chip">{task.taskCategory}</span>}
-                                          {task.storyPoints != null && <span className="sprint-point-badge" aria-label={`${task.storyPoints} điểm`}>{task.storyPoints}</span>}
-                                          {(task.labels ?? []).map(label => <span key={label} className="sprint-label-chip">{label}</span>)}
-                                        </span>
-                                      )}
-
-                                      <div className="task-board-card-footer">
-                                        <span className="task-card-assignees flex items-center gap-1.5 min-w-0">
-                                          {task.assignees.length > 0 ? (
-                                            <>
-                                              <span className="flex items-center -space-x-1 shrink-0">
-                                                {task.assignees.slice(0, 3).map(person => (
-                                                  <Avatar key={person.userId} name={person.userFullName} title={person.userFullName} size="xs" shape="circle" />
+                                        {taskSaving ? (
+                                          <span className="task-card-sync-pill" aria-label="Đang lưu">Đang lưu…</span>
+                                        ) : !access.readOnly && nextTransitions.length > 0 ? (
+                                          <div className="task-quick-move" data-quick-move-root>
+                                            <button
+                                              type="button"
+                                              className="task-quick-move-trigger"
+                                              aria-label={`Chuyển trạng thái ${task.title}`}
+                                              aria-expanded={isMenuOpen}
+                                              aria-haspopup="menu"
+                                              title="Chuyển trạng thái nhanh"
+                                              draggable={false}
+                                              onClick={e => {
+                                                e.stopPropagation()
+                                                setOpenQuickMenuTaskId(isMenuOpen ? null : task.id)
+                                              }}
+                                            >
+                                              <ExIcon name="more_horiz" />
+                                            </button>
+                                            {isMenuOpen && (
+                                              <div className="task-quick-move-menu" role="menu" aria-label={`Chuyển trạng thái cho ${task.title}`}>
+                                                <p className="task-quick-move-heading">Chuyển sang</p>
+                                                {nextTransitions.map(nextStatus => (
+                                                  <button
+                                                    key={nextStatus}
+                                                    type="button"
+                                                    role="menuitem"
+                                                    className="task-quick-move-item"
+                                                    onClick={e => {
+                                                      e.stopPropagation()
+                                                      initiateStatusTransition(task, nextStatus)
+                                                    }}
+                                                  >
+                                                    <span className={`task-board-status-dot task-board-status-dot--${nextStatus}`} aria-hidden="true" />
+                                                    <span>{taskStatusLabel(nextStatus)}</span>
+                                                  </button>
                                                 ))}
-                                              </span>
-                                              {task.assignees.length === 1 && (
-                                                <span className="truncate text-xs text-ink-soft">{task.assignees[0].userFullName}</span>
-                                              )}
-                                            </>
-                                          ) : (
-                                            <span className="text-xs text-ink-muted italic">Chưa phân công</span>
-                                          )}
-                                        </span>
-                                        <span className={`task-board-card-due ${taskOverdue ? 'is-overdue' : ''}`}>
-                                          {taskOverdue && <span className="material-symbols-outlined text-[13px]" aria-hidden="true">schedule</span>}
-                                          <span>{dateLabel(task.dueAt)}</span>
-                                        </span>
+                                              </div>
+                                            )}
+                                          </div>
+                                        ) : null}
                                       </div>
-                                      <span className="sr-only">{task.assignees.map(person => person.userFullName).join(', ') || 'Chưa phân công'}</span>
                                     </div>
-                                  </li>
-                                )
-                              })}
-                            </ul>
 
-                            {!colTasks.length && !(isOver && isAllowedTarget) && (
-                              <p className="task-board-empty">Không có việc trong cột này.</p>
-                            )}
+                                    <Link
+                                      className="task-board-card-title"
+                                      to={`${routeBase}/tasks/${task.id}`}
+                                      state={{ taskListSearch: params.toString() }}
+                                      title={task.title}
+                                      draggable={false}
+                                      onDragStart={e => e.preventDefault()}
+                                      onClick={e => {
+                                        if (e.metaKey || e.ctrlKey || e.shiftKey) return
+                                        e.preventDefault()
+                                        e.stopPropagation()
+                                        if (!dragActive.current) openTaskDetail(task.id)
+                                      }}
+                                    >
+                                      <strong>{parsedTitle.title}</strong>
+                                    </Link>
 
-                            {value === 'TODO' && canCreate && !access.readOnly && (
-                              <button
-                                type="button"
-                                className="task-board-quick-add"
-                                onClick={() => { setCreating(true); setCreated(false) }}
-                              >
-                                <ExIcon name="add" />
-                                <span>Thêm công việc</span>
-                              </button>
-                            )}
-                          </section>
-                        )
-                      })}
-                    </section>
-                  </>
+                                    {milestoneTitle && (
+                                      <p className="task-board-card-milestone" title={milestoneTitle}>
+                                        <span className="material-symbols-outlined" aria-hidden="true">flag</span>
+                                        <span className="truncate">{milestoneTitle}</span>
+                                      </p>
+                                    )}
+
+                                    {handoffShort && (
+                                      <div>
+                                        <span className="tb-chip tb-chip--warning">{handoffShort}</span>
+                                      </div>
+                                    )}
+
+                                    <div className="task-board-card-footer">
+                                      <div className="tb-card-meta-left">
+                                        {visibleChips.map(chip => (
+                                          <span key={chip.key} className={`tb-chip tb-chip--${chip.tone}`} title={chip.label}>
+                                            {chip.label}
+                                          </span>
+                                        ))}
+                                        {extraChipCount > 0 && (
+                                          <span className="tb-chip tb-chip--neutral" title={chips.slice(2).map(c => c.label).join(', ')}>
+                                            +{extraChipCount}
+                                          </span>
+                                        )}
+                                        {task.storyPoints != null && (
+                                          <span className="tb-point-chip" aria-label={`${task.storyPoints} điểm`}>
+                                            {task.storyPoints}đ
+                                          </span>
+                                        )}
+                                        {task.dueAt && (
+                                          <span className={`task-board-card-due ${taskOverdue ? 'is-overdue' : ''}`}>
+                                            {taskOverdue && <span className="material-symbols-outlined" aria-hidden="true">schedule</span>}
+                                            <span>{dateLabel(task.dueAt)}</span>
+                                          </span>
+                                        )}
+                                      </div>
+
+                                      <div className="tb-card-meta-right">
+                                        {task.assignees.length > 0 ? (
+                                          <>
+                                            <span className="flex items-center -space-x-1 shrink-0">
+                                              {task.assignees.slice(0, 2).map(person => (
+                                                <Avatar key={person.userId} name={person.userFullName} title={person.userFullName} size="xs" shape="circle" />
+                                              ))}
+                                            </span>
+                                            {task.assignees.length > 2 && (
+                                              <span className="tb-avatar-overflow" title={task.assignees.slice(2).map(p => p.userFullName).join(', ')}>
+                                                +{task.assignees.length - 2}
+                                              </span>
+                                            )}
+                                          </>
+                                        ) : (
+                                          <span className="tb-unassigned-icon" title="Chưa phân công" aria-hidden="true">
+                                            <span className="material-symbols-outlined">person_outline</span>
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                    <span className="sr-only">{task.assignees.map(person => person.userFullName).join(', ') || 'Chưa phân công'}</span>
+                                  </div>
+                                </li>
+                              )
+                            })}
+                          </ul>
+
+                          {!colTasks.length && !(isOver && isAllowedTarget) && (
+                            <p className="task-board-empty">Không có việc trong cột này.</p>
+                          )}
+
+                          {hiddenCount > 0 && (
+                            <button
+                              type="button"
+                              className="tb-lane-more-btn"
+                              onClick={() => setExpandedColumns(prev => ({ ...prev, [value]: true }))}
+                            >
+                              <span className="material-symbols-outlined" aria-hidden="true">expand_more</span>
+                              <span>Xem thêm {hiddenCount} công việc</span>
+                            </button>
+                          )}
+
+                          {isExpanded && colTasks.length > COLUMN_DEFAULT_LIMIT && (
+                            <button
+                              type="button"
+                              className="tb-lane-more-btn"
+                              onClick={() => setExpandedColumns(prev => ({ ...prev, [value]: false }))}
+                            >
+                              <span className="material-symbols-outlined" aria-hidden="true">expand_less</span>
+                              <span>Thu gọn cột</span>
+                            </button>
+                          )}
+                        </section>
+                      )
+                    })}
+                  </section>
                 ) : (
                   <>
-                    <div className="ex-task-list-heading" aria-hidden="true"><span>Công việc / mốc đồ án</span><span>Người phụ trách</span><span>Trạng thái</span><span>Hạn hoàn thành</span></div>
+                    <div className="ex-task-list-heading" aria-hidden="true">
+                      <span>Công việc / mốc đồ án</span>
+                      <span>Người phụ trách</span>
+                      <span>Trạng thái</span>
+                      <span>Hạn hoàn thành</span>
+                    </div>
                     {view === 'list' ? (
                       <ul>{sortedItems.map(task => <TaskRow key={task.id} task={task} observedAt={observedAt} routeBase={routeBase} milestones={milestones} listSearch={params.toString()} onSelect={openTaskDetail} />)}</ul>
                     ) : (
@@ -1503,10 +1795,22 @@ export function TaskBoardPage() {
   )
 }
 
+function compactMajorLabel(major: { majorCode?: string | null; majorName: string }) {
+  const code = (major.majorCode ?? '').trim().toUpperCase()
+  const name = major.majorName.trim()
+  if (code === 'SE' || code === 'IT' || code === 'CNTT' || /công nghệ thông tin|kỹ thuật phần mềm/i.test(name)) return 'CNTT'
+  if (code === 'MKT' || code === 'DM' || /marketing/i.test(name)) return 'Marketing'
+  const humanized = humanizeDisciplineTag(code || name)
+  return humanized || name
+}
+
 function TaskRow({ task, observedAt, routeBase, milestones, listSearch, onSelect }: {
   task: TaskDto; observedAt: number; routeBase: string; milestones: MilestoneDto[]; listSearch: string; onSelect?: (id: number) => void
 }) {
   const overdue = isOverdue({ ...task, assignees: [] }, observedAt)
+  const parsed = resolveTaskDisplayIdentity(task.title, task.taskCode, 'board')
+  const chips = collectTaskChips(task).slice(0, 1)
+
   return (
     <li>
       <Link
@@ -1524,7 +1828,13 @@ function TaskRow({ task, observedAt, routeBase, milestones, listSearch, onSelect
         <span className="ex-task-title">
           <ExIcon name={task.status === 'DONE' ? 'check_circle' : task.status === 'BLOCKED' ? 'pause_circle' : 'radio_button_unchecked'} />
           <div>
-            <strong>{task.title}</strong>
+            <div className="tb-list-title-line">
+              {parsed.code && <span className="ui-code-pill">{parsed.code}</span>}
+              <strong>{parsed.title}</strong>
+              {chips.map(chip => (
+                <span key={chip.key} className={`tb-chip tb-chip--${chip.tone}`}>{chip.label}</span>
+              ))}
+            </div>
             <small>{milestones.find(item => item.id === task.milestoneId)?.title || 'Công việc của đồ án'} · Ưu tiên {priorityLabels[task.priority ?? '']?.toLowerCase() ?? 'chưa chọn'}</small>
           </div>
         </span>

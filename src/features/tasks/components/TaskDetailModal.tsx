@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { Modal } from '../../../components/ui/Modal'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
+import { resolveTaskDisplayIdentity } from '../task-display-utils'
 import { useExecutionAccess } from '../../execution/context/ExecutionAccessContext'
 import { ExConfirm, ExIcon, ExState } from '../../execution/execution-ui'
 import { dateTimeLabel, dependencyLabels, executionError, priorityLabels } from '../../execution/execution-utils'
@@ -140,7 +142,8 @@ export function TaskDetailModal({
     reload()
   }
 
-  const titleText = task ? task.title : 'Chi tiết công việc'
+  const parsedTitle = task ? resolveTaskDisplayIdentity(task.title, task.taskCode, 'board') : null
+  const titleText = parsedTitle ? parsedTitle.title : 'Chi tiết công việc'
 
   return (
     <Modal
@@ -174,6 +177,7 @@ export function TaskDetailModal({
           <div className="flex flex-wrap items-center gap-2">
             {task && (
               <>
+                {parsedTitle?.code && <span className="ui-code-pill">{parsedTitle.code}</span>}
                 <StatusBadge
                   status={task.status}
                   label={taskStatusLabel(task.status)}
@@ -190,15 +194,14 @@ export function TaskDetailModal({
             )}
           </div>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              className="ex-button text-xs"
+            <IconActionButton
+              bordered
+              size="sm"
+              icon="refresh"
+              label="Làm mới"
               disabled={loading || mutation.busy}
               onClick={reload}
-            >
-              <ExIcon name="refresh" />
-              Làm mới
-            </button>
+            />
             {canUpdate && (
               <button
                 type="button"
@@ -293,7 +296,7 @@ export function TaskDetailModal({
               {/* Left Column: Details & Governance */}
               <div className="space-y-4 lg:col-span-7">
                 {/* Description */}
-                <section className="rounded-lg border border-hairline bg-card p-4">
+                <section className="ui-tactile-card p-4">
                   <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-ink-muted">Mô tả công việc</h3>
                   <p className="whitespace-pre-wrap text-sm text-ink">
                     {task.description?.trim() || 'Chưa có mô tả cho công việc này.'}
@@ -331,7 +334,7 @@ export function TaskDetailModal({
                 </section>
 
                 {/* Assignees */}
-                <section className="rounded-lg border border-hairline bg-card p-4">
+                <section className="ui-tactile-card p-4">
                   <div className="mb-2 flex items-center justify-between">
                     <h3 className="text-sm font-bold uppercase tracking-wide text-ink-muted">Người phụ trách</h3>
                     {canAssign && (
@@ -369,7 +372,7 @@ export function TaskDetailModal({
                 </section>
 
                 {/* Dependencies */}
-                <section className="rounded-lg border border-hairline bg-card p-4">
+                <section className="ui-tactile-card p-4">
                   <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <h3 className="text-sm font-bold uppercase tracking-wide text-ink-muted">Công việc tiền đề (phụ thuộc)</h3>
@@ -448,7 +451,7 @@ export function TaskDetailModal({
                 </section>
 
                 {/* Status Update / Action Verdict */}
-                <section className="rounded-lg border border-hairline bg-card p-4">
+                <section className="ui-tactile-card p-4">
                   <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-ink-muted">Cập nhật tiến độ</h3>
                   {canUpdateStatus ? (
                     <StatusEditor
@@ -552,7 +555,7 @@ export function TaskDetailModal({
 
                 {/* Tab 2: History */}
                 {activeTab === 'history' && (
-                  <section className="rounded-lg border border-hairline bg-card p-4">
+                  <section className="ui-tactile-card p-4">
                     <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-ink-muted">Lịch sử thay đổi</h3>
                     {historyLoading ? (
                       <ExState loading />

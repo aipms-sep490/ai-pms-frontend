@@ -84,6 +84,7 @@ describe('TaskBoardPage', () => {
     expect(screen.getByRole('link', { name: /Đang bị chặn/ })).toBeTruthy()
     // Cancelled column is hidden by default so all 5 main workflow columns fit cleanly
     expect(screen.queryByRole('link', { name: /Đã hủy công việc/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Bộ lọc/ }))
     fireEvent.click(screen.getByRole('button', { name: /Hiện việc đã hủy/ }))
     expect(screen.getByRole('link', { name: /Đã hủy công việc/ })).toBeTruthy()
     // Card title links explicitly disable native anchor dragging so Chrome drags the card cleanly
@@ -187,8 +188,9 @@ describe('TaskBoardPage', () => {
     await waitFor(() => expect(within(screen.getByRole('region', { name: 'Đang làm' })).getByText(item.title)).toBeTruthy())
   })
 
-  it('offers the full roster as an assignee filter', async () => {
+  it('offers the full roster as an assignee filter inside the filter popover', async () => {
     renderBoard(false); await screen.findByText('Không có công việc phù hợp')
+    fireEvent.click(screen.getByRole('button', { name: /Bộ lọc/ }))
     const filter = screen.getByRole('combobox', { name: 'Người phụ trách' })
     expect(filter.querySelectorAll('option')).toHaveLength(3)
     expect(screen.getByRole('option', { name: 'Duy' })).toBeTruthy()
@@ -200,13 +202,14 @@ describe('TaskBoardPage', () => {
     expect(screen.getByText(/Chưa tải được danh sách thành viên nhóm/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
     expect(retry).toHaveBeenCalledOnce()
+    fireEvent.click(screen.getByRole('button', { name: /Bộ lọc/ }))
     expect(screen.queryByRole('combobox', { name: 'Người phụ trách' })).toBeNull()
   })
   it('keeps Kanban cards readable but not draggable in read-only mode', async () => {
     api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: [item], totalCount: 1, totalPages: 1 })
     renderBoard(true, '/project/tasks', true, true, vi.fn(), true)
     await screen.findByText('Phân tích yêu cầu')
-    expect(screen.getByText(/Bảng công việc chỉ xem/)).toBeTruthy()
+    expect(screen.getByText('Chỉ xem')).toBeTruthy()
     expect(screen.getByRole('link', { name: /Phân tích yêu cầu/ }).closest('li')?.draggable).toBe(false)
     expect(screen.queryByRole('button', { name: `Chuyển trạng thái ${item.title}` })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Tạo công việc' })).toBeNull()
@@ -235,8 +238,9 @@ describe('TaskBoardPage', () => {
     renderBoard(false, '/project/tasks', true); await screen.findByText('Không có công việc phù hợp')
     expect(screen.getByRole('button', { name: 'Tạo công việc' })).toBeTruthy()
   })
-  it('applies status immediately and debounces search to BE without manual Apply button', async () => {
+  it('applies status immediately from the filter popover and debounces inline search to BE without manual Apply button', async () => {
     renderBoard(false, '/project/tasks?view=list'); await screen.findByText('Không có công việc phù hợp')
+    fireEvent.click(screen.getByRole('button', { name: /Bộ lọc/ }))
     fireEvent.change(screen.getByRole('combobox', { name: 'Trạng thái' }), { target: { value: 'BLOCKED' } })
     await vi.waitFor(() => expect(api.getProjectTasks).toHaveBeenLastCalledWith(9, expect.objectContaining({ status: 'BLOCKED', page: 1, pageSize: 12 }), expect.any(AbortSignal)))
     fireEvent.change(screen.getByRole('searchbox', { name: 'Tìm công việc' }), { target: { value: 'architecture' } })
@@ -257,6 +261,7 @@ describe('TaskBoardPage', () => {
   })
   it('resets page when selecting the signed in member scope', async () => {
     renderBoard(false, '/project/tasks?page=3'); await screen.findByText('Không có công việc phù hợp')
+    fireEvent.click(screen.getByRole('button', { name: /Bộ lọc/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Việc của tôi' }))
     await vi.waitFor(() => expect(api.getProjectTasks).toHaveBeenLastCalledWith(9, expect.objectContaining({ page: 1, assigneeUserId: 2 }), expect.any(AbortSignal)))
   })
@@ -307,31 +312,42 @@ describe('TaskBoardPage', () => {
     expect(within(todoColumn).getByLabelText('1 công việc').textContent).toBe('1')
   })
 
-  it('structures the toolbar into two dedicated rows separating scope and view controls (FE2-E3)', async () => {
+  it('renders a single command header with view switcher, progress pill, and on-demand filter popover without active chips on default load (V6)', async () => {
     api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: [item], totalCount: 25, totalPages: 1 })
+    api.getTaskBoardSummary.mockResolvedValue([{ status: 'DONE', count: 19 }, { status: 'TODO', count: 6 }])
     renderBoard(false)
     await screen.findByText('Phân tích yêu cầu')
 
-    // Two distinct tab groups exist for scope and view mode
-    const scopeGroup = screen.getByRole('group', { name: 'Phạm vi công việc' })
-    const viewGroup = screen.getByRole('group', { name: 'Cách hiển thị' })
-    expect(scopeGroup).toBeDefined()
-    expect(viewGroup).toBeDefined()
+    // View switcher and single progress pill sit cleanly in the command bar
+    expect(screen.getByRole('group', { name: 'Cách hiển thị' })).toBeDefined()
+    expect(screen.getByText('19/25 hoàn thành')).toBeDefined()
+    // Active filter chips strip stays hidden on default load
+    expect(screen.queryByRole('region', { name: 'Bộ lọc đang áp dụng' })).toBeNull()
 
-    // Row 1 also displays total project task count indicator
-    expect(screen.getByText(/Tổng số công việc:/)).toBeDefined()
+    // Opening the Filter Popover exposes member scope and shows active chips once selected
+    fireEvent.click(screen.getByRole('button', { name: /Bộ lọc/ }))
+    const scopeGroup = screen.getByRole('group', { name: 'Phạm vi công việc' })
+    expect(within(scopeGroup).getByRole('button', { name: 'Việc của tôi' })).toBeTruthy()
+    fireEvent.click(within(scopeGroup).getByRole('button', { name: 'Việc của tôi' }))
+
+    const chipsRegion = await screen.findByRole('region', { name: 'Bộ lọc đang áp dụng' })
+    expect(within(chipsRegion).getByRole('button', { name: /Phụ trách: Việc của tôi/ })).toBeTruthy()
+    fireEvent.click(within(chipsRegion).getByRole('button', { name: 'Xóa lọc' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Bộ lọc đang áp dụng' })).toBeNull())
   })
 
-  it('separates governance controls cleanly from member scope row (CL-16)', async () => {
+  it('separates governance controls cleanly from member scope inside the popover (CL-16)', async () => {
     api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: [item], totalCount: 1, totalPages: 1 })
     const { unmount } = renderBoard(true)
     await screen.findByText('Phân tích yêu cầu')
 
     const leaderBar = screen.getByRole('region', { name: 'Điều phối công việc' })
-    const scopeGroup = screen.getByRole('group', { name: 'Phạm vi công việc' })
-    expect(leaderBar.contains(scopeGroup)).toBe(false)
     expect(within(leaderBar).getByRole('button', { name: 'Tạo công việc' })).toBeTruthy()
     expect(within(leaderBar).getByRole('button', { name: 'Lọc việc bị chặn' })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /Bộ lọc/ }))
+    const scopeGroup = screen.getByRole('group', { name: 'Phạm vi công việc' })
+    expect(leaderBar.contains(scopeGroup)).toBe(false)
     expect(within(scopeGroup).getByRole('button', { name: 'Việc của tôi' })).toBeTruthy()
     expect(within(scopeGroup).getByRole('button', { name: 'Cả nhóm' })).toBeTruthy()
 
@@ -340,11 +356,111 @@ describe('TaskBoardPage', () => {
     await waitFor(() => expect(api.getProjectTasks).toHaveBeenLastCalledWith(9, expect.objectContaining({ status: 'BLOCKED' }), expect.any(AbortSignal)))
     unmount()
 
-    // Ordinary member does NOT see governance bar, only member scope row
+    // Ordinary member does NOT see governance bar, but still accesses member scope inside filter popover
     renderBoard(false)
     await screen.findByText('Phân tích yêu cầu')
     expect(screen.queryByRole('region', { name: 'Điều phối công việc' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Bộ lọc/ }))
     expect(screen.getByRole('button', { name: 'Việc của tôi' })).toBeTruthy()
+  })
+
+  it('strips bracketed task codes cleanly and humanizes raw discipline tags on Kanban cards (V6)', async () => {
+    api.getProjectTasks.mockResolvedValue({
+      ...empty,
+      pageSize: 100,
+      items: [
+        {
+          ...item,
+          id: 30,
+          title: '[GB-M3-30] Nghiệm thu chiến dịch đa kênh',
+          taskCategory: 'INTEGRATION',
+          labels: ['SE', 'MKT'],
+          storyPoints: 5,
+        },
+      ],
+      totalCount: 1,
+      totalPages: 1,
+    })
+    renderBoard(false)
+    await screen.findByText('Nghiệm thu chiến dịch đa kênh')
+    expect(screen.getByText('GB-M3-30')).toBeTruthy()
+    expect(screen.queryByText(/\[GB-M3-30\]/)).toBeNull()
+    expect(screen.getByText('Liên ngành')).toBeTruthy()
+    expect(screen.getByText('CNTT')).toBeTruthy()
+    expect(screen.queryByText('INTEGRATION')).toBeNull()
+  })
+
+  it('handles custom labels matching Object.prototype names safely without crashing', async () => {
+    api.getProjectTasks.mockResolvedValue({
+      ...empty,
+      pageSize: 100,
+      items: [
+        {
+          ...item,
+          id: 31,
+          taskCode: 'TASK-42',
+          title: '[FE] Build login',
+          taskCategory: 'constructor',
+          labels: ['toString', 'INTEGRATION'],
+        },
+      ],
+      totalCount: 1,
+      totalPages: 1,
+    })
+    renderBoard(false)
+    await screen.findByText('[FE] Build login')
+    expect(screen.getByText('TASK-42')).toBeTruthy()
+    expect(screen.getByText('constructor')).toBeTruthy()
+    expect(screen.getByText('toString')).toBeTruthy()
+  })
+
+  it('manages keyboard focus inside the filter dialog and restores focus to trigger on close and Escape', async () => {
+    api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: [item], totalCount: 1, totalPages: 1 })
+    renderBoard(false)
+    await screen.findByText('Phân tích yêu cầu')
+
+    const trigger = screen.getByRole('button', { name: /Bộ lọc/ })
+    fireEvent.click(trigger)
+    const dialog = screen.getByRole('dialog', { name: 'Bộ lọc công việc' })
+    expect(dialog.contains(document.activeElement)).toBe(true)
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Đóng bộ lọc' }))
+    expect(screen.queryByRole('dialog', { name: 'Bộ lọc công việc' })).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
+
+    fireEvent.click(trigger)
+    expect(screen.getByRole('dialog', { name: 'Bộ lọc công việc' })).toBeTruthy()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Bộ lọc công việc' })).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
+  })
+
+  it('caps long Kanban columns at 12 cards by default and expands/collapses on demand (V6)', async () => {
+    const manyDoneTasks = Array.from({ length: 15 }, (_, idx) => ({
+      ...item,
+      id: 100 + idx,
+      title: `Công việc đã xong ${idx + 1}`,
+      status: 'DONE',
+    }))
+    api.getProjectTasks.mockResolvedValue({
+      ...empty,
+      pageSize: 100,
+      items: manyDoneTasks,
+      totalCount: 15,
+      totalPages: 1,
+    })
+    renderBoard(false)
+    await screen.findByText('Công việc đã xong 1')
+
+    const doneCol = screen.getByRole('region', { name: 'Hoàn thành' })
+    expect(within(doneCol).getByLabelText('15 công việc').textContent).toBe('15')
+    expect(within(doneCol).queryByText('Công việc đã xong 13')).toBeNull()
+
+    fireEvent.click(within(doneCol).getByRole('button', { name: /Xem thêm 3 công việc/ }))
+    expect(within(doneCol).getByText('Công việc đã xong 15')).toBeTruthy()
+
+    fireEvent.click(within(doneCol).getByRole('button', { name: /Thu gọn cột/ }))
+    expect(within(doneCol).queryByText('Công việc đã xong 13')).toBeNull()
   })
 
   it('prevents non-leader student from moving task to DONE via Kanban drop or quick menu and guides to IN_REVIEW', async () => {

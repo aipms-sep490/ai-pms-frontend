@@ -105,4 +105,17 @@ describe('SprintBacklogPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận hoàn tất' }))
     await waitFor(() => expect(api.completeSprint).toHaveBeenCalledWith(9, 1, 'sprint-ct', [{ taskId: 10, targetSprintId: null, taskConcurrencyToken: 'task-10-ct' }]))
   })
+
+  it('keeps persisted taskCode authoritative for bracketed titles and safely renders prototype-named labels', async () => {
+    api.getTaskBoard.mockResolvedValue({
+      items: [
+        task(10, { sprintId: 1, taskCode: 'TASK-42', title: '[FE] Build login', labels: ['constructor', 'INTEGRATION'], concurrencyToken: 'task-10-ct' }),
+      ],
+      page: 1, pageSize: 100, totalCount: 1,
+    })
+    render_()
+    expect(await screen.findByRole('link', { name: '#TASK-42 · [FE] Build login' })).toBeTruthy()
+    expect(screen.getByText('constructor')).toBeTruthy()
+    expect(screen.getByText('Liên ngành')).toBeTruthy()
+  })
 })

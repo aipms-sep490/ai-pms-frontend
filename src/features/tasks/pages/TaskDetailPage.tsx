@@ -28,8 +28,11 @@ import { canApproveTaskDone, canUseTaskExecutionAction } from '../../execution/e
 import * as disciplineApi from '../../projects/api/discipline-governance-api'
 import { Modal } from '../../../components/ui/Modal'
 import { Avatar } from '../../../components/ui/Avatar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import type { BadgeTone } from '../../../components/ui/status-badge-tone'
+import { resolveTaskDisplayIdentity } from '../task-display-utils'
+import './task-board.css'
 
 export function taskStatusTone(status?: string | null): BadgeTone {
   switch ((status ?? '').toUpperCase()) {
@@ -127,12 +130,15 @@ function TaskDetail({ id }: { id: number }) {
     [...new Map(allTasks.flatMap(item => item.assignees).map(person => [person.userId, person])).values()]
   const mayDelete = contextValid && !task.isCoreGateTask && canUseTaskExecutionAction(access, 'delete_task', allowed('delete_task'), mentorScopeProven)
   const saved = () => { setEditing(null); reload() }
-  return <ExecutionPage title={task.title} eyebrow={milestone?.title ?? project.code} backTo={taskListUrl}
-    action={<><button type="button" className="ex-button ex-button-icon" aria-label="Cập nhật" title="Cập nhật" disabled={loading || mutation.busy} onClick={reload}><ExIcon name="refresh" /></button>{canUpdate && <button type="button" className="ex-button" disabled={mutation.busy} onClick={() => { mutation.clear(); setEditing('content') }}><ExIcon name="edit" />Chỉnh sửa</button>}{mayDelete && <button type="button" className="ex-button border-status-error-border text-status-error-text hover:bg-status-error-bg" disabled={mutation.busy} onClick={() => { mutation.clear(); setDeleting(true) }}>Xóa công việc</button>}</>}>
-    <div className="ex-actions mb-6 flex flex-wrap items-center gap-2">
+  const parsedTitle = resolveTaskDisplayIdentity(task.title, task.taskCode, 'board')
+  return <ExecutionPage title={parsedTitle.title} eyebrow={milestone?.title ?? project.code} backTo={taskListUrl}
+    action={<><IconActionButton bordered icon="refresh" label="Cập nhật" disabled={loading || mutation.busy} onClick={reload} />{canUpdate && <button type="button" className="ex-button" disabled={mutation.busy} onClick={() => { mutation.clear(); setEditing('content') }}><ExIcon name="edit" />Chỉnh sửa</button>}{mayDelete && <button type="button" className="ex-button border-status-error-border text-status-error-text hover:bg-status-error-bg" disabled={mutation.busy} onClick={() => { mutation.clear(); setDeleting(true) }}>Xóa công việc</button>}</>}>
+    <div className="td-page">
+    <div className="ex-actions mb-5 flex flex-wrap items-center gap-2">
+      {parsedTitle.code && <span className="ui-code-pill">{parsedTitle.code}</span>}
       <StatusBadge status={task.status} label={taskStatusLabel(task.status)} tone={taskStatusTone(task.status)} />
       <StatusBadge tone={taskPriorityTone(task.priority)} label={`Ưu tiên ${priorityLabels[task.priority ?? '']?.toLowerCase() ?? 'chưa chọn'}`} />
-      {task.isCoreGateTask && <StatusBadge tone="info" label="Việc lõi Gate (không thể xóa)" />}
+      {task.isCoreGateTask && <StatusBadge tone="info" label="Việc lõi Chặng (không thể xóa)" />}
     </div>
     <TaskLifecycleStepper status={task.status} />
     {task.status === 'BLOCKED' && (task.blockerReason || task.blockedSinceAt) && (
@@ -225,6 +231,7 @@ function TaskDetail({ id }: { id: number }) {
         />
       )}
     </aside></div>
+    </div>
   </ExecutionPage>
 }
 

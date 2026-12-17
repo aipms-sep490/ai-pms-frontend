@@ -16,6 +16,7 @@ import { getProjectEvidence, type ProjectEvidence, type ProjectEvidenceQuery } f
 import { useProjectDisciplineScope } from '../projects/hooks/useProjectDisciplineScope'
 import { getEvidenceReviews, getEvidenceReviewTarget, reviewEvidence } from './evidence-review-api'
 import type { EvidenceReview, EvidenceReviewDecision, EvidenceReviewTarget } from './evidence-review-types'
+import { humanizeDisciplineTag, splitProjectDisplayTitle } from '../../utils/projectDisplayTitle'
 import './evidence-ledger.css'
 
 const sourceTypes = ['TASK', 'DELIVERABLE', 'MEETING', 'PROGRESS_REPORT', 'FILE'] as const
@@ -64,7 +65,7 @@ export function ProjectEvidenceLedgerPage() {
       )}
       <ProjectEvidenceLedger
         projectId={access.project.id}
-        projectLabel={[access.project.code, access.project.title].filter(Boolean).join(' · ')}
+        projectLabel={splitProjectDisplayTitle(access.project.title, access.project.code ?? 'Đồ án tốt nghiệp').shortTitle}
         routeBase={access.routeBase}
         majors={scope.majors}
         lockedMajorId={access.actor === 'mentor' ? access.supervisor?.majorId ?? undefined : undefined}
@@ -445,10 +446,23 @@ function EvidenceTable({
             {items.map(item => {
               const target = sourcePath(routeBase, item)
               const isProtected = target ? isProtectedSource(target) : false
-              const titleLabel = `${sourceLabels[item.sourceType as keyof typeof sourceLabels] ?? displayLabel(item.sourceType)}${item.sourceTitle ? `: ${item.sourceTitle}` : ''}`
+              const sourceTypeLabel = Object.hasOwn(sourceLabels, item.sourceType)
+                ? sourceLabels[item.sourceType as keyof typeof sourceLabels]
+                : (humanizeDisciplineTag(item.sourceType) !== item.sourceType
+                  ? humanizeDisciplineTag(item.sourceType)
+                  : displayLabel(item.sourceType))
+              const titleLabel = `${sourceTypeLabel}${item.sourceTitle ? `: ${item.sourceTitle}` : ''}`
               const fileDisplayName = item.sourceTitle || `minh-chung-${item.sourceId}`
               const visual = evidenceVisual(item.sourceType, item.sourceTitle)
               const isReviewOpen = Boolean(openReviewIds[item.id])
+              const majorLabel = item.majorName
+                ? humanizeDisciplineTag(item.majorName)
+                : (item.majorId ? humanizeDisciplineTag(majorMap[item.majorId] ?? 'Chuyên ngành') : 'Chưa phân loại ngành')
+              const classificationLabel = item.classification
+                ? (humanizeDisciplineTag(item.classification) !== item.classification
+                    ? humanizeDisciplineTag(item.classification)
+                    : displayLabel(item.classification))
+                : 'Chưa phân loại'
 
               return (
                 <Fragment key={item.id}>
@@ -477,9 +491,9 @@ function EvidenceTable({
                             <p className="ev-title-static">{titleLabel}</p>
                           )}
                           <p className="ev-provenance">
-                            {item.majorName ?? (item.majorId ? majorMap[item.majorId] ?? 'Chuyên ngành' : 'Chưa phân loại ngành')}
+                            {majorLabel}
                             {' · '}
-                            {displayLabel(item.classification)}
+                            {classificationLabel}
                             {' · '}
                             {item.submittedByName ?? 'Thành viên đồ án'}
                           </p>

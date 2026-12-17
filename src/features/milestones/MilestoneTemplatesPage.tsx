@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { ConfigModeFrame } from '../../components/ui/ConfigModeFrame'
 import { FilterToolbar, type ActiveFilterChip } from '../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import { Modal } from '../../components/ui/Modal'
 import { Pagination } from '../../components/ui/Pagination'
 import { StatTileRow } from '../../components/ui/StatTileRow'
@@ -14,6 +15,7 @@ import { WorkspacePage } from '../../components/ui/WorkspacePage'
 import { HttpError, httpGet } from '../../services/http/http-client'
 import type { PagedResult, ProjectPeriodDto } from '../../types/backend'
 import '../execution/execution.css'
+import './milestones-studio.css'
 import * as api from './milestone-templates-api'
 import { env } from '../../app/config/env'
 import { DepartmentAiDraftBar } from '../ai-suite/DepartmentAiDraftBar'
@@ -154,13 +156,13 @@ export function MilestoneTemplatesPage() {
   return (
     <WorkspacePage
       size="wide"
-      className="execution-page milestone-templates-page"
+      className="execution-page milestone-templates-page ms-studio"
       title="Mẫu mốc đồ án"
       eyebrow="Quản trị học vụ"
       description="Chuẩn bị bộ mốc dùng chung, quản lý phiên bản và áp dụng cho từng kỳ đồ án."
       action={
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" disabled={busy || loading} onClick={() => void load()} />
+          <IconActionButton bordered icon="refresh" label="Tải lại" disabled={busy || loading} onClick={() => void load()} />
           {env.academicAiAssistantEnabled && <Button variant="secondary" icon="auto_awesome" disabled={busy} onClick={() => { setAiError(''); setAiDraftOpen(true) }}>Soạn nháp bằng AI</Button>}
           <Button disabled={busy} icon="add" onClick={() => { setEditor({ name: '', description: '' }); setMode('edit') }}>Tạo mẫu</Button>
         </div>
@@ -321,23 +323,22 @@ export function MilestoneTemplatesPage() {
                           {item.description || 'Chưa có mô tả'} · {item.versions.length} phiên bản
                         </span>
                       </button>
-                      <div className="flex gap-3">
-                        <button
-                          type="button"
-                          className="ex-text-button"
+                      <div className="ui-icon-group gap-1.5">
+                        <IconActionButton
+                          icon="edit"
+                          label="Sửa"
+                          className="min-w-9 min-h-9"
                           disabled={busy}
                           onClick={() => { setEditor({ id: item.id, name: item.name, description: item.description || '' }); setMode('edit') }}
-                        >
-                          Sửa
-                        </button>
-                        <button
-                          type="button"
-                          className="ex-text-button ex-danger-text"
+                        />
+                        <IconActionButton
+                          icon="delete_outline"
+                          label="Xóa"
+                          tone="danger"
+                          className="min-w-9 min-h-9"
                           disabled={busy}
                           onClick={() => void remove(`mẫu “${item.name}”`, () => api.deleteMilestoneTemplate(item.id))}
-                        >
-                          Xóa
-                        </button>
+                        />
                       </div>
                     </li>
                   )
@@ -464,9 +465,9 @@ export function MilestoneTemplatesPage() {
                               </p>
                             </div>
                             {writable && (
-                              <div className="flex gap-4">
-                                <button type="button" className="ex-text-button" disabled={busy} onClick={() => setItemEditor(item)}>Sửa mốc</button>
-                                <button type="button" className="ex-text-button ex-danger-text" disabled={busy} onClick={() => void remove(`mốc “${item.title}”`, () => api.deleteTemplateItem(item.id))}>Xóa mốc</button>
+                              <div className="ui-icon-group gap-1.5">
+                                <IconActionButton icon="edit" label="Sửa mốc" className="min-w-9 min-h-9" disabled={busy} onClick={() => setItemEditor(item)} />
+                                <IconActionButton icon="delete_outline" label="Xóa mốc" tone="danger" className="min-w-9 min-h-9" disabled={busy} onClick={() => void remove(`mốc “${item.title}”`, () => api.deleteTemplateItem(item.id))} />
                               </div>
                             )}
                           </li>
@@ -484,10 +485,10 @@ export function MilestoneTemplatesPage() {
                         }}
                       >
                         {assignedExecutionPeriods.length > 0 && (
-                          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-900">
+                          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-status-success-border bg-status-success-bg px-3 py-2 text-xs text-status-success-text">
                             <span className="font-semibold">Đang áp dụng cho kỳ Thực hiện:</span>
                             {assignedExecutionPeriods.map(p => (
-                              <span key={p.id} className="rounded-full bg-white px-2.5 py-0.5 font-medium text-emerald-800 ring-1 ring-emerald-200">
+                              <span key={p.id} className="rounded-full border border-status-success-border bg-card px-2.5 py-0.5 font-medium text-status-success-text">
                                 {p.semesterCode && !p.name.includes(p.semesterCode) ? `${p.semesterCode} · ${p.name}` : p.name}
                               </span>
                             ))}

@@ -16,7 +16,7 @@ export function TaskLifecycleStepper({ status }: TaskLifecycleStepperProps) {
   const currentOrder = MAIN_STEPS.find(s => s.key === status)?.order ?? 0
 
   return (
-    <div className="task-lifecycle-stepper-container my-3 rounded-xl border border-hairline bg-card p-3.5" aria-label="Tiến trình công việc">
+    <div className="task-lifecycle-stepper-container ui-tactile-card my-3 p-4" aria-label="Tiến trình công việc">
       <div className="flex items-center justify-between gap-2 mb-2.5">
         <span className="text-xs font-semibold text-ink-muted">
           Tiến trình thực hiện công việc
@@ -46,14 +46,14 @@ export function TaskLifecycleStepper({ status }: TaskLifecycleStepperProps) {
               <li
                 key={step.key}
                 aria-current={isCurrent ? 'step' : undefined}
-                className={`relative flex items-center gap-2.5 rounded-lg border p-2.5 transition-colors ${
+                className={`relative flex items-center gap-2.5 rounded-xl border p-2.5 transition-colors ${
                   isDoneFinal
                     ? 'border-status-success-border bg-status-success-bg/60 text-status-success-text font-semibold'
                     : isCurrent
-                      ? 'border-primary bg-primary-subtle/50 text-primary font-semibold'
+                      ? 'border-primary bg-primary-subtle/60 text-primary font-semibold'
                       : isCompleted
                         ? 'border-status-success-border/60 bg-status-success-bg/25 text-status-success-text'
-                        : 'border-hairline bg-canvas/50 text-ink-muted'
+                        : 'border-[var(--studio-border)] bg-[var(--studio-surface-soft)] text-ink-muted'
                 }`}
               >
                 <div

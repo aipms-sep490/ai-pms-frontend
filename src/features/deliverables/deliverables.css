@@ -65,10 +65,10 @@
 
 .deliv-primary-cta {
   min-height: 36px;
-  padding: 6px 14px;
-  font-size: var(--ws-body-size);
+  padding: 6px 15px;
+  font-size: var(--ws-meta-size);
   font-weight: 600;
-  border-radius: 9px;
+  border-radius: 9999px;
 }
 
 /* Integrated sheet toolbar */
@@ -94,9 +94,9 @@
   height: 36px;
   min-height: 36px;
   padding: 6px 32px 6px 34px;
-  border: 1px solid var(--color-hairline);
-  border-radius: 9px;
-  background-color: var(--color-canvas);
+  border: 1px solid var(--studio-border-strong);
+  border-radius: 10px;
+  background-color: var(--studio-surface-soft);
   color: var(--color-ink);
   font-size: var(--ws-body-size);
   transition: border-color var(--ws-transition-fast), background-color var(--ws-transition-fast), box-shadow var(--ws-transition-fast);
@@ -129,7 +129,7 @@
 }
 
 .deliv-search__clear:hover {
-  background: var(--color-subtle);
+  background: var(--studio-surface-hover);
   color: var(--color-ink);
 }
 
@@ -141,8 +141,8 @@
   height: 36px;
   min-height: 36px;
   padding: 5px 32px 5px 11px;
-  border: 1px solid var(--color-hairline);
-  border-radius: 9px;
+  border: 1px solid var(--studio-border-strong);
+  border-radius: 10px;
   background-color: var(--color-card);
   color: var(--color-ink);
   font-size: var(--ws-meta-size);
@@ -164,8 +164,8 @@
   justify-content: space-between;
   gap: 8px 12px;
   padding: 10px 20px;
-  border-bottom: 1px solid var(--color-hairline);
-  background-color: var(--color-table-header-bg);
+  border-bottom: 1px solid var(--studio-border);
+  background-color: var(--studio-surface-soft);
 }
 
 .deliv-clear-btn {
@@ -200,8 +200,8 @@
   letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--color-ink-muted);
-  background-color: var(--color-table-header-bg);
-  border-bottom: 1px solid var(--color-hairline);
+  background-color: var(--studio-surface-soft);
+  border-bottom: 1px solid var(--studio-border);
 }
 
 .deliv-head > span:nth-child(3) {
@@ -213,7 +213,7 @@
 }
 
 .deliv-item {
-  border-bottom: 1px solid var(--color-hairline);
+  border-bottom: 1px solid var(--studio-border);
 }
 
 .deliv-item:last-child {
@@ -228,7 +228,7 @@
 }
 
 .deliv-row:hover {
-  background-color: var(--color-canvas);
+  background-color: var(--studio-canvas);
 }
 
 .deliv-item.is-expanded > .deliv-row {
@@ -318,8 +318,8 @@
 }
 
 .deliv-tag--scope {
-  border: 1px solid var(--color-hairline);
-  background-color: var(--color-canvas);
+  border: 1px solid var(--studio-border);
+  background-color: var(--studio-surface-soft);
   color: var(--color-ink-soft);
 }
 
@@ -336,8 +336,8 @@
   height: 26px;
   padding: 0 9px;
   border-radius: 9999px;
-  border: 1px solid var(--color-hairline);
-  background-color: var(--color-canvas);
+  border: 1px solid var(--studio-border);
+  background-color: var(--studio-surface-soft);
   color: var(--color-ink-soft);
   font-family: var(--font-mono);
   font-size: var(--ws-micro-size);
@@ -358,8 +358,8 @@
 
 /* Soft inline hairline expansion drawer (ZERO card-in-card walls) */
 .deliv-drawer {
-  border-top: 1px solid var(--color-hairline);
-  background-color: var(--color-canvas);
+  border-top: 1px solid var(--studio-border);
+  background-color: var(--studio-surface-soft);
   padding: 18px 24px 20px;
   display: flex;
   flex-direction: column;
