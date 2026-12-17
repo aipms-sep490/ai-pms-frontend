@@ -301,11 +301,11 @@
 }
 
 .task-board-scroll--5 {
-  grid-template-columns: repeat(5, minmax(232px, 1fr));
+  grid-template-columns: repeat(5, minmax(202px, 1fr));
 }
 
 .task-board-scroll--6 {
-  grid-template-columns: repeat(6, minmax(220px, 1fr));
+  grid-template-columns: repeat(6, minmax(194px, 1fr));
 }
 
 @media (max-width: 1400px) {
