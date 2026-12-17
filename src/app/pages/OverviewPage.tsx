@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Button } from '../../components/ui/Button'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { StudentJourneyHero } from '../../features/dashboard/components'
 import { StudentDashboardSummary } from '../../features/dashboard/components/StudentDashboardSummary'
@@ -15,14 +14,15 @@ import { getFinalHandoverLockStatus, type FinalHandoverLockStatusDto } from '../
 import { getStudentReviewTimeline } from '../../features/review-gates/api/review-gates-api'
 import type { StudentReviewTimelineDto } from '../../features/review-gates/types/review-gates.types'
 import { displayLabel } from '../../components/ui/display-label'
+import '../../features/dashboard/components/student-home-v4.css'
 
 const journey15WeekSteps = [
-  { label: 'Lập nhóm & Đề cương', weeks: 'T1–2', detail: 'Thành lập nhóm & duyệt đề cương', icon: 'description', route: '/team' },
-  { label: 'Chặng 1 & 2', weeks: 'T4–9', detail: 'Thực thi & góp ý Chặng', icon: 'flag', route: '/project/stages' },
-  { label: 'Chặng 3', weeks: 'T11', detail: 'Xét điều kiện bảo vệ', icon: 'fact_check', route: '/project/stages' },
-  { label: 'Mốc 4 & Đánh giá chéo', weeks: 'T12', detail: 'Phân bổ đóng góp nội bộ', icon: 'groups', route: '/project/peer-contribution' },
-  { label: 'Xác nhận cuối', weeks: 'T13', detail: 'Cố vấn MKT → GVHD chính', icon: 'verified', route: '/project/final-handover' },
-  { label: 'EduNext & FAP', weeks: 'T14–15', detail: 'Nộp EduNext & xem kết quả FAP', icon: 'workspace_premium', route: '/project/result' },
+  { label: 'Lập nhóm & Đề cương', weeks: 'T1–2', detail: 'Thành lập nhóm & duyệt đề cương', route: '/team' },
+  { label: 'Chặng 1 & 2', weeks: 'T4–9', detail: 'Thực thi & góp ý Chặng', route: '/project/stages' },
+  { label: 'Chặng 3', weeks: 'T11', detail: 'Xét điều kiện bảo vệ', route: '/project/stages' },
+  { label: 'Mốc 4 & Đánh giá chéo', weeks: 'T12', detail: 'Phân bổ đóng góp nội bộ', route: '/project/peer-contribution' },
+  { label: 'Xác nhận cuối', weeks: 'T13', detail: 'Cố vấn MKT → GVHD chính', route: '/project/final-handover' },
+  { label: 'EduNext & FAP', weeks: 'T14–15', detail: 'Nộp EduNext & xem kết quả FAP', route: '/project/result' },
 ] as const
 
 const riskTone = (level: string | undefined): 'danger' | 'warning' | 'success' | 'info' => {
@@ -152,85 +152,27 @@ export function OverviewPage() {
     ?? null
 
   return (
-    <div className="workspace-page workspace-flat workspace-page--wide space-y-3.5">
-      {/* Compact ~68px Identity Header Strip */}
+    <div className="workspace-page workspace-flat workspace-page--wide sh-page">
+      {/* Canvas-first Executive Project Header (ZERO white box wrapper) */}
       <StudentJourneyHero />
 
-      {/* Crisp Inline 15-week Journey Rail right below identity strip */}
-      {!error && (
-        <section className="ws-journey-rail" aria-labelledby="journey-15w-heading">
-          <div className="ws-journey-rail__head">
-            <div className="flex flex-wrap items-center gap-2 min-w-0">
-              <h2 id="journey-15w-heading" className="ws-h2">
-                Hành trình đồ án 15 tuần
-              </h2>
-              <StatusBadge tone="info" label={`Đang ở: ${currentStep.label}`} />
-              {reviewTimeline?.currentGateCode && (
-                <span className="ws-page-header__pill font-mono">
-                  {reviewTimeline.currentGateCode}
-                </span>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-2 min-w-0">
-              <span className="text-xs text-ink-muted truncate max-w-[320px]" title={`${nextAction.label}: ${nextAction.detail}`}>
-                Ưu tiên: <strong className="font-semibold text-ink">{nextAction.label}</strong>
-              </span>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => navigate(nextAction.route)}
-                icon="arrow_forward"
-                className="flex-row-reverse shrink-0"
-              >
-                Tiếp tục
-              </Button>
-            </div>
-          </div>
-
-          <ol className="ws-journey-rail__steps" aria-label="Sáu chặng hành trình đồ án 15 tuần">
-            {journey15WeekSteps.map((step, index) => {
-              const done = index < stepIndex
-              const active = index === stepIndex
-              return (
-                <li key={step.label}>
-                  <Link
-                    to={step.route}
-                    title={step.detail}
-                    aria-current={active ? 'step' : undefined}
-                    className={`ws-journey-step ${active ? 'ws-journey-step--active' : done ? 'ws-journey-step--done' : ''}`}
-                  >
-                    <div className="ws-journey-step__top">
-                      <span>{step.weeks}</span>
-                      <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                        {done ? 'check_circle' : step.icon}
-                      </span>
-                    </div>
-                    <strong className="ws-journey-step__label">{step.label}</strong>
-                  </Link>
-                </li>
-              )
-            })}
-          </ol>
-        </section>
-      )}
-
-      {/* Compact single-line notices (shown only when active) */}
+      {/* Quiet contextual alert strips — only rendered when an action is needed */}
       {needsEdunextReceipt && (
         <section
           aria-label="Nhắc nộp bài lên EduNext"
-          className="ws-inline-notice border border-status-warning-border bg-status-warning-bg text-status-warning-text"
+          className="sh-notice-bar border border-status-warning-border bg-status-warning-bg text-status-warning-text"
         >
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-            <span className="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">warning</span>
+            <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">warning</span>
             <strong className="font-semibold">Nhắc nộp bài chính thức trên cổng EduNext:</strong>
-            <span className="text-ink-soft">Chưa ghi nhận mã biên nhận EduNext sau khi chốt hồ sơ cuối kỳ.</span>
+            <span className="text-ink-soft">Chưa ghi nhận mã biên nhận sau khi chốt hồ sơ cuối kỳ.</span>
           </div>
           <Link
             to="/project/final-handover"
-            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-semibold text-white hover:bg-primary-hover"
           >
             <span>Cập nhật biên nhận</span>
-            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
           </Link>
         </section>
       )}
@@ -238,21 +180,21 @@ export function OverviewPage() {
       {riskAnalysis && topRiskMessage && (
         <section
           aria-label="Cảnh báo rủi ro tiến độ từ AI"
-          className="ws-inline-notice border border-assistant-border bg-assistant-subtle"
+          className="sh-notice-bar border border-assistant-border bg-assistant-subtle"
         >
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
             <StatusBadge
               tone={riskTone(riskAnalysis.riskLevel)}
               label={`Gợi ý AI · Rủi ro ${displayLabel(riskAnalysis.riskLevel)}`}
             />
-            <p className="m-0 min-w-0 text-xs text-ink">{topRiskMessage}</p>
+            <p className="m-0 min-w-0 text-sm text-ink">{topRiskMessage}</p>
           </div>
           <Link
             to="/project/ai"
-            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-assistant-border bg-card px-2.5 text-xs font-semibold text-assistant-primary hover:bg-assistant-subtle"
+            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-assistant-border bg-card px-3 text-sm font-semibold text-assistant-primary hover:bg-assistant-subtle"
           >
             <span>Phân tích AI</span>
-            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
           </Link>
         </section>
       )}
@@ -261,8 +203,71 @@ export function OverviewPage() {
         <StudentBroadcastChecklistCard projectId={projectId} projectStatus={normalizedStatus} />
       )}
 
-      {/* Slim Metric Strip + Asymmetric 65/35 Flat Workbench */}
-      <StudentDashboardSummary />
+      {/* ONE Unified Progress & KPI Sheet + Spacious 65/35 Workbench */}
+      <div className="sh-overview-flow">
+        {!error && (
+          <section className="sh-journey-sheet" aria-labelledby="journey-15w-heading">
+            <div className="sh-journey-sheet__head">
+              <div className="sh-journey-sheet__left">
+                <h2 id="journey-15w-heading" className="ui-sheet__title">
+                  Hành trình đồ án 15 tuần
+                </h2>
+                <StatusBadge tone="info" label={`Đang ở: ${currentStep.label}`} />
+                {reviewTimeline?.currentGateCode && (
+                  <span className="sh-meta-chip sh-meta-chip--mono">
+                    {reviewTimeline.currentGateCode}
+                  </span>
+                )}
+              </div>
+
+              <div className="sh-journey-sheet__right">
+                <span className="sh-next-step-hint" title={`${nextAction.label}: ${nextAction.detail}`}>
+                  Ưu tiên: <strong>{nextAction.label}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => navigate(nextAction.route)}
+                  className="sh-next-step-btn"
+                >
+                  <span>Tiếp tục</span>
+                  <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                </button>
+              </div>
+            </div>
+
+            <ol className="ui-progress-track sh-progress-list" aria-label="Sáu chặng hành trình đồ án 15 tuần">
+              {journey15WeekSteps.map((step, index) => {
+                const done = index < stepIndex
+                const active = index === stepIndex
+                const state = done ? 'done' : active ? 'current' : 'upcoming'
+                return (
+                  <li key={step.label} className="ui-progress-node" data-state={state}>
+                    <Link
+                      to={step.route}
+                      title={step.detail}
+                      aria-current={active ? 'step' : undefined}
+                      className="sh-progress-node"
+                    >
+                      <span className="ui-progress-node__bar" aria-hidden="true" />
+                      <span className="sh-progress-node__meta">
+                        <span className="ui-progress-node__week">{step.weeks}</span>
+                        {done && (
+                          <span className="material-symbols-outlined sh-progress-node__check" aria-hidden="true">
+                            check_circle
+                          </span>
+                        )}
+                      </span>
+                      <span className="ui-progress-node__label">{step.label}</span>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ol>
+          </section>
+        )}
+
+        <StudentDashboardSummary fusedWithJourney={!error} />
+      </div>
     </div>
   )
 }

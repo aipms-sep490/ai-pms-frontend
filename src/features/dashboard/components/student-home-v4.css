@@ -1,0 +1,495 @@
+/* ==========================================================================
+   V4 Clean-Slate Student Home (Linear x Stripe Calm Overview)
+   Canvas-first header, unified Progress + KPI sheet, airy 65/35 workbench.
+   Zero hardcoded hex literals, minimum 12px micro / 14px body.
+   ========================================================================== */
+
+.sh-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Canvas-first metadata pills (inline on light canvas) */
+.sh-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  border: 1px solid var(--color-hairline);
+  background-color: var(--color-card);
+  color: var(--color-ink-soft);
+  font-size: var(--ws-meta-size);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sh-meta-chip--mono {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.sh-meta-chip--success {
+  border-color: var(--color-status-success-border);
+  background-color: var(--color-status-success-bg);
+  color: var(--color-status-success-text);
+}
+
+.sh-meta-chip--warning {
+  border-color: var(--color-status-warning-border);
+  background-color: var(--color-status-warning-bg);
+  color: var(--color-status-warning-text);
+}
+
+.sh-meta-chip--danger {
+  border-color: var(--color-status-error-border);
+  background-color: var(--color-status-error-bg);
+  color: var(--color-status-error-text);
+}
+
+.sh-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  background-color: var(--color-primary);
+}
+
+.sh-status-dot--success {
+  background-color: var(--color-academic-emerald);
+}
+
+.sh-status-dot--warning {
+  background-color: var(--color-academic-amber);
+}
+
+.sh-status-dot--danger {
+  background-color: var(--color-academic-coral);
+}
+
+.sh-meta-summary {
+  font-size: var(--ws-meta-size);
+  line-height: 1.45;
+  color: var(--color-ink-muted);
+}
+
+.sh-primary-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--color-primary);
+  border-radius: 10px;
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: var(--ws-body-size);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: var(--shadow-primary);
+  transition: background-color var(--ws-transition-fast), border-color var(--ws-transition-fast), box-shadow var(--ws-transition-fast);
+}
+
+.sh-primary-cta:hover:not(:disabled) {
+  background-color: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
+  box-shadow: var(--shadow-primary-hover);
+}
+
+.sh-primary-cta:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.sh-primary-cta .material-symbols-outlined {
+  font-size: 18px;
+}
+
+/* Unified Progress + KPI Sheet Seamlessly Joined */
+.sh-overview-flow {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sh-journey-sheet {
+  background-color: var(--color-card);
+  border: 1px solid var(--color-hairline);
+  border-radius: 16px;
+  box-shadow: var(--ws-sheet-shadow);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.sh-overview-flow:has(.sh-kpi-sheet--fused) .sh-journey-sheet {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom: 0;
+  box-shadow: none;
+}
+
+.sh-journey-sheet__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 16px 22px 2px;
+}
+
+.sh-journey-sheet__left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+}
+
+.sh-journey-sheet__right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sh-next-step-hint {
+  font-size: var(--ws-meta-size);
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 340px;
+}
+
+.sh-next-step-hint strong {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.sh-next-step-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background-color: transparent;
+  color: var(--color-primary);
+  font-size: var(--ws-meta-size);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--ws-transition-fast), border-color var(--ws-transition-fast), color var(--ws-transition-fast);
+}
+
+.sh-next-step-btn:hover {
+  background-color: var(--color-primary-subtle);
+  border-color: var(--color-assistant-border);
+}
+
+.sh-next-step-btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.sh-next-step-btn .material-symbols-outlined {
+  font-size: 16px;
+}
+
+/* Interactive horizontal progress nodes inside .ui-progress-track */
+.sh-progress-list {
+  list-style: none;
+  margin: 0;
+}
+
+.sh-progress-node {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 4px 2px;
+  border-radius: 8px;
+  text-decoration: none;
+  min-width: 0;
+  transition: opacity var(--ws-transition-fast), color var(--ws-transition-fast);
+}
+
+.sh-progress-node:hover .ui-progress-node__label {
+  color: var(--color-primary);
+}
+
+.sh-progress-node:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.sh-progress-node__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.sh-progress-node__check {
+  font-size: 14px;
+  color: var(--color-academic-emerald);
+}
+
+/* KPI Sheet — standalone OR fused seamlessly under Progress Track */
+.sh-summary-root {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.sh-kpi-sheet {
+  background-color: var(--color-card);
+  border: 1px solid var(--color-hairline);
+  border-radius: 16px;
+  box-shadow: var(--ws-sheet-shadow);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.sh-kpi-sheet--fused {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-top: 1px solid var(--color-hairline);
+}
+
+.sh-metric-strip-flat {
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+  padding: 16px 0;
+  background-color: transparent;
+}
+
+.sh-metric-strip-flat .ws-metric-strip__value {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.sh-metric-strip-flat .ws-metric-strip__value--status {
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+/* Segmented tabs scaled for comfortable 13px Vietnamese reading */
+.sh-segments {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 10px;
+  background-color: var(--color-canvas);
+}
+
+.sh-segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 11px;
+  border: 0;
+  border-radius: 7px;
+  background-color: transparent;
+  color: var(--color-ink-soft);
+  font-size: var(--ws-meta-size);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--ws-transition-fast), color var(--ws-transition-fast);
+}
+
+.sh-segment:hover:not([aria-selected="true"]) {
+  color: var(--color-ink);
+  background-color: color-mix(in oklab, var(--color-primary) 6%, transparent);
+}
+
+.sh-segment[aria-selected="true"] {
+  background-color: var(--color-card);
+  color: var(--color-primary);
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--color-brand-navy) 8%, transparent);
+}
+
+.sh-segment:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Airy 56px Hairline-Divided Task & Milestone Rows */
+.sh-row-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sh-row-item {
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.sh-row-item:last-child {
+  border-bottom: 0;
+}
+
+.sh-row-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 56px;
+  padding: 12px 20px;
+  color: var(--color-ink);
+  text-decoration: none;
+  transition: background-color var(--ws-transition-fast);
+}
+
+.sh-row-link:hover {
+  background-color: var(--color-canvas);
+}
+
+.sh-row-link:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.sh-row-link__main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.sh-row-link__title {
+  font-size: var(--ws-body-size);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sh-row-link:hover .sh-row-link__title {
+  color: var(--color-primary);
+}
+
+.sh-row-link__right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  font-size: var(--ws-meta-size);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-muted);
+}
+
+.sh-row-link__due--overdue {
+  color: var(--color-status-error-text);
+  font-weight: 600;
+}
+
+.sh-row-link__tag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 9999px;
+  font-size: var(--ws-micro-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sh-row-link__tag--danger {
+  background-color: var(--color-status-error-bg);
+  color: var(--color-status-error-text);
+  border: 1px solid var(--color-status-error-border);
+}
+
+.sh-row-link__tag--warning {
+  background-color: var(--color-status-warning-bg);
+  color: var(--color-status-warning-text);
+  border: 1px solid var(--color-status-warning-border);
+}
+
+.sh-row-link__chevron {
+  font-size: 18px;
+  color: var(--color-ink-muted);
+  transition: transform var(--ws-transition-fast), color var(--ws-transition-fast);
+}
+
+.sh-row-link:hover .sh-row-link__chevron {
+  color: var(--color-primary);
+  transform: translateX(2px);
+}
+
+/* Quiet Contribution Footer inside Right Sheet */
+.sh-sheet-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 13px 20px;
+  border-top: 1px solid var(--color-hairline);
+  background-color: var(--color-table-header-bg);
+  font-size: var(--ws-meta-size);
+  color: var(--color-ink-muted);
+  line-height: 1.45;
+}
+
+.sh-sheet-footer strong {
+  font-weight: 600;
+  color: var(--color-ink-soft);
+}
+
+/* Calm inline notices on OverviewPage */
+.sh-notice-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 18px;
+  border-radius: 12px;
+  font-size: var(--ws-body-size);
+  line-height: 1.45;
+}
+
+@media (max-width: 640px) {
+  .sh-journey-sheet__head {
+    padding: 14px 16px 2px;
+  }
+  .sh-row-link {
+    padding: 12px 16px;
+  }
+  .sh-sheet-footer {
+    padding: 12px 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sh-primary-cta,
+  .sh-next-step-btn,
+  .sh-progress-node,
+  .sh-segment,
+  .sh-row-link,
+  .sh-row-link__chevron {
+    transition: none;
+  }
+}

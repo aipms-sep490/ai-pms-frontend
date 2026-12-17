@@ -59,7 +59,7 @@ describe('StudentReviewTimelinePage (Cross-Role ST-01 & ST-02)', () => {
     expect(screen.getAllByText(/System Design & Prototype/)[0]).toBeTruthy()
     expect(screen.getByText('Architecture & Database ERD')).toBeTruthy()
     expect(screen.getByText('Software Design Document (SDD)')).toBeTruthy()
-    expect(screen.getAllByText('Mốc hiện tại').length).toBe(2)
+    expect(screen.getByText('Mốc hiện tại')).toBeTruthy()
     expect(screen.getByRole('list', { name: 'Thông tin định danh' })).toBeTruthy()
   })
 
