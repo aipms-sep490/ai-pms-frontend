@@ -166,6 +166,9 @@ describe('T01 & T03 Progress Report Evidence fallback, Retry, Effect stability &
     expect(screen.getByText('Cố vấn Marketing')).toBeTruthy()
     expect(screen.getByText('Phản hồi giảng viên')).toBeTruthy()
 
+    // Wait until /evidence request is in flight before rejecting it
+    await waitFor(() => expect(api.getProgressReportEvidence).toHaveBeenCalledTimes(1))
+
     // Trigger 408 timeout -> shows clear Vietnamese error + Retry button and recovers
     rejectEvidence(new HttpError('Yêu cầu vượt quá thời gian chờ phản hồi từ máy chủ. Vui lòng thử lại.', 408, { code: 'REQUEST_TIMEOUT' }))
     expect(await screen.findByRole('alert')).toBeTruthy()
