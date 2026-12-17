@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { Button } from '../../../components/ui/Button'
 import { EmbeddedWorkspaceProvider } from '../../../components/ui/EmbeddedWorkspaceContext'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { InlineAlert } from '../../../components/ui/InlineAlert'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { SubnavButtonTabs } from '../../../components/ui/SubnavTabs'
@@ -412,7 +413,7 @@ export function LecturerAvailabilityPage() {
         </EmbeddedWorkspaceProvider>
       ) : (
         <div className="grid gap-5 lg:grid-cols-[minmax(320px,0.95fr)_minmax(0,1.4fr)] items-start">
-          <form noValidate onSubmit={(e) => void handleAdd(e)} className="api-form rounded-xl border border-hairline bg-card p-5 space-y-3.5">
+          <form noValidate onSubmit={(e) => void handleAdd(e)} className="api-form ui-tactile-card p-5 space-y-3.5">
             <h2 className="font-heading text-base font-bold text-ink">Thêm khung giờ bận</h2>
             {semesters.length > 0 && (
               <label htmlFor={`${formId}-semester`}>
@@ -579,7 +580,7 @@ export function LecturerAvailabilityPage() {
             </Button>
           </form>
 
-          <section className="rounded-xl border border-hairline bg-card p-5 space-y-3">
+          <section className="ui-tactile-card p-5 space-y-3">
             <h2 className="font-heading text-base font-bold text-ink">Danh sách khung giờ bận đã khai báo</h2>
             {loading ? (
               <WorkspaceLoadingState label="Đang tải danh sách lịch bận…" />
@@ -619,9 +620,13 @@ export function LecturerAvailabilityPage() {
                           </div>
                         </TableCell>
                         <TableCell align="right">
-                          <Button variant="danger" size="sm" disabled={busy} onClick={() => void handleDelete(block.id)}>
-                            Xóa
-                          </Button>
+                          <IconActionButton
+                            icon="delete_outline"
+                            label="Xóa khung giờ bận"
+                            tone="danger"
+                            disabled={busy}
+                            onClick={() => void handleDelete(block.id)}
+                          />
                         </TableCell>
                       </TableRow>
                     )

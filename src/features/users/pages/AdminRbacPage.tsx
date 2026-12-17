@@ -4,9 +4,9 @@ import { BackLink } from '../../../components/ui/BackLink'
 import { Button } from '../../../components/ui/Button'
 import { displayLabel } from '../../../components/ui/display-label'
 import { FilterToolbar, type ActiveFilterChip } from '../../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { ListLoading } from '../../../components/ui/ListLoading'
 import { Pagination } from '../../../components/ui/Pagination'
-import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { useActionConfirmation } from '../../../components/ui/useActionConfirmation'
 import { useClientPagination } from '../../../components/ui/useClientPagination'
@@ -173,23 +173,50 @@ export function AdminRbacPage() {
 
   return (
     <div className="workspace-page admin-workspace" aria-labelledby="rbac-title">
-      <header className="admin-heading">
-        <div>
-          <div className="workspace-context">
-            <BackLink className="workspace-back-inline" fallback="/admin/access">
-              <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-              <span>Về tổng quan</span>
-            </BackLink>
-            <span className="workspace-context-sep" aria-hidden="true" />
-            <p className="admin-kicker !m-0">Phân quyền nền tảng</p>
+      <header className="ui-command-hero px-5 py-5 sm:px-6">
+        <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="workspace-context">
+              <BackLink className="workspace-back-inline" fallback="/admin/access">
+                <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                <span>Về tổng quan</span>
+              </BackLink>
+              <span className="workspace-context-sep" aria-hidden="true" />
+              <span className="ui-code-pill">Phân quyền nền tảng</span>
+            </div>
+            <h1 id="rbac-title" className="font-heading text-2xl font-bold tracking-tight text-ink">
+              Vai trò và quyền truy cập
+            </h1>
+            <p className="text-sm text-ink-soft">
+              {canEdit ? 'Quản lý quyền truy cập của từng vai trò.' : 'Xem quyền truy cập của từng vai trò (chỉ đọc).'} Phân công trong đồ án được quản lý ở không gian học vụ.
+            </p>
           </div>
-          <h1 id="rbac-title">Vai trò và quyền truy cập</h1>
-          <p>
-            {canEdit ? 'Quản lý quyền truy cập của từng vai trò.' : 'Xem quyền truy cập của từng vai trò (chỉ đọc).'} Phân công trong đồ án được quản lý ở không gian học vụ.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" onClick={admin.refresh} />
+
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between xl:justify-end">
+            {admin.rbac.state === 'ready' && (
+              <ul className="grid grid-cols-2 divide-y divide-hairline sm:flex sm:items-stretch sm:divide-x sm:divide-y-0" role="list" aria-label="Chỉ số phân quyền">
+                <li className="min-w-0 py-1.5 pr-4 sm:py-0 sm:pr-5">
+                  <span className="block font-heading text-2xl font-bold tabular-nums text-primary">{roles.length}</span>
+                  <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Tổng vai trò</span>
+                </li>
+                <li className="min-w-0 py-1.5 pl-4 sm:px-5 sm:py-0">
+                  <span className="block font-heading text-2xl font-bold tabular-nums text-ink">{allPermissions.length}</span>
+                  <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Quyền hệ thống</span>
+                </li>
+                <li className="min-w-0 py-1.5 pr-4 sm:px-5 sm:py-0">
+                  <span className="block font-heading text-2xl font-bold tabular-nums text-status-success-text">
+                    {selectedRole ? `${selectedPermissionIds.size}/${allPermissions.length}` : '—'}
+                  </span>
+                  <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Quyền vai trò chọn</span>
+                </li>
+                <li className="min-w-0 py-1.5 pl-4 sm:py-0 sm:pl-5">
+                  <span className="block font-heading text-lg font-bold text-ink">{canEdit ? 'Cho phép sửa' : 'Chỉ đọc'}</span>
+                  <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Chế độ bảo vệ</span>
+                </li>
+              </ul>
+            )}
+            <IconActionButton icon="refresh" label="Tải lại" bordered onClick={admin.refresh} />
+          </div>
         </div>
       </header>
 
@@ -206,19 +233,6 @@ export function AdminRbacPage() {
           {fail ? 'Bạn không có quyền quản lý phân quyền.' : 'Chưa tải được danh mục phân quyền.'}{' '}
           <Button size="sm" variant="outline" onClick={admin.refresh}>Thử lại</Button>
         </p>
-      ) : null}
-
-      {admin.rbac.state === 'ready' ? (
-        <div className="mt-5">
-          <StatTileRow
-            tiles={[
-              { icon: 'admin_panel_settings', label: 'Tổng vai trò', value: roles.length, hero: true, caption: 'Các vai trò đang quản lý trong hệ thống.' },
-              { icon: 'key', label: 'Quyền toàn hệ thống', value: allPermissions.length, tone: 'info', caption: 'Toàn bộ mã quyền theo phân hệ.' },
-              { icon: 'verified_user', label: 'Quyền vai trò chọn', value: selectedRole ? `${selectedPermissionIds.size}/${allPermissions.length}` : '—', tone: 'success', caption: selectedRole ? displayLabel(selectedRole.code) : 'Chọn một vai trò để xem.' },
-              { icon: 'lock', label: 'Chế độ phân quyền', value: canEdit ? 'Cho phép sửa' : 'Chỉ đọc', tone: canEdit ? 'warning' : 'neutral', caption: canEdit ? 'Mọi thay đổi yêu cầu xác nhận.' : 'Bảo vệ chống chỉnh sửa ngoài ý muốn.' },
-            ]}
-          />
-        </div>
       ) : null}
 
       {admin.rbac.state !== 'error' ? (

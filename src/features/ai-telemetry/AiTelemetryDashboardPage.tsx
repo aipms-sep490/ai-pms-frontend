@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '../../components/ui/Button'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import { StatTileRow } from '../../components/ui/StatTileRow'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { displayLabel } from '../../components/ui/display-label'
@@ -208,16 +209,16 @@ export function AiTelemetryDashboardPage() {
   return (
     <div className="ai-telemetry-page space-y-6">
       {confirmationDialog}
-      <header className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-hairline bg-card p-5 shadow-xs">
+      <header className="ui-command-hero flex flex-wrap items-start justify-between gap-4 p-5 sm:p-6">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-primary">MLOps &amp; LLMOps Observability</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">Giám sát vận hành AI &amp; Học máy</p>
           <h1 className="mt-1 font-heading text-2xl font-bold text-ink">Giám sát Chất lượng Mô hình AI</h1>
-          <p className="mt-1 max-w-3xl text-sm text-ink-muted">
-            Theo dõi hiệu năng vận hành thực tế của Hybrid RAG, mô hình ML Dự báo Rủi ro Tiến độ (ONNX Ensemble), độ phủ vector embedding và kết quả các cổng kiểm định chất lượng (CI Quality Gates).
+          <p className="mt-1 max-w-3xl text-sm text-ink-soft">
+            Theo dõi hiệu năng vận hành thực tế của Hybrid RAG, mô hình dự báo rủi ro tiến độ (ONNX Ensemble), độ phủ vector embedding và kết quả các cổng kiểm định chất lượng.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg border border-hairline bg-canvas p-1" role="group" aria-label="Khung thời gian thống kê">
+          <div className="inline-flex rounded-lg border border-hairline bg-card/85 p-1" role="group" aria-label="Khung thời gian thống kê">
             {WINDOWS.map(d => (
               <button
                 key={d}
@@ -226,16 +227,14 @@ export function AiTelemetryDashboardPage() {
                 className={`min-h-9 rounded-md px-3 text-xs font-semibold transition-colors ${
                   windowDays === d
                     ? 'bg-primary text-on-primary'
-                    : 'text-ink-soft hover:bg-card hover:text-ink'
+                    : 'text-ink-soft hover:bg-canvas hover:text-ink'
                 }`}
               >
                 {d === 365 ? 'Toàn thời gian' : `${d} ngày`}
               </button>
             ))}
           </div>
-          <Button variant="secondary" onClick={triggerReload} disabled={loading}>
-            {loading ? 'Đang tải…' : 'Làm mới'}
-          </Button>
+          <IconActionButton icon="refresh" label="Làm mới" loading={loading} bordered onClick={triggerReload} />
           <Button variant="primary" onClick={() => void handleReindex()} disabled={reindexing}>
             {reindexing ? 'Đang re-index…' : 'Re-index Vector RAG'}
           </Button>
@@ -312,7 +311,7 @@ export function AiTelemetryDashboardPage() {
 
           {/* Model Registry: ONNX Risk Ensemble + Multilingual E5 Embedding */}
           <div className="grid gap-5 lg:grid-cols-2">
-            <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs">
+            <section className="ui-tactile-card p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-primary">Gói B · Supervised ML Registry</p>
@@ -373,7 +372,7 @@ export function AiTelemetryDashboardPage() {
               )}
             </section>
 
-            <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs">
+            <section className="ui-tactile-card p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-primary">Gói A · Hybrid RAG &amp; Transfer Learning</p>
@@ -426,7 +425,7 @@ export function AiTelemetryDashboardPage() {
           </div>
 
           {/* Golden Eval Runs & CI Quality Gates */}
-          <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs">
+          <section className="ui-tactile-card p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-heading text-lg font-semibold text-ink">Lịch sử Benchmark &amp; Cổng Kiểm định Chất lượng (Eval Runs)</h2>
@@ -482,7 +481,7 @@ export function AiTelemetryDashboardPage() {
           </section>
 
           {/* Model Version Performance Breakdown */}
-          <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs">
+          <section className="ui-tactile-card p-5">
             <h2 className="font-heading text-lg font-semibold text-ink">Hiệu năng thực tế theo phiên bản mô hình</h2>
             <p className="mt-0.5 text-sm text-ink-muted">
               Tổng hợp trực tiếp từ nhật ký vận hành AI và lịch sử tra cứu tri thức học vụ trong phạm vi quyền truy cập.
@@ -533,7 +532,7 @@ function AiSafetyFlagsCard({ snapshot }: { snapshot?: AiSafetyFlagsSnapshot | nu
   return (
     <section
       aria-labelledby="ai-safety-flags-heading"
-      className="rounded-xl border border-hairline bg-card p-5 shadow-xs space-y-4"
+      className="ui-tactile-card p-5 space-y-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>

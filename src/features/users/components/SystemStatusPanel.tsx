@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { httpGet, httpPost } from '../../../services/http/http-client'
 import { Button } from '../../../components/ui/Button'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { displayLabel } from '../../../components/ui/display-label'
 
 interface EmailDeliverySummary {
@@ -56,7 +57,7 @@ export function SystemStatusPanel() {
   const statusText = info ? (['ok', 'healthy'].includes((info.status ?? '').toLowerCase()) ? 'Đang hoạt động' : displayLabel(info.status ?? '')) : ''
   return (
     <section
-      className="mt-4 space-y-2.5 rounded-xl border border-line-strong/65 bg-card px-4 py-2.5 shadow-2xs"
+      className="ui-tactile-card mt-4 space-y-2.5 px-5 py-3.5"
       aria-labelledby="system-status-title"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -71,7 +72,7 @@ export function SystemStatusPanel() {
           <span className="text-hairline" aria-hidden="true">|</span>
           {info ? (
             <p role="status" className="font-medium text-ink">
-              {serviceName} · Phiên bản <span className="font-mono">{info.version}</span> · <span className="font-semibold text-status-success-text">{statusText}</span>
+              {serviceName} · Phiên bản <span className="ui-code-pill">{info.version}</span> · <span className="font-semibold text-status-success-text">{statusText}</span>
             </p>
           ) : error ? (
             <p role="alert" className="font-medium text-status-error-text">Chưa kết nối được dịch vụ.</p>
@@ -79,7 +80,7 @@ export function SystemStatusPanel() {
             <p role="status" className="text-ink-muted">Đang kiểm tra kết nối…</p>
           )}
         </div>
-        <Button variant="secondary" size="sm" icon="refresh" aria-label="Kiểm tra lại" onClick={() => setRevision(value => value + 1)} />
+        <IconActionButton icon="refresh" label="Kiểm tra lại" bordered size="sm" onClick={() => setRevision(value => value + 1)} />
       </div>
       {emailSummary && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-2 text-xs text-ink-muted">

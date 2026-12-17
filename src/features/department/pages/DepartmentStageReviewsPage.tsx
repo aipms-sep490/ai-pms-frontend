@@ -347,8 +347,8 @@ export function DepartmentStageReviewsPage() {
         <>
           {feedback && <InlineAlert tone={feedback.tone}>{feedback.text}</InlineAlert>}
 
-          <section className="rounded-xl border border-hairline bg-card p-6 space-y-4">
-            <h2 className="text-base font-bold text-ink">1. Danh sách &amp; Công bố lịch Review Chặng theo Đồ án</h2>
+          <section className="ui-tactile-card p-6 space-y-4">
+            <h2 className="font-heading text-base font-bold text-ink">1. Danh sách &amp; Công bố lịch Review Chặng theo Đồ án</h2>
             <div className="flex flex-wrap items-end gap-3">
               <div className="min-w-72 flex-1 max-w-lg">
                 <EntitySearchSelect

@@ -121,4 +121,29 @@ describe('SupervisorDashboardPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận cuối/ }))
     expect(within(queueSection).getByText('Xác nhận phiên bản cuối PRJ-7')).toBeTruthy()
   })
+
+  it('keeps triage totals unavailable when triage-queue fails and localizes additional triage kinds', async () => {
+    api.getSupervisorTriageQueue.mockRejectedValueOnce(new Error('triage down'))
+    render(<MemoryRouter><SupervisorDashboardPage /></MemoryRouter>)
+    await screen.findByText('Đồ án được phân công')
+    const tiles = screen.getByRole('list', { name: 'Chỉ số tổng quan' })
+    expect(tiles.querySelector('[data-hero="true"]')?.textContent).toContain('—')
+    expect(tiles.textContent).toContain('Chưa đồng bộ hàng đợi')
+    expect(tiles.textContent).not.toContain('Không có phiên chờ')
+
+    cleanup()
+    api.getSupervisorTriageQueue.mockResolvedValueOnce({
+      asOfUtc: '2026-09-28T00:00:00Z',
+      totalCount: 5,
+      hasMore: true,
+      items: [
+        { kind: 'MEETING_SIGN_OFF', id: 201, projectId: 7, title: 'Ký biên bản họp tuần 12', status: 'PENDING', severity: 'NORMAL', dueAt: null, deepLink: '/supervisor/projects/7/meetings' },
+      ],
+    })
+    render(<MemoryRouter><SupervisorDashboardPage /></MemoryRouter>)
+    await screen.findByText('Ký biên bản họp tuần 12')
+    expect(screen.getByText('Xác nhận biên bản')).toBeTruthy()
+    expect(screen.queryByText('MEETING_SIGN_OFF')).toBeNull()
+    expect(screen.getByText('Chưa rõ ở trang tiếp theo')).toBeTruthy()
+  })
 })

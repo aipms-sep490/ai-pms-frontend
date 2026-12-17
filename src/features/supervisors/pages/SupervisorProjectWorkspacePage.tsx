@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { env } from '../../../app/config/env'
-import { Button } from '../../../components/ui/Button'
 import { HealthPulseBadge } from '../../../components/ui/HealthPulseBadge'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { InlineAlert } from '../../../components/ui/InlineAlert'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
+import { classifyMajorDiscipline, isInterdisciplinaryMajors } from '../../../shared/discipline-filter'
 import { ProjectProgressAnalysisPanel } from '../../ai/components/ProjectProgressAnalysisPanel'
 import { useExecutionAccess } from '../../execution/context/ExecutionAccessContext'
 import { formatMeetingTime } from '../../meetings/meeting-utils'
@@ -52,6 +53,10 @@ export function SupervisorProjectWorkspacePage() {
   const overdueTasks = progress.attention.state === 'ready' ? progress.attention.data.overdueTasks : []
   const blockedTasks = progress.attention.state === 'ready' ? progress.attention.data.blockedTasks : []
   const normalizedStatus = access.project.status.replaceAll('_', '').toUpperCase()
+  const projectMajors = access.project.majors ?? []
+  const hasCntt = projectMajors.some(m => classifyMajorDiscipline(m) === 'CNTT')
+  const hasMkt = projectMajors.some(m => classifyMajorDiscipline(m) === 'MKT')
+  const isInterdisciplinary = isInterdisciplinaryMajors(projectMajors) || (hasCntt && hasMkt)
   const canManageBoxVoting = Boolean(
     access.supervisor?.assignmentType === 'PRIMARY'
     && access.supervisor.isPrimary
@@ -66,11 +71,10 @@ export function SupervisorProjectWorkspacePage() {
       title="Tổng quan & AI"
       description="Theo dõi tiến độ, phân tích rủi ro AI và các nội dung cần phản hồi của nhóm được phân công."
       action={
-        <Button
-          variant="secondary"
-          size="sm"
+        <IconActionButton
           icon="refresh"
-          aria-label="Làm mới dữ liệu"
+          label="Làm mới dữ liệu"
+          bordered
           onClick={() => { progress.reload(); void operational.reload() }}
         />
       }
@@ -82,7 +86,7 @@ export function SupervisorProjectWorkspacePage() {
             tone="warning"
             action={<Link to={`${access.routeBase}/final-submission`} className="inline-flex min-h-9 items-center rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover">Xem hồ sơ bàn giao</Link>}
           >
-            <strong>Đang chờ Cố vấn chuyên ngành kiểm tra (PENDING_MENTOR_CHECK):</strong> Hồ sơ bàn giao cuối kỳ đang ở bước kiểm tra phần chuyên ngành trước khi chuyển sang GVHD chính xác nhận.
+            <strong>Đang chờ Cố vấn chuyên ngành kiểm tra:</strong> Hồ sơ bàn giao cuối kỳ đang ở bước kiểm tra phần chuyên ngành trước khi chuyển sang GVHD chính xác nhận.
           </InlineAlert>
         )}
         {pendingFinalLock && (
@@ -101,11 +105,29 @@ export function SupervisorProjectWorkspacePage() {
             <strong>Phân công Phản biện Chặng:</strong> Bạn có nhiệm vụ phản biện Chặng (Chặng 1–3) liên quan trong kỳ hiện tại.
           </InlineAlert>
         )}
-        <section className="overflow-hidden rounded-xl border border-hairline bg-card shadow-xs" aria-labelledby="supervision-project-summary">
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline px-5 py-4 sm:px-6">
-            <div className="min-w-0">
-              <p className="font-mono text-xs font-medium text-ink-muted">{access.project.code} · {access.project.teamName ?? 'Chưa có thông tin nhóm'}</p>
-              <h2 id="supervision-project-summary" className="mt-1 font-heading text-xl font-bold text-ink">{access.project.title}</h2>
+        <section className="ui-command-hero overflow-hidden" aria-labelledby="supervision-project-summary">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-hairline px-5 py-5 sm:px-6">
+            <div className="min-w-0 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+                <span className="ui-code-pill">{access.project.code}</span>
+                <span>{access.project.teamName ?? 'Chưa có thông tin nhóm'}</span>
+                {hasCntt && (
+                  <span className="inline-flex items-center rounded-full border border-tag-se/25 bg-tag-se-bg px-2.5 py-0.5 text-xs font-semibold text-tag-se">
+                    CNTT
+                  </span>
+                )}
+                {hasMkt && (
+                  <span className="inline-flex items-center rounded-full border border-tag-mkt/25 bg-tag-mkt-bg px-2.5 py-0.5 text-xs font-semibold text-tag-mkt">
+                    Marketing
+                  </span>
+                )}
+                {isInterdisciplinary && (
+                  <span className="inline-flex items-center rounded-full border border-tag-qa/25 bg-tag-qa-bg px-2.5 py-0.5 text-xs font-semibold text-tag-qa">
+                    Tích hợp
+                  </span>
+                )}
+              </div>
+              <h2 id="supervision-project-summary" className="font-heading text-xl font-bold text-ink">{access.project.title}</h2>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge
@@ -129,7 +151,7 @@ export function SupervisorProjectWorkspacePage() {
               ) : null}
             </div>
           </div>
-          <dl className="grid divide-y divide-hairline sm:grid-cols-2 lg:grid-cols-5 sm:divide-x sm:divide-y-0">
+          <dl className="grid divide-y divide-hairline bg-card/80 sm:grid-cols-2 lg:grid-cols-5 sm:divide-x sm:divide-y-0">
             <Metric label="Trạng thái" value={projectStatusLabel(access.project.status)} />
             <Metric label="Nhóm" value={access.project.teamName ?? 'Chưa có thông tin'} />
             <Metric label="GVHD" value={access.supervisor?.supervisorName ?? 'Chưa có thông tin'} />
@@ -138,11 +160,11 @@ export function SupervisorProjectWorkspacePage() {
           </dl>
         </section>
 
-        <section className="overflow-hidden rounded-xl border border-hairline bg-card shadow-xs" aria-labelledby="supervision-attention">
+        <section className="ui-tactile-card overflow-hidden" aria-labelledby="supervision-attention">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-4 sm:px-6">
             <div>
               <h2 id="supervision-attention" className="font-heading text-base font-bold text-ink">Cần chú ý ngay</h2>
-              <p className="mt-0.5 text-xs text-ink-muted">Các mục cần theo dõi hoặc phản hồi trong tiến độ hiện tại của đồ án.</p>
+              <p className="mt-0.5 text-sm text-ink-muted">Các mục cần theo dõi hoặc phản hồi trong tiến độ hiện tại của đồ án.</p>
             </div>
           </div>
           <div className="grid divide-y divide-hairline sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-3">
@@ -191,7 +213,7 @@ export function SupervisorProjectWorkspacePage() {
           {(env.aiAdvisoryEnabled || env.aiProgressRiskEnabled) && <ProjectProgressAnalysisPanel projectId={access.project.id} compact />}
           <section
             aria-labelledby="box-voting-card-heading"
-            className="flex h-full flex-col justify-between gap-4 rounded-xl border border-hairline bg-card p-5 shadow-xs"
+            className="ui-tactile-card flex h-full flex-col justify-between gap-4 p-5"
           >
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -207,7 +229,7 @@ export function SupervisorProjectWorkspacePage() {
               <h2 id="box-voting-card-heading" className="font-heading text-base font-bold text-ink">
                 Đánh giá chéo nội bộ (Box Voting — Mốc 4)
               </h2>
-              <p className="text-xs leading-relaxed text-ink-muted">
+              <p className="text-sm leading-relaxed text-ink-soft">
                 Sinh viên phân bổ điểm đóng góp nội bộ và đề cử Thành viên nổi bật sau khi đạt Chặng 3.{' '}
                 {canManageBoxVoting
                   ? 'GVHD chính theo dõi tỷ lệ hoàn tất và có thể đóng đợt ngoại lệ khi quá hạn để nhóm chuyển sang bước xác nhận cuối kỳ.'
@@ -227,17 +249,17 @@ export function SupervisorProjectWorkspacePage() {
           </section>
         </div>
 
-        <section className="space-y-3 rounded-xl border border-hairline bg-card p-5 shadow-xs" aria-labelledby="supervision-checklist-heading">
+        <section className="ui-tactile-card space-y-4 p-5 sm:p-6" aria-labelledby="supervision-checklist-heading">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 id="supervision-checklist-heading" className="font-heading text-base font-bold text-ink">
                 Bảng kiểm Chặng đánh giá (Chặng 1–3)
               </h2>
-              <p className="mt-0.5 text-xs text-ink-muted">
+              <p className="mt-0.5 text-sm text-ink-muted">
                 Tư vấn tiêu chí cho từng Chặng đánh giá và rà soát điều kiện bảo vệ ở Chặng 3.
               </p>
             </div>
-            <div className="inline-flex rounded-lg border border-hairline bg-canvas p-0.5 text-xs" role="group" aria-label="Chọn cổng Bảng kiểm">
+            <div className="inline-flex rounded-lg border border-hairline bg-canvas p-0.5 text-xs" role="group" aria-label="Chọn Chặng Bảng kiểm">
               {(['G1', 'G2', 'G3'] as const).map(code => (
                 <button
                   key={code}
