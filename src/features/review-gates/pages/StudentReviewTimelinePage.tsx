@@ -5,12 +5,14 @@ import { StudentJourneyContext } from '../../../app/context/StudentJourneyContex
 import { ExecutionAccessContext } from '../../execution/context/ExecutionAccessContext'
 import { PageLoading } from '../../../components/ui/PageLoading'
 import { IconActionButton } from '../../../components/ui/IconActionButton'
+import { Modal } from '../../../components/ui/Modal'
+import { Button } from '../../../components/ui/Button'
+import { WorkspaceEmptyState } from '../../../components/ui/WorkspaceState'
 import { getDefenseReadiness, getStudentReviewTimeline, submitGateForReview, submitRevision, submitSupervisorFeedback } from '../api/review-gates-api'
 import type { DefenseReadinessSummary, StudentReviewTimelineDto } from '../types/review-gates.types'
 import {
   canUploadGateRequirement,
   defenseReadinessLabel,
-  formatStagePct,
   StudentReviewTimeline,
   toSafeExternalUrl,
 } from '../components/StudentReviewTimeline'
@@ -18,13 +20,11 @@ import type { ReviewSubmissionPayload } from '../components/ReviewSubmissionModa
 import { SupervisorGateFollowupPanel } from '../components/SupervisorGateFollowupPanel'
 import { HttpError } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
-import { Button } from '../../../components/ui/Button'
-import { WorkspaceEmptyState } from '../../../components/ui/WorkspaceState'
 import { SubmissionPreflightPanel } from '../../ai-suite/SubmissionPreflightPanel'
 import { GateDeadlineChangePanel } from '../components/GateDeadlineChangePanel'
 import { ProjectBlueprintSummaryCard } from '../../academic/components/ProjectBlueprintSummaryCard'
-import { ProjectHubContainer } from '../../projects/components/ProjectHubContainer'
 import { getProjectExternalPortals } from '../../../services/api/external-portals.api'
+import { splitProjectDisplayTitle } from '../../../utils/projectDisplayTitle'
 import '../components/student-review-timeline.css'
 
 function timelineError(error: unknown): string {
@@ -52,6 +52,7 @@ export function StudentReviewTimelinePage() {
   const [flmPortal, setFlmPortal] = useState<{ projectId: number; url: string | null } | null>(null)
   const [selectedGate, setSelectedGate] = useState<{ projectId: string; code: string } | null>(null)
   const [defenseModalOpen, setDefenseModalOpen] = useState(false)
+  const [preflightDrawerOpen, setPreflightDrawerOpen] = useState(false)
   const loadId = useRef(0)
   const readinessId = useRef(0)
   const routeGeneration = useRef(0)
@@ -98,6 +99,7 @@ export function StudentReviewTimelinePage() {
       if (!silent) {
         setLoading(true)
         setDefenseModalOpen(false)
+        setPreflightDrawerOpen(false)
       }
       setError(null)
       const data = await getStudentReviewTimeline(effectiveProjectId)
@@ -108,6 +110,7 @@ export function StudentReviewTimelinePage() {
         setTimeline(null)
         setReadiness(null)
         setDefenseModalOpen(false)
+        setPreflightDrawerOpen(false)
         setError(timelineError(err))
       }
     } finally {
@@ -125,6 +128,7 @@ export function StudentReviewTimelinePage() {
     setTimeline(null)
     setReadiness(null)
     setDefenseModalOpen(false)
+    setPreflightDrawerOpen(false)
     setFeedbackRefreshWarning(null)
     setFeedbackRefreshing(false)
     void loadTimeline()
@@ -213,7 +217,6 @@ export function StudentReviewTimelinePage() {
     || timeline?.gates.find((g) => g.code === timeline.currentGateCode)
     || timeline?.gates[0]
   const viewerRole: 'student' | 'lecturer' | 'staff' = isStaff ? 'staff' : isLecturer ? 'lecturer' : 'student'
-  const isWideViewport = typeof window !== 'undefined' ? window.innerWidth > 1366 : false
 
   const confirmedStatus = (
     executionAccess?.project?.status
@@ -226,125 +229,64 @@ export function StudentReviewTimelinePage() {
     : confirmedStatus === 'ACTIVE'
 
   const visibleTimeline = !loading && !error ? timeline : null
-  const completedGatesCount = visibleTimeline ? visibleTimeline.gates.filter((g) => g.status === 'PASSED').length : 0
   const totalGatesCount = visibleTimeline?.gates.length ?? 0
   const isDefenseReady = readiness?.isReady ?? visibleTimeline?.isDefenseReady
-  const roleLabel = viewerRole === 'staff'
-    ? 'Khoa / Bộ môn'
-    : viewerRole === 'lecturer'
-      ? 'Giảng viên hướng dẫn'
-      : isLeader
-        ? 'Trưởng nhóm'
-        : auth?.session
-          ? 'Thành viên nhóm'
-          : 'Chưa xác thực'
-
-  const rightAside = timeline && numericProjectId > 0 ? (
-    <>
-      <ProjectHubContainer
-        projectId={numericProjectId}
-        gateCode={activeGate?.code ?? 'G1'}
-        sections={['comments']}
-        canCreateComment={canMutateComments}
-        canResolve={canMutateComments && (isLeader || isLecturer || isStaff)}
-        isStudent={viewerRole === 'student'}
-        currentUserId={currentUserId}
-      />
-      {!isStaff && (
-        <SubmissionPreflightPanel
-          key={`${numericProjectId}:${activeGate?.gateInstanceId ?? 'none'}`}
-          projectId={numericProjectId}
-          target="REVIEW_GATE"
-          targetId={activeGate && Number(activeGate.gateInstanceId) > 0 ? Number(activeGate.gateInstanceId) : null}
-        />
-      )}
-      <ProjectBlueprintSummaryCard
-        projectId={numericProjectId}
-        audience={isStaff ? 'staff' : 'student'}
-        collapsible
-        defaultExpanded={isWideViewport}
-      />
-    </>
-  ) : undefined
+  const projectDisplay = visibleTimeline?.projectName ? splitProjectDisplayTitle(visibleTimeline.projectName) : null
+  const policyVersionLabel = visibleTimeline?.effectivePolicyVersion
+    ? (/^v/i.test(visibleTimeline.effectivePolicyVersion)
+        ? visibleTimeline.effectivePolicyVersion
+        : `v${visibleTimeline.effectivePolicyVersion}`)
+    : null
+  const canOpenAiPreflight = Boolean(visibleTimeline && !isStaff && numericProjectId > 0)
 
   return (
     <div className="workspace-page workspace-flat workspace-page--wide srt-page">
-      {/* Canvas-first Header directly on canvas (ZERO boxed title card, ZERO 3-card metadata grid!) */}
-      <header className="ui-canvas-header !mb-0">
-        <div className="ui-canvas-header__left">
-          <h1 className="ui-canvas-header__title">Tiến trình Chặng (1–3)</h1>
+      {/* Minimal Single-Row Editorial Header (ZERO 9-pill dump, ZERO yellow top banner) */}
+      <header className="srt-page-header">
+        <div className="srt-page-header__left">
+          <h1 className="srt-page-header__title">Tiến trình Chặng 1–3</h1>
+
           {visibleTimeline && (
-            <ul className="srt-meta-list" aria-label="Thông tin định danh">
-              {visibleTimeline.projectCode && (
-                <li>
-                  <span className="srt-pill srt-pill--mono">{visibleTimeline.projectCode}</span>
-                </li>
-              )}
-              {visibleTimeline.projectName && (
-                <li>
-                  <span className="srt-project-name">{visibleTimeline.projectName}</span>
-                </li>
-              )}
-              {visibleTimeline.major && (
-                <li className="srt-meta-sep">
-                  <span>{visibleTimeline.major}</span>
-                </li>
-              )}
-              <li className="srt-meta-sep">
-                <span>
-                  {visibleTimeline.projectMode === 'SINGLE_MAJOR' ? 'Đơn ngành' : 'Liên ngành'}
+            <div className="srt-page-header__badges">
+              {projectDisplay && (
+                <span className="srt-project-context" title={projectDisplay.fullTitle}>
+                  {projectDisplay.shortTitle}
                 </span>
-              </li>
-              <li className="srt-meta-sep">
-                <span>
-                  Vai trò: <strong className={isLeader || viewerRole === 'staff' ? 'text-primary' : 'text-ink'}>{roleLabel}</strong>
+              )}
+
+              {policyVersionLabel && (
+                <span
+                  className="srt-pill srt-pill--mono"
+                  title={`Chính sách thẩm định ${policyVersionLabel} (Đã ban hành)`}
+                >
+                  {policyVersionLabel}
                 </span>
-              </li>
+              )}
+
               {totalGatesCount > 0 && (
-                <li className="srt-meta-sep">
-                  <span title="Tiến độ học vụ (chặng đã đạt)">
-                    Học vụ <strong className="text-ink tabular-nums">{visibleTimeline.academicProgress != null ? formatStagePct(visibleTimeline.academicProgress) : '—'}</strong> ({completedGatesCount}/{totalGatesCount})
+                <button
+                  type="button"
+                  onClick={() => setDefenseModalOpen(true)}
+                  className={`srt-pill-btn ${
+                    isDefenseReady === true
+                      ? 'srt-pill-btn--success'
+                      : isDefenseReady === false
+                        ? 'srt-pill-btn--warning'
+                        : ''
+                  }`}
+                  title="Xem chi tiết điều kiện bảo vệ"
+                >
+                  <span className="material-symbols-outlined" aria-hidden="true">
+                    {isDefenseReady === true ? 'verified' : 'gavel'}
                   </span>
-                </li>
+                  <span>{defenseReadinessLabel(visibleTimeline.defenseReadinessStatus, isDefenseReady)}</span>
+                </button>
               )}
-              {visibleTimeline.taskProgress != null && (
-                <li className="srt-meta-sep">
-                  <span title="Tiến độ công việc">
-                    Công việc <strong className="text-ink tabular-nums">{formatStagePct(visibleTimeline.taskProgress)}</strong>
-                  </span>
-                </li>
-              )}
-              {visibleTimeline.effectivePolicyVersion && (
-                <li>
-                  <span className="srt-pill srt-pill--success">
-                    Chính sách: {/^v/i.test(visibleTimeline.effectivePolicyVersion) ? visibleTimeline.effectivePolicyVersion : `v${visibleTimeline.effectivePolicyVersion}`} (Đã ban hành)
-                  </span>
-                </li>
-              )}
-              {totalGatesCount > 0 && (
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => setDefenseModalOpen(true)}
-                    className={`srt-pill-btn ${
-                      isDefenseReady === true
-                        ? 'srt-pill-btn--success'
-                        : isDefenseReady === false
-                          ? 'srt-pill-btn--warning'
-                          : ''
-                    }`}
-                    title="Xem chi tiết điều kiện bảo vệ"
-                  >
-                    <span className="material-symbols-outlined" aria-hidden="true">gavel</span>
-                    <span>{defenseReadinessLabel(visibleTimeline.defenseReadinessStatus, isDefenseReady)}</span>
-                  </button>
-                </li>
-              )}
-            </ul>
+            </div>
           )}
         </div>
 
-        <div className="ui-canvas-header__actions">
+        <div className="srt-page-header__actions">
           {visibleTimeline && safeFlmUrl && (
             <a
               href={safeFlmUrl}
@@ -357,6 +299,19 @@ export function StudentReviewTimelinePage() {
               <span className="material-symbols-outlined" aria-hidden="true">open_in_new</span>
             </a>
           )}
+
+          {canOpenAiPreflight && (
+            <button
+              type="button"
+              onClick={() => setPreflightDrawerOpen(true)}
+              className="srt-ai-drawer-btn"
+              aria-haspopup="dialog"
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+              <span>AI Rà soát</span>
+            </button>
+          )}
+
           <IconActionButton
             bordered
             icon="refresh"
@@ -433,10 +388,12 @@ export function StudentReviewTimelinePage() {
               selectedGateCode={activeGate?.code}
               onSelectedGateChange={(code) => setSelectedGate({ projectId: timeline.projectId, code })}
               flmUrl={flmUrl}
-              aside={rightAside}
               hideContextHeader
               defenseModalOpen={defenseModalOpen}
               onDefenseModalOpenChange={setDefenseModalOpen}
+              enableAnchoredComments={numericProjectId > 0}
+              canCreateComment={canMutateComments}
+              canResolveComments={canMutateComments && (isLeader || isLecturer || isStaff)}
               onSubmitForReview={async (gateCode) => {
                 const generation = routeGeneration.current
                 const gate = timeline.gates.find((item) => item.code === gateCode)
@@ -463,8 +420,35 @@ export function StudentReviewTimelinePage() {
               onChanged={() => void loadTimeline(true)}
             />
           )}
+
+          {numericProjectId > 0 && (
+            <ProjectBlueprintSummaryCard
+              projectId={numericProjectId}
+              audience={isStaff ? 'staff' : 'student'}
+              collapsible
+              defaultExpanded={false}
+            />
+          )}
         </div>
       ) : null}
+
+      {/* AI Rà soát Tiền nộp Slide-Over Drawer (1-click accessible, zero default clutter!) */}
+      {canOpenAiPreflight && (
+        <Modal
+          open={preflightDrawerOpen}
+          drawer
+          onClose={() => setPreflightDrawerOpen(false)}
+          title={`AI Rà soát Tiền nộp · ${activeGate?.code ?? 'Chặng'}`}
+          description="Đối chiếu danh mục bắt buộc, tệp đính kèm và bố cục tài liệu trước khi gửi Hội đồng Phản biện."
+        >
+          <SubmissionPreflightPanel
+            key={`${numericProjectId}:${activeGate?.gateInstanceId ?? 'none'}`}
+            projectId={numericProjectId}
+            target="REVIEW_GATE"
+            targetId={activeGate && Number(activeGate.gateInstanceId) > 0 ? Number(activeGate.gateInstanceId) : null}
+          />
+        </Modal>
+      )}
     </div>
   )
 }

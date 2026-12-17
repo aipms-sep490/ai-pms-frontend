@@ -1,22 +1,29 @@
-import { Table, TableHead } from '../../../components/ui/Table'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { FilterToolbar } from '../../../components/ui/FilterToolbar'
 import { IconActionButton } from '../../../components/ui/IconActionButton'
+import { getInitials } from '../../../components/ui/initials'
+import { Modal } from '../../../components/ui/Modal'
+import { displayLabel } from '../../../components/ui/display-label'
+import { HttpError } from '../../../services/http/http-client'
+import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { listStageReviewSessions, type StageReviewSessionDto } from '../../../services/api/stage-reviews.api'
+import {
+  createAnchoredComment,
+  listAnchoredComments,
+  resolveAnchoredComment,
+  type AnchoredComment,
+} from '../../projects/api/project-hub-api'
+import { downloadDepartmentDocument } from '../../department-documents/department-documents-api'
+import { dateTimeLabel } from '../../execution/execution-utils'
+import { humanizeDisciplineTag, splitProjectDisplayTitle } from '../../../utils/projectDisplayTitle'
 import { formatSessionRoleShort } from '../api/online-gate-schedule-api'
 import type { DefenseReadinessSummary, GateStatus, StudentGateRequirement, StudentReviewTimelineDto } from '../types/review-gates.types'
 import { ReviewSubmissionModal, type ReviewSubmissionPayload } from './ReviewSubmissionModal'
 import { EvidenceDownloadButton } from './EvidenceDownloadButton'
 import { DefenseReadinessChecker } from './DefenseReadinessChecker'
 import { ProjectChecklistPanel } from './ProjectChecklistPanel'
-import { Modal } from '../../../components/ui/Modal'
 import { evidenceArtifactLabel, isLinkArtifact, safeEvidenceLink } from '../utils/evidence-link'
 import { gateStatusLabels, requirementTypeLabel } from '../utils/review-gate-labels'
-import { displayLabel } from '../../../components/ui/display-label'
-import { dateTimeLabel } from '../../execution/execution-utils'
-import { humanizeHttpError } from '../../../services/http/humanize-http-error'
-import { downloadDepartmentDocument } from '../../department-documents/department-documents-api'
 import './student-review-timeline.css'
 
 export function toSafeExternalUrl(raw?: string | null): string | null {
@@ -47,9 +54,10 @@ function formatGateWindow(start?: string | null, end?: string | null): string {
   return 'Theo tiến độ học kỳ'
 }
 
-function formatRequirementCode(code: string): string {
-  if (/^INDIV_\d+$/i.test(code)) return 'Minh chứng cá nhân'
-  return code
+function formatStageCodeHeading(code: string): string {
+  const match = code.trim().match(/^G(\d+)$/i)
+  if (match) return `Chặng ${match[1]}`
+  return code.trim() || 'Chặng'
 }
 
 function formatSubmitter(submittedBy?: string | null, submittedByName?: string | null): string {
@@ -59,15 +67,43 @@ function formatSubmitter(submittedBy?: string | null, submittedByName?: string |
   return submittedBy.trim()
 }
 
+function humanizeScopeLabel(scope: string): string {
+  const normalized = scope.trim().toUpperCase()
+  if (normalized === 'COMMON') return 'Cả đồ án'
+  if (normalized === 'INTEGRATION') return 'Liên ngành'
+  if (normalized === 'MAJOR_SPECIFIC') return 'Chuyên ngành'
+  if (normalized === 'INDIVIDUAL') return 'Cá nhân'
+  const humanized = humanizeDisciplineTag(scope)
+  if (humanized && humanized !== scope) return humanized
+  return displayLabel(scope)
+}
+
+function humanizeRequirementType(type: StudentGateRequirement['type']): string {
+  const raw = String(type ?? '').trim()
+  if (!raw) return 'Tài liệu'
+  const fromTag = humanizeDisciplineTag(raw)
+  if (fromTag && fromTag !== raw) return fromTag
+  return requirementTypeLabel(type)
+}
+
+function humanizeBranchName(branch: { scope: string; name: string }): string {
+  const rawName = branch.name?.trim()
+  if (rawName) {
+    const mapped = humanizeDisciplineTag(rawName)
+    if (mapped) return mapped
+  }
+  return humanizeDisciplineTag(branch.scope) || displayLabel(branch.scope)
+}
+
 export function formatStagePct(value: number): string {
   return `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(value)}%`
 }
 
 export function defenseReadinessLabel(status?: string | null, isReady?: boolean | null): string {
   if (isReady === false) return 'Chưa đủ điều kiện'
-  if (isReady === true) return 'Đủ điều kiện (dự kiến)'
+  if (isReady === true) return 'Đủ điều kiện'
   const normalized = status?.trim().toUpperCase()
-  if (normalized === 'READY' || normalized === 'ELIGIBLE' || normalized === 'PASSED') return 'Đủ điều kiện (dự kiến)'
+  if (normalized === 'READY' || normalized === 'ELIGIBLE' || normalized === 'PASSED') return 'Đủ điều kiện'
   if (normalized === 'BLOCKED' || normalized === 'NOT_READY' || normalized === 'INELIGIBLE') return 'Chưa đủ điều kiện'
   return 'Chưa đánh giá'
 }
@@ -110,6 +146,12 @@ export function canUploadGateRequirement(
   return { allowed: false, reason: 'Chỉ Trưởng nhóm' }
 }
 
+const SEVERITY_LABELS: Record<AnchoredComment['severity'], string> = {
+  INFO: 'Thông tin',
+  WARNING: 'Cần lưu ý',
+  CRITICAL: 'Nghiêm trọng',
+}
+
 interface StudentReviewTimelineProps {
   timeline: StudentReviewTimelineDto
   isLeader: boolean
@@ -128,9 +170,13 @@ interface StudentReviewTimelineProps {
   aside?: ReactNode
   /** Suppresses the standalone inline context header when parent page renders the canvas header. */
   hideContextHeader?: boolean
-  /** Optional external trigger counter to open the Defense Readiness modal from the parent header. */
+  /** Optional external trigger state to open the Defense Readiness modal from the parent header. */
   defenseModalOpen?: boolean
   onDefenseModalOpenChange?: (open: boolean) => void
+  /** Enables live anchored comments stream + composer inside the unified right feedback panel. */
+  enableAnchoredComments?: boolean
+  canCreateComment?: boolean
+  canResolveComments?: boolean
 }
 
 export function StudentReviewTimeline({
@@ -152,8 +198,12 @@ export function StudentReviewTimeline({
   hideContextHeader = false,
   defenseModalOpen,
   onDefenseModalOpenChange,
+  enableAnchoredComments = false,
+  canCreateComment = false,
+  canResolveComments = false,
 }: StudentReviewTimelineProps) {
   const isOversightViewer = viewerRole === 'staff' || viewerRole === 'lecturer'
+  const isStudentViewer = viewerRole === 'student'
   const [uncontrolledGateCode, setUncontrolledGateCode] = useState(timeline.currentGateCode || timeline.gates[0]?.code)
   const selectedGateCode = controlledGateCode && timeline.gates.some((g) => g.code === controlledGateCode)
     ? controlledGateCode
@@ -162,8 +212,11 @@ export function StudentReviewTimeline({
       : (timeline.currentGateCode || timeline.gates[0]?.code))
   const selectGate = (code: string) => {
     setUncontrolledGateCode(code)
+    setReqFilter('ALL')
+    setReqSearch('')
     onSelectedGateChange?.(code)
   }
+
   const [activeReqForSubmission, setActiveReqForSubmission] = useState<StudentGateRequirement | null>(null)
   const [uncontrolledDefenseModal, setUncontrolledDefenseModal] = useState(false)
   const showDefenseModal = defenseModalOpen !== undefined ? defenseModalOpen : uncontrolledDefenseModal
@@ -174,15 +227,76 @@ export function StudentReviewTimeline({
 
   const [submittingGate, setSubmittingGate] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
-  const [activeTab, setActiveTab] = useState<'requirements' | 'feedback' | 'revisions'>('requirements')
   const [reqSearch, setReqSearch] = useState('')
-  const [reqFilter, setReqFilter] = useState<'ALL' | 'MANDATORY' | 'ACTION_NEEDED' | 'ACCEPTED'>('ALL')
+  const [reqFilter, setReqFilter] = useState<'ALL' | 'MANDATORY' | 'ACTION_NEEDED' | 'ACCEPTED' | 'REVISIONS'>('ALL')
   const [downloadingTemplateId, setDownloadingTemplateId] = useState<number | null>(null)
   const [templateDownloadError, setTemplateDownloadError] = useState<string | null>(null)
   const [stageReviewSessions, setStageReviewSessions] = useState<StageReviewSessionDto[]>([])
   const [stageScheduleError, setStageScheduleError] = useState<string | null>(null)
   const [stageScheduleRetryKey, setStageScheduleRetryKey] = useState(0)
+
+  // Unified Right-Rail Anchored Comments state — strictly keyed by projectId:gateCode so switching
+  // gates never leaks previous gate items, drafts, notices, or late responses across scopes.
   const numericProjectId = Number(timeline.projectId)
+  const canLoadAnchoredComments = Boolean(enableAnchoredComments && Number.isInteger(numericProjectId) && numericProjectId > 0)
+  const selectedGate = timeline.gates.find((g) => g.code === selectedGateCode) || timeline.gates[0]
+  const activeGateCode = selectedGate?.code ?? ''
+  const commentsScopeKey = canLoadAnchoredComments && activeGateCode ? `${numericProjectId}:${activeGateCode}` : ''
+
+  const [commentsFetchState, setCommentsFetchState] = useState<{
+    scopeKey: string
+    status: 'ready' | 'error'
+    items: AnchoredComment[]
+    error: string | null
+  } | null>(null)
+  const [commentsRetrySeq, setCommentsRetrySeq] = useState(0)
+  const [draftsByScope, setDraftsByScope] = useState<
+    Record<string, { anchorRef: string; severity: 'INFO' | 'WARNING' | 'CRITICAL'; content: string }>
+  >({})
+  const [commentBusyScope, setCommentBusyScope] = useState<string | null>(null)
+  const [commentActionFeedback, setCommentActionFeedback] = useState<{
+    scopeKey: string
+    error: string | null
+    notice: string | null
+  } | null>(null)
+
+  const commentsFetchSeqRef = useRef(0)
+  const commentsAbortRef = useRef<AbortController | null>(null)
+  const mountedRef = useRef(true)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      commentsAbortRef.current?.abort()
+    }
+  }, [])
+
+  const activeCommentsFetch = commentsScopeKey && commentsFetchState?.scopeKey === commentsScopeKey ? commentsFetchState : null
+  const anchoredComments = activeCommentsFetch?.status === 'ready' ? activeCommentsFetch.items : []
+  const commentsLoading = Boolean(commentsScopeKey && !activeCommentsFetch)
+  const commentsError = activeCommentsFetch?.status === 'error' ? activeCommentsFetch.error : null
+  const activeDraft = (commentsScopeKey ? draftsByScope[commentsScopeKey] : undefined) ?? {
+    anchorRef: '',
+    severity: 'INFO' as const,
+    content: '',
+  }
+  const anchorRefInput = activeDraft.anchorRef
+  const commentSeverity = activeDraft.severity
+  const commentBody = activeDraft.content
+  const commentBusy = Boolean(commentsScopeKey && commentBusyScope === commentsScopeKey)
+  const commentActionError = commentsScopeKey && commentActionFeedback?.scopeKey === commentsScopeKey ? commentActionFeedback.error : null
+  const commentActionNotice = commentsScopeKey && commentActionFeedback?.scopeKey === commentsScopeKey ? commentActionFeedback.notice : null
+
+  const updateActiveDraft = useCallback(
+    (patch: Partial<{ anchorRef: string; severity: 'INFO' | 'WARNING' | 'CRITICAL'; content: string }>) => {
+      if (!commentsScopeKey) return
+      setDraftsByScope((prev) => {
+        const current = prev[commentsScopeKey] ?? { anchorRef: '', severity: 'INFO' as const, content: '' }
+        return { ...prev, [commentsScopeKey]: { ...current, ...patch } }
+      })
+    },
+    [commentsScopeKey],
+  )
 
   useEffect(() => {
     if (!Number.isInteger(numericProjectId) || numericProjectId <= 0 || typeof listStageReviewSessions !== 'function') {
@@ -209,6 +323,132 @@ export function StudentReviewTimeline({
     return () => controller.abort()
   }, [numericProjectId, stageScheduleRetryKey])
 
+  const fetchScopedComments = useCallback(async (projectId: number, gateCode: string, scopeKey: string) => {
+    commentsAbortRef.current?.abort()
+    const controller = new AbortController()
+    commentsAbortRef.current = controller
+    const seq = ++commentsFetchSeqRef.current
+    try {
+      const list = await listAnchoredComments(projectId, gateCode, controller.signal)
+      if (!mountedRef.current || controller.signal.aborted || seq !== commentsFetchSeqRef.current) return
+      setCommentsFetchState({
+        scopeKey,
+        status: 'ready',
+        items: Array.isArray(list) ? list : [],
+        error: null,
+      })
+    } catch (reason) {
+      if (!mountedRef.current || controller.signal.aborted || seq !== commentsFetchSeqRef.current) return
+      if (reason instanceof HttpError && reason.status === 404) {
+        setCommentsFetchState({ scopeKey, status: 'ready', items: [], error: null })
+      } else {
+        setCommentsFetchState({
+          scopeKey,
+          status: 'error',
+          items: [],
+          error: humanizeHttpError(reason, 'Chưa tải được nhận xét ghim theo tiêu chí.'),
+        })
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!commentsScopeKey || !activeGateCode) {
+      commentsAbortRef.current?.abort()
+      return
+    }
+    void fetchScopedComments(numericProjectId, activeGateCode, commentsScopeKey)
+    return () => {
+      commentsAbortRef.current?.abort()
+    }
+  }, [commentsScopeKey, numericProjectId, activeGateCode, commentsRetrySeq, fetchScopedComments])
+
+  const handleCreateAnchoredComment = async () => {
+    if (!commentsScopeKey || !activeGateCode || !anchorRefInput.trim() || !commentBody.trim()) return
+    const targetScopeKey = commentsScopeKey
+    const targetProjectId = numericProjectId
+    const targetGateCode = activeGateCode
+    const submittedAnchor = anchorRefInput.trim()
+    const submittedContent = commentBody.trim()
+    const submittedSeverity = isStudentViewer && commentSeverity === 'CRITICAL' ? 'WARNING' : commentSeverity
+
+    setCommentBusyScope(targetScopeKey)
+    setCommentActionFeedback({ scopeKey: targetScopeKey, error: null, notice: null })
+    // Invalidate any older in-flight GET so it cannot overwrite the upcoming mutation.
+    commentsAbortRef.current?.abort()
+    commentsFetchSeqRef.current++
+    try {
+      await createAnchoredComment(targetProjectId, targetGateCode, {
+        anchorRef: submittedAnchor,
+        severity: submittedSeverity,
+        content: submittedContent,
+      })
+      if (!mountedRef.current) return
+      setDraftsByScope((prev) => {
+        const current = prev[targetScopeKey]
+        if (!current) return prev
+        return { ...prev, [targetScopeKey]: { ...current, content: '' } }
+      })
+      setCommentActionFeedback({ scopeKey: targetScopeKey, error: null, notice: 'Đã gửi nhận xét ghim.' })
+      // Authoritative readback of comments + gate timeline so server-derived blockers stay synchronized.
+      await fetchScopedComments(targetProjectId, targetGateCode, targetScopeKey)
+      if (onReload) {
+        try {
+          await onReload()
+        } catch {
+          // Keep saved confirmation; timeline refresh is non-destructive.
+        }
+      }
+    } catch (reason) {
+      if (!mountedRef.current) return
+      setCommentActionFeedback({
+        scopeKey: targetScopeKey,
+        error: humanizeHttpError(reason, 'Không thể gửi nhận xét ghim.'),
+        notice: null,
+      })
+    } finally {
+      if (mountedRef.current) {
+        setCommentBusyScope((curr) => (curr === targetScopeKey ? null : curr))
+      }
+    }
+  }
+
+  const handleResolveAnchoredComment = async (commentId: number) => {
+    if (!commentsScopeKey || !activeGateCode) return
+    const targetScopeKey = commentsScopeKey
+    const targetProjectId = numericProjectId
+    const targetGateCode = activeGateCode
+
+    setCommentBusyScope(targetScopeKey)
+    setCommentActionFeedback({ scopeKey: targetScopeKey, error: null, notice: null })
+    commentsAbortRef.current?.abort()
+    commentsFetchSeqRef.current++
+    try {
+      await resolveAnchoredComment(targetProjectId, targetGateCode, commentId)
+      if (!mountedRef.current) return
+      setCommentActionFeedback({ scopeKey: targetScopeKey, error: null, notice: 'Đã đánh dấu xử lý nhận xét.' })
+      await fetchScopedComments(targetProjectId, targetGateCode, targetScopeKey)
+      if (onReload) {
+        try {
+          await onReload()
+        } catch {
+          // Non-destructive refresh failure leaves resolved state intact.
+        }
+      }
+    } catch (reason) {
+      if (!mountedRef.current) return
+      setCommentActionFeedback({
+        scopeKey: targetScopeKey,
+        error: humanizeHttpError(reason, 'Không thể đánh dấu đã xử lý nhận xét này.'),
+        notice: null,
+      })
+    } finally {
+      if (mountedRef.current) {
+        setCommentBusyScope((curr) => (curr === targetScopeKey ? null : curr))
+      }
+    }
+  }
+
   const handleDownloadTemplateDoc = async (docId: number, fallbackFileName?: string | null) => {
     setDownloadingTemplateId(docId)
     setTemplateDownloadError(null)
@@ -229,7 +469,6 @@ export function StudentReviewTimeline({
     }
   }
 
-  const selectedGate = timeline.gates.find((g) => g.code === selectedGateCode) || timeline.gates[0]
   const publishedStageSessions = useMemo(() => {
     if (!selectedGate) return []
     const targetCode = selectedGate.code.trim().toUpperCase()
@@ -247,13 +486,35 @@ export function StudentReviewTimeline({
     })
   }, [stageReviewSessions, selectedGate])
 
+  const revisionItems = useMemo(
+    () =>
+      (selectedGate?.requirements ?? []).filter(
+        (req) => req.verificationStatus === 'REJECTED'
+          || req.verificationStatus === 'QUARANTINED'
+          || (req.verificationStatus !== 'ACCEPTED' && Boolean(req.reviewerFeedback)),
+      ),
+    [selectedGate],
+  )
+
+  const effectiveReqFilter = reqFilter === 'REVISIONS' && revisionItems.length === 0 ? 'ALL' : reqFilter
+
   const filteredRequirements = useMemo(() => {
     const list = selectedGate?.requirements ?? []
     const needle = reqSearch.trim().toLowerCase()
     return list.filter((req) => {
-      if (reqFilter === 'MANDATORY' && !req.isMandatory) return false
-      if (reqFilter === 'ACTION_NEEDED' && !['PENDING', 'REJECTED', 'QUARANTINED'].includes(req.verificationStatus)) return false
-      if (reqFilter === 'ACCEPTED' && req.verificationStatus !== 'ACCEPTED') return false
+      if (effectiveReqFilter === 'MANDATORY' && !req.isMandatory) return false
+      if (effectiveReqFilter === 'ACTION_NEEDED' && !['PENDING', 'REJECTED', 'QUARANTINED'].includes(req.verificationStatus)) return false
+      if (effectiveReqFilter === 'ACCEPTED' && req.verificationStatus !== 'ACCEPTED') return false
+      if (
+        effectiveReqFilter === 'REVISIONS'
+        && !(
+          req.verificationStatus === 'REJECTED'
+          || req.verificationStatus === 'QUARANTINED'
+          || (req.verificationStatus !== 'ACCEPTED' && Boolean(req.reviewerFeedback))
+        )
+      ) {
+        return false
+      }
       if (!needle) return true
       return (
         req.title.toLowerCase().includes(needle)
@@ -261,27 +522,22 @@ export function StudentReviewTimeline({
         || (req.latestArtifact?.filename ?? '').toLowerCase().includes(needle)
       )
     })
-  }, [selectedGate, reqFilter, reqSearch])
+  }, [selectedGate, effectiveReqFilter, reqSearch])
 
   const submissionRequirement = selectedGate?.requirements.find((req) => req.id === activeReqForSubmission?.id) ?? null
   const completedGatesCount = timeline.gates.filter((g) => g.status === 'PASSED').length
   const totalGatesCount = timeline.gates.length
   const gateFeedbacks = (timeline.supervisorFeedbacks ?? []).filter((item) => item.gateCode === selectedGate?.code)
-  const revisionItems = (selectedGate?.requirements ?? []).filter(
-    (req) => req.verificationStatus === 'REJECTED'
-      || req.verificationStatus === 'QUARANTINED'
-      || (req.verificationStatus !== 'ACCEPTED' && Boolean(req.reviewerFeedback)),
-  )
+  const reviewerFeedbacks = selectedGate?.reviewerFeedbacks ?? []
 
-  const stageSelectorModifier = totalGatesCount <= 1
-    ? 'srt-stage-selector--1'
+  const stepperModifier = totalGatesCount <= 1
+    ? 'srt-stepper-rail--1'
     : totalGatesCount === 2
-      ? 'srt-stage-selector--2'
+      ? 'srt-stepper-rail--2'
       : totalGatesCount >= 4
-        ? 'srt-stage-selector--4'
+        ? 'srt-stepper-rail--4'
         : ''
 
-  const academicProgress = timeline.academicProgress
   const isDefenseReady = readiness?.isReady ?? timeline.isDefenseReady
   const isGateLocked = selectedGate?.status === 'PASSED' || selectedGate?.status === 'FAILED'
   const isCurrentGate = Boolean(selectedGate && selectedGate.code === timeline.currentGateCode)
@@ -295,6 +551,8 @@ export function StudentReviewTimeline({
   const submittedRound = selectedGate?.latestRoundNumber ?? (selectedGate?.latestPackageId ? 1 : null)
   const mandatoryReqs = (selectedGate?.requirements ?? []).filter((req) => req.isMandatory)
   const acceptedMandatoryCount = mandatoryReqs.filter((req) => req.verificationStatus === 'ACCEPTED').length
+  const actionNeededCount = (selectedGate?.requirements ?? []).filter((r) => ['PENDING', 'REJECTED', 'QUARANTINED'].includes(r.verificationStatus)).length
+  const acceptedTotalCount = (selectedGate?.requirements ?? []).filter((r) => r.verificationStatus === 'ACCEPTED').length
 
   const visibleBlockingReasons = useMemo(() => {
     if (!selectedGate) return []
@@ -327,41 +585,29 @@ export function StudentReviewTimeline({
   )
 
   const safeFlmUrl = toSafeExternalUrl(flmUrl)
+  const splitName = splitProjectDisplayTitle(timeline.projectName)
 
-  const getStatusBadge = (status: GateStatus) => {
+  const openCriticalCount = anchoredComments.filter((c) => c.severity === 'CRITICAL' && c.status === 'OPEN').length
+  const totalFeedbackCount = reviewerFeedbacks.length + gateFeedbacks.length + anchoredComments.length
+  const showUnifiedFeedbackPanel = Boolean(
+    selectedGate && (canLoadAnchoredComments || reviewerFeedbacks.length > 0 || gateFeedbacks.length > 0 || !aside),
+  )
+  const hasRightColumn = Boolean(showUnifiedFeedbackPanel || aside)
+
+  const getStageSegmentStatusMeta = (status: GateStatus, isCurrent: boolean) => {
     switch (status) {
       case 'PASSED':
-        return (
-          <span className="srt-pill srt-pill--success">
-            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>
-            Đã đạt
-          </span>
-        )
+        return { icon: 'check_circle', label: 'Đã đạt', tone: 'success' as const }
       case 'FAILED':
-        return (
-          <span className="srt-pill srt-pill--danger">
-            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">cancel</span>
-            Không đạt
-          </span>
-        )
+        return { icon: 'cancel', label: 'Không đạt', tone: 'danger' as const }
       case 'REVISION_REQUIRED':
-        return (
-          <span className="srt-pill srt-pill--danger">
-            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">priority_high</span>
-            Cần chỉnh sửa
-          </span>
-        )
+        return { icon: 'priority_high', label: 'Cần chỉnh sửa', tone: 'danger' as const }
       case 'IN_REVIEW':
-        return (
-          <span className="srt-pill srt-pill--primary">
-            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">schedule</span>
-            Đang thẩm định
-          </span>
-        )
+        return { icon: 'schedule', label: 'Đang thẩm định', tone: 'primary' as const }
       case 'PLANNED':
-        return <span className="srt-pill">Kế hoạch</span>
+        return { icon: isCurrent ? 'radio_button_checked' : 'radio_button_unchecked', label: isCurrent ? 'Mốc hiện tại' : 'Kế hoạch', tone: isCurrent ? ('primary' as const) : ('neutral' as const) }
       default:
-        return <span className="srt-pill">{gateStatusLabels[status] ?? 'Chưa xác định'}</span>
+        return { icon: 'lock', label: gateStatusLabels[status] ?? 'Chưa mở', tone: 'neutral' as const }
     }
   }
 
@@ -385,60 +631,20 @@ export function StudentReviewTimeline({
     }
   }
 
-  const roleLabel = viewerRole === 'staff'
-    ? 'Khoa / Bộ môn'
-    : viewerRole === 'lecturer'
-      ? 'Giảng viên hướng dẫn'
-      : isLeader
-        ? 'Trưởng nhóm'
-        : isAuthenticated
-          ? 'Thành viên nhóm'
-          : 'Chưa xác thực'
-
-  const hasPinnedFeedback = Boolean(
-    selectedGate && activeTab !== 'feedback' && (gateFeedbacks.length > 0 || (selectedGate.reviewerFeedbacks?.length ?? 0) > 0),
-  )
-  const hasRightColumn = Boolean(aside || hasPinnedFeedback)
-
   return (
     <div className="review-gates-surface min-w-0 space-y-5">
-      {/* Standalone lightweight context strip (rendered ONLY when used outside StudentReviewTimelinePage) */}
+      {/* Standalone compact context strip (rendered ONLY when used outside StudentReviewTimelinePage) */}
       {!hideContextHeader && (
         <div className="srt-standalone-strip">
-          <ul className="srt-meta-list" aria-label="Thông tin định danh">
-            <li><span className="srt-project-name">{timeline.projectName}</span></li>
+          <div className="srt-standalone-strip__left">
+            <span className="srt-project-name" title={splitName.fullTitle}>{splitName.shortTitle}</span>
             {timeline.effectivePolicyVersion && (
-              <li>
-                <span className="srt-pill srt-pill--success">
-                  Chính sách: v{timeline.effectivePolicyVersion} (Đã ban hành)
-                </span>
-              </li>
+              <span className="srt-pill srt-pill--success">
+                {/^v/i.test(timeline.effectivePolicyVersion)
+                  ? timeline.effectivePolicyVersion
+                  : `v${timeline.effectivePolicyVersion}`}
+              </span>
             )}
-            <li>
-              <span className="srt-pill">
-                {timeline.projectMode === 'SINGLE_MAJOR' ? 'Đơn ngành' : 'Liên ngành'}
-              </span>
-            </li>
-            <li>
-              <span className="srt-pill">
-                Vai trò: <strong className={isLeader || viewerRole === 'staff' ? 'text-primary' : 'text-ink'}>{roleLabel}</strong>
-              </span>
-            </li>
-            <li>
-              <span className="srt-pill" title="Tiến độ học vụ (chặng đã đạt)">
-                Học vụ: <strong className="text-ink">{academicProgress != null ? formatStagePct(academicProgress) : '—'}</strong> ({completedGatesCount}/{totalGatesCount})
-              </span>
-            </li>
-            {timeline.taskProgress != null && (
-              <li>
-                <span className="srt-pill" title="Tiến độ công việc">
-                  Công việc: <strong className="text-ink">{formatStagePct(timeline.taskProgress)}</strong>
-                </span>
-              </li>
-            )}
-          </ul>
-
-          <div className="ui-icon-group">
             <button
               type="button"
               onClick={() => setShowDefenseModal(true)}
@@ -454,6 +660,9 @@ export function StudentReviewTimeline({
               <span className="material-symbols-outlined" aria-hidden="true">gavel</span>
               <span>{defenseReadinessLabel(timeline.defenseReadinessStatus, isDefenseReady)}</span>
             </button>
+          </div>
+
+          <div className="ui-icon-group">
             {safeFlmUrl && (
               <a
                 href={safeFlmUrl}
@@ -478,27 +687,23 @@ export function StudentReviewTimeline({
         </div>
       )}
 
-      {/* Calm single-line permission notice ONLY when restricted */}
-      {!isAuthenticated ? (
+      {/* Unauthenticated deny-by-default notice (quiet compact bar — NO full-width yellow member banner!) */}
+      {!isAuthenticated && (
         <p className="srt-notice border border-hairline bg-card text-ink-soft">
           <span>
             <strong className="text-ink">Thông báo phân quyền:</strong> Chưa phát hiện phiên làm việc sinh viên hợp lệ. Quyền nộp hồ sơ chỉ dành cho sinh viên thuộc nhóm đồ án.
           </span>
         </p>
-      ) : viewerRole === 'student' && !isLeader ? (
-        <p className="srt-notice border border-status-warning-border bg-status-warning-bg text-status-warning-text">
-          <span className="inline-flex items-center gap-2">
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">info</span>
-            <span>Thành viên có thể nộp minh chứng cá nhân/ngành. Trưởng nhóm phụ trách gửi hồ sơ Chặng chính thức.</span>
-          </span>
-        </p>
-      ) : null}
+      )}
 
-      {/* Sleek 3-Segment Horizontal Stage Selector inside ONE Unified .ui-sheet */}
-      <section className="ui-sheet" aria-label="Danh sách các Chặng đánh giá">
-        <div className={`srt-stage-selector ${stageSelectorModifier}`}>
+      {/* Sleek Horizontal 3-Stage Stepper Capsule (Replaces 3 giant stacked cards + separate major row) */}
+      <section className="srt-stepper-capsule" aria-label="Danh sách các Chặng đánh giá">
+        <div className={`srt-stepper-rail ${stepperModifier}`} role="group" aria-label="Chọn Chặng đánh giá">
           {timeline.gates.map((gate) => {
             const isSelected = gate.code === selectedGateCode
+            const isCurrent = gate.code === timeline.currentGateCode
+            const meta = getStageSegmentStatusMeta(gate.status, isCurrent)
+            const stageLabel = formatStageCodeHeading(gate.code)
             return (
               <button
                 key={gate.gateInstanceId}
@@ -506,105 +711,131 @@ export function StudentReviewTimeline({
                 aria-pressed={isSelected}
                 data-status={gate.status}
                 onClick={() => selectGate(gate.code)}
-                className="srt-stage-tab"
+                className="srt-stepper-seg"
               >
-                <span className="srt-stage-tab__bar" aria-hidden="true" />
-                <div className="srt-stage-tab__top">
-                  <span className="srt-stage-tab__code">
-                    <span>{gate.code}</span>
-                    {gate.code === timeline.currentGateCode && (
-                      <span className="srt-pill srt-pill--primary font-sans">
-                        Mốc hiện tại
+                <div className="srt-stepper-seg__top">
+                  <span className={`srt-stepper-seg__indicator srt-stepper-seg__indicator--${meta.tone}`}>
+                    <span className="material-symbols-outlined" aria-hidden="true">{meta.icon}</span>
+                    <span className="srt-stepper-seg__code">{gate.code}</span>
+                    {stageLabel !== gate.code && (
+                      <span className="srt-stepper-seg__short">· {stageLabel}</span>
+                    )}
+                  </span>
+
+                  <span className="srt-stepper-seg__badges">
+                    {isCurrent && (
+                      <span className="srt-stepper-seg__current">Mốc hiện tại</span>
+                    )}
+                    {!(isCurrent && gate.status === 'PLANNED') && (
+                      <span className={`srt-stepper-seg__status srt-stepper-seg__status--${meta.tone}`}>
+                        {meta.label}
                       </span>
                     )}
                   </span>
-                  {getStatusBadge(gate.status)}
                 </div>
-                <h3 className="srt-stage-tab__title">{gate.title}</h3>
-                <div className="srt-stage-tab__foot">
-                  <span className="truncate">{formatGateWindow(gate.windowStart, gate.windowEnd)}</span>
-                  {gate.reviewEligibility === 'BLOCKED' && (
-                    <span className="shrink-0 font-semibold text-status-error-text">
-                      {gate.status === 'REVISION_REQUIRED' ? 'Chờ bản sửa' : 'Bị chặn'}
-                    </span>
-                  )}
-                </div>
+
+                <span className="srt-stepper-seg__title" title={gate.title}>
+                  {gate.title}
+                </span>
               </button>
             )
           })}
         </div>
 
-        {/* Inline interdisciplinary branch strip (zero V4 weight %) */}
-        {timeline.projectMode === 'INTERDISCIPLINARY' && timeline.disciplineProgress && timeline.disciplineProgress.length > 0 && (
-          <div className="srt-branch-bar">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="font-semibold text-ink">Phân nhánh liên ngành:</span>
-              {timeline.disciplineProgress.map((branch) => (
-                <span key={branch.scope} className="srt-pill">
-                  <span>{branch.name}:</span>
-                  <strong className="text-ink">{branch.progress != null ? `${branch.progress}%` : 'Đang cập nhật'}</strong>
-                </span>
-              ))}
+        {/* Integrated Compact Meta Ribbon: Active Stage Dates + Inline Major Progress Chips */}
+        {selectedGate && (
+          <div className="srt-stepper-meta">
+            <div className="srt-stepper-meta__left">
+              <span className="srt-stepper-meta__item">
+                <span className="material-symbols-outlined" aria-hidden="true">calendar_today</span>
+                <span>{formatGateWindow(selectedGate.windowStart, selectedGate.windowEnd)}</span>
+              </span>
+
+              <span className="srt-stepper-meta__sep" aria-hidden="true">·</span>
+
+              <strong
+                className={`srt-stepper-meta__verdict ${
+                  selectedGate.status === 'PASSED' || isGateFrozenInReview
+                    ? 'text-status-success-text'
+                    : selectedGate.status === 'REVISION_REQUIRED' && canSubmitSelectedGate
+                      ? 'text-status-warning-text'
+                      : selectedGate.reviewEligibility === 'BLOCKED'
+                        ? 'text-status-error-text'
+                        : 'text-status-success-text'
+                }`}
+              >
+                {selectedGate.status === 'PASSED'
+                  ? 'Đã hoàn tất'
+                  : isGateFrozenInReview
+                    ? 'Đã nộp · Chờ thẩm định'
+                    : selectedGate.status === 'REVISION_REQUIRED' && canSubmitSelectedGate
+                      ? 'Được nộp bản sửa'
+                      : selectedGate.reviewEligibility === 'BLOCKED'
+                        ? 'Đang bị chặn'
+                        : 'Sẵn sàng'}
+              </strong>
+
+              {totalGatesCount > 0 && (
+                <>
+                  <span className="srt-stepper-meta__sep" aria-hidden="true">·</span>
+                  <span className="srt-stepper-meta__progress">
+                    Đã đạt ({completedGatesCount}/{totalGatesCount})
+                    {timeline.taskProgress != null && (
+                      <> · Công việc <strong className="text-ink">{formatStagePct(timeline.taskProgress)}</strong></>
+                    )}
+                  </span>
+                </>
+              )}
             </div>
-            <span className="text-ink-muted">Chặng liên ngành đạt khi các chuyên ngành bắt buộc đều đạt.</span>
+
+            {timeline.projectMode === 'INTERDISCIPLINARY' && timeline.disciplineProgress && timeline.disciplineProgress.length > 0 && (
+              <div className="srt-stepper-meta__branches" aria-label="Tiến độ theo chuyên ngành">
+                {timeline.disciplineProgress.map((branch) => (
+                  <span
+                    key={branch.scope}
+                    className={`srt-branch-chip ${branch.progress != null && branch.progress >= 100 ? 'srt-branch-chip--done' : ''}`}
+                    title={branch.name}
+                  >
+                    <span>{humanizeBranchName(branch)}</span>
+                    <strong>{branch.progress != null ? `${branch.progress}%` : '—'}</strong>
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </section>
 
-      {/* Spacious Master-Detail Workbench (65/35, 20px gap) */}
-      <div className={hasRightColumn ? 'ui-workbench-grid' : 'min-w-0'}>
-        {/* Left 65%: Stage Session Banner + Evidence Table + Checklist */}
+      {/* Clean 2-Column Editorial Review Studio (minmax(0, 1fr) Evidence List / 340px Unified Feedback Stream) */}
+      <div className={hasRightColumn ? 'srt-studio-grid' : 'min-w-0'}>
+        {/* Left Column: Hồ sơ & Minh chứng Chặng */}
         <div className="srt-main-col">
           {selectedGate && (
-            <section className="ui-sheet" aria-label={`Chi tiết ${selectedGate.code}`}>
-              <div className="ui-sheet__bar">
-                <div className="ui-sheet__bar-group">
-                  <span className="srt-pill srt-pill--mono srt-pill--primary">
-                    {selectedGate.code}
-                  </span>
-                  <h2 className="ui-sheet__title truncate">{selectedGate.title}</h2>
-                  {getStatusBadge(selectedGate.status)}
+            <section className="srt-studio-card" aria-label={`Hồ sơ và minh chứng ${selectedGate.code}`}>
+              <div className="srt-studio-card__head">
+                <div className="srt-studio-card__title-group">
+                  <h2 className="srt-studio-card__title">
+                    Hồ sơ &amp; Minh chứng · {selectedGate.code}
+                  </h2>
+                  {mandatoryReqs.length > 0 && (
+                    <span className={`srt-pill ${acceptedMandatoryCount >= mandatoryReqs.length ? 'srt-pill--success' : ''}`}>
+                      {acceptedMandatoryCount}/{mandatoryReqs.length} bắt buộc đạt
+                    </span>
+                  )}
                 </div>
-                <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted tabular-nums">
-                  <span>{formatGateWindow(selectedGate.windowStart, selectedGate.windowEnd)}</span>
-                  <span aria-hidden="true">·</span>
-                  <strong
-                    className={
-                      selectedGate.status === 'PASSED' || isGateFrozenInReview
-                        ? 'text-status-success-text'
-                        : selectedGate.status === 'REVISION_REQUIRED' && canSubmitSelectedGate
-                          ? 'text-status-warning-text'
-                          : selectedGate.reviewEligibility === 'BLOCKED'
-                            ? 'text-status-error-text'
-                            : 'text-status-success-text'
-                    }
-                  >
-                    {selectedGate.status === 'PASSED'
-                      ? 'Đã hoàn tất'
-                      : isGateFrozenInReview
-                        ? 'Đã nộp · Chờ thẩm định'
-                        : selectedGate.status === 'REVISION_REQUIRED' && canSubmitSelectedGate
-                          ? 'Được nộp bản sửa'
-                          : selectedGate.reviewEligibility === 'BLOCKED'
-                            ? 'Đang bị chặn'
-                            : 'Sẵn sàng'}
-                  </strong>
-                </div>
+                {selectedGate.objective && (
+                  <p className="srt-studio-card__objective">{selectedGate.objective}</p>
+                )}
               </div>
 
-              {/* Contextual Session & Status Banners (only rendered when present) */}
-              {(selectedGate.objective
-                || stageScheduleError
+              {/* Contextual Session & Status Banners (only when active) */}
+              {(stageScheduleError
                 || publishedStageSessions.length > 0
                 || selectedGate.scheduledSession
                 || selectedGate.status === 'IN_REVIEW'
                 || (selectedGate.status === 'PLANNED' && visibleBlockingReasons.length === 0 && mandatoryReqs.length > 0 && mandatoryReqs.every((req) => Boolean(req.latestArtifact)))
                 || visibleBlockingReasons.length > 0) && (
                 <div className="srt-banner-stack">
-                  {selectedGate.objective && (
-                    <p className="m-0 text-sm text-ink-soft leading-relaxed">{selectedGate.objective}</p>
-                  )}
-
                   {stageScheduleError && (
                     <div
                       role="status"
@@ -622,7 +853,7 @@ export function StudentReviewTimeline({
                   )}
 
                   {publishedStageSessions.length > 0 && (
-                    <div className="space-y-2.5" aria-label="Lịch phiên đánh giá Chặng đã công bố">
+                    <div className="space-y-2" aria-label="Lịch phiên đánh giá Chặng đã công bố">
                       {publishedStageSessions.map((session) => {
                         const isOnline = session.mode?.trim().toUpperCase() === 'ONLINE'
                         const safeMeetingUrl = toSafeExternalUrl(session.meetingUrl)
@@ -736,11 +967,6 @@ export function StudentReviewTimeline({
                         <span className="material-symbols-outlined text-[18px]" aria-hidden="true">task_alt</span>
                         Đã gửi gói hồ sơ thẩm định{submittedRound ? ` Vòng ${submittedRound}` : ''} — đang chờ Hội đồng Phản biện duyệt.
                       </span>
-                      {mandatoryReqs.length > 0 && (
-                        <span className="srt-pill srt-pill--success">
-                          {acceptedMandatoryCount}/{mandatoryReqs.length} bắt buộc đạt
-                        </span>
-                      )}
                     </div>
                   )}
 
@@ -787,466 +1013,330 @@ export function StudentReviewTimeline({
                 </div>
               )}
 
-              {/* Clean Segmented Inner Tabs */}
-              <div className="srt-subtabs-bar mt-3">
-                <div role="tablist" aria-label="Nội dung Chặng đánh giá" className="srt-segments">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'requirements'}
-                    onClick={() => setActiveTab('requirements')}
-                    className="srt-segment"
-                  >
-                    Yêu cầu &amp; Minh chứng ({selectedGate.requirements.length})
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'feedback'}
-                    onClick={() => setActiveTab('feedback')}
-                    className="srt-segment"
-                  >
-                    Phản hồi ({gateFeedbacks.length + (selectedGate.reviewerFeedbacks?.length ?? 0)})
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'revisions'}
-                    onClick={() => setActiveTab('revisions')}
-                    className="srt-segment"
-                  >
-                    <span>Cần chỉnh sửa</span>
+              {/* ONE Single Flat Toolbar Row (NO box-inside-tab-inside-box!) */}
+              {selectedGate.requirements.length > 0 && (
+                <div className="srt-flat-toolbar">
+                  <div className="srt-filter-pills" role="tablist" aria-label="Lọc danh mục minh chứng">
+                    {([
+                      ['ALL', 'Tất cả', selectedGate.requirements.length],
+                      ['MANDATORY', 'Bắt buộc', mandatoryReqs.length],
+                      ['ACTION_NEEDED', 'Cần xử lý', actionNeededCount],
+                      ['ACCEPTED', 'Đã duyệt', acceptedTotalCount],
+                    ] as const).map(([key, label, count]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        role="tab"
+                        aria-selected={effectiveReqFilter === key}
+                        onClick={() => setReqFilter(key)}
+                        className="srt-filter-pill"
+                      >
+                        <span>{label}</span>
+                        <span className="srt-filter-pill__count">{count}</span>
+                      </button>
+                    ))}
+
                     {revisionItems.length > 0 && (
-                      <span className="rounded-full bg-status-error-bg px-1.5 text-xs font-bold text-status-error-text border border-status-error-border">
-                        {revisionItems.length}
-                      </span>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={effectiveReqFilter === 'REVISIONS'}
+                        onClick={() => setReqFilter('REVISIONS')}
+                        className="srt-filter-pill srt-filter-pill--danger"
+                      >
+                        <span>Cần chỉnh sửa</span>
+                        <span className="srt-filter-pill__count">{revisionItems.length}</span>
+                      </button>
                     )}
-                  </button>
+                  </div>
+
+                  <div className="srt-toolbar-end">
+                    {(effectiveReqFilter !== 'ALL' || Boolean(reqSearch.trim())) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReqFilter('ALL')
+                          setReqSearch('')
+                        }}
+                        className="srt-clear-filter-btn"
+                      >
+                        Xóa bộ lọc
+                      </button>
+                    )}
+
+                    {selectedGate.requirements.length > 1 && (
+                      <div className="srt-inline-search">
+                        <span className="material-symbols-outlined srt-inline-search__icon" aria-hidden="true">search</span>
+                        <input
+                          type="search"
+                          value={reqSearch}
+                          onChange={(e) => setReqSearch(e.target.value)}
+                          placeholder="Tìm minh chứng..."
+                          aria-label="Tìm minh chứng"
+                        />
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
 
-              {/* TAB 1: YÊU CẦU & MINH CHỨNG */}
-              {activeTab === 'requirements' && (
-                <div>
-                  <h4 className="sr-only">
-                    Danh mục Minh chứng Học thuật ({selectedGate.requirements.length} yêu cầu)
-                  </h4>
-
-                  {selectedGate.requirements.length > 1 && (
-                    <div className="border-b border-hairline px-5 py-3">
-                      <FilterToolbar
-                        embedded
-                        tabs={[
-                          { value: 'ALL', label: 'Tất cả', count: selectedGate.requirements.length },
-                          { value: 'MANDATORY', label: 'Bắt buộc', count: selectedGate.requirements.filter((r) => r.isMandatory).length },
-                          { value: 'ACTION_NEEDED', label: 'Cần nộp / sửa', count: selectedGate.requirements.filter((r) => ['PENDING', 'REJECTED'].includes(r.verificationStatus)).length },
-                          { value: 'ACCEPTED', label: 'Đã chấp thuận', count: selectedGate.requirements.filter((r) => r.verificationStatus === 'ACCEPTED').length },
-                        ]}
-                        activeTab={reqFilter}
-                        onTabChange={(v) => setReqFilter(v as typeof reqFilter)}
-                        search={reqSearch}
-                        onSearchChange={setReqSearch}
-                        searchPlaceholder="Tìm tên yêu cầu minh chứng…"
-                        hasActiveFilters={reqFilter !== 'ALL' || Boolean(reqSearch.trim())}
-                        onClearAll={() => { setReqFilter('ALL'); setReqSearch('') }}
-                        resultSummary={`Hiển thị ${filteredRequirements.length} / ${selectedGate.requirements.length} yêu cầu`}
-                      />
-                    </div>
+              {/* Breathable Modern Evidence Studio Rows (semantic list rows) */}
+              {filteredRequirements.length === 0 ? (
+                <div className="ui-empty-calm">
+                  <span className="material-symbols-outlined" aria-hidden="true">inventory_2</span>
+                  <span>
+                    {selectedGate.requirements.length === 0
+                      ? 'Chặng này chưa có yêu cầu minh chứng nào.'
+                      : 'Không có yêu cầu minh chứng khớp bộ lọc.'}
+                  </span>
+                  {selectedGate.requirements.length > 0 && (effectiveReqFilter !== 'ALL' || Boolean(reqSearch.trim())) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReqFilter('ALL')
+                        setReqSearch('')
+                      }}
+                      className="srt-clear-filter-btn"
+                    >
+                      Xóa bộ lọc
+                    </button>
                   )}
+                </div>
+              ) : (
+                <ul className="srt-evidence-list" aria-label="Danh mục minh chứng Chặng">
+                  {filteredRequirements.map((req) => {
+                    const verifications = req.verifications ?? []
+                    const acceptedCount = verifications.filter((v) => v.decision === 'ACCEPTED').length
+                    const rejectedCount = verifications.filter((v) => v.decision === 'REJECTED').length
+                    const requiredCount = req.requiredReviewerCount ?? ((req.scope === 'COMMON' || req.scope === 'INTEGRATION') && timeline.projectMode === 'INTERDISCIPLINARY' ? 2 : 1)
+                    const isPartialApproval = requiredCount > 1 && req.verificationStatus === 'SUBMITTED' && acceptedCount > 0 && acceptedCount < requiredCount
+                    const artifact = req.latestArtifact
+                    const requiresLink = req.type === 'LINK' || req.type === 'EXTERNAL_LINK'
+                    const isLegacyFileOnLinkReq = Boolean(artifact && !isLinkArtifact(artifact) && requiresLink && artifact.downloadUrl && (artifact.sizeBytes ?? 0) > 0)
+                    const isBrokenLinkArtifact = Boolean(
+                      artifact
+                      && (isLinkArtifact(artifact) || (requiresLink && !isLegacyFileOnLinkReq))
+                      && !safeEvidenceLink(artifact.linkUrl ?? artifact.filename),
+                    )
+                    const scopeTag = humanizeScopeLabel(req.scope)
+                    const typeTag = humanizeRequirementType(req.type)
 
-                  <div role="region" aria-label="Danh mục minh chứng, có thể cuộn ngang" tabIndex={0} className="ui-table-wrap">
-                    <Table className="ui-table srt-evidence-table">
-                      <TableHead>
-                        <tr>
-                          <th>Yêu cầu minh chứng</th>
-                          <th>Phạm vi</th>
-                          <th>Trạng thái</th>
-                          <th>Phiên bản đã nộp</th>
-                          <th className="ui-table__actions-col">Thao tác</th>
-                        </tr>
-                      </TableHead>
-                      <tbody>
-                        {filteredRequirements.length === 0 ? (
-                          <tr>
-                            <td colSpan={5} className="py-10 text-center text-sm text-ink-muted">
-                              Không có yêu cầu minh chứng khớp bộ lọc.
-                            </td>
-                          </tr>
-                        ) : filteredRequirements.map((req) => {
-                          const verifications = req.verifications ?? []
-                          const acceptedCount = verifications.filter((v) => v.decision === 'ACCEPTED').length
-                          const rejectedCount = verifications.filter((v) => v.decision === 'REJECTED').length
-                          const requiredCount = req.requiredReviewerCount ?? ((req.scope === 'COMMON' || req.scope === 'INTEGRATION') && timeline.projectMode === 'INTERDISCIPLINARY' ? 2 : 1)
-                          const isPartialApproval = requiredCount > 1 && req.verificationStatus === 'SUBMITTED' && acceptedCount > 0 && acceptedCount < requiredCount
-                          const artifact = req.latestArtifact
-                          const requiresLink = req.type === 'LINK' || req.type === 'EXTERNAL_LINK'
-                          const isLegacyFileOnLinkReq = Boolean(artifact && !isLinkArtifact(artifact) && requiresLink && artifact.downloadUrl && (artifact.sizeBytes ?? 0) > 0)
-                          const isBrokenLinkArtifact = Boolean(
-                            artifact
-                            && (isLinkArtifact(artifact) || (requiresLink && !isLegacyFileOnLinkReq))
-                            && !safeEvidenceLink(artifact.linkUrl ?? artifact.filename),
-                          )
+                    return (
+                      <li
+                        key={req.id}
+                        aria-label={req.title}
+                        data-status={req.verificationStatus}
+                        className="srt-evidence-row"
+                      >
+                        <div className="srt-evidence-row__main">
+                          {/* Row 1: Requirement Title + Required Dot + Humanized Scope/Type Tags */}
+                          <div className="srt-evidence-row__headline">
+                            {req.isMandatory && (
+                              <span
+                                className="srt-mandatory-dot"
+                                title="Minh chứng bắt buộc"
+                                aria-label="Bắt buộc"
+                              />
+                            )}
+                            <span className="srt-req-title">{req.title}</span>
 
-                          return (
-                            <tr key={req.id}>
-                              <td className="max-w-[320px]">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <span className="srt-req-title">{req.title}</span>
-                                  {req.isMandatory && (
-                                    <span className="srt-pill srt-pill--primary">Bắt buộc</span>
-                                  )}
-                                </div>
-                                <span className="srt-req-code">{formatRequirementCode(req.code)}</span>
+                            <div className="srt-tag-group">
+                              <span className="srt-soft-tag">{scopeTag}</span>
+                              {typeTag !== scopeTag && (
+                                <span className="srt-soft-tag srt-soft-tag--subtle">{typeTag}</span>
+                              )}
+                              {req.scope === 'INDIVIDUAL' && req.targetStudentName && (
+                                <span className="srt-soft-tag srt-soft-tag--subtle">{req.targetStudentName}</span>
+                              )}
+                              {req.templateDocumentId && (
+                                <button
+                                  type="button"
+                                  disabled={downloadingTemplateId === req.templateDocumentId}
+                                  onClick={() => void handleDownloadTemplateDoc(req.templateDocumentId!, req.templateDocumentFileName)}
+                                  className="srt-template-btn"
+                                >
+                                  <span className="material-symbols-outlined text-[15px]" aria-hidden="true">description</span>
+                                  <span>
+                                    {downloadingTemplateId === req.templateDocumentId
+                                      ? 'Đang tải…'
+                                      : `Tải mẫu${req.templateDocumentTitle ? `: ${req.templateDocumentTitle}` : ''}`}
+                                  </span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
 
-                                {req.templateDocumentId && (
-                                  <button
-                                    type="button"
-                                    disabled={downloadingTemplateId === req.templateDocumentId}
-                                    onClick={() => void handleDownloadTemplateDoc(req.templateDocumentId!, req.templateDocumentFileName)}
-                                    className="srt-template-btn"
-                                  >
-                                    <span className="material-symbols-outlined text-[15px]" aria-hidden="true">description</span>
-                                    <span>
-                                      {downloadingTemplateId === req.templateDocumentId
-                                        ? 'Đang tải…'
-                                        : `Tải mẫu${req.templateDocumentTitle ? `: ${req.templateDocumentTitle}` : ''}`}
-                                    </span>
-                                  </button>
-                                )}
-                                {templateDownloadError && downloadingTemplateId === null && req.templateDocumentId && (
-                                  <p role="alert" className="mt-1 text-xs text-status-error-text">{templateDownloadError}</p>
-                                )}
+                          {templateDownloadError && downloadingTemplateId === null && req.templateDocumentId && (
+                            <p role="alert" className="m-0 text-xs text-status-error-text">{templateDownloadError}</p>
+                          )}
 
-                                {verifications.length > 0 ? (
-                                  <ul className="mt-2 space-y-1.5" aria-label="Nhận xét của từng phản biện">
+                          {/* Row 2: Latest Artifact Pill */}
+                          {artifact ? (
+                            <div className="srt-artifact-block">
+                              <div className="srt-artifact-pill" title={artifact.linkUrl ?? artifact.filename}>
+                                <span className="material-symbols-outlined srt-artifact-pill__icon" aria-hidden="true">
+                                  {isLinkArtifact(artifact) ? 'link' : 'attach_file'}
+                                </span>
+                                <span className="srt-artifact-pill__ver">v{artifact.version}</span>
+                                <span className="srt-artifact-pill__name">{evidenceArtifactLabel(artifact)}</span>
+                                <span className="srt-artifact-pill__sep" aria-hidden="true">·</span>
+                                <span className="srt-artifact-pill__meta">
+                                  {dateTimeLabel(artifact.submittedAt)} · {formatSubmitter(artifact.submittedBy, artifact.submittedByName)}
+                                </span>
+                              </div>
+
+                              {artifact.notes && (
+                                <p className="srt-artifact-notes">&ldquo;{artifact.notes}&rdquo;</p>
+                              )}
+
+                              {artifact.scanStatus && artifact.scanStatus !== 'READY' && (
+                                <p
+                                  role={artifact.scanStatus === 'QUARANTINED' ? 'alert' : 'status'}
+                                  className={`srt-artifact-alert ${
+                                    artifact.scanStatus === 'QUARANTINED'
+                                      ? 'srt-artifact-alert--danger'
+                                      : 'srt-artifact-alert--warning'
+                                  }`}
+                                >
+                                  Bảo mật: {displayLabel(artifact.scanStatus)}
+                                  {artifact.scanDetails ? ` — ${artifact.scanDetails}` : ''}
+                                </p>
+                              )}
+
+                              {!artifact.downloadUrl && !isLinkArtifact(artifact) && !requiresLink && (
+                                <p className="m-0 text-xs text-ink-muted">Chưa có tệp được lưu để tải.</p>
+                              )}
+                              {isLegacyFileOnLinkReq && (
+                                <p className="m-0 text-xs font-medium text-status-warning-text">
+                                  Cần nộp phiên bản mới bằng đường dẫn HTTPS hợp lệ.
+                                </p>
+                              )}
+                              {isBrokenLinkArtifact && (
+                                req.verificationStatus === 'ACCEPTED' ? (
+                                  <p className="m-0 text-xs text-ink-muted italic">Đã được hội đồng xác nhận trực tiếp.</p>
+                                ) : (
+                                  <p role="alert" className="m-0 text-xs text-status-error-text">Liên kết không hợp lệ (chỉ hỗ trợ HTTPS).</p>
+                                )
+                              )}
+                            </div>
+                          ) : (
+                            <p className="srt-no-artifact">Chưa có phiên bản minh chứng nào được tải lên</p>
+                          )}
+
+                          {/* Row 3: Compact Inline Reviewer Verdict Chips + Distinct Requirement-Level Revision Feedback */}
+                          {(() => {
+                            const rawReqFeedback = req.reviewerFeedback?.trim() ?? ''
+                            const hasDistinctReqFeedback = Boolean(
+                              rawReqFeedback
+                              && !verifications.some((v) => {
+                                const vf = v.feedback?.trim()
+                                if (!vf) return false
+                                return vf === rawReqFeedback || rawReqFeedback.includes(vf)
+                              }),
+                            )
+
+                            return (
+                              <>
+                                {verifications.length > 0 && (
+                                  <ul className="srt-verdict-list" aria-label="Nhận xét của từng phản biện">
                                     {verifications.map((ver) => {
                                       const accepted = ver.decision === 'ACCEPTED'
                                       const rejected = ver.decision === 'REJECTED'
+                                      const decisionText = accepted
+                                        ? 'Chấp thuận'
+                                        : rejected
+                                          ? 'Yêu cầu sửa'
+                                          : displayLabel(ver.decision)
                                       return (
                                         <li
                                           key={`${ver.assignmentId}-${ver.reviewerId}`}
-                                          className={`rounded-lg border px-2.5 py-1.5 text-xs ${
+                                          className={`srt-verdict-chip ${
                                             accepted
-                                              ? 'border-status-success-border bg-status-success-bg text-status-success-text'
+                                              ? 'srt-verdict-chip--accepted'
                                               : rejected
-                                                ? 'border-status-error-border bg-status-error-bg text-status-error-text'
-                                                : 'border-hairline bg-canvas text-ink-soft'
+                                                ? 'srt-verdict-chip--rejected'
+                                                : ''
                                           }`}
                                         >
-                                          <div className="flex flex-wrap items-center justify-between gap-1">
-                                            <strong className="font-semibold">[{ver.reviewerName}]</strong>
-                                            <span>{accepted ? 'Chấp thuận' : rejected ? 'Yêu cầu sửa' : ver.decision}</span>
-                                          </div>
-                                          {ver.feedback && <p className="mt-0.5 text-sm leading-snug">{ver.feedback}</p>}
+                                          <span className="material-symbols-outlined srt-verdict-chip__icon" aria-hidden="true">
+                                            {accepted ? 'check' : rejected ? 'close' : 'info'}
+                                          </span>
+                                          <strong className="srt-verdict-chip__name">{ver.reviewerName}</strong>
+                                          <span aria-hidden="true">·</span>
+                                          <span className="srt-verdict-chip__decision">{decisionText}</span>
+                                          {ver.feedback && (
+                                            <>
+                                              <span aria-hidden="true">·</span>
+                                              <span className="srt-verdict-chip__note">{ver.feedback}</span>
+                                            </>
+                                          )}
                                         </li>
                                       )
                                     })}
                                   </ul>
-                                ) : req.reviewerFeedback ? (
-                                  <p
-                                    className={`mt-2 rounded-lg border px-2.5 py-1.5 text-xs ${
+                                )}
+
+                                {hasDistinctReqFeedback && (
+                                  <div
+                                    className={`srt-verdict-chip ${
                                       req.verificationStatus === 'ACCEPTED'
-                                        ? 'border-status-success-border bg-status-success-bg text-status-success-text'
+                                        ? 'srt-verdict-chip--accepted'
                                         : req.verificationStatus === 'REJECTED'
-                                          ? 'border-status-error-border bg-status-error-bg text-status-error-text'
-                                          : 'border-hairline bg-canvas text-ink-soft'
+                                          ? 'srt-verdict-chip--rejected'
+                                          : ''
                                     }`}
                                   >
-                                    <strong>Nhận xét:</strong> {req.reviewerFeedback}
-                                  </p>
-                                ) : null}
-                              </td>
-
-                              <td className="whitespace-nowrap">
-                                <span className="srt-pill">{requirementTypeLabel(req.type)}</span>
-                                <span className="block mt-1 text-xs text-ink-muted">{displayLabel(req.scope)}</span>
-                              </td>
-
-                              <td>
-                                {isPartialApproval ? (
-                                  <div className="space-y-1">
-                                    <span className="srt-pill srt-pill--warning">
-                                      {acceptedCount}/{requiredCount} đã duyệt
+                                    <span className="material-symbols-outlined srt-verdict-chip__icon" aria-hidden="true">
+                                      {req.verificationStatus === 'ACCEPTED' ? 'check' : req.verificationStatus === 'REJECTED' ? 'priority_high' : 'chat_bubble_outline'}
                                     </span>
-                                    <span className="block text-xs text-ink-muted">Chờ phản biện còn lại</span>
+                                    <strong className="srt-verdict-chip__name">Nhận xét:</strong>
+                                    <span className="srt-verdict-chip__note">{rawReqFeedback}</span>
                                   </div>
-                                ) : requiredCount > 1 && req.verificationStatus === 'ACCEPTED' ? (
-                                  <span className="srt-pill srt-pill--success">
-                                    Chấp thuận ({acceptedCount}/{requiredCount})
-                                  </span>
-                                ) : requiredCount > 1 && req.verificationStatus === 'REJECTED' ? (
-                                  <div className="space-y-1">
-                                    {getVerificationBadge(req.verificationStatus, selectedGate.status)}
-                                    <span className="block text-xs text-ink-muted">
-                                      {acceptedCount} đạt · {rejectedCount} sửa
-                                    </span>
-                                  </div>
-                                ) : (
-                                  getVerificationBadge(req.verificationStatus, selectedGate.status)
                                 )}
-                              </td>
+                              </>
+                            )
+                          })()}
+                        </div>
 
-                              <td className="max-w-[260px]">
-                                {artifact ? (
-                                  <div className="space-y-1">
-                                    <strong className="block break-words text-sm font-medium text-ink" title={artifact.linkUrl ?? artifact.filename}>
-                                      v{artifact.version}: {evidenceArtifactLabel(artifact)}
-                                    </strong>
-                                    <div className="text-xs text-ink-muted tabular-nums">
-                                      {dateTimeLabel(artifact.submittedAt)} · {formatSubmitter(artifact.submittedBy, artifact.submittedByName)}
-                                    </div>
-                                    {artifact.notes && (
-                                      <div className="text-xs text-ink-muted italic line-clamp-2">&ldquo;{artifact.notes}&rdquo;</div>
-                                    )}
-                                    {artifact.scanStatus && artifact.scanStatus !== 'READY' && (
-                                      <div
-                                        role={artifact.scanStatus === 'QUARANTINED' ? 'alert' : 'status'}
-                                        className={`rounded-md border px-2 py-1 text-xs font-medium ${
-                                          artifact.scanStatus === 'QUARANTINED'
-                                            ? 'border-status-error-border bg-status-error-bg text-status-error-text'
-                                            : 'border-status-warning-border bg-status-warning-bg text-status-warning-text'
-                                        }`}
-                                      >
-                                        Bảo mật: {displayLabel(artifact.scanStatus)}
-                                        {artifact.scanDetails ? ` — ${artifact.scanDetails}` : ''}
-                                      </div>
-                                    )}
-                                    {!artifact.downloadUrl && !isLinkArtifact(artifact) && !requiresLink && (
-                                      <p className="text-xs text-ink-muted">Chưa có tệp được lưu để tải.</p>
-                                    )}
-                                    {isLegacyFileOnLinkReq && (
-                                      <p className="text-xs font-medium text-status-warning-text">
-                                        Cần nộp phiên bản mới bằng đường dẫn HTTPS hợp lệ.
-                                      </p>
-                                    )}
-                                    {isBrokenLinkArtifact && (
-                                      req.verificationStatus === 'ACCEPTED' ? (
-                                        <p className="text-xs text-ink-muted italic">Đã được hội đồng xác nhận trực tiếp.</p>
-                                      ) : (
-                                        <p role="alert" className="text-xs text-status-error-text">Liên kết không hợp lệ (chỉ hỗ trợ HTTPS).</p>
-                                      )
-                                    )}
-                                  </div>
-                                ) : (
-                                  <span className="text-sm text-ink-muted">Chưa có tệp</span>
-                                )}
-                              </td>
-
-                              <td className="ui-table__actions-col">
-                                <div className="srt-action-cell">
-                                  {artifact && artifact.scanStatus !== 'QUARANTINED' && (
-                                    <EvidenceDownloadButton
-                                      compact
-                                      projectId={timeline.projectId}
-                                      gateCode={selectedGate.code}
-                                      requirement={req}
-                                    />
-                                  )}
-
-                                  {req.verificationStatus === 'ACCEPTED' && selectedGate.status !== 'REVISION_REQUIRED' ? (
-                                    <span className="srt-pill srt-pill--success">
-                                      <span className="material-symbols-outlined text-[14px]" aria-hidden="true">check</span>
-                                      Đã duyệt
-                                    </span>
-                                  ) : (() => {
-                                    const isRevision = selectedGate.status === 'REVISION_REQUIRED' || req.verificationStatus === 'REJECTED'
-                                    const uploadCheck = canUploadGateRequirement(req, {
-                                      isAuthenticated,
-                                      isLeader,
-                                      currentUserId,
-                                      currentUserMajorId,
-                                      gateStatus: selectedGate.status,
-                                      isCurrentGate,
-                                    })
-                                    const capabilityAllowed = isGateFrozenInReview
-                                      ? false
-                                      : req.scope === 'COMMON'
-                                        ? canSubmitSelectedGate
-                                        : uploadCheck.allowed && !isGateLocked && selectedGate.status !== 'LOCKED'
-                                    const canUploadThis = uploadCheck.allowed && capabilityAllowed
-                                    const reasonLabel = isGateFrozenInReview
-                                      ? `Đã đóng băng Vòng ${submittedRound ?? 1}`
-                                      : (uploadCheck.reason || timeline.capabilities?.blockingReasons?.[0])
-
-                                    if (!canUploadThis) {
-                                      if (isOversightViewer) {
-                                        return <span className="text-xs font-medium text-ink-muted">Chỉ xem</span>
-                                      }
-                                      return (
-                                        <div className="flex flex-col items-end gap-1">
-                                          <button
-                                            type="button"
-                                            disabled
-                                            aria-disabled="true"
-                                            aria-describedby={`member-only-notice-${req.id}`}
-                                            title={reasonLabel || 'Hồ sơ hiện bị khóa nộp'}
-                                            className="srt-action-btn srt-action-btn--disabled"
-                                          >
-                                            {isRevision ? 'Nộp bản sửa' : artifact ? 'Nộp lại' : 'Nộp tài liệu'}
-                                          </button>
-                                          <span
-                                            id={`member-only-notice-${req.id}`}
-                                            className="max-w-[180px] truncate text-right text-xs text-ink-muted"
-                                            title={reasonLabel || undefined}
-                                          >
-                                            {reasonLabel || 'Bị chặn nộp'}
-                                          </span>
-                                        </div>
-                                      )
-                                    }
-
-                                    return (
-                                      <button
-                                        type="button"
-                                        onClick={() => setActiveReqForSubmission(req)}
-                                        className={`srt-action-btn ${isRevision ? 'srt-action-btn--danger' : 'srt-action-btn--primary'}`}
-                                      >
-                                        {req.scope === 'INDIVIDUAL'
-                                          ? (isRevision ? 'Tải bản sửa' : 'Tải bản nháp')
-                                          : (isRevision ? 'Nộp bản sửa' : artifact ? 'Nộp lại' : 'Nộp tài liệu')}
-                                      </button>
-                                    )
-                                  })()}
-                                </div>
-                              </td>
-                            </tr>
-                          )
-                        })}
-                      </tbody>
-                    </Table>
-                  </div>
-
-                  {onSubmitForReview && !isGateLocked && (!isOversightViewer || isGateFrozenInReview) && (
-                    <div className="srt-sheet-footer">
-                      {isGateFrozenInReview ? (
-                        <span className="inline-flex items-center gap-2 text-sm font-semibold text-status-success-text">
-                          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">lock</span>
-                          Đã gửi hồ sơ thẩm định{submittedRound ? ` Vòng ${submittedRound}` : ''} — chờ Hội đồng duyệt.
-                        </span>
-                      ) : (
-                        <>
-                          <span className="text-sm text-ink-muted">
-                            Kiểm tra đủ tệp bắt buộc trước khi gửi thẩm định.
-                          </span>
-                          <div className="flex flex-wrap items-center gap-3">
-                            {submitError && <p role="alert" className="text-sm text-status-error-text">{submitError}</p>}
-                            <button
-                              type="button"
-                              disabled={!canSubmitSelectedGate || submittingGate || selectedGate.requirements.some((req) => req.isMandatory && !req.latestArtifact)}
-                              className="srt-submit-gate-btn"
-                              onClick={async () => {
-                                setSubmittingGate(true); setSubmitError(null)
-                                try { await onSubmitForReview(selectedGate.code) }
-                                catch (err) { setSubmitError(humanizeHttpError(err, 'Không thể gửi hồ sơ thẩm định.')) }
-                                finally { setSubmittingGate(false) }
-                              }}
-                            >
-                              {submittingGate
-                                ? 'Đang gửi...'
-                                : selectedGate.status === 'REVISION_REQUIRED'
-                                  ? `Gửi lại hồ sơ thẩm định (Vòng ${(selectedGate.latestRoundNumber ?? 1) + 1})`
-                                  : 'Gửi hồ sơ thẩm định'}
-                            </button>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* TAB 2: PHẢN HỒI ĐÃ NHẬN */}
-              {activeTab === 'feedback' && (
-                <div>
-                  {(selectedGate.reviewerFeedbacks?.length ?? 0) > 0 && (
-                    <div>
-                      <div className="border-b border-hairline bg-table-header-bg px-5 py-2.5 text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                        Kết luận Hội đồng Phản biện · {selectedGate.code}
-                      </div>
-                      <ul className="srt-feedback-list">
-                        {selectedGate.reviewerFeedbacks!.map((item, index) => (
-                          <li key={`${item.reviewerId}-${item.decidedAt ?? index}-${index}`} className="srt-feedback-item">
-                            <div className="srt-feedback-item__head">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-semibold text-ink">{item.reviewerName}</span>
-                                {item.roundNumber != null && <span className="srt-pill">Vòng {item.roundNumber}</span>}
-                                {item.decision && (
-                                  <span className="srt-pill">
-                                    {gateStatusLabels[item.decision as GateStatus] ?? displayLabel(item.decision)}
-                                  </span>
-                                )}
+                        {/* Right Column: Status Pill + Icon-Only Preview/Download + Submit CTA */}
+                        <div className="srt-evidence-row__actions">
+                          <div className="srt-evidence-row__status">
+                            {isPartialApproval ? (
+                              <div className="srt-partial-status">
+                                <span className="srt-pill srt-pill--warning">
+                                  {acceptedCount}/{requiredCount} đã duyệt
+                                </span>
+                                <span className="text-xs text-ink-muted">Chờ phản biện còn lại</span>
                               </div>
-                              {item.decidedAt && <time dateTime={item.decidedAt}>{dateTimeLabel(item.decidedAt)}</time>}
-                            </div>
-                            <p className="m-0 whitespace-pre-wrap text-ink">{item.notes || 'Không có nhận xét bổ sung.'}</p>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  <div>
-                    <div className="border-y border-hairline bg-table-header-bg px-5 py-2.5 text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                      Nhận xét hướng dẫn · {selectedGate.code}
-                    </div>
-                    {gateFeedbacks.length > 0 ? (
-                      <ul className="srt-feedback-list">
-                        {gateFeedbacks.map((item, index) => (
-                          <li key={`${item.submittedAt}-${index}`} className="srt-feedback-item">
-                            <div className="srt-feedback-item__head">
-                              <span className="font-semibold text-primary">{item.supervisorName ?? 'Giảng viên hướng dẫn'}</span>
-                              <time dateTime={item.submittedAt}>{dateTimeLabel(item.submittedAt)}</time>
-                            </div>
-                            <p className="m-0 whitespace-pre-wrap text-ink">{item.feedback}</p>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (selectedGate.reviewerFeedbacks?.length ?? 0) === 0 ? (
-                      <div className="ui-empty-calm">
-                        <span className="material-symbols-outlined" aria-hidden="true">chat_bubble_outline</span>
-                        <span>Chưa có nhận xét cho Chặng này.</span>
-                      </div>
-                    ) : (
-                      <p className="px-5 py-4 text-sm text-ink-muted">Chưa có nhận xét riêng từ giảng viên hướng dẫn.</p>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 3: YÊU CẦU CHỈNH SỬA */}
-              {activeTab === 'revisions' && (
-                <div>
-                  {revisionItems.length > 0 ? (
-                    <ul className="srt-feedback-list">
-                      {revisionItems.map((req) => (
-                        <li key={req.id} className="srt-feedback-item space-y-2.5">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <strong className="text-sm font-bold text-status-error-text">{req.title}</strong>
-                              <span className="font-mono text-xs text-ink-muted">({formatRequirementCode(req.code)})</span>
-                            </div>
-                            <span className="srt-pill srt-pill--danger">
-                              {req.verificationStatus === 'REJECTED' ? 'Cần nộp lại' : 'Cần chỉnh sửa'}
-                            </span>
+                            ) : requiredCount > 1 && req.verificationStatus === 'ACCEPTED' ? (
+                              <span className="srt-pill srt-pill--success">
+                                Chấp thuận ({acceptedCount}/{requiredCount})
+                              </span>
+                            ) : requiredCount > 1 && req.verificationStatus === 'REJECTED' ? (
+                              <div className="srt-partial-status">
+                                {getVerificationBadge(req.verificationStatus, selectedGate.status)}
+                                <span className="text-xs text-ink-muted">
+                                  {acceptedCount} đạt · {rejectedCount} sửa
+                                </span>
+                              </div>
+                            ) : (
+                              getVerificationBadge(req.verificationStatus, selectedGate.status)
+                            )}
                           </div>
-                          {req.reviewerFeedback && (
-                            <p className="m-0 text-sm text-ink leading-relaxed">
-                              <strong>Góp ý:</strong> {req.reviewerFeedback}
-                            </p>
-                          )}
-                          {req.verifications && req.verifications.length > 0 && (
-                            <ul className="space-y-1">
-                              {req.verifications.map((ver) => (
-                                <li key={`${ver.assignmentId}-${ver.reviewerId}`} className="text-sm text-ink-soft">
-                                  <strong>[{ver.reviewerName}]</strong> · {ver.decision === 'ACCEPTED' ? 'Chấp thuận' : ver.decision === 'REJECTED' ? 'Yêu cầu sửa' : ver.decision}
-                                  {ver.feedback ? `: ${ver.feedback}` : ''}
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                          <div className="flex justify-end">
-                            {(() => {
-                              const revUploadCheck = canUploadGateRequirement(req, {
+
+                          <div className="srt-action-cell">
+                            {artifact && artifact.scanStatus !== 'QUARANTINED' && (
+                              <EvidenceDownloadButton
+                                compact
+                                projectId={timeline.projectId}
+                                gateCode={selectedGate.code}
+                                requirement={req}
+                              />
+                            )}
+
+                            {req.verificationStatus === 'ACCEPTED' && selectedGate.status !== 'REVISION_REQUIRED' ? null : (() => {
+                              const isRevision = selectedGate.status === 'REVISION_REQUIRED' || req.verificationStatus === 'REJECTED'
+                              const uploadCheck = canUploadGateRequirement(req, {
                                 isAuthenticated,
                                 isLeader,
                                 currentUserId,
@@ -1254,48 +1344,111 @@ export function StudentReviewTimeline({
                                 gateStatus: selectedGate.status,
                                 isCurrentGate,
                               })
-                              const canRevUpload = req.scope === 'COMMON'
-                                ? canSubmitSelectedGate
-                                : revUploadCheck.allowed && !isGateLocked && selectedGate.status !== 'LOCKED'
-                              if (canRevUpload) {
+                              const capabilityAllowed = isGateFrozenInReview
+                                ? false
+                                : req.scope === 'COMMON'
+                                  ? canSubmitSelectedGate
+                                  : uploadCheck.allowed && !isGateLocked && selectedGate.status !== 'LOCKED'
+                              const canUploadThis = uploadCheck.allowed && capabilityAllowed
+                              const reasonLabel = isGateFrozenInReview
+                                ? `Đã đóng băng Vòng ${submittedRound ?? 1}`
+                                : (uploadCheck.reason || timeline.capabilities?.blockingReasons?.[0])
+
+                              if (!canUploadThis) {
+                                if (isOversightViewer) {
+                                  return <span className="text-xs font-medium text-ink-muted">Chỉ xem</span>
+                                }
+                                const effectiveReason = reasonLabel || 'Hồ sơ hiện bị khóa nộp'
                                 return (
-                                  <button
-                                    type="button"
-                                    onClick={() => setActiveReqForSubmission(req)}
-                                    className="srt-action-btn srt-action-btn--danger"
-                                  >
-                                    Nộp bản sửa đổi ngay
-                                  </button>
+                                  <div className="srt-disabled-upload">
+                                    <button
+                                      type="button"
+                                      disabled
+                                      aria-disabled="true"
+                                      aria-describedby={`member-only-notice-${req.id}`}
+                                      title={effectiveReason}
+                                      className="srt-action-btn srt-action-btn--disabled"
+                                    >
+                                      {isRevision ? 'Nộp bản sửa' : artifact ? 'Nộp lại' : 'Nộp tài liệu'}
+                                    </button>
+                                    <span
+                                      id={`member-only-notice-${req.id}`}
+                                      className="srt-upload-reason"
+                                      title={effectiveReason}
+                                    >
+                                      {effectiveReason}
+                                    </span>
+                                  </div>
                                 )
                               }
+
                               return (
-                                <span className="text-xs text-ink-muted">
-                                  {revUploadCheck.reason || (isLeader
-                                    ? (timeline.capabilities?.blockingReasons?.[0] || 'Chặng hiện đang đóng')
-                                    : 'Trưởng nhóm hoặc thành viên đúng phạm vi nộp bản sửa')}
-                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setActiveReqForSubmission(req)}
+                                  className={`srt-action-btn ${isRevision ? 'srt-action-btn--danger' : 'srt-action-btn--primary'}`}
+                                >
+                                  {req.scope === 'INDIVIDUAL'
+                                    ? (isRevision ? 'Tải bản sửa' : 'Tải bản nháp')
+                                    : (isRevision ? 'Nộp bản sửa' : artifact ? 'Nộp lại' : 'Nộp tài liệu')}
+                                </button>
                               )
                             })()}
                           </div>
-                        </li>
-                      ))}
-                    </ul>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+
+              {/* Studio Footer: Quiet 1-line inline member note + Official Submit CTA */}
+              {onSubmitForReview && !isGateLocked && (!isOversightViewer || isGateFrozenInReview) && (
+                <div className="srt-sheet-footer">
+                  {isGateFrozenInReview ? (
+                    <span className="inline-flex items-center gap-2 text-sm font-semibold text-status-success-text">
+                      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">lock</span>
+                      Đã gửi hồ sơ thẩm định{submittedRound ? ` Vòng ${submittedRound}` : ''} — chờ Hội đồng duyệt.
+                    </span>
                   ) : (
-                    <div className="ui-empty-calm">
-                      <span className="material-symbols-outlined text-status-success-text" aria-hidden="true">check_circle</span>
-                      <span>Không có yêu cầu chỉnh sửa tồn đọng.</span>
-                    </div>
+                    <>
+                      <span className="text-sm text-ink-muted">
+                        {isStudentViewer && !isLeader
+                          ? 'Thành viên nộp minh chứng cá nhân/ngành · Trưởng nhóm phụ trách gửi hồ sơ Chặng chính thức.'
+                          : 'Kiểm tra đủ tệp bắt buộc trước khi gửi thẩm định.'}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-3">
+                        {submitError && <p role="alert" className="text-sm text-status-error-text">{submitError}</p>}
+                        <button
+                          type="button"
+                          disabled={!canSubmitSelectedGate || submittingGate || selectedGate.requirements.some((req) => req.isMandatory && !req.latestArtifact)}
+                          className="srt-submit-gate-btn"
+                          onClick={async () => {
+                            setSubmittingGate(true); setSubmitError(null)
+                            try { await onSubmitForReview(selectedGate.code) }
+                            catch (err) { setSubmitError(humanizeHttpError(err, 'Không thể gửi hồ sơ thẩm định.')) }
+                            finally { setSubmittingGate(false) }
+                          }}
+                        >
+                          {submittingGate
+                            ? 'Đang gửi...'
+                            : selectedGate.status === 'REVISION_REQUIRED'
+                              ? `Gửi lại hồ sơ thẩm định (Vòng ${(selectedGate.latestRoundNumber ?? 1) + 1})`
+                              : 'Gửi hồ sơ thẩm định'}
+                        </button>
+                      </div>
+                    </>
                   )}
                 </div>
               )}
             </section>
           )}
 
-          {/* Sibling Checklist Panel (ZERO card-inside-card nesting!) */}
+          {/* Sibling Checklist Panel */}
           {selectedGate && Number.isInteger(numericProjectId) && numericProjectId > 0 && (
             viewerRole === 'student' && selectedGate.hasPublishedChecklist === false ? (
               <section
-                className="ui-sheet p-5 text-sm text-ink-muted"
+                className="srt-studio-card p-5 text-sm text-ink-muted"
                 aria-label={`Bảng kiểm Chặng ${selectedGate.code}`}
               >
                 <p className="m-0 font-semibold text-ink">Bảng kiểm Chặng {selectedGate.code} chưa được phát hành</p>
@@ -1312,37 +1465,225 @@ export function StudentReviewTimeline({
           )}
         </div>
 
-        {/* Right 35%: Pinned Feedback Sheet + Comments + Qualitative AI Preflight */}
+        {/* Right Column (340px): ONE Unified Phản hồi & Nhận xét Chặng Studio Panel */}
         {hasRightColumn && (
           <aside className="srt-aside-col">
-            {hasPinnedFeedback && selectedGate && (
-              <section className="ui-sheet" aria-label={`Phản hồi ghim ${selectedGate.code}`}>
-                <div className="ui-sheet__bar">
-                  <h3 className="ui-sheet__title">Phản hồi ghim · {selectedGate.code}</h3>
-                  <span className="srt-pill">
-                    {gateFeedbacks.length + (selectedGate.reviewerFeedbacks?.length ?? 0)} mục
-                  </span>
+            {showUnifiedFeedbackPanel && selectedGate && (
+              <section
+                className="srt-feedback-studio"
+                aria-label={`Phản hồi và nhận xét Chặng ${selectedGate.code}`}
+              >
+                <div className="srt-feedback-studio__head">
+                  <div className="srt-feedback-studio__title-wrap">
+                    <h3 className="srt-feedback-studio__title">Phản hồi &amp; Nhận xét</h3>
+                    <span className="srt-pill srt-pill--mono">{selectedGate.code}</span>
+                  </div>
+                  <span className="srt-pill">{totalFeedbackCount} mục</span>
                 </div>
-                <ul className="srt-feedback-list">
-                  {(selectedGate.reviewerFeedbacks ?? []).map((item, index) => (
-                    <li key={`pin-rev-${item.reviewerId}-${item.decidedAt ?? index}-${index}`} className="srt-feedback-item">
-                      <div className="srt-feedback-item__head">
-                        <span className="font-semibold text-ink">{item.reviewerName}</span>
-                        {item.decidedAt && <time dateTime={item.decidedAt}>{dateTimeLabel(item.decidedAt)}</time>}
-                      </div>
-                      <p className="m-0 whitespace-pre-wrap text-ink-soft">{item.notes || 'Không có nhận xét bổ sung.'}</p>
-                    </li>
-                  ))}
-                  {gateFeedbacks.map((item, index) => (
-                    <li key={`pin-sup-${item.submittedAt}-${index}`} className="srt-feedback-item">
-                      <div className="srt-feedback-item__head">
-                        <span className="font-semibold text-primary">{item.supervisorName ?? 'Giảng viên hướng dẫn'}</span>
-                        <time dateTime={item.submittedAt}>{dateTimeLabel(item.submittedAt)}</time>
-                      </div>
-                      <p className="m-0 whitespace-pre-wrap text-ink">{item.feedback}</p>
-                    </li>
-                  ))}
-                </ul>
+
+                {openCriticalCount > 0 && (
+                  <div className="srt-feedback-critical-bar" role="status">
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">error</span>
+                    <span>{openCriticalCount} góp ý nghiêm trọng chưa giải quyết</span>
+                  </div>
+                )}
+
+                {commentActionError && (
+                  <div role="alert" className="srt-feedback-inline-msg srt-feedback-inline-msg--error">
+                    {commentActionError}
+                  </div>
+                )}
+                {commentActionNotice && (
+                  <p role="status" className="srt-feedback-inline-msg srt-feedback-inline-msg--success">
+                    {commentActionNotice}
+                  </p>
+                )}
+
+                <div className="srt-feedback-stream">
+                  {commentsError && (
+                    <div className="srt-feedback-inline-msg srt-feedback-inline-msg--warning">
+                      <span>{commentsError}</span>
+                      <button
+                        type="button"
+                        onClick={() => setCommentsRetrySeq((s) => s + 1)}
+                        className="srt-retry-link"
+                      >
+                        Thử lại
+                      </button>
+                    </div>
+                  )}
+
+                  {reviewerFeedbacks.length > 0 && (
+                    <div className="srt-stream-group">
+                      <span className="srt-stream-group__label">Kết luận Hội đồng</span>
+                      <ul className="srt-stream-list">
+                        {reviewerFeedbacks.map((item, index) => (
+                          <li key={`rev-${item.reviewerId}-${item.decidedAt ?? index}-${index}`} className="srt-stream-entry">
+                            <div className="srt-stream-entry__head">
+                              <div className="srt-stream-entry__author">
+                                <span className="ui-avatar-dot ui-avatar-dot--emerald" aria-hidden="true">
+                                  {getInitials(item.reviewerName)}
+                                </span>
+                                <div className="min-w-0">
+                                  <span className="srt-stream-entry__name">{item.reviewerName}</span>
+                                  <div className="srt-stream-entry__sub">
+                                    {item.roundNumber != null && <span>Vòng {item.roundNumber}</span>}
+                                    {item.decision && (
+                                      <span>· {gateStatusLabels[item.decision as GateStatus] ?? displayLabel(item.decision)}</span>
+                                    )}
+                                    {item.decidedAt && <time dateTime={item.decidedAt}>· {dateTimeLabel(item.decidedAt)}</time>}
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                            <p className="srt-stream-entry__body">{item.notes || 'Không có nhận xét bổ sung.'}</p>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {gateFeedbacks.length > 0 && (
+                    <div className="srt-stream-group">
+                      <span className="srt-stream-group__label">Nhận xét hướng dẫn</span>
+                      <ul className="srt-stream-list">
+                        {gateFeedbacks.map((item, index) => (
+                          <li key={`sup-${item.submittedAt}-${index}`} className="srt-stream-entry">
+                            <div className="srt-stream-entry__head">
+                              <div className="srt-stream-entry__author">
+                                <span className="ui-avatar-dot" aria-hidden="true">
+                                  {getInitials(item.supervisorName ?? 'GVHD')}
+                                </span>
+                                <div className="min-w-0">
+                                  <span className="srt-stream-entry__name text-primary">
+                                    {item.supervisorName ?? 'Giảng viên hướng dẫn'}
+                                  </span>
+                                  <div className="srt-stream-entry__sub">
+                                    <time dateTime={item.submittedAt}>{dateTimeLabel(item.submittedAt)}</time>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                            <p className="srt-stream-entry__body">{item.feedback}</p>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {canLoadAnchoredComments && (
+                    <div className="srt-stream-group">
+                      <span className="srt-stream-group__label">Nhận xét ghim theo tiêu chí</span>
+                      {commentsLoading && anchoredComments.length === 0 ? (
+                        <p className="srt-stream-muted">Đang tải nhận xét ghim…</p>
+                      ) : anchoredComments.length > 0 ? (
+                        <ul className="srt-stream-list">
+                          {anchoredComments.map((comment) => {
+                            const studentBlockedFromCritical =
+                              isStudentViewer
+                              && comment.severity === 'CRITICAL'
+                              && (currentUserId == null || comment.createdBy !== currentUserId)
+                            const sevTone =
+                              comment.severity === 'CRITICAL'
+                                ? 'danger'
+                                : comment.severity === 'WARNING'
+                                  ? 'warning'
+                                  : 'neutral'
+                            return (
+                              <li key={comment.id} className="srt-stream-entry srt-stream-entry--anchored">
+                                <div className="srt-stream-entry__head">
+                                  <span className={`srt-pill srt-pill--${sevTone}`}>
+                                    {SEVERITY_LABELS[comment.severity] ?? comment.severity}
+                                  </span>
+                                  <span className="srt-anchor-ref" title={comment.anchorRef}>
+                                    {comment.anchorRef}
+                                  </span>
+                                </div>
+                                <p className="srt-stream-entry__body">{comment.content}</p>
+                                <div className="srt-stream-entry__foot">
+                                  {comment.status === 'OPEN' && canResolveComments && !studentBlockedFromCritical ? (
+                                    <button
+                                      type="button"
+                                      disabled={commentBusy}
+                                      onClick={() => void handleResolveAnchoredComment(comment.id)}
+                                      className="srt-resolve-btn"
+                                    >
+                                      Đánh dấu đã xử lý
+                                    </button>
+                                  ) : comment.status === 'OPEN' && studentBlockedFromCritical ? (
+                                    <span className="text-xs font-semibold text-status-warning-text">
+                                      Chờ GVHD / Phản biện xác nhận
+                                    </span>
+                                  ) : (
+                                    <span className="text-xs font-semibold text-status-success-text">
+                                      {comment.status === 'RESOLVED' ? 'Đã xử lý' : displayLabel(comment.status)}
+                                    </span>
+                                  )}
+                                </div>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      ) : reviewerFeedbacks.length === 0 && gateFeedbacks.length === 0 ? null : (
+                        <p className="srt-stream-muted">Chưa có nhận xét ghim cho Chặng {selectedGate.code}.</p>
+                      )}
+                    </div>
+                  )}
+
+                  {!commentsLoading && totalFeedbackCount === 0 && !commentsError && (
+                    <div className="srt-stream-empty">
+                      <span className="material-symbols-outlined" aria-hidden="true">forum</span>
+                      <p className="m-0">Chưa có phản hồi hoặc nhận xét cho Chặng {selectedGate.code}.</p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Inline Composer cleanly docked at the bottom of the unified stream card */}
+                {canLoadAnchoredComments && canCreateComment && (
+                  <form
+                    className="srt-feedback-composer"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      void handleCreateAnchoredComment()
+                    }}
+                  >
+                    <div className="srt-composer-row">
+                      <input
+                        aria-label="Vị trí neo góp ý"
+                        className="srt-composer-input"
+                        placeholder="VD: Trang 12 / Mục 3.2"
+                        value={anchorRefInput}
+                        onChange={(e) => updateActiveDraft({ anchorRef: e.target.value })}
+                      />
+                      <select
+                        aria-label="Mức độ góp ý"
+                        className="srt-composer-select"
+                        value={commentSeverity}
+                        onChange={(e) => updateActiveDraft({ severity: e.target.value as 'INFO' | 'WARNING' | 'CRITICAL' })}
+                      >
+                        <option value="INFO">Thông tin</option>
+                        <option value="WARNING">Cần lưu ý</option>
+                        {!isStudentViewer && <option value="CRITICAL">Nghiêm trọng</option>}
+                      </select>
+                    </div>
+                    <div className="srt-composer-send-row">
+                      <input
+                        aria-label="Nội dung góp ý neo"
+                        className="srt-composer-input srt-composer-input--grow"
+                        placeholder="Nhập nhận xét gắn vị trí tài liệu…"
+                        value={commentBody}
+                        onChange={(e) => updateActiveDraft({ content: e.target.value })}
+                      />
+                      <button
+                        type="submit"
+                        disabled={commentBusy || !anchorRefInput.trim() || !commentBody.trim()}
+                        className="srt-composer-submit"
+                      >
+                        Gửi
+                      </button>
+                    </div>
+                  </form>
+                )}
               </section>
             )}
             {aside}

@@ -198,8 +198,11 @@ describe('OverviewPage (V5 Light-Mode Studio Fusion Home)', () => {
     )
     expect(dashboardApi.getStudentDashboard).toHaveBeenCalledWith(3)
     expect(screen.getByText('Hành trình đồ án 15 tuần')).toBeTruthy()
-    expect(screen.getByText('Liên ngành Kỹ thuật phần mềm & Digital Marketing')).toBeTruthy()
-    expect(screen.getByText('GVHD: TS. Mai Anh')).toBeTruthy()
+    // V6 Hero shows compact major tag instead of crowded multi-pill header dump
+    const majorTag = screen.getByText('CNTT · Marketing')
+    expect(majorTag.getAttribute('title')).toContain('Kỹ thuật phần mềm & Digital Marketing')
+    expect(majorTag.getAttribute('title')).toContain('GVHD: TS. Mai Anh')
+    expect(screen.queryByText('PRJ-9')).toBeNull()
     expect(await screen.findByText('Bổ sung kiểm thử tích hợp trước Chặng 3')).toBeTruthy()
     expect(screen.getByText('1/2')).toBeTruthy()
     // G1 is IN_REVIEW (not PASSED), so label must say "Tiến độ học vụ (G1)", NOT "Đạt Chặng G1"!
@@ -259,14 +262,16 @@ describe('OverviewPage (V5 Light-Mode Studio Fusion Home)', () => {
     })
     render(<MemoryRouter><OverviewPage /></MemoryRouter>)
 
-    // Single primary CTA becomes "Cập nhật biên nhận EduNext" for team leader
-    const primaryCta = await screen.findByRole('button', { name: /Cập nhật biên nhận EduNext/ })
-    expect(primaryCta).toBeTruthy()
+    // Single primary CTA becomes "Cập nhật biên nhận EduNext" inside the integrated Hero Footer Action Strip
+    const heroStrip = await screen.findByRole('region', { name: 'Bước chốt điều kiện bảo vệ' })
+    const primaryCta = screen.getByRole('button', { name: /Cập nhật biên nhận EduNext/ })
+    expect(heroStrip.contains(primaryCta)).toBe(true)
     fireEvent.click(primaryCta)
     expect(navigate).toHaveBeenCalledWith('/project/final-handover')
 
-    // Warm-amber pinned priority row replaces the old stacked yellow top banner
-    expect(await screen.findByText('Ghi nhận mã biên nhận nộp bài trên cổng EduNext')).toBeTruthy()
+    // Prompt lives inside Hero Footer Action Strip (NOT duplicated inside Việc cần xử lý ưu tiên)
+    expect(heroStrip.textContent).toContain('Chưa cập nhật biên nhận EduNext:')
+    expect(heroStrip.textContent).toContain('Ghi nhận mã biên nhận nộp bài trên cổng EduNext')
     expect(screen.queryByText(/Nhắc nộp bài chính thức trên cổng EduNext/i)).toBeNull()
     expect(screen.getByText('Đang ở: Nộp EduNext & FAP')).toBeTruthy()
   })
@@ -322,7 +327,60 @@ describe('OverviewPage (V5 Light-Mode Studio Fusion Home)', () => {
 
     expect(await screen.findByRole('button', { name: /Xem trạng thái bàn giao/ })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Cập nhật biên nhận EduNext/ })).toBeNull()
-    expect(await screen.findByText('Nhắc Trưởng nhóm cập nhật mã biên nhận EduNext')).toBeTruthy()
+    const heroStrip = screen.getByRole('region', { name: 'Bước chốt điều kiện bảo vệ' })
+    expect(heroStrip.textContent).toContain('Nhắc Trưởng nhóm cập nhật mã biên nhận EduNext')
+  })
+
+  it('splits 125+ char staging project titles into crisp 1-line H1 + 1-line subtitle with full tooltip', async () => {
+    const longTitle = 'GreenBite: Nền tảng thương mại điện tử kết nối nông sản sạch bền vững và tối ưu hóa chuỗi cung ứng xanh dành cho khu vực đô thị thông minh'
+    aiApi.getProjectProgressAnalysis.mockRejectedValue(new Error('skip'))
+    reviewGatesApi.getStudentReviewTimeline.mockRejectedValue(new Error('skip'))
+    handoverApi.getFinalHandoverLockStatus.mockRejectedValue(new Error('skip'))
+    dashboardApi.getStudentDashboard.mockResolvedValue({
+      asOfUtc: '2026-12-17T07:41:00Z',
+      actions: [],
+      project: {
+        id: 9,
+        title: longTitle,
+        code: 'PRJ-LONG',
+        status: 'ACTIVE',
+        teamId: 1,
+        semesterId: 3,
+        pendingProgressReviews: 0,
+        analysis: null,
+        departmentId: 1,
+        departmentName: 'Kỹ thuật phần mềm',
+        majors: [{ id: 1, code: 'SE', name: 'Kỹ thuật phần mềm' }],
+        supervisor: null,
+      },
+      unreadNotifications: 0,
+      assignedOpenTasks: 0,
+      assignedOverdueTasks: 0,
+      taskDeadlines: [],
+      milestoneDeadlines: [],
+      contributionDataStatus: 'CURRENT',
+    })
+    journey.useStudentJourney.mockReturnValue({
+      ...baseJourney,
+      journeyState: 'ACTIVE',
+      project: {
+        id: 9,
+        title: longTitle,
+        code: 'PRJ-LONG',
+        status: 'ACTIVE',
+        majors: [{ id: 1, majorId: 1, majorCode: 'SE', majorName: 'Kỹ thuật phần mềm' }],
+      },
+      team: { name: 'GreenBite', code: 'GB', members: [{ userId: 1, fullName: 'Nguyễn Minh Quân', isLeader: true }] },
+      assignments: [],
+    })
+
+    render(<MemoryRouter><OverviewPage /></MemoryRouter>)
+
+    const heading = await screen.findByRole('heading', { level: 1, name: 'GreenBite' })
+    expect(heading.getAttribute('title')).toBe(longTitle)
+    expect(screen.getByText(/Nền tảng thương mại điện tử kết nối nông sản sạch/)).toBeTruthy()
+    expect(screen.getByText('CNTT')).toBeTruthy()
+    expect(screen.queryByText('PRJ-LONG')).toBeNull()
   })
 
   it('computes 15-week stepper step index accurately across G1, G2, G3, Box Voting, Final Submission, and Completed (T06)', () => {
