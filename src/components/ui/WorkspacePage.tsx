@@ -6,7 +6,7 @@ import './workspace-system.css'
 
 export type WorkspacePageSize = 'wide' | 'standard' | 'narrow'
 
-const SHORT_DESCRIPTION_LIMIT = 84
+const SHORT_DESCRIPTION_LIMIT = 48
 
 export function WorkspacePage({
   title,
