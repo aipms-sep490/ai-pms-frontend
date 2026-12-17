@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { Modal } from '../../../components/ui/Modal'
 import { SubnavLinkTabs } from '../../../components/ui/SubnavTabs'
+import '../milestones-studio.css'
 import { useExecutionAccess } from '../../execution/context/ExecutionAccessContext'
 import { ExecutionPage, ExConfirm, ExIcon, ExProgress, ExState } from '../../execution/execution-ui'
 import { executionError, milestoneLabels } from '../../execution/execution-utils'
@@ -221,9 +223,7 @@ export function MilestoneDetailPage() {
       description={milestoneId ? 'Theo dõi thời gian, tiến độ và công việc thuộc mốc này.' : 'Chia đồ án thành các mốc rõ ràng để cả nhóm cùng theo dõi tiến độ.'}
       action={
         <>
-          <button type="button" className="ex-button ex-button-icon" aria-label="Cập nhật" title="Cập nhật" onClick={reload} disabled={loading || mutation.busy}>
-            <ExIcon name="refresh" />
-          </button>
+          <IconActionButton bordered icon="refresh" label="Cập nhật" onClick={reload} disabled={loading || mutation.busy} />
           {canCreate && !milestoneId && (
             <button
               className="ex-button ex-button-primary"
@@ -263,6 +263,7 @@ export function MilestoneDetailPage() {
           ]}
         />
       )}
+      <div className="ms-studio">
       {!creating && !editing && mutation.error && <p className="ex-notice ex-notice-error" role="alert">{mutation.error}</p>}
       {mutation.notice && <p className="ex-notice" role="status">{mutation.notice}</p>}
       {progressError && <ExState message={progressError} retry={reload} />}
@@ -328,8 +329,8 @@ export function MilestoneDetailPage() {
                 )}
               </div>
               <div className="ex-padding ex-stack">
-                <div className="rounded-lg border border-hairline bg-canvas p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Mô tả & mục tiêu mốc</p>
+                <div className="rounded-2xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)] p-4">
+                  <p className="text-xs font-semibold text-ink-muted">Mô tả &amp; mục tiêu mốc</p>
                   <p className="ex-prose mt-1.5 whitespace-pre-line text-sm leading-relaxed text-ink">
                     {selected.description?.trim() || 'Chưa có mô tả cho mốc này.'}
                   </p>
@@ -485,12 +486,10 @@ export function MilestoneDetailPage() {
                   <li className="ex-order-row" key={item.id}>
                     <span className="ex-milestone-number">{String(index + 1).padStart(2, '0')}</span>
                     <strong>{item.title}</strong>
-                    <button className="ex-button" aria-label={`Đưa ${item.title} lên`} disabled={mutation.busy || index === 0} onClick={() => move(index, -1)}>
-                      <ExIcon name="arrow_upward" />
-                    </button>
-                    <button className="ex-button" aria-label={`Đưa ${item.title} xuống`} disabled={mutation.busy || index === order.length - 1} onClick={() => move(index, 1)}>
-                      <ExIcon name="arrow_downward" />
-                    </button>
+                    <div className="ui-icon-group gap-1.5">
+                      <IconActionButton bordered className="min-w-9 min-h-9" icon="arrow_upward" label={`Đưa ${item.title} lên`} disabled={mutation.busy || index === 0} onClick={() => move(index, -1)} />
+                      <IconActionButton bordered className="min-w-9 min-h-9" icon="arrow_downward" label={`Đưa ${item.title} xuống`} disabled={mutation.busy || index === order.length - 1} onClick={() => move(index, 1)} />
+                    </div>
                   </li>
                 ))}
               </ol>
@@ -581,6 +580,7 @@ export function MilestoneDetailPage() {
         </section>
         </>
       )}
+      </div>
     </ExecutionPage>
   )
 }

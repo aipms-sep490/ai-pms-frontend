@@ -12,6 +12,7 @@ import {
   type ProjectLabelDto,
 } from '../../../services/api/project-labels.api'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
+import { safeLocalizeProjectLabel, safeLocalizeTaskCategory } from '../task-display-utils'
 import type { TaskDto } from '../../../types/backend'
 import { ProjectLabelPicker } from './ProjectLabelPicker'
 
@@ -195,7 +196,7 @@ export function TaskTaxonomyPanel({
     ?? 'Không chờ bàn giao'
 
   return (
-    <section className="rounded-lg border border-hairline bg-card p-4 space-y-3" aria-label="Phân loại 5 trục và nhãn công việc">
+    <section className="ui-tactile-card p-4 space-y-3" aria-label="Phân loại 5 trục và nhãn công việc">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-bold uppercase tracking-wide text-ink-muted">Phân loại 5 trục &amp; Nhãn</h3>
         {handoffShort && (
@@ -446,7 +447,9 @@ export function TaskTaxonomyPanel({
         <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
           <div>
             <dt className="text-ink-muted">Nhóm hạng mục</dt>
-            <dd className="mt-0.5 font-semibold text-ink">{task.taskCategory || 'Chưa phân loại'}</dd>
+            <dd className="mt-0.5 font-semibold text-ink">
+              {task.taskCategory ? safeLocalizeTaskCategory(task.taskCategory) : 'Chưa phân loại'}
+            </dd>
           </div>
           <div>
             <dt className="text-ink-muted">Trạng thái chuyên môn</dt>
@@ -463,13 +466,14 @@ export function TaskTaxonomyPanel({
                 <div className="flex flex-wrap gap-1.5">
                   {task.labels.map(slug => {
                     const found = catalog.find(l => l.slug === slug)
+                    const fallbackLabel = safeLocalizeProjectLabel(slug)
                     return (
                       <span
                         key={slug}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-xs font-medium text-ink"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--studio-border)] bg-[var(--studio-surface-soft)] px-2.5 py-0.5 text-xs font-medium text-ink"
                       >
                         {found && <span className="h-2 w-2 rounded-full" style={{ backgroundColor: found.colorHex }} />}
-                        <span>{found?.name ?? slug}</span>
+                        <span>{found?.name ?? fallbackLabel}</span>
                       </span>
                     )
                   })}

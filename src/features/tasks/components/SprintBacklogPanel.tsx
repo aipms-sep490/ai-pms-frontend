@@ -8,6 +8,7 @@ import type { SprintBurndownDto, SprintCarryover, SprintDto, TaskDto } from '../
 import { backlogTasks, collectLabels, parseLabels, pendingTasksInSprint, sprintPoints, STORY_POINTS, tasksInSprint } from '../sprint-model'
 import { loadSprintBoard } from '../sprint-board-data'
 import { HttpError } from '../../../services/http/http-client'
+import { resolveTaskDisplayIdentity, safeLocalizeProjectLabel } from '../task-display-utils'
 import { SprintRetroAiButton } from '../../ai-suite/TaskSprintAiPanels'
 
 /**
@@ -256,12 +257,14 @@ function TaskRow({ task, sprints, routeBase, busy, labelOptions, run }: {
 
   const savePlanning = () => void saveBoard({ storyPoints: points === '' ? null : Number(points), labels: parseLabels(labelsText) }).then(saved => { if (saved) setEditing(false) })
 
+  const parsed = resolveTaskDisplayIdentity(task.title, task.taskCode, 'sprint')
+
   return <li className="sprint-task-row">
     <div className="sprint-task-main">
-      <Link className="ex-link" to={`${routeBase}/tasks/${task.id}`}>#{task.taskCode ?? task.id} · {task.title}</Link>
+      <Link className="ex-link" to={`${routeBase}/tasks/${task.id}`}>#{parsed.code ?? task.id} · {parsed.title}</Link>
       <div className="sprint-task-meta">
         {task.storyPoints != null && <span className="sprint-point-badge" aria-label={`${task.storyPoints} điểm`}>{task.storyPoints}</span>}
-        {(task.labels ?? []).map(label => <span key={label} className="sprint-label-chip">{label}</span>)}
+        {(task.labels ?? []).map(label => <span key={label} className="sprint-label-chip">{safeLocalizeProjectLabel(label)}</span>)}
         <span className="ex-muted">{task.assignees.map(a => a.userFullName).join(', ') || 'Chưa phân công'}</span>
       </div>
     </div>

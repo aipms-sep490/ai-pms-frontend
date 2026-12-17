@@ -45,8 +45,8 @@
   height: 26px;
   padding: 0 10px;
   border-radius: 9999px;
-  border: 1px solid var(--color-hairline);
-  background-color: var(--color-card);
+  border: 1px solid var(--studio-border);
+  background-color: var(--studio-surface-soft);
   color: var(--color-ink-soft);
   font-size: var(--ws-micro-size);
   font-weight: 600;
@@ -71,7 +71,7 @@
   width: 24px;
   height: 24px;
   border-radius: 9999px;
-  border: 1px solid var(--color-hairline);
+  border: 1px solid var(--studio-border-strong);
   background-color: var(--color-card);
   color: var(--color-ink-muted);
   font-size: var(--ws-micro-size);
@@ -99,13 +99,13 @@
   z-index: var(--z-index-drawer);
   width: min(340px, calc(100vw - 32px));
   padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--color-hairline);
+  border-radius: 16px;
+  border: 1px solid var(--studio-border-strong);
   background-color: var(--color-card);
   color: var(--color-ink-soft);
   font-size: var(--ws-meta-size);
   line-height: 1.5;
-  box-shadow: 0 12px 28px -10px color-mix(in oklab, var(--color-brand-navy) 18%, transparent);
+  box-shadow: 0 14px 32px -12px color-mix(in oklab, var(--color-brand-navy) 20%, transparent);
 }
 
 /* Integrated sheet toolbar */
@@ -131,9 +131,9 @@
   height: 36px;
   min-height: 36px;
   padding: 6px 32px 6px 34px;
-  border: 1px solid var(--color-hairline);
-  border-radius: 9px;
-  background-color: var(--color-canvas);
+  border: 1px solid var(--studio-border-strong);
+  border-radius: 10px;
+  background-color: var(--studio-surface-soft);
   color: var(--color-ink);
   font-size: var(--ws-body-size);
   transition: border-color var(--ws-transition-fast), background-color var(--ws-transition-fast), box-shadow var(--ws-transition-fast);
@@ -166,7 +166,7 @@
 }
 
 .ev-search__clear:hover {
-  background: var(--color-subtle);
+  background: var(--studio-surface-hover);
   color: var(--color-ink);
 }
 
@@ -178,8 +178,8 @@
   height: 36px;
   min-height: 36px;
   padding: 5px 32px 5px 11px;
-  border: 1px solid var(--color-hairline);
-  border-radius: 9px;
+  border: 1px solid var(--studio-border-strong);
+  border-radius: 10px;
   background-color: var(--color-card);
   color: var(--color-ink);
   font-size: var(--ws-meta-size);
@@ -188,7 +188,7 @@
 }
 
 .ev-select:disabled {
-  background-color: var(--color-canvas);
+  background-color: var(--studio-surface-soft);
   color: var(--color-ink-muted);
   cursor: not-allowed;
 }
@@ -216,6 +216,19 @@
 }
 
 /* Evidence table cells */
+.ev-table thead th {
+  background-color: var(--studio-surface-soft);
+  border-bottom: 1px solid var(--studio-border);
+}
+
+.ev-table tbody tr {
+  border-bottom-color: var(--studio-border);
+}
+
+.ev-table tbody tr:hover {
+  background-color: var(--studio-canvas);
+}
+
 .ev-primary-cell {
   display: flex;
   align-items: flex-start;
@@ -295,12 +308,12 @@
 
 /* Inline hairline review drawer row */
 .ev-drawer-row:hover {
-  background: var(--color-canvas) !important;
+  background: var(--studio-surface-soft) !important;
 }
 
 .ev-drawer-row td {
   padding: 0 !important;
-  background-color: var(--color-canvas);
+  background-color: var(--studio-surface-soft);
 }
 
 .ev-review-drawer {

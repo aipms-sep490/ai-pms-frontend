@@ -32,6 +32,7 @@ import { utcTimestamp } from '../projects/utils/collaboration-workspace'
 import { DeliverableAiReviewModal } from './DeliverableAiReviewModal'
 import { deliverableError, needsAuthoritativeRefresh } from './deliverable-errors'
 import type { Deliverable, DeliverableEvidenceScope, DeliverableFeedback, DeliverableStatus, DeliverableVersion, SaveDeliverable } from './deliverable-types'
+import { humanizeDisciplineTag } from '../../utils/projectDisplayTitle'
 import './deliverables.css'
 
 const statusLabel: Record<DeliverableStatus, string> = {
@@ -62,6 +63,14 @@ const scopeLabelMap: Record<DeliverableEvidenceScope, string> = {
   COMMON: 'Cả đồ án (Chung)',
   MAJOR_SPECIFIC: 'Theo chuyên ngành',
   INDIVIDUAL: 'Cá nhân thành viên',
+}
+
+function formatDeliverableTypeLabel(raw?: string | null): string {
+  if (!raw) return 'Chưa phân loại'
+  if (Object.hasOwn(typeLabelMap, raw)) return typeLabelMap[raw]
+  const humanized = humanizeDisciplineTag(raw)
+  if (humanized && humanized !== raw.trim()) return humanized
+  return displayLabel(raw)
 }
 
 type DeliverableSort = 'default' | 'due_asc' | 'title_asc' | 'version_desc'
@@ -632,7 +641,7 @@ function DeliverablesView() {
             >
               <option value="">Tất cả loại</option>
               {typeOptions.map((value) => (
-                <option key={value} value={value}>{displayLabel(value)}</option>
+                <option key={value} value={value}>{formatDeliverableTypeLabel(value)}</option>
               ))}
             </select>
 
@@ -712,14 +721,17 @@ function DeliverablesView() {
               {sortedItems.map((item) => {
                 const targetMajor = item.targetMajorId ? majorById.get(item.targetMajorId) : undefined
                 const targetMember = item.targetStudentId ? memberById.get(item.targetStudentId) : undefined
+                const humanizedMajor = targetMajor
+                  ? (humanizeDisciplineTag(targetMajor.majorCode ?? targetMajor.majorName) || targetMajor.majorName)
+                  : `#${item.targetMajorId ?? ''}`
                 const scopeBadge = item.evidenceScope === 'MAJOR_SPECIFIC'
-                  ? `Ngành ${targetMajor?.majorCode ?? targetMajor?.majorName ?? `#${item.targetMajorId ?? ''}`}`
+                  ? `Ngành ${humanizedMajor}`
                   : item.evidenceScope === 'INDIVIDUAL'
                     ? `Cá nhân${targetMember ? `: ${targetMember.fullName}` : ''}`
                     : item.evidenceScope === 'COMMON'
                       ? 'Cả đồ án'
                       : null
-                const typeText = item.deliverableType ? (typeLabelMap[item.deliverableType] ?? displayLabel(item.deliverableType)) : 'Chưa phân loại'
+                const typeText = formatDeliverableTypeLabel(item.deliverableType)
                 const isExpanded = selected?.id === item.id
                 const toggleExpand = () => {
                   if (isExpanded) closeHistory()
@@ -1316,7 +1328,7 @@ function DefinitionForm({ item, majors, members, milestones, busy, fieldErrors, 
             <select name="deliverableType" defaultValue={item?.deliverableType ?? 'DOCUMENT'} aria-invalid={fieldErrors?.deliverableType ? true : undefined}>
               <option value="">Chưa phân loại</option>
               {availableTypes.map(t => (
-                <option key={t} value={t}>{typeLabelMap[t] ?? displayLabel(t)}</option>
+                <option key={t} value={t}>{formatDeliverableTypeLabel(t)}</option>
               ))}
             </select>
             {field('deliverableType')}

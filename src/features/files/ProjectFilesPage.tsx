@@ -28,6 +28,7 @@ import { getWorkspaceRole } from '../auth/utils/role-access'
 import { ExecutionAccessContext } from '../execution/context/ExecutionAccessContext'
 import { dateTimeLabel, utcTimestamp } from '../execution/execution-utils'
 import { ProjectHubContainer } from '../projects/components/ProjectHubContainer'
+import { humanizeDisciplineTag } from '../../utils/projectDisplayTitle'
 import { cancelProjectFileUpload, getSavedProjectFileUploads, type ProjectFileUploadSession, type SavedProjectFileUpload } from './project-file-uploads'
 import * as api from './project-files-api'
 import type { FileParentType, ProjectFile, ProjectFileFilters } from './project-files-api'
@@ -474,9 +475,6 @@ export function ProjectFilesPage() {
                   {data.totalCount} tệp
                 </span>
               )}
-              {!isDepartmentRoute && !isSupervisorRoute && !isMentorRoute && journey.project?.code && (
-                <span className="ws-page-header__pill">{journey.project.code}</span>
-              )}
             </div>
           </div>
           <div className="ui-canvas-header__actions">
@@ -789,7 +787,9 @@ export function ProjectFilesPage() {
                 </thead>
                 <tbody>
                   {sortedItems.map(file => {
-                    const genericParent = parentLabels[file.parentType] ?? 'Tệp đồ án'
+                    const genericParent = Object.hasOwn(parentLabels, file.parentType)
+                      ? parentLabels[file.parentType]
+                      : (humanizeDisciplineTag(file.parentType) || 'Tệp đồ án')
                     const resolvedParent = (file.parentType === 'VERSION'
                       ? versionLabels[file.parentId]
                       : parents.find(parent => parent.type === file.parentType && parent.id === file.parentId)?.label) ?? null
