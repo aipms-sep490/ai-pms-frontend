@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Button } from '../../../components/ui/Button'
 import { displayLabel } from '../../../components/ui/display-label'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
@@ -103,7 +104,7 @@ export function SupervisorProfilePage() {
       eyebrow="Hồ sơ giảng viên"
       title={session.user.fullName}
       description="Cập nhật chuyên môn, giới thiệu và khả năng nhận hướng dẫn đồ án."
-      action={<Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" disabled={loading || saving} onClick={() => void load()} />}
+      action={<IconActionButton icon="refresh" label="Tải lại" bordered loading={loading || saving} onClick={() => void load()} />}
     >
       {!loading && (
         <StatTileRow
@@ -122,9 +123,9 @@ export function SupervisorProfilePage() {
           <span>{message}</span>
         </div>
       ) : null}
-      {loading ? <section role="status" className="rounded-2xl border border-hairline bg-card p-6 text-sm text-ink-muted">Đang tải hồ sơ giảng viên từ hệ thống…</section> : null}
+      {loading ? <section role="status" className="ui-tactile-card p-6 text-sm text-ink-muted">Đang tải hồ sơ giảng viên từ hệ thống…</section> : null}
       {!loading ? (
-        <form className="space-y-6 rounded-2xl border border-hairline bg-card p-6 shadow-xs" onSubmit={save} noValidate>
+        <form className="ui-tactile-card space-y-6 p-6" onSubmit={save} noValidate>
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-hairline pb-5">
             <div className="flex items-center gap-3.5">
               <Avatar name={session.user.fullName} toneSeed={session.user.id} size="lg" shape="circle" />

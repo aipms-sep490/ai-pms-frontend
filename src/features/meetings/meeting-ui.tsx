@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { BackLink } from '../../components/ui/BackLink'
 import { ListLoading } from '../../components/ui/ListLoading'
 import { meetingStatuses, type MeetingStatus } from './meeting-types'
+import { splitProjectDisplayTitle } from '../../utils/projectDisplayTitle'
 import './meetings.css'
 
 export function MeetingStatusBadge({ status }: { status: MeetingStatus }) {
@@ -10,6 +11,7 @@ export function MeetingStatusBadge({ status }: { status: MeetingStatus }) {
 export function MeetingShell({ title, projectTitle, backTo, backLabel = 'Quay lại', action, description = 'Sắp xếp lịch họp, ghi biên bản và thống nhất công việc sau họp.', children }: {
   title: string; projectTitle: string; backTo?: string; backLabel?: string; action?: ReactNode; description?: string; children: ReactNode
 }) {
+  const displayTitle = splitProjectDisplayTitle(projectTitle)
   return (
     <section className="workspace-page workspace-flat workspace-page--wide meetings mk-page-enter">
       <header className="ui-canvas-header">
@@ -23,7 +25,7 @@ export function MeetingShell({ title, projectTitle, backTo, backLabel = 'Quay l�
           <div className="ui-canvas-header__meta">
             <span>Trao đổi &amp; hướng dẫn</span>
             <span aria-hidden="true">·</span>
-            <span>{projectTitle}</span>
+            <span className="max-w-lg truncate text-ink-soft" title={displayTitle.fullTitle}>{displayTitle.shortTitle}</span>
           </div>
           <h1 className="ui-canvas-header__title">{title}</h1>
           {description && <p className="mtg-header-desc">{description}</p>}

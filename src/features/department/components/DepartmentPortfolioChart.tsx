@@ -114,7 +114,7 @@ export function DepartmentPortfolioChart({
         animationDuration: reducedMotion ? 0 : 320,
         grid: {
           left: 12,
-          right: 24,
+          right: 36,
           top: 16,
           bottom: 10,
           outerBoundsMode: 'same',
@@ -160,7 +160,7 @@ export function DepartmentPortfolioChart({
               value: row.count,
               itemStyle: {
                 color: barColorForStatus(row.key, palette),
-                borderRadius: [0, 6, 6, 0],
+                borderRadius: [0, 8, 8, 0],
               },
             })),
             label: {
@@ -181,7 +181,7 @@ export function DepartmentPortfolioChart({
       animationDuration: reducedMotion ? 0 : 320,
       grid: {
         left: 12,
-        right: 24,
+        right: 36,
         top: 16,
         bottom: 10,
         outerBoundsMode: 'same',
@@ -227,7 +227,7 @@ export function DepartmentPortfolioChart({
             value: row.count,
             itemStyle: {
               color: palette.primary,
-              borderRadius: [0, 6, 6, 0],
+              borderRadius: [0, 8, 8, 0],
             },
           })),
           label: {
@@ -255,7 +255,7 @@ export function DepartmentPortfolioChart({
       aria-labelledby="department-portfolio-chart-heading"
       className="ui-tactile-card overflow-hidden"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--studio-border)] px-6 py-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h2 id="department-portfolio-chart-heading" className="font-heading text-base font-bold text-ink">
@@ -327,13 +327,13 @@ export function DepartmentPortfolioChart({
               }
             />
             <ul
-              className="flex flex-wrap items-center gap-2 border-t border-hairline pt-3 text-xs"
+              className="flex flex-wrap items-center gap-2 border-t border-[var(--studio-border)] pt-3.5 text-xs"
               aria-label="Chi tiết số lượng phân bố"
             >
               {(activeDimension === 'states' ? stateRows : majorRows).map((row) => (
                 <li
                   key={row.key}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-canvas px-2.5 py-1 font-medium text-ink-soft"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--studio-border)] bg-[var(--studio-surface-soft)] px-3 py-1 font-medium text-ink-soft"
                 >
                   <span>{row.shortLabel}</span>
                   <strong className="font-mono font-bold tabular-nums text-ink">{row.count}</strong>

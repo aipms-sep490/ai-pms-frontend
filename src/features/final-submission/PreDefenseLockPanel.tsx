@@ -473,7 +473,7 @@ export function PreDefenseLockPanel({ projectId, mode, projectStatus, mentorMajo
       )}
 
       {filteredMentorReviews.length > 0 && (
-        <div className="rounded-lg border border-hairline bg-canvas p-3 space-y-2">
+        <div className="rounded-2xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/55 p-3.5 space-y-2">
           <p className="text-xs font-semibold text-ink-soft">Trạng thái kiểm tra của Cố vấn chuyên ngành</p>
           <ul className="space-y-1.5">
             {filteredMentorReviews.map((review) => {
@@ -497,7 +497,7 @@ export function PreDefenseLockPanel({ projectId, mode, projectStatus, mentorMajo
       )}
 
       {status.coldManifestSha256 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-canvas px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/70 px-3.5 py-2">
           <p className="min-w-0 flex-1 font-mono text-xs text-ink-soft break-all">
             <strong>Mã kiểm toàn vẹn SHA-256:</strong> {status.coldManifestSha256}
           </p>
@@ -532,7 +532,7 @@ export function PreDefenseLockPanel({ projectId, mode, projectStatus, mentorMajo
             Bạn đã xác nhận {disciplinePartLabel} đạt. Hồ sơ đang chờ các Cố vấn chuyên ngành khác (nếu có) hoàn tất trước khi chuyển sang GVHD chính.
           </InlineAlert>
         ) : (
-          <div className="space-y-3 rounded-lg border border-primary/25 bg-primary-subtle/30 p-4">
+          <div className="space-y-3 rounded-2xl border border-primary/25 bg-primary-subtle/35 p-4">
             <p className="text-sm text-ink">
               Trưởng nhóm đã gửi hồ sơ cuối kỳ. Vui lòng kiểm tra {disciplinePartLabel} rồi xác nhận đạt hoặc trả về chỉnh sửa.
             </p>
@@ -561,7 +561,7 @@ export function PreDefenseLockPanel({ projectId, mode, projectStatus, mentorMajo
 
       {/* GVHD CHÍNH: Khóa nút Xác nhận phiên bản cuối khi PENDING_MENTOR_CHECK, mở khi PENDING_SUPERVISOR_LOCK */}
       {mode === 'supervisor' && (isWaitingMentor || isWaitingSupervisor) && (
-        <div className="space-y-3 rounded-lg border border-primary/25 bg-primary-subtle/30 p-4">
+        <div className="space-y-3 rounded-2xl border border-primary/25 bg-primary-subtle/35 p-4">
           {isWaitingMentor ? (
             <p className="text-sm font-medium text-status-warning-text">
               Đang chờ {pendingMajorSummary ? `Cố vấn ${pendingMajorSummary}` : 'Cố vấn chuyên ngành'} kiểm tra{' '}
@@ -636,7 +636,7 @@ export function PreDefenseLockPanel({ projectId, mode, projectStatus, mentorMajo
       )}
 
       {mode === 'department' && !isProjectFinalized && (
-        <div className="space-y-3 rounded-lg border border-hairline bg-canvas/50 p-4">
+        <div className="space-y-3 rounded-2xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/55 p-4">
           <div className="space-y-0.5">
             <p className="text-xs font-bold text-ink-soft">
               {isLocked

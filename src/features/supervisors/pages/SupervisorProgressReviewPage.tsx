@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Button } from '../../../components/ui/Button'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { Pagination } from '../../../components/ui/Pagination'
 import { useClientPagination } from '../../../components/ui/useClientPagination'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
@@ -77,7 +78,7 @@ export function SupervisorProgressReviewPage() {
       backTo={`${routeBase}/workspace`}
       backLabel="Tổng quan đồ án"
       description="Theo dõi kết quả thực hiện, những việc cần lưu ý và gửi phản hồi cho nhóm."
-      action={<Button variant="secondary" size="sm" icon="refresh" aria-label="Làm mới dữ liệu" onClick={review.reload} />}
+      action={<IconActionButton icon="refresh" label="Làm mới dữ liệu" bordered onClick={review.reload} />}
     >
       <section aria-labelledby="progress-overview">
         <h2 id="progress-overview" className="sr-only">Tổng quan tiến độ</h2>
@@ -88,7 +89,7 @@ export function SupervisorProgressReviewPage() {
         </div>
       </section>
 
-      <section className="workspace-surface overflow-hidden" aria-labelledby="progress-report-list">
+      <section className="ui-tactile-card overflow-hidden" aria-labelledby="progress-report-list">
         <div className="flex flex-col gap-2 border-b border-hairline px-5 py-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 id="progress-report-list" className="font-heading font-bold text-ink">Báo cáo tiến độ</h2>
@@ -152,7 +153,7 @@ export function SupervisorProgressReviewPage() {
 }
 
 function ResourceCard<T>({ label, resource, render }: { label: string; resource: ProgressReviewResource<T>; render: (data: T) => ReactNode }) {
-  return <section className="flex h-full min-w-0 flex-col justify-between workspace-surface p-5"><h3 className="text-sm font-semibold text-ink">{label}</h3>{resource.state === 'loading' ? <p role="status" className="mt-3 text-sm text-ink-muted">Đang tải…</p> : resource.state === 'error' ? <p role="alert" className="mt-3 break-words text-sm text-status-error-text">{resource.message}</p> : <div className="mt-3 break-words text-sm leading-6 text-ink-muted">{render(resource.data)}</div>}</section>
+  return <section className="ui-tactile-card flex h-full min-w-0 flex-col justify-between p-5"><h3 className="text-sm font-semibold text-ink">{label}</h3>{resource.state === 'loading' ? <p role="status" className="mt-3 text-sm text-ink-muted">Đang tải…</p> : resource.state === 'error' ? <p role="alert" className="mt-3 break-words text-sm text-status-error-text">{resource.message}</p> : <div className="mt-3 break-words text-sm leading-6 text-ink-muted">{render(resource.data)}</div>}</section>
 }
 
 function ReportList({ resource, filteredItems, pager, hasFilters, onClearFilters, routeBase }: {

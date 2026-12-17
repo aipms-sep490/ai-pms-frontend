@@ -34,10 +34,10 @@
 .review-page > article,
 .review-page > section:not(.ui-command-hero) {
   padding: 22px;
-  border: 1px solid var(--color-hairline);
-  border-radius: 16px;
+  border: 1px solid var(--studio-border);
+  border-radius: 20px;
   background: var(--color-card);
-  box-shadow: 0 1px 2px color-mix(in oklab, var(--color-brand-navy) 4%, transparent), 0 8px 24px -14px color-mix(in oklab, var(--color-brand-navy) 10%, transparent);
+  box-shadow: var(--studio-shadow-card);
 }
 
 .review-page h1 {
@@ -61,8 +61,8 @@
 .review-page__empty {
   margin: 0;
   padding: 36px 24px;
-  border: 1px dashed var(--color-hairline);
-  border-radius: 12px;
+  border: 1px dashed var(--studio-border-strong);
+  border-radius: 20px;
   background: var(--color-card);
   color: var(--color-ink-muted);
   text-align: center;

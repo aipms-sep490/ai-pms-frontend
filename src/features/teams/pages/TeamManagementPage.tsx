@@ -427,7 +427,7 @@ export function TeamManagementPage() {
               )}
             </div>
 
-            <div className="grid grid-cols-2 border-t border-hairline/80 py-3.5 md:grid-cols-4">
+            <div className="grid grid-cols-2 border-t border-[var(--studio-border)] bg-card/85 py-3.5 md:grid-cols-4">
               <div className="ws-metric-strip__item" data-tone="primary">
                 <span className="ws-metric-strip__label">Sĩ số nhóm</span>
                 <span className="ws-metric-strip__value">{team.members.length} / {maxTeamSize ?? '—'}</span>

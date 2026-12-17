@@ -30,6 +30,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge'
 import { SubnavLinkTabs } from '../../components/ui/SubnavTabs'
 import { v5Label } from '../../shared/v5-terminology'
 import { resolveMajorDisplayName } from '../../shared/major-labels'
+import { splitProjectDisplayTitle } from '../../utils/projectDisplayTitle'
 
 function getFinalFileStyle(fileName: string, contentType?: string): {
   cardClass: string
@@ -572,7 +573,7 @@ function FinalSubmissionWorkspace({
             </a>
           </div>
         </div>
-        <div className="border-t border-hairline/80 px-6 py-4">
+        <div className="border-t border-[var(--studio-border)] bg-card/85 px-6 py-4">
           <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {handoverSteps.map((item) => (
               <li key={item.step} className="ui-progress-node" data-state={item.state}>
@@ -667,7 +668,7 @@ function FinalSubmissionWorkspace({
           const isUploading = uploadingDeliverableId === item.id
           const canUploadHere = projectStatus === 'ACTIVE' && !isPendingAnyApproval && item.status !== 'ACCEPTED' && item.status !== 'CLOSED'
           return (
-            <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas px-3.5 py-3">
+            <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/55 px-4 py-3 transition-colors hover:border-[var(--studio-border-strong)]">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={`material-symbols-outlined text-[18px] ${selectedVerId ? 'text-status-success-text' : 'text-ink-muted'}`} aria-hidden="true">
@@ -742,7 +743,7 @@ function FinalSubmissionWorkspace({
               {requiredDeliverables.map(renderDeliverableRow)}
             </ul>
             {optionalDeliverables.length > 0 && (
-              <div className="rounded-xl border border-dashed border-hairline bg-canvas/40 p-3 space-y-2.5">
+              <div className="rounded-2xl border border-dashed border-[var(--studio-border-strong)] bg-[var(--studio-surface-soft)]/45 p-3.5 space-y-2.5">
                 <button
                   type="button"
                   aria-expanded={showOptionalDeliverables}
@@ -882,7 +883,11 @@ export function LockedPackageView({
       </p>
 
       {/* Sunlit 3-Step EduNext Handover Bar & Receipt Form khi đã xác nhận (LOCKED) */}
-      <div className="ui-command-hero p-5 space-y-4" aria-label="Nộp bài chính thức trên EduNext">
+      <div
+        className="rounded-2xl border border-[var(--studio-border)] p-5 space-y-4"
+        style={{ background: 'var(--studio-hero-wash)' }}
+        aria-label="Nộp bài chính thức trên EduNext"
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-bold text-ink">Quy trình 3 bước nộp chính thức trên EduNext</h3>
@@ -989,20 +994,20 @@ export function LockedPackageView({
       </div>
 
       {!hideLockMetadata && lockStatus?.coldManifestSha256 && (
-        <p className="rounded-lg border border-hairline bg-canvas px-3 py-2 font-mono text-xs text-ink-soft break-all">
+        <p className="rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/70 px-3.5 py-2.5 font-mono text-xs text-ink-soft break-all">
           <strong>Mã kiểm toàn vẹn SHA-256:</strong> {lockStatus.coldManifestSha256}
         </p>
       )}
       {!hideLockMetadata && lockStatus?.forceLockReason && (
-        <p className="rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs text-status-warning-text">
+        <p className="rounded-xl border border-status-warning-border bg-status-warning-bg px-3.5 py-2.5 text-xs text-status-warning-text">
           <strong>Xác nhận thay (Quá hạn) bởi Khoa chủ trì:</strong> {lockStatus.forceLockReason}
         </p>
       )}
-      {packageData.notes && <p className="mt-3 whitespace-pre-wrap rounded-lg border border-hairline bg-canvas p-3 text-sm text-ink-soft"><strong>Ghi chú:</strong> {packageData.notes}</p>}
+      {packageData.notes && <p className="mt-3 whitespace-pre-wrap rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/70 p-3.5 text-sm text-ink-soft"><strong>Ghi chú:</strong> {packageData.notes}</p>}
       {error && <InlineAlert tone="error" className="mt-3">{error}</InlineAlert>}
       <ul className="mt-3 space-y-3 text-sm">
         {packageData.items.map(item => (
-          <li key={item.deliverableVersionId} className="rounded-lg border border-hairline bg-canvas p-3">
+          <li key={item.deliverableVersionId} className="rounded-2xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/50 p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <strong className="text-ink">{item.title} · phiên bản v{item.versionNumber}</strong>
               <span className="rounded-full border border-hairline bg-card px-2.5 py-1 text-xs text-ink-soft">
@@ -1140,19 +1145,19 @@ function PendingDraftPackageView({ lockStatus }: { lockStatus: PreDefenseLockSta
           : 'Nhóm đang chuẩn bị bản nháp trước khi gửi xác nhận phiên bản cuối.'}
       </p>
       {lockStatus.draftNotes && (
-        <p className="mt-3 whitespace-pre-wrap rounded-lg border border-hairline bg-canvas p-3 text-sm text-ink-soft">
+        <p className="mt-3 whitespace-pre-wrap rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/70 p-3.5 text-sm text-ink-soft">
           <strong>Ghi chú bản nháp:</strong> {lockStatus.draftNotes}
         </p>
       )}
       {error && <InlineAlert tone="error" className="mt-3">{error}</InlineAlert>}
       {items.length === 0 ? (
-        <p className="mt-3 rounded-lg border border-hairline bg-canvas p-4 text-sm text-ink-muted">
+        <p className="mt-3 rounded-2xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/50 p-4 text-sm text-ink-muted">
           Bản nháp hiện chưa chọn phiên bản sản phẩm nào.
         </p>
       ) : (
         <ul className="mt-3 space-y-3 text-sm">
           {items.map(item => (
-            <li key={item.deliverableVersionId} className="rounded-lg border border-hairline bg-canvas p-3">
+            <li key={item.deliverableVersionId} className="rounded-2xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/50 p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <strong className="text-ink">{item.title} · phiên bản v{item.versionNumber}</strong>
                 <span className="rounded-full border border-hairline bg-card px-2.5 py-1 text-xs text-ink-soft">
@@ -1293,8 +1298,8 @@ export function FinalSubmissionViewerPage({
             <span className="ui-code-pill">{projectMeta?.code ?? 'Bàn giao cuối kỳ'}</span>
           </div>
           <h1 className="ui-canvas-header__title">Gói bàn giao cuối</h1>
-          <p className="text-sm text-ink-muted">
-            {projectMeta ? `${projectMeta.title} · Nội dung và tệp trong bản bàn giao đã chốt.` : 'Nội dung và tệp trong bản bàn giao đã chốt.'}
+          <p className="text-sm text-ink-muted" title={projectMeta ? splitProjectDisplayTitle(projectMeta.title).fullTitle : undefined}>
+            {projectMeta ? `${splitProjectDisplayTitle(projectMeta.title).shortTitle} · Nội dung và tệp trong bản bàn giao đã chốt.` : 'Nội dung và tệp trong bản bàn giao đã chốt.'}
           </p>
         </div>
         {isDepartmentRoute && Number.isInteger(projectId) && projectId > 0 && (
@@ -1487,10 +1492,10 @@ export function FinalRequirementsPage() {
     return (
       <li key={item.id}>
         <div
-          className={`flex min-h-11 items-center justify-between gap-3 rounded-lg border p-3 text-sm transition-colors ${
+          className={`flex min-h-11 items-center justify-between gap-3 rounded-2xl border p-3.5 text-sm transition-colors ${
             isSelected
               ? 'border-status-success-border bg-status-success-bg/35'
-              : 'border-hairline bg-card hover:bg-canvas'
+              : 'border-[var(--studio-border)] bg-card hover:bg-[var(--studio-surface-soft)]/60'
           }`}
         >
           <label className={`flex min-w-0 flex-1 items-start gap-3 ${canEditRequirements ? 'cursor-pointer' : 'cursor-default'}`}>
@@ -1548,7 +1553,7 @@ export function FinalRequirementsPage() {
       eyebrow={projectMeta?.code ?? 'Cấu hình bàn giao'}
       backTo="/department/portfolio"
       backLabel="Danh mục đồ án"
-      description={projectMeta ? `${projectMeta.title} · Chọn các hạng mục bắt buộc nộp khi bàn giao cuối kỳ và quản lý các hạng mục chưa nộp.` : 'Tạo hạng mục cần nộp và cấu hình yêu cầu bàn giao cuối kỳ cho nhóm.'}
+      description={projectMeta ? `${splitProjectDisplayTitle(projectMeta.title).shortTitle} · Chọn các hạng mục bắt buộc nộp khi bàn giao cuối kỳ và quản lý các hạng mục chưa nộp.` : 'Tạo hạng mục cần nộp và cấu hình yêu cầu bàn giao cuối kỳ cho nhóm.'}
     >
       {confirmationDialog}
       {error && (
@@ -1593,7 +1598,7 @@ export function FinalRequirementsPage() {
       {!loading && requirements && (
         <>
           {canEditRequirements && (
-            <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs space-y-4">
+            <section className="ui-tactile-card p-5 space-y-4">
               <div>
                 <h2 className="font-semibold text-ink">Tạo hạng mục cần nộp mới</h2>
                 <p className="mt-1 text-xs text-ink-muted">
@@ -1674,7 +1679,7 @@ export function FinalRequirementsPage() {
             </section>
           )}
 
-          <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs space-y-5">
+          <section className="ui-tactile-card p-5 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-semibold text-ink">Cấu hình hạng mục bắt buộc bàn giao</h2>

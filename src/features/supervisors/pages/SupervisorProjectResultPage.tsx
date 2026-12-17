@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Button } from '../../../components/ui/Button'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { InlineAlert } from '../../../components/ui/InlineAlert'
 import { ListLoading } from '../../../components/ui/ListLoading'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
+import { splitProjectDisplayTitle } from '../../../utils/projectDisplayTitle'
 import { getExternalResult } from '../../../services/api/project-results.api'
 import { getProjectExternalPortals, type ExternalPortalsDto, type ExternalResultDto } from '../../../services/api/external-portals.api'
 import { HttpError } from '../../../services/http/http-client'
@@ -49,6 +50,7 @@ export function SupervisorProjectResultPage() {
   const fapUrl = externalResult?.fapPortalUrl || portals?.fapUrl || 'https://fap.fpt.edu.vn'
   const eduNextUrl = portals?.eduNextUrl || 'https://fu-edunext.fpt.edu.vn'
   const isSynced = externalResult?.connectionStatus === 'SYNCED'
+  const displayTitle = splitProjectDisplayTitle(project.title)
 
   return (
     <WorkspacePage
@@ -58,9 +60,9 @@ export function SupervisorProjectResultPage() {
       eyebrow={`Giảng viên hướng dẫn · ${project.code}`}
       backTo={`${routeBase}/workspace`}
       backLabel="Tổng quan đồ án"
-      description={`${project.title} · Theo dõi trạng thái bảo vệ và tra cứu kết quả chính thức trên hệ thống FAP FPTU.`}
+      description={`${displayTitle.shortTitle} · Theo dõi trạng thái bảo vệ và tra cứu kết quả chính thức trên hệ thống FAP FPTU.`}
       action={
-        <Button variant="secondary" size="sm" icon="refresh" aria-label="Làm mới" disabled={loading} onClick={() => void load()} />
+        <IconActionButton icon="refresh" label="Làm mới" bordered loading={loading} onClick={() => void load()} />
       }
     >
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
@@ -87,7 +89,7 @@ export function SupervisorProjectResultPage() {
             ]}
           />
 
-          <section className="rounded-2xl border border-hairline bg-card p-6 shadow-xs space-y-4">
+          <section className="ui-tactile-card p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-heading text-base font-bold text-ink">Tra cứu kết quả chính thức trên FAP FPTU</h2>

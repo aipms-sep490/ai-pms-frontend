@@ -200,10 +200,10 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: stretch;
   margin: 18px 0 0;
-  border: 1px solid var(--color-hairline);
-  border-radius: 14px;
+  border: 1px solid var(--studio-border);
+  border-radius: 20px;
   background: var(--color-card);
-  box-shadow: 0 2px 5px color-mix(in oklab, var(--color-brand-navy) 3%, transparent);
+  box-shadow: var(--studio-shadow-card);
   overflow: hidden;
 }
 
@@ -253,10 +253,10 @@
 .admin-panel {
   margin-top: 20px;
   padding: 24px;
-  border: 1px solid var(--color-hairline);
-  border-radius: 16px;
+  border: 1px solid var(--studio-border);
+  border-radius: 20px;
   background: var(--color-card);
-  box-shadow: 0 1px 2px color-mix(in oklab, var(--color-brand-navy) 4%, transparent), 0 8px 24px -14px color-mix(in oklab, var(--color-brand-navy) 10%, transparent);
+  box-shadow: var(--studio-shadow-card);
 }
 
 .admin-panel :is(h2, h3) {
@@ -291,9 +291,10 @@
   gap: 10px 20px;
   padding: 14px 20px;
   margin-top: 18px;
-  border: 1px solid var(--color-hairline);
-  border-radius: 14px;
+  border: 1px solid var(--studio-border);
+  border-radius: 20px;
   background: var(--color-card);
+  box-shadow: var(--studio-shadow-card);
 }
 
 .admin-service-status > button {
@@ -585,8 +586,8 @@
 }
 
 .admin-permission-group {
-  border: 1px solid var(--color-hairline);
-  border-radius: 10px;
+  border: 1px solid var(--studio-border);
+  border-radius: 14px;
   background: var(--color-card);
   overflow: hidden;
 }
@@ -598,7 +599,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 11px 14px;
-  background: var(--color-canvas);
+  background: var(--studio-surface-soft);
   cursor: pointer;
   font-size: 14px;
   font-weight: 650;

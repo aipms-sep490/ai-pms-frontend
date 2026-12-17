@@ -13,6 +13,7 @@ import { PageLoading } from '../../../components/ui/PageLoading'
 import { Pagination } from '../../../components/ui/Pagination'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { classifyMajorDiscipline, isInterdisciplinaryMajors } from '../../../shared/discipline-filter'
+import { humanizeDisciplineTag, splitProjectDisplayTitle } from '../../../utils/projectDisplayTitle'
 
 const statuses = ['DRAFT', 'UNDER_REVIEW', 'APPROVED', 'ACTIVE', 'FINAL_SUBMISSION', 'COMPLETED', 'ARCHIVED']
 type SortKey = 'default' | 'risk' | 'pending' | 'progress-asc'
@@ -198,17 +199,12 @@ export function SupervisorDashboardPage() {
 
   return (
     <div className="workspace-page workspace-flat workspace-page--wide space-y-5">
-      {/* Sunlit Light-Mode Studio Command Hero */}
+      {/* Sunlit Light-Mode Studio 2-Tier Command Hero */}
       <header className="ui-command-hero overflow-hidden">
-        <div className="flex flex-col gap-4 px-5 py-5 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+        <div className="flex flex-col gap-5 px-6 py-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="flex flex-wrap items-center gap-2.5 text-xs text-ink-muted">
               <span className="ui-code-pill">Giảng viên</span>
-              {data && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-card/85 px-2.5 py-0.5 text-xs font-medium text-ink-soft">
-                  Cập nhật {formatAsOf(data.asOfUtc)}
-                </span>
-              )}
               {data && (
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
@@ -220,9 +216,14 @@ export function SupervisorDashboardPage() {
                   {!data.workload.hasProfile || !data.workload.isAvailable ? 'Chưa mở nhận thêm' : 'Sẵn sàng tiếp nhận'}
                 </span>
               )}
+              {data && (
+                <span className="text-xs font-medium text-ink-muted tabular-nums">
+                  Cập nhật {formatAsOf(data.asOfUtc)}
+                </span>
+              )}
             </div>
             <h1 className="font-heading text-2xl font-bold tracking-tight text-ink">Hộp thư hành động</h1>
-            <p className="max-w-2xl text-sm text-ink-soft">
+            <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
               Tập trung việc cần xử lý, phản biện Chặng, báo cáo tuần và theo dõi rủi ro các đồ án phụ trách.
             </p>
           </div>
@@ -254,7 +255,7 @@ export function SupervisorDashboardPage() {
 
         {!loading && !error && data && (
           <div
-            className="grid grid-cols-2 border-t border-hairline bg-card/75 px-5 py-4 sm:grid-cols-4 sm:divide-x sm:divide-hairline sm:px-6"
+            className="grid grid-cols-2 border-t border-[var(--studio-border)] bg-card/85 px-6 py-4 sm:grid-cols-4 sm:divide-x sm:divide-hairline"
             role="list"
             aria-label="Chỉ số tổng quan"
           >
@@ -499,41 +500,53 @@ export function SupervisorDashboardPage() {
                 </div>
 
                 <ul className="ws-flat-list">
-                  {urgentProjects.map((proj) => (
-                    <li key={proj.id} className="ws-flat-row">
-                      <div className="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
-                        <span className="ui-code-pill">{proj.code}</span>
-                        <span className="truncate text-sm font-semibold text-ink">{proj.title}</span>
-                        {proj.pendingProgressReviews > 0 ? (
-                          <StatusBadge tone="warning" label={`${proj.pendingProgressReviews} báo cáo chờ duyệt`} />
-                        ) : proj.analysis?.riskLevel === 'HIGH' || proj.analysis?.riskLevel === 'CRITICAL' ? (
-                          <StatusBadge tone="danger" label={`Rủi ro: ${displayLabel(proj.analysis.riskLevel)}`} />
-                        ) : null}
-                        {(proj.analysis?.progressSummary?.overdueTasks ?? 0) > 0 && (
-                          <span className="text-xs font-semibold text-status-error-text tabular-nums">
-                            {proj.analysis?.progressSummary?.overdueTasks} quá hạn
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <Link
-                          to={`/supervisor/projects/${proj.id}/reports`}
-                          className="inline-flex h-8.5 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-white transition-colors hover:bg-primary-hover"
-                        >
-                          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">assignment</span>
-                          <span>Xem &amp; Duyệt báo cáo</span>
-                        </Link>
-                        <IconActionButton
-                          icon="open_in_new"
-                          label={`Vào không gian ${proj.code}`}
-                          to={`/supervisor/projects/${proj.id}/workspace`}
-                          tone="primary"
-                          bordered
-                          size="sm"
-                        />
-                      </div>
-                    </li>
-                  ))}
+                  {urgentProjects.map((proj) => {
+                    const displayTitle = splitProjectDisplayTitle(proj.title)
+                    return (
+                      <li key={proj.id} className="ws-flat-row hover:bg-[var(--studio-surface-soft)]/70">
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="ui-code-pill">{proj.code}</span>
+                            <span className="truncate text-sm font-semibold text-ink" title={displayTitle.fullTitle}>
+                              {displayTitle.shortTitle}
+                            </span>
+                            {proj.pendingProgressReviews > 0 ? (
+                              <StatusBadge tone="warning" label={`${proj.pendingProgressReviews} báo cáo chờ duyệt`} />
+                            ) : proj.analysis?.riskLevel === 'HIGH' || proj.analysis?.riskLevel === 'CRITICAL' ? (
+                              <StatusBadge tone="danger" label={`Rủi ro: ${displayLabel(proj.analysis.riskLevel)}`} />
+                            ) : null}
+                            {(proj.analysis?.progressSummary?.overdueTasks ?? 0) > 0 && (
+                              <span className="text-xs font-semibold text-status-error-text tabular-nums">
+                                {proj.analysis?.progressSummary?.overdueTasks} quá hạn
+                              </span>
+                            )}
+                          </div>
+                          {displayTitle.subtitle && (
+                            <p className="m-0 line-clamp-1 text-xs text-ink-muted" title={displayTitle.fullTitle}>
+                              {displayTitle.subtitle}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Link
+                            to={`/supervisor/projects/${proj.id}/reports`}
+                            className="inline-flex h-8.5 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-white transition-colors hover:bg-primary-hover"
+                          >
+                            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">assignment</span>
+                            <span>Xem &amp; Duyệt báo cáo</span>
+                          </Link>
+                          <IconActionButton
+                            icon="open_in_new"
+                            label={`Vào không gian ${proj.code}`}
+                            to={`/supervisor/projects/${proj.id}/workspace`}
+                            tone="primary"
+                            bordered
+                            size="sm"
+                          />
+                        </div>
+                      </li>
+                    )
+                  })}
                 </ul>
               </section>
             )
@@ -674,7 +687,7 @@ function projectDisciplineBadges(majors: DashboardProject['majors']): Array<{ ke
   if (hasCntt) badges.push({ key: 'CNTT', label: 'CNTT', toneClass: 'border-tag-se/25 bg-tag-se-bg text-tag-se' })
   if (hasMkt) badges.push({ key: 'MKT', label: 'Marketing', toneClass: 'border-tag-mkt/25 bg-tag-mkt-bg text-tag-mkt' })
   if (isInterdisciplinaryMajors(normalized) || (hasCntt && hasMkt)) {
-    badges.push({ key: 'INTEGRATION', label: 'Tích hợp', toneClass: 'border-tag-qa/25 bg-tag-qa-bg text-tag-qa' })
+    badges.push({ key: 'INTEGRATION', label: humanizeDisciplineTag('INTEGRATION'), toneClass: 'border-tag-qa/25 bg-tag-qa-bg text-tag-qa' })
   }
   return badges
 }
@@ -707,11 +720,14 @@ function ProjectRow({ project }: { project: DashboardProject }) {
   const hasPending = project.pendingProgressReviews > 0
   const normalized = project.status.replaceAll('_', '').toUpperCase()
   const disciplines = projectDisciplineBadges(project.majors)
+  const displayTitle = splitProjectDisplayTitle(project.title)
   return (
-    <li className="ws-flat-row">
+    <li className="ws-flat-row hover:bg-[var(--studio-surface-soft)]/70">
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="m-0 font-semibold text-sm text-ink">{project.code} · {project.title}</p>
+          <p className="m-0 max-w-full truncate font-semibold text-sm text-ink" title={displayTitle.fullTitle}>
+            {project.code} · {displayTitle.shortTitle}
+          </p>
           <StatusBadge
             tone={normalized === 'ACTIVE' ? 'success' : normalized === 'FINALSUBMISSION' ? 'info' : 'neutral'}
             label={displayLabel(project.status)}
@@ -731,6 +747,11 @@ function ProjectRow({ project }: { project: DashboardProject }) {
             />
           )}
         </div>
+        {displayTitle.subtitle && (
+          <p className="m-0 line-clamp-1 text-xs text-ink-muted" title={displayTitle.fullTitle}>
+            {displayTitle.subtitle}
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted tabular-nums">
           <span>Bộ môn: <strong className="text-ink-soft">{project.departmentName ?? 'Chưa có bộ môn'}</strong></span>
           {hasPending ? (

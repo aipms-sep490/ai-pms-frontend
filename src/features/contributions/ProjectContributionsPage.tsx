@@ -22,6 +22,7 @@ import * as api from './contributions-api'
 import type { ContributionEvidence, ContributionSummary } from './contributions-api'
 import { ContributionFairnessPanel } from '../ai-suite/ContributionFairnessPanel'
 import { ProjectHubContainer } from '../projects/components/ProjectHubContainer'
+import { splitProjectDisplayTitle } from '../../utils/projectDisplayTitle'
 
 type MemberSort = 'score_desc' | 'tasks_desc' | 'evidence_desc' | 'name_asc'
 type ContributionChartMetric = 'activityScore' | 'completedTasks' | 'teamSharePercent'
@@ -214,6 +215,7 @@ export function ProjectContributionsPage() {
     const inkColor = readCssToken('--color-ink')
     const mutedColor = readCssToken('--color-ink-muted')
     const hairlineColor = readCssToken('--color-hairline')
+    const studioBorderColor = readCssToken('--studio-border') || hairlineColor
     const cardColor = readCssToken('--color-card')
     const ordered = [...chartMembers].reverse()
     const labels = ordered.map((m) => m.displayName)
@@ -231,7 +233,7 @@ export function ProjectContributionsPage() {
       animationDuration: prefersReducedMotion ? 0 : 360,
       grid: {
         left: 16,
-        right: 48,
+        right: 56,
         top: 12,
         bottom: 12,
         outerBoundsMode: 'same',
@@ -243,7 +245,7 @@ export function ProjectContributionsPage() {
         confine: true,
         renderMode: 'richText',
         backgroundColor: cardColor,
-        borderColor: hairlineColor,
+        borderColor: studioBorderColor,
         borderWidth: 1,
         textStyle: {
           color: inkColor,
@@ -374,6 +376,7 @@ export function ProjectContributionsPage() {
   const isSupervisorRoute = location.pathname.startsWith('/supervisor/')
   const isMentorRoute = location.pathname.startsWith('/mentor/')
   const projectCodePill = journey.project?.code && !isDepartmentRoute && !isSupervisorRoute && !isMentorRoute ? journey.project.code : null
+  const projectDisplayTitle = projectCodePill && journey.project?.title ? splitProjectDisplayTitle(journey.project.title) : null
   const backTo = Number.isInteger(routeId) && routeId > 0
     ? (isDepartmentRoute ? '/department/portfolio' : isSupervisorRoute ? `/supervisor/projects/${routeId}/workspace` : isMentorRoute ? `/mentor/workspace` : role === 'department' || role === 'admin' ? '/department/portfolio' : `/supervisor/projects/${routeId}/workspace`)
     : undefined
@@ -395,6 +398,11 @@ export function ProjectContributionsPage() {
           <div className="ui-canvas-header__meta">
             <span>Tổng hợp đóng góp &amp; Minh chứng</span>
             {projectCodePill && <span className="ui-code-pill">{projectCodePill}</span>}
+            {projectDisplayTitle && (
+              <span className="max-w-md truncate text-ink-soft" title={projectDisplayTitle.fullTitle}>
+                {projectDisplayTitle.shortTitle}
+              </span>
+            )}
           </div>
           <h1 className="ui-canvas-header__title">Đóng góp của thành viên</h1>
           <p className="text-sm text-ink-muted">
@@ -563,11 +571,11 @@ export function ProjectContributionsPage() {
             {filteredMembers.length === 0 ? (
               <div className="p-8 text-center text-sm text-ink-muted">Chưa có dữ liệu đóng góp phù hợp.</div>
             ) : (
-              <ul className="divide-y divide-hairline">
+              <ul className="divide-y divide-[var(--studio-border)]">
                 {filteredMembers.map(member => {
                   const pct = member.assignedTasks > 0 ? Math.round((member.completedTasks / member.assignedTasks) * 100) : null
                   return (
-                    <li key={member.userId} className={`grid gap-4 px-5 py-4 transition-colors lg:grid-cols-[minmax(210px,1.05fr)_minmax(0,1.95fr)_auto] lg:items-center ${selectedUserId === member.userId ? 'bg-primary-subtle/60' : 'hover:bg-canvas/75'}`}>
+                    <li key={member.userId} className={`grid gap-4 px-5 py-4 transition-colors lg:grid-cols-[minmax(210px,1.05fr)_minmax(0,1.95fr)_auto] lg:items-center ${selectedUserId === member.userId ? 'bg-primary-subtle/60' : 'hover:bg-[var(--studio-surface-soft)]/70'}`}>
                       <div className="flex min-w-0 items-center gap-3">
                         <Avatar name={member.displayName} size="md" shape="circle" />
                         <div className="min-w-0 flex-1">
@@ -795,7 +803,7 @@ function Pager({ page, total, onChange }: { page: number; total: number; onChang
 
 function ContributionStat({ label, value, active = false, highlight = false }: { label: string; value: string | number; active?: boolean; highlight?: boolean }) {
   return (
-    <div className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-1.5 ${highlight && active ? 'border-primary/25 bg-primary-subtle/50' : 'border-hairline/80 bg-canvas/70'}`}>
+    <div className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5 ${highlight && active ? 'border-primary/30 bg-primary-subtle/55' : 'border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/80'}`}>
       <span className="whitespace-nowrap text-xs text-ink-muted">{label}</span>
       <strong className={`font-mono text-xs tabular-nums ${highlight && active ? 'font-bold text-primary' : active ? 'font-bold text-ink' : 'font-medium text-ink-muted'}`}>
         {value}

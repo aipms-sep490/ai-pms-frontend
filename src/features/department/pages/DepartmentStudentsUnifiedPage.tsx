@@ -18,6 +18,7 @@ import { getProjects } from '../../../services/api/projects.api'
 import { listDepartmentStudents } from '../api/department-students-api'
 import { withdrawProjectMember } from '../../review-gates/api/project-checklists-api'
 import type { ProjectSummaryDto } from '../../../types/backend'
+import { splitProjectDisplayTitle } from '../../../utils/projectDisplayTitle'
 
 type ActiveTab = 'import' | 'orphan' | 'withdraw' | 'roster'
 
@@ -143,12 +144,18 @@ export function DepartmentStudentsUnifiedPage() {
   }, [projects])
 
   const projectOptions = useMemo<EntitySearchOption[]>(() => {
-    return projects.map((p) => ({
-      id: p.id,
-      primaryLabel: `${p.code} — ${p.title}`,
-      secondaryLabel: p.teamName ? `Nhóm: ${p.teamName}` : `Đồ án #${p.id}`,
-      badgeLabel: p.status,
-    }))
+    return projects.map((p) => {
+      const displayTitle = splitProjectDisplayTitle(p.title)
+      return {
+        id: p.id,
+        primaryLabel: `${p.code} — ${displayTitle.shortTitle}`,
+        secondaryLabel: [
+          p.teamName ? `Nhóm: ${p.teamName}` : null,
+          displayTitle.subtitle ? p.title : (!p.teamName ? `Đồ án #${p.id}` : null),
+        ].filter(Boolean).join(' · '),
+        badgeLabel: p.status,
+      }
+    })
   }, [projects])
 
   const loadDepartmentStudentOptions = useCallback(async (query: string, signal: AbortSignal): Promise<EntitySearchOption[]> => {
@@ -335,43 +342,49 @@ export function DepartmentStudentsUnifiedPage() {
       eyebrow="AI-PMS V5.2 · Học vụ Khoa"
       description="Nhập danh sách sinh viên từ FAP (tự động xác minh học vụ trong phạm vi Khoa), ghép sinh viên lẻ sau hạn đăng ký, rút thành viên và xuất danh sách đội hình liên ngành."
     >
-      <div className="flex flex-wrap gap-2 border-b border-hairline pb-3">
-        <button
-          type="button"
-          onClick={() => { setTab('import'); setMessage(null) }}
-          className={`min-h-10 rounded-lg px-4 text-sm font-semibold ${tab === 'import' ? 'bg-primary text-white' : 'border border-hairline bg-card text-ink'}`}
-        >
-          Nhập SV từ FAP
-        </button>
-        <button
-          type="button"
-          onClick={() => { setTab('orphan'); setMessage(null) }}
-          className={`min-h-10 rounded-lg px-4 text-sm font-semibold ${tab === 'orphan' ? 'bg-primary text-white' : 'border border-hairline bg-card text-ink'}`}
-        >
-          Ghép SV lẻ sau hạn N1
-        </button>
-        <button
-          type="button"
-          onClick={() => { setTab('withdraw'); setMessage(null) }}
-          className={`min-h-10 rounded-lg px-4 text-sm font-semibold ${tab === 'withdraw' ? 'bg-primary text-white' : 'border border-hairline bg-card text-ink'}`}
-        >
-          Rút thành viên đồ án
-        </button>
-        <button
-          type="button"
-          onClick={() => { setTab('roster'); setMessage(null) }}
-          className={`min-h-10 rounded-lg px-4 text-sm font-semibold ${tab === 'roster' ? 'bg-primary text-white' : 'border border-hairline bg-card text-ink'}`}
-        >
-          Danh sách Liên ngành 2 Khoa
-        </button>
+      <div className="ws-toolbar">
+        <div className="ws-toolbar__segments" role="group" aria-label="Chuyển chức năng quản lý sinh viên và đội nhóm">
+          <button
+            type="button"
+            aria-pressed={tab === 'import'}
+            onClick={() => { setTab('import'); setMessage(null) }}
+            className="ws-toolbar__segment !min-h-10 !px-3.5"
+          >
+            Nhập SV từ FAP
+          </button>
+          <button
+            type="button"
+            aria-pressed={tab === 'orphan'}
+            onClick={() => { setTab('orphan'); setMessage(null) }}
+            className="ws-toolbar__segment !min-h-10 !px-3.5"
+          >
+            Ghép SV lẻ sau hạn N1
+          </button>
+          <button
+            type="button"
+            aria-pressed={tab === 'withdraw'}
+            onClick={() => { setTab('withdraw'); setMessage(null) }}
+            className="ws-toolbar__segment !min-h-10 !px-3.5"
+          >
+            Rút thành viên đồ án
+          </button>
+          <button
+            type="button"
+            aria-pressed={tab === 'roster'}
+            onClick={() => { setTab('roster'); setMessage(null) }}
+            className="ws-toolbar__segment !min-h-10 !px-3.5"
+          >
+            Danh sách Liên ngành 2 Khoa
+          </button>
+        </div>
       </div>
 
       {message && <InlineAlert tone={message.tone}>{message.text}</InlineAlert>}
 
       {tab === 'import' && (
-        <section className="rounded-xl border border-hairline bg-card p-6 space-y-4">
+        <section className="ui-tactile-card p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-ink">Nhập Excel Sinh viên thuộc Khoa</h2>
+            <h2 className="font-heading text-base font-bold text-ink">Nhập Excel Sinh viên thuộc Khoa</h2>
             <div className="flex flex-wrap items-center gap-2">
               {lockedDepartment && (
                 <span
@@ -534,8 +547,8 @@ export function DepartmentStudentsUnifiedPage() {
       )}
 
       {tab === 'orphan' && (
-        <section className="rounded-xl border border-hairline bg-card p-6 space-y-4">
-          <h2 className="text-base font-bold text-ink">Ghép Sinh viên lẻ sau hạn đăng ký (N1)</h2>
+        <section className="ui-tactile-card p-6 space-y-4">
+          <h2 className="font-heading text-base font-bold text-ink">Ghép Sinh viên lẻ sau hạn đăng ký (N1)</h2>
           <p className="text-sm text-ink-muted">
             Cho phép Khoa ghép sinh viên đã được xác minh học vụ vào nhóm chưa nộp đề cương sau khi cửa sổ đăng ký đóng. Mọi thao tác đều được ghi nhật ký kiểm toán.
           </p>
@@ -618,8 +631,8 @@ export function DepartmentStudentsUnifiedPage() {
       )}
 
       {tab === 'withdraw' && (
-        <section className="rounded-xl border border-hairline bg-card p-6 space-y-4">
-          <h2 className="text-base font-bold text-ink">Rút thành viên khỏi đồ án (Bảo lưu / Thôi học)</h2>
+        <section className="ui-tactile-card p-6 space-y-4">
+          <h2 className="font-heading text-base font-bold text-ink">Rút thành viên khỏi đồ án (Bảo lưu / Thôi học)</h2>
           <p className="text-sm text-ink-muted">
             Gỡ sinh viên khỏi đội hình đồ án đang hoạt động, tự động miễn các hạng mục nộp cá nhân chưa hoàn tất và chuyển quyền Trưởng nhóm nếu cần.
           </p>
@@ -695,8 +708,8 @@ export function DepartmentStudentsUnifiedPage() {
       )}
 
       {tab === 'roster' && (
-        <section className="rounded-xl border border-hairline bg-card p-6 space-y-4">
-          <h2 className="text-base font-bold text-ink">Danh sách đội hình Liên ngành 2 Khoa (CNTT × Marketing)</h2>
+        <section className="ui-tactile-card p-6 space-y-4">
+          <h2 className="font-heading text-base font-bold text-ink">Danh sách đội hình Liên ngành 2 Khoa (CNTT × Marketing)</h2>
           <p className="text-sm text-ink-muted">
             Cả Khoa Chủ trì và Khoa Phối hợp đều xem được đầy đủ đội hình thành viên 2 ngành và xuất tệp danh sách nhóm. Tệp chuyên môn của ngành khác vẫn được bảo vệ theo phạm vi truy cập của từng Khoa.
           </p>
