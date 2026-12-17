@@ -10,6 +10,7 @@ import { hasMappedHttpErrorCode, humanizeHttpError } from '../../services/http/h
 import { Button } from '../../components/ui/Button'
 import { ButtonLink } from '../../components/ui/ButtonLink'
 import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import { getFileSafePreview } from '../../services/api/office-preview.api'
 import { InlineAlert } from '../../components/ui/InlineAlert'
 import { ActionVerdict } from '../../components/ui/ActionVerdict'
@@ -1015,25 +1016,21 @@ export function LockedPackageView({
                       {file.sizeBytes ? <span className="shrink-0 font-mono text-xs font-normal text-ink-muted">· {formatBytes(file.sizeBytes)}</span> : null}
                       <ScanStatusBadge scanStatus={file.scanStatus} scanDetails={file.scanDetails} />
                     </button>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <button
-                        type="button"
+                    <div className="ui-icon-group">
+                      <IconActionButton
+                        icon="visibility"
+                        label="Xem trước"
+                        tone="primary"
                         disabled={downloadingId !== null}
-                        className="inline-flex min-h-9 items-center gap-1 rounded-md border border-primary/25 bg-primary-subtle px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 disabled:opacity-50"
                         onClick={() => setPreviewFile(file)}
-                      >
-                        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">visibility</span>
-                        <span>Xem trước</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={downloadingId !== null}
-                        className="inline-flex min-h-9 items-center gap-1 rounded-md border border-hairline bg-card px-2.5 py-1 text-xs font-semibold text-ink-soft transition-colors hover:border-primary/35 hover:text-primary disabled:opacity-50"
+                      />
+                      <IconActionButton
+                        icon="download"
+                        label="Tải xuống"
+                        loading={downloadingId === file.id}
+                        disabled={downloadingId !== null && downloadingId !== file.id}
                         onClick={() => void download(file.id, file.fileName)}
-                      >
-                        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">download</span>
-                        <span>{downloadingId === file.id ? 'Đang tải…' : 'Tải xuống'}</span>
-                      </button>
+                      />
                     </div>
                   </li>
                 ))}
@@ -1160,25 +1157,21 @@ function PendingDraftPackageView({ lockStatus }: { lockStatus: PreDefenseLockSta
                         {file.sizeBytes ? <span className="shrink-0 font-mono text-xs font-normal text-ink-muted">· {formatBytes(file.sizeBytes)}</span> : null}
                         <ScanStatusBadge scanStatus={file.scanStatus} scanDetails={file.scanDetails} />
                       </button>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <button
-                          type="button"
+                      <div className="ui-icon-group">
+                        <IconActionButton
+                          icon="visibility"
+                          label="Xem trước"
+                          tone="primary"
                           disabled={downloadingId !== null}
-                          className="inline-flex min-h-9 items-center gap-1 rounded-md border border-primary/25 bg-primary-subtle px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 disabled:opacity-50"
                           onClick={() => setPreviewFile(file)}
-                        >
-                          <span className="material-symbols-outlined text-[15px]" aria-hidden="true">visibility</span>
-                          <span>Xem trước</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={downloadingId !== null}
-                          className="inline-flex min-h-9 items-center gap-1 rounded-md border border-hairline bg-card px-2.5 py-1 text-xs font-semibold text-ink-soft transition-colors hover:border-primary/35 hover:text-primary disabled:opacity-50"
+                        />
+                        <IconActionButton
+                          icon="download"
+                          label="Tải xuống"
+                          loading={downloadingId === file.id}
+                          disabled={downloadingId !== null && downloadingId !== file.id}
                           onClick={() => void download(file.id, file.fileName)}
-                        >
-                          <span className="material-symbols-outlined text-[15px]" aria-hidden="true">download</span>
-                          <span>{downloadingId === file.id ? 'Đang tải…' : 'Tải xuống'}</span>
-                        </button>
+                        />
                       </div>
                     </li>
                   ))}
@@ -1491,16 +1484,14 @@ export function FinalRequirementsPage() {
               {item.latestVersion > 0 ? `Đã nộp v${item.latestVersion}` : 'Chưa nộp (v0)'}
             </span>
             {canDeleteItem && (
-              <button
-                type="button"
-                disabled={busy || creating || deletingId !== null}
-                aria-label={`Xóa hạng mục ${item.title}`}
+              <IconActionButton
+                icon="delete_outline"
+                label={`Xóa hạng mục ${item.title}`}
+                tone="danger"
+                loading={deletingId === item.id}
+                disabled={busy || creating || (deletingId !== null && deletingId !== item.id)}
                 onClick={() => void handleDeleteDeliverable(item)}
-                className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-status-error-border bg-card px-2.5 py-1 text-xs font-semibold text-status-error-text transition-colors hover:bg-status-error-bg disabled:opacity-50"
-              >
-                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">delete</span>
-                <span>{deletingId === item.id ? 'Đang xóa…' : 'Xóa'}</span>
-              </button>
+              />
             )}
           </div>
         </div>
