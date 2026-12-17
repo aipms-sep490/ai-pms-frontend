@@ -173,9 +173,9 @@ export function AdminRbacPage() {
 
   return (
     <div className="workspace-page admin-workspace" aria-labelledby="rbac-title">
-      <header className="ui-command-hero px-5 py-5 sm:px-6">
-        <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
-          <div className="min-w-0 flex-1 space-y-1.5">
+      <header className="ui-command-hero overflow-hidden">
+        <div className="flex flex-col gap-5 px-6 py-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0 flex-1 space-y-2">
             <div className="workspace-context">
               <BackLink className="workspace-back-inline" fallback="/admin/access">
                 <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
@@ -187,37 +187,41 @@ export function AdminRbacPage() {
             <h1 id="rbac-title" className="font-heading text-2xl font-bold tracking-tight text-ink">
               Vai trò và quyền truy cập
             </h1>
-            <p className="text-sm text-ink-soft">
+            <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
               {canEdit ? 'Quản lý quyền truy cập của từng vai trò.' : 'Xem quyền truy cập của từng vai trò (chỉ đọc).'} Phân công trong đồ án được quản lý ở không gian học vụ.
             </p>
           </div>
-
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between xl:justify-end">
-            {admin.rbac.state === 'ready' && (
-              <ul className="grid grid-cols-2 divide-y divide-hairline sm:flex sm:items-stretch sm:divide-x sm:divide-y-0" role="list" aria-label="Chỉ số phân quyền">
-                <li className="min-w-0 py-1.5 pr-4 sm:py-0 sm:pr-5">
-                  <span className="block font-heading text-2xl font-bold tabular-nums text-primary">{roles.length}</span>
-                  <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Tổng vai trò</span>
-                </li>
-                <li className="min-w-0 py-1.5 pl-4 sm:px-5 sm:py-0">
-                  <span className="block font-heading text-2xl font-bold tabular-nums text-ink">{allPermissions.length}</span>
-                  <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Quyền hệ thống</span>
-                </li>
-                <li className="min-w-0 py-1.5 pr-4 sm:px-5 sm:py-0">
-                  <span className="block font-heading text-2xl font-bold tabular-nums text-status-success-text">
-                    {selectedRole ? `${selectedPermissionIds.size}/${allPermissions.length}` : '—'}
-                  </span>
-                  <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Quyền vai trò chọn</span>
-                </li>
-                <li className="min-w-0 py-1.5 pl-4 sm:py-0 sm:pl-5">
-                  <span className="block font-heading text-lg font-bold text-ink">{canEdit ? 'Cho phép sửa' : 'Chỉ đọc'}</span>
-                  <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Chế độ bảo vệ</span>
-                </li>
-              </ul>
-            )}
+          <div className="flex items-center gap-2 shrink-0">
             <IconActionButton icon="refresh" label="Tải lại" bordered onClick={admin.refresh} />
           </div>
         </div>
+
+        {admin.rbac.state === 'ready' && (
+          <ul
+            className="grid grid-cols-2 border-t border-[var(--studio-border)] bg-card/85 px-6 py-4 sm:grid-cols-4 sm:divide-x sm:divide-hairline"
+            role="list"
+            aria-label="Chỉ số phân quyền"
+          >
+            <li className="min-w-0 py-1 pr-4 sm:py-0 sm:pr-5">
+              <span className="block font-heading text-2xl font-bold tabular-nums text-primary">{roles.length}</span>
+              <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Tổng vai trò</span>
+            </li>
+            <li className="min-w-0 py-1 pl-4 sm:px-5 sm:py-0">
+              <span className="block font-heading text-2xl font-bold tabular-nums text-ink">{allPermissions.length}</span>
+              <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Quyền hệ thống</span>
+            </li>
+            <li className="min-w-0 py-1 pr-4 sm:px-5 sm:py-0">
+              <span className="block font-heading text-2xl font-bold tabular-nums text-status-success-text">
+                {selectedRole ? `${selectedPermissionIds.size}/${allPermissions.length}` : '—'}
+              </span>
+              <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Quyền vai trò chọn</span>
+            </li>
+            <li className="min-w-0 py-1 pl-4 sm:py-0 sm:pl-5">
+              <span className="block font-heading text-lg font-bold text-ink">{canEdit ? 'Cho phép sửa' : 'Chỉ đọc'}</span>
+              <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Chế độ bảo vệ</span>
+            </li>
+          </ul>
+        )}
       </header>
 
       {notice ? (

@@ -494,7 +494,7 @@ export function AdminUserDetailPage() {
 
       {lockModal && user && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="lock-obligations-title">
-          <div className="w-full max-w-2xl rounded-2xl border border-hairline bg-card p-6 shadow-xl space-y-4">
+          <div className="w-full max-w-2xl rounded-[20px] border border-[var(--studio-border)] bg-card p-6 shadow-xl space-y-4">
             <h2 id="lock-obligations-title" className="text-lg font-bold text-ink">
               {lockModal.action === 'block' ? 'Khóa tài khoản' : 'Vô hiệu hóa tài khoản'}: {user.fullName}
             </h2>
@@ -648,7 +648,7 @@ export function AdminUserDetailPage() {
 
       {tempPasswordModal && user && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="temp-password-title">
-          <div className="w-full max-w-lg rounded-2xl border border-hairline bg-card p-6 shadow-xl space-y-4">
+          <div className="w-full max-w-lg rounded-[20px] border border-[var(--studio-border)] bg-card p-6 shadow-xl space-y-4">
             <h2 id="temp-password-title" className="text-lg font-bold text-ink">Cấp mật khẩu tạm cho {user.fullName}</h2>
             {!tempPasswordModal.result ? (
               <form className="space-y-4" onSubmit={e => void submitTemporaryPassword(e)}>
@@ -676,7 +676,7 @@ export function AdminUserDetailPage() {
                 <p className="rounded-lg border border-status-warning-border bg-status-warning-bg p-3 text-xs font-medium text-status-warning-text">
                   Mật khẩu tạm chỉ hiển thị đúng 1 lần duy nhất và không được lưu dạng văn bản thuần trên máy chủ. Hãy sao chép và bàn giao an toàn cho người dùng.
                 </p>
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas px-4 py-3">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)] px-4 py-3">
                   <code className="font-mono text-base font-bold tracking-wider text-ink select-all">{tempPasswordModal.result.temporaryPassword}</code>
                   <Button
                     type="button"

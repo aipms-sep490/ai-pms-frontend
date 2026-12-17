@@ -476,7 +476,7 @@ export function DepartmentDocumentsPage({ manager = false }: { manager?: boolean
           const tileKind = lowerName.endsWith('.pdf') ? 'pdf' : /\.(xlsx?|csv)$/.test(lowerName) ? 'sheet' : 'doc'
           const tileIcon = tileKind === 'pdf' ? 'picture_as_pdf' : tileKind === 'sheet' ? 'table_chart' : 'description'
           return (
-            <article key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-card p-4 transition-colors hover:border-primary/30">
+            <article key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--studio-border)] bg-card p-4 transition-colors hover:border-[var(--studio-border-strong)] hover:bg-[var(--studio-surface-soft)]/50">
               <div className="flex min-w-0 flex-1 items-center gap-3.5">
                 <span className="ui-file-tile" data-kind={tileKind}>
                   <span className="material-symbols-outlined" aria-hidden="true">{tileIcon}</span>

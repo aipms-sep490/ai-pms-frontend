@@ -122,27 +122,21 @@ export function TeamInvitationsPanel({
 
   return (
     <div className="ui-tactile-card overflow-hidden">
-      <div className="flex items-center justify-between gap-4 border-b border-hairline px-5 py-4">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center justify-between gap-4 border-b border-[var(--studio-border)] px-5 py-4">
+        <div className="ws-toolbar__segments" role="group" aria-label="Loại lời mời nhóm">
           <button
             type="button"
+            className="ws-toolbar__segment !min-h-11 !px-3.5"
+            aria-pressed={activeTab === 'sent'}
             onClick={() => setActiveTab('sent')}
-            className={`min-h-11 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
-              activeTab === 'sent'
-                ? 'border border-primary/20 bg-primary-subtle text-primary'
-                : 'text-ink-muted hover:bg-canvas hover:text-ink'
-            }`}
           >
             Lời mời đã gửi ({sentInvitations.length})
           </button>
           <button
             type="button"
+            className="ws-toolbar__segment !min-h-11 !px-3.5"
+            aria-pressed={activeTab === 'received'}
             onClick={() => setActiveTab('received')}
-            className={`min-h-11 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
-              activeTab === 'received'
-                ? 'border border-primary/20 bg-primary-subtle text-primary'
-                : 'text-ink-muted hover:bg-canvas hover:text-ink'
-            }`}
           >
             Lời mời đã nhận ({receivedInvitations.length})
           </button>
@@ -153,7 +147,7 @@ export function TeamInvitationsPanel({
         <div className="flex flex-col gap-5 p-5">
           {/* Invite form (for leader only) */}
           {isLeader && !rosterLocked && (
-            <div className="flex flex-col gap-4 rounded-xl border border-hairline bg-canvas/50 p-4 sm:p-5">
+            <div className="flex flex-col gap-4 rounded-2xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/55 p-4 sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h4 className="flex items-center gap-1.5 text-sm font-bold text-ink">
@@ -259,7 +253,7 @@ export function TeamInvitationsPanel({
                           : 'Không tìm thấy ứng viên phù hợp cho chuyên ngành đã chọn.'}
                       </p>
                     ) : visibleCandidates.map((candidate) => (
-                      <div key={candidate.userId} className="flex flex-wrap items-center justify-between gap-3 p-3.5 transition-colors hover:bg-canvas/60 sm:flex-nowrap">
+                      <div key={candidate.userId} className="flex flex-wrap items-center justify-between gap-3 p-3.5 transition-colors hover:bg-[var(--studio-surface-soft)]/70 sm:flex-nowrap">
                         <div className="flex min-w-0 items-center gap-3 text-xs">
                           <Avatar name={candidate.fullName} toneSeed={candidate.userId} size="sm" shape="circle" />
                           <div className="min-w-0 space-y-0.5">
@@ -358,7 +352,7 @@ export function TeamInvitationsPanel({
                     const inviterName = inv.invitedByName || personName(inv.invitedBy)
 
                     return (
-                      <div key={inv.id} className="flex flex-wrap items-center justify-between gap-4 p-3.5 hover:bg-canvas sm:flex-nowrap">
+                      <div key={inv.id} className="flex flex-wrap items-center justify-between gap-4 p-3.5 transition-colors hover:bg-[var(--studio-surface-soft)]/70 sm:flex-nowrap">
                         <div className="flex min-w-0 items-center gap-3">
                           <Avatar name={targetUser} size="sm" />
                           <div className="min-w-0">
@@ -476,7 +470,7 @@ export function TeamInvitationsPanel({
                   const inviterName = inv.invitedByName || personName(inv.invitedBy)
 
                   return (
-                    <div key={inv.id} className="flex flex-wrap items-center justify-between gap-4 p-4 hover:bg-canvas sm:flex-nowrap">
+                    <div key={inv.id} className="flex flex-wrap items-center justify-between gap-4 p-4 transition-colors hover:bg-[var(--studio-surface-soft)]/70 sm:flex-nowrap">
                       <div className="flex min-w-0 items-center gap-3">
                         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-xs font-bold text-primary">
                           <span className="material-symbols-outlined text-[20px]" aria-hidden="true">groups</span>

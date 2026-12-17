@@ -203,7 +203,7 @@ export function ExternalPortalsConfigSection({
         </div>
 
         {adminOrgDefaultMode ? (
-          <div className="rounded-lg border border-hairline bg-canvas px-3.5 py-2.5 text-xs text-ink-soft flex flex-wrap items-center gap-2">
+          <div className="rounded-2xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/60 px-4 py-3 text-xs text-ink-soft flex flex-wrap items-center gap-2">
             <span className="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">public</span>
             <span>
               Phạm vi áp dụng: <strong className="text-ink">Mặc định toàn trường</strong> (không giới hạn Khoa / Chuyên ngành).
@@ -282,7 +282,7 @@ export function ExternalPortalsConfigSection({
       </form>
 
       {lastSaved && (
-        <div className="rounded-lg border border-hairline bg-canvas p-4 text-xs text-ink-soft space-y-1">
+        <div className="rounded-2xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/60 p-4 text-xs text-ink-soft space-y-1">
           <p className="font-semibold text-ink">Cấu hình vừa cập nhật</p>
           <p>
             Cổng <strong>{lastSaved.portalType}</strong>: <a href={lastSaved.url} target="_blank" rel="noopener noreferrer" className="text-primary underline">{lastSaved.url}</a>

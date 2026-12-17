@@ -103,7 +103,7 @@ export function TeamRosterTable({
                   </div>
                 </TableCell>
                 <TableCell label="Chuyên ngành">
-                  <span className="inline-flex items-center rounded-md border border-hairline bg-canvas px-2.5 py-1 text-xs font-semibold text-ink-soft">
+                  <span className="inline-flex items-center rounded-lg border border-[var(--studio-border)] bg-[var(--studio-surface-soft)] px-2.5 py-1 text-xs font-semibold text-ink-soft">
                     {member.majorId && majorNames[member.majorId] ? majorNames[member.majorId] : 'Chưa có thông tin'}
                   </span>
                 </TableCell>

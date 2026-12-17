@@ -24,6 +24,7 @@ import { expandEachStudentRequirements } from '../../review-gates/api/project-ch
 import { getPlannerRooms, type RoomDto } from '../../defense/room-planner-api'
 import type { StudentGateInstance } from '../../review-gates/types/review-gates.types'
 import type { ProjectSummaryDto } from '../../../types/backend'
+import { splitProjectDisplayTitle } from '../../../utils/projectDisplayTitle'
 
 const ReviewGateGovernancePage = lazy(() =>
   import('../../review-gates/pages/ReviewGateGovernancePage').then((m) => ({ default: m.ReviewGateGovernancePage })),
@@ -123,12 +124,18 @@ export function DepartmentStageReviewsPage() {
   }, [])
 
   const projectOptions = useMemo<EntitySearchOption[]>(() => {
-    return projects.map((p) => ({
-      id: p.id,
-      primaryLabel: `${p.code} — ${p.title}`,
-      secondaryLabel: p.teamName ? `Nhóm: ${p.teamName}` : `Đồ án #${p.id}`,
-      badgeLabel: p.status,
-    }))
+    return projects.map((p) => {
+      const displayTitle = splitProjectDisplayTitle(p.title)
+      return {
+        id: p.id,
+        primaryLabel: `${p.code} — ${displayTitle.shortTitle}`,
+        secondaryLabel: [
+          p.teamName ? `Nhóm: ${p.teamName}` : null,
+          displayTitle.subtitle ? p.title : (!p.teamName ? `Đồ án #${p.id}` : null),
+        ].filter(Boolean).join(' · '),
+        badgeLabel: p.status,
+      }
+    })
   }, [projects])
 
   const gateOptions = useMemo<EntitySearchOption[]>(() => {
@@ -381,9 +388,9 @@ export function DepartmentStageReviewsPage() {
             </div>
 
             {sessions.length > 0 ? (
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {sessions.map((s) => (
-                  <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline p-4">
+                  <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/50 p-4">
                     <div>
                       <p className="font-semibold text-ink">
                         Chặng {s.sequence} ({s.gateCode}) · {s.mode === 'OFFLINE' ? 'Trực tiếp' : 'Trực tuyến'}
@@ -528,8 +535,8 @@ export function DepartmentStageReviewsPage() {
             </form>
           </section>
 
-          <section className="rounded-xl border border-hairline bg-card p-6 space-y-4">
-            <h2 className="text-base font-bold text-ink">2. Xếp lịch tự động toàn đợt (Auto-Slot 0 trùng giờ)</h2>
+          <section className="ui-tactile-card p-6 space-y-4">
+            <h2 className="font-heading text-base font-bold text-ink">2. Xếp lịch tự động toàn đợt (Auto-Slot 0 trùng giờ)</h2>
             <form onSubmit={handleAutoSlot} className="grid gap-4 max-w-2xl">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label className="grid gap-1 text-xs font-medium text-ink">
@@ -651,8 +658,8 @@ export function DepartmentStageReviewsPage() {
             )}
           </section>
 
-          <section className="rounded-xl border border-hairline bg-card p-6 space-y-4">
-            <h2 className="text-base font-bold text-ink">3. Chốt Điều kiện Bảo vệ sau Chặng 3</h2>
+          <section className="ui-tactile-card p-6 space-y-4">
+            <h2 className="font-heading text-base font-bold text-ink">3. Chốt Điều kiện Bảo vệ sau Chặng 3</h2>
             <form onSubmit={handleUpdateEligibility} className="grid gap-4 max-w-xl">
               <label className="grid gap-1 text-sm font-medium text-ink">
                 Kết luận điều kiện bảo vệ

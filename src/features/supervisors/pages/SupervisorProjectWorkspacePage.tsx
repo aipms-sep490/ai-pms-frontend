@@ -7,6 +7,7 @@ import { InlineAlert } from '../../../components/ui/InlineAlert'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { classifyMajorDiscipline, isInterdisciplinaryMajors } from '../../../shared/discipline-filter'
+import { humanizeDisciplineTag, splitProjectDisplayTitle } from '../../../utils/projectDisplayTitle'
 import { ProjectProgressAnalysisPanel } from '../../ai/components/ProjectProgressAnalysisPanel'
 import { useExecutionAccess } from '../../execution/context/ExecutionAccessContext'
 import { formatMeetingTime } from '../../meetings/meeting-utils'
@@ -57,6 +58,7 @@ export function SupervisorProjectWorkspacePage() {
   const hasCntt = projectMajors.some(m => classifyMajorDiscipline(m) === 'CNTT')
   const hasMkt = projectMajors.some(m => classifyMajorDiscipline(m) === 'MKT')
   const isInterdisciplinary = isInterdisciplinaryMajors(projectMajors) || (hasCntt && hasMkt)
+  const displayTitle = splitProjectDisplayTitle(access.project.title)
   const canManageBoxVoting = Boolean(
     access.supervisor?.assignmentType === 'PRIMARY'
     && access.supervisor.isPrimary
@@ -106,11 +108,10 @@ export function SupervisorProjectWorkspacePage() {
           </InlineAlert>
         )}
         <section className="ui-command-hero overflow-hidden" aria-labelledby="supervision-project-summary">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-hairline px-5 py-5 sm:px-6">
-            <div className="min-w-0 space-y-1.5">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--studio-border)] px-6 py-5">
+            <div className="min-w-0 flex-1 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
                 <span className="ui-code-pill">{access.project.code}</span>
-                <span>{access.project.teamName ?? 'Chưa có thông tin nhóm'}</span>
                 {hasCntt && (
                   <span className="inline-flex items-center rounded-full border border-tag-se/25 bg-tag-se-bg px-2.5 py-0.5 text-xs font-semibold text-tag-se">
                     CNTT
@@ -123,13 +124,24 @@ export function SupervisorProjectWorkspacePage() {
                 )}
                 {isInterdisciplinary && (
                   <span className="inline-flex items-center rounded-full border border-tag-qa/25 bg-tag-qa-bg px-2.5 py-0.5 text-xs font-semibold text-tag-qa">
-                    Tích hợp
+                    {humanizeDisciplineTag('INTEGRATION')}
                   </span>
                 )}
               </div>
-              <h2 id="supervision-project-summary" className="font-heading text-xl font-bold text-ink">{access.project.title}</h2>
+              <h2
+                id="supervision-project-summary"
+                className="line-clamp-2 break-words font-heading text-2xl font-bold leading-snug tracking-tight text-ink"
+                title={displayTitle.fullTitle}
+              >
+                {displayTitle.shortTitle}
+              </h2>
+              {displayTitle.subtitle && (
+                <p className="line-clamp-2 text-sm text-ink-soft" title={displayTitle.fullTitle}>
+                  {displayTitle.subtitle}
+                </p>
+              )}
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <StatusBadge
                 tone={normalizedStatus === 'ACTIVE' ? 'success' : normalizedStatus === 'FINALSUBMISSION' ? 'info' : 'neutral'}
                 label={projectStatusLabel(access.project.status)}
@@ -151,7 +163,7 @@ export function SupervisorProjectWorkspacePage() {
               ) : null}
             </div>
           </div>
-          <dl className="grid divide-y divide-hairline bg-card/80 sm:grid-cols-2 lg:grid-cols-5 sm:divide-x sm:divide-y-0">
+          <dl className="grid divide-y divide-hairline bg-card/85 sm:grid-cols-2 lg:grid-cols-5 sm:divide-x sm:divide-y-0">
             <Metric label="Trạng thái" value={projectStatusLabel(access.project.status)} />
             <Metric label="Nhóm" value={access.project.teamName ?? 'Chưa có thông tin'} />
             <Metric label="GVHD" value={access.supervisor?.supervisorName ?? 'Chưa có thông tin'} />

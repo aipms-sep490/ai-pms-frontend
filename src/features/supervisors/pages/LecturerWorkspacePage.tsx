@@ -15,6 +15,7 @@ import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { WorkspaceTabs } from '../../../components/ui/WorkspaceTabs'
 import { WorkspaceEmptyState } from '../../../components/ui/WorkspaceState'
 import { classifyMajorDiscipline, isInterdisciplinaryMajors } from '../../../shared/discipline-filter'
+import { humanizeDisciplineTag, splitProjectDisplayTitle } from '../../../utils/projectDisplayTitle'
 import { useSupervisorInbox } from '../hooks/useSupervisorInbox'
 import { useSupervisorProjectSummaries, type SupervisorProjectResource } from '../hooks/useSupervisorProjectSummaries'
 import { projectStatusLabel } from '../../projects/utils/project-status'
@@ -349,56 +350,54 @@ export function LecturerWorkspacePage() {
 
   return (
     <div className="workspace-page workspace-flat workspace-page--wide lecturer-workspace space-y-5">
-      {/* Sunlit Light-Mode Studio Command Hero */}
-      <header className="ui-command-hero px-5 py-5 sm:px-6">
-        <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
-          <div className="min-w-0 flex-1 space-y-1.5">
+      {/* Sunlit Light-Mode Studio 2-Tier Command Hero */}
+      <header className="ui-command-hero overflow-hidden">
+        <div className="flex flex-col gap-5 px-6 py-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
               <span className="ui-code-pill">Giảng viên</span>
               <span>Hướng dẫn chính · Cố vấn chuyên ngành</span>
             </div>
             <h1 className="font-heading text-2xl font-bold tracking-tight text-ink">Đồ án phụ trách</h1>
-            <p className="text-sm text-ink-soft">
+            <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
               Theo dõi tiến độ nhóm được phân công, giao mốc kiểm tra chung và xử lý yêu cầu hướng dẫn.
             </p>
           </div>
 
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between xl:justify-end">
-            <div
-              className="grid grid-cols-2 divide-y divide-hairline sm:flex sm:items-stretch sm:divide-x sm:divide-y-0"
-              role="list"
-              aria-label="Chỉ số đồ án phụ trách"
-            >
-              <div className="min-w-0 py-1.5 pr-4 sm:py-0 sm:pr-5" role="listitem">
-                <span className="block font-heading text-2xl font-bold tabular-nums text-primary">{assignedProjects.length}</span>
-                <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Đồ án được phân công</span>
-                <span className="mt-0.5 block text-xs text-ink-muted">Phạm vi hướng dẫn</span>
-              </div>
-              <div className="min-w-0 py-1.5 pl-4 sm:px-5 sm:py-0" role="listitem">
-                <span className="block font-heading text-2xl font-bold tabular-nums text-status-success-text">{projectStatusCounts.ACTIVE}</span>
-                <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Đang thực hiện</span>
-                <span className="mt-0.5 block text-xs text-ink-muted">{projectStatusCounts.FINALSUBMISSION} bàn giao · {projectStatusCounts.COMPLETED} hoàn thành</span>
-              </div>
-              <div className="min-w-0 py-1.5 pr-4 sm:px-5 sm:py-0" role="listitem">
-                <span className={`block font-heading text-2xl font-bold tabular-nums ${pendingRequestCount > 0 ? 'text-status-warning-text' : 'text-ink'}`}>{pendingRequestCount}</span>
-                <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Yêu cầu chờ phản hồi</span>
-                <span className="mt-0.5 block text-xs text-ink-muted">{inbox.requests.length} tổng yêu cầu</span>
-              </div>
-              <div className="min-w-0 py-1.5 pl-4 sm:py-0 sm:pl-5" role="listitem">
-                <span className={`block font-heading text-2xl font-bold tabular-nums ${leaderChangeRequests.length > 0 ? 'text-status-warning-text' : 'text-ink'}`}>{leaderChangeRequests.length}</span>
-                <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Đổi trưởng nhóm</span>
-                <span className="mt-0.5 block text-xs text-ink-muted">{leaderChangeRequests.length > 0 ? 'Cần phê duyệt' : 'Không tồn đọng'}</span>
-              </div>
-            </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button size="sm" icon="campaign" onClick={() => setBroadcastModalOpen(true)}>
+              Giao mốc kiểm tra chung
+            </Button>
+            <IconActionButton icon="event_busy" label="Lịch bận cá nhân" to="/lecturer/availability" bordered />
+            <IconActionButton icon="fact_check" label="Phản biện Chặng" to="/lecturer/stage-reviews" tone="primary" bordered />
+            <IconActionButton icon="refresh" label="Làm mới" loading={inbox.loading} onClick={() => void inbox.refresh()} bordered />
+          </div>
+        </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <Button size="sm" icon="campaign" onClick={() => setBroadcastModalOpen(true)}>
-                Giao mốc kiểm tra chung
-              </Button>
-              <IconActionButton icon="event_busy" label="Lịch bận cá nhân" to="/lecturer/availability" bordered />
-              <IconActionButton icon="fact_check" label="Phản biện Chặng" to="/lecturer/stage-reviews" tone="primary" bordered />
-              <IconActionButton icon="refresh" label="Làm mới" loading={inbox.loading} onClick={() => void inbox.refresh()} bordered />
-            </div>
+        <div
+          className="grid grid-cols-2 border-t border-[var(--studio-border)] bg-card/85 px-6 py-4 sm:grid-cols-4 sm:divide-x sm:divide-hairline"
+          role="list"
+          aria-label="Chỉ số đồ án phụ trách"
+        >
+          <div className="min-w-0 py-1 pr-4 sm:py-0 sm:pr-5" role="listitem">
+            <span className="block font-heading text-2xl font-bold tabular-nums text-primary">{assignedProjects.length}</span>
+            <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Đồ án được phân công</span>
+            <span className="mt-0.5 block text-xs text-ink-muted">Phạm vi hướng dẫn</span>
+          </div>
+          <div className="min-w-0 py-1 pl-4 sm:px-5 sm:py-0" role="listitem">
+            <span className="block font-heading text-2xl font-bold tabular-nums text-status-success-text">{projectStatusCounts.ACTIVE}</span>
+            <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Đang thực hiện</span>
+            <span className="mt-0.5 block text-xs text-ink-muted">{projectStatusCounts.FINALSUBMISSION} bàn giao · {projectStatusCounts.COMPLETED} hoàn thành</span>
+          </div>
+          <div className="min-w-0 py-1 pr-4 sm:px-5 sm:py-0" role="listitem">
+            <span className={`block font-heading text-2xl font-bold tabular-nums ${pendingRequestCount > 0 ? 'text-status-warning-text' : 'text-ink'}`}>{pendingRequestCount}</span>
+            <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Yêu cầu chờ phản hồi</span>
+            <span className="mt-0.5 block text-xs text-ink-muted">{inbox.requests.length} tổng yêu cầu</span>
+          </div>
+          <div className="min-w-0 py-1 pl-4 sm:py-0 sm:pl-5" role="listitem">
+            <span className={`block font-heading text-2xl font-bold tabular-nums ${leaderChangeRequests.length > 0 ? 'text-status-warning-text' : 'text-ink'}`}>{leaderChangeRequests.length}</span>
+            <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Đổi trưởng nhóm</span>
+            <span className="mt-0.5 block text-xs text-ink-muted">{leaderChangeRequests.length > 0 ? 'Cần phê duyệt' : 'Không tồn đọng'}</span>
           </div>
         </div>
       </header>
@@ -477,33 +476,23 @@ export function LecturerWorkspacePage() {
                 { value: 'COMPLETED', label: 'Hoàn thành / Lưu trữ', count: projectStatusCounts.COMPLETED },
               ]}
               controls={
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <div className="ws-toolbar__segments" role="group" aria-label="Lọc nhanh theo vai trò phụ trách">
-                    {([
-                      ['ALL', 'Tất cả vai trò'],
-                      ['PRIMARY', 'GVHD chính'],
-                      ['MENTOR', 'Cố vấn chuyên ngành'],
-                    ] as const).map(([value, label]) => (
-                      <button
-                        key={value}
-                        type="button"
-                        className="ws-toolbar__segment"
-                        aria-pressed={projectRole === value}
-                        onClick={() => updateProjectRole(value)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  <label className="ft-select-wrap">
-                    <span className="sr-only">Vai trò hướng dẫn</span>
-                    <select aria-label="Vai trò hướng dẫn" value={projectRole} onChange={(e) => updateProjectRole(e.target.value as ProjectRoleFilter)} className="ft-select">
-                      <option value="ALL">Mọi vai trò</option>
-                      <option value="PRIMARY">GVHD chính</option>
-                      <option value="MENTOR">Cố vấn chuyên ngành</option>
-                      <option value="CO">Đồng hướng dẫn</option>
-                    </select>
-                  </label>
+                <div className="ws-toolbar__segments" role="group" aria-label="Lọc nhanh theo vai trò phụ trách">
+                  {([
+                    ['ALL', 'Tất cả vai trò'],
+                    ['PRIMARY', 'GVHD chính'],
+                    ['MENTOR', 'Cố vấn chuyên ngành'],
+                    ['CO', 'Đồng hướng dẫn'],
+                  ] as const).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className="ws-toolbar__segment"
+                      aria-pressed={projectRole === value}
+                      onClick={() => updateProjectRole(value)}
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
               }
               sort={{
@@ -551,6 +540,7 @@ export function LecturerWorkspacePage() {
             const hasCntt = (project?.majors ?? []).some(m => classifyMajorDiscipline(m) === 'CNTT')
             const hasMkt = (project?.majors ?? []).some(m => classifyMajorDiscipline(m) === 'MKT')
             const isInterdisciplinary = isInterdisciplinaryMajors(project?.majors) || (hasCntt && hasMkt)
+            const displayTitle = splitProjectDisplayTitle(project?.title, 'Đồ án được phân công')
             return <li key={assignment.projectId} className="lecturer-project">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -576,11 +566,18 @@ export function LecturerWorkspacePage() {
                     )}
                     {isInterdisciplinary && (
                       <span className="inline-flex items-center rounded-full border border-tag-qa/25 bg-tag-qa-bg px-2 py-0.5 text-xs font-semibold text-tag-qa">
-                        Tích hợp
+                        {humanizeDisciplineTag('INTEGRATION')}
                       </span>
                     )}
                   </div>
-                  <h3 className="break-words font-semibold text-ink text-lg">{project?.title ?? 'Đồ án được phân công'}</h3>
+                  <h3 className="truncate font-heading font-bold text-ink text-lg" title={displayTitle.fullTitle}>
+                    {displayTitle.shortTitle}
+                  </h3>
+                  {displayTitle.subtitle && (
+                    <p className="mt-0.5 line-clamp-1 text-xs text-ink-soft" title={displayTitle.fullTitle}>
+                      {displayTitle.subtitle}
+                    </p>
+                  )}
                   <p className="mt-1 text-xs text-ink-muted">Nhóm sinh viên: <strong className="text-ink-soft">{team?.name ?? project?.teamName ?? 'Chưa tải được nhóm'}</strong>{team?.members ? ` · ${team.members.length} thành viên` : ''}</p>
                 </div>
                 <StatusBadge
@@ -737,6 +734,7 @@ export function LecturerWorkspacePage() {
             const majorNames = new Map((project?.majors ?? []).map((major) => [major.majorId, major.majorName]))
             const role = requestRoleMeta(request, majorNames)
             const isPending = request.status === 'PENDING'
+            const reqDisplayTitle = splitProjectDisplayTitle(project?.title, 'Đồ án gửi lời mời')
             return <li key={request.id} className="lecturer-request text-sm">
               <details open={isPending} className="group">
                 <summary className="lecturer-request-summary">
@@ -752,7 +750,9 @@ export function LecturerWorkspacePage() {
                       >
                         {role.badgeLabel}
                       </span>
-                      <strong className="min-w-0 truncate text-ink">{project?.title ?? 'Đồ án gửi lời mời'}{project?.code ? ` · ${project.code}` : ''}</strong>
+                      <strong className="min-w-0 truncate text-ink" title={reqDisplayTitle.fullTitle}>
+                        {reqDisplayTitle.shortTitle}{project?.code ? ` · ${project.code}` : ''}
+                      </strong>
                     </div>
                     <span className="shrink-0">
                       <StatusBadge

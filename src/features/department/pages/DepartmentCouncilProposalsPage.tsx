@@ -27,6 +27,7 @@ import { getAssignments } from '../../../services/api/supervisors.api'
 import { getPlannerRooms, type RoomDto } from '../../defense/room-planner-api'
 import { archiveProject } from '../../projects/api/archive-project'
 import type { PagedResult, ProjectSummaryDto } from '../../../types/backend'
+import { splitProjectDisplayTitle } from '../../../utils/projectDisplayTitle'
 
 const councilStatusLabel: Record<string, string> = {
   DRAFT: 'Bản nháp',
@@ -199,22 +200,33 @@ export function DepartmentCouncilProposalsPage() {
       .filter((p) => eligibilityFilter === 'ALL' || classifyProjectEligibility(p) === eligibilityFilter)
       .map((p) => {
         const bucket = classifyProjectEligibility(p)
+        const displayTitle = splitProjectDisplayTitle(p.title)
         return {
           id: p.id,
-          primaryLabel: `${p.code} — ${p.title}`,
-          secondaryLabel: p.teamName ? `Nhóm: ${p.teamName} · Trạng thái: ${p.status}` : `Trạng thái: ${p.status}`,
+          primaryLabel: `${p.code} — ${displayTitle.shortTitle}`,
+          secondaryLabel: [
+            p.teamName ? `Nhóm: ${p.teamName}` : null,
+            `Trạng thái: ${p.status}`,
+            displayTitle.subtitle ? p.title : null,
+          ].filter(Boolean).join(' · '),
           badgeLabel: eligibilityBadgeLabel[bucket],
         }
       })
   }, [eligibilityFilter, projects])
 
   const allProjectOptions = useMemo<EntitySearchOption[]>(() => {
-    return projects.map((p) => ({
-      id: p.id,
-      primaryLabel: `${p.code} — ${p.title}`,
-      secondaryLabel: p.teamName ? `Nhóm: ${p.teamName}` : `Đồ án #${p.id}`,
-      badgeLabel: p.status,
-    }))
+    return projects.map((p) => {
+      const displayTitle = splitProjectDisplayTitle(p.title)
+      return {
+        id: p.id,
+        primaryLabel: `${p.code} — ${displayTitle.shortTitle}`,
+        secondaryLabel: [
+          p.teamName ? `Nhóm: ${p.teamName}` : null,
+          displayTitle.subtitle ? p.title : (!p.teamName ? `Đồ án #${p.id}` : null),
+        ].filter(Boolean).join(' · '),
+        badgeLabel: p.status,
+      }
+    })
   }, [projects])
 
   const buildLecturerLoader = useCallback((proposal: CouncilProposalDto) => {
@@ -541,28 +553,32 @@ export function DepartmentCouncilProposalsPage() {
       eyebrow="AI-PMS V5.2 · Gửi Phòng Khảo thí"
       description="Lập đề xuất hội đồng bảo vệ chống trùng lịch, xuất Excel gửi Phòng Khảo thí và xác nhận lưu trữ đồ án cuối kỳ."
     >
-      <div className="flex flex-wrap gap-2 border-b border-hairline pb-3">
-        <button
-          type="button"
-          onClick={() => setTab('councils')}
-          className={`min-h-10 rounded-lg px-4 text-sm font-semibold ${tab === 'councils' ? 'bg-primary text-white' : 'border border-hairline bg-card text-ink'}`}
-        >
-          Tab 1 · Đề xuất Đa Hội đồng &amp; Xuất Excel 3 Sheet
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('archive')}
-          className={`min-h-10 rounded-lg px-4 text-sm font-semibold ${tab === 'archive' ? 'bg-primary text-white' : 'border border-hairline bg-card text-ink'}`}
-        >
-          Tab 2 · Hoàn tất Bảo vệ &amp; Đóng Lưu trữ
-        </button>
+      <div className="ws-toolbar">
+        <div className="ws-toolbar__segments" role="group" aria-label="Chuyển khu vực đề xuất hội đồng và lưu trữ">
+          <button
+            type="button"
+            aria-pressed={tab === 'councils'}
+            onClick={() => setTab('councils')}
+            className="ws-toolbar__segment !min-h-10 !px-3.5"
+          >
+            Tab 1 · Đề xuất Đa Hội đồng &amp; Xuất Excel 3 Sheet
+          </button>
+          <button
+            type="button"
+            aria-pressed={tab === 'archive'}
+            onClick={() => setTab('archive')}
+            className="ws-toolbar__segment !min-h-10 !px-3.5"
+          >
+            Tab 2 · Hoàn tất Bảo vệ &amp; Đóng Lưu trữ
+          </button>
+        </div>
       </div>
 
       {feedback && <InlineAlert tone={feedback.tone}>{feedback.text}</InlineAlert>}
 
       {tab === 'councils' && (
         <div className="space-y-5">
-          <section className="rounded-xl border border-hairline bg-card p-6 space-y-4">
+          <section className="ui-tactile-card p-6 space-y-4">
             <div className="flex flex-wrap items-end gap-3">
               <label className="grid gap-1 text-sm font-medium text-ink">
                 Học kỳ
@@ -672,7 +688,7 @@ export function DepartmentCouncilProposalsPage() {
                       : opt,
                   )
                   return (
-                    <div key={p.id} className="rounded-lg border border-hairline p-4 space-y-3">
+                    <div key={p.id} className="rounded-2xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/45 p-5 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <h3 className="font-bold text-ink">
@@ -970,8 +986,8 @@ export function DepartmentCouncilProposalsPage() {
             </form>
           </section>
 
-          <section className="rounded-xl border border-hairline bg-card p-6 space-y-4">
-            <h2 className="text-base font-bold text-ink">Đóng Lưu trữ Đồ án (ARCHIVED)</h2>
+          <section className="ui-tactile-card p-6 space-y-4">
+            <h2 className="font-heading text-base font-bold text-ink">Đóng Lưu trữ Đồ án (ARCHIVED)</h2>
             <p className="text-sm text-ink-muted">
               Khóa lưu trữ vĩnh viễn hồ sơ đồ án sau khi hoàn tất bảo vệ và bàn giao cuối kỳ. Mọi thao tác đóng lưu trữ được ghi nhật ký kiểm toán.
             </p>
@@ -1011,8 +1027,8 @@ export function DepartmentCouncilProposalsPage() {
             </form>
           </section>
 
-          <section className="rounded-xl border border-hairline bg-card p-6 space-y-4 lg:col-span-2">
-            <h2 className="text-base font-bold text-ink">Hoàn tất Bảo vệ hàng loạt theo Đợt</h2>
+          <section className="ui-tactile-card p-6 space-y-4 lg:col-span-2">
+            <h2 className="font-heading text-base font-bold text-ink">Hoàn tất Bảo vệ hàng loạt theo Đợt</h2>
             <p className="text-sm text-ink-muted">
               Chuyển hàng loạt toàn bộ đồ án đủ điều kiện đã hoàn tất Bàn giao cuối kỳ trong đợt sang Hoàn thành.
             </p>

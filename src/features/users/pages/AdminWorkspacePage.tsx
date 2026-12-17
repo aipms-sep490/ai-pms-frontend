@@ -342,10 +342,10 @@ export function AdminWorkspacePage() {
 
   return (
     <div className="workspace-page admin-workspace" aria-labelledby="admin-title">
-      {/* Sunlit Light-Mode Studio Command Hero */}
-      <header className="ui-command-hero px-5 py-5 sm:px-6">
-        <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
-          <div className="min-w-0 flex-1 space-y-1.5">
+      {/* Sunlit Light-Mode Studio 2-Tier Command Hero */}
+      <header className="ui-command-hero overflow-hidden">
+        <div className="flex flex-col gap-5 px-6 py-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
               <span className="ui-code-pill">Quản trị nền tảng</span>
               <span>Tài khoản · Vai trò · Nhật ký bảo mật</span>
@@ -353,50 +353,48 @@ export function AdminWorkspacePage() {
             <h1 id="admin-title" className="font-heading text-2xl font-bold tracking-tight text-ink">
               Hệ thống và quyền truy cập
             </h1>
-            <p className="text-sm text-ink-soft">
+            <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
               Quản lý tài khoản, phân quyền toàn hệ thống và theo dõi nhật ký bảo mật trên nền tảng.
             </p>
           </div>
 
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between xl:justify-end">
-            <ul
-              className="grid grid-cols-2 divide-y divide-hairline sm:flex sm:items-stretch sm:divide-x sm:divide-y-0"
-              role="list"
-              aria-label="Chỉ số quản trị hệ thống"
-            >
-              <li className="min-w-0 py-1.5 pr-4 sm:py-0 sm:pr-5">
-                <span className="block font-heading text-2xl font-bold tabular-nums text-primary">
-                  {admin.users.state === 'ready' ? admin.users.value.totalCount : admin.users.state === 'error' ? 'Lỗi' : '—'}
-                </span>
-                <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Tài khoản theo bộ lọc</span>
-              </li>
-              <li className="min-w-0 py-1.5 pl-4 sm:px-5 sm:py-0">
-                <span className="block font-heading text-2xl font-bold tabular-nums text-ink">
-                  {admin.rbac.state === 'ready' ? globalRoles.length : admin.rbac.state === 'error' ? 'Lỗi' : '—'}
-                </span>
-                <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Vai trò hệ thống</span>
-              </li>
-              <li className="min-w-0 py-1.5 pr-4 sm:px-5 sm:py-0">
-                <span className="block font-heading text-2xl font-bold tabular-nums text-ink">
-                  {admin.audit.state === 'ready' ? admin.audit.value.totalCount : admin.audit.state === 'error' ? 'Lỗi' : '—'}
-                </span>
-                <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Hoạt động ghi nhận</span>
-              </li>
-              <li className="min-w-0 py-1.5 pl-4 sm:py-0 sm:pl-5">
-                <span className="block font-heading text-2xl font-bold tabular-nums text-status-success-text">
-                  {admin.rbac.state === 'ready' ? (admin.rbac.value?.permissions.length ?? 0) : admin.rbac.state === 'error' ? 'Lỗi' : '—'}
-                </span>
-                <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Danh mục quyền</span>
-              </li>
-            </ul>
-
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <Link className="admin-link-button" to="/admin/organization">Tổ chức &amp; Học kỳ</Link>
-              <Link className="admin-link-button" to="/admin/audit-security">Phân quyền</Link>
-              <IconActionButton icon="refresh" label="Tải lại" bordered onClick={admin.refresh} />
-            </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Link className="admin-link-button" to="/admin/organization">Tổ chức &amp; Học kỳ</Link>
+            <Link className="admin-link-button" to="/admin/audit-security">Phân quyền</Link>
+            <IconActionButton icon="refresh" label="Tải lại" bordered onClick={admin.refresh} />
           </div>
         </div>
+
+        <ul
+          className="grid grid-cols-2 border-t border-[var(--studio-border)] bg-card/85 px-6 py-4 sm:grid-cols-4 sm:divide-x sm:divide-hairline"
+          role="list"
+          aria-label="Chỉ số quản trị hệ thống"
+        >
+          <li className="min-w-0 py-1 pr-4 sm:py-0 sm:pr-5">
+            <span className="block font-heading text-2xl font-bold tabular-nums text-primary">
+              {admin.users.state === 'ready' ? admin.users.value.totalCount : admin.users.state === 'error' ? 'Lỗi' : '—'}
+            </span>
+            <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Tài khoản theo bộ lọc</span>
+          </li>
+          <li className="min-w-0 py-1 pl-4 sm:px-5 sm:py-0">
+            <span className="block font-heading text-2xl font-bold tabular-nums text-ink">
+              {admin.rbac.state === 'ready' ? globalRoles.length : admin.rbac.state === 'error' ? 'Lỗi' : '—'}
+            </span>
+            <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Vai trò hệ thống</span>
+          </li>
+          <li className="min-w-0 py-1 pr-4 sm:px-5 sm:py-0">
+            <span className="block font-heading text-2xl font-bold tabular-nums text-ink">
+              {admin.audit.state === 'ready' ? admin.audit.value.totalCount : admin.audit.state === 'error' ? 'Lỗi' : '—'}
+            </span>
+            <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Hoạt động ghi nhận</span>
+          </li>
+          <li className="min-w-0 py-1 pl-4 sm:py-0 sm:pl-5">
+            <span className="block font-heading text-2xl font-bold tabular-nums text-status-success-text">
+              {admin.rbac.state === 'ready' ? (admin.rbac.value?.permissions.length ?? 0) : admin.rbac.state === 'error' ? 'Lỗi' : '—'}
+            </span>
+            <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Danh mục quyền</span>
+          </li>
+        </ul>
       </header>
 
       {notice ? (

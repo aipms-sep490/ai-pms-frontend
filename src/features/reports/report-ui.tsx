@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { BackLink } from '../../components/ui/BackLink'
 import { ListLoading } from '../../components/ui/ListLoading'
 import { reportStatusLabels, type ReportStatus } from './report-types'
+import { splitProjectDisplayTitle } from '../../utils/projectDisplayTitle'
 import './reports.css'
 
 export function ReportBadge({ status }: { status: ReportStatus }) {
@@ -11,6 +12,7 @@ export function ReportBadge({ status }: { status: ReportStatus }) {
 export function ReportShell({ title, description, projectTitle, backTo, backLabel = 'Quay lại', children, action }: {
   title: string; description: string; projectTitle: string; backTo?: string; backLabel?: string; children: ReactNode; action?: ReactNode
 }) {
+  const displayTitle = splitProjectDisplayTitle(projectTitle)
   return (
     <section className="workspace-page workspace-flat workspace-page--wide reports">
       <header className="ui-canvas-header">
@@ -24,7 +26,7 @@ export function ReportShell({ title, description, projectTitle, backTo, backLabe
           <div className="ui-canvas-header__meta">
             <span>Theo dõi thực hiện</span>
             <span aria-hidden="true">·</span>
-            <span>{projectTitle}</span>
+            <span className="max-w-lg truncate text-ink-soft" title={displayTitle.fullTitle}>{displayTitle.shortTitle}</span>
           </div>
           <h1 className="ui-canvas-header__title">{title}</h1>
           {description && <p className="report-description">{description}</p>}

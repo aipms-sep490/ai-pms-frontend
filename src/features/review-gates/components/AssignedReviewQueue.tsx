@@ -23,6 +23,7 @@ import { downloadDepartmentDocument } from '../../department-documents/departmen
 import { evidenceArtifactLabel, isLinkArtifact, safeEvidenceLink } from '../utils/evidence-link'
 import { requirementTypeLabel } from '../utils/review-gate-labels'
 import { displayLabel } from '../../../components/ui/display-label'
+import { humanizeDisciplineTag, splitProjectDisplayTitle } from '../../../utils/projectDisplayTitle'
 import { dateTimeLabel } from '../../execution/execution-utils'
 import { ProjectChecklistPanel } from './ProjectChecklistPanel'
 import { GateAnchoredCommentsCard } from '../../projects/components/ProjectHubContainer'
@@ -57,6 +58,18 @@ const queueStatusLabel: Record<string, string> = {
 
 type StatusFilter = 'ALL' | 'PENDING_REVIEW' | 'IN_REVIEW' | 'DECIDED' | 'REVOKED'
 type SortKey = 'due-asc' | 'status-pending' | 'project-asc'
+
+function formatScopeLabel(scope?: string | null): string {
+  const cleaned = (scope ?? '').trim()
+  if (!cleaned) return displayLabel(scope)
+  const normalized = cleaned.toUpperCase()
+  if (normalized === 'ALL' || normalized === 'PROJECT_WIDE' || normalized === 'FULL_PROJECT' || normalized === 'ENTIRE_PROJECT') {
+    return 'Cả đồ án'
+  }
+  const humanized = humanizeDisciplineTag(cleaned)
+  if (humanized && humanized !== cleaned) return humanized
+  return displayLabel(cleaned)
+}
 
 function itemStatusTone(status: string): 'success' | 'info' | 'warning' | 'danger' | 'neutral' {
   if (status === 'DECIDED') return 'success'
@@ -568,6 +581,7 @@ export function AssignedReviewQueue({
               <div className="mt-3 space-y-2.5">
                 {queuePager.paginatedItems.map((item) => {
                   const isSelected = item.id === selectedItem.id
+                  const itemTitle = splitProjectDisplayTitle(item.projectName)
                   return (
                     <button
                       key={item.id}
@@ -578,20 +592,27 @@ export function AssignedReviewQueue({
                         setActionError(null)
                         setSuccessMsg(null)
                       }}
-                      className={`w-full rounded-xl p-3.5 text-left transition-all border ${
+                      className={`w-full rounded-2xl p-3.5 text-left transition-all border ${
                         isSelected
                           ? 'border-primary bg-primary-subtle/60 shadow-2xs ring-1 ring-primary/30'
-                          : 'border-hairline bg-card hover:border-primary/30 hover:bg-canvas'
+                          : 'border-[var(--studio-border)] bg-card hover:border-[var(--studio-border-strong)] hover:bg-[var(--studio-surface-soft)]/70'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="ui-code-pill text-primary border-primary/20 bg-primary-subtle">
                           {item.gateCode}
                         </span>
-                        <span className="text-xs font-semibold text-ink-muted">{displayLabel(item.scope)}</span>
+                        <span className="text-xs font-semibold text-ink-muted">{formatScopeLabel(item.scope)}</span>
                       </div>
-                      <h4 className="mt-2 text-sm font-bold text-ink leading-snug">{item.projectName}</h4>
-                      <div className="mt-1">
+                      <h4 className="mt-2 truncate font-heading text-sm font-bold text-ink leading-snug" title={itemTitle.fullTitle}>
+                        {itemTitle.shortTitle}
+                      </h4>
+                      {itemTitle.subtitle && (
+                        <p className="mt-0.5 line-clamp-1 text-xs text-ink-muted" title={itemTitle.fullTitle}>
+                          {itemTitle.subtitle}
+                        </p>
+                      )}
+                      <div className="mt-1.5">
                         <span className="ui-code-pill">{item.projectCode}</span>
                       </div>
                       <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-hairline pt-2 text-xs">
@@ -629,24 +650,39 @@ export function AssignedReviewQueue({
           <div className={splitTarget ? 'min-w-0 space-y-4' : 'space-y-4 lg:col-span-8'}>
             <div className="ui-tactile-card p-5 sm:p-6 space-y-5">
               {/* Header */}
-              <div className="space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span
-                    className="inline-flex items-center gap-1.5 rounded-full border border-status-success-border bg-status-success-bg px-2.5 py-0.5 text-xs font-semibold text-status-success-text"
-                    title="Hệ thống đã xác minh không trùng Giảng viên hướng dẫn / Cố vấn chuyên ngành theo quy tắc chống xung đột lợi ích D17"
-                  >
-                    <span className="material-symbols-outlined text-[15px]" aria-hidden="true">verified_user</span>
-                    <span>Đã kiểm tra COI D17</span>
-                  </span>
-                </div>
-                <EntityIdentityStrip chips={[
-                  { icon: 'verified', label: 'Chặng thẩm định', value: `${selectedItem.gateCode} · ${selectedItem.gateTitle}` },
-                  { icon: 'topic', label: 'Đồ án', value: `${selectedItem.projectCode} · ${selectedItem.projectName}` },
-                  { icon: 'category', label: 'Phạm vi', value: displayLabel(selectedItem.scope) },
-                  { icon: 'event', label: 'Hạn thẩm định', value: dateTimeLabel(selectedItem.dueAt) },
-                  { icon: 'fact_check', label: 'Trạng thái', value: queueStatusLabel[selectedItem.status] ?? displayLabel(selectedItem.status) },
-                ]} />
-              </div>
+              {(() => {
+                const selectedTitle = splitProjectDisplayTitle(selectedItem.projectName)
+                return (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <h3 className="truncate font-heading text-lg font-bold text-ink" title={selectedTitle.fullTitle}>
+                          {selectedTitle.shortTitle}
+                        </h3>
+                        {selectedTitle.subtitle && (
+                          <p className="line-clamp-1 text-xs text-ink-muted" title={selectedTitle.fullTitle}>
+                            {selectedTitle.subtitle}
+                          </p>
+                        )}
+                      </div>
+                      <span
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-status-success-border bg-status-success-bg px-2.5 py-0.5 text-xs font-semibold text-status-success-text"
+                        title="Hệ thống đã xác minh không trùng Giảng viên hướng dẫn / Cố vấn chuyên ngành theo quy tắc chống xung đột lợi ích D17"
+                      >
+                        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">verified_user</span>
+                        <span>Đã kiểm tra COI D17</span>
+                      </span>
+                    </div>
+                    <EntityIdentityStrip chips={[
+                      { icon: 'verified', label: 'Chặng thẩm định', value: `${selectedItem.gateCode} · ${selectedItem.gateTitle}` },
+                      { icon: 'topic', label: 'Đồ án', value: `${selectedItem.projectCode} · ${selectedTitle.shortTitle}` },
+                      { icon: 'category', label: 'Phạm vi', value: formatScopeLabel(selectedItem.scope) },
+                      { icon: 'event', label: 'Hạn thẩm định', value: dateTimeLabel(selectedItem.dueAt) },
+                      { icon: 'fact_check', label: 'Trạng thái', value: queueStatusLabel[selectedItem.status] ?? displayLabel(selectedItem.status) },
+                    ]} />
+                  </div>
+                )
+              })()}
 
               {/* Published V5.2 Stage Review Session (with external meetingUrl or physical room) */}
               {publishedStageSession && (() => {
@@ -887,12 +923,12 @@ export function AssignedReviewQueue({
                     return (
                       <div
                         key={req.id}
-                        className={`rounded-lg border p-4 text-xs transition-all ${
+                        className={`rounded-2xl border p-4 text-xs transition-all ${
                           isMyAccepted
-                            ? 'border-hairline border-l-4 border-l-status-success-text bg-card'
+                            ? 'border-[var(--studio-border)] border-l-4 border-l-status-success-text bg-card shadow-2xs'
                             : isRejected
-                            ? 'border-hairline border-l-4 border-l-status-error-text bg-card'
-                            : 'border-hairline bg-canvas/50'
+                            ? 'border-[var(--studio-border)] border-l-4 border-l-status-error-text bg-card shadow-2xs'
+                            : 'border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/55'
                         }`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -907,7 +943,7 @@ export function AssignedReviewQueue({
                                 <span>{studentIdentityLabel}</span>
                               </span>
                             )}
-                            <span className="ui-code-pill">{requirementTypeLabel(req.type)}</span>
+                            <span className="ui-code-pill">{humanizeDisciplineTag(requirementTypeLabel(req.type))}</span>
                             {req.isMandatory && (
                               <span className="rounded-md border border-status-error-border bg-status-error-bg px-2 py-0.5 text-xs font-bold text-status-error-text">Bắt buộc</span>
                             )}

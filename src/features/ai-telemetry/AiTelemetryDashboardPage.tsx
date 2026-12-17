@@ -209,26 +209,26 @@ export function AiTelemetryDashboardPage() {
   return (
     <div className="ai-telemetry-page space-y-6">
       {confirmationDialog}
-      <header className="ui-command-hero flex flex-wrap items-start justify-between gap-4 p-5 sm:p-6">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-primary">Giám sát vận hành AI &amp; Học máy</p>
-          <h1 className="mt-1 font-heading text-2xl font-bold text-ink">Giám sát Chất lượng Mô hình AI</h1>
-          <p className="mt-1 max-w-3xl text-sm text-ink-soft">
+      <header className="ui-command-hero flex flex-wrap items-start justify-between gap-4 p-6">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+            <span className="ui-code-pill">AI &amp; Học máy</span>
+            <span>Hybrid RAG · ONNX Ensemble</span>
+          </div>
+          <h1 className="font-heading text-2xl font-bold tracking-tight text-ink">Giám sát Chất lượng Mô hình AI</h1>
+          <p className="max-w-3xl text-sm leading-relaxed text-ink-soft">
             Theo dõi hiệu năng vận hành thực tế của Hybrid RAG, mô hình dự báo rủi ro tiến độ (ONNX Ensemble), độ phủ vector embedding và kết quả các cổng kiểm định chất lượng.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg border border-hairline bg-card/85 p-1" role="group" aria-label="Khung thời gian thống kê">
+          <div className="ws-toolbar__segments" role="group" aria-label="Khung thời gian thống kê">
             {WINDOWS.map(d => (
               <button
                 key={d}
                 type="button"
+                aria-pressed={windowDays === d}
                 onClick={() => handleWindowChange(d)}
-                className={`min-h-9 rounded-md px-3 text-xs font-semibold transition-colors ${
-                  windowDays === d
-                    ? 'bg-primary text-on-primary'
-                    : 'text-ink-soft hover:bg-canvas hover:text-ink'
-                }`}
+                className="ws-toolbar__segment !min-h-9 !px-3"
               >
                 {d === 365 ? 'Toàn thời gian' : `${d} ngày`}
               </button>
@@ -264,7 +264,7 @@ export function AiTelemetryDashboardPage() {
       )}
 
       {loading && !data && (
-        <section role="status" className="rounded-xl border border-hairline bg-card p-6 text-sm text-ink-muted">
+        <section role="status" className="ui-tactile-card p-6 text-sm text-ink-muted">
           Đang tổng hợp telemetry từ AI Runs, Hybrid RAG và Model Registry…
         </section>
       )}
