@@ -42,9 +42,21 @@ function isNotificationToday(iso: string): boolean {
 function classifyNotification(item: NotificationItem): Exclude<NotificationCategory, 'ALL'> {
   const key = `${item.notificationType} ${item.relatedEntityType ?? ''}`.toUpperCase()
   if (/MEETING|SCHEDULE|CALL|ROOM/.test(key)) return 'MEETING'
-  if (/EVALUATION|RUBRIC|GATE|REVIEW|APPEAL|DEFENSE|RESULT|SCORE|COLD|REPORT/.test(key)) return 'EVALUATION'
-  if (/PROJECT|TEAM|TASK|MILESTONE|DELIVERABLE|TOPIC|SUPERVISOR|SUBMISSION|COMMITMENT|DOCUMENT_ANNOTATION|BROADCAST|WEEKLY_FOCUS/.test(key)) return 'PROJECT'
+  if (/EVALUATION|RUBRIC|GATE|REVIEW|APPEAL|DEFENSE|RESULT|SCORE|COLD|REPORT|PEER_VOTING/.test(key)) return 'EVALUATION'
+  if (/PROJECT|TEAM|TASK|MILESTONE|DELIVERABLE|TOPIC|SUPERVISOR|SUBMISSION|COMMITMENT|DOCUMENT_ANNOTATION|BROADCAST|WEEKLY_FOCUS|EDUNEXT|FINAL_MENTOR/.test(key)) return 'PROJECT'
   return 'SYSTEM'
+}
+
+const ACTION_REQUIRED_PATTERN =
+  /REQUESTED|REQUEST_SENT|ACTION_ITEM_CREATED|REQUIRED|ASSIGNED|PENDING|REMINDER|OVERDUE|RETURNED|REOPENED|READY_FOR_REVIEW|HANDOFF_NUDGE|ESCALATION|CRITICAL|LOCKED_WITH_OBLIGATIONS|INVITATION_SENT|SUBMITTED|ANNOTATIONS_PUBLISHED|ANNOTATIONS_RESOLVED|BROADCAST_SENT|BROADCAST_RESPONDED|VOTING_OPENED|WEEKLY_FOCUS|MENTOR_APPROVED/
+
+function isActionRequiredNotification(item: NotificationItem, hasLink: boolean): boolean {
+  if (item.isRead) return false
+  const intent = item.target?.intent?.toUpperCase()
+  if (intent === 'ACTION_REQUIRED' || intent === 'ACTION') return true
+  if (intent === 'INFO' || intent === 'INFORMATIONAL' || intent === 'REFERENCE') return false
+  if (!hasLink) return false
+  return ACTION_REQUIRED_PATTERN.test(item.notificationType.toUpperCase())
 }
 
 export function NotificationsPage() {
@@ -60,6 +72,7 @@ export function NotificationsPage() {
   const [error, setError] = useState<string | null>(null)
   const [fallbackUnreadCount, setFallbackUnreadCount] = useState<number | null>(null)
   const request = useRef(0)
+  const foregroundLoadingRef = useRef(false)
   const mutation = useRef<Promise<void>>(Promise.resolve())
   const auth = useContext(AuthSessionContext)
   const live = useNotificationLive()
@@ -84,8 +97,13 @@ export function NotificationsPage() {
   const serverFilter = filter === 'unread' ? false : undefined
 
   const load = useCallback(async (opts?: { silent?: boolean }) => {
+    // Never allow a background silent sync to supersede an in-flight foreground filter/page load.
+    if (opts?.silent && foregroundLoadingRef.current) return
     const id = ++request.current
-    if (!opts?.silent) setLoading(true)
+    if (!opts?.silent) {
+      foregroundLoadingRef.current = true
+      setLoading(true)
+    }
     try {
       const result = pageSize === 10
         ? await getNotifications(page, serverFilter)
@@ -110,7 +128,10 @@ export function NotificationsPage() {
         )
       }
     } finally {
-      if (id === request.current && !opts?.silent) setLoading(false)
+      if (id === request.current) {
+        if (!opts?.silent) foregroundLoadingRef.current = false
+        setLoading(false)
+      }
     }
   }, [page, pageSize, serverFilter])
 
@@ -148,14 +169,62 @@ export function NotificationsPage() {
     return pending
   }
 
+  const readItemOptimistic = (item: NotificationItem) => {
+    if (item.isRead) return Promise.resolve()
+    const wasUnread = !item.isRead
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            items: prev.items.map((entry) =>
+              entry.id === item.id ? { ...entry, isRead: true, readAt: entry.readAt ?? new Date().toISOString() } : entry,
+            ),
+          }
+        : prev,
+    )
+    if (!live && wasUnread) {
+      setFallbackUnreadCount((current) => (current === null ? null : Math.max(0, current - 1)))
+    }
+    const pending = mutation.current.catch(() => {}).then(async () => {
+      setBusy(true)
+      try {
+        if (live) {
+          await live.markReadOptimistic(item.id, wasUnread)
+        } else {
+          await markNotificationRead(item.id)
+          emitNotificationsChanged()
+        }
+      } catch (reason) {
+        setData((prev) =>
+          prev
+            ? {
+                ...prev,
+                items: prev.items.map((entry) =>
+                  entry.id === item.id ? { ...entry, isRead: false, readAt: null } : entry,
+                ),
+              }
+            : prev,
+        )
+        if (!live && wasUnread) {
+          setFallbackUnreadCount((current) => (current === null ? null : current + 1))
+        }
+        setError('Không thể cập nhật thông báo. Hãy thử lại sau.')
+        throw reason
+      } finally {
+        setBusy(false)
+      }
+    })
+    mutation.current = pending
+    return pending
+  }
+
   const visibleItems = useMemo(() => {
     const raw = data?.items ?? []
     const query = search.trim().toLowerCase()
     const filtered = raw.filter(item => {
       if (filter === 'actionable') {
         const hasLink = Boolean(resolveNotificationLink(item, roles))
-        if (item.isRead && !hasLink) return false
-        if (!hasLink) return false
+        if (!isActionRequiredNotification(item, hasLink)) return false
       }
       if (category !== 'ALL' && classifyNotification(item) !== category) return false
       if (query) {
@@ -172,6 +241,18 @@ export function NotificationsPage() {
     }
     return filtered
   }, [category, data?.items, filter, roles, search, sortBy])
+
+  const linkedOnPageCount = useMemo(
+    () => (data ? data.items.filter((item) => Boolean(resolveNotificationLink(item, roles))).length : 0),
+    [data, roles],
+  )
+  const actionNowOnPageCount = useMemo(
+    () =>
+      (data
+        ? data.items.filter((item) => isActionRequiredNotification(item, Boolean(resolveNotificationLink(item, roles)))).length
+        : 0),
+    [data, roles],
+  )
 
   const activeChips = useMemo<ActiveFilterChip[]>(() => {
     const chips: ActiveFilterChip[] = []
@@ -233,9 +314,17 @@ export function NotificationsPage() {
       <div className="mb-5">
         <StatTileRow
           tiles={[
-            { icon: 'notifications', label: 'Tổng thông báo', value: data ? data.totalCount : null, hero: true, caption: 'Theo bộ lọc hiện tại trong hộp thư.' },
+            { icon: 'notifications', label: 'Tổng thông báo', value: data ? data.totalCount : null, hero: true, caption: 'Tổng số bản ghi theo bộ lọc máy chủ.' },
             { icon: 'mark_email_unread', label: 'Chưa đọc', value: unreadCount, tone: (unreadCount ?? 0) > 0 ? 'warning' : 'success', caption: (unreadCount ?? 0) > 0 ? 'Cập nhật mới cần xem.' : 'Bạn đã đọc toàn bộ thông báo.' },
-            { icon: 'open_in_new', label: 'Có liên kết xử lý', value: data ? data.items.filter(item => Boolean(resolveNotificationLink(item, roles))).length : null, tone: 'info', caption: 'Nhấn để đi thẳng tới hồ sơ liên quan.' },
+            {
+              icon: 'open_in_new',
+              label: 'Có liên kết (trang này)',
+              value: data ? `${linkedOnPageCount}/${data.items.length}` : null,
+              tone: actionNowOnPageCount > 0 ? 'info' : 'neutral',
+              caption: data
+                ? `${actionNowOnPageCount} mục cần hành động ngay trên trang ${page} — nhấn thẻ để mở nhanh.`
+                : 'Nhấn thẻ thông báo để đi thẳng tới hồ sơ liên quan.',
+            },
           ]}
         />
       </div>
@@ -330,40 +419,102 @@ export function NotificationsPage() {
           <NotificationLoading />
         ) : visibleItems.length ? (
           (() => {
-            const todayItems = visibleItems.filter(item => isNotificationToday(item.createdAt))
-            const olderItems = visibleItems.filter(item => !isNotificationToday(item.createdAt))
-            if (todayItems.length > 0 && olderItems.length > 0) {
+            const actionRequiredItems = visibleItems.filter((item) =>
+              isActionRequiredNotification(item, Boolean(resolveNotificationLink(item, roles))),
+            )
+            const referenceItems = visibleItems.filter(
+              (item) => !isActionRequiredNotification(item, Boolean(resolveNotificationLink(item, roles))),
+            )
+
+            const renderTimeSplitList = (
+              list: NotificationItem[],
+              prefix: string,
+              rowHeadingLevel: 'h2' | 'h3',
+            ) => {
+              const todayItems = list.filter((item) => isNotificationToday(item.createdAt))
+              const olderItems = list.filter((item) => !isNotificationToday(item.createdAt))
+              if (todayItems.length > 0 && olderItems.length > 0) {
+                return (
+                  <div className="divide-y divide-hairline">
+                    <section aria-labelledby={`${prefix}-today-heading`}>
+                      <h3
+                        id={`${prefix}-today-heading`}
+                        className="px-6 pt-3 pb-1.5 text-xs font-bold uppercase tracking-wider text-ink-muted bg-canvas/70 border-b border-hairline"
+                      >
+                        Hôm nay
+                      </h3>
+                      <ul className="notification-list">
+                        {todayItems.map((item) => (
+                          <NotificationRow key={item.id} item={item} busy={busy} headingLevel="h3" onRead={() => readItemOptimistic(item)} />
+                        ))}
+                      </ul>
+                    </section>
+                    <section aria-labelledby={`${prefix}-older-heading`}>
+                      <h3
+                        id={`${prefix}-older-heading`}
+                        className="px-6 pt-3 pb-1.5 text-xs font-bold uppercase tracking-wider text-ink-muted bg-canvas/70 border-b border-hairline"
+                      >
+                        Trước đó
+                      </h3>
+                      <ul className="notification-list">
+                        {olderItems.map((item) => (
+                          <NotificationRow key={item.id} item={item} busy={busy} headingLevel="h3" onRead={() => readItemOptimistic(item)} />
+                        ))}
+                      </ul>
+                    </section>
+                  </div>
+                )
+              }
+              return (
+                <ul className="notification-list">
+                  {list.map((item) => (
+                    <NotificationRow key={item.id} item={item} busy={busy} headingLevel={rowHeadingLevel} onRead={() => readItemOptimistic(item)} />
+                  ))}
+                </ul>
+              )
+            }
+
+            if (actionRequiredItems.length > 0 && referenceItems.length > 0) {
               return (
                 <div className="divide-y divide-hairline">
-                  <section aria-labelledby="notif-today-heading">
-                    <h2 id="notif-today-heading" className="px-6 pt-4 pb-2 text-xs font-bold uppercase tracking-wider text-ink-muted bg-canvas/70 border-b border-hairline">
-                      Hôm nay
-                    </h2>
-                    <ul className="notification-list">
-                      {todayItems.map(item => (
-                        <NotificationRow key={item.id} item={item} busy={busy} headingLevel="h3" onRead={() => mutate(() => markNotificationRead(item.id))} />
-                      ))}
-                    </ul>
+                  <section aria-labelledby="notif-action-heading">
+                    <div className="notification-group-header notification-group-header--action">
+                      <h2 id="notif-action-heading" className="notification-group-title">
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">priority_high</span>
+                        <span>Cần hành động ngay</span>
+                      </h2>
+                      <span className="notification-group-count">{actionRequiredItems.length}</span>
+                    </div>
+                    {renderTimeSplitList(actionRequiredItems, 'notif-action', 'h3')}
                   </section>
-                  <section aria-labelledby="notif-older-heading">
-                    <h2 id="notif-older-heading" className="px-6 pt-4 pb-2 text-xs font-bold uppercase tracking-wider text-ink-muted bg-canvas/70 border-b border-hairline">
-                      Trước đó
-                    </h2>
-                    <ul className="notification-list">
-                      {olderItems.map(item => (
-                        <NotificationRow key={item.id} item={item} busy={busy} headingLevel="h3" onRead={() => mutate(() => markNotificationRead(item.id))} />
-                      ))}
-                    </ul>
+                  <section aria-labelledby="notif-reference-heading">
+                    <div className="notification-group-header">
+                      <h2 id="notif-reference-heading" className="notification-group-title">
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">info</span>
+                        <span>Cập nhật tham khảo</span>
+                      </h2>
+                      <span className="notification-group-count">{referenceItems.length}</span>
+                    </div>
+                    {renderTimeSplitList(referenceItems, 'notif-ref', 'h3')}
                   </section>
                 </div>
               )
             }
+
+            const singleGroupIsAction = actionRequiredItems.length > 0
             return (
-              <ul className="notification-list">
-                {visibleItems.map(item => (
-                  <NotificationRow key={item.id} item={item} busy={busy} onRead={() => mutate(() => markNotificationRead(item.id))} />
-                ))}
-              </ul>
+              <section aria-labelledby="notif-single-group-heading">
+                <div className={`notification-group-header ${singleGroupIsAction ? 'notification-group-header--action' : ''}`}>
+                  <h2 id="notif-single-group-heading" className="notification-group-title">
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                      {singleGroupIsAction ? 'priority_high' : 'info'}
+                    </span>
+                    <span>{singleGroupIsAction ? 'Cần hành động ngay' : 'Cập nhật tham khảo'}</span>
+                  </h2>
+                  <span className="notification-group-count">{visibleItems.length}</span>
+                </div>
+                {renderTimeSplitList(visibleItems, 'notif', 'h3')}
+              </section>
             )
           })()
         ) : !error ? (

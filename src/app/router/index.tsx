@@ -1,4 +1,5 @@
-import { createBrowserRouter, Navigate } from 'react-router-dom'
+import { createBrowserRouter } from 'react-router-dom'
+import { RedirectPreserveQuery } from './RedirectPreserveQuery'
 import { RouteErrorBoundary, RouteFrame } from './RouteFrame'
 import { AppLayout } from '../layouts/AppLayout'
 import { HomeRedirect, RoleRoute } from '../../features/auth/components/RoleRoute'
@@ -147,11 +148,11 @@ export const appRouter = createBrowserRouter([
               { path: 'project/result', element: <StudentProjectResultPage /> },
 
               // Soft redirects from legacy URLs
-              { path: 'project/overview', element: <Navigate to="/project/home" replace /> },
-              { path: 'project/timeline', element: <Navigate to="/project/stages" replace /> },
-              { path: 'project/review-gates', element: <Navigate to="/project/stages" replace /> },
-              { path: 'project/peer-evaluation', element: <Navigate to="/project/peer-contribution" replace /> },
-              { path: 'project/final-submission', element: <Navigate to="/project/final-handover" replace /> },
+              { path: 'project/overview', element: <RedirectPreserveQuery to="/project/home" /> },
+              { path: 'project/timeline', element: <RedirectPreserveQuery to="/project/stages" /> },
+              { path: 'project/review-gates', element: <RedirectPreserveQuery to="/project/stages" /> },
+              { path: 'project/peer-evaluation', element: <RedirectPreserveQuery to="/project/peer-contribution" /> },
+              { path: 'project/final-submission', element: <RedirectPreserveQuery to="/project/final-handover" /> },
 
               // Guarded execution sub-routes
               {
@@ -203,8 +204,8 @@ export const appRouter = createBrowserRouter([
               { path: 'lecturer/availability', element: <LecturerAvailabilityPage /> },
 
               // Soft redirects from legacy lecturer URLs
-              { path: 'supervisor/dashboard', element: <Navigate to="/lecturer/inbox" replace /> },
-              { path: 'supervisor/workspace', element: <Navigate to="/lecturer/projects" replace /> },
+              { path: 'supervisor/dashboard', element: <RedirectPreserveQuery to="/lecturer/inbox" /> },
+              { path: 'supervisor/workspace', element: <RedirectPreserveQuery to="/lecturer/projects" /> },
 
               // Deep links preserved
               { path: 'supervisor/profile', element: <SupervisorProfilePage /> },
@@ -280,7 +281,7 @@ export const appRouter = createBrowserRouter([
             element: <RoleRoute allowed={['lecturer', 'department']} />,
             children: [
               { path: 'lecturer/stage-reviews', element: <AssignedGateReviewPage /> },
-              { path: 'review/gate-assignments', element: <Navigate to="/lecturer/stage-reviews" replace /> },
+              { path: 'review/gate-assignments', element: <RedirectPreserveQuery to="/lecturer/stage-reviews" /> },
               {
                 element: <ReviewerMeetingRoute />,
                 children: [
@@ -306,7 +307,7 @@ export const appRouter = createBrowserRouter([
                   { path: 'department/council-proposals', element: <DepartmentCouncilProposalsPage /> },
 
                   // Soft redirect from legacy department URL
-                  { path: 'department/workspace', element: <Navigate to="/department/control-tower" replace /> },
+                  { path: 'department/workspace', element: <RedirectPreserveQuery to="/department/control-tower" /> },
 
                   // Preserved governance pages
                   { path: 'department/projects/progress-matrix', element: <ReviewGateGovernancePage /> },
@@ -379,10 +380,10 @@ export const appRouter = createBrowserRouter([
               { path: 'admin/audit-security', element: <AdminRbacPage /> },
 
               // Soft redirects from legacy admin URLs
-              { path: 'admin/access', element: <Navigate to="/admin/users" replace /> },
-              { path: 'admin/access/rbac', element: <Navigate to="/admin/audit-security" replace /> },
-              { path: 'admin/portfolio', element: <Navigate to="/admin/users" replace /> },
-              { path: 'admin/projects/*', element: <Navigate to="/admin/users" replace /> },
+              { path: 'admin/access', element: <RedirectPreserveQuery to="/admin/users" /> },
+              { path: 'admin/access/rbac', element: <RedirectPreserveQuery to="/admin/audit-security" /> },
+              { path: 'admin/portfolio', element: <RedirectPreserveQuery to="/admin/users" /> },
+              { path: 'admin/projects/*', element: <RedirectPreserveQuery to="/admin/users" /> },
 
               { path: 'admin/access/users/:userId', element: <AdminUserDetailPage /> },
             ],

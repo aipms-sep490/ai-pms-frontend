@@ -105,4 +105,69 @@ describe('NotificationsPage', () => {
     expect(badge).toBeTruthy()
     expect(badge.textContent).toContain('Cập nhật đồ án')
   })
+
+  it('groups notifications into Cần hành động ngay vs Cập nhật tham khảo and shows accurate page-scoped link KPI', async () => {
+    const auth = { session: { user: { id: 1, roles: ['STUDENT'] } } } as unknown as AuthSessionContextValue
+    const actionItem = {
+      ...unread,
+      id: 20,
+      notificationType: 'PEER_VOTING_OPENED',
+      relatedEntityType: 'PROJECT',
+      relatedEntityId: 12,
+      isRead: false,
+    }
+    const infoItem = {
+      ...unread,
+      id: 21,
+      notificationType: 'PROJECT_UPDATED',
+      relatedEntityType: 'PROJECT',
+      relatedEntityId: 12,
+      isRead: true,
+    }
+    api.getNotifications.mockResolvedValue({
+      items: [actionItem, infoItem],
+      page: 1,
+      pageSize: 10,
+      totalCount: 78,
+      totalPages: 8,
+    })
+    baseRender(
+      <MemoryRouter initialEntries={['/notifications']}>
+        <AuthSessionContext.Provider value={auth}>
+          <NotificationsPage />
+        </AuthSessionContext.Provider>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('heading', { name: 'Cần hành động ngay' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Cập nhật tham khảo' })).toBeTruthy()
+    expect(screen.getByText('Có liên kết (trang này)')).toBeTruthy()
+    expect(screen.getByText('2/2')).toBeTruthy()
+  })
+
+  it('classifies SUPERVISOR_REQUEST_SENT and PROJECT_ACTION_ITEM_CREATED as Cần hành động ngay and keeps them under Cần xử lý', async () => {
+    const auth = { session: { user: { id: 1, roles: ['LECTURER'] } } } as unknown as AuthSessionContextValue
+    api.getNotifications.mockResolvedValue({
+      items: [
+        { ...unread, id: 30, notificationType: 'SUPERVISOR_REQUEST_SENT', relatedEntityType: 'SUPERVISOR_REQUEST', relatedEntityId: 5, isRead: false },
+        { ...unread, id: 31, notificationType: 'PROJECT_ACTION_ITEM_CREATED', relatedEntityType: 'PROJECT_ACTION_ITEM', relatedEntityId: 8, isRead: false },
+        { ...unread, id: 32, notificationType: 'PROJECT_UPDATED', relatedEntityType: 'PROJECT', relatedEntityId: 9, isRead: false },
+      ],
+      page: 1,
+      pageSize: 10,
+      totalCount: 3,
+      totalPages: 1,
+    })
+    baseRender(
+      <MemoryRouter initialEntries={['/notifications']}>
+        <AuthSessionContext.Provider value={auth}>
+          <NotificationsPage />
+        </AuthSessionContext.Provider>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('heading', { name: 'Cần hành động ngay' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Cần xử lý' }))
+    expect(screen.getByRole('heading', { name: 'Có đề nghị hướng dẫn đồ án mới' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Bạn được giao một đầu việc mới' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: translatedTitle })).toBeNull()
+  })
 });

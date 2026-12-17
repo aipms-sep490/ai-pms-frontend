@@ -47,8 +47,11 @@ export function TopHeader({
   const [previewLoading, setPreviewLoading] = useState(false)
   const [previewError, setPreviewError] = useState('')
   const [previewFilter, setPreviewFilter] = useState<'all' | 'unread'>('unread')
+  const previewFilterRef = useRef<'all' | 'unread'>(previewFilter)
+  previewFilterRef.current = previewFilter
   const [previewBusy, setPreviewBusy] = useState(false)
   const previewRequest = useRef(0)
+  const previewForegroundRef = useRef(false)
   const previewMutation = useRef<Promise<void>>(Promise.resolve())
   const lastSyncRef = useRef(live?.syncVersion ?? 0)
   const notificationRef = useRef<HTMLDivElement | null>(null)
@@ -79,8 +82,12 @@ export function TopHeader({
   }, [live, userId])
 
   const loadPreview = useCallback(async (filter = previewFilter, opts?: { silent?: boolean }) => {
+    if (opts?.silent && previewForegroundRef.current) return
     const id = ++previewRequest.current
-    if (!opts?.silent) setPreviewLoading(true)
+    if (!opts?.silent) {
+      previewForegroundRef.current = true
+      setPreviewLoading(true)
+    }
     setPreviewError('')
     try {
       const result = await getNotifications(1, filter === 'unread' ? false : undefined)
@@ -91,7 +98,10 @@ export function TopHeader({
         setPreview([])
       }
     } finally {
-      if (id === previewRequest.current && !opts?.silent) setPreviewLoading(false)
+      if (id === previewRequest.current) {
+        if (!opts?.silent) previewForegroundRef.current = false
+        setPreviewLoading(false)
+      }
     }
   }, [previewFilter])
 
@@ -134,17 +144,43 @@ export function TopHeader({
   }
 
   const readPreview = (item: NotificationItem) => {
+    if (item.isRead) return Promise.resolve()
+    setPreview((current) =>
+      previewFilterRef.current === 'unread'
+        ? current.filter((entry) => entry.id !== item.id)
+        : current.map((entry) =>
+            entry.id === item.id ? { ...entry, isRead: true, readAt: entry.readAt ?? new Date().toISOString() } : entry,
+          ),
+    )
+    if (!live) {
+      setFallbackUnreadCount((current) => (current === null ? null : Math.max(0, current - 1)))
+    }
     const pending = previewMutation.current.catch(() => {}).then(async () => {
-      setPreviewBusy(true)
       try {
-        await markNotificationRead(item.id)
-        await loadPreview(previewFilter, { silent: true })
-        emitNotificationsChanged()
+        if (live) {
+          await live.markReadOptimistic(item.id, true)
+        } else {
+          await markNotificationRead(item.id)
+          emitNotificationsChanged()
+        }
+        void loadPreview(previewFilterRef.current, { silent: true })
       } catch (reason) {
+        setPreview((current) => {
+          if (previewFilterRef.current === 'unread') {
+            if (current.some((entry) => entry.id === item.id)) return current
+            return [{ ...item, isRead: false, readAt: null }, ...current]
+              .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+              .slice(0, 8)
+          }
+          return current.map((entry) =>
+            entry.id === item.id ? { ...entry, isRead: false, readAt: null } : entry,
+          )
+        })
+        if (!live) {
+          setFallbackUnreadCount((current) => (current === null ? null : current + 1))
+        }
         setPreviewError('Chưa đánh dấu được thông báo. Hãy thử lại.')
         throw reason
-      } finally {
-        setPreviewBusy(false)
       }
     })
     previewMutation.current = pending

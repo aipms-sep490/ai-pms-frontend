@@ -168,6 +168,60 @@
   background: color-mix(in oklab, var(--color-canvas) 82%, var(--color-card));
 }
 
+.notification-row--clickable {
+  cursor: pointer;
+}
+
+.notification-row--clickable:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.notification-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--color-hairline);
+  background: color-mix(in oklab, var(--color-canvas) 80%, var(--color-card));
+}
+
+.notification-group-header--action {
+  background: color-mix(in oklab, var(--color-primary-subtle) 55%, var(--color-card));
+}
+
+.notification-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+}
+
+.notification-group-header--action .notification-group-title {
+  color: var(--color-primary);
+}
+
+.notification-group-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--color-card);
+  border: 1px solid var(--color-hairline);
+  color: var(--color-ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .notification-row--unread {
   background: color-mix(in oklab, var(--color-primary-subtle) 32%, var(--color-card));
 }
@@ -371,6 +425,13 @@
   margin-top: 9px;
 }
 
+.notification-actions-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
 .notification-link {
   display: inline-flex;
   align-items: center;
@@ -385,6 +446,18 @@
   font-weight: 600;
   text-decoration: none;
   transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.notification-link--external {
+  border-color: var(--color-hairline);
+  background: var(--color-card);
+  color: var(--color-ink-soft);
+}
+
+.notification-link--external:hover {
+  border-color: color-mix(in oklab, var(--color-primary) 35%, transparent);
+  background: var(--color-primary-subtle);
+  color: var(--color-primary);
 }
 
 .notification-link:hover {

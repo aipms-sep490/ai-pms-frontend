@@ -13,8 +13,18 @@ export type ActionAggregatorKind =
   | 'EVALUATION_ASSIGNMENT'
   | 'TASK_BLOCKED_48H'
   | 'FINAL_LOCK_APPROVAL'
+  | 'FINAL_MENTOR_CHECK'
   | 'GATE_REVIEW_ASSIGNMENT'
   | 'DEFENSE_COMMITTEE'
+  | 'DOCUMENT_ANNOTATION'
+  | 'DOCUMENT_ANNOTATION_OPEN'
+  | 'ANNOTATION_REVISION_READY'
+  | 'SUPERVISOR_BROADCAST'
+  | 'SUPERVISOR_BROADCAST_PENDING'
+  | 'PROJECT_ACTION_ITEM'
+  | 'ACTION_ITEM_OPEN'
+  | 'BROADCAST_VERIFY'
+  | 'BROADCAST_SUBMISSION_REVIEW'
 export interface ActionAggregatorItem {
   /** Kept as a string so an unknown server kind remains visible. */
   kind: string
@@ -25,6 +35,7 @@ export interface ActionAggregatorItem {
   severity: 'HIGH' | 'NORMAL'
   dueAt: string | null
   deepLink: string | null
+  isWeeklyFocus?: boolean | null
 }
 export interface ActionAggregatorResponse { asOfUtc: string; items: ActionAggregatorItem[]; totalCount: number; hasMore: boolean }
 export interface StudentNextActions extends ActionAggregatorResponse { projectId: number | null }

@@ -153,4 +153,24 @@ describe('recipient notification destinations', () => {
     expect(resolveNotificationLink(item('WORKING_AGREEMENT_PUBLISHED', 'PROJECT'), ['STUDENT'])).toBeNull()
     expect(resolveNotificationLink(item('WORKING_AGREEMENT_PUBLISHED', 'WORKING_AGREEMENT'), ['LECTURER'])).toBeNull()
   })
+
+  it.each([
+    ['EDUNEXT_SUBMISSION_REMINDER', 'PROJECT', ['STUDENT'], '/project/final-handover'],
+    ['STAGE_REVIEW_SESSION_PUBLISHED', 'PROJECT', ['LECTURER'], '/lecturer/stage-reviews'],
+    ['FINAL_MENTOR_RETURNED', 'PROJECT', ['STUDENT'], '/project/final-handover'],
+    ['FINAL_MENTOR_APPROVED', 'PROJECT', ['LECTURER'], '/supervisor/projects/17/final-submission'],
+    ['TASK_READY_FOR_REVIEW', 'TASK', ['STUDENT'], '/project/tasks/17'],
+    ['TASK_APPROVED', 'TASK', ['STUDENT'], '/project/tasks/17'],
+    ['TASK_RETURNED', 'TASK', ['STUDENT'], '/project/tasks/17'],
+    ['TASK_HANDOFF_NUDGE', 'TASK', ['STUDENT'], '/project/tasks/17'],
+    ['TEAM_LEADER_TRANSFERRED_ON_WITHDRAWAL', 'PROJECT', ['STUDENT'], '/team'],
+    ['PEER_VOTING_OPENED', 'PROJECT', ['STUDENT'], '/project/peer-contribution'],
+    ['PEER_VOTING_COMPLETED', 'PROJECT', ['LECTURER'], '/supervisor/projects/17/peer-contribution'],
+    ['PEER_VOTING_OVERRIDE_CLOSED', 'PROJECT', ['DEPARTMENT_STAFF'], '/department/projects/17/peer-contribution'],
+    ['ACTION_ITEM_ASSIGNED', 'PROJECT_ACTION_ITEM', ['STUDENT'], '/project/meetings'],
+    ['STUDENT_QUALIFICATION_VERIFIED', 'DEPARTMENT', ['STUDENT'], '/project/home'],
+    ['STUDENT_ACCOUNTS_IMPORTED_PENDING_VERIFICATION', 'DEPARTMENT', ['DEPARTMENT_STAFF'], '/academic/profile-verifications'],
+  ])('resolves V5.2/Box Voting/entity-fix rule %s (%s) for %s -> %s', (type, entity, identities, expectedUrl) => {
+    expect(resolveNotificationLink(item(type, entity), identities)?.url).toBe(expectedUrl)
+  })
 })

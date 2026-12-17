@@ -1,4 +1,3 @@
-import { env } from '../../app/config/env'
 import type { Deliverable } from '../deliverables/deliverable-types'
 import type { Meeting } from '../meetings/meeting-types'
 import type { EvaluationAssignment } from '../evaluations/evaluation-types'
@@ -57,14 +56,15 @@ export function progressReportProjection(report: { id: number; title: string; st
   return { sourceType: 'PROGRESS_REPORT', sourceId: report.id, projectId: report.projectId, projectName, title: report.title, dueAt: report.dueAt, status: report.status, deepLink: `/project/reports/${report.id}` }
 }
 
-/** Assignments have no authoritative deadline in the current DTO, so this intentionally returns null. */
-export function evaluationProjection(assignment: EvaluationAssignment, deadline?: string | null): CalendarProjectionItem | null {
-  if (!deadline) return null
-  return { sourceType: 'EVALUATION_ASSIGNMENT', sourceId: assignment.id, projectId: assignment.projectId, title: 'Hạn đánh giá', dueAt: deadline, status: assignment.status, deepLink: `/evaluator/assignments/${assignment.id}` }
+/** V4 evaluation assignments are decommissioned in V5.2. */
+export function evaluationProjection(_assignment: EvaluationAssignment, _deadline?: string | null): CalendarProjectionItem | null {
+  return null
 }
 
 /** Student links stay local; lecturer links must pass the internal-URL boundary and route guards. */
 export function scopedCalendarProjection(item: BackendCalendarItem, role: 'student' | 'lecturer' = 'student'): CalendarProjectionItem | null {
+  // V5.2 Calendar purge: hide legacy V4 evaluation & defense items completely.
+  if (item.sourceType === 'EVALUATION_ASSIGNMENT' || item.sourceType === 'DEFENSE_SESSION') return null
   const deepLink = item.sourceType === 'TASK' ? `/project/tasks/${item.sourceId}`
     : item.sourceType === 'MILESTONE' ? `/project/milestones/${item.sourceId}`
       : item.sourceType === 'MEETING' ? `/project/meetings/${item.sourceId}`
@@ -72,9 +72,7 @@ export function scopedCalendarProjection(item: BackendCalendarItem, role: 'stude
           : item.sourceType === 'FINAL_SUBMISSION' ? '/project/final-handover'
             : item.sourceType === 'PROGRESS_REPORT' ? `/project/reports?periodId=${item.sourceId}`
               : item.sourceType === 'REVIEW_GATE' || item.sourceType === 'STAGE_REVIEW_SESSION' ? '/project/stages'
-                : item.sourceType === 'CHECKPOINT' ? '/project/stages'
-                  : item.sourceType === 'DEFENSE_SESSION' ? (env.defenseScheduleEnabled ? '/project/defense' : '/project/home')
-                    : item.sourceType === 'EVALUATION_ASSIGNMENT' ? '/lecturer/stage-reviews' : null
+                : item.sourceType === 'CHECKPOINT' ? '/project/stages' : null
   const lecturerFallback = item.sourceType === 'STAGE_REVIEW_SESSION' ? '/lecturer/stage-reviews' : `/supervisor/projects/${item.projectId}/workspace`
   const scopedLink = role === 'lecturer' ? safeInternalDeepLink(item.deepLink) ?? lecturerFallback : deepLink
   if (!scopedLink || (!item.startAt && !item.endAt && !item.dueAt)) return null

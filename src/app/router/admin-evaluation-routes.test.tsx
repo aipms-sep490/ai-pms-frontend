@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { matchRoutes, Navigate } from 'react-router-dom'
+import { matchRoutes } from 'react-router-dom'
 import { appRouter } from './index'
+import { RedirectPreserveQuery } from './RedirectPreserveQuery'
 import { RoleRoute } from '../../features/auth/components/RoleRoute'
 import { DepartmentAcademicScopeRoute } from '../../features/department/components/DepartmentAcademicScopeRoute'
 import { isValidElement } from 'react'
@@ -12,25 +13,27 @@ describe('admin academic boundary & V5.2 soft redirects', () => {
       const matches = matchRoutes(appRouter.routes, `/admin/${subpath}`) ?? []
       const elements = matches.map((match) => match.route.element).filter(isValidElement)
       const leaf = elements.at(-1)
-      expect(leaf?.type).toBe(Navigate)
-      expect(leaf?.props).toMatchObject({ to: '/admin/users', replace: true })
+      expect(leaf?.type).toBe(RedirectPreserveQuery)
+      expect(leaf?.props).toMatchObject({ to: '/admin/users' })
     },
   )
 
   it.each([
     ['/project/overview', '/project/home'],
     ['/project/timeline', '/project/stages'],
+    ['/project/review-gates', '/project/stages'],
     ['/project/peer-evaluation', '/project/peer-contribution'],
     ['/project/final-submission', '/project/final-handover'],
     ['/supervisor/dashboard', '/lecturer/inbox'],
     ['/supervisor/workspace', '/lecturer/projects'],
+    ['/review/gate-assignments', '/lecturer/stage-reviews'],
     ['/department/workspace', '/department/control-tower'],
-  ])('soft-redirects legacy notification URL %s -> %s', (from, to) => {
+  ])('soft-redirects legacy notification URL %s -> %s via RedirectPreserveQuery', (from, to) => {
     const matches = matchRoutes(appRouter.routes, from) ?? []
     const elements = matches.map((match) => match.route.element).filter(isValidElement)
     const leaf = elements.at(-1)
-    expect(leaf?.type).toBe(Navigate)
-    expect(leaf?.props).toMatchObject({ to, replace: true })
+    expect(leaf?.type).toBe(RedirectPreserveQuery)
+    expect(leaf?.props).toMatchObject({ to })
   })
 
   it.each([

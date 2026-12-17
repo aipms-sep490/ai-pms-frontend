@@ -25,7 +25,7 @@ export function workflowTarget(base: string | undefined, projectId: number, item
   const mentor = new RegExp(`^/mentor/projects/${projectId}/majors/[1-9][0-9]*$`).test(base)
   const targets = student ? ['overview', 'supervisor', 'agreement', 'tasks', 'milestones', 'reports', 'meetings', 'deliverables', 'final-submission']
     : supervisor ? ['tasks', 'milestones', 'reports', 'meetings', 'deliverables', 'final-submission']
-    : department ? ['evaluation-schemes', 'evaluators', 'result', 'final-submission'] : mentor ? ['tasks', 'reports', 'meetings'] : []
+    : department ? ['governance', 'review-gates', 'result', 'final-submission'] : mentor ? ['tasks', 'reports', 'meetings'] : []
   if (!targets.includes(item.target)) return undefined
   const detail = ['tasks', 'milestones', 'reports', 'meetings'].includes(item.target) && Number.isSafeInteger(item.resourceId) && item.resourceId! > 0
   return `${base}/${item.target}${detail ? `/${item.resourceId}` : ''}`

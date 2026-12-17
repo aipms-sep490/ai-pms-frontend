@@ -53,7 +53,7 @@ describe('CalendarAttentionPage', () => {
     expect(screen.getByRole('button', { name: 'Danh sách' }).getAttribute('aria-pressed')).toBe('true')
     expect(screen.queryByRole('button', { name: /Tạo|Duyệt|Gửi phản hồi|Lưu/ })).toBeNull()
   })
-  it('shows NORMAL open actions directly in attention with severity and lecturer 5-hat filters (TK-W2-14)', async () => {
+  it('shows V5.2 3-hat lecturer filters, hides V4 EVALUATION/DEFENSE items, and displays weekly focus badges (T13)', async () => {
     access.identityRole = 'lecturer'
     access.identityRoles = ['DEPARTMENT_STAFF', 'LECTURER']
     access.departmentIds = [1]
@@ -61,20 +61,38 @@ describe('CalendarAttentionPage', () => {
     loader.mockResolvedValue({
       calendar: [],
       attention: [
-        { code: 'GATE_REVIEW_ASSIGNMENT', source: 'REVIEW_GATE', sourceId: 10, title: 'Chấm phản biện G1', description: 'Đồ án Alpha', status: 'PENDING', severity: 'NORMAL', presentationPriority: 10, deepLink: '/review/gate-assignments' },
-        { code: 'DEFENSE_COMMITTEE', source: 'DEFENSE_SESSION', sourceId: 20, title: 'Phiên bảo vệ', description: 'Đã xác nhận', status: 'CONFIRMED', severity: 'HIGH', presentationPriority: 5, deepLink: '/evaluator/workspace' },
+        { code: 'GATE_REVIEW_ASSIGNMENT', source: 'REVIEW_GATE', sourceId: 10, title: 'Phản biện Chặng 1', description: 'Đồ án Alpha', status: 'PENDING', severity: 'NORMAL', presentationPriority: 10, deepLink: '/lecturer/stage-reviews' },
+        { code: 'FINAL_MENTOR_CHECK', source: 'PROJECT', sourceId: 15, title: 'Kiểm tra chuyên ngành MKT', description: 'Kiểm tra chuyên ngành bản cuối', status: 'PENDING', severity: 'HIGH', presentationPriority: 5, deepLink: '/mentor/projects/9/majors/3/final-submission' },
+        { code: 'PROGRESS_REVIEW', source: 'PROJECT', sourceId: 18, title: 'Duyệt báo cáo tuần 5', description: 'Phản hồi báo cáo', status: 'SUBMITTED', severity: 'HIGH', isWeeklyFocus: true, presentationPriority: 5, deepLink: '/supervisor/projects/9/reports/18' },
+        { code: 'DEFENSE_COMMITTEE', source: 'DEFENSE_SESSION', sourceId: 20, title: 'Phiên bảo vệ V4 ẩn', description: 'V4 legacy', status: 'CONFIRMED', severity: 'HIGH', presentationPriority: 5, deepLink: '/evaluator/workspace' },
+        { code: 'EVALUATION_ASSIGNMENT', source: 'EVALUATION_ASSIGNMENT', sourceId: 21, title: 'Chấm điểm V4 ẩn', description: 'V4 legacy', status: 'ACTIVE', severity: 'HIGH', presentationPriority: 5, deepLink: '/evaluator/assignments/21' },
       ],
       otherOpenActionsCount: 0,
       sources: [{ id: 'triage-queue', label: 'Việc cần xử lý', state: 'ready' }],
     })
     render(<MemoryRouter><CalendarAttentionPage /></MemoryRouter>)
-    expect(await screen.findByText('Chấm phản biện G1')).toBeTruthy()
-    expect(screen.getAllByText('Phiên bảo vệ').length).toBeGreaterThanOrEqual(1)
+    expect(await screen.findByText('Phản biện Chặng 1')).toBeTruthy()
+    expect(screen.getByText('Kiểm tra chuyên ngành MKT')).toBeTruthy()
+    expect(screen.getByText('Duyệt báo cáo tuần 5')).toBeTruthy()
+    expect(screen.getByText('★ Trọng tâm tuần')).toBeTruthy()
+    // V4 items & banned labels completely hidden
+    expect(screen.queryByText('Phiên bảo vệ V4 ẩn')).toBeNull()
+    expect(screen.queryByText('Chấm điểm V4 ẩn')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Cả 5 mũ' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Chấm điểm 80%' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Phản biện Gate' })).toBeNull()
+    // V5.2 3-hat filter buttons present & working
     expect(screen.getByRole('button', { name: 'Chế độ Bộ môn' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Chế độ Giảng viên' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Phản biện Gate' }))
-    expect(screen.getByText('Chấm phản biện G1')).toBeTruthy()
-    expect(screen.queryByRole('link', { name: /Phiên bảo vệ/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Phản biện Chặng' }))
+    expect(screen.getByText('Phản biện Chặng 1')).toBeTruthy()
+    expect(screen.queryByText('Kiểm tra chuyên ngành MKT')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Cố vấn chuyên ngành' }))
+    expect(screen.getByText('Kiểm tra chuyên ngành MKT')).toBeTruthy()
+    expect(screen.queryByText('Duyệt báo cáo tuần 5')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'GVHD Chính' }))
+    expect(screen.getByText('Duyệt báo cáo tuần 5')).toBeTruthy()
+    expect(screen.queryByText('Kiểm tra chuyên ngành MKT')).toBeNull()
   })
   it('discloses legacy overflow message only if caller supplies otherOpenActionsCount', async () => {
     loader.mockResolvedValue({ calendar: [], attention: [], otherOpenActionsCount: 12, sources: [{ id: 'next-actions', label: 'Việc cần làm', state: 'ready' }] })
