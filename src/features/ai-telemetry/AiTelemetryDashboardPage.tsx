@@ -7,7 +7,7 @@ import { useActionConfirmation } from '../../components/ui/useActionConfirmation
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../components/ui/Table'
 import { humanizeHttpError } from '../../services/http/humanize-http-error'
 import { getAiTelemetrySummary, reindexKnowledgeEmbeddings } from './ai-telemetry-api'
-import type { AiEvalRun, AiTelemetrySummary } from './ai-telemetry.types'
+import type { AiEvalRun, AiSafetyFlagItem, AiSafetyFlagsSnapshot, AiTelemetrySummary } from './ai-telemetry.types'
 import './ai-telemetry.css'
 
 const WINDOWS = [7, 30, 90, 365] as const
@@ -17,6 +17,71 @@ const EVAL_KIND_LABELS: Record<string, string> = {
   HYBRID_RAG_RETRIEVAL: 'Truy hồi Hybrid RAG (BM25 + Multilingual-E5 + RRF)',
   TOPIC_SIMILARITY_RETRIEVAL: 'Đối chiếu Đề tài Song ngữ (ABTT E5 + RRF)',
   LIVE_LLM_E2E: 'Kiểm thử End-to-End LLM (Groundedness & Refusal)',
+}
+
+const EXPECTED_V52_SAFETY_FLAGS: ReadonlyArray<{
+  key: keyof Omit<AiSafetyFlagsSnapshot, 'verifiedAtUtc' | 'flags'>
+  labelVi: string
+  expectedEnabled: boolean
+  description: string
+}> = [
+  {
+    key: 'scoringAiEnabled',
+    labelVi: 'AI Chấm điểm tự động (Scoring AI)',
+    expectedEnabled: false,
+    description: 'Bắt buộc tắt theo V5.2 — hệ thống không chấm điểm đồ án.',
+  },
+  {
+    key: 'autoGradingEnabled',
+    labelVi: 'Tự động chấm điểm bài nộp (Auto Grading)',
+    expectedEnabled: false,
+    description: 'Bắt buộc tắt — chỉ hỗ trợ rà soát chất lượng định tính.',
+  },
+  {
+    key: 'rubricScoreSuggestionEnabled',
+    labelVi: 'Gợi ý điểm số theo Rubric (Anti-Anchoring)',
+    expectedEnabled: false,
+    description: 'Bắt buộc tắt để chống neo điểm và đảm bảo đánh giá độc lập.',
+  },
+  {
+    key: 'peerScoreWeightingEnabled',
+    labelVi: 'Quy đổi Đánh giá chéo thành điểm chính thức',
+    expectedEnabled: false,
+    description: 'Bắt buộc tắt — Champion Box Voting chỉ mang tính tham khảo.',
+  },
+  {
+    key: 'defenseScorePredictionEnabled',
+    labelVi: 'Dự đoán điểm bảo vệ Hội đồng',
+    expectedEnabled: false,
+    description: 'Bắt buộc tắt — Hội đồng bảo vệ quyết định hoàn toàn trên FAP.',
+  },
+  {
+    key: 'riskAlertEnabled',
+    labelVi: 'Cảnh báo Rủi ro Tiến độ (RiskAlert)',
+    expectedEnabled: true,
+    description: 'Bật để cảnh báo sớm nguy cơ trễ mốc và tắc nghẽn tiến độ.',
+  },
+]
+
+function resolveLiveSafetyFlags(snapshot: AiSafetyFlagsSnapshot | null | undefined): AiSafetyFlagItem[] | null {
+  if (!snapshot) return null
+  if (Array.isArray(snapshot.flags) && snapshot.flags.length > 0) {
+    return snapshot.flags
+  }
+  const flatItems: AiSafetyFlagItem[] = []
+  for (const spec of EXPECTED_V52_SAFETY_FLAGS) {
+    const val = snapshot[spec.key]
+    if (typeof val === 'boolean') {
+      flatItems.push({
+        key: spec.key,
+        labelVi: spec.labelVi,
+        enabled: val,
+        expectedEnabled: spec.expectedEnabled,
+        description: spec.description,
+      })
+    }
+  }
+  return flatItems.length > 0 ? flatItems : null
 }
 
 function formatPct(value: number | null | undefined): string {
@@ -242,6 +307,9 @@ export function AiTelemetryDashboardPage() {
             ]}
           />
 
+          {/* V5.2 Read-only AI Safety Flags Card */}
+          <AiSafetyFlagsCard snapshot={data.safetyFlags} />
+
           {/* Model Registry: ONNX Risk Ensemble + Multilingual E5 Embedding */}
           <div className="grid gap-5 lg:grid-cols-2">
             <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs">
@@ -453,6 +521,92 @@ export function AiTelemetryDashboardPage() {
         </>
       )}
     </div>
+  )
+}
+
+function AiSafetyFlagsCard({ snapshot }: { snapshot?: AiSafetyFlagsSnapshot | null }) {
+  const liveFlags = resolveLiveSafetyFlags(snapshot)
+  const allCompliant = liveFlags
+    ? liveFlags.every((flag) => flag.expectedEnabled == null || flag.enabled === flag.expectedEnabled)
+    : null
+
+  return (
+    <section
+      aria-labelledby="ai-safety-flags-heading"
+      className="rounded-xl border border-hairline bg-card p-5 shadow-xs space-y-4"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+            AI-PMS V5.2 · Chính sách An toàn Học thuật (Chỉ đọc)
+          </p>
+          <h2 id="ai-safety-flags-heading" className="mt-1 font-heading text-lg font-semibold text-ink">
+            Cờ An toàn AI V5.2
+          </h2>
+          <p className="mt-0.5 text-xs text-ink-muted">
+            Giám sát cấu hình bảo vệ chống chấm điểm tự động (5 cờ AI chấm điểm = OFF) và giữ cảnh báo rủi ro tiến độ (RiskAlert = ON).
+          </p>
+        </div>
+        {liveFlags ? (
+          <StatusBadge
+            tone={allCompliant ? 'success' : 'danger'}
+            label={allCompliant ? 'Khớp chuẩn an toàn V5.2' : 'Phát hiện lệch cấu hình an toàn'}
+          />
+        ) : (
+          <StatusBadge tone="warning" label="Chờ dữ liệu Backend" />
+        )}
+      </div>
+
+      {!liveFlags ? (
+        <div
+          role="status"
+          className="rounded-lg border border-status-warning-border bg-status-warning-bg px-4 py-3 text-xs text-status-warning-text space-y-1.5"
+        >
+          <p className="font-semibold">
+            Chờ Backend bổ sung trường safetyFlags để xác minh trực tiếp 5 cờ AI chấm điểm = OFF &amp; RiskAlert = ON
+          </p>
+          <p className="text-ink-soft">
+            Trang giám sát chỉ hiển thị trạng thái ON/OFF trực tiếp khi nhận được telemetry thực từ API. Hiện chưa có dữ liệu xác minh trực tiếp từ máy chủ.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {snapshot?.verifiedAtUtc && (
+            <p className="text-xs text-ink-muted">
+              Xác minh trực tiếp từ Backend lúc: <strong>{formatDateTime(snapshot.verifiedAtUtc)}</strong>
+            </p>
+          )}
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {liveFlags.map((flag) => {
+              const matchesExpected = flag.expectedEnabled == null || flag.enabled === flag.expectedEnabled
+              return (
+                <div
+                  key={flag.key}
+                  className="flex flex-col justify-between gap-2 rounded-lg border border-hairline bg-canvas p-3"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-ink">{flag.labelVi || flag.key}</span>
+                      <StatusBadge
+                        tone={matchesExpected ? 'success' : 'danger'}
+                        label={flag.enabled ? 'ON' : 'OFF'}
+                      />
+                    </div>
+                    {flag.description && (
+                      <p className="text-xs text-ink-muted">{flag.description}</p>
+                    )}
+                  </div>
+                  <p className="font-mono text-xs text-ink-muted">
+                    {flag.key}
+                    {flag.expectedEnabled != null ? ` · Chuẩn V5.2: ${flag.expectedEnabled ? 'ON' : 'OFF'}` : ''}
+                  </p>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+    </section>
   )
 }
 

@@ -1,9 +1,11 @@
-import { useContext, useEffect, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
+import { EntitySearchSelect, type EntitySearchOption } from '../../../components/ui/EntitySearchSelect'
 import { InlineAlert } from '../../../components/ui/InlineAlert'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { Modal } from '../../../components/ui/Modal'
 import { AcademicWorkflowContext } from '../../../app/context'
+import { httpGet } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import {
   assignCouncilProject,
@@ -19,6 +21,11 @@ import {
   type CouncilProposalDto,
 } from '../../../services/api/council-proposals.api'
 import { batchCompletePeriodDefense, completeProjectDefense } from '../../../services/api/external-portals.api'
+import { getProjects } from '../../../services/api/projects.api'
+import { getAssignments } from '../../../services/api/supervisors.api'
+import { getPlannerRooms, type RoomDto } from '../../defense/room-planner-api'
+import { archiveProject } from '../../projects/api/archive-project'
+import type { PagedResult, ProjectSummaryDto } from '../../../types/backend'
 
 const councilStatusLabel: Record<string, string> = {
   DRAFT: 'Bản nháp',
@@ -39,6 +46,37 @@ const roleCodeLabel: Record<string, string> = {
   MEMBER: 'Ủy viên',
 }
 
+type DefenseEligibilityFilter = 'ALL' | 'ELIGIBLE' | 'CONDITIONAL' | 'EARLY_DRAFT'
+
+interface SupervisorDirectoryItem {
+  id: number
+  userId: number
+  fullName: string
+  departmentName?: string | null
+  expertise?: Array<{ name: string }>
+}
+
+type ProjectWithOptionalEligibility = ProjectSummaryDto & {
+  defenseEligibility?: string | null
+}
+
+function classifyProjectEligibility(project: ProjectWithOptionalEligibility): Exclude<DefenseEligibilityFilter, 'ALL'> {
+  const raw = (project.defenseEligibility ?? '').trim().toUpperCase()
+  if (raw === 'ELIGIBLE' || raw === 'READY') return 'ELIGIBLE'
+  if (raw === 'CONDITIONAL' || raw === 'SECOND_DEFENSE') return 'CONDITIONAL'
+  if (raw === 'EARLY_DRAFT' || raw === 'NOT_ELIGIBLE' || raw === 'PENDING') return 'EARLY_DRAFT'
+  const status = (project.status ?? '').trim().toUpperCase()
+  if (status === 'FINAL_SUBMISSION' || status === 'COMPLETED') return 'ELIGIBLE'
+  if (status === 'SECOND_DEFENSE' || status === 'REVISION_REQUIRED') return 'CONDITIONAL'
+  return 'EARLY_DRAFT'
+}
+
+const eligibilityBadgeLabel: Record<Exclude<DefenseEligibilityFilter, 'ALL'>, string> = {
+  ELIGIBLE: 'Đủ điều kiện (ELIGIBLE)',
+  CONDITIONAL: 'Có điều kiện / Đợt 2',
+  EARLY_DRAFT: 'Dự thảo sớm',
+}
+
 function toIsoWithVnOffset(localValue: string): string | null {
   if (!localValue) return null
   return localValue.includes('Z') || /[+-]\d{2}:\d{2}$/.test(localValue) ? localValue : `${localValue}:00+07:00`
@@ -53,7 +91,11 @@ export function DepartmentCouncilProposalsPage() {
   const [tab, setTab] = useState<'councils' | 'archive'>('councils')
   const [semesterId, setSemesterId] = useState(selectedSemesterId ? String(selectedSemesterId) : '')
   const [defenseRound, setDefenseRound] = useState<'MAIN' | 'SECOND_DEFENSE'>('MAIN')
+  const [eligibilityFilter, setEligibilityFilter] = useState<DefenseEligibilityFilter>('ALL')
   const [proposals, setProposals] = useState<CouncilProposalDto[]>([])
+  const [projects, setProjects] = useState<ProjectWithOptionalEligibility[]>([])
+  const [rooms, setRooms] = useState<RoomDto[]>([])
+  const [projectSupervisorsByProjectId, setProjectSupervisorsByProjectId] = useState<Record<number, number[]>>({})
   const [solveResult, setSolveResult] = useState<AutoSolveCouncilsResultDto | null>(null)
 
   // Create council proposal form
@@ -63,13 +105,21 @@ export function DepartmentCouncilProposalsPage() {
   const [scheduledStartAt, setScheduledStartAt] = useState('')
   const [scheduledEndAt, setScheduledEndAt] = useState('')
 
-  // Inline nominate / assign inputs per council ID
-  const [memberInputByProposal, setMemberInputByProposal] = useState<Record<number, { lecturerUserId: string; roleCode: string }>>({})
-  const [projectInputByProposal, setProjectInputByProposal] = useState<Record<number, { projectId: string; slotOrder: string }>>({})
+  // Inline nominate / assign inputs per council ID (backed by EntitySearchSelect)
+  const [memberInputByProposal, setMemberInputByProposal] = useState<
+    Record<number, { lecturerUserId: number | string | null; option: EntitySearchOption | null; roleCode: string }>
+  >({})
+  const [projectInputByProposal, setProjectInputByProposal] = useState<
+    Record<number, { projectId: number | string | null; option: EntitySearchOption | null; slotOrder: string }>
+  >({})
 
-  // Complete defense (single & batch)
-  const [completeProjectId, setCompleteProjectId] = useState('')
+  // Complete defense & Archive (Tab 2)
+  const [completeProjectId, setCompleteProjectId] = useState<number | string | null>(null)
+  const [completeProjectOption, setCompleteProjectOption] = useState<EntitySearchOption | null>(null)
   const [completeReason, setCompleteReason] = useState('')
+  const [archiveProjectId, setArchiveProjectId] = useState<number | string | null>(null)
+  const [archiveProjectOption, setArchiveProjectOption] = useState<EntitySearchOption | null>(null)
+  const [archiveReason, setArchiveReason] = useState('')
   const [batchPeriodId, setBatchPeriodId] = useState(periods[0]?.id ? String(periods[0].id) : '')
   const [batchReason, setBatchReason] = useState('')
 
@@ -95,10 +145,112 @@ export function DepartmentCouncilProposalsPage() {
     }
   }, [batchPeriodId, periods])
 
-  async function loadProposals() {
+  useEffect(() => {
+    let active = true
+    void Promise.resolve(getProjects({ page: 1, pageSize: 100 }))
+      .then((res) => {
+        if (active && Array.isArray(res?.items)) setProjects(res.items as ProjectWithOptionalEligibility[])
+      })
+      .catch(() => undefined)
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void Promise.resolve(getPlannerRooms(controller.signal))
+      .then((list) => {
+        if (!controller.signal.aborted && Array.isArray(list)) setRooms(list)
+      })
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [])
+
+  // Lazily fetch supervisor userIds for projects assigned to loaded councils so lecturer picker can flag COI D17 inline
+  useEffect(() => {
+    const assignedProjectIds = Array.from(new Set(proposals.flatMap((p) => p.projects.map((pr) => pr.projectId))))
+    const missingIds = assignedProjectIds.filter((id) => projectSupervisorsByProjectId[id] === undefined)
+    if (missingIds.length === 0) return
+
+    let active = true
+    void Promise.allSettled(
+      missingIds.map(async (projectId) => {
+        const res = await getAssignments(projectId, { status: 'ACTIVE', page: 1, pageSize: 20 })
+        const userIds = (res?.items ?? []).map((item) => item.supervisorUserId).filter((uid) => Number.isFinite(uid) && uid > 0)
+        return { projectId, userIds }
+      }),
+    ).then((results) => {
+      if (!active) return
+      const next: Record<number, number[]> = {}
+      for (const result of results) {
+        if (result.status === 'fulfilled') {
+          next[result.value.projectId] = result.value.userIds
+        }
+      }
+      if (Object.keys(next).length > 0) {
+        setProjectSupervisorsByProjectId((prev) => ({ ...prev, ...next }))
+      }
+    })
+    return () => { active = false }
+  }, [proposals, projectSupervisorsByProjectId])
+
+  const filteredProjectOptions = useMemo<EntitySearchOption[]>(() => {
+    return projects
+      .filter((p) => eligibilityFilter === 'ALL' || classifyProjectEligibility(p) === eligibilityFilter)
+      .map((p) => {
+        const bucket = classifyProjectEligibility(p)
+        return {
+          id: p.id,
+          primaryLabel: `${p.code} — ${p.title}`,
+          secondaryLabel: p.teamName ? `Nhóm: ${p.teamName} · Trạng thái: ${p.status}` : `Trạng thái: ${p.status}`,
+          badgeLabel: eligibilityBadgeLabel[bucket],
+        }
+      })
+  }, [eligibilityFilter, projects])
+
+  const allProjectOptions = useMemo<EntitySearchOption[]>(() => {
+    return projects.map((p) => ({
+      id: p.id,
+      primaryLabel: `${p.code} — ${p.title}`,
+      secondaryLabel: p.teamName ? `Nhóm: ${p.teamName}` : `Đồ án #${p.id}`,
+      badgeLabel: p.status,
+    }))
+  }, [projects])
+
+  const buildLecturerLoader = useCallback((proposal: CouncilProposalDto) => {
+    const existingMemberIds = new Set(proposal.members.map((m) => m.lecturerUserId))
+    const coiSupervisorIds = new Set<number>()
+    for (const pr of proposal.projects) {
+      for (const uid of projectSupervisorsByProjectId[pr.projectId] ?? []) {
+        coiSupervisorIds.add(uid)
+      }
+    }
+
+    return async (query: string, signal: AbortSignal): Promise<EntitySearchOption[]> => {
+      const qs = new URLSearchParams({ page: '1', pageSize: '20' })
+      if (query.trim()) qs.set('search', query.trim())
+      const page = await httpGet<PagedResult<SupervisorDirectoryItem>>(`/supervisors?${qs.toString()}`, signal)
+      return (page?.items ?? []).map((sup) => {
+        const isCoi = coiSupervisorIds.has(sup.userId)
+        const isAlreadyMember = existingMemberIds.has(sup.userId)
+        const expertiseText = sup.expertise?.slice(0, 3).map((e) => e.name).join(', ')
+        return {
+          id: sup.userId,
+          primaryLabel: sup.fullName,
+          secondaryLabel: [sup.departmentName, expertiseText].filter(Boolean).join(' · ') || `GV #${sup.userId}`,
+          conflictReason: isCoi
+            ? 'Xung đột COI D17: GVHD/Cố vấn của đồ án trong hội đồng'
+            : isAlreadyMember
+              ? 'Đã là thành viên của hội đồng này'
+              : null,
+        }
+      })
+    }
+  }, [projectSupervisorsByProjectId])
+
+  async function loadProposals(preserveFeedback = false) {
     if (!semesterId.trim()) return
     setBusy(true)
-    setFeedback(null)
+    if (!preserveFeedback) setFeedback(null)
     try {
       const data = await listCouncilProposals(Number(semesterId), defenseRound)
       setProposals(data)
@@ -133,7 +285,7 @@ export function DepartmentCouncilProposalsPage() {
       setScheduledStartAt('')
       setScheduledEndAt('')
       setFeedback({ tone: 'success', text: 'Đã tạo đề xuất Hội đồng mới thành công.' })
-      await loadProposals()
+      await loadProposals(true)
     } catch (err) {
       setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể tạo đề xuất Hội đồng.') })
     } finally {
@@ -187,7 +339,7 @@ export function DepartmentCouncilProposalsPage() {
     const entry = memberInputByProposal[proposal.id]
     const lecturerUserId = Number(entry?.lecturerUserId || 0)
     if (!lecturerUserId) {
-      setFeedback({ tone: 'error', text: 'Vui lòng nhập mã giảng viên cần đề cử vào hội đồng.' })
+      setFeedback({ tone: 'error', text: 'Vui lòng tìm và chọn giảng viên cần đề cử vào hội đồng.' })
       return
     }
     setBusy(true)
@@ -199,7 +351,10 @@ export function DepartmentCouncilProposalsPage() {
         concurrencyToken: proposal.concurrencyToken,
       })
       setProposals((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
-      setMemberInputByProposal((prev) => ({ ...prev, [proposal.id]: { lecturerUserId: '', roleCode: 'MEMBER' } }))
+      setMemberInputByProposal((prev) => ({
+        ...prev,
+        [proposal.id]: { lecturerUserId: null, option: null, roleCode: 'MEMBER' },
+      }))
       setFeedback({ tone: 'success', text: `Đã đề cử giảng viên vào hội đồng ${proposal.councilCode}.` })
     } catch (err) {
       setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể đề cử giảng viên vào hội đồng.') })
@@ -226,7 +381,7 @@ export function DepartmentCouncilProposalsPage() {
     const entry = projectInputByProposal[proposal.id]
     const projectId = Number(entry?.projectId || 0)
     if (!projectId) {
-      setFeedback({ tone: 'error', text: 'Vui lòng nhập mã đồ án cần gán vào hội đồng.' })
+      setFeedback({ tone: 'error', text: 'Vui lòng tìm và chọn đồ án cần gán vào hội đồng.' })
       return
     }
     setBusy(true)
@@ -238,7 +393,10 @@ export function DepartmentCouncilProposalsPage() {
         concurrencyToken: proposal.concurrencyToken,
       })
       setProposals((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
-      setProjectInputByProposal((prev) => ({ ...prev, [proposal.id]: { projectId: '', slotOrder: '' } }))
+      setProjectInputByProposal((prev) => ({
+        ...prev,
+        [proposal.id]: { projectId: null, option: null, slotOrder: '' },
+      }))
       setFeedback({ tone: 'success', text: `Đã gán đồ án vào hội đồng ${proposal.councilCode}.` })
     } catch (err) {
       setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể gán đồ án vào hội đồng.') })
@@ -278,7 +436,7 @@ export function DepartmentCouncilProposalsPage() {
             ? `Bộ giải chống trùng lịch hoàn tất: 0 xung đột (${res.proposalsEvaluated} hội đồng, ${res.projectsScheduled} đồ án).`
             : `Phát hiện ${res.conflicts.length} xung đột cần xử lý trước khi xuất gửi Phòng Khảo thí.`,
       })
-      await loadProposals()
+      await loadProposals(true)
     } catch (err) {
       setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Lỗi khi chạy bộ giải chống trùng lịch.') })
     } finally {
@@ -308,19 +466,49 @@ export function DepartmentCouncilProposalsPage() {
 
   async function handleCompleteDefense(e: React.FormEvent) {
     e.preventDefault()
-    if (!completeProjectId.trim()) return
+    const targetId = Number(completeProjectId || 0)
+    if (!targetId) {
+      setFeedback({ tone: 'error', text: 'Vui lòng chọn đồ án cần xác nhận hoàn tất bảo vệ.' })
+      return
+    }
     setBusy(true)
     setFeedback(null)
     try {
-      const res = await completeProjectDefense(Number(completeProjectId), completeReason.trim() || null)
+      const res = await completeProjectDefense(targetId, completeReason.trim() || null)
       setFeedback({
         tone: 'success',
-        text: `Đã xác nhận hoàn tất bảo vệ cho đồ án #${res.projectId}. Khoa Chủ trì có thể tiến hành Đóng Lưu trữ cuối kỳ ngay.`,
+        text: `Đã xác nhận hoàn tất bảo vệ cho đồ án ${completeProjectOption?.primaryLabel ?? `#${res.projectId}`}. Khoa Chủ trì có thể tiến hành Đóng Lưu trữ cuối kỳ ngay.`,
       })
-      setCompleteProjectId('')
+      setCompleteProjectId(null)
+      setCompleteProjectOption(null)
       setCompleteReason('')
     } catch (err) {
       setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể hoàn tất bảo vệ đồ án.') })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleArchiveProject(e: React.FormEvent) {
+    e.preventDefault()
+    const targetId = Number(archiveProjectId || 0)
+    if (!targetId) {
+      setFeedback({ tone: 'error', text: 'Vui lòng chọn đồ án cần Đóng Lưu trữ (ARCHIVED).' })
+      return
+    }
+    setBusy(true)
+    setFeedback(null)
+    try {
+      const archived = await archiveProject(targetId, archiveReason.trim() || null)
+      setFeedback({
+        tone: 'success',
+        text: `Đã Đóng Lưu trữ (ARCHIVED) thành công cho đồ án ${archived.code || archiveProjectOption?.primaryLabel || `#${targetId}`}.`,
+      })
+      setArchiveProjectId(null)
+      setArchiveProjectOption(null)
+      setArchiveReason('')
+    } catch (err) {
+      setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể Đóng Lưu trữ đồ án.') })
     } finally {
       setBusy(false)
     }
@@ -414,6 +602,21 @@ export function DepartmentCouncilProposalsPage() {
                 </select>
               </label>
 
+              <label className="grid gap-1 text-sm font-medium text-ink">
+                Lọc điều kiện bảo vệ đồ án
+                <select
+                  aria-label="Lọc điều kiện bảo vệ đồ án"
+                  value={eligibilityFilter}
+                  onChange={(e) => setEligibilityFilter(e.target.value as DefenseEligibilityFilter)}
+                  className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                >
+                  <option value="ALL">Tất cả đồ án ({projects.length})</option>
+                  <option value="ELIGIBLE">Đủ điều kiện (ELIGIBLE)</option>
+                  <option value="CONDITIONAL">Có điều kiện / Đợt 2 (CONDITIONAL)</option>
+                  <option value="EARLY_DRAFT">Dự thảo sớm (EARLY_DRAFT)</option>
+                </select>
+              </label>
+
               <button
                 type="button"
                 disabled={busy || !semesterId.trim()}
@@ -444,7 +647,7 @@ export function DepartmentCouncilProposalsPage() {
               <div className="rounded-lg border border-status-error-border bg-status-error-bg p-4 space-y-2.5 text-sm text-status-error-text">
                 <p className="font-bold">Giải thích xung đột lịch ({solveResult.conflicts.length} mục cần xử lý):</p>
                 {solveResult.conflicts.map((c, idx) => (
-                  <div key={idx} className="rounded-md border border-status-error-border/60 bg-card/80 px-3 py-2 space-y-1">
+                  <div key={idx} className="rounded-md border border-status-error-border bg-card px-3 py-2 space-y-1">
                     <p className="font-medium text-status-error-text">• [{c.constraintCode}] {c.councilCode}: {c.message}</p>
                     {c.suggestion && (
                       <p className="pl-3 text-xs font-medium text-ink-soft">
@@ -459,8 +662,14 @@ export function DepartmentCouncilProposalsPage() {
             {proposals.length > 0 ? (
               <div className="space-y-4">
                 {proposals.map((p) => {
-                  const memberInput = memberInputByProposal[p.id] ?? { lecturerUserId: '', roleCode: 'MEMBER' }
-                  const projectInput = projectInputByProposal[p.id] ?? { projectId: '', slotOrder: '' }
+                  const memberInput = memberInputByProposal[p.id] ?? { lecturerUserId: null, option: null, roleCode: 'MEMBER' }
+                  const projectInput = projectInputByProposal[p.id] ?? { projectId: null, option: null, slotOrder: '' }
+                  const assignedProjectIdSet = new Set(p.projects.map((pr) => pr.projectId))
+                  const availableCouncilProjectOptions = filteredProjectOptions.map((opt) =>
+                    assignedProjectIdSet.has(Number(opt.id))
+                      ? { ...opt, conflictReason: 'Đồ án đã nằm trong hội đồng này' }
+                      : opt,
+                  )
                   return (
                     <div key={p.id} className="rounded-lg border border-hairline p-4 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -514,21 +723,25 @@ export function DepartmentCouncilProposalsPage() {
                         ) : (
                           <p className="text-xs text-ink-muted">Chưa đề cử giảng viên.</p>
                         )}
-                        <div className="flex flex-wrap items-center gap-2 pt-1">
-                          <input
-                            type="number"
-                            min={1}
-                            value={memberInput.lecturerUserId}
-                            onChange={(e) =>
-                              setMemberInputByProposal((prev) => ({
-                                ...prev,
-                                [p.id]: { ...memberInput, lecturerUserId: e.target.value },
-                              }))
-                            }
-                            placeholder="Mã GV đề cử"
-                            className="min-h-9 w-36 rounded-lg border border-hairline bg-canvas px-2.5 text-xs"
-                          />
+                        <div className="flex flex-wrap items-end gap-2 pt-1">
+                          <div className="min-w-64 flex-1 max-w-md">
+                            <EntitySearchSelect
+                              ariaLabel={`Tìm giảng viên đề cử cho hội đồng ${p.councilCode}`}
+                              value={memberInput.lecturerUserId}
+                              selectedOption={memberInput.option}
+                              loadOptions={buildLecturerLoader(p)}
+                              onChange={(val, opt) =>
+                                setMemberInputByProposal((prev) => ({
+                                  ...prev,
+                                  [p.id]: { ...memberInput, lecturerUserId: val, option: opt },
+                                }))
+                              }
+                              placeholder="Tìm giảng viên theo tên hoặc bộ môn (tự kiểm tra COI D17)…"
+                              emptyText="Không tìm thấy giảng viên phù hợp."
+                            />
+                          </div>
                           <select
+                            aria-label={`Vai trò trong hội đồng ${p.councilCode}`}
                             value={memberInput.roleCode}
                             onChange={(e) =>
                               setMemberInputByProposal((prev) => ({
@@ -536,7 +749,7 @@ export function DepartmentCouncilProposalsPage() {
                                 [p.id]: { ...memberInput, roleCode: e.target.value },
                               }))
                             }
-                            className="min-h-9 rounded-lg border border-hairline bg-canvas px-2.5 text-xs"
+                            className="min-h-10 rounded-lg border border-hairline bg-canvas px-2.5 text-xs"
                           >
                             <option value="CHAIR">Chủ tịch</option>
                             <option value="SECRETARY">Thư ký</option>
@@ -547,7 +760,7 @@ export function DepartmentCouncilProposalsPage() {
                             type="button"
                             disabled={busy}
                             onClick={() => void handleNominateMember(p)}
-                            className="min-h-9 rounded-lg border border-hairline px-3 text-xs font-semibold text-primary disabled:opacity-50"
+                            className="min-h-10 rounded-lg border border-hairline px-3 text-xs font-semibold text-primary disabled:opacity-50"
                           >
                             Đề cử GV
                           </button>
@@ -576,20 +789,23 @@ export function DepartmentCouncilProposalsPage() {
                         ) : (
                           <p className="text-xs text-ink-muted">Chưa gán đồ án.</p>
                         )}
-                        <div className="flex flex-wrap items-center gap-2 pt-1">
-                          <input
-                            type="number"
-                            min={1}
-                            value={projectInput.projectId}
-                            onChange={(e) =>
-                              setProjectInputByProposal((prev) => ({
-                                ...prev,
-                                [p.id]: { ...projectInput, projectId: e.target.value },
-                              }))
-                            }
-                            placeholder="Mã đồ án"
-                            className="min-h-9 w-36 rounded-lg border border-hairline bg-canvas px-2.5 text-xs"
-                          />
+                        <div className="flex flex-wrap items-end gap-2 pt-1">
+                          <div className="min-w-64 flex-1 max-w-md">
+                            <EntitySearchSelect
+                              ariaLabel={`Tìm đồ án gán vào hội đồng ${p.councilCode}`}
+                              value={projectInput.projectId}
+                              selectedOption={projectInput.option}
+                              options={availableCouncilProjectOptions}
+                              onChange={(val, opt) =>
+                                setProjectInputByProposal((prev) => ({
+                                  ...prev,
+                                  [p.id]: { ...projectInput, projectId: val, option: opt },
+                                }))
+                              }
+                              placeholder="Tìm đồ án theo mã hoặc tên đề tài…"
+                              emptyText="Không có đồ án nào khớp bộ lọc điều kiện bảo vệ hiện tại."
+                            />
+                          </div>
                           <input
                             type="number"
                             min={1}
@@ -601,13 +817,13 @@ export function DepartmentCouncilProposalsPage() {
                               }))
                             }
                             placeholder="Thứ tự ca"
-                            className="min-h-9 w-28 rounded-lg border border-hairline bg-canvas px-2.5 text-xs"
+                            className="min-h-10 w-28 rounded-lg border border-hairline bg-canvas px-2.5 text-xs"
                           />
                           <button
                             type="button"
                             disabled={busy}
                             onClick={() => void handleAssignProject(p)}
-                            className="min-h-9 rounded-lg border border-hairline px-3 text-xs font-semibold text-primary disabled:opacity-50"
+                            className="min-h-10 rounded-lg border border-hairline px-3 text-xs font-semibold text-primary disabled:opacity-50"
                           >
                             Gán đồ án
                           </button>
@@ -627,7 +843,7 @@ export function DepartmentCouncilProposalsPage() {
             <form onSubmit={handleCreateProposal} className="grid gap-3">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label className="grid gap-1 text-xs font-medium text-ink">
-                  Mã hội đồng
+                  <span>Mã hội đồng <span className="text-status-error-text" aria-hidden="true">*</span></span>
                   <input
                     type="text"
                     value={councilCode}
@@ -638,7 +854,7 @@ export function DepartmentCouncilProposalsPage() {
                   />
                 </label>
                 <label className="grid gap-1 text-xs font-medium text-ink">
-                  Tên hội đồng
+                  <span>Tên hội đồng <span className="text-status-error-text" aria-hidden="true">*</span></span>
                   <input
                     type="text"
                     value={councilName}
@@ -650,13 +866,29 @@ export function DepartmentCouncilProposalsPage() {
                 </label>
                 <label className="grid gap-1 text-xs font-medium text-ink">
                   Phòng dự kiến (tùy chọn)
-                  <input
-                    type="text"
-                    value={roomCode}
-                    onChange={(e) => setRoomCode(e.target.value)}
-                    className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
-                    placeholder="VD: AL-401"
-                  />
+                  {rooms.length > 0 ? (
+                    <select
+                      aria-label="Phòng dự kiến"
+                      value={roomCode}
+                      onChange={(e) => setRoomCode(e.target.value)}
+                      className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                    >
+                      <option value="">— Chưa chọn phòng —</option>
+                      {rooms.map((room) => (
+                        <option key={room.id} value={room.code}>
+                          {room.code} · {room.building} (Sức chứa {room.capacity})
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      value={roomCode}
+                      onChange={(e) => setRoomCode(e.target.value)}
+                      className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                      placeholder="VD: AL-401"
+                    />
+                  )}
                 </label>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -701,18 +933,19 @@ export function DepartmentCouncilProposalsPage() {
               Chuyển đồ án từ trạng thái Bàn giao cuối kỳ sang Hoàn thành (không cần bảng điểm nội bộ) để Khoa Chủ trì tiến hành Đóng Lưu trữ cuối kỳ.
             </p>
             <form onSubmit={handleCompleteDefense} className="grid gap-4">
-              <label className="grid gap-1 text-sm font-medium text-ink">
-                Mã số đồ án
-                <input
-                  type="number"
-                  min={1}
-                  value={completeProjectId}
-                  onChange={(e) => setCompleteProjectId(e.target.value)}
-                  className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
-                  placeholder="VD: 110020"
-                  required
-                />
-              </label>
+              <EntitySearchSelect
+                label="Đồ án cần hoàn tất bảo vệ"
+                required
+                value={completeProjectId}
+                selectedOption={completeProjectOption}
+                options={allProjectOptions}
+                onChange={(val, opt) => {
+                  setCompleteProjectId(val)
+                  setCompleteProjectOption(opt)
+                }}
+                placeholder="Tìm đồ án theo mã hoặc tên đề tài…"
+                emptyText="Không tìm thấy đồ án thuộc phạm vi Khoa."
+              />
               <label className="grid gap-1 text-sm font-medium text-ink">
                 Ghi chú / Lý do (bắt buộc nếu đồ án không đủ điều kiện bảo vệ)
                 <input
@@ -726,7 +959,7 @@ export function DepartmentCouncilProposalsPage() {
               <div>
                 <button
                   type="submit"
-                  disabled={busy}
+                  disabled={busy || !completeProjectId}
                   className="min-h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-white disabled:opacity-50"
                 >
                   Xác nhận hoàn tất bảo vệ
@@ -736,11 +969,52 @@ export function DepartmentCouncilProposalsPage() {
           </section>
 
           <section className="rounded-xl border border-hairline bg-card p-6 space-y-4">
+            <h2 className="text-base font-bold text-ink">Đóng Lưu trữ Đồ án (ARCHIVED)</h2>
+            <p className="text-sm text-ink-muted">
+              Khóa lưu trữ vĩnh viễn hồ sơ đồ án sau khi hoàn tất bảo vệ và bàn giao cuối kỳ. Mọi thao tác đóng lưu trữ được ghi nhật ký kiểm toán.
+            </p>
+            <form onSubmit={handleArchiveProject} className="grid gap-4">
+              <EntitySearchSelect
+                label="Đồ án cần Đóng Lưu trữ"
+                required
+                value={archiveProjectId}
+                selectedOption={archiveProjectOption}
+                options={allProjectOptions}
+                onChange={(val, opt) => {
+                  setArchiveProjectId(val)
+                  setArchiveProjectOption(opt)
+                }}
+                placeholder="Tìm đồ án đã Hoàn thành để đóng lưu trữ…"
+                emptyText="Không tìm thấy đồ án thuộc phạm vi Khoa."
+              />
+              <label className="grid gap-1 text-sm font-medium text-ink">
+                Lý do / Ghi chú lưu trữ (tùy chọn)
+                <input
+                  type="text"
+                  value={archiveReason}
+                  onChange={(e) => setArchiveReason(e.target.value)}
+                  className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                  placeholder="Đã đối chiếu biên bản bảo vệ và chốt hồ sơ lưu trữ cuối kỳ..."
+                />
+              </label>
+              <div>
+                <button
+                  type="submit"
+                  disabled={busy || !archiveProjectId}
+                  className="min-h-11 rounded-lg border border-primary bg-primary-subtle px-5 text-sm font-semibold text-primary hover:bg-primary/15 disabled:opacity-50"
+                >
+                  Đóng lưu trữ (ARCHIVED)
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section className="rounded-xl border border-hairline bg-card p-6 space-y-4 lg:col-span-2">
             <h2 className="text-base font-bold text-ink">Hoàn tất Bảo vệ hàng loạt theo Đợt</h2>
             <p className="text-sm text-ink-muted">
               Chuyển hàng loạt toàn bộ đồ án đủ điều kiện đã hoàn tất Bàn giao cuối kỳ trong đợt sang Hoàn thành.
             </p>
-            <form onSubmit={handleBatchCompleteDefense} className="grid gap-4">
+            <form onSubmit={handleBatchCompleteDefense} className="grid gap-4 max-w-2xl">
               <label className="grid gap-1 text-sm font-medium text-ink">
                 Đợt đồ án
                 {periods.length > 0 ? (
@@ -792,6 +1066,7 @@ export function DepartmentCouncilProposalsPage() {
           </section>
         </div>
       )}
+
       <Modal
         open={Boolean(editingProposal)}
         title={editingProposal ? `Sửa Hội đồng ${editingProposal.councilCode}` : 'Sửa Hội đồng'}
@@ -812,13 +1087,28 @@ export function DepartmentCouncilProposalsPage() {
           </label>
           <label className="grid gap-1 text-xs font-semibold text-ink">
             Phòng dự kiến
-            <input
-              type="text"
-              value={editRoomCode}
-              onChange={(e) => setEditRoomCode(e.target.value)}
-              placeholder="VD: AL-401"
-              className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm font-normal"
-            />
+            {rooms.length > 0 ? (
+              <select
+                value={editRoomCode}
+                onChange={(e) => setEditRoomCode(e.target.value)}
+                className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm font-normal"
+              >
+                <option value="">— Chưa chọn phòng —</option>
+                {rooms.map((room) => (
+                  <option key={room.id} value={room.code}>
+                    {room.code} · {room.building} (Sức chứa {room.capacity})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="text"
+                value={editRoomCode}
+                onChange={(e) => setEditRoomCode(e.target.value)}
+                placeholder="VD: AL-401"
+                className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm font-normal"
+              />
+            )}
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="grid gap-1 text-xs font-semibold text-ink">

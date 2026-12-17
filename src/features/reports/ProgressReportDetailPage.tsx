@@ -118,6 +118,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
   const [dirty, setDirty] = useState(false)
   const [confirmSubmit, setConfirmSubmit] = useState(false)
   const [feedback, setFeedback] = useState('')
+  const [reviewConclusion, setReviewConclusion] = useState<api.ReportReviewConclusion>('REVIEWED_OK')
   const [draftProgress, setDraftProgress] = useState<ReportEditorDraftState | null>(null)
   const [attachmentCount, setAttachmentCount] = useState<number>(0)
   const [meetingMinutesCount, setMeetingMinutesCount] = useState<number>(0)
@@ -315,11 +316,26 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
     event.preventDefault()
     const token = report?.concurrencyToken
     if (readOnly || (actor !== 'supervisor' && actor !== 'mentor') || !report || !token || !['SUBMITTED', 'REVIEWED'].includes(report.status) || !feedback.trim()) return
+    const trimmedFeedback = feedback.trim()
+    const payloadText = reviewConclusion === 'NEEDS_EVIDENCE' && !/^\[Yêu cầu bổ sung minh chứng\]/i.test(trimmedFeedback)
+      ? `[Yêu cầu bổ sung minh chứng] ${trimmedFeedback}`
+      : trimmedFeedback
     await mutate(async () => {
-      await api.addProgressReportFeedback(id, feedback.trim(), token)
+      if (reviewConclusion === 'NEEDS_EVIDENCE') {
+        await api.addProgressReportFeedback(id, payloadText, token, 'NEEDS_EVIDENCE')
+      } else {
+        await api.addProgressReportFeedback(id, payloadText, token)
+      }
       if (!mounted.current) return
       setFeedback('')
-      setSuccess(actor === 'mentor' ? 'Đã gửi nhận xét tham vấn của Mentor cho nhóm.' : 'Đã gửi phản hồi cho nhóm.')
+      setReviewConclusion('REVIEWED_OK')
+      setSuccess(
+        actor === 'mentor'
+          ? 'Đã gửi nhận xét tham vấn của Cố vấn chuyên ngành cho nhóm.'
+          : reviewConclusion === 'NEEDS_EVIDENCE'
+            ? 'Đã gửi yêu cầu bổ sung minh chứng cho nhóm.'
+            : 'Đã gửi phản hồi cho nhóm.',
+      )
       setRevision((value) => value + 1)
     })
   }
@@ -377,8 +393,55 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
 
         {canGiveFeedback && (
           <form className="report-feedback-form" onSubmit={(event) => void sendFeedback(event)}>
+            <fieldset className="space-y-2 rounded-lg border border-hairline bg-canvas/70 p-3">
+              <legend className="px-1 text-xs font-bold text-ink">Kết luận rà soát *</legend>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Kết luận rà soát báo cáo">
+                <label
+                  className={`flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-xs transition-colors ${
+                    reviewConclusion === 'REVIEWED_OK'
+                      ? 'border-status-success-border bg-status-success-bg text-status-success-text font-semibold'
+                      : 'border-hairline bg-card text-ink-soft hover:border-primary/40'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="report-review-conclusion"
+                    value="REVIEWED_OK"
+                    checked={reviewConclusion === 'REVIEWED_OK'}
+                    disabled={busy}
+                    onChange={() => setReviewConclusion('REVIEWED_OK')}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    <strong className="block">Xác nhận đã rà soát</strong>
+                    <span className="font-normal">Ghi nhận tiến độ tuần và phản hồi hướng dẫn tiếp theo.</span>
+                  </span>
+                </label>
+                <label
+                  className={`flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-xs transition-colors ${
+                    reviewConclusion === 'NEEDS_EVIDENCE'
+                      ? 'border-status-warning-border bg-status-warning-bg text-status-warning-text font-semibold'
+                      : 'border-hairline bg-card text-ink-soft hover:border-primary/40'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="report-review-conclusion"
+                    value="NEEDS_EVIDENCE"
+                    checked={reviewConclusion === 'NEEDS_EVIDENCE'}
+                    disabled={busy}
+                    onChange={() => setReviewConclusion('NEEDS_EVIDENCE')}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    <strong className="block">Yêu cầu bổ sung minh chứng</strong>
+                    <span className="font-normal">Đánh dấu rõ mục thiếu minh chứng để nhóm bổ sung kịp thời.</span>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
             <label htmlFor="report-feedback">
-              {actor === 'mentor' ? 'Nhận xét tham vấn của Mentor chuyên ngành' : 'Phản hồi mới'}
+              {actor === 'mentor' ? 'Nhận xét tham vấn của Cố vấn chuyên ngành' : 'Phản hồi mới'}
             </label>
             {actor === 'supervisor' && (
               <div className="report-quick-chips" aria-label="Gợi ý nhận xét nhanh">
@@ -580,6 +643,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                 <div className="report-detail-banner-meta">
                   <p>
                     {report.status === 'DRAFT' ? 'Người tạo' : 'Người nộp'}: {report.submittedByName}
+                    {report.dueAt ? ` • Hạn nộp: ${formatReportDate(report.dueAt)}` : ''}
                     {report.submittedAt ? ` • Nộp ngày ${formatReportDate(report.submittedAt)}` : ''}
                   </p>
                   <button

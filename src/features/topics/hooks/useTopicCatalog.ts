@@ -24,6 +24,12 @@ export function useTopicCatalog() {
   }, [token, retryVersion])
   const department = academic?.departments.length === 1 ? academic.departments[0] : null
   const majors = (structure.hierarchy ?? []).filter(item => item.organization.id === academic?.organization?.id)
-    .flatMap(item => item.departments.flatMap(part => part.majors.map(major => ({ id: major.id, name: `${major.code} · ${major.name}`, departmentId: part.department.id }))))
+    .flatMap(item => item.departments.flatMap(part => part.majors.map(major => ({
+      id: major.id,
+      code: major.code,
+      name: `${major.code} · ${major.name}`,
+      departmentId: part.department.id,
+      departmentName: part.department.name,
+    }))))
   return { department, periods, majors, loading: loading || structure.isLoading, error: error || structure.error, retry: () => { structure.retry(); setRetryVersion(value => value + 1) } }
 }

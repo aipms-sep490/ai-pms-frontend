@@ -163,7 +163,7 @@ it('prefills 5-axis taxonomy, labels, storyPoints, supporting major, and accepta
   expect((screen.getByLabelText(/Trạng thái chuyên môn/) as HTMLSelectElement).value).toBe('DRAFTING')
   expect((screen.getByLabelText(/Cờ chuyển giao/) as HTMLSelectElement).value).toBe('WAITING_FOR_MKT')
   expect((screen.getByLabelText(/Story Points/) as HTMLSelectElement).value).toBe('5')
-  expect((screen.getByRole('checkbox', { name: 'documentation' }) as HTMLInputElement).checked).toBe(true)
+  expect((screen.getByRole('checkbox', { name: 'Tài liệu' }) as HTMLInputElement).checked).toBe(true)
   expect((screen.getByRole('checkbox', { name: 'Phần mềm' }) as HTMLInputElement).checked).toBe(true)
 
   fireEvent.submit(screen.getByRole('button', { name: 'Tạo công việc' }).closest('form')!)

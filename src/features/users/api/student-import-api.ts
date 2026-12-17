@@ -13,7 +13,7 @@ export const commitStudentImport = (
   rows: StudentImportRow[],
   accessToken: string,
   signal?: AbortSignal,
-  options?: { requireGoogleSso?: boolean; markProfilesVerified?: boolean },
+  options?: { requireGoogleSso?: boolean; markProfilesVerified?: boolean; officialRosterReference?: string | null },
 ) =>
   httpPost<StudentImportCommitResult>(
     '/users/student-import/commit',
@@ -22,6 +22,7 @@ export const commitStudentImport = (
       rows,
       ...(options?.requireGoogleSso !== undefined ? { requireGoogleSso: options.requireGoogleSso } : {}),
       ...(options?.markProfilesVerified !== undefined ? { markProfilesVerified: options.markProfilesVerified } : {}),
+      ...(options?.officialRosterReference ? { officialRosterReference: options.officialRosterReference } : {}),
     },
     { accessToken, signal, timeoutMs: null },
   )

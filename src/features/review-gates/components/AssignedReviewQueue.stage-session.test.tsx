@@ -127,4 +127,62 @@ describe('AssignedReviewQueue (T04 & T08 Stage Review Sessions)', () => {
     expect(sessionCard.textContent).toContain('Phòng AL-R302')
     expect(screen.queryByRole('link', { name: /Mở phòng họp trực tuyến/ })).toBeNull()
   })
+
+  it('renders student full name + MSSV on G3 EACH_STUDENT cards, COI D17 badge, V5-POL-02 FLM wording, and replaces all cổng with Chặng (T22)', async () => {
+    stageReviewsApi.listStageReviewSessions.mockResolvedValue([])
+
+    const g3Assignment: AssignedReviewItem = {
+      ...baseAssignment,
+      id: '202',
+      gateCode: 'G3',
+      gateTitle: 'Chặng 3 — Hoàn thiện sản phẩm',
+      requirements: [
+        {
+          id: 'req-1',
+          code: 'G3-IND-1',
+          title: 'Báo cáo cá nhân Chặng 3',
+          type: 'DOCUMENT',
+          scope: 'INDIVIDUAL',
+          isMandatory: true,
+          verificationStatus: 'SUBMITTED',
+          targetStudentId: 101,
+          targetStudentName: 'Nguyễn Minh Khôi',
+          targetStudentCode: 'SE180123',
+          targetCardinality: 'EACH_STUDENT',
+          templateDocumentId: 9,
+          templateDocumentFileName: 'huong-dan-khoa.docx',
+        },
+        {
+          id: 'req-2',
+          code: 'G3-IND-2',
+          title: 'Báo cáo cá nhân Chặng 3',
+          type: 'DOCUMENT',
+          scope: 'INDIVIDUAL',
+          isMandatory: true,
+          verificationStatus: 'PENDING',
+          targetStudentId: 102,
+          targetStudentName: 'Trần Thu Hà',
+          targetStudentCode: 'DM180456',
+          targetCardinality: 'EACH_STUDENT',
+        },
+      ],
+    }
+
+    const { container } = render(
+      <MemoryRouter>
+        <AssignedReviewQueue
+          assignments={[g3Assignment]}
+          onVerifyEvidence={vi.fn()}
+          onSubmitDecision={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Đã kiểm tra COI D17')).toBeTruthy()
+    expect(screen.getByTestId('req-student-req-1').textContent).toContain('Nguyễn Minh Khôi · SE180123')
+    expect(screen.getByTestId('req-student-req-2').textContent).toContain('Trần Thu Hà · DM180456')
+    expect(screen.getByRole('button', { name: /Tài liệu tham khảo Khoa/i })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Tải biểu mẫu chuẩn' })).toBeNull()
+    expect(container.textContent).not.toMatch(/đạt cổng|Cổng G3|mã cổng|Chờ cổng trước/i)
+  })
 })

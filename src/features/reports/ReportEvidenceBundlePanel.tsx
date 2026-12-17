@@ -54,6 +54,22 @@ function sourceTypeLabel(type: string): string {
   }
 }
 
+function detectCandidateDisciplineBadge(candidate: ProgressReportEvidenceCandidate): 'IT' | 'MKT' | 'INT' | null {
+  const raw = (
+    (candidate as ProgressReportEvidenceCandidate & { disciplineCode?: string | null; majorCode?: string | null }).disciplineCode
+    ?? (candidate as ProgressReportEvidenceCandidate & { disciplineCode?: string | null; majorCode?: string | null }).majorCode
+    ?? ''
+  ).trim().toUpperCase()
+  if (raw === 'INT' || raw === 'INTEGRATION' || raw === 'IT_MKT') return 'INT'
+  if (raw === 'MKT' || raw === 'MARKETING' || raw === 'DM' || raw === 'MC') return 'MKT'
+  if (raw === 'IT' || raw === 'SE' || raw === 'AI' || raw === 'IA' || raw === 'IS') return 'IT'
+  const text = `${candidate.sourceTitle ?? ''} ${candidate.fileName ?? ''}`.toUpperCase()
+  if (/\bINT[-_\s]?\d*\b|\[INT\]|LIÊN NGÀNH|IT\s*[×x↔]\s*MKT/.test(text)) return 'INT'
+  if (/\[MKT\]|\bMKT[-_\s]\d|\bMARKETING\b/.test(text)) return 'MKT'
+  if (/\[IT\]|\[SE\]|\bSE[-_\s]\d|\bBACKEND\b|\bFRONTEND\b/.test(text)) return 'IT'
+  return null
+}
+
 function fileIconName(fileName: string, contentType?: string): string {
   const lower = fileName.toLowerCase()
   const mime = (contentType ?? '').toLowerCase()
@@ -1006,6 +1022,7 @@ function CandidateRow({
   onToggle: () => void
   onPreview: () => void
 }) {
+  const disciplineBadge = candidate.sourceType === 'TASK' ? detectCandidateDisciplineBadge(candidate) : null
   return (
     <li className={`report-evidence-candidate ${checked ? 'is-selected' : ''}`}>
       <label className="report-evidence-candidate-label">
@@ -1015,6 +1032,19 @@ function CandidateRow({
             <span className={`report-evidence-src-pill src-${candidate.sourceType.toLowerCase()}`}>
               {sourceTypeLabel(candidate.sourceType)}
             </span>
+            {disciplineBadge && (
+              <span
+                className={`rounded border px-1.5 py-0.5 font-mono text-xs font-bold ${
+                  disciplineBadge === 'MKT'
+                    ? 'border-hairline bg-tag-mkt-bg text-tag-mkt'
+                    : disciplineBadge === 'INT'
+                      ? 'border-status-warning-border bg-status-warning-bg text-status-warning-text'
+                      : 'border-hairline bg-tag-se-bg text-tag-se'
+                }`}
+              >
+                {disciplineBadge}
+              </span>
+            )}
             {candidate.inReportWindow && <span className="report-evidence-window-pill">Trong tuần</span>}
             <strong className="truncate">{candidate.fileName}</strong>
           </span>

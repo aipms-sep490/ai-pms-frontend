@@ -1,0 +1,259 @@
+/* ==========================================================================
+   EntitySearchSelect — Reusable async/static searchable entity picker
+   Strictly consumes canonical var(--color-*) tokens from src/index.css.
+   Zero hardcoded hex/rgba, minimum 12px typography, WCAG 2.2 AA contrast.
+   ========================================================================== */
+
+.ess-root {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  width: 100%;
+}
+
+.ess-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-ink);
+  line-height: 1.35;
+}
+
+.ess-required {
+  color: var(--color-status-error-text);
+  font-weight: 700;
+}
+
+.ess-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  width: 100%;
+  border: 1px solid var(--color-control-border);
+  border-radius: 8px;
+  background-color: var(--color-card);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.ess-control:focus-within {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 18%, transparent);
+}
+
+.ess-control.is-disabled {
+  background-color: var(--color-canvas);
+  border-color: var(--color-hairline);
+  opacity: 0.72;
+}
+
+.ess-control.has-error {
+  border-color: var(--color-status-error-border);
+}
+
+.ess-leading-icon {
+  position: absolute;
+  left: 10px;
+  font-size: 18px;
+  color: var(--color-ink-muted);
+  pointer-events: none;
+}
+
+.ess-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  padding: 6px 38px 6px 34px;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--color-ink);
+  outline: none;
+}
+
+.ess-input::placeholder {
+  color: var(--color-ink-muted);
+}
+
+.ess-input:disabled {
+  color: var(--color-ink-muted);
+  cursor: not-allowed;
+}
+
+.ess-clear-btn {
+  position: absolute;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.ess-clear-btn:hover:not(:disabled) {
+  background-color: var(--color-subtle);
+  color: var(--color-ink);
+}
+
+.ess-clear-btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.ess-selected-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--color-ink-muted);
+  line-height: 1.35;
+}
+
+.ess-selected-hint strong {
+  color: var(--color-ink-soft);
+  font-weight: 600;
+}
+
+.ess-error {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-status-error-text);
+}
+
+.ess-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: var(--z-index-drawer, 50);
+  max-height: 280px;
+  overflow-y: auto;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 10px;
+  background-color: var(--color-card);
+  box-shadow: 0 10px 24px -8px color-mix(in oklab, var(--color-brand-navy) 18%, transparent);
+  padding: 4px;
+}
+
+.ess-status-row {
+  padding: 10px 12px;
+  font-size: 0.8125rem;
+  color: var(--color-ink-muted);
+  text-align: center;
+}
+
+.ess-status-row--error {
+  color: var(--color-status-error-text);
+  background-color: var(--color-status-error-bg);
+  border-radius: 6px;
+}
+
+.ess-listbox {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.ess-option {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.ess-option:hover:not(.is-disabled),
+.ess-option.is-highlighted:not(.is-disabled) {
+  background-color: var(--color-primary-subtle);
+}
+
+.ess-option.is-selected {
+  background-color: var(--color-primary-subtle);
+  outline: 1px solid color-mix(in oklab, var(--color-primary) 30%, transparent);
+}
+
+.ess-option.is-disabled {
+  cursor: not-allowed;
+  background-color: var(--color-canvas);
+  opacity: 0.85;
+}
+
+.ess-option__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ess-option__line1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ess-option__primary {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-ink);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.ess-option.is-disabled .ess-option__primary {
+  color: var(--color-ink-muted);
+}
+
+.ess-option__secondary {
+  font-size: 0.75rem;
+  color: var(--color-ink-muted);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.ess-option__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  border: 1px solid var(--color-hairline);
+  background-color: var(--color-subtle);
+  color: var(--color-ink-soft);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ess-option__conflict {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  border: 1px solid var(--color-status-error-border);
+  background-color: var(--color-status-error-bg);
+  color: var(--color-status-error-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}

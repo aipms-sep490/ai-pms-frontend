@@ -47,8 +47,8 @@ export function TeamManagementPage() {
     team, project, profile, semester, period, workflowContext, isLoading: contextLoading,
     currentUserId, isLeader: hookIsLeader, rosterLocked, permissions, sentInvitations, sentInvitationError, receivedInvitations,
     candidates, leaderChangeRequests, requiresMentorApproval, activeMentor,
-    candidateSearch, candidateError, isRefreshing, isLoadingCandidates,
-    setCandidateSearch, setCandidatePage, retryCandidates, isMutationPending, error, retry,
+    candidateSearch, candidateMajorId, candidateError, isRefreshing, isLoadingCandidates,
+    setCandidateSearch, setCandidateMajorId, setCandidatePage, retryCandidates, isMutationPending, error, retry,
     createTeam, updateTeam, inviteMember, cancelInvitation, acceptInvitation, rejectInvitation,
     removeMember, transferLeader, leaveTeam, disbandTeam, cancelLeaderChange,
     refreshEligibility,
@@ -109,16 +109,14 @@ export function TeamManagementPage() {
     ? Math.min(period.maxTeamSize, majorCapacity || period.maxTeamSize)
     : null
 
-  // Presentation-only grouping hint for the invite candidate list; the server's
-  // eligibility reasons (MAJOR_MIN_MEMBERS:<majorId>) remain the authority on PASS/FAIL.
+  // Keep major filter chips available for every scope major even after reaching minMembers
+  // so leaders can continue filtering candidates by discipline up to maxMembers.
   const unfilledMajors = team?.academicScope?.projectMode === 'INTERDISCIPLINARY'
-    ? team.academicScope.requirements
-      .map((requirement) => ({
+    ? team.academicScope.requirements.map((requirement) => ({
         majorId: requirement.majorId,
         majorName: majorNames[requirement.majorId],
-        remaining: requirement.minMembers - team.members.filter((member) => member.majorId === requirement.majorId).length,
+        remaining: Math.max(0, requirement.minMembers - team.members.filter((member) => member.majorId === requirement.majorId).length),
       }))
-      .filter((entry) => entry.remaining > 0)
     : []
 
   // Actions
@@ -519,9 +517,11 @@ export function TeamManagementPage() {
               unfilledMajors={unfilledMajors}
               candidates={candidates}
               candidateSearch={candidateSearch}
+              candidateMajorId={candidateMajorId}
               candidateLoading={isLoadingCandidates}
               candidateError={candidateError?.message}
               onCandidateSearchChange={setCandidateSearch}
+              onCandidateMajorIdChange={setCandidateMajorId}
               onCandidatePageChange={setCandidatePage}
               onRetryCandidates={() => void retryCandidates()}
               isMutationPending={isMutationPending}

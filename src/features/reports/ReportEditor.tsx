@@ -26,6 +26,41 @@ export interface ReportEditorDraftState {
 const SUGGESTED_FIELD_KEYS = ['summary', 'completedWork', 'inProgressWork', 'blockers', 'risks', 'nextActions'] as const
 type SuggestedFieldKey = typeof SUGGESTED_FIELD_KEYS[number]
 
+interface PendingPrefillSnapshot {
+  suggested: Partial<Record<SuggestedFieldKey, string>>
+  evidence: Array<{ type: string; id: number; title: string; status: string; disciplineCode?: string | null; majorCode?: string | null }>
+}
+
+function localizePrefillText(text: string): string {
+  return text
+    .replace(/(^|\n)\s*-\s*CRITICAL\s*:/gi, '$1- Khẩn cấp:')
+    .replace(/(^|\n)\s*-\s*HIGH\s*:/gi, '$1- Cao:')
+    .replace(/(^|\n)\s*-\s*MEDIUM\s*:/gi, '$1- Trung bình:')
+    .replace(/(^|\n)\s*-\s*LOW\s*:/gi, '$1- Thấp:')
+    .replace(/\bCRITICAL\b/g, 'Khẩn cấp')
+    .replace(/\bBLOCKED\b/g, 'Đang vướng mắc')
+    .replace(/\bOVERDUE\b/gi, 'Quá hạn')
+    .replace(/\bHIGH RISK\b/gi, 'Rủi ro cao')
+}
+
+function detectDisciplineBadge(item: { title: string; disciplineCode?: string | null; majorCode?: string | null }): 'IT' | 'MKT' | 'INT' | null {
+  const explicit = (item.disciplineCode ?? item.majorCode ?? '').trim().toUpperCase()
+  if (explicit === 'INT' || explicit === 'INTEGRATION' || explicit === 'IT_MKT') return 'INT'
+  if (explicit === 'MKT' || explicit === 'MARKETING' || explicit === 'DM' || explicit === 'MC') return 'MKT'
+  if (explicit === 'IT' || explicit === 'SE' || explicit === 'AI' || explicit === 'IA' || explicit === 'IS') return 'IT'
+  const title = item.title.toUpperCase()
+  if (/\bINT[-_\s]?\d*\b|\[INT\]|LIÊN NGÀNH|IT\s*[×x↔]\s*MKT/.test(title)) return 'INT'
+  if (/\[MKT\]|\bMKT[-_\s]\d|\bMARKETING\b/.test(title)) return 'MKT'
+  if (/\[IT\]|\[SE\]|\bSE[-_\s]\d|\bBACKEND\b|\bFRONTEND\b|\bAPI\b/.test(title)) return 'IT'
+  return null
+}
+
+function disciplineBadgeClass(code: 'IT' | 'MKT' | 'INT'): string {
+  if (code === 'MKT') return 'border-hairline bg-tag-mkt-bg text-tag-mkt'
+  if (code === 'INT') return 'border-status-warning-border bg-status-warning-bg text-status-warning-text'
+  return 'border-hairline bg-tag-se-bg text-tag-se'
+}
+
 const SECTION_META: Record<string, { badge: string; icon: string; subtitle: string }> = {
   'Tổng quan': {
     badge: '01',
@@ -94,6 +129,7 @@ export function ReportEditor({
   const [validation, setValidation] = useState('')
   const [renderedAt] = useState(Date.now)
   const [prefillLoading, setPrefillLoading] = useState(false)
+  const [pendingPrefill, setPendingPrefill] = useState<PendingPrefillSnapshot | null>(null)
   const [suggestedKeys, setSuggestedKeys] = useState<Array<SuggestedFieldKey>>([])
   const [preservedAcrossPeriod, setPreservedAcrossPeriod] = useState(false)
   const [aiDraftApplied, setAiDraftApplied] = useState(Boolean(initialDraft && !report))
@@ -120,29 +156,25 @@ export function ReportEditor({
     void getProgressReportPrefill(projectId, periodId, controller.signal).then(prefill => {
       if (controller.signal.aborted) return
       setPrefillComparison(prefill.weeklyFocusComparison ?? null)
-      const nextKeys = SUGGESTED_FIELD_KEYS.filter(
-        key => !touchedKeys.current.has(key) && Boolean(prefill.suggested[key]),
-      )
-      if (nextKeys.length > 0) {
-        const oldKeys = suggestedKeysRef.current
-        setValues(current => {
-          const next = { ...current }
-          oldKeys.forEach(key => {
-            if (!touchedKeys.current.has(key) && !nextKeys.includes(key)) {
-              next[key] = ''
-            }
-          })
-          nextKeys.forEach(key => { next[key] = prefill.suggested[key] ?? '' })
-          return next
+      const localizedSuggested: Partial<Record<SuggestedFieldKey, string>> = {}
+      const availableKeys = SUGGESTED_FIELD_KEYS.filter((key) => {
+        const raw = prefill.suggested[key]
+        if (!raw || !raw.trim()) return false
+        localizedSuggested[key] = localizePrefillText(raw)
+        return true
+      })
+      if (availableKeys.length > 0) {
+        // Keep prefill suggestions staged until the user explicitly clicks "Áp dụng gợi ý"
+        // so opening a new report never falsely marks the form dirty or inflates completion %.
+        setPendingPrefill({
+          suggested: localizedSuggested,
+          evidence: prefill.evidence ?? [],
         })
-        setSuggestedKeys(nextKeys)
-        suggestedKeysRef.current = nextKeys
         setPreservedAcrossPeriod(false)
-        onDirtyChange(true)
       } else if (periodId !== undefined && suggestedKeysRef.current.length > 0) {
-        // Keep existing suggested values intact when switching to an upcoming/empty cycle
-        // instead of wiping the form blank.
         setPreservedAcrossPeriod(true)
+      } else {
+        setPendingPrefill(null)
       }
     }).catch(() => {
       // Suggestions are optional. The editor remains available without an error banner.
@@ -152,7 +184,32 @@ export function ReportEditor({
       prefillTimer.current = null
       if (!controller.signal.aborted) setPrefillLoading(false)
     })
-  }, [projectId, onDirtyChange])
+  }, [projectId])
+
+  function applyPendingPrefill() {
+    if (!pendingPrefill) return
+    const nextKeys = SUGGESTED_FIELD_KEYS.filter(
+      key => !touchedKeys.current.has(key) && Boolean(pendingPrefill.suggested[key]),
+    )
+    if (nextKeys.length === 0) return
+    const oldKeys = suggestedKeysRef.current
+    setValues(current => {
+      const next = { ...current }
+      oldKeys.forEach(key => {
+        if (!touchedKeys.current.has(key) && !nextKeys.includes(key)) {
+          next[key] = ''
+        }
+      })
+      nextKeys.forEach(key => { next[key] = pendingPrefill.suggested[key] ?? '' })
+      return next
+    })
+    setSuggestedKeys(nextKeys)
+    suggestedKeysRef.current = nextKeys
+    setPreservedAcrossPeriod(false)
+    setDirty(true)
+    onDirtyChange(true)
+    setValidation('')
+  }
 
   useEffect(() => {
     if (!report) requestPrefill(initialCycleId)
@@ -217,6 +274,7 @@ export function ReportEditor({
     prefillController.current?.abort()
     if (prefillTimer.current !== null) window.clearTimeout(prefillTimer.current)
     setPrefillLoading(false)
+    setPendingPrefill(null)
     setPreservedAcrossPeriod(false)
     setValues(current => {
       const next = { ...current }
@@ -424,6 +482,7 @@ export function ReportEditor({
             onApplyDraft={(aiDraft) => {
               dismissedSuggestions.current = true
               prefillController.current?.abort()
+              setPendingPrefill(null)
               setSuggestedKeys([])
               suggestedKeysRef.current = []
               setPreservedAcrossPeriod(false)
@@ -451,17 +510,83 @@ export function ReportEditor({
           />
 
           {!report && prefillLoading && <p role="status" className="report-help">Đang lấy gợi ý từ dữ liệu dự án…</p>}
+          {!report && pendingPrefill && suggestedKeys.length === 0 && (
+            <div className="report-prefill-note" role="note">
+              <div className="report-prefill-note-copy space-y-1.5">
+                <p>
+                  Có gợi ý dữ liệu dự án ({Object.keys(pendingPrefill.suggested).length} mục) — chưa tự điền vào biểu mẫu. Nhấn <strong>Áp dụng gợi ý</strong> để điền nhanh, sau đó kiểm tra và sửa trước khi nộp.
+                </p>
+                {pendingPrefill.evidence.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {pendingPrefill.evidence.slice(0, 8).map((ev) => {
+                      const badge = detectDisciplineBadge(ev)
+                      return (
+                        <span
+                          key={`${ev.type}-${ev.id}`}
+                          className="inline-flex items-center gap-1 rounded-full border border-hairline bg-card px-2 py-0.5 text-xs text-ink-soft"
+                        >
+                          {badge && (
+                            <span className={`rounded px-1 py-0.2 font-mono text-xs font-bold border ${disciplineBadgeClass(badge)}`}>
+                              {badge}
+                            </span>
+                          )}
+                          <span className="truncate max-w-52">{ev.title}</span>
+                        </span>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button className="report-button" type="button" onClick={applyPendingPrefill}>
+                  Áp dụng gợi ý
+                </button>
+                <button className="report-button report-button--secondary" type="button" onClick={clearSuggestions}>
+                  Bỏ qua
+                </button>
+              </div>
+            </div>
+          )}
           {!report && suggestedKeys.length > 0 && (
             <div className="report-prefill-note" role="note">
-              <div className="report-prefill-note-copy">
+              <div className="report-prefill-note-copy space-y-1.5">
                 <p>Gợi ý từ dữ liệu dự án — hãy kiểm tra và sửa trước khi nộp.</p>
                 {preservedAcrossPeriod && (
                   <small>Kỳ vừa chọn chưa có dữ liệu mới phát sinh — hệ thống vẫn giữ nguyên gợi ý hiện có để không mất nội dung của bạn.</small>
                 )}
+                {pendingPrefill && pendingPrefill.evidence.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {pendingPrefill.evidence.slice(0, 8).map((ev) => {
+                      const badge = detectDisciplineBadge(ev)
+                      return (
+                        <span
+                          key={`${ev.type}-${ev.id}`}
+                          className="inline-flex items-center gap-1 rounded-full border border-hairline bg-card px-2 py-0.5 text-xs text-ink-soft"
+                        >
+                          {badge && (
+                            <span className={`rounded px-1 font-mono text-xs font-bold border ${disciplineBadgeClass(badge)}`}>
+                              {badge}
+                            </span>
+                          )}
+                          <span className="truncate max-w-52">{ev.title}</span>
+                        </span>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
-              <button className="report-button report-button--secondary" type="button" onClick={clearSuggestions}>
-                Bỏ gợi ý, nhập lại từ đầu
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {pendingPrefill && SUGGESTED_FIELD_KEYS.some(
+                  key => !touchedKeys.current.has(key) && Boolean(pendingPrefill.suggested[key]) && values[key] !== pendingPrefill.suggested[key],
+                ) && (
+                  <button className="report-button" type="button" onClick={applyPendingPrefill}>
+                    Cập nhật gợi ý kỳ mới
+                  </button>
+                )}
+                <button className="report-button report-button--secondary" type="button" onClick={clearSuggestions}>
+                  Bỏ gợi ý, nhập lại từ đầu
+                </button>
+              </div>
             </div>
           )}
           {!report && aiDraftApplied && (

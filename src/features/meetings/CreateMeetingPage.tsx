@@ -22,11 +22,11 @@ function CreateMeetingView() {
   const canSchedule = canUseProjectExecutionAction(access, 'schedule_meeting')
   const scheduleCap = access.executionCapabilities?.get('schedule_meeting')
   const scheduleBlockedMessage = project.status === 'FINAL_SUBMISSION'
-    ? 'Đồ án đã khóa bàn giao cuối kỳ (FINAL_SUBMISSION) nên hệ thống tạm khóa lên lịch họp mới — chỉ cho phép xem lại lịch sử. Nếu cần tiếp tục thực hiện và tạo lịch họp, Khoa/Bộ môn cần mở lại hồ sơ (Reopen) tại trang Gói bàn giao cuối.'
+    ? 'Đồ án đã khóa bàn giao cuối kỳ nên hệ thống tạm khóa lên lịch họp mới — chỉ cho phép xem lại lịch sử. Nếu cần tiếp tục thực hiện và tạo lịch họp, Khoa/Bộ môn cần mở lại hồ sơ tại trang Gói bàn giao cuối.'
     : project.status === 'COMPLETED' || project.status === 'ARCHIVED'
       ? 'Đồ án đã kết thúc giai đoạn thực hiện nên chỉ cho phép xem lại lịch sử cuộc họp, không thể lên lịch họp mới.'
       : access.readOnly || project.status !== 'ACTIVE' || scheduleCap?.reasons.includes('PROJECT_NOT_ACTIVE')
-        ? 'Đồ án hiện chưa ở trạng thái Đang thực hiện (ACTIVE) nên chưa thể lên lịch họp mới.'
+        ? 'Đồ án hiện chưa ở trạng thái Đang thực hiện nên chưa thể lên lịch họp mới.'
         : access.executionCapabilities?.status === 'unavailable'
           ? 'Chưa tải được trạng thái quyền thao tác của đồ án lúc này. Vui lòng tải lại trang và thử lại.'
           : 'Bạn chưa có quyền lên lịch họp cho đồ án này.'

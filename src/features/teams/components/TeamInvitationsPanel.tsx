@@ -12,15 +12,15 @@ interface TeamInvitationsPanelProps {
   receivedInvitations: TeamInvitationDto[]
   isLeader: boolean
   rosterLocked: boolean
-  /** Presentation-only hint (derived from team.academicScope + current roster) for
-   * which interdisciplinary major still needs members. Never a substitute for the
-   * server's own eligibility reasons. */
+  /** Scope majors available for candidate filtering (remains usable even when remaining === 0). */
   unfilledMajors?: { majorId: number; majorName?: string; remaining: number }[]
   candidates: PagedResult<TeamInvitationCandidateDto>
   candidateSearch: string
+  candidateMajorId?: number | null
   candidateLoading: boolean
   candidateError?: string | null
   onCandidateSearchChange: (value: string) => void
+  onCandidateMajorIdChange?: (majorId: number | null) => void
   onCandidatePageChange: (page: number) => void
   onRetryCandidates: () => void
   isMutationPending: (action: string, id?: number) => boolean
@@ -39,9 +39,11 @@ export function TeamInvitationsPanel({
   unfilledMajors = [],
   candidates,
   candidateSearch,
+  candidateMajorId,
   candidateLoading,
   candidateError,
   onCandidateSearchChange,
+  onCandidateMajorIdChange,
   onCandidatePageChange,
   onRetryCandidates,
   isMutationPending,
@@ -52,9 +54,18 @@ export function TeamInvitationsPanel({
 }: TeamInvitationsPanelProps) {
   const [activeTab, setActiveTab] = useState<'sent' | 'received'>(() => (!isLeader && sentInvitations.length === 0 ? 'received' : 'sent'))
   const [message, setMessage] = useState('')
-  const [majorFilter, setMajorFilter] = useState<number | null>(null)
+  const [localMajorFilter, setLocalMajorFilter] = useState<number | null>(null)
+  const majorFilter = candidateMajorId !== undefined ? candidateMajorId : localMajorFilter
+  const handleMajorFilterChange = (nextMajorId: number | null) => {
+    if (onCandidateMajorIdChange) {
+      onCandidateMajorIdChange(nextMajorId)
+    } else {
+      setLocalMajorFilter(nextMajorId)
+    }
+  }
   const [inviteStatusFilter, setInviteStatusFilter] = useState('')
   const [inviteSearch, setInviteSearch] = useState('')
+  // Server query filters by majorId when supported; client guard keeps results consistent on older BE responses.
   const visibleCandidates = majorFilter == null ? candidates.items : candidates.items.filter((candidate) => candidate.majorId === majorFilter)
   const personName = (id: number) => memberNames[id] || candidates.items.find(candidate => candidate.userId === id)?.fullName
   const statusLabel = (status: string) => ({ PENDING: 'Đang chờ phản hồi', ACCEPTED: 'Đã chấp nhận', REJECTED: 'Đã từ chối', CANCELLED: 'Đã hủy', EXPIRED: 'Đã hết hạn' }[status] || 'Chưa có thông tin')
@@ -189,16 +200,26 @@ export function TeamInvitationsPanel({
                 </label>
               </div>
               {unfilledMajors.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-xs font-semibold text-ink-muted">Ngành còn thiếu:</span>
-                  <button type="button" onClick={() => setMajorFilter(null)}
-                    className={`min-h-9 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${majorFilter === null ? 'border border-primary/25 bg-primary-subtle text-primary' : 'border border-hairline bg-card text-ink-muted hover:bg-canvas hover:text-ink'}`}>
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc ứng viên theo chuyên ngành">
+                  <span className="text-xs font-semibold text-ink-muted">Lọc theo ngành:</span>
+                  <button
+                    type="button"
+                    aria-pressed={majorFilter === null}
+                    onClick={() => handleMajorFilterChange(null)}
+                    className={`min-h-9 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${majorFilter === null ? 'border border-primary/25 bg-primary-subtle text-primary' : 'border border-hairline bg-card text-ink-muted hover:bg-canvas hover:text-ink'}`}
+                  >
                     Tất cả ngành
                   </button>
                   {unfilledMajors.map((entry) => (
-                    <button key={entry.majorId} type="button" onClick={() => setMajorFilter(entry.majorId)}
-                      className={`min-h-9 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${majorFilter === entry.majorId ? 'border border-primary/25 bg-primary-subtle text-primary' : 'border border-hairline bg-card text-ink-muted hover:bg-canvas hover:text-ink'}`}>
-                      {entry.majorName ?? 'Chuyên ngành khác'} (còn thiếu {entry.remaining})
+                    <button
+                      key={entry.majorId}
+                      type="button"
+                      aria-pressed={majorFilter === entry.majorId}
+                      onClick={() => handleMajorFilterChange(entry.majorId)}
+                      className={`min-h-9 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${majorFilter === entry.majorId ? 'border border-primary/25 bg-primary-subtle text-primary' : 'border border-hairline bg-card text-ink-muted hover:bg-canvas hover:text-ink'}`}
+                    >
+                      {entry.majorName ?? 'Chuyên ngành khác'}
+                      {entry.remaining > 0 ? ` (còn thiếu ${entry.remaining})` : ' (đã đủ tối thiểu)'}
                     </button>
                   ))}
                 </div>
@@ -235,7 +256,7 @@ export function TeamInvitationsPanel({
                       <p className="p-4 text-center text-xs text-ink-muted">
                         {majorFilter == null
                           ? `Không tìm thấy sinh viên phù hợp với từ khóa "${candidateSearch.trim()}".`
-                          : 'Không có ứng viên ngành này trong trang hiện tại.'}
+                          : 'Không tìm thấy ứng viên phù hợp cho chuyên ngành đã chọn.'}
                       </p>
                     ) : visibleCandidates.map((candidate) => (
                       <div key={candidate.userId} className="flex flex-wrap items-center justify-between gap-3 p-3.5 transition-colors hover:bg-canvas/60 sm:flex-nowrap">

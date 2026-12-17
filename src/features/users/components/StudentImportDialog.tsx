@@ -78,6 +78,7 @@ export function StudentImportDialog({
   const [error, setError] = useState<string | null>(null)
   const [created, setCreated] = useState<number | null>(null)
   const [requireGoogleSso, setRequireGoogleSso] = useState(false)
+  const [officialRosterReference, setOfficialRosterReference] = useState('')
   const [credentials, setCredentials] = useState<StudentImportedCredential[] | null>(null)
   const request = useRef<AbortController | null>(null)
   useEffect(() => () => { request.current?.abort() }, [])
@@ -122,12 +123,17 @@ export function StudentImportDialog({
         const data = await previewStudentImport(file, Number(scope.majorId), session.accessToken, controller.signal)
         if (!controller.signal.aborted) setPreview(data)
       } else {
+        const trimmedRef = officialRosterReference.trim()
         const data = await commitStudentImport(
           preview!.majorId,
           preview!.rows.map(row => row.account),
           session.accessToken,
           controller.signal,
-          { requireGoogleSso, markProfilesVerified: true },
+          {
+            requireGoogleSso,
+            markProfilesVerified: true,
+            ...(trimmedRef ? { officialRosterReference: trimmedRef } : {}),
+          },
         )
         if (!controller.signal.aborted) {
           setPreview(null)
@@ -173,7 +179,19 @@ export function StudentImportDialog({
             Chưa xác định được phạm vi Khoa/Bộ môn được phân quyền cho tài khoản này nên chưa thể nhập danh sách sinh viên (V5-POL-03). Vui lòng liên hệ quản trị viên.
           </p>
         )}
-        <div className="rounded-xl border border-hairline bg-canvas p-3 space-y-2 text-sm">
+        <div className="rounded-xl border border-hairline bg-canvas p-3 space-y-2.5 text-sm">
+          <label className="grid gap-1 text-xs font-semibold text-ink">
+            <span>Mã danh sách / Số công văn gốc từ FAP (tùy chọn)</span>
+            <input
+              type="text"
+              value={officialRosterReference}
+              disabled={!!pending}
+              maxLength={120}
+              onChange={e => setOfficialRosterReference(e.target.value)}
+              placeholder="VD: FAP-FA26-SE-001"
+              className="min-h-9 rounded-lg border border-hairline bg-card px-3 text-sm font-normal text-ink"
+            />
+          </label>
           <label className="flex items-start gap-2 text-ink">
             <input type="checkbox" checked={requireGoogleSso} disabled={!!pending} onChange={e => setRequireGoogleSso(e.target.checked)} />
             <span>Bắt buộc đăng nhập Google SSO (khóa đăng nhập bằng mật khẩu)</span>

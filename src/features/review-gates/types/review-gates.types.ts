@@ -126,6 +126,9 @@ export interface StudentGateRequirement {
   verificationStatus: 'PENDING' | 'SUBMITTED' | 'ACCEPTED' | 'REJECTED' | 'QUARANTINED' | 'WAIVED_WITHDRAWN'
   majorId?: number | null
   targetStudentId?: number | null
+  targetStudentName?: string | null
+  targetStudentCode?: string | null
+  targetCardinality?: 'PROJECT' | 'EACH_STUDENT' | string
   verifications?: GateEvidenceVerificationSummary[] | null
   requiredReviewerCount?: number
   templateDocumentId?: number | null

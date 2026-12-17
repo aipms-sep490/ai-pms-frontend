@@ -30,6 +30,7 @@ export interface PeerEvaluationSubmission {
   updatedAt: string
   submittedAt?: string | null
   items: PeerRatingInput[]
+  affectsOfficialResult?: boolean
 }
 
 export interface MyPeerEvaluation {

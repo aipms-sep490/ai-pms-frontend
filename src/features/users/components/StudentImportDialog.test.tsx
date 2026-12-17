@@ -280,3 +280,20 @@ it('fails closed when DEPARTMENT_STAFF has no resolved authorized department sco
   expect(screen.getByRole('alert').textContent).toMatch(/Chưa xác định được phạm vi Khoa\/Bộ môn/)
   expect((screen.getByRole('button', { name: 'Xem trước danh sách' }) as HTMLButtonElement).disabled).toBe(true)
 })
+
+it('sends officialRosterReference and requireGoogleSso when provided on commit (T23)', async () => {
+  render(<StudentImportDialog onClose={vi.fn()} onImported={vi.fn()} />)
+  fireEvent.change(screen.getByLabelText(/Mã danh sách \/ Số công văn gốc từ FAP/i), { target: { value: 'FAP-FA26-SE-009' } })
+  fireEvent.click(screen.getByRole('checkbox', { name: /Bắt buộc đăng nhập Google SSO/i }))
+  await preview()
+  fireEvent.click(screen.getByRole('checkbox', { name: /Tôi đã kiểm tra/ }))
+  fireEvent.click(createButton())
+  await screen.findByText(/Đã tạo và tự động xác thực 1 tài khoản/)
+  expect(mocks.commitStudentImport).toHaveBeenCalledWith(
+    7,
+    [account],
+    'token',
+    expect.any(AbortSignal),
+    { requireGoogleSso: true, markProfilesVerified: true, officialRosterReference: 'FAP-FA26-SE-009' },
+  )
+})

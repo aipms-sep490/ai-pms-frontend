@@ -5,6 +5,8 @@ import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { useActionConfirmation } from '../../../components/ui/useActionConfirmation'
 import { useClientPagination } from '../../../components/ui/useClientPagination'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
+import { SubnavButtonTabs } from '../../../components/ui/SubnavTabs'
+import { ExternalPortalsConfigSection } from '../../department/pages/DepartmentAcademicSetupPage'
 import { useContext, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { env } from '../../../app/config/env'
@@ -41,6 +43,7 @@ export function AcademicGovernancePage({ platformAdminOnly = false }: { platform
   const [periodTypeFilter, setPeriodTypeFilter] = useState<string>('ALL')
   const [selectedSemesterCode, setSelectedSemesterCode] = useState<string>('ALL')
   const [sortBy, setSortBy] = useState<GovernanceSort>('newest')
+  const [adminTab, setAdminTab] = useState<'semesters' | 'portals'>('semesters')
   const [editor, setEditor] = useState<Editor | null>(null)
   const [bulkCyclePeriod, setBulkCyclePeriod] = useState<ProjectPeriod | null>(null)
   const [operationError, setOperationError] = useState<AcademicError | null>(null)
@@ -121,7 +124,23 @@ export function AcademicGovernancePage({ platformAdminOnly = false }: { platform
     periodPager.setPage(1)
   }
 
-  return <WorkspacePage size="wide" className="governance-page" title={platformAdminOnly ? 'Học kỳ & Lịch năm học' : 'Học kỳ và kỳ đồ án'} description={platformAdminOnly ? 'Quản trị khung học kỳ và các mốc thời gian của kỳ đồ án theo từng đợt.' : 'Thiết lập thời gian đăng ký, thực hiện và bảo vệ cho từng học kỳ. Điều kiện về thành viên và ngành tham gia được quản lý trong chính sách của từng giai đoạn.'} action={<div className="governance-actions"><Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" onClick={governance.retry} />{governance.canManage && <Button icon="add" onClick={() => openEditor({ kind: 'semester' })}>Thêm học kỳ</Button>}{(governance.canManageProjectPeriods ?? governance.canManage) && <Button variant="secondary" icon="event_note" onClick={() => openEditor({ kind: 'period' })}>Thêm giai đoạn</Button>}</div>}>
+  return <WorkspacePage size="wide" className="governance-page" title={platformAdminOnly ? 'Học kỳ & Cổng FPTU' : 'Học kỳ và kỳ đồ án'} description={platformAdminOnly ? 'Quản trị khung học kỳ, mốc thời gian kỳ đồ án và đường dẫn Cổng FLM/EduNext/FAP mặc định toàn trường.' : 'Thiết lập thời gian đăng ký, thực hiện và bảo vệ cho từng học kỳ. Điều kiện về thành viên và ngành tham gia được quản lý trong chính sách của từng giai đoạn.'} action={<div className="governance-actions"><Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" onClick={governance.retry} />{governance.canManage && (!platformAdminOnly || adminTab === 'semesters') && <Button icon="add" onClick={() => openEditor({ kind: 'semester' })}>Thêm học kỳ</Button>}{(governance.canManageProjectPeriods ?? governance.canManage) && (!platformAdminOnly || adminTab === 'semesters') && <Button variant="secondary" icon="event_note" onClick={() => openEditor({ kind: 'period' })}>Thêm giai đoạn</Button>}</div>}>
+    {platformAdminOnly && (
+      <div className="mb-5">
+        <SubnavButtonTabs
+          ariaLabel="Chuyển giữa Học kỳ và Cổng FPTU mặc định"
+          activeId={adminTab}
+          onChange={setAdminTab}
+          items={[
+            { id: 'semesters', label: 'Học kỳ & Lịch năm học', icon: 'calendar_month' },
+            { id: 'portals', label: 'Cổng FLM / EduNext / FAP (Toàn trường)', icon: 'school' },
+          ]}
+        />
+      </div>
+    )}
+    {platformAdminOnly && adminTab === 'portals' ? (
+      <ExternalPortalsConfigSection adminOrgDefaultMode />
+    ) : (<>
     <div className="mb-5">
       <StatTileRow
         tiles={[
@@ -307,6 +326,7 @@ export function AcademicGovernancePage({ platformAdminOnly = false }: { platform
         onGenerated={(result) => setOperationSuccess(`Đã sinh ${result.cyclesCreated} chu kỳ báo cáo cho ${result.projectsProcessed} đồ án trong đợt ${bulkCyclePeriod.name}.`)}
       />
     )}
+    </>)}
   </WorkspacePage>
 }
 

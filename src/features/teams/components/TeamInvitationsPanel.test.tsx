@@ -97,10 +97,32 @@ describe('TeamInvitationsPanel', () => {
     expect(screen.getByText(/Nguyễn Văn A/)).toBeTruthy()
   })
 
-  it('shows a page-local empty message distinct from the no-candidates message when a major filter matches nothing on this page', () => {
+  it('sends selected majorId to server query callback and keeps chips usable even when minMembers reached (remaining === 0)', () => {
+    const onCandidateMajorIdChange = vi.fn()
+    panel({
+      candidateSearch: '19',
+      candidateMajorId: null,
+      onCandidateMajorIdChange,
+      candidates: { items: [candidate, marketingCandidate], page: 1, pageSize: 12, totalCount: 2, totalPages: 1 },
+      unfilledMajors: [
+        { majorId: 3, majorName: 'Kỹ thuật Phần mềm', remaining: 0 },
+        { majorId: 7, majorName: 'Marketing', remaining: 2 },
+      ],
+    })
+    fireEvent.click(screen.getByText('Kỹ thuật Phần mềm (đã đủ tối thiểu)'))
+    expect(onCandidateMajorIdChange).toHaveBeenCalledWith(3)
+
+    fireEvent.click(screen.getByText('Marketing (còn thiếu 2)'))
+    expect(onCandidateMajorIdChange).toHaveBeenCalledWith(7)
+
+    fireEvent.click(screen.getByText('Tất cả ngành'))
+    expect(onCandidateMajorIdChange).toHaveBeenCalledWith(null)
+  })
+
+  it('shows a clear empty message when no candidate matches the selected major', () => {
     panel({ candidateSearch: 'SE19', unfilledMajors: [{ majorId: 99, majorName: 'Thiết kế', remaining: 1 }] })
     fireEvent.click(screen.getByText('Thiết kế (còn thiếu 1)'))
-    expect(screen.getByText('Không có ứng viên ngành này trong trang hiện tại.')).toBeTruthy()
+    expect(screen.getByText('Không tìm thấy ứng viên phù hợp cho chuyên ngành đã chọn.')).toBeTruthy()
   })
 
   it('displays team name when available, with fallback when teamName is omitted', () => {

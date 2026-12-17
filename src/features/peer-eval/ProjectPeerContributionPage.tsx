@@ -34,6 +34,7 @@ interface BoxItemState {
 }
 
 const MIN_LOW_ALLOCATION_COMMENT = 30
+const MIN_CHAMPION_COMMENT = 10
 
 const roundStatusLabel: Record<PeerRoundStatus, string> = {
   SCHEDULED: 'Chưa mở',
@@ -238,6 +239,26 @@ export function ProjectPeerContributionPage() {
     () => items.some((x) => peerCount > 0 && x.allocationPoints * peerCount < 70 && x.comment.trim().length < MIN_LOW_ALLOCATION_COMMENT),
     [items, peerCount],
   )
+  const selectedChampionItem = useMemo(() => items.find((x) => x.isChampionVote) ?? null, [items])
+  const hasIncompleteChampionNote = Boolean(
+    selectedChampionItem && selectedChampionItem.comment.trim().length < MIN_CHAMPION_COMMENT,
+  )
+  const missingFormBlockers = useMemo(() => {
+    const reasons: string[] = []
+    if (totalPoints !== 100) {
+      reasons.push(`Tổng điểm ${totalPoints}/100`)
+    }
+    if (championCount !== 1) {
+      reasons.push('Chưa chọn 1 Champion')
+    } else if (hasIncompleteChampionNote) {
+      reasons.push(`Thiếu lời ghi nhận Champion (>=${MIN_CHAMPION_COMMENT} ký tự)`)
+    }
+    if (hasIncompleteLowReasons) {
+      reasons.push(`Thiếu giải trình điểm thấp (<${lowThresholdDisplay}đ, >=${MIN_LOW_ALLOCATION_COMMENT} ký tự)`)
+    }
+    return reasons
+  }, [totalPoints, championCount, hasIncompleteChampionNote, hasIncompleteLowReasons, lowThresholdDisplay])
+  const canSubmitPeerForm = totalPoints === 100 && championCount === 1 && !hasIncompleteChampionNote && !hasIncompleteLowReasons
 
   function distributeEvenly() {
     if (items.length === 0) return
@@ -271,6 +292,13 @@ export function ProjectPeerContributionPage() {
 
   async function handleSaveAndSubmit(submitNow: boolean) {
     if (!currentRound) return
+    if (submitNow && hasIncompleteChampionNote) {
+      setFeedback({
+        tone: 'error',
+        text: `Thành viên được bình chọn Champion bắt buộc có lời ghi nhận đóng góp tối thiểu ${MIN_CHAMPION_COMMENT} ký tự.`,
+      })
+      return
+    }
     if (submitNow && hasIncompleteLowReasons) {
       setFeedback({
         tone: 'error',
@@ -353,24 +381,24 @@ export function ProjectPeerContributionPage() {
       eyebrow="AI-PMS V5.2 · Mốc 4"
       description="Phân bổ quỹ 100 điểm đóng góp cho đồng đội, bình chọn 1 Champion tiêu biểu và đối chiếu minh chứng hệ thống (chỉ tham khảo, không chấm điểm chính thức)."
     >
-      <div className="flex flex-wrap gap-2 border-b border-hairline pb-3">
-        <button
-          type="button"
-          onClick={() => setActiveTab('box-voting')}
-          className={`min-h-10 rounded-lg px-4 text-sm font-semibold ${activeTab === 'box-voting' ? 'bg-primary text-white' : 'border border-hairline bg-card text-ink'}`}
-        >
-          Tab 1 · Champion Box Voting
-        </button>
-        {!isStudent && (
+      {!isStudent && (
+        <div className="flex flex-wrap gap-2 border-b border-hairline pb-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab('box-voting')}
+            className={`min-h-10 rounded-lg px-4 text-sm font-semibold ${activeTab === 'box-voting' ? 'bg-primary text-white' : 'border border-hairline bg-card text-ink'}`}
+          >
+            Trạng thái đợt bình chọn
+          </button>
           <button
             type="button"
             onClick={() => setActiveTab('comparison')}
             className={`min-h-10 rounded-lg px-4 text-sm font-semibold ${activeTab === 'comparison' ? 'bg-primary text-white' : 'border border-hairline bg-card text-ink'}`}
           >
-            Tab 2 · Đối chiếu Đóng góp 2 cột
+            Đối chiếu Đóng góp 2 cột
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {feedback && <InlineAlert tone={feedback.tone}>{feedback.text}</InlineAlert>}
       {loading && <p role="status" className="text-sm text-ink-muted">Đang tải dữ liệu Đánh giá chéo…</p>}
@@ -470,6 +498,15 @@ export function ProjectPeerContributionPage() {
               <div className="space-y-4">
                 {items.map((item) => {
                   const requiresReason = needsLowReason(item.allocationPoints)
+                  const requiresChampionNote = item.isChampionVote
+                  const trimmedLen = item.comment.trim().length
+                  const lowReasonError = requiresReason && trimmedLen < MIN_LOW_ALLOCATION_COMMENT
+                  const championNoteError = requiresChampionNote && !requiresReason && trimmedLen < MIN_CHAMPION_COMMENT
+                  const minRequiredChars = requiresReason
+                    ? MIN_LOW_ALLOCATION_COMMENT
+                    : requiresChampionNote
+                      ? MIN_CHAMPION_COMMENT
+                      : 0
                   return (
                     <div key={item.targetUserId} className="rounded-lg border border-hairline p-4 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -485,7 +522,8 @@ export function ProjectPeerContributionPage() {
                               )
                             }
                           />
-                          ★ Chọn làm Champion
+                          <span className="material-symbols-outlined text-[16px] text-status-warning-text" aria-hidden="true">star</span>
+                          <span>Chọn làm Champion</span>
                         </label>
                       </div>
 
@@ -528,44 +566,97 @@ export function ProjectPeerContributionPage() {
 
                       <label className="grid gap-1 text-xs font-medium text-ink">
                         <span>
-                          Nhận xét / Giải trình{' '}
-                          {requiresReason
-                            ? `(Bắt buộc ≥ ${MIN_LOW_ALLOCATION_COMMENT} ký tự do phân bổ dưới ${lowThresholdDisplay} điểm — ${item.comment.trim().length}/${MIN_LOW_ALLOCATION_COMMENT})`
-                            : '(tùy chọn)'}
+                          {requiresChampionNote ? 'Lời ghi nhận Champion' : 'Nhận xét / Giải trình'}{' '}
+                          {requiresReason ? (
+                            <>
+                              <span className="text-status-error-text" aria-hidden="true">*</span>{' '}
+                              (Bắt buộc ≥ {MIN_LOW_ALLOCATION_COMMENT} ký tự do phân bổ dưới {lowThresholdDisplay} điểm — {trimmedLen}/{MIN_LOW_ALLOCATION_COMMENT})
+                            </>
+                          ) : requiresChampionNote ? (
+                            <>
+                              <span className="text-status-error-text" aria-hidden="true">*</span>{' '}
+                              (Bắt buộc ≥ {MIN_CHAMPION_COMMENT} ký tự — {trimmedLen}/{MIN_CHAMPION_COMMENT})
+                            </>
+                          ) : (
+                            '(tùy chọn)'
+                          )}
                         </span>
                         <textarea
                           value={item.comment}
+                          aria-required={minRequiredChars > 0 || undefined}
+                          aria-invalid={lowReasonError || championNoteError || undefined}
                           onChange={(e) =>
                             setItems((prev) =>
                               prev.map((p) => (p.targetUserId === item.targetUserId ? { ...p, comment: e.target.value } : p)),
                             )
                           }
-                          className={`min-h-16 rounded-lg border p-2 text-sm bg-canvas ${requiresReason ? 'border-status-warning-border' : 'border-hairline'}`}
-                          placeholder={requiresReason ? 'Nêu rõ lý do khách quan (tối thiểu 30 ký tự)...' : 'Ghi nhận đóng góp của đồng đội...'}
+                          className={`min-h-16 rounded-lg border p-2 text-sm bg-canvas ${
+                            lowReasonError || championNoteError
+                              ? 'border-status-error-border'
+                              : requiresReason || requiresChampionNote
+                                ? 'border-status-warning-border'
+                                : 'border-hairline'
+                          }`}
+                          placeholder={
+                            requiresReason
+                              ? 'Nêu rõ lý do khách quan (tối thiểu 30 ký tự)...'
+                              : requiresChampionNote
+                                ? 'Ghi nhận điểm nổi bật của thành viên Champion (tối thiểu 10 ký tự)...'
+                                : 'Ghi nhận đóng góp của đồng đội...'
+                          }
                         />
+                        {lowReasonError && (
+                          <span role="alert" className="text-xs font-medium text-status-error-text">
+                            Cần thêm ít nhất {MIN_LOW_ALLOCATION_COMMENT - trimmedLen} ký tự giải trình khách quan.
+                          </span>
+                        )}
+                        {championNoteError && (
+                          <span role="alert" className="text-xs font-medium text-status-error-text">
+                            Vui lòng nhập lời ghi nhận Champion tối thiểu {MIN_CHAMPION_COMMENT} ký tự (còn thiếu {MIN_CHAMPION_COMMENT - trimmedLen} ký tự).
+                          </span>
+                        )}
                       </label>
                     </div>
                   )
                 })}
               </div>
 
-              <div className="flex flex-wrap gap-3">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handleSaveAndSubmit(false)}
-                  className="min-h-10 rounded-lg border border-hairline px-4 text-sm font-semibold text-ink disabled:opacity-50"
-                >
-                  Lưu nháp
-                </button>
-                <button
-                  type="button"
-                  disabled={busy || totalPoints !== 100 || championCount !== 1 || hasIncompleteLowReasons}
-                  onClick={() => void handleSaveAndSubmit(true)}
-                  className="min-h-10 rounded-lg bg-primary px-5 text-sm font-semibold text-white disabled:opacity-50"
-                >
-                  Gửi phiếu Đánh giá chéo
-                </button>
+              {/* Sticky Bottom Form Action Bar */}
+              <div
+                className="sticky bottom-0 z-20 -mx-6 -mb-6 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-b-xl border-t border-hairline bg-card px-6 py-3.5 shadow-xs"
+                role="region"
+                aria-label="Thanh hành động gửi phiếu đánh giá chéo"
+              >
+                <div className="min-w-0 flex-1 text-xs">
+                  {missingFormBlockers.length > 0 ? (
+                    <p className="font-semibold text-status-error-text" role="status">
+                      {missingFormBlockers.join(' · ')}
+                    </p>
+                  ) : (
+                    <p className="inline-flex items-center gap-1.5 font-semibold text-status-success-text" role="status">
+                      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
+                      <span>Đủ điều kiện gửi phiếu Đánh giá chéo (100/100 điểm · 1 Champion)</span>
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleSaveAndSubmit(false)}
+                    className="min-h-10 rounded-lg border border-hairline bg-card px-4 text-sm font-semibold text-ink hover:bg-canvas disabled:opacity-50"
+                  >
+                    Lưu nháp
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || !canSubmitPeerForm}
+                    onClick={() => void handleSaveAndSubmit(true)}
+                    className="min-h-10 rounded-lg bg-primary px-5 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
+                  >
+                    Gửi phiếu Đánh giá chéo
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -579,7 +670,48 @@ export function ProjectPeerContributionPage() {
             </InlineAlert>
           )}
 
-          {currentRound && isStudent && currentRound.status !== 'OPEN' && currentRound.status !== 'EXEMPT' && mine?.status !== 'SUBMITTED' && (
+          {currentRound && isStudent && (currentRound.status === 'CLOSED' || currentRound.status === 'CLOSED_BY_OVERRIDE') && (() => {
+            const affectsOfficial = mine?.submission?.affectsOfficialResult === true
+            const myChampionTargetId = mine?.submission?.items?.find((it) => it.isChampionVote)?.targetUserId ?? null
+            const myChampionName = myChampionTargetId != null
+              ? currentRound.roster.find((r) => r.userId === myChampionTargetId)?.fullName ?? null
+              : null
+            return (
+              <section
+                aria-label="Kết quả ẩn danh đợt Đánh giá chéo"
+                className="rounded-xl border border-hairline bg-card p-5 space-y-3 shadow-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">workspace_premium</span>
+                    <h2 className="text-base font-bold text-ink">Kết quả Đánh giá chéo (Bảo mật ẩn danh)</h2>
+                  </div>
+                  <StatusBadge
+                    tone="success"
+                    label={currentRound.status === 'CLOSED_BY_OVERRIDE' ? 'Đã đóng ngoại lệ' : 'Đã hoàn tất'}
+                  />
+                </div>
+                <p className="text-sm text-ink-soft">
+                  Đợt <strong>{currentRound.title}</strong> đã khép lại và mở khóa điều kiện chuyển sang bước <strong>Bàn giao cuối kỳ</strong>.
+                </p>
+                {myChampionName && (
+                  <div className="rounded-lg border border-hairline bg-canvas px-3.5 py-2.5 text-xs text-ink-soft">
+                    Ghi nhận cá nhân của bạn: Bạn đã bình chọn <strong className="text-ink">{myChampionName}</strong> làm Champion của nhóm. Toàn bộ phiếu bầu của các thành viên khác được giữ ẩn danh tuyệt đối.
+                  </div>
+                )}
+                <div className="rounded-lg border border-primary/25 bg-primary-subtle px-3.5 py-2.5 text-xs text-primary flex items-start gap-2">
+                  <span className="material-symbols-outlined text-[16px] shrink-0 mt-0.5" aria-hidden="true">info</span>
+                  <span>
+                    {affectsOfficial
+                      ? 'Kết quả đánh giá chéo được ghi nhận theo quy chế học kỳ hiện tại.'
+                      : 'Minh bạch chính sách V5.2: Kết quả Champion Box Voting chỉ mang tính ghi nhận tinh thần và tham khảo nội bộ — KHÔNG ảnh hưởng đến điểm số tốt nghiệp chính thức trên cổng FAP.'}
+                  </span>
+                </div>
+              </section>
+            )
+          })()}
+
+          {currentRound && isStudent && currentRound.status !== 'OPEN' && currentRound.status !== 'EXEMPT' && currentRound.status !== 'CLOSED' && currentRound.status !== 'CLOSED_BY_OVERRIDE' && mine?.status !== 'SUBMITTED' && (
             <InlineAlert tone="info">
               <p className="font-semibold">Đợt Đánh giá chéo: {currentStatusLabel}</p>
               <p className="mt-1">Đợt đánh giá này hiện không còn nhận phiếu mới.</p>
@@ -621,8 +753,19 @@ export function ProjectPeerContributionPage() {
                 {summary.members.map((m) => (
                   <TableRow key={m.userId}>
                     <TableCell>
-                      {m.fullName} {summary.championUserIds.includes(m.userId) ? '🏆' : ''}
-                      {m.isWaived ? ' (Đã rút)' : ''}
+                      <span className="inline-flex items-center gap-1.5">
+                        <span>{m.fullName}</span>
+                        {summary.championUserIds.includes(m.userId) && (
+                          <span
+                            className="material-symbols-outlined text-[16px] text-status-warning-text"
+                            title="Champion của nhóm"
+                            aria-label="Champion"
+                          >
+                            emoji_events
+                          </span>
+                        )}
+                        {m.isWaived && <span className="text-ink-muted">(Đã rút)</span>}
+                      </span>
                     </TableCell>
                     <TableCell>{m.majorCode}</TableCell>
                     <TableCell>{m.systemMetrics.tasksDone}/{m.systemMetrics.tasksTotal}</TableCell>

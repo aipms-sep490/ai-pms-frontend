@@ -281,7 +281,10 @@ function FinalSubmissionWorkspace({
   const isPendingMentorCheck = lockWorkflowStatus === 'PENDING_MENTOR_CHECK'
   const isPendingSupervisorLock = lockWorkflowStatus === 'PENDING_SUPERVISOR_LOCK'
   const isPendingAnyApproval = isPendingMentorCheck || isPendingSupervisorLock
-  const submissionCycle = lockStatus?.submissionCycle ?? draft?.submissionCycle ?? 1
+  const submissionCycle = lockStatus?.submissionCycle ?? draft?.submissionCycle ?? 0
+  const submissionCycleLabel = submissionCycle > 0 ? `Đợt nộp #${submissionCycle}` : 'Chưa gửi đợt nộp'
+  const flmPortalUrl = lockStatus?.externalPortals?.flmUrl?.trim() || 'https://flm.fpt.edu.vn'
+  const eduNextPortalUrl = lockStatus?.externalPortals?.eduNextUrl?.trim() || 'https://fu-edunext.fpt.edu.vn'
   const boxVotingStatus = lockStatus?.boxVotingStatus ?? draft?.boxVotingStatus ?? null
   const isBoxVotingDone = !boxVotingStatus || ['CLOSED', 'EXEMPT', 'CLOSED_BY_OVERRIDE'].includes(boxVotingStatus.toUpperCase())
   const mentorReviews = lockStatus?.mentorReviews ?? draft?.mentorReviews ?? []
@@ -386,8 +389,18 @@ function FinalSubmissionWorkspace({
     title="Bàn giao cuối & FAP"
     description="Hoàn thiện hồ sơ cuối kỳ, gửi xác nhận phiên bản cuối và cập nhật biên nhận nộp trên EduNext."
     action={
-      <div className="flex items-center gap-2">
-        <StatusBadge tone="info" label={`Đợt nộp #${submissionCycle}`} />
+      <div className="flex flex-wrap items-center gap-2">
+        <a
+          href={flmPortalUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3 py-1.5 text-xs font-semibold text-ink-soft transition-colors hover:border-primary/40 hover:text-primary"
+          title="Mở cổng FLM xem biểu mẫu chuẩn của Trường"
+        >
+          <span className="material-symbols-outlined text-[15px]" aria-hidden="true">school</span>
+          <span>FLM · Biểu mẫu chuẩn ↗</span>
+        </a>
+        <StatusBadge tone={submissionCycle > 0 ? 'info' : 'neutral'} label={submissionCycleLabel} />
         <Button variant="secondary" size="sm" icon="refresh" aria-label="Làm mới" disabled={loading || busy} onClick={() => void load()} />
       </div>
     }
@@ -491,11 +504,78 @@ function FinalSubmissionWorkspace({
                 ? 'Đang chờ GVHD chính xác nhận phiên bản cuối.'
                 : canSubmit ? 'Sẵn sàng gửi xác nhận phiên bản cuối.' : 'Hoàn thiện danh mục trước khi gửi xác nhận.',
           },
-          { icon: 'checklist', label: 'Hạng mục đã đủ', value: checklist ? `${checklist.items.filter(i => i.isComplete).length}/${checklist.items.length}` : '—', tone: 'success', caption: 'Hạng mục bắt buộc của Khoa.' },
+          {
+            icon: 'checklist',
+            label: 'Hạng mục đã đủ',
+            value: checklist
+              ? checklist.items.length > 0
+                ? `${checklist.items.filter(i => i.isComplete).length}/${checklist.items.length}`
+                : deliverables.length > 0
+                  ? `${Object.keys(selectedVersionIds).length}/${deliverables.length}`
+                  : 'Chưa cấu hình'
+              : '—',
+            tone: checklist && checklist.items.length > 0
+              ? (checklist.items.every(i => i.isComplete) ? 'success' : 'warning')
+              : checklist && checklist.items.length === 0 && deliverables.length === 0
+                ? 'warning'
+                : 'info',
+            caption: checklist && checklist.items.length === 0
+              ? (deliverables.length > 0
+                  ? 'Khoa chưa chốt danh mục bắt buộc riêng; đang đối chiếu theo hạng mục đồ án.'
+                  : 'Khoa chưa cấu hình hạng mục bàn giao bắt buộc.')
+              : 'Hạng mục bắt buộc của Khoa.',
+          },
           { icon: 'groups', label: 'Đánh giá chéo Mốc 4', value: boxVotingStatus ? v5Label(boxVotingStatus, 'Chưa mở') : '—', tone: isBoxVotingDone ? 'success' : 'warning', caption: isBoxVotingDone ? 'Đã đáp ứng điều kiện.' : 'Cần hoàn tất trước khi gửi xác nhận.' },
           { icon: 'warning', label: 'Điều kiện chưa đạt', value: submissionReasons.length, tone: submissionReasons.length > 0 ? 'warning' : 'success', caption: submissionReasons.length > 0 ? 'Cần xử lý trước khi gửi xác nhận.' : 'Không còn vướng mắc.' },
         ]}
       />
+      {/* 3-Step EduNext Handover Bar + FLM Quick-link */}
+      <section
+        aria-label="Quy trình 3 bước bàn giao EduNext"
+        className="rounded-xl border border-primary/25 bg-primary-subtle/40 p-4 space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">local_shipping</span>
+            <h2 className="text-sm font-bold text-ink">Lộ trình 3 bước bàn giao EduNext</h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={flmPortalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-hairline bg-card px-2.5 py-1 text-xs font-semibold text-ink-soft hover:border-primary/40 hover:text-primary"
+            >
+              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">description</span>
+              <span>FLM Biểu mẫu chuẩn ↗</span>
+            </a>
+            <a
+              href={eduNextPortalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-xs font-semibold text-white hover:bg-primary-hover"
+            >
+              <span>Mở EduNext ↗</span>
+            </a>
+          </div>
+        </div>
+        <ol className="grid gap-2.5 sm:grid-cols-3 text-xs">
+          <li className="flex items-center gap-2 rounded-lg border border-hairline bg-card px-3 py-2">
+            <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary-subtle font-bold text-primary">1</span>
+            <span className="font-medium text-ink">Tải gói .zip + Phiếu Xác nhận</span>
+          </li>
+          <li className="flex items-center gap-2 rounded-lg border border-hairline bg-card px-3 py-2">
+            <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary-subtle font-bold text-primary">2</span>
+            <span className="font-medium text-ink">Mở EduNext ↗ và tải bài nộp chính thức</span>
+          </li>
+          <li className="flex items-center gap-2 rounded-lg border border-hairline bg-card px-3 py-2">
+            <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary-subtle font-bold text-primary">3</span>
+            <span className="font-medium text-ink">
+              {isTeamLeader ? 'Dán biên nhận EduNext để hoàn tất' : 'Trưởng nhóm dán biên nhận EduNext'}
+            </span>
+          </li>
+        </ol>
+      </section>
       {!isBoxVotingDone && (
         <InlineAlert
           tone="warning"
@@ -731,6 +811,7 @@ export function LockedPackageView({
   }, [serverSubmissionUrl, serverReceiptCode])
 
   const eduNextPortalUrl = lockStatus?.externalPortals?.eduNextUrl?.trim() || 'https://fu-edunext.fpt.edu.vn'
+  const flmPortalUrl = lockStatus?.externalPortals?.flmUrl?.trim() || 'https://flm.fpt.edu.vn'
   const hasReceipt = Boolean(lockStatus?.edunextReceipt?.submissionUrl || lockStatus?.edunextReceipt?.receiptCode)
   const normalizedProjectStatus = (projectStatus ?? lockStatus?.projectStatus ?? '').toUpperCase()
   const isProjectFinalized = normalizedProjectStatus === 'COMPLETED' || normalizedProjectStatus === 'ARCHIVED'
@@ -789,26 +870,58 @@ export function LockedPackageView({
           : 'Phiên bản cuối đã được xác nhận. Hãy tải hồ sơ, nộp bài chính thức trên EduNext và lưu biên nhận bên dưới.'}
       </p>
 
-      {/* Banner & Form biên nhận EduNext khi đã xác nhận (LOCKED) */}
+      {/* 3-Step EduNext Handover Bar & Receipt Form khi đã xác nhận (LOCKED) */}
       <div className="rounded-xl border border-primary/25 bg-primary-subtle/35 p-4 space-y-3" aria-label="Nộp bài chính thức trên EduNext">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-bold text-ink">Nộp bài chính thức trên cổng EduNext</h3>
+            <h3 className="text-sm font-bold text-ink">Quy trình 3 bước nộp chính thức trên EduNext</h3>
             <p className="mt-0.5 text-xs text-ink-soft">
               {hasReceipt
                 ? 'Đã ghi nhận biên nhận EduNext. Bạn có thể cập nhật lại đường dẫn hoặc mã biên nhận nếu cần.'
-                : 'Tải các tệp đã xác nhận bên dưới, nộp lên cổng EduNext rồi dán đường dẫn và mã biên nhận tại đây.'}
+                : 'Tải gói tài liệu & Phiếu Xác nhận bên dưới, nộp lên cổng EduNext rồi dán đường dẫn và mã biên nhận tại đây.'}
             </p>
           </div>
-          <a
-            href={eduNextPortalUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-primary-hover"
-          >
-            <span>Mở EduNext nộp bài chính thức ↗</span>
-          </a>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={flmPortalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3 py-2 text-xs font-semibold text-ink-soft hover:border-primary/40 hover:text-primary"
+            >
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">school</span>
+              <span>FLM Biểu mẫu chuẩn ↗</span>
+            </a>
+            <a
+              href={eduNextPortalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-primary-hover"
+            >
+              <span>Mở EduNext nộp bài chính thức ↗</span>
+            </a>
+          </div>
         </div>
+
+        <ol className="grid gap-2 sm:grid-cols-3 text-xs">
+          <li className="flex items-center gap-2 rounded-lg border border-hairline bg-card px-3 py-2">
+            <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-white font-bold">1</span>
+            <span className="font-semibold text-ink">Tải gói .zip + Phiếu Xác nhận</span>
+          </li>
+          <li className="flex items-center gap-2 rounded-lg border border-hairline bg-card px-3 py-2">
+            <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-white font-bold">2</span>
+            <a href={eduNextPortalUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline">
+              Mở EduNext ↗
+            </a>
+          </li>
+          <li className={`flex items-center gap-2 rounded-lg border px-3 py-2 ${hasReceipt ? 'border-status-success-border bg-status-success-bg' : 'border-hairline bg-card'}`}>
+            <span className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-bold ${hasReceipt ? 'bg-status-success-text text-white' : 'bg-primary-subtle text-primary'}`}>
+              {hasReceipt ? '✓' : '3'}
+            </span>
+            <span className="font-semibold text-ink">
+              {allowEdunextReceipt ? 'Dán biên nhận bên dưới' : 'Trưởng nhóm dán biên nhận'}
+            </span>
+          </li>
+        </ol>
 
         {receiptNotice && <InlineAlert tone="success">{receiptNotice}</InlineAlert>}
         {receiptError && <InlineAlert tone="error">{receiptError}</InlineAlert>}

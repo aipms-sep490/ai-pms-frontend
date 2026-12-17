@@ -108,23 +108,30 @@ describe('ProjectPeerContributionPage (V5.2 Champion Box Voting)', () => {
     expect(await screen.findByText('SV Peer 1')).toBeTruthy()
     // Must NEVER call summary as student (BE enforces 403 for student anonymity)
     expect(apiMocks.getBoxVotingSummary).not.toHaveBeenCalled()
-    expect(screen.queryByText(/Tab 2 · Đối chiếu Đóng góp 2 cột/i)).toBeNull()
+    expect(screen.queryByText(/Tab 1 · Champion Box Voting/i)).toBeNull()
+    expect(screen.queryByText(/Đối chiếu Đóng góp 2 cột/i)).toBeNull()
 
     // Distribute evenly: 4 peers => 25 each, Peer 1 champion
+    // Champion note >= 10 chars is required, so submit stays disabled until provided!
     fireEvent.click(screen.getByRole('button', { name: 'Chia đều nháp' }))
     const submitBtn = screen.getByRole('button', { name: 'Gửi phiếu Đánh giá chéo' }) as HTMLButtonElement
+    expect(submitBtn.disabled).toBe(true)
+    expect(screen.getByText(/Thiếu lời ghi nhận Champion \(>=10 ký tự\)/i)).toBeTruthy()
+
+    const commentBoxes = screen.getAllByPlaceholderText(/lý do khách quan|Ghi nhận điểm nổi bật|đóng góp của đồng đội/i)
+    fireEvent.change(commentBoxes[0], { target: { value: 'Đóng góp tích cực và hỗ trợ cả nhóm hoàn thành đúng tiến độ.' } })
     expect(submitBtn.disabled).toBe(false)
 
     // Set Peer 1 to 17 and Peer 2 to 33 (total still 100):
-    // 17 * 4 = 68 < 70 => MUST require >= 30-char comment and disable submit!
+    // 17 * 4 = 68 < 70 => MUST require >= 30-char comment and disable submit if shorter!
     const pointInputs = screen.getAllByLabelText(/Phân bổ quỹ \(0–100\)/i)
     fireEvent.change(pointInputs[0], { target: { value: '17' } })
     fireEvent.change(pointInputs[1], { target: { value: '33' } })
+    fireEvent.change(commentBoxes[0], { target: { value: 'Ngắn hơn 30 ký tự' } })
     expect(submitBtn.disabled).toBe(true)
     expect(screen.getByText(/Bắt buộc ≥ 30 ký tự do phân bổ dưới 18 điểm/i)).toBeTruthy()
 
     // Provide >= 30 char comment -> submit re-enabled
-    const commentBoxes = screen.getAllByPlaceholderText(/lý do khách quan|đóng góp của đồng đội/i)
     fireEvent.change(commentBoxes[0], { target: { value: 'Bạn chưa hoàn thành 2 đầu việc quan trọng đúng hạn trong sprint 3.' } })
     expect(submitBtn.disabled).toBe(false)
 
@@ -297,7 +304,7 @@ describe('ProjectPeerContributionPage (V5.2 Champion Box Voting)', () => {
       </MemoryRouter>,
     )
 
-    fireEvent.click(await screen.findByRole('button', { name: /Tab 1 · Champion Box Voting/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /Trạng thái đợt bình chọn/i }))
     expect(await screen.findByText(/Chưa mở đợt Đánh giá chéo Mốc 4/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Mở đợt Đánh giá chéo Mốc 4' })).toBeNull()
     unmount()
@@ -321,7 +328,7 @@ describe('ProjectPeerContributionPage (V5.2 Champion Box Voting)', () => {
       </MemoryRouter>,
     )
 
-    fireEvent.click(await screen.findByRole('button', { name: /Tab 1 · Champion Box Voting/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /Trạng thái đợt bình chọn/i }))
     expect(await screen.findByRole('button', { name: 'Mở đợt Đánh giá chéo Mốc 4' })).toBeTruthy()
   })
 
@@ -375,5 +382,60 @@ describe('ProjectPeerContributionPage (V5.2 Champion Box Voting)', () => {
 
     expect(await screen.findByText(/Chưa mở đợt Đánh giá chéo Mốc 4/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Mở đợt Đánh giá chéo Mốc 4' })).toBeNull()
+  })
+
+  it('renders Anonymous Champion Result Card after round closes with affectsOfficialResult transparency and never exposes 2-column matrix to students (T21)', async () => {
+    apiMocks.getPeerRounds.mockResolvedValue({
+      items: [
+        {
+          ...fiveMemberRound,
+          status: 'CLOSED',
+        },
+      ],
+      page: 1,
+      pageSize: 20,
+      totalCount: 1,
+      totalPages: 1,
+    })
+    apiMocks.getMyPeerEvaluation.mockResolvedValue({
+      roundId: 50,
+      status: 'SUBMITTED',
+      submission: {
+        id: 9,
+        roundId: 50,
+        authorId: 10,
+        status: 'SUBMITTED',
+        affectsOfficialResult: false,
+        concurrencyToken: 'sub-2',
+        updatedAt: '2026-12-11T00:00:00Z',
+        items: [
+          {
+            targetUserId: 11,
+            allocationPoints: 40,
+            isChampionVote: true,
+            scheduleScore: 5,
+            qualityScore: 5,
+            collabScore: 5,
+            comment: 'Đóng góp nổi bật trong toàn bộ quá trình triển khai.',
+          },
+        ],
+      },
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/project/peer-contribution']}>
+        <AuthSessionContext.Provider value={makeAuth(['STUDENT'], 10)}>
+          <StudentJourneyContext.Provider value={makeJourney(77, 10)}>
+            <ProjectPeerContributionPage />
+          </StudentJourneyContext.Provider>
+        </AuthSessionContext.Provider>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText(/Kết quả Đánh giá chéo \(Bảo mật ẩn danh\)/i)).toBeTruthy()
+    expect(screen.getByText(/KHÔNG ảnh hưởng đến điểm số tốt nghiệp chính thức trên cổng FAP/i)).toBeTruthy()
+    expect(screen.getByText('SV Peer 1')).toBeTruthy()
+    expect(apiMocks.getBoxVotingSummary).not.toHaveBeenCalled()
+    expect(screen.queryByText(/Bảng đối chiếu 2 cột/i)).toBeNull()
   })
 })

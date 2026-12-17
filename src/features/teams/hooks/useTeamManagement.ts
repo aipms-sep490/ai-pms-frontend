@@ -86,6 +86,7 @@ export function useTeamManagement() {
   const [candidates, setCandidates] = useState<PagedResult<TeamInvitationCandidateDto>>(emptyPage())
   const [leaderChangeRequests, setLeaderChangeRequests] = useState<TeamLeaderChangeRequestDto[]>([])
   const [candidateSearch, setCandidateSearchState] = useState('')
+  const [candidateMajorId, setCandidateMajorIdState] = useState<number | null>(null)
   const [candidatePage, setCandidatePageState] = useState(1)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [isLoadingInvitations, setIsLoadingInvitations] = useState(false)
@@ -169,6 +170,7 @@ export function useTeamManagement() {
     try {
       const result = await services.team.getInvitationCandidates(team.id, {
         search: trimmed,
+        ...(candidateMajorId != null ? { majorId: candidateMajorId } : {}),
         page: candidatePage,
         pageSize: 12,
       })
@@ -179,7 +181,7 @@ export function useTeamManagement() {
     } finally {
       setIsLoadingCandidates(false)
     }
-  }, [candidatePage, candidateSearch, permissions.canInvite, team])
+  }, [candidateMajorId, candidatePage, candidateSearch, permissions.canInvite, team])
 
   useEffect(() => {
     void refreshInvitations()
@@ -200,6 +202,11 @@ export function useTeamManagement() {
 
   const setCandidateSearch = useCallback((value: string) => {
     setCandidateSearchState(value)
+    setCandidatePageState(1)
+  }, [])
+
+  const setCandidateMajorId = useCallback((majorId: number | null) => {
+    setCandidateMajorIdState(majorId)
     setCandidatePageState(1)
   }, [])
 
@@ -331,8 +338,10 @@ export function useTeamManagement() {
     requiresMentorApproval: Boolean(project),
     activeMentor: (assignments ?? []).find((assignment) => assignment.isPrimary && !assignment.endedAt) ?? null,
     candidateSearch,
+    candidateMajorId,
     candidatePage,
     setCandidateSearch,
+    setCandidateMajorId,
     setCandidatePage,
     retryCandidates,
     error,

@@ -12,7 +12,7 @@ import type { AssistantDraft } from '../ai/academic-ai-api'
 const TITLE_SUGGESTIONS = [
   'Họp rà soát tiến độ tuần',
   'Trao đổi chuyên môn với GVHD',
-  'Chuẩn bị hồ sơ mốc kiểm duyệt',
+  'Chuẩn bị hồ sơ Chặng đánh giá',
 ]
 
 const DURATION_PRESETS = [30, 45, 60, 90] as const

@@ -36,6 +36,63 @@ export interface TaskTaxonomyStateDto {
   concurrencyToken: string
 }
 
+export const PROJECT_LABEL_VI_MAP: Record<string, string> = {
+  backend: 'Hệ thống (Backend)',
+  frontend: 'Giao diện (Frontend)',
+  bug: 'Lỗi cần sửa',
+  documentation: 'Tài liệu',
+  testing: 'Kiểm thử',
+  design: 'Thiết kế UI/UX',
+  marketing: 'Marketing',
+  integration: 'Tích hợp liên ngành',
+  urgent: 'Khẩn cấp',
+  research: 'Nghiên cứu',
+  feature: 'Tính năng mới',
+  refactor: 'Tối ưu mã nguồn',
+  devops: 'Triển khai / DevOps',
+  security: 'Bảo mật',
+  content: 'Nội dung truyền thông',
+  analytics: 'Phân tích dữ liệu',
+}
+
+export function localizeProjectLabelName(slug: string, name?: string | null): string {
+  const key = slug.trim().toLowerCase()
+  if (PROJECT_LABEL_VI_MAP[key]) return PROJECT_LABEL_VI_MAP[key]
+  const rawName = (name ?? '').trim()
+  const byName = PROJECT_LABEL_VI_MAP[rawName.toLowerCase()]
+  if (byName) return byName
+  return rawName || slug
+}
+
+export const TASK_CATEGORY_VI_MAP: Record<string, string> = {
+  'Requirement/SRS': 'Phân tích yêu cầu / SRS',
+  'Architecture/DB': 'Kiến trúc hệ thống & CSDL',
+  'UI/UX Design': 'Thiết kế giao diện UI/UX',
+  Frontend: 'Phát triển Frontend',
+  Backend: 'Phát triển Backend',
+  'Integration/External API': 'Tích hợp API ngoài',
+  'Testing/QA': 'Kiểm thử & Đảm bảo chất lượng',
+  'Fix Bug/Refactor': 'Sửa lỗi & Tối ưu mã',
+  'DevOps/Deploy': 'Triển khai & Vận hành (DevOps)',
+  'Market Research': 'Nghiên cứu thị trường',
+  'Strategy & STP': 'Chiến lược & STP',
+  'Content & Copy': 'Nội dung & Biên tập',
+  'Creative/Visual': 'Sáng tạo hình ảnh',
+  'Campaign/Channel': 'Chiến dịch & Kênh truyền thông',
+  'Budget & Media': 'Ngân sách & Media',
+  'Analytics & Report': 'Phân tích & Báo cáo số liệu',
+  'Revision/Brand Fix': 'Chỉnh sửa theo nhận diện thương hiệu',
+  'Product-Market Align': 'Đồng bộ Sản phẩm – Thị trường',
+  'Landing & Conversion': 'Trang đích & Chuyển đổi',
+  'Event & Tracking Spec': 'Đặc tả sự kiện & Đo lường',
+  'Pilot & A/B Experiment': 'Thử nghiệm Pilot & A/B',
+  'Joint Demo & Pitch': 'Demo chung & Thuyết trình',
+}
+
+export function localizeTaskCategory(value: string): string {
+  return TASK_CATEGORY_VI_MAP[value] ?? value
+}
+
 export const TASK_CATEGORY_GROUPS: Array<{ group: string; options: string[] }> = [
   {
     group: 'Kỹ thuật / IT',

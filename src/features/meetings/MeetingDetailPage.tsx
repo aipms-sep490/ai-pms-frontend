@@ -293,16 +293,21 @@ function MeetingDetailView({ id }: { id: number }) {
     }
   }
 
+  const canGiveMeetingFeedback = !access.readOnly && (access.actor === 'supervisor' || access.actor === 'mentor')
+
   function sendFeedback(event: FormEvent) {
     event.preventDefault()
-    if (access.readOnly || access.actor !== 'supervisor' || !writableNotes || !feedback.trim()) return
+    if (!canGiveMeetingFeedback || !writableNotes || !feedback.trim()) return
     const token = meeting?.concurrencyToken
     if (!token) {
       setError('Không có token phiên bản của cuộc họp. Hãy tải lại trước khi gửi nhận xét.')
       setNeedsRefresh(true)
       return
     }
-    void mutate(() => api.addMeetingFeedback(id, feedback.trim(), token), 'Đã gửi nhận xét cho nhóm.')
+    void mutate(
+      () => api.addMeetingFeedback(id, feedback.trim(), token),
+      access.actor === 'mentor' ? 'Đã gửi nhận xét của Cố vấn chuyên ngành cho nhóm.' : 'Đã gửi nhận xét cho nhóm.',
+    )
   }
 
   const confirmTitle =
@@ -683,10 +688,47 @@ function MeetingDetailView({ id }: { id: number }) {
                         }}
                       />
                     ) : (
-                      <div className="mtg-prose-box">
-                        <p className="mtg-prose">
-                          {meeting.meetingNotes || 'Chưa có biên bản. Ghi lại kết luận sau buổi trao đổi để cả nhóm cùng theo dõi.'}
-                        </p>
+                      <div className="space-y-3">
+                        <div className="mtg-prose-box">
+                          <p className="mtg-prose">
+                            {meeting.meetingNotes || 'Chưa có biên bản. Ghi lại kết luận sau buổi trao đổi để cả nhóm cùng theo dõi.'}
+                          </p>
+                        </div>
+                        {(meeting.minutes || meeting.decisions || meeting.blockers || meeting.recordingUrl) && (
+                          <div className="grid gap-2.5 sm:grid-cols-2 text-xs">
+                            {meeting.minutes && (
+                              <div className="rounded-lg border border-hairline bg-canvas p-3 sm:col-span-2 space-y-1">
+                                <p className="font-semibold text-ink">Nội dung biên bản chi tiết</p>
+                                <p className="whitespace-pre-wrap text-ink-soft">{meeting.minutes}</p>
+                              </div>
+                            )}
+                            {meeting.decisions && (
+                              <div className="rounded-lg border border-hairline bg-canvas p-3 space-y-1">
+                                <p className="font-semibold text-ink">Quyết định thống nhất</p>
+                                <p className="whitespace-pre-wrap text-ink-soft">{meeting.decisions}</p>
+                              </div>
+                            )}
+                            {meeting.blockers && (
+                              <div className="rounded-lg border border-status-warning-border bg-status-warning-bg p-3 space-y-1">
+                                <p className="font-semibold text-status-warning-text">Vướng mắc / Điểm nghẽn</p>
+                                <p className="whitespace-pre-wrap text-ink-soft">{meeting.blockers}</p>
+                              </div>
+                            )}
+                            {safeMeetingUrl(meeting.recordingUrl ?? null) && (
+                              <div className="rounded-lg border border-hairline bg-canvas p-3 sm:col-span-2 flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-semibold text-ink">Bản ghi cuộc họp</span>
+                                <a
+                                  href={safeMeetingUrl(meeting.recordingUrl ?? null)!}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                                >
+                                  <span>Mở bản ghi ↗</span>
+                                </a>
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     )}
 
@@ -738,7 +780,7 @@ function MeetingDetailView({ id }: { id: number }) {
                 <MeetingAiDetailSection
                   meeting={meeting}
                   canManage={manage}
-                  isSupervisor={!access.readOnly && access.actor === 'supervisor'}
+                  isSupervisor={canGiveMeetingFeedback}
                   currentUserId={access.currentUserId ?? null}
                   teamMemberUserIds={(access.team?.members ?? []).map((m) => m.userId)}
                   onApplyMinutesToNotes={
@@ -752,12 +794,12 @@ function MeetingDetailView({ id }: { id: number }) {
                       : undefined
                   }
                   onApplySupervisorFeedback={
-                    !access.readOnly && access.actor === 'supervisor' && writableNotes
+                    canGiveMeetingFeedback && writableNotes
                       ? (draft) => {
                           setFeedback(draft)
                           setEditor('feedback')
                           setDirty(true)
-                          setSuccess('Đã điền bản nháp nhận xét vào khung Nhận xét của GVHD bên dưới.')
+                          setSuccess('Đã điền bản nháp nhận xét vào khung Nhận xét của GVHD / Cố vấn bên dưới.')
                         }
                       : undefined
                   }
@@ -795,12 +837,12 @@ function MeetingDetailView({ id }: { id: number }) {
                       </span>
                       <div>
                         <h2 id="meeting-feedback-title">
-                          Nhận xét của GVHD <span className="mtg-count">{meeting.feedbacks.length}</span>
+                          Nhận xét của GVHD &amp; Cố vấn <span className="mtg-count">{meeting.feedbacks.length}</span>
                         </h2>
-                        <p className="mtg-schedule-card__sub">Góp ý chuyên môn từ giảng viên hướng dẫn sau buổi họp</p>
+                        <p className="mtg-schedule-card__sub">Góp ý chuyên môn từ giảng viên hướng dẫn và cố vấn chuyên ngành sau buổi họp</p>
                       </div>
                     </div>
-                    {!access.readOnly && access.actor === 'supervisor' && writableNotes && editor !== 'feedback' && (
+                    {canGiveMeetingFeedback && writableNotes && editor !== 'feedback' && (
                       <button
                         type="button"
                         className="mtg-button mtg-button--secondary mtg-button--small"

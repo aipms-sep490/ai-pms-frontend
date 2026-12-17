@@ -13,11 +13,11 @@ describe('describeReadinessReason', () => {
   it('resolves MENTOR_NOT_CONFIRMED:<majorId> using the provided name lookup', () => {
     const item = describeReadinessReason('MENTOR_NOT_CONFIRMED:14', (majorId) => majorId === 14 ? 'An toàn thông tin' : undefined)
     expect(item.severity).toBe('blocked')
-    expect(item.label).toBe('Chưa có Mentor xác nhận cho ngành An toàn thông tin.')
+    expect(item.label).toBe('Chưa có Cố vấn chuyên ngành xác nhận cho ngành An toàn thông tin.')
   })
 
   it('falls back to #<majorId> when no name resolver is given', () => {
-    expect(describeReadinessReason('MENTOR_NOT_CONFIRMED:14').label).toBe('Chưa có Mentor xác nhận cho ngành #14.')
+    expect(describeReadinessReason('MENTOR_NOT_CONFIRMED:14').label).toBe('Chưa có Cố vấn chuyên ngành xác nhận cho ngành #14.')
   })
 
   it('resolves PROPOSAL_CONTENT_INCOMPLETE:<field> to a field label', () => {
@@ -43,7 +43,7 @@ describe('buildReadinessChecklist', () => {
     )
     expect(items).toHaveLength(2)
     expect(items[0].code).toBe('SUPERVISOR_NOT_CONFIRMED')
-    expect(items[1].label).toBe('Chưa có Mentor xác nhận cho ngành Kỹ thuật phần mềm.')
+    expect(items[1].label).toBe('Chưa có Cố vấn chuyên ngành xác nhận cho ngành Kỹ thuật phần mềm.')
   })
 
   it('returns an empty list for an empty reason set', () => {

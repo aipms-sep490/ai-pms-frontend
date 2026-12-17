@@ -36,7 +36,7 @@ export function describeReadinessReason(code: string, resolveMajorName?: (majorI
   if (prefix === 'MENTOR_NOT_CONFIRMED' && suffix) {
     const majorId = Number(suffix)
     const majorName = resolveMajorName?.(majorId) ?? `#${majorId}`
-    return { code, severity: 'blocked', label: `Chưa có Mentor xác nhận cho ngành ${majorName}.` }
+    return { code, severity: 'blocked', label: `Chưa có Cố vấn chuyên ngành xác nhận cho ngành ${majorName}.` }
   }
   if (prefix === 'PROPOSAL_CONTENT_INCOMPLETE' && suffix) {
     return { code, severity: 'blocked', label: `Thiếu nội dung: ${proposalFieldLabels[suffix] ?? suffix}.` }

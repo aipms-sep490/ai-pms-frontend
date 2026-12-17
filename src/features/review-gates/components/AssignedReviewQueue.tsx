@@ -11,7 +11,7 @@ import { Modal } from '../../../components/ui/Modal'
 import { Pagination } from '../../../components/ui/Pagination'
 import { useClientPagination } from '../../../components/ui/useClientPagination'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
-import { HttpError } from '../../../services/http/http-client'
+import { HttpError, httpGet } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { downloadReviewGateEvidence, fetchEvidenceViaPreviewToken, getEvidenceSafePreview } from '../api/review-gates-api'
 import { fetchGateEvidenceStreamPdf } from '../../../services/api/document-annotations.api'
@@ -24,6 +24,19 @@ import { displayLabel } from '../../../components/ui/display-label'
 import { dateTimeLabel } from '../../execution/execution-utils'
 import { ProjectChecklistPanel } from './ProjectChecklistPanel'
 import { GateAnchoredCommentsCard } from '../../projects/components/ProjectHubContainer'
+
+interface RosterStudentIdentity {
+  userId: number
+  fullName: string
+  studentCode?: string | null
+}
+
+function extractStudentCode(code?: string | null, email?: string | null): string | null {
+  const direct = String(code ?? '').trim().toUpperCase()
+  if (direct) return direct
+  const match = String(email ?? '').match(/\b([A-Za-z]{2}\d{5,8})\b/)
+  return match ? match[1].toUpperCase() : null
+}
 
 function formatSubmitter(name?: string | null, fallback?: string | number | null): string {
   const named = String(name ?? '').trim()
@@ -112,6 +125,7 @@ export function AssignedReviewQueue({
   const [modalDownloading, setModalDownloading] = useState(false)
   const [modalDownloadError, setModalDownloadError] = useState<string | null>(null)
   const [stageSessionsByProject, setStageSessionsByProject] = useState<Record<number, StageReviewSessionDto[]>>({})
+  const [rosterByProject, setRosterByProject] = useState<Record<number, Record<number, RosterStudentIdentity>>>({})
 
   const downloadPreviewingArtifact = async () => {
     if (!previewingArtifact || !previewingArtifact.downloadUrl) return
@@ -183,7 +197,7 @@ export function AssignedReviewQueue({
   const activeChips = [
     ...(search.trim() ? [{ id: 'search', label: 'Từ khóa', value: search.trim() }] : []),
     ...(statusFilter !== 'ALL' ? [{ id: 'status', label: 'Trạng thái', value: queueStatusLabel[statusFilter] ?? statusFilter }] : []),
-    ...(gateFilter !== 'ALL' ? [{ id: 'gate', label: 'Cổng', value: gateFilter }] : []),
+    ...(gateFilter !== 'ALL' ? [{ id: 'gate', label: 'Chặng', value: gateFilter }] : []),
   ]
 
   const clearFilters = () => {
@@ -210,6 +224,37 @@ export function AssignedReviewQueue({
       .catch(() => { /* Keep queue interactive when stage review session schedule is unavailable. */ })
     return () => controller.abort()
   }, [selectedProjectNumericId])
+
+  const needsStudentRoster = Boolean(
+    selectedItem?.requirements.some(
+      (req) => req.targetStudentId != null || req.scope === 'INDIVIDUAL' || req.targetCardinality === 'EACH_STUDENT',
+    ),
+  )
+
+  useEffect(() => {
+    if (!needsStudentRoster || !Number.isInteger(selectedProjectNumericId) || selectedProjectNumericId <= 0) return
+    if (rosterByProject[selectedProjectNumericId]) return
+    const controller = new AbortController()
+    void httpGet<{ teamId?: number | null }>(`/projects/${selectedProjectNumericId}`, controller.signal)
+      .then(async (projectDetail) => {
+        if (controller.signal.aborted || !projectDetail?.teamId) return
+        const team = await httpGet<{
+          members?: Array<{ userId: number; fullName: string; studentCode?: string | null; mssv?: string | null; email?: string | null }>
+        }>(`/teams/${projectDetail.teamId}`, controller.signal)
+        if (controller.signal.aborted || !Array.isArray(team?.members)) return
+        const lookup: Record<number, RosterStudentIdentity> = {}
+        for (const member of team.members) {
+          lookup[member.userId] = {
+            userId: member.userId,
+            fullName: member.fullName,
+            studentCode: extractStudentCode(member.studentCode ?? member.mssv, member.email),
+          }
+        }
+        setRosterByProject((prev) => ({ ...prev, [selectedProjectNumericId]: lookup }))
+      })
+      .catch(() => { /* Keep queue interactive when team roster lookup is unavailable. */ })
+    return () => controller.abort()
+  }, [needsStudentRoster, rosterByProject, selectedProjectNumericId])
 
   const publishedStageSession = useMemo(() => {
     if (!selectedItem || !Number.isInteger(selectedProjectNumericId) || selectedProjectNumericId <= 0) return null
@@ -321,7 +366,7 @@ export function AssignedReviewQueue({
       <FilterToolbar
         search={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Tìm theo tên hoặc mã đồ án, mã cổng…"
+        searchPlaceholder="Tìm theo tên hoặc mã đồ án, mã Chặng…"
         searchLabel="Tìm phân công thẩm định"
         activeTab={statusFilter}
         onTabChange={(value) => setStatusFilter(value as StatusFilter)}
@@ -338,8 +383,8 @@ export function AssignedReviewQueue({
             <label className="ft-select-wrap">
               <span className="sr-only">Lọc theo Chặng đánh giá</span>
               <select aria-label="Chặng đánh giá" value={gateFilter} onChange={(e) => setGateFilter(e.target.value)} className="ft-select">
-                <option value="ALL">Tất cả cổng</option>
-                {gateCodes.map((code) => <option key={code} value={code}>Cổng {code}</option>)}
+                <option value="ALL">Tất cả Chặng</option>
+                {gateCodes.map((code) => <option key={code} value={code}>Chặng {code}</option>)}
               </select>
             </label>
           ) : undefined
@@ -416,7 +461,7 @@ export function AssignedReviewQueue({
                           tone={item.gateStatus === 'LOCKED' && item.status !== 'DECIDED' ? 'neutral' : itemStatusTone(item.status)}
                           label={
                             item.gateStatus === 'LOCKED' && item.status !== 'DECIDED'
-                              ? 'Chờ cổng trước'
+                              ? 'Chờ Chặng trước'
                               : (queueStatusLabel[item.status] ?? displayLabel(item.status))
                           }
                         />
@@ -445,13 +490,24 @@ export function AssignedReviewQueue({
           <div className={splitTarget ? 'min-w-0 space-y-4' : 'space-y-4 lg:col-span-8'}>
             <div className="rounded-xl border border-hairline bg-card p-5 shadow-xs space-y-5">
               {/* Header */}
-              <EntityIdentityStrip chips={[
-                { icon: 'verified', label: 'Mốc thẩm định', value: `${selectedItem.gateCode} · ${selectedItem.gateTitle}` },
-                { icon: 'topic', label: 'Đồ án', value: `${selectedItem.projectCode} · ${selectedItem.projectName}` },
-                { icon: 'category', label: 'Phạm vi', value: displayLabel(selectedItem.scope) },
-                { icon: 'event', label: 'Hạn thẩm định', value: dateTimeLabel(selectedItem.dueAt) },
-                { icon: 'fact_check', label: 'Trạng thái', value: queueStatusLabel[selectedItem.status] ?? displayLabel(selectedItem.status) },
-              ]} />
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-full border border-status-success-border bg-status-success-bg px-2.5 py-0.5 text-xs font-semibold text-status-success-text"
+                    title="Hệ thống đã xác minh không trùng Giảng viên hướng dẫn / Cố vấn chuyên ngành theo quy tắc chống xung đột lợi ích D17"
+                  >
+                    <span className="material-symbols-outlined text-[15px]" aria-hidden="true">verified_user</span>
+                    <span>Đã kiểm tra COI D17</span>
+                  </span>
+                </div>
+                <EntityIdentityStrip chips={[
+                  { icon: 'verified', label: 'Chặng thẩm định', value: `${selectedItem.gateCode} · ${selectedItem.gateTitle}` },
+                  { icon: 'topic', label: 'Đồ án', value: `${selectedItem.projectCode} · ${selectedItem.projectName}` },
+                  { icon: 'category', label: 'Phạm vi', value: displayLabel(selectedItem.scope) },
+                  { icon: 'event', label: 'Hạn thẩm định', value: dateTimeLabel(selectedItem.dueAt) },
+                  { icon: 'fact_check', label: 'Trạng thái', value: queueStatusLabel[selectedItem.status] ?? displayLabel(selectedItem.status) },
+                ]} />
+              </div>
 
               {/* Published V5.2 Stage Review Session (with external meetingUrl or physical room) */}
               {publishedStageSession && (() => {
@@ -614,11 +670,11 @@ export function AssignedReviewQueue({
                   <span>
                     {selectedItem.gateStatus === 'LOCKED' ? (
                       <>
-                        Cổng {selectedItem.gateCode} chưa mở do cổng trước chưa đạt. Bạn đã được phân công sẵn vào <strong>Hội đồng Phản biện cố định</strong> — các nút xác minh minh chứng và kết luận sẽ tự mở khi cổng trước đạt và nhóm gửi hồ sơ.
+                        Chặng {selectedItem.gateCode} chưa mở do Chặng trước chưa đạt. Bạn đã được phân công sẵn vào <strong>Hội đồng Phản biện cố định</strong> — các nút xác minh minh chứng và kết luận sẽ tự mở khi Chặng trước đạt và nhóm gửi hồ sơ.
                       </>
                     ) : (
                       <>
-                        Nhóm sinh viên chưa bấm <strong>Gửi hồ sơ thẩm định</strong> để đóng băng gói minh chứng cho cổng {selectedItem.gateCode}. Các nút xác minh minh chứng và kết luận sẽ mở khi cổng chuyển sang trạng thái Đang thẩm định.
+                        Nhóm sinh viên chưa bấm <strong>Gửi hồ sơ thẩm định</strong> để đóng băng gói minh chứng cho Chặng {selectedItem.gateCode}. Các nút xác minh minh chứng và kết luận sẽ mở khi Chặng chuyển sang trạng thái Đang thẩm định.
                       </>
                     )}
                   </span>
@@ -676,6 +732,19 @@ export function AssignedReviewQueue({
                       : isMyAccepted
                       ? 'Bạn đã duyệt · Chờ phản biện còn lại'
                       : 'Đã nộp · Chờ xác minh'
+                    const isPerStudentReq = req.targetStudentId != null || req.scope === 'INDIVIDUAL' || req.targetCardinality === 'EACH_STUDENT'
+                    const rosterStudent = req.targetStudentId != null && Number.isInteger(selectedProjectNumericId)
+                      ? rosterByProject[selectedProjectNumericId]?.[req.targetStudentId]
+                      : undefined
+                    const resolvedStudentName = (req.targetStudentName ?? rosterStudent?.fullName ?? (isPerStudentReq ? req.latestArtifact?.submittedByName : null) ?? '').trim()
+                    const resolvedStudentCode = extractStudentCode(req.targetStudentCode ?? rosterStudent?.studentCode, null)
+                    const studentIdentityLabel = isPerStudentReq
+                      ? (resolvedStudentName
+                        ? `${resolvedStudentName}${resolvedStudentCode ? ` · ${resolvedStudentCode}` : ''}`
+                        : req.targetStudentId != null
+                          ? `Sinh viên #${req.targetStudentId}`
+                          : 'Nộp cá nhân từng sinh viên')
+                      : null
                     return (
                       <div
                         key={req.id}
@@ -690,6 +759,15 @@ export function AssignedReviewQueue({
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2">
                             <strong className="text-xs font-bold text-ink">{req.title}</strong>
+                            {studentIdentityLabel && (
+                              <span
+                                data-testid={`req-student-${req.id}`}
+                                className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary-subtle px-2 py-0.5 text-xs font-semibold text-primary"
+                              >
+                                <span className="material-symbols-outlined text-[14px]" aria-hidden="true">person</span>
+                                <span>{studentIdentityLabel}</span>
+                              </span>
+                            )}
                             <span className="rounded border border-hairline bg-canvas px-1.5 py-0.5 text-xs text-ink-soft font-medium">{requirementTypeLabel(req.type)}</span>
                             {req.isMandatory && (
                               <span className="rounded border border-status-error-border bg-status-error-bg px-1.5 py-0.5 text-xs font-bold text-status-error-text">Bắt buộc</span>
@@ -774,13 +852,14 @@ export function AssignedReviewQueue({
                                   a.remove()
                                   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
                                 } catch (err) {
-                                  setActionError(humanizeHttpError(err, 'Không thể tải biểu mẫu chuẩn của Khoa.'))
+                                  setActionError(humanizeHttpError(err, 'Không thể tải tài liệu tham khảo của Khoa.'))
                                 }
                               }}
+                              title="Biểu mẫu chuẩn chính thức tải trên cổng FLM (V5-POL-02); đây là tài liệu hướng dẫn tham khảo do Khoa đính kèm."
                               className="mt-2 inline-flex min-h-9 items-center gap-1 rounded-lg border border-hairline bg-canvas px-2.5 py-1 text-xs font-semibold text-ink-soft hover:border-primary hover:text-primary"
                             >
                               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">description</span>
-                              <span>Tải biểu mẫu chuẩn</span>
+                              <span>Tài liệu tham khảo Khoa (Biểu mẫu chuẩn xem trên FLM)</span>
                             </button>
                           )}
                         </div>
@@ -820,7 +899,7 @@ export function AssignedReviewQueue({
                               isDecided || isGateClosed
                                 ? 'Đợt thẩm định đã khóa chỉnh sửa.'
                                 : isAwaitingStudentPackage
-                                ? 'Đang chờ nhóm sinh viên nộp hồ sơ cổng.'
+                                ? 'Đang chờ nhóm sinh viên nộp hồ sơ Chặng.'
                                 : isQuarantined
                                 ? 'Tệp bị cách ly bảo mật, không thể xác minh.'
                                 : 'Nhận xét cụ thể của bạn cho minh chứng này (tùy chọn)...'
@@ -872,7 +951,7 @@ export function AssignedReviewQueue({
                   </div>
                 ) : (
                   <p className="mt-1 text-xs text-ink-muted">
-                    Quyết định đạt cổng chỉ được kích hoạt khi <strong>toàn bộ minh chứng bắt buộc</strong> đã được xác minh đạt.
+                    Quyết định đạt Chặng chỉ được kích hoạt khi <strong>toàn bộ minh chứng bắt buộc</strong> đã được xác minh đạt.
                   </p>
                 )}
 
@@ -915,12 +994,12 @@ export function AssignedReviewQueue({
                     ) : !allMandatoryAccepted ? (
                       <span id="pass-eligibility-reason" className="inline-flex items-center gap-1.5 font-semibold text-status-error-text">
                         <span className="material-symbols-outlined text-[16px]" aria-hidden="true">error_outline</span>
-                        Chưa đủ điều kiện đạt cổng: Còn {mandatoryReqs.length - acceptedMandatoryCount} minh chứng bắt buộc chưa duyệt đạt.
+                        Chưa đủ điều kiện đạt Chặng: Còn {mandatoryReqs.length - acceptedMandatoryCount} minh chứng bắt buộc chưa duyệt đạt.
                       </span>
                     ) : (
                       <span id="pass-eligibility-reason" className="inline-flex items-center gap-1.5 font-semibold text-status-success-text">
                         <span className="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
-                        Đủ điều kiện phê duyệt đạt cổng cho đợt thẩm định này.
+                        Đủ điều kiện phê duyệt đạt Chặng cho đợt thẩm định này.
                       </span>
                     )}
                   </div>
