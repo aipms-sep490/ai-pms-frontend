@@ -66,4 +66,137 @@ describe('ProjectContributionsPage', () => {
     fireEvent.click(exportBtn)
     expect(createObjectURL).toHaveBeenCalled()
   })
+
+  it('renders Apache ECharts horizontal breakdown chart from real API members and switches metrics cleanly', async () => {
+    api.getContributions.mockResolvedValue({
+      dataStatus: 'SUFFICIENT',
+      activityVariance: 0.08,
+      page: 1,
+      pageSize: 20,
+      totalCount: 2,
+      ruleVersion: 'activity-v2',
+      snapshotHash: null,
+      snapshotAt: null,
+      members: [
+        {
+          userId: 4,
+          displayName: 'Nguyễn An',
+          assignedTasks: 6,
+          completedTasks: 5,
+          submittedReports: 4,
+          attendedMeetings: 5,
+          submittedDeliverableVersions: 2,
+          activityScore: 92,
+          evidenceCount: 14,
+          uploadedFiles: 7,
+          teamSharePercent: 56.4,
+        },
+        {
+          userId: 5,
+          displayName: 'Trần Bình',
+          assignedTasks: 5,
+          completedTasks: 4,
+          submittedReports: 3,
+          attendedMeetings: 4,
+          submittedDeliverableVersions: 1,
+          activityScore: 71,
+          evidenceCount: 9,
+          uploadedFiles: 4,
+          teamSharePercent: 43.6,
+        },
+      ],
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/department/projects/9/contributions']}>
+        <Routes>
+          <Route path="/department/projects/:projectId/contributions" element={<ProjectContributionsPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('img', { name: 'Biểu đồ phân bổ đóng góp thành viên theo Điểm hoạt động' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Công việc hoàn tất' }))
+    expect(screen.getByRole('img', { name: 'Biểu đồ phân bổ đóng góp thành viên theo Công việc hoàn tất' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Tỷ trọng nhóm (%)' }))
+    expect(screen.getByRole('img', { name: 'Biểu đồ phân bổ đóng góp thành viên theo Tỷ trọng nhóm (%)' })).toBeTruthy()
+  })
+
+  it('renders graceful empty state instead of mounting chart when summary has zero members', async () => {
+    api.getContributions.mockResolvedValue({
+      dataStatus: 'INSUFFICIENT_DATA',
+      activityVariance: null,
+      page: 1,
+      pageSize: 20,
+      totalCount: 0,
+      ruleVersion: 'activity-v2',
+      snapshotHash: null,
+      snapshotAt: null,
+      members: [],
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/department/projects/9/contributions']}>
+        <Routes>
+          <Route path="/department/projects/:projectId/contributions" element={<ProjectContributionsPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Chưa có dữ liệu thành viên để hiển thị biểu đồ đóng góp.')).toBeTruthy()
+    expect(screen.queryByRole('img', { name: /Biểu đồ phân bổ đóng góp thành viên/ })).toBeNull()
+  })
+
+  it('excludes members without teamSharePercent from share chart instead of fabricating zero and uses period-neutral header', async () => {
+    api.getContributions.mockResolvedValue({
+      dataStatus: 'SUFFICIENT',
+      activityVariance: 0.12,
+      page: 1,
+      pageSize: 20,
+      totalCount: 2,
+      ruleVersion: 'activity-v2',
+      snapshotHash: null,
+      snapshotAt: null,
+      members: [
+        {
+          userId: 4,
+          displayName: 'Nguyễn An',
+          assignedTasks: 6,
+          completedTasks: 5,
+          submittedReports: 4,
+          attendedMeetings: 5,
+          submittedDeliverableVersions: 2,
+          activityScore: 92,
+          evidenceCount: 14,
+          uploadedFiles: 7,
+          teamSharePercent: 60,
+        },
+        {
+          userId: 5,
+          displayName: 'Trần Bình',
+          assignedTasks: 5,
+          completedTasks: 4,
+          submittedReports: 3,
+          attendedMeetings: 4,
+          submittedDeliverableVersions: 1,
+          activityScore: 71,
+          evidenceCount: 9,
+          uploadedFiles: 4,
+        },
+      ],
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/department/projects/9/contributions']}>
+        <Routes>
+          <Route path="/department/projects/:projectId/contributions" element={<ProjectContributionsPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Tổng hợp đóng góp & Minh chứng')).toBeTruthy()
+    expect(screen.queryByText(/4 tuần/i)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Tỷ trọng nhóm (%)' }))
+    expect(screen.getByText(/Đang ẩn 1 thành viên chưa có dữ liệu tỷ trọng nhóm\./)).toBeTruthy()
+  })
 })

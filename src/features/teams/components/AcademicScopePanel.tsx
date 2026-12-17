@@ -144,13 +144,13 @@ export function AcademicScopePanel({
   }
 
   return (
-    <section className="rounded-xl border border-hairline bg-card p-5">
+    <section className="ui-tactile-card p-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h3 className="text-sm font-bold text-ink">Chế độ và phạm vi ngành</h3>
-          <p className="mt-1 text-xs text-ink-muted">Chọn hình thức đồ án và các ngành tham gia để tìm thành viên phù hợp.</p>
+          <h3 className="font-heading text-base font-semibold text-ink">Chế độ và phạm vi ngành</h3>
+          <p className="mt-1 text-sm text-ink-muted">Chọn hình thức đồ án và các ngành tham gia để tìm thành viên phù hợp.</p>
         </div>
-        {scope && <span className="rounded-md border border-hairline bg-canvas px-2.5 py-1 text-xs font-bold text-ink-muted">ĐÃ CẤU HÌNH</span>}
+        {scope && <span className="ui-code-pill">ĐÃ CẤU HÌNH</span>}
       </div>
 
       {canConfigure && (

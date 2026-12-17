@@ -324,7 +324,7 @@ export function ReportEditor({
   // Empty state when there are explicitly no cycles available for new report creation
   if (!report && cycles && cycles.length === 0) {
     return (
-      <div className="report-panel report-empty" role="status">
+      <div className="ui-tactile-card report-panel report-empty" role="status">
         <span className="material-symbols-outlined" aria-hidden="true">event_busy</span>
         <h3>Chưa có kỳ báo cáo</h3>
         <p>Đồ án chưa có kỳ báo cáo. Bộ môn cần tạo lịch báo cáo cho đợt thực thi trước.</p>
@@ -333,7 +333,7 @@ export function ReportEditor({
   }
 
   return (
-    <form className="report-panel report-editor" onSubmit={(event) => void save(event)}>
+    <form className="ui-tactile-card report-panel report-editor" onSubmit={(event) => void save(event)}>
       <div className="report-section-heading report-editor-head">
         <div>
           <h2>{report ? 'Nội dung bản nháp' : 'Soạn báo cáo mới'}</h2>

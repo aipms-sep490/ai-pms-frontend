@@ -438,4 +438,53 @@ describe('ProjectPeerContributionPage (V5.2 Champion Box Voting)', () => {
     expect(apiMocks.getBoxVotingSummary).not.toHaveBeenCalled()
     expect(screen.queryByText(/Bảng đối chiếu 2 cột/i)).toBeNull()
   })
+
+  it('asks confirmation before discarding unsaved peer edits when clicking refresh', async () => {
+    apiMocks.getPeerRounds.mockResolvedValue({
+      items: [fiveMemberRound],
+      page: 1,
+      pageSize: 20,
+      totalCount: 1,
+      totalPages: 1,
+    })
+    apiMocks.getMyPeerEvaluation.mockResolvedValue({
+      roundId: 50,
+      status: 'NOT_STARTED',
+      submission: null,
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/project/peer-contribution']}>
+        <AuthSessionContext.Provider value={makeAuth(['STUDENT'], 10)}>
+          <StudentJourneyContext.Provider value={makeJourney(77, 10)}>
+            <ProjectPeerContributionPage />
+          </StudentJourneyContext.Provider>
+        </AuthSessionContext.Provider>
+      </MemoryRouter>,
+    )
+
+    await screen.findByText('Đánh giá chéo Mốc 4')
+    expect(apiMocks.getPeerRounds).toHaveBeenCalledTimes(1)
+
+    // Modify draft locally without saving
+    fireEvent.click(screen.getByRole('button', { name: 'Chia đều nháp' }))
+    expect(screen.getByText('100/100')).toBeTruthy()
+
+    // Clicking refresh should warn instead of silently discarding edits
+    fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }))
+    expect(await screen.findByText('Tải lại dữ liệu và bỏ thay đổi chưa lưu?')).toBeTruthy()
+    expect(apiMocks.getPeerRounds).toHaveBeenCalledTimes(1)
+
+    // Canceling keeps local draft intact
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }))
+    expect(screen.getByText('100/100')).toBeTruthy()
+    expect(apiMocks.getPeerRounds).toHaveBeenCalledTimes(1)
+
+    // Confirming reloads fresh server state
+    fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Tải lại' }))
+    await waitFor(() => {
+      expect(apiMocks.getPeerRounds).toHaveBeenCalledTimes(2)
+    })
+  })
 })

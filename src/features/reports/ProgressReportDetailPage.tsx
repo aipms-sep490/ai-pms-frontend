@@ -20,6 +20,7 @@ import { ReportEvidenceBundlePanel, type ReportFileAnnotationItem } from './Repo
 import { WeeklyFocusComparisonCard } from './components/WeeklyFocusComparisonCard'
 import { ReportAiSummary } from '../ai/components/ReportAiSummary'
 import { HistoryTimeline } from '../../components/ui/HistoryTimeline'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import { env } from '../../app/config/env'
 import { resolveMajorDisplayName } from '../../shared/major-labels'
 import type { PagedResult } from '../../types/backend'
@@ -92,11 +93,11 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
   const canCreate = actor === 'student' && createReportCap?.allowed === true
   const canCreateInCreateMode = create && canCreate
   const createReportBlockedMessage = project.status === 'FINAL_SUBMISSION'
-    ? 'Đồ án đã khóa bàn giao cuối kỳ (FINAL_SUBMISSION) nên tạm khóa tạo báo cáo tiến độ mới. Nếu cần tiếp tục thực hiện, Khoa/Bộ môn cần mở lại hồ sơ (Reopen) tại trang Gói bàn giao cuối.'
+    ? 'Đồ án đã khóa bàn giao cuối kỳ nên tạm khóa tạo báo cáo tiến độ mới. Nếu cần tiếp tục thực hiện, Khoa/Bộ môn cần mở lại hồ sơ tại trang Bàn giao cuối kỳ.'
     : project.status === 'COMPLETED' || project.status === 'ARCHIVED'
       ? 'Đồ án đã kết thúc giai đoạn thực hiện nên không thể tạo báo cáo tiến độ mới.'
       : readOnly || project.status !== 'ACTIVE' || createReportCap?.reasons.includes('PROJECT_NOT_ACTIVE')
-        ? 'Đồ án hiện chưa ở trạng thái Đang thực hiện (ACTIVE) nên chưa thể tạo báo cáo tiến độ mới.'
+        ? 'Đồ án hiện chưa ở trạng thái Đang thực hiện nên chưa thể tạo báo cáo tiến độ mới.'
         : 'Bạn chưa thể tạo báo cáo tiến độ cho đồ án này.'
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -369,7 +370,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
     return (
       <section
         id="report-feedback-section"
-        className={`report-panel report-feedback${compact ? ' report-feedback--dock' : ''}`}
+        className={`ui-tactile-card report-panel report-feedback${compact ? ' report-feedback--dock' : ''}`}
         aria-labelledby="feedback-title"
       >
         <div className="report-section-heading">
@@ -533,14 +534,13 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                           {stText}
                         </span>
                       </div>
-                      <button
-                        type="button"
+                      <IconActionButton
+                        icon="open_in_new"
+                        label="Mở tệp tại vị trí cần sửa"
+                        tone="primary"
+                        size="sm"
                         onClick={() => openAnnotatedReportFile(ann.targetId, ann.id)}
-                        className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-primary-subtle px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/15"
-                      >
-                        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">open_in_new</span>
-                        <span>Mở file tại vị trí sửa</span>
-                      </button>
+                      />
                     </div>
                     {ann.quoteText && (
                       <blockquote className="rounded border-l-2 border-hairline bg-canvas/70 px-2 py-1 italic text-ink-muted line-clamp-2">
@@ -628,10 +628,10 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
       ) : (
         <>
           {report && (
-            <div className="report-detail-banner">
+            <div className="ui-command-hero report-detail-banner">
               <div className="report-detail-banner-main">
                 <div className="report-detail-banner-pills">
-                  <span className="report-eyebrow workspace-kicker">
+                  <span className="ui-code-pill">
                     {reportTypeLabels[report.reportType]}
                   </span>
                   <ReportBadge status={report.status} />
@@ -689,18 +689,16 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                   </button>
                 )}
                 {!create && (
-                  <button
-                    type="button"
-                    className="report-button report-button--secondary report-btn-compact"
+                  <IconActionButton
+                    icon="refresh"
+                    label="Tải lại trạng thái"
+                    bordered
                     disabled={busy || hasUnsavedChanges}
                     onClick={() => {
                       setError('')
                       setRevision((value) => value + 1)
                     }}
-                  >
-                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
-                    <span>Tải lại trạng thái</span>
-                  </button>
+                  />
                 )}
               </div>
             </div>
@@ -724,7 +722,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                 />
               ) : (
                 report && (
-                  <article className="report-panel report-reading">
+                  <article className="ui-tactile-card report-panel report-reading">
                     <div className="report-reading-head">
                       <div>
                         <h2>Nội dung báo cáo</h2>
@@ -860,7 +858,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                 </>
               ) : (
                 <>
-                  <section className="report-panel report-action-panel">
+                  <section className="ui-tactile-card report-panel report-action-panel">
                     <h2>{report?.status === 'DRAFT' || create ? 'Trước khi nộp' : 'Trạng thái báo cáo'}</h2>
                     {create ? (
                       <>

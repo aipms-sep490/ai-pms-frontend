@@ -22,7 +22,7 @@ export function TeamEligibilitySummary({
   }
 
   return (
-    <section className={`rounded-xl border p-5 ${pass ? 'border-hairline border-l-4 border-l-status-success-text bg-card shadow-xs' : 'border-status-warning-border bg-status-warning-bg'}`}>
+    <section className={`ui-tactile-card p-5 ${pass ? '' : 'border-status-warning-border bg-status-warning-bg'}`}>
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
         <div className="flex gap-3">
           <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border ${pass ? 'border-status-success-border bg-status-success-bg text-status-success-text' : 'border-status-warning-border bg-status-warning-bg text-status-warning-text'}`}>

@@ -1,12 +1,13 @@
 import { dateTimeLabel } from '../execution/execution-utils'
 import { Avatar } from '../../components/ui/Avatar'
+import { BackLink } from '../../components/ui/BackLink'
 import { Button } from '../../components/ui/Button'
 import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal'
+import { EChart, type FusionChartOption } from '../../components/charts/EChart'
 import { FilterToolbar } from '../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import { InlineAlert } from '../../components/ui/InlineAlert'
 import { Modal } from '../../components/ui/Modal'
-import { StatTileRow } from '../../components/ui/StatTileRow'
-import { WorkspacePage } from '../../components/ui/WorkspacePage'
 import { ListLoading } from '../../components/ui/ListLoading'
 import { useActionConfirmation } from '../../components/ui/useActionConfirmation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -23,6 +24,13 @@ import { ContributionFairnessPanel } from '../ai-suite/ContributionFairnessPanel
 import { ProjectHubContainer } from '../projects/components/ProjectHubContainer'
 
 type MemberSort = 'score_desc' | 'tasks_desc' | 'evidence_desc' | 'name_asc'
+type ContributionChartMetric = 'activityScore' | 'completedTasks' | 'teamSharePercent'
+
+function readCssToken(name: string): string | undefined {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return undefined
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+  return value || undefined
+}
 
 export function ProjectContributionsPage() {
   const { requestConfirmation, confirmationDialog } = useActionConfirmation()
@@ -38,6 +46,7 @@ export function ProjectContributionsPage() {
   const [page, setPage] = useState(1)
   const [memberSearch, setMemberSearch] = useState('')
   const [memberSort, setMemberSort] = useState<MemberSort>('score_desc')
+  const [chartMetric, setChartMetric] = useState<ContributionChartMetric>('activityScore')
   const [summary, setSummary] = useState<ContributionSummary | null>(null)
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null)
   const [evidencePage, setEvidencePage] = useState(1)
@@ -50,6 +59,22 @@ export function ProjectContributionsPage() {
   const [evidenceError, setEvidenceError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() => (
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false
+  ))
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const onChange = (event: MediaQueryListEvent) => setPrefersReducedMotion(event.matches)
+    if (typeof mediaQuery.addEventListener === 'function') {
+      mediaQuery.addEventListener('change', onChange)
+      return () => mediaQuery.removeEventListener('change', onChange)
+    }
+    return undefined
+  }, [])
 
   const load = useCallback(async () => {
     if (!projectId) { setLoading(false); return }
@@ -134,6 +159,170 @@ export function ProjectContributionsPage() {
     })
   }, [summary, memberSearch, memberSort])
 
+  const hasTeamShareData = useMemo(
+    () => (summary?.members ?? []).some((m) => m.teamSharePercent != null),
+    [summary],
+  )
+  const effectiveChartMetric: ContributionChartMetric =
+    chartMetric === 'teamSharePercent' && !hasTeamShareData ? 'activityScore' : chartMetric
+
+  const chartMembers = useMemo(() => {
+    const list = summary?.members ?? []
+    const scoped = effectiveChartMetric === 'teamSharePercent'
+      ? list.filter((m) => m.teamSharePercent != null)
+      : list
+    return [...scoped].sort((a, b) => {
+      if (effectiveChartMetric === 'completedTasks') {
+        return b.completedTasks - a.completedTasks || b.activityScore - a.activityScore
+      }
+      if (effectiveChartMetric === 'teamSharePercent') {
+        return (b.teamSharePercent ?? -1) - (a.teamSharePercent ?? -1) || b.activityScore - a.activityScore
+      }
+      return b.activityScore - a.activityScore || b.evidenceCount - a.evidenceCount
+    })
+  }, [summary, effectiveChartMetric])
+
+  const missingTeamShareCount = effectiveChartMetric === 'teamSharePercent'
+    ? (summary?.members.length ?? 0) - chartMembers.length
+    : 0
+
+  const chartMetricMeta = useMemo(() => {
+    if (effectiveChartMetric === 'completedTasks') {
+      return {
+        label: 'Công việc hoàn tất',
+        unit: ' việc',
+        max: undefined as number | undefined,
+      }
+    }
+    if (effectiveChartMetric === 'teamSharePercent') {
+      return {
+        label: 'Tỷ trọng nhóm (%)',
+        unit: '%',
+        max: 100 as number | undefined,
+      }
+    }
+    return {
+      label: 'Điểm hoạt động',
+      unit: ' điểm',
+      max: undefined as number | undefined,
+    }
+  }, [effectiveChartMetric])
+
+  const contributionChartOption = useMemo<FusionChartOption>(() => {
+    const primaryColor = readCssToken('--color-primary')
+    const emeraldColor = readCssToken('--color-academic-emerald')
+    const inkColor = readCssToken('--color-ink')
+    const mutedColor = readCssToken('--color-ink-muted')
+    const hairlineColor = readCssToken('--color-hairline')
+    const cardColor = readCssToken('--color-card')
+    const ordered = [...chartMembers].reverse()
+    const labels = ordered.map((m) => m.displayName)
+    const values = ordered.map((m) => {
+      if (effectiveChartMetric === 'completedTasks') return m.completedTasks
+      if (effectiveChartMetric === 'teamSharePercent') {
+        return m.teamSharePercent != null ? Number(m.teamSharePercent.toFixed(1)) : null
+      }
+      return m.activityScore
+    })
+    const barColor = effectiveChartMetric === 'completedTasks' ? emeraldColor : primaryColor
+
+    return {
+      animation: !prefersReducedMotion,
+      animationDuration: prefersReducedMotion ? 0 : 360,
+      grid: {
+        left: 16,
+        right: 48,
+        top: 12,
+        bottom: 12,
+        outerBoundsMode: 'same',
+        outerBoundsContain: 'axisLabel',
+      },
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+        confine: true,
+        renderMode: 'richText',
+        backgroundColor: cardColor,
+        borderColor: hairlineColor,
+        borderWidth: 1,
+        textStyle: {
+          color: inkColor,
+          fontSize: 13,
+        },
+        formatter: (params: unknown) => {
+          const list = Array.isArray(params) ? params : [params]
+          const first = list[0] as { dataIndex?: number } | undefined
+          const idx = typeof first?.dataIndex === 'number' ? first.dataIndex : -1
+          const member = ordered[idx]
+          if (!member) return ''
+          const lines = [
+            member.displayName,
+            `Điểm hoạt động: ${member.activityScore}`,
+            `Công việc hoàn tất: ${member.completedTasks}/${member.assignedTasks}`,
+            `Tổng chứng cứ: ${member.evidenceCount}`,
+          ]
+          if (member.teamSharePercent != null) {
+            lines.push(`Tỷ trọng nhóm: ${member.teamSharePercent.toFixed(1)}%`)
+          }
+          return lines.join('\n')
+        },
+      },
+      xAxis: {
+        type: 'value',
+        max: chartMetricMeta.max,
+        minInterval: effectiveChartMetric === 'completedTasks' ? 1 : undefined,
+        axisLabel: {
+          color: mutedColor,
+          fontSize: 12,
+          formatter: effectiveChartMetric === 'teamSharePercent' ? '{value}%' : '{value}',
+        },
+        splitLine: {
+          lineStyle: {
+            color: hairlineColor,
+            type: 'dashed',
+          },
+        },
+      },
+      yAxis: {
+        type: 'category',
+        data: labels,
+        axisLine: { show: false },
+        axisTick: { show: false },
+        axisLabel: {
+          color: inkColor,
+          fontSize: 13,
+          fontWeight: 600,
+          width: 168,
+          overflow: 'truncate',
+        },
+      },
+      series: [
+        {
+          name: chartMetricMeta.label,
+          type: 'bar',
+          data: values,
+          barMaxWidth: 22,
+          itemStyle: {
+            color: barColor,
+            borderRadius: [0, 8, 8, 0],
+          },
+          label: {
+            show: true,
+            position: 'right',
+            color: inkColor,
+            fontSize: 12,
+            fontWeight: 600,
+            formatter: (params: unknown) => {
+              const p = params as { value?: number | null }
+              if (typeof p?.value !== 'number') return ''
+              return effectiveChartMetric === 'teamSharePercent' ? `${p.value}%` : String(p.value)
+            },
+          },
+        },
+      ],
+    }
+  }, [chartMembers, effectiveChartMetric, chartMetricMeta, prefersReducedMotion])
+
   const filteredEvidence = useMemo(() => {
     const needle = evidenceSearch.trim().toLowerCase()
     if (!needle) return evidence
@@ -184,34 +373,54 @@ export function ProjectContributionsPage() {
   const isDepartmentRoute = location.pathname.startsWith('/department/')
   const isSupervisorRoute = location.pathname.startsWith('/supervisor/')
   const isMentorRoute = location.pathname.startsWith('/mentor/')
-  const projectEyebrow = journey.project?.code && !isDepartmentRoute && !isSupervisorRoute && !isMentorRoute ? `Theo dõi đóng góp · ${journey.project.code}` : 'Theo dõi đóng góp'
+  const projectCodePill = journey.project?.code && !isDepartmentRoute && !isSupervisorRoute && !isMentorRoute ? journey.project.code : null
   const backTo = Number.isInteger(routeId) && routeId > 0
     ? (isDepartmentRoute ? '/department/portfolio' : isSupervisorRoute ? `/supervisor/projects/${routeId}/workspace` : isMentorRoute ? `/mentor/workspace` : role === 'department' || role === 'admin' ? '/department/portfolio' : `/supervisor/projects/${routeId}/workspace`)
     : undefined
   const backLabel = isDepartmentRoute || (!isSupervisorRoute && !isMentorRoute && (role === 'department' || role === 'admin')) ? 'Danh mục đồ án' : 'Tổng quan đồ án'
+  const dataStatusCaption = summary?.snapshotAt
+    ? `Lưu lúc ${formatDate(summary.snapshotAt)}`
+    : ({ SUFFICIENT: 'Đủ dữ liệu đối chiếu', INSUFFICIENT_DATA: 'Chưa đủ dữ liệu' }[summary?.dataStatus ?? ''] ?? 'Dữ liệu trực tiếp')
 
   return (
-    <WorkspacePage
-      className="space-y-5"
-      title="Đóng góp của thành viên"
-      eyebrow={projectEyebrow}
-      backTo={backTo}
-      backLabel={backLabel}
-      description="Theo dõi hoạt động và mở từng chứng cứ do hệ thống ghi nhận. Chỉ số hoạt động hỗ trợ đối chiếu, không thay thế điểm học phần."
-      action={summary ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" icon="refresh" aria-label="Làm mới" disabled={loading} onClick={() => void load()} />
-          <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>
-            Xuất báo cáo (CSV)
-          </Button>
-          {canSnapshot && (
-            <Button variant="primary" size="sm" disabled={busy} onClick={() => void rebuild()}>
-              {busy ? 'Đang tạo…' : 'Lưu bản tổng hợp'}
-            </Button>
+    <div className="workspace-page workspace-flat workspace-page--wide space-y-5">
+      <header className="ui-canvas-header">
+        <div className="ui-canvas-header__left">
+          {backTo && (
+            <BackLink fallback={backTo} exact className="inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-ink-muted hover:text-primary hover:underline">
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
+              <span>{backLabel}</span>
+            </BackLink>
           )}
+          <div className="ui-canvas-header__meta">
+            <span>Tổng hợp đóng góp &amp; Minh chứng</span>
+            {projectCodePill && <span className="ui-code-pill">{projectCodePill}</span>}
+          </div>
+          <h1 className="ui-canvas-header__title">Đóng góp của thành viên</h1>
+          <p className="text-sm text-ink-muted">
+            Theo dõi hoạt động và đối chiếu từng chứng cứ do hệ thống ghi nhận. Chỉ số hoạt động chỉ hỗ trợ tham khảo, không thay thế điểm học phần.
+          </p>
         </div>
-      ) : undefined}
-    >
+        {summary && (
+          <div className="ui-canvas-header__actions">
+            <IconActionButton
+              icon="refresh"
+              label="Làm mới"
+              bordered
+              disabled={loading}
+              onClick={() => void load()}
+            />
+            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>
+              Xuất báo cáo (CSV)
+            </Button>
+            {canSnapshot && (
+              <Button variant="primary" size="sm" disabled={busy} onClick={() => void rebuild()}>
+                {busy ? 'Đang tạo…' : 'Lưu bản tổng hợp'}
+              </Button>
+            )}
+          </div>
+        )}
+      </header>
       {confirmationDialog}
       {error && (
         <InlineAlert
@@ -222,24 +431,34 @@ export function ProjectContributionsPage() {
         </InlineAlert>
       )}
       {loading && <ListLoading label="Đang tải dữ liệu đóng góp…" />}
-      {!loading && !projectId && <div className="rounded-lg border border-hairline bg-card p-5 text-sm text-ink-muted">Không tìm thấy đồ án để xem đóng góp.</div>}
+      {!loading && !projectId && <div className="ui-tactile-card ui-empty-calm">Không tìm thấy đồ án để xem đóng góp.</div>}
 
       {!loading && summary && (
         <>
-          <StatTileRow
-            tiles={[
-              { icon: 'groups', label: 'Thành viên', value: summary.totalCount, caption: snapshot ? 'Bản tổng hợp đã lưu' : 'Dữ liệu hiện tại', hero: true },
-              { icon: 'task_alt', label: 'Công việc hoàn tất', value: `${completedTasks}/${assignedTasks}`, caption: 'Theo nhiệm vụ được giao', tone: 'success' },
-              { icon: 'fact_check', label: 'Tổng chứng cứ', value: totalEvidence, caption: 'Ghi nhận trong trang hiện tại', tone: 'info' },
-              {
-                icon: 'donut_large',
-                label: 'Tỷ lệ hoàn thành việc',
-                value: completionRate,
-                caption: summary.snapshotAt ? `Lưu lúc ${formatDate(summary.snapshotAt)}` : ({ SUFFICIENT: 'Đủ dữ liệu đối chiếu', INSUFFICIENT_DATA: 'Chưa đủ dữ liệu' }[summary.dataStatus] ?? 'Dữ liệu trực tiếp'),
-                tone: summary.dataStatus === 'INSUFFICIENT_DATA' ? 'warning' : 'neutral',
-              },
-            ]}
-          />
+          <section className="ui-command-hero py-4" aria-label="Tổng quan chỉ số đóng góp">
+            <div className="grid grid-cols-2 divide-hairline md:grid-cols-4 md:divide-x">
+              <div className="ws-metric-strip__item" data-tone="primary">
+                <span className="ws-metric-strip__label">Thành viên</span>
+                <span className="ws-metric-strip__value">{summary.totalCount}</span>
+                <span className="ws-metric-strip__sub">{snapshot ? 'Bản tổng hợp đã lưu' : 'Dữ liệu hiện tại'}</span>
+              </div>
+              <div className="ws-metric-strip__item" data-tone="success">
+                <span className="ws-metric-strip__label">Công việc hoàn tất</span>
+                <span className="ws-metric-strip__value">{completedTasks}/{assignedTasks}</span>
+                <span className="ws-metric-strip__sub">Theo nhiệm vụ được giao</span>
+              </div>
+              <div className="ws-metric-strip__item" data-tone="primary">
+                <span className="ws-metric-strip__label">Tổng chứng cứ</span>
+                <span className="ws-metric-strip__value">{totalEvidence}</span>
+                <span className="ws-metric-strip__sub">Ghi nhận trong trang hiện tại</span>
+              </div>
+              <div className="ws-metric-strip__item" data-tone={summary.dataStatus === 'INSUFFICIENT_DATA' ? 'warning' : undefined}>
+                <span className="ws-metric-strip__label">Tỷ lệ hoàn thành việc</span>
+                <span className="ws-metric-strip__value">{completionRate}</span>
+                <span className="ws-metric-strip__sub">{dataStatusCaption}</span>
+              </div>
+            </div>
+          </section>
 
           {summary.dataStatus === 'INSUFFICIENT_DATA' && (
             <InlineAlert tone="warning">
@@ -247,7 +466,67 @@ export function ProjectContributionsPage() {
             </InlineAlert>
           )}
 
-          <section className="overflow-hidden rounded-lg border border-hairline bg-card" aria-labelledby="contribution-members-heading">
+          {/* Real Apache ECharts 6 Horizontal Breakdown Chart */}
+          <section className="ui-tactile-card overflow-hidden" aria-labelledby="contribution-chart-heading">
+            <div className="ui-sheet__bar">
+              <div className="min-w-0">
+                <h2 id="contribution-chart-heading" className="ui-sheet__title">
+                  Biểu đồ phân bổ đóng góp nhóm
+                </h2>
+                <p className="mt-0.5 text-xs text-ink-muted">
+                  Trực quan hóa trực tiếp từ dữ liệu hệ thống ({chartMembers.length}/{summary.members.length} thành viên) · Di chuột để xem chi tiết từng chỉ số.
+                  {missingTeamShareCount > 0 && ` Đang ẩn ${missingTeamShareCount} thành viên chưa có dữ liệu tỷ trọng nhóm.`}
+                </p>
+              </div>
+              {summary.members.length > 0 && (
+                <div className="ws-toolbar__segments" role="group" aria-label="Chọn chỉ số biểu đồ đóng góp">
+                  <button
+                    type="button"
+                    className="ws-toolbar__segment"
+                    aria-pressed={effectiveChartMetric === 'activityScore'}
+                    onClick={() => setChartMetric('activityScore')}
+                  >
+                    Điểm hoạt động
+                  </button>
+                  <button
+                    type="button"
+                    className="ws-toolbar__segment"
+                    aria-pressed={effectiveChartMetric === 'completedTasks'}
+                    onClick={() => setChartMetric('completedTasks')}
+                  >
+                    Công việc hoàn tất
+                  </button>
+                  {hasTeamShareData && (
+                    <button
+                      type="button"
+                      className="ws-toolbar__segment"
+                      aria-pressed={effectiveChartMetric === 'teamSharePercent'}
+                      onClick={() => setChartMetric('teamSharePercent')}
+                    >
+                      Tỷ trọng nhóm (%)
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+            <div className="ui-sheet__body">
+              {chartMembers.length === 0 ? (
+                <div className="ui-empty-calm py-8">
+                  <span className="material-symbols-outlined" aria-hidden="true">bar_chart</span>
+                  <p className="text-sm text-ink-muted">Chưa có dữ liệu thành viên để hiển thị biểu đồ đóng góp.</p>
+                </div>
+              ) : (
+                <EChart
+                  option={contributionChartOption}
+                  height={Math.max(196, Math.min(340, chartMembers.length * 44 + 52))}
+                  ariaLabel={`Biểu đồ phân bổ đóng góp thành viên theo ${chartMetricMeta.label}`}
+                  notMerge
+                />
+              )}
+            </div>
+          </section>
+
+          <section className="ui-tactile-card overflow-hidden" aria-labelledby="contribution-members-heading">
             <h2 id="contribution-members-heading" className="sr-only">Hoạt động theo thành viên</h2>
 
             <FilterToolbar
@@ -288,7 +567,7 @@ export function ProjectContributionsPage() {
                 {filteredMembers.map(member => {
                   const pct = member.assignedTasks > 0 ? Math.round((member.completedTasks / member.assignedTasks) * 100) : null
                   return (
-                    <li key={member.userId} className={`grid gap-4 px-5 py-4 transition-colors lg:grid-cols-[minmax(210px,1.05fr)_minmax(0,1.8fr)_168px] lg:items-center ${selectedUserId === member.userId ? 'bg-primary-subtle/60' : 'hover:bg-canvas/75'}`}>
+                    <li key={member.userId} className={`grid gap-4 px-5 py-4 transition-colors lg:grid-cols-[minmax(210px,1.05fr)_minmax(0,1.95fr)_auto] lg:items-center ${selectedUserId === member.userId ? 'bg-primary-subtle/60' : 'hover:bg-canvas/75'}`}>
                       <div className="flex min-w-0 items-center gap-3">
                         <Avatar name={member.displayName} size="md" shape="circle" />
                         <div className="min-w-0 flex-1">
@@ -329,18 +608,16 @@ export function ProjectContributionsPage() {
                         <ContributionStat label="Tệp" value={member.uploadedFiles} active={member.uploadedFiles > 0} />
                         <ContributionStat label="Hoạt động" value={member.activityScore} active={member.activityScore > 0} highlight />
                       </div>
-                      <button
-                        type="button"
-                        aria-label="Xem chứng cứ"
-                        title={`Xem ${member.evidenceCount} chứng cứ của ${member.displayName}`}
-                        className="inline-flex min-h-10 w-full shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-lg border border-hairline bg-card px-3.5 text-xs font-semibold text-ink-soft transition-colors hover:border-primary/40 hover:bg-primary-subtle hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                        onClick={() => { setSelectedUserId(member.userId); setEvidencePage(1); setSourceType(''); setEvidenceSearch(''); setEvidenceError(null) }}
-                      >
-                        <span>Xem chứng cứ</span>
-                        <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-primary-subtle px-2 py-0.5 font-mono text-xs font-bold text-primary">
-                          {member.evidenceCount}
-                        </span>
-                      </button>
+                      <div className="ui-icon-group">
+                        <IconActionButton
+                          icon="fact_check"
+                          label="Xem chứng cứ"
+                          tone="primary"
+                          bordered
+                          badgeCount={member.evidenceCount}
+                          onClick={() => { setSelectedUserId(member.userId); setEvidencePage(1); setSourceType(''); setEvidenceSearch(''); setEvidenceError(null) }}
+                        />
+                      </div>
                     </li>
                   )
                 })}
@@ -435,34 +712,32 @@ export function ProjectContributionsPage() {
                               {item.credit !== 1 && <span className="mt-0.5 block font-mono text-xs text-ink-muted">Mức đóng góp: {item.credit}</span>}
                             </div>
                             {isFile ? (
-                              <div className="flex items-center gap-1.5">
-                                <button
-                                  type="button"
+                              <div className="ui-icon-group">
+                                <IconActionButton
+                                  icon="visibility"
+                                  label="Xem trước"
+                                  tone="primary"
+                                  size="sm"
                                   onClick={() => setPreviewEvidenceFile({ id: item.sourceId, fileName: titleText })}
-                                  className="inline-flex min-h-8 items-center gap-1 rounded-md border border-primary/25 bg-primary-subtle px-2 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary/15"
-                                >
-                                  <span className="material-symbols-outlined text-[14px]" aria-hidden="true">visibility</span>
-                                  Xem
-                                </button>
-                                <button
-                                  type="button"
+                                />
+                                <IconActionButton
+                                  icon="download"
+                                  label="Tải xuống"
+                                  size="sm"
                                   onClick={() => void downloadEvidenceFile(item.sourceId, titleText)}
-                                  className="inline-flex min-h-8 items-center gap-1 rounded-md border border-hairline bg-card px-2 py-1 text-xs font-semibold text-ink-soft transition-colors hover:border-primary/35 hover:text-primary"
-                                  title="Tải xuống"
-                                >
-                                  <span className="material-symbols-outlined text-[14px]" aria-hidden="true">download</span>
-                                  Tải
-                                </button>
+                                />
                               </div>
                             ) : href ? (
-                              <Link
-                                to={href}
-                                onClick={() => setSelectedUserId(null)}
-                                className="inline-flex min-h-8 items-center gap-1 rounded-md border border-hairline bg-card px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:border-primary/35 hover:bg-primary-subtle"
-                              >
-                                <span>Mở nguồn</span>
-                                <span className="material-symbols-outlined text-[14px]" aria-hidden="true">open_in_new</span>
-                              </Link>
+                              <div className="ui-icon-group">
+                                <IconActionButton
+                                  icon="open_in_new"
+                                  label="Mở nguồn"
+                                  tone="primary"
+                                  size="sm"
+                                  to={href}
+                                  onClick={() => setSelectedUserId(null)}
+                                />
+                              </div>
                             ) : null}
                           </div>
                         </li>
@@ -504,7 +779,7 @@ export function ProjectContributionsPage() {
           ) : null}
         </>
       )}
-    </WorkspacePage>
+    </div>
   )
 }
 

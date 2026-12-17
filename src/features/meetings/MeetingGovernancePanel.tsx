@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
 import { displayLabel } from '../../components/ui/display-label'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import * as api from '../../services/api/meetings.api'
 import * as governanceApi from '../projects/api/project-governance-api'
 import * as tasksApi from '../../services/api/tasks.api'
@@ -181,7 +181,7 @@ export function MeetingGovernancePanel({ meeting, concurrencyToken, candidates, 
       ])
       setSupersedingDecisionId(null)
       setSupersedeContent('')
-    }, `Đã ghi nhận quyết định thay thế #${originalId} (giữ nguyên chuỗi lịch sử append-only).`)
+    }, `Đã ghi nhận quyết định thay thế #${originalId} (giữ nguyên chuỗi lịch sử bất biến).`)
   }
 
   function handleDueAtChange(val: string) {
@@ -314,7 +314,7 @@ export function MeetingGovernancePanel({ meeting, concurrencyToken, candidates, 
   const isSubmitDisabled = controlsDisabled || !title.trim() || Boolean(dueAtError) || (canCreateTask && createTaskOnSubmit && !selectedMilestoneId && milestones.length > 0)
 
   return (
-    <section className="mtg-panel mtg-padded" aria-labelledby="meeting-governance-title">
+    <section className="ui-tactile-card mtg-panel mtg-padded" aria-labelledby="meeting-governance-title">
       <div className="mtg-section-heading">
         <div>
           <h2 id="meeting-governance-title">Kết luận và công việc sau họp</h2>
@@ -542,12 +542,14 @@ export function MeetingGovernancePanel({ meeting, concurrencyToken, candidates, 
                           ) : (
                             <span className="mtg-help">Đang tải thông tin công việc…</span>
                           )}
-                          <Link
+                          <IconActionButton
+                            icon="open_in_new"
+                            label="Mở công việc"
+                            tone="primary"
+                            size="sm"
                             to={`${routeBase}/tasks/${linkedTaskId}`}
-                            className="mtg-text-button mtg-task-link"
-                          >
-                            Mở công việc
-                          </Link>
+                            className="ml-auto"
+                          />
                         </div>
                       ) : (
                         canCreateTask && mayManageActions && !['DONE', 'CANCELLED'].includes(item.status) && (
@@ -655,9 +657,14 @@ export function MeetingGovernancePanel({ meeting, concurrencyToken, candidates, 
                         </div>
                         {cleanDesc && <p className="mtg-prose">{cleanDesc}</p>}
                         {linkedTaskId && (
-                          <Link to={`${routeBase}/tasks/${linkedTaskId}`} className="mtg-text-button mtg-task-link">
-                            Mở công việc #{linkedTaskId}
-                          </Link>
+                          <IconActionButton
+                            icon="open_in_new"
+                            label={`Mở công việc #${linkedTaskId}`}
+                            tone="primary"
+                            size="sm"
+                            to={`${routeBase}/tasks/${linkedTaskId}`}
+                            className="ml-auto"
+                          />
                         )}
                       </li>
                     )

@@ -12,9 +12,9 @@ import { useTeamManagement } from '../hooks/useTeamManagement'
 import { StudentQualificationCard } from '../../qualifications/components/StudentQualificationCard'
 import { Modal } from '../../../components/ui/Modal'
 import { PageLoading } from '../../../components/ui/PageLoading'
-import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { useEmbeddedWorkspace } from '../../../components/ui/EmbeddedWorkspaceContext'
-import { StatTileRow, WorkspaceTabs } from '../../../components/ui'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
+import { WorkspaceTabs } from '../../../components/ui'
 import { StudentProfileTeamDirectTabs } from '../../projects/components/StudentProfileTeamDirectTabs'
 import { services } from '../../../services/service-gateway'
 import { EligibilityHistoryPanel } from '../components/EligibilityHistoryPanel'
@@ -208,54 +208,76 @@ export function TeamManagementPage() {
   const pendingInviteCount = sentInvitations.filter(i => i.status === 'PENDING').length + receivedInvitations.filter(i => i.status === 'PENDING').length
   const effectiveTab = activeTab === 'invitations' && !showInvitationsTab ? 'roster' : activeTab
 
+  const headerActions = (
+    <div className="flex flex-wrap items-center gap-2">
+      {!team && permissions.canCreateTeam && (
+        <button
+          type="button"
+          onClick={() => setIsCreateModalOpen(true)}
+          className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white shadow-primary transition-colors hover:bg-primary-hover"
+        >
+          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add_circle</span>
+          <span>Thành lập Nhóm Mới</span>
+        </button>
+      )}
+      {team && permissions.canEditTeam && (
+        <IconActionButton
+          icon="edit"
+          label="Chỉnh sửa nhóm"
+          tone="primary"
+          bordered
+          onClick={() => setIsUpdateModalOpen(true)}
+        />
+      )}
+      {team && canDisbandTeam && (
+        <button
+          type="button"
+          onClick={() => setIsDisbandConfirmOpen(true)}
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-status-error-border bg-card px-3.5 py-2 text-xs font-semibold text-status-error-text transition-colors hover:bg-status-error-bg"
+        >
+          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">delete_forever</span>
+          <span>Giải tán nhóm</span>
+        </button>
+      )}
+      {team && permissions.canLeave && (
+        <button
+          type="button"
+          onClick={() => setIsLeaveConfirmOpen(true)}
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3.5 py-2 text-xs font-semibold text-ink-muted transition-colors hover:border-status-error-border hover:bg-status-error-bg hover:text-status-error-text"
+        >
+          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">logout</span>
+          <span>Rời nhóm</span>
+        </button>
+      )}
+    </div>
+  )
+
   return (
-    <WorkspacePage
-      size="wide"
-      className="space-y-5"
-      title="Thành viên nhóm"
-      eyebrow="Khởi tạo và quản trị nhóm"
-      description={`Học kỳ: ${semester?.name ?? 'Chưa xác định'} • Sinh viên: ${profile?.fullName ?? 'Sinh viên'}${profile?.studentCode ? ` (${profile.studentCode})` : ''}`}
-      identity={!isEmbedded ? <StudentProfileTeamDirectTabs /> : undefined}
-      action={
+    <div className={`${isEmbedded ? 'space-y-5' : 'workspace-page workspace-flat workspace-page--wide space-y-5'}`}>
+      {!isEmbedded ? (
         <>
-          {!team && permissions.canCreateTeam && (
-            <button
-              type="button"
-              onClick={() => setIsCreateModalOpen(true)}
-              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-xs font-bold text-white shadow-primary transition-colors hover:bg-primary-hover"
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add_circle</span>
-              Thành lập Nhóm Mới
-            </button>
-          )}
-          {team && permissions.canEditTeam && (
-            <button type="button" onClick={() => setIsUpdateModalOpen(true)} className="inline-flex min-h-11 items-center rounded-lg border border-hairline bg-card px-3.5 py-2 text-xs font-semibold text-ink-soft transition-colors hover:border-primary hover:bg-primary-subtle hover:text-primary">
-              Chỉnh sửa nhóm
-            </button>
-          )}
-          {team && canDisbandTeam && (
-            <button
-              type="button"
-              onClick={() => setIsDisbandConfirmOpen(true)}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-status-error-border bg-card px-3.5 py-2 text-xs font-semibold text-status-error-text transition-colors hover:bg-status-error-bg"
-            >
-              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">delete_forever</span>
-              Giải tán nhóm
-            </button>
-          )}
-          {team && permissions.canLeave && (
-            <button
-              type="button"
-              onClick={() => setIsLeaveConfirmOpen(true)}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3.5 py-2 text-xs font-semibold text-ink-muted transition-colors hover:border-status-error-border hover:bg-status-error-bg hover:text-status-error-text"
-            >
-              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">logout</span>
-              Rời nhóm
-            </button>
-          )}
+          <header className="ui-canvas-header">
+            <div className="ui-canvas-header__left">
+              <div className="ui-canvas-header__meta">
+                <span>Khởi tạo và quản trị nhóm</span>
+                <span aria-hidden="true">·</span>
+                <span>Học kỳ: {semester?.name ?? 'Chưa xác định'}</span>
+                {profile?.studentCode && <span className="ui-code-pill">{profile.studentCode}</span>}
+              </div>
+              <h1 className="ui-canvas-header__title">Thành viên nhóm</h1>
+              <p className="text-sm text-ink-muted">
+                Sinh viên: {profile?.fullName ?? 'Sinh viên'}{profile?.studentCode ? ` (${profile.studentCode})` : ''}
+              </p>
+            </div>
+            <div className="ui-canvas-header__actions">{headerActions}</div>
+          </header>
+          <StudentProfileTeamDirectTabs />
         </>
-      }
-    >
+      ) : (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {headerActions}
+        </div>
+      )}
       {/* Toast Feedback */}
       {toastMessage && (
         <div
@@ -314,7 +336,7 @@ export function TeamManagementPage() {
             </div>
           )}
           {!rosterLocked && <StudentQualificationCard key={currentUserId} onSubmitted={management.refreshAll} />}
-          <div className="flex flex-col items-center gap-4 rounded-xl border border-hairline bg-card p-8 text-center">
+          <div className="ui-tactile-card flex flex-col items-center gap-4 p-8 text-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-primary-subtle text-primary">
               <span className="material-symbols-outlined text-[36px]" aria-hidden="true">group_add</span>
             </div>
@@ -372,39 +394,70 @@ export function TeamManagementPage() {
       ) : (
         /* When Student HAS A TEAM */
         <div className="flex flex-col gap-5">
-          {/* Compact Team Identity Bar (metrics live in StatTileRow below to avoid duplication) */}
-          <div className="flex flex-col justify-between gap-3 rounded-xl border border-hairline bg-card px-5 py-4 shadow-xs md:flex-row md:items-center">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="rounded-lg border border-primary/20 bg-primary-subtle px-2.5 py-0.5 font-mono text-xs font-bold text-primary">
-                  {team.code}
-                </span>
-                <h2 className="text-lg font-bold text-ink">{team.name}</h2>
+          {/* Unified Sunlit Command Card: Team Identity + 4 Crisp Metrics */}
+          <section className="ui-command-hero" aria-label="Thông tin và chỉ số nhóm">
+            <div className="flex flex-col justify-between gap-4 px-6 pt-5 pb-4 md:flex-row md:items-center">
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="ui-code-pill">{team.code}</span>
+                  <h2 className="font-heading text-lg font-bold text-ink">{team.name}</h2>
+                </div>
+                {team.description && (
+                  <p className="max-w-3xl text-sm text-ink-soft">{team.description}</p>
+                )}
+                {rosterLocked && <p className="text-sm text-ink-muted">Danh sách thành viên đã được chốt theo hồ sơ đồ án.</p>}
+                {isN1ClosedReadOnly && (
+                  <p role="status" className="text-xs font-medium text-status-warning-text">
+                    Hết hạn đăng ký (N1) — Nhóm đang ở chế độ chỉ đọc; liên hệ Khoa nếu cần hỗ trợ ngoại lệ.
+                  </p>
+                )}
               </div>
-              {team.description && (
-                <p className="mt-1 max-w-3xl text-xs text-ink-muted">{team.description}</p>
-              )}
-              {rosterLocked && <p className="mt-1 text-xs text-ink-muted">Danh sách thành viên đã được chốt theo hồ sơ đồ án.</p>}
-              {isN1ClosedReadOnly && (
-                <p role="status" className="mt-1 text-xs font-medium text-status-warning-text">
-                  Hết hạn đăng ký (N1) — Nhóm đang ở chế độ chỉ đọc; liên hệ Khoa nếu cần hỗ trợ ngoại lệ.
-                </p>
+
+              {!rosterLocked && team.eligibility.canRegister && permissions.canCreateProjectDraft && (
+                <div className="flex shrink-0 items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/project/source')}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-white shadow-primary transition-colors hover:bg-primary-hover"
+                  >
+                    <span>Đăng ký đề tài</span>
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+                  </button>
+                </div>
               )}
             </div>
 
-            {!rosterLocked && team.eligibility.canRegister && permissions.canCreateProjectDraft && (
-              <div className="flex shrink-0 items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => navigate('/project/source')}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-bold text-white transition-colors hover:bg-primary-hover"
-                >
-                  Đăng ký đề tài
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
-                </button>
+            <div className="grid grid-cols-2 border-t border-hairline/80 py-3.5 md:grid-cols-4">
+              <div className="ws-metric-strip__item" data-tone="primary">
+                <span className="ws-metric-strip__label">Sĩ số nhóm</span>
+                <span className="ws-metric-strip__value">{team.members.length} / {maxTeamSize ?? '—'}</span>
+                <span className="ws-metric-strip__sub">{team.members.length} / {maxTeamSize ?? '—'} thành viên</span>
               </div>
-            )}
-          </div>
+              <div className="ws-metric-strip__item">
+                <span className="ws-metric-strip__label">Hình thức đồ án</span>
+                <span className="ws-metric-strip__value text-lg">
+                  {team.academicScope?.projectMode === 'INTERDISCIPLINARY' ? 'Liên ngành' : 'Đơn ngành'}
+                </span>
+                <span className="ws-metric-strip__sub">
+                  {team.academicScope?.requirements?.length ? `${team.academicScope.requirements.length} chuyên ngành tham gia` : 'Theo cấu hình kỳ đồ án'}
+                </span>
+              </div>
+              <div className="ws-metric-strip__item" data-tone={pendingInviteCount > 0 ? 'warning' : undefined}>
+                <span className="ws-metric-strip__label">Lời mời đang chờ</span>
+                <span className="ws-metric-strip__value">{pendingInviteCount}</span>
+                <span className="ws-metric-strip__sub">{rosterLocked ? 'Danh sách thành viên đã chốt' : 'Lời mời gửi đi & nhận được'}</span>
+              </div>
+              <div className="ws-metric-strip__item" data-tone={team.status === 'ELIGIBLE' ? 'success' : 'warning'}>
+                <span className="ws-metric-strip__label">Trạng thái điều kiện</span>
+                <span className="ws-metric-strip__value text-lg">
+                  {team.status === 'ELIGIBLE' ? 'Đủ điều kiện' : team.status === 'LOCKED' ? 'Đã khóa' : 'Đang lập nhóm'}
+                </span>
+                <span className="ws-metric-strip__sub">
+                  {team.eligibility.canRegister ? 'Sẵn sàng đăng ký đề tài' : 'Xem tab Điều kiện & Chứng chỉ'}
+                </span>
+              </div>
+            </div>
+          </section>
 
           {leaderChangeRequests.some((request) => request.status === 'PENDING') && (
             <section className="rounded-xl border border-status-warning-border bg-status-warning-bg p-4 text-xs text-status-warning-text">
@@ -437,40 +490,6 @@ export function TeamManagementPage() {
               })}
             </section>
           )}
-
-          {/* Top 4-tile V2 KPI Row */}
-          <StatTileRow
-            tiles={[
-              {
-                icon: 'groups',
-                label: 'Sĩ số nhóm',
-                value: `${team.members.length} / ${maxTeamSize ?? '—'}`,
-                caption: `${team.members.length} / ${maxTeamSize ?? '—'} thành viên`,
-                hero: true,
-              },
-              {
-                icon: 'category',
-                label: 'Hình thức đồ án',
-                value: team.academicScope?.projectMode === 'INTERDISCIPLINARY' ? 'Liên ngành' : 'Đơn ngành',
-                caption: team.academicScope?.requirements?.length ? `${team.academicScope.requirements.length} chuyên ngành tham gia` : 'Theo cấu hình kỳ đồ án',
-                tone: 'info',
-              },
-              {
-                icon: 'mail',
-                label: 'Lời mời đang chờ',
-                value: pendingInviteCount,
-                caption: rosterLocked ? 'Danh sách thành viên đã chốt' : 'Lời mời gửi đi & nhận được',
-                tone: pendingInviteCount > 0 ? 'warning' : 'neutral',
-              },
-              {
-                icon: 'verified',
-                label: 'Trạng thái điều kiện',
-                value: team.status === 'ELIGIBLE' ? 'Đủ điều kiện' : team.status === 'LOCKED' ? 'Đã khóa' : 'Đang lập nhóm',
-                caption: team.eligibility.canRegister ? 'Sẵn sàng đăng ký đề tài' : 'Xem tab Điều kiện & Chứng chỉ',
-                tone: team.status === 'ELIGIBLE' ? 'success' : 'warning',
-              },
-            ]}
-          />
 
           {/* High-Contrast V2 Section Tabs */}
           <WorkspaceTabs
@@ -653,7 +672,7 @@ export function TeamManagementPage() {
             </div>
         </Modal>
       )}
-    </WorkspacePage>
+    </div>
   )
 }
 
