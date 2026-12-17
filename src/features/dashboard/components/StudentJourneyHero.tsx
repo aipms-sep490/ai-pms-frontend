@@ -1,4 +1,5 @@
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { motion, useReducedMotion } from 'motion/react'
 import { env } from '../../../app/config/env'
 import { useStudentJourney } from '../../../app/context'
 import { IconActionButton } from '../../../components/ui/IconActionButton'
@@ -8,11 +9,36 @@ import './student-home-v4.css'
 
 type HeroTone = 'success' | 'warning' | 'danger' | 'neutral'
 
+export interface HeroKpiMetrics {
+  taskProgress: number | null
+  academicProgress: number | null
+  currentGateCode?: string | null
+  isCurrentGatePassed?: boolean
+  acceptedRequirements: number
+  totalRequirements: number
+}
+
+export interface Journey15WeekStep {
+  label: string
+  weeks: string
+  detail: string
+  route: string
+}
+
+export interface StudentJourneyHeroProps {
+  kpiMetrics?: HeroKpiMetrics | null
+  needsEdunextReceipt?: boolean
+  canUpdateEdunextReceipt?: boolean
+  journeySteps?: readonly Journey15WeekStep[]
+  journeyStepIndex?: number
+  showJourneyTrack?: boolean
+}
+
 interface JourneyHeaderConfig {
   badge: string
   tone: HeroTone
   title: string
-  meta: string
+  subtitle: string
   ctaText: string
   ctaRoute: string
   ctaIcon: string
@@ -21,8 +47,16 @@ interface JourneyHeaderConfig {
   secondaryIcon?: string
 }
 
-export function StudentJourneyHero() {
+export function StudentJourneyHero({
+  kpiMetrics = null,
+  needsEdunextReceipt = false,
+  canUpdateEdunextReceipt,
+  journeySteps,
+  journeyStepIndex = 0,
+  showJourneyTrack = false,
+}: StudentJourneyHeroProps = {}) {
   const navigate = useNavigate()
+  const prefersReducedMotion = useReducedMotion()
   const {
     journeyState,
     team,
@@ -40,6 +74,7 @@ export function StudentJourneyHero() {
 
   const activeSupervisor = getActivePrimaryAssignment(assignments)
   const isLeader = Boolean(team?.members.some((member) => member.userId === profile?.id && member.isLeader))
+  const effectiveCanUpdateEdunext = canUpdateEdunextReceipt !== undefined ? canUpdateEdunextReceipt : isLeader
   const canEditRevision = projectActions
     ? isActionAllowed(projectActions.actions, 'edit_project_draft')
     : (team ? isLeader : true)
@@ -53,13 +88,23 @@ export function StudentJourneyHero() {
     || workflowContext?.academic?.hasEligibleStudentProfile === false,
   )
 
+  const projectSubtitleFallback = [
+    semester?.name,
+    team ? `${team.members.length} thành viên` : null,
+    team?.code || (team ? teamDisplayName : null),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+  const projectDescription = project?.description?.trim() || project?.objectives?.trim() || projectSubtitleFallback
+
   const getJourneyConfig = (): JourneyHeaderConfig => {
     if (error) {
       return {
         badge: 'Chưa đồng bộ dữ liệu',
         tone: 'danger',
         title: 'Không thể tải trạng thái đồ án',
-        meta: error,
+        subtitle: error,
         ctaText: 'Thử tải lại',
         ctaRoute: '/project/home',
         ctaIcon: 'refresh',
@@ -70,10 +115,10 @@ export function StudentJourneyHero() {
         badge: 'Chờ xác minh hồ sơ học vụ',
         tone: 'warning',
         title: 'Hồ sơ học vụ của bạn đang chờ Khoa / Bộ môn xác minh',
-        meta: 'Cần Cán bộ Bộ môn xác minh hồ sơ trước khi tạo hoặc tham gia nhóm đồ án.',
+        subtitle: 'Cần Cán bộ Bộ môn xác minh hồ sơ trước khi tạo hoặc tham gia nhóm đồ án.',
         ctaText: 'Xem hồ sơ cá nhân',
         ctaRoute: '/profile',
-        ctaIcon: 'badge',
+        ctaIcon: 'arrow_forward',
         secondaryText: 'Xem danh mục đề tài',
         secondaryRoute: '/topics',
         secondaryIcon: 'menu_book',
@@ -97,7 +142,7 @@ export function StudentJourneyHero() {
           badge: periodWindowState === 'open' ? 'Thành lập nhóm' : 'Chuẩn bị nhóm',
           tone: periodWindowState === 'open' ? 'success' : 'warning',
           title: 'Chưa tham gia nhóm đồ án trong học kỳ này',
-          meta: periodWindowState === 'open' && period
+          subtitle: periodWindowState === 'open' && period
             ? `${semester?.name ?? 'Học kỳ hiện tại'} · Đợt ${period.name} đang mở`
             : periodWindowState === 'upcoming' && period
               ? `Đợt ${period.name} (${semester?.name ?? 'hiện tại'}) chưa mở`
@@ -114,20 +159,20 @@ export function StudentJourneyHero() {
           badge: 'Hoàn thiện nhóm',
           tone: 'warning',
           title: `Nhóm ${teamDisplayName} đang hoàn thiện thành viên`,
-          meta: `${team?.members.length ?? 0}/${maxTeamSize} SV · Yêu cầu ${minTeamSize}–${maxTeamSize} SV (${projectModeLabel})`,
+          subtitle: `${team?.members.length ?? 0}/${maxTeamSize} SV · Yêu cầu ${minTeamSize}–${maxTeamSize} SV (${projectModeLabel})`,
           ctaText: 'Kiểm tra điều kiện nhóm',
           ctaRoute: '/team',
-          ctaIcon: 'checklist',
+          ctaIcon: 'arrow_forward',
         }
       case 'TEAM_ELIGIBLE':
         return {
           badge: 'Sẵn sàng đăng ký đề cương',
           tone: 'success',
           title: 'Nhóm đã đủ điều kiện đăng ký đề cương',
-          meta: `Nhóm ${teamDisplayName} · Đạt chuẩn nhân sự ${projectModeLabel}`,
+          subtitle: `Nhóm ${teamDisplayName} · Đạt chuẩn nhân sự ${projectModeLabel}`,
           ctaText: 'Đăng ký đề cương',
           ctaRoute: '/project/register',
-          ctaIcon: 'edit_document',
+          ctaIcon: 'arrow_forward',
           secondaryText: 'Xem đề tài tham khảo',
           secondaryRoute: '/topics',
           secondaryIcon: 'menu_book',
@@ -137,22 +182,22 @@ export function StudentJourneyHero() {
           badge: 'Khoa đang thẩm định',
           tone: 'warning',
           title: project?.title ?? 'Đề cương đang được khoa xét duyệt',
-          meta: `Nhóm ${team?.code || teamDisplayName} · Chờ Bộ môn thẩm định`,
+          subtitle: `Nhóm ${team?.code || teamDisplayName} · Chờ Bộ môn thẩm định`,
           ctaText: 'Xem tiến trình thẩm định',
           ctaRoute: '/project/status',
-          ctaIcon: 'visibility',
+          ctaIcon: 'arrow_forward',
         }
       case 'REVISION_REQUIRED':
         return {
           badge: 'Cần chỉnh sửa đề cương',
           tone: 'danger',
           title: project?.title ? `${project.title} — Cần chỉnh sửa đề cương` : 'Bộ môn yêu cầu chỉnh sửa đề cương',
-          meta: canEditRevision
+          subtitle: canEditRevision
             ? 'Đã có phản hồi thẩm định · Cập nhật và nộp lại trước hạn.'
             : 'Đã có phản hồi thẩm định · Phối hợp cùng Trưởng nhóm cập nhật.',
           ctaText: canEditRevision ? 'Chỉnh sửa & Nộp lại ngay' : 'Xem ý kiến thẩm định',
           ctaRoute: canEditRevision ? '/project/edit' : '/project/status',
-          ctaIcon: canEditRevision ? 'edit_note' : 'visibility',
+          ctaIcon: 'arrow_forward',
           ...(canEditRevision
             ? { secondaryText: 'Xem tiến trình thẩm định', secondaryRoute: '/project/status', secondaryIcon: 'visibility' }
             : {}),
@@ -162,10 +207,10 @@ export function StudentJourneyHero() {
           badge: 'Kết quả thẩm định',
           tone: 'danger',
           title: 'Đề cương chưa được Bộ môn chấp thuận',
-          meta: 'Xem kết quả và nhận xét từ Hội đồng thẩm định.',
+          subtitle: 'Xem kết quả và nhận xét từ Hội đồng thẩm định.',
           ctaText: 'Xem kết quả thẩm định',
           ctaRoute: '/project/status',
-          ctaIcon: 'visibility',
+          ctaIcon: 'arrow_forward',
         }
       case 'SUPERVISOR_PENDING': {
         const isInterdisciplinary = team?.academicScope?.projectMode === 'INTERDISCIPLINARY'
@@ -192,10 +237,10 @@ export function StudentJourneyHero() {
             badge: 'Thiếu Mentor chuyên ngành',
             tone: 'warning',
             title: project?.title ?? `Cần mời Mentor (${missingNames})`,
-            meta: `GVHD: ${activeSupervisor.supervisorName} · Thiếu Mentor: ${missingNames}`,
+            subtitle: `GVHD: ${activeSupervisor.supervisorName} · Thiếu Mentor: ${missingNames}`,
             ctaText: 'Mời Mentor chuyên ngành',
             ctaRoute: '/project/supervisor',
-            ctaIcon: 'person_search',
+            ctaIcon: 'arrow_forward',
             ...(env.workingAgreementEnabled
               ? { secondaryText: 'Xem Cam kết nhóm', secondaryRoute: '/project/agreement', secondaryIcon: 'handshake' }
               : {}),
@@ -206,10 +251,10 @@ export function StudentJourneyHero() {
             badge: 'Chờ ký Cam kết nhóm',
             tone: 'warning',
             title: project?.title ?? 'Hoàn tất Cam kết nhóm để kích hoạt đồ án',
-            meta: `GVHD: ${activeSupervisor.supervisorName} · Nhóm ${teamDisplayName}`,
+            subtitle: `GVHD: ${activeSupervisor.supervisorName} · Nhóm ${teamDisplayName}`,
             ctaText: env.workingAgreementEnabled ? 'Mở Cam kết nhóm' : 'Xem GVHD & Mentor',
             ctaRoute: env.workingAgreementEnabled ? '/project/agreement' : '/project/supervisor',
-            ctaIcon: 'edit_note',
+            ctaIcon: 'arrow_forward',
             ...(env.workingAgreementEnabled
               ? { secondaryText: 'Xem GVHD & Mentor', secondaryRoute: '/project/supervisor', secondaryIcon: 'school' }
               : {}),
@@ -219,10 +264,10 @@ export function StudentJourneyHero() {
           badge: 'Chờ chốt GVHD / Mentor',
           tone: 'success',
           title: project?.title ?? 'Đề cương đã duyệt — Chọn Giảng viên Hướng dẫn',
-          meta: `Nhóm ${teamDisplayName} · Gửi lời mời giảng viên hướng dẫn`,
+          subtitle: `Nhóm ${teamDisplayName} · Gửi lời mời giảng viên hướng dẫn`,
           ctaText: 'Chọn giảng viên hướng dẫn',
           ctaRoute: '/project/supervisor',
-          ctaIcon: 'person_search',
+          ctaIcon: 'arrow_forward',
         }
       }
       case 'FINAL_SUBMISSION':
@@ -230,35 +275,20 @@ export function StudentJourneyHero() {
           badge: 'Giai đoạn Bàn giao cuối kỳ',
           tone: 'warning',
           title: project?.title ?? 'Đồ án tốt nghiệp',
-          meta: [
-            activeSupervisor?.supervisorName ? `GVHD: ${activeSupervisor.supervisorName}` : 'GVHD: Chưa phân công',
-            semester?.name,
-            team ? `${team.members.length} SV` : null,
-            team?.code || (team ? teamDisplayName : null),
-          ].filter(Boolean).join(' · '),
+          subtitle: projectDescription || 'Hoàn tất hồ sơ bàn giao và biên nhận nộp bài cuối kỳ.',
           ctaText: 'Mở bàn giao cuối kỳ',
           ctaRoute: '/project/final-submission',
-          ctaIcon: 'upload_file',
-          secondaryText: 'Kết quả — FAP',
-          secondaryRoute: '/project/result',
-          secondaryIcon: 'workspace_premium',
+          ctaIcon: 'arrow_forward',
         }
       case 'COMPLETED':
         return {
           badge: 'Đã hoàn thành đồ án',
           tone: 'success',
           title: project?.title ?? 'Đồ án tốt nghiệp',
-          meta: [
-            activeSupervisor?.supervisorName ? `GVHD: ${activeSupervisor.supervisorName}` : 'GVHD: Chưa phân công',
-            semester?.name,
-            team?.code || (team ? teamDisplayName : null),
-          ].filter(Boolean).join(' · '),
+          subtitle: projectDescription || 'Đồ án đã hoàn tất và sẵn sàng xem kết quả công bố.',
           ctaText: 'Xem kết quả đồ án',
           ctaRoute: '/project/result',
-          ctaIcon: 'grading',
-          secondaryText: 'Hồ sơ đồ án',
-          secondaryRoute: '/projects/lifecycle',
-          secondaryIcon: 'folder_open',
+          ctaIcon: 'arrow_forward',
         }
       case 'ACTIVE':
       default:
@@ -266,80 +296,198 @@ export function StudentJourneyHero() {
           badge: 'Đang thực hiện',
           tone: 'success',
           title: project?.title ?? 'Đồ án tốt nghiệp',
-          meta: [
-            activeSupervisor?.supervisorName ? `GVHD: ${activeSupervisor.supervisorName}` : 'GVHD: Chưa phân công',
-            semester?.name,
-            team ? `${team.members.length} SV` : null,
-            team?.code || (team ? teamDisplayName : null),
-          ].filter(Boolean).join(' · '),
+          subtitle: projectDescription || 'Theo dõi tiến độ thực hiện và các chặng đánh giá của đồ án.',
           ctaText: 'Xem mốc và công việc',
           ctaRoute: '/project/milestones',
-          ctaIcon: 'view_kanban',
-          secondaryText: 'Lịch thực hiện',
-          secondaryRoute: '/project/gantt',
-          secondaryIcon: 'calendar_month',
+          ctaIcon: 'arrow_forward',
         }
     }
   }
 
   const config = getJourneyConfig()
   const majors = project?.majors ?? []
+  const isExecutionStage = journeyState === 'ACTIVE' || journeyState === 'FINAL_SUBMISSION' || journeyState === 'COMPLETED'
+  const showStatusChip = !isExecutionStage || journeyState !== 'ACTIVE' || (majors.length === 0 && !activeSupervisor)
   const chipToneClass = config.tone !== 'neutral' ? `sh-meta-chip--${config.tone}` : ''
   const dotToneClass = config.tone !== 'neutral' ? `sh-status-dot--${config.tone}` : ''
 
+  const majorSummaryText = (() => {
+    if (majors.length === 0) return null
+    const names = majors.map((m) => m.majorName?.trim() || m.majorCode?.trim()).filter(Boolean)
+    if (names.length === 0) return null
+    return names.length > 1 ? `Liên ngành ${names.join(' & ')}` : names[0]
+  })()
+
+  // Only team leaders get the primary EduNext receipt update CTA; non-leader members get view/coordination CTA.
+  const showLeaderEdunextCta = Boolean(needsEdunextReceipt && effectiveCanUpdateEdunext && !error)
+  const primaryCtaText = showLeaderEdunextCta
+    ? 'Cập nhật biên nhận EduNext'
+    : needsEdunextReceipt && !error
+      ? 'Xem trạng thái bàn giao'
+      : config.ctaText
+  const primaryCtaRoute = needsEdunextReceipt && !error ? '/project/final-handover' : config.ctaRoute
+  const primaryCtaIcon = error ? 'refresh' : 'arrow_forward'
+
+  const showKpis = Boolean(!error && kpiMetrics && isExecutionStage)
+  const currentGate = kpiMetrics?.currentGateCode?.trim()
+  const isGatePassed = Boolean(kpiMetrics?.isCurrentGatePassed)
+  const academicKpiLabel = isGatePassed && currentGate
+    ? `Đạt Chặng ${currentGate}`
+    : currentGate
+      ? `Tiến độ học vụ (${currentGate})`
+      : 'Tiến độ học vụ'
+
+  const hasJourneySteps = Boolean(showJourneyTrack && !error && journeySteps && journeySteps.length > 0)
+  const activeStep = hasJourneySteps
+    ? journeySteps![Math.min(Math.max(0, journeyStepIndex), journeySteps!.length - 1)]
+    : null
+
   return (
-    <header className="ui-canvas-header !mb-0" aria-label="Thông tin định danh đồ án">
-      <div className="ui-canvas-header__left">
-        <h1 className="ui-canvas-header__title">{config.title}</h1>
-        <div className="ui-canvas-header__meta">
-          {project?.code && (
-            <span className="sh-meta-chip sh-meta-chip--mono">{project.code}</span>
+    <motion.header
+      initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+      className="ui-command-hero sh-command-hero"
+      aria-label="Thông tin định danh đồ án"
+    >
+      <div className="sh-command-hero__top">
+        <div className="sh-command-hero__identity">
+          <div className="sh-command-hero__meta">
+            {project?.code && (
+              <span className="ui-code-pill">{project.code}</span>
+            )}
+            {showStatusChip && (
+              <span className={`sh-meta-chip ${chipToneClass}`}>
+                <span className={`sh-status-dot ${dotToneClass}`} aria-hidden="true" />
+                <span>{config.badge}</span>
+              </span>
+            )}
+            {majorSummaryText && (
+              <>
+                {(project?.code || showStatusChip) && (
+                  <span className="sh-command-hero__dot-sep" aria-hidden="true">·</span>
+                )}
+                <span className="sh-command-hero__majors">{majorSummaryText}</span>
+              </>
+            )}
+            {activeSupervisor?.supervisorName && (
+              <>
+                {(project?.code || showStatusChip || majorSummaryText) && (
+                  <span className="sh-command-hero__dot-sep" aria-hidden="true">·</span>
+                )}
+                <span className="sh-command-hero__supervisor">
+                  GVHD: {activeSupervisor.supervisorName}
+                </span>
+              </>
+            )}
+          </div>
+
+          <h1 className="sh-command-hero__title">{config.title}</h1>
+
+          {config.subtitle && (
+            <p className="sh-command-hero__subtitle" title={config.subtitle}>
+              {config.subtitle}
+            </p>
           )}
-          <span className={`sh-meta-chip ${chipToneClass}`}>
-            <span className={`sh-status-dot ${dotToneClass}`} aria-hidden="true" />
-            <span>{config.badge}</span>
-          </span>
-          {majors.map((major) => (
-            <span
-              key={major.majorId}
-              className="sh-meta-chip"
-              title={major.majorName}
+        </div>
+
+        <div className="sh-command-hero__right">
+          {showKpis && kpiMetrics && (
+            <div className="sh-command-kpis" role="list" aria-label="Chỉ số tiến độ đồ án">
+              <div className="sh-command-kpi" role="listitem">
+                <span className="sh-command-kpi__value">
+                  {kpiMetrics.taskProgress != null ? `${Math.round(kpiMetrics.taskProgress)}%` : '—'}
+                </span>
+                <span className="sh-command-kpi__label">Tiến độ công việc</span>
+              </div>
+
+              <div className="sh-command-kpi" role="listitem">
+                <span
+                  className={`sh-command-kpi__value ${
+                    isGatePassed || (kpiMetrics.academicProgress != null && kpiMetrics.academicProgress >= 100)
+                      ? 'sh-command-kpi__value--success'
+                      : ''
+                  }`}
+                >
+                  {kpiMetrics.academicProgress != null ? `${Math.round(kpiMetrics.academicProgress)}%` : '—'}
+                </span>
+                <span className="sh-command-kpi__label">{academicKpiLabel}</span>
+              </div>
+
+              <div className="sh-command-kpi" role="listitem">
+                <span className="sh-command-kpi__value">
+                  {kpiMetrics.totalRequirements > 0
+                    ? `${kpiMetrics.acceptedRequirements}/${kpiMetrics.totalRequirements}`
+                    : '—'}
+                </span>
+                <span className="sh-command-kpi__label">Minh chứng duyệt</span>
+              </div>
+            </div>
+          )}
+
+          <div className="sh-command-hero__actions">
+            {!needsEdunextReceipt && !isExecutionStage && config.secondaryText && config.secondaryRoute && (
+              <IconActionButton
+                bordered
+                icon={config.secondaryIcon ?? 'visibility'}
+                label={config.secondaryText}
+                onClick={() => navigate(config.secondaryRoute!)}
+              />
+            )}
+
+            <button
+              type="button"
+              onClick={() => (error ? void refreshAll() : navigate(primaryCtaRoute))}
+              className="sh-primary-cta"
             >
-              {major.majorCode || major.majorName}
-            </span>
-          ))}
-          {config.meta && (
-            <span className="sh-meta-summary">{config.meta}</span>
-          )}
+              <span>{primaryCtaText}</span>
+              <span className="material-symbols-outlined" aria-hidden="true">{primaryCtaIcon}</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      <div className="ui-canvas-header__actions">
-        {config.secondaryText && config.secondaryRoute && (
-          <IconActionButton
-            bordered
-            icon={config.secondaryIcon ?? 'calendar_month'}
-            label={config.secondaryText}
-            onClick={() => navigate(config.secondaryRoute!)}
-          />
-        )}
-        {!error && (
-          <IconActionButton
-            bordered
-            icon="refresh"
-            label="Tải lại"
-            onClick={() => void refreshAll()}
-          />
-        )}
-        <button
-          type="button"
-          onClick={() => (error ? void refreshAll() : navigate(config.ctaRoute))}
-          className="sh-primary-cta"
-        >
-          <span className="material-symbols-outlined" aria-hidden="true">{config.ctaIcon}</span>
-          <span>{config.ctaText}</span>
-        </button>
-      </div>
-    </header>
+      {hasJourneySteps && journeySteps && activeStep && (
+        <nav className="sh-command-hero__journey" aria-labelledby="journey-15w-heading">
+          <h2 id="journey-15w-heading" className="sr-only">
+            Hành trình đồ án 15 tuần
+          </h2>
+          <span className="sr-only">Đang ở: {activeStep.label}</span>
+
+          <ol className="sh-journey-track" aria-label="Sáu chặng hành trình đồ án 15 tuần">
+            {journeySteps.map((step, index) => {
+              const done = index < journeyStepIndex
+              const active = index === journeyStepIndex
+              const state = done ? 'done' : active ? 'current' : 'upcoming'
+              return (
+                <li key={step.label} className="sh-journey-step" data-state={state}>
+                  <Link
+                    to={step.route}
+                    title={`${step.weeks} ${step.label} — ${step.detail}`}
+                    aria-current={active ? 'step' : undefined}
+                    className="sh-journey-step__link"
+                  >
+                    <span className="sh-journey-step__bar" aria-hidden="true" />
+                    <span className="sh-journey-step__row">
+                      {done ? (
+                        <span className="material-symbols-outlined sh-journey-step__check" aria-hidden="true">
+                          check_circle
+                        </span>
+                      ) : (
+                        <span className="sh-journey-step__dot" aria-hidden="true" />
+                      )}
+                      <span className="sh-journey-step__text">
+                        <span className="sh-journey-step__weeks">{step.weeks}</span>{' '}
+                        <span>{step.label}</span>
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              )
+            })}
+          </ol>
+        </nav>
+      )}
+    </motion.header>
   )
 }

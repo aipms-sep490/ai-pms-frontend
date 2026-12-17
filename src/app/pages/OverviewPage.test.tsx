@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { OverviewPage, resolveJourney15WeekStepIndex } from './OverviewPage'
 
@@ -8,14 +8,48 @@ const navigate = vi.hoisted(() => vi.fn())
 const aiApi = vi.hoisted(() => ({ getProjectProgressAnalysis: vi.fn() }))
 const handoverApi = vi.hoisted(() => ({ getFinalHandoverLockStatus: vi.fn() }))
 const reviewGatesApi = vi.hoisted(() => ({ getStudentReviewTimeline: vi.fn() }))
+const dashboardApi = vi.hoisted(() => ({ getStudentDashboard: vi.fn() }))
+const meetingsApi = vi.hoisted(() => ({ getMeetings: vi.fn() }))
+const projectHubApi = vi.hoisted(() => ({ getInternalHeatmap: vi.fn() }))
+const filesApi = vi.hoisted(() => ({
+  getProjectFiles: vi.fn(),
+  downloadProjectFile: vi.fn(),
+  saveProjectFile: vi.fn(),
+  fetchFileViaPreviewToken: vi.fn(),
+  getFileSafePreview: vi.fn(),
+}))
+const tasksApi = vi.hoisted(() => ({
+  getTaskBoardSummary: vi.fn(),
+  getTask: vi.fn(),
+}))
+const broadcastsApi = vi.hoisted(() => ({
+  getProjectBroadcasts: vi.fn(),
+  acknowledgeProjectBroadcast: vi.fn(),
+  respondProjectBroadcast: vi.fn(),
+}))
+const executionCapabilities = vi.hoisted(() => ({
+  useProjectExecutionCapabilities: vi.fn(),
+}))
 
 vi.mock('../context', () => journey)
-vi.mock('../../features/dashboard/components', () => ({ StudentJourneyHero: () => <div>Journey hero</div> }))
-vi.mock('../../features/dashboard/components/StudentDashboardSummary', () => ({ StudentDashboardSummary: () => <div>Summary</div> }))
 vi.mock('../../features/ai/ai-api', () => aiApi)
 vi.mock('../../features/final-submission/final-submission-api', () => handoverApi)
 vi.mock('../../features/review-gates/api/review-gates-api', () => reviewGatesApi)
-vi.mock('react-router-dom', async () => ({ ...(await vi.importActual<typeof import('react-router-dom')>('react-router-dom')), useNavigate: () => navigate }))
+vi.mock('../../features/dashboard/api/dashboard-api', () => dashboardApi)
+vi.mock('../../services/api/meetings.api', () => meetingsApi)
+vi.mock('../../features/projects/api/project-hub-api', () => projectHubApi)
+vi.mock('../../features/files/project-files-api', () => filesApi)
+vi.mock('../../services/api/tasks.api', () => tasksApi)
+vi.mock('../../services/api/supervisor-broadcasts.api', () => broadcastsApi)
+vi.mock('../../features/execution/hooks/useProjectExecutionCapabilities', () => executionCapabilities)
+vi.mock('../../components/ui/DocumentPreviewModal', () => ({
+  getFileCategory: () => 'pdf',
+  DocumentPreviewModal: () => null,
+}))
+vi.mock('react-router-dom', async () => ({
+  ...(await vi.importActual<typeof import('react-router-dom')>('react-router-dom')),
+  useNavigate: () => navigate,
+}))
 
 const baseJourney = {
   error: null,
@@ -23,20 +57,55 @@ const baseJourney = {
   project: null,
   team: null,
   assignments: [],
-  semester: null,
+  semester: { id: 3, name: 'Fall 2026' },
+  period: null,
+  profile: { id: 1, fullName: 'Nguyễn Minh Quân' },
+  workflowContext: null,
+  projectActions: null,
+  refreshAll: vi.fn(),
 }
 
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+beforeEach(() => {
+  dashboardApi.getStudentDashboard.mockResolvedValue({
+    asOfUtc: '2026-12-17T07:41:00Z',
+    actions: [],
+    project: null,
+    unreadNotifications: 0,
+    assignedOpenTasks: 0,
+    assignedOverdueTasks: 0,
+    taskDeadlines: [],
+    milestoneDeadlines: [],
+    contributionDataStatus: 'CURRENT',
+  })
+  meetingsApi.getMeetings.mockResolvedValue({ items: [], page: 1, pageSize: 10, totalCount: 0, totalPages: 0 })
+  projectHubApi.getInternalHeatmap.mockResolvedValue({ projectId: 9, weeks: 4, generatedAtUtc: '2026-12-17T00:00:00Z', members: [], silentMemberIds: [] })
+  filesApi.getProjectFiles.mockResolvedValue({ items: [], page: 1, pageSize: 3, totalCount: 0, totalPages: 0 })
+  tasksApi.getTaskBoardSummary.mockResolvedValue([])
+  broadcastsApi.getProjectBroadcasts.mockResolvedValue([])
+  executionCapabilities.useProjectExecutionCapabilities.mockReturnValue({
+    status: 'ready',
+    get: () => ({ state: 'allowed', allowed: true, reasons: [] }),
+  })
+})
 
-describe('OverviewPage (V5.2 15-week journey + AI Risk Banner + EduNext reminder)', () => {
-  it('uses the central resolver for the next pre-ACTIVE action', () => {
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+})
+
+describe('OverviewPage (V5 Light-Mode Studio Fusion Home)', () => {
+  it('routes directly to the next pre-ACTIVE action and hides execution-only shortcuts before activation', async () => {
     journey.useStudentJourney.mockReturnValue({ ...baseJourney, journeyState: 'REVISION_REQUIRED' })
     render(<MemoryRouter><OverviewPage /></MemoryRouter>)
-    fireEvent.click(screen.getByRole('button', { name: /Tiếp tục/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Chỉnh sửa & Nộp lại ngay/ }))
     expect(navigate).toHaveBeenCalledWith('/project/edit')
+    // Pre-activation hides /project/reports & /project/contributions execution cards
+    await screen.findByLabelText('Hướng dẫn giai đoạn chuẩn bị đồ án')
+    expect(screen.queryByText('Lịch hôm nay & Điều kiện bảo vệ')).toBeNull()
+    expect(screen.queryByText('Đóng góp 4 tuần gần nhất')).toBeNull()
   })
 
-  it('renders 15-week journey stepper and AI Actionable Risk Banner for ACTIVE project', async () => {
+  it('renders unified sunlit Command Hero, semester-scoped dashboard, honest gate KPI label, and quiet AI footer for ACTIVE project', async () => {
     aiApi.getProjectProgressAnalysis.mockResolvedValue({
       projectId: 9,
       riskLevel: 'MEDIUM',
@@ -51,18 +120,74 @@ describe('OverviewPage (V5.2 15-week journey + AI Risk Banner + EduNext reminder
     reviewGatesApi.getStudentReviewTimeline.mockResolvedValue({
       projectId: '9',
       currentGateCode: 'G1',
+      taskProgress: 84,
+      academicProgress: 67,
+      isDefenseReady: false,
+      capabilities: { canSubmitPackage: true, canSubmitRevision: false, blockingReasons: [] },
       gates: [
-        { gateInstanceId: '1', code: 'G1', title: 'Chặng 1', objective: '', status: 'IN_REVIEW', reviewEligibility: 'READY', isRequired: true, windowStart: null, windowEnd: null, blockingReasons: [], requirements: [] },
+        {
+          gateInstanceId: '1',
+          code: 'G1',
+          title: 'Chặng 1',
+          objective: '',
+          status: 'IN_REVIEW',
+          reviewEligibility: 'READY',
+          isRequired: true,
+          windowStart: null,
+          windowEnd: null,
+          blockingReasons: [],
+          requirements: [
+            { id: 'r1', code: 'REQ-1', title: 'SRS', type: 'FILE', scope: 'COMMON', isMandatory: true, verificationStatus: 'ACCEPTED' },
+            { id: 'r2', code: 'REQ-2', title: 'SDS', type: 'FILE', scope: 'COMMON', isMandatory: true, verificationStatus: 'PENDING' },
+          ],
+        },
         { gateInstanceId: '2', code: 'G2', title: 'Chặng 2', objective: '', status: 'LOCKED', reviewEligibility: 'NOT_READY', isRequired: true, windowStart: null, windowEnd: null, blockingReasons: [], requirements: [] },
         { gateInstanceId: '3', code: 'G3', title: 'Chặng 3', objective: '', status: 'LOCKED', reviewEligibility: 'NOT_READY', isRequired: true, windowStart: null, windowEnd: null, blockingReasons: [], requirements: [] },
       ],
     })
+    dashboardApi.getStudentDashboard.mockResolvedValue({
+      asOfUtc: '2026-12-17T07:41:00Z',
+      actions: [],
+      project: {
+        id: 9,
+        title: 'AI-PMS',
+        code: 'PRJ-9',
+        status: 'ACTIVE',
+        teamId: 1,
+        semesterId: 3,
+        pendingProgressReviews: 0,
+        analysis: null,
+        departmentId: 1,
+        departmentName: 'Kỹ thuật phần mềm',
+        majors: [
+          { id: 1, code: 'SE', name: 'Kỹ thuật phần mềm' },
+          { id: 2, code: 'MKT', name: 'Digital Marketing' },
+        ],
+        supervisor: { userId: 3, name: 'TS. Mai Anh' },
+      },
+      unreadNotifications: 0,
+      assignedOpenTasks: 2,
+      assignedOverdueTasks: 0,
+      taskDeadlines: [],
+      milestoneDeadlines: [],
+      contributionDataStatus: 'CURRENT',
+    })
     journey.useStudentJourney.mockReturnValue({
       ...baseJourney,
       journeyState: 'ACTIVE',
-      project: { id: 9, title: 'AI-PMS', code: 'PRJ-9', status: 'ACTIVE' },
-      team: { name: 'SE-9', code: 'SE9', members: [] },
-      assignments: [{ id: 3, projectId: 9, isPrimary: true, supervisorName: 'Dr. Mai' }],
+      project: {
+        id: 9,
+        title: 'AI-PMS',
+        code: 'PRJ-9',
+        status: 'ACTIVE',
+        description: 'Nền tảng quản lý đồ án liên ngành tích hợp AI',
+        majors: [
+          { id: 1, majorId: 1, majorCode: 'SE', majorName: 'Kỹ thuật phần mềm' },
+          { id: 2, majorId: 2, majorCode: 'MKT', majorName: 'Digital Marketing' },
+        ],
+      },
+      team: { name: 'SE-9', code: 'SE9', members: [{ userId: 1, fullName: 'Nguyễn Minh Quân', isLeader: true }] },
+      assignments: [{ id: 3, projectId: 9, isPrimary: true, supervisorName: 'TS. Mai Anh' }],
     })
     render(
       <MemoryRouter initialEntries={['/project/home']}>
@@ -71,14 +196,28 @@ describe('OverviewPage (V5.2 15-week journey + AI Risk Banner + EduNext reminder
         </Routes>
       </MemoryRouter>,
     )
+    expect(dashboardApi.getStudentDashboard).toHaveBeenCalledWith(3)
     expect(screen.getByText('Hành trình đồ án 15 tuần')).toBeTruthy()
+    expect(screen.getByText('Liên ngành Kỹ thuật phần mềm & Digital Marketing')).toBeTruthy()
+    expect(screen.getByText('GVHD: TS. Mai Anh')).toBeTruthy()
     expect(await screen.findByText('Bổ sung kiểm thử tích hợp trước Chặng 3')).toBeTruthy()
+    expect(screen.getByText('1/2')).toBeTruthy()
+    // G1 is IN_REVIEW (not PASSED), so label must say "Tiến độ học vụ (G1)", NOT "Đạt Chặng G1"!
+    expect(screen.getByText('Tiến độ học vụ (G1)')).toBeTruthy()
+    expect(screen.queryByText('Đạt Chặng G1')).toBeNull()
     // T06: ACTIVE project at G1 must show "Đang ở: Chặng 1 & 2", NOT "Đang ở: Chặng 3"
     expect(screen.getByText('Đang ở: Chặng 1 & 2')).toBeTruthy()
     expect(screen.queryByText('Đang ở: Chặng 3')).toBeNull()
+    // Orphan unlabeled 14:41 timestamp must be gone
+    expect(screen.queryByText('14:41')).toBeNull()
+
+    // Clicking coordinated refresh re-fetches external review timeline alongside dashboard
+    const initialTimelineCalls = reviewGatesApi.getStudentReviewTimeline.mock.calls.length
+    fireEvent.click(screen.getByRole('button', { name: 'Tải lại' }))
+    expect(reviewGatesApi.getStudentReviewTimeline.mock.calls.length).toBeGreaterThan(initialTimelineCalls)
   })
 
-  it('pins EduNext submission reminder when project is in FINAL_SUBMISSION without a receipt', async () => {
+  it('gives team leader the EduNext update CTA and pins mandatory row when FINAL_SUBMISSION lacks receipt', async () => {
     aiApi.getProjectProgressAnalysis.mockRejectedValue(new Error('skip'))
     reviewGatesApi.getStudentReviewTimeline.mockRejectedValue(new Error('skip'))
     handoverApi.getFinalHandoverLockStatus.mockResolvedValue({
@@ -87,16 +226,103 @@ describe('OverviewPage (V5.2 15-week journey + AI Risk Banner + EduNext reminder
       lockWorkflowStatus: 'LOCKED',
       edunextReceipt: null,
     })
+    dashboardApi.getStudentDashboard.mockResolvedValue({
+      asOfUtc: '2026-12-17T07:41:00Z',
+      actions: [],
+      project: {
+        id: 9,
+        title: 'AI-PMS',
+        code: 'PRJ-9',
+        status: 'FINAL_SUBMISSION',
+        teamId: 1,
+        semesterId: 3,
+        pendingProgressReviews: 0,
+        analysis: null,
+        departmentId: 1,
+        departmentName: 'Kỹ thuật phần mềm',
+        majors: [],
+        supervisor: null,
+      },
+      unreadNotifications: 0,
+      assignedOpenTasks: 0,
+      assignedOverdueTasks: 0,
+      taskDeadlines: [],
+      milestoneDeadlines: [],
+      contributionDataStatus: 'CURRENT',
+    })
     journey.useStudentJourney.mockReturnValue({
       ...baseJourney,
       journeyState: 'FINAL_SUBMISSION',
-      project: { id: 9, title: 'AI-PMS', code: 'PRJ-9', status: 'FINAL_SUBMISSION' },
-      team: { name: 'SE-9', code: 'SE9', members: [] },
+      project: { id: 9, title: 'AI-PMS', code: 'PRJ-9', status: 'FINAL_SUBMISSION', majors: [] },
+      team: { name: 'SE-9', code: 'SE9', members: [{ userId: 1, fullName: 'Nguyễn Minh Quân', isLeader: true }] },
       assignments: [],
     })
     render(<MemoryRouter><OverviewPage /></MemoryRouter>)
-    expect(await screen.findByText(/Nhắc nộp bài chính thức trên cổng EduNext/i)).toBeTruthy()
-    expect(screen.getByText('Đang ở: EduNext & FAP')).toBeTruthy()
+
+    // Single primary CTA becomes "Cập nhật biên nhận EduNext" for team leader
+    const primaryCta = await screen.findByRole('button', { name: /Cập nhật biên nhận EduNext/ })
+    expect(primaryCta).toBeTruthy()
+    fireEvent.click(primaryCta)
+    expect(navigate).toHaveBeenCalledWith('/project/final-handover')
+
+    // Warm-amber pinned priority row replaces the old stacked yellow top banner
+    expect(await screen.findByText('Ghi nhận mã biên nhận nộp bài trên cổng EduNext')).toBeTruthy()
+    expect(screen.queryByText(/Nhắc nộp bài chính thức trên cổng EduNext/i)).toBeNull()
+    expect(screen.getByText('Đang ở: Nộp EduNext & FAP')).toBeTruthy()
+  })
+
+  it('shows view/coordination EduNext guidance instead of leader-only update CTA for non-leader members', async () => {
+    aiApi.getProjectProgressAnalysis.mockRejectedValue(new Error('skip'))
+    reviewGatesApi.getStudentReviewTimeline.mockRejectedValue(new Error('skip'))
+    handoverApi.getFinalHandoverLockStatus.mockResolvedValue({
+      projectId: 9,
+      projectStatus: 'FINAL_SUBMISSION',
+      lockWorkflowStatus: 'LOCKED',
+      edunextReceipt: null,
+    })
+    dashboardApi.getStudentDashboard.mockResolvedValue({
+      asOfUtc: '2026-12-17T07:41:00Z',
+      actions: [],
+      project: {
+        id: 9,
+        title: 'AI-PMS',
+        code: 'PRJ-9',
+        status: 'FINAL_SUBMISSION',
+        teamId: 1,
+        semesterId: 3,
+        pendingProgressReviews: 0,
+        analysis: null,
+        departmentId: 1,
+        departmentName: 'Kỹ thuật phần mềm',
+        majors: [],
+        supervisor: null,
+      },
+      unreadNotifications: 0,
+      assignedOpenTasks: 0,
+      assignedOverdueTasks: 0,
+      taskDeadlines: [],
+      milestoneDeadlines: [],
+      contributionDataStatus: 'CURRENT',
+    })
+    journey.useStudentJourney.mockReturnValue({
+      ...baseJourney,
+      journeyState: 'FINAL_SUBMISSION',
+      project: { id: 9, title: 'AI-PMS', code: 'PRJ-9', status: 'FINAL_SUBMISSION', majors: [] },
+      team: {
+        name: 'SE-9',
+        code: 'SE9',
+        members: [
+          { userId: 1, fullName: 'Nguyễn Minh Quân', isLeader: false },
+          { userId: 2, fullName: 'Trưởng nhóm', isLeader: true },
+        ],
+      },
+      assignments: [],
+    })
+    render(<MemoryRouter><OverviewPage /></MemoryRouter>)
+
+    expect(await screen.findByRole('button', { name: /Xem trạng thái bàn giao/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Cập nhật biên nhận EduNext/ })).toBeNull()
+    expect(await screen.findByText('Nhắc Trưởng nhóm cập nhật mã biên nhận EduNext')).toBeTruthy()
   })
 
   it('computes 15-week stepper step index accurately across G1, G2, G3, Box Voting, Final Submission, and Completed (T06)', () => {
