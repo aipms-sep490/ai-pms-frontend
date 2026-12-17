@@ -115,23 +115,42 @@ const gateDecisionLabels: Record<'PASSED' | 'REVISION_REQUIRED' | 'IN_REVIEW', s
   IN_REVIEW: 'Đang thẩm định',
 }
 
-type GovernanceTab = 'overview' | 'builder' | 'matrix' | 'online-schedule' | 'deadlines' | 'hybrid' | 'defense' | 'checklists'
+export type ReviewGateGovernanceTab = 'overview' | 'builder' | 'matrix' | 'online-schedule' | 'deadlines' | 'hybrid' | 'defense' | 'checklists'
+type GovernanceTab = ReviewGateGovernanceTab
 
-function defaultTabForLocation(pathname: string, search: string): GovernanceTab {
-  const tabParam = new URLSearchParams(search).get('tab')?.toLowerCase()
-  if (tabParam === 'online-schedule') return 'online-schedule'
-  if (tabParam === 'deadlines') return 'deadlines'
-  if (tabParam === 'matrix') return 'matrix'
-  if (tabParam === 'checklists') return 'checklists'
+function parseGovernanceTab(value: string | null | undefined): GovernanceTab | null {
+  const normalized = value?.toLowerCase()
+  if (
+    normalized === 'overview'
+    || normalized === 'builder'
+    || normalized === 'matrix'
+    || normalized === 'online-schedule'
+    || normalized === 'deadlines'
+    || normalized === 'hybrid'
+    || normalized === 'defense'
+    || normalized === 'checklists'
+  ) {
+    return normalized
+  }
+  return null
+}
+
+function defaultTabForLocation(pathname: string, search: string, embeddedTab?: GovernanceTab): GovernanceTab {
+  const params = new URLSearchParams(search)
+  const fromChildParam = parseGovernanceTab(params.get('childTab'))
+  if (fromChildParam) return fromChildParam
+  const fromTabParam = parseGovernanceTab(params.get('tab'))
+  if (fromTabParam) return fromTabParam
+  if (embeddedTab) return embeddedTab
   return pathname.replace(/\/+$/, '').endsWith('/progress-matrix') ? 'matrix' : 'overview'
 }
 
-export function ReviewGateGovernancePage() {
+export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: GovernanceTab } = {}) {
   const academicContext = useContext(AcademicWorkflowContext)
   const location = useLocation()
   const departmentKey = (academicContext?.academic?.departments ?? []).map(item => item.id).filter(id => Number.isSafeInteger(id) && id > 0).join(',')
   const { periodId } = useParams<{ periodId?: string }>()
-  const [activeTab, setActiveTab] = useState<GovernanceTab>(() => defaultTabForLocation(location.pathname, location.search))
+  const [activeTab, setActiveTab] = useState<GovernanceTab>(() => defaultTabForLocation(location.pathname, location.search, embeddedTab))
   const [templateSearch, setTemplateSearch] = useState('')
   const [templateStatusFilter, setTemplateStatusFilter] = useState<'ALL' | 'IN_USE' | 'DRAFT' | 'UNUSED'>('ALL')
   const [templateModeFilter, setTemplateModeFilter] = useState<'ALL' | 'SINGLE_MAJOR' | 'INTERDISCIPLINARY'>('ALL')
@@ -195,8 +214,8 @@ export function ReviewGateGovernancePage() {
   }, [departmentMajors, orgMajors])
 
   useEffect(() => {
-    setActiveTab(defaultTabForLocation(location.pathname, location.search))
-  }, [location.pathname, location.search])
+    setActiveTab(defaultTabForLocation(location.pathname, location.search, embeddedTab))
+  }, [location.pathname, location.search, embeddedTab])
 
   const loadDeadlineRequests = useCallback(async () => {
     setDeadlinesLoading(true)

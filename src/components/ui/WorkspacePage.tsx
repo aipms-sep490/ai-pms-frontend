@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { BackLink } from './BackLink'
+import { useEmbeddedWorkspace } from './EmbeddedWorkspaceContext'
 import { useTour } from '../../features/onboarding/tour-context'
 import './workspace-system.css'
 
@@ -32,6 +33,7 @@ export function WorkspacePage({
   guideId?: string
   size?: WorkspacePageSize
 }) {
+  const isEmbedded = useEmbeddedWorkspace()
   const { setGuideId } = useTour()
   const [helpOpen, setHelpOpen] = useState(false)
   const helpRef = useRef<HTMLDivElement | null>(null)
@@ -63,6 +65,20 @@ export function WorkspacePage({
   const isLongDescription = Boolean(trimmedDescription && trimmedDescription.length > SHORT_DESCRIPTION_LIMIT)
   const contextParts = eyebrow?.split(/[•·]/).map(part => part.trim()).filter(Boolean) ?? []
   const contextDetail = contextParts.length > 1 ? contextParts.slice(1).join(' · ') : null
+
+  if (isEmbedded) {
+    return (
+      <div className={`workspace-page workspace-flat workspace-page--${size} ${className}`.trim()} data-guide-id={guideId}>
+        {(action || identity) && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">{identity}</div>
+            {action && <div className="workspace-heading-actions">{action}</div>}
+          </div>
+        )}
+        {children}
+      </div>
+    )
+  }
 
   return (
     <div className={`workspace-page workspace-flat workspace-page--${size} ${className}`.trim()} data-guide-id={guideId}>

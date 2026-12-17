@@ -1,10 +1,14 @@
 import { useCallback, useContext, useEffect, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { Button } from '../../../components/ui/Button'
+import { EmbeddedWorkspaceProvider } from '../../../components/ui/EmbeddedWorkspaceContext'
 import { InlineAlert } from '../../../components/ui/InlineAlert'
+import { SubnavButtonTabs } from '../../../components/ui/SubnavTabs'
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../../components/ui/Table'
 import { WorkspaceEmptyState, WorkspaceLoadingState } from '../../../components/ui/WorkspaceState'
 import { AcademicWorkflowContext } from '../../../app/context'
+import { CalendarAttentionPage } from '../../calendar/CalendarAttentionPage'
 import {
   addMyAvailabilityBlock,
   deleteMyAvailabilityBlock,
@@ -37,8 +41,17 @@ function formatBlockTime(iso: string): string {
  */
 export function LecturerAvailabilityPage() {
   const workflow = useContext(AcademicWorkflowContext)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activeTab: 'availability' | 'calendar' = searchParams.get('tab') === 'calendar' ? 'calendar' : 'availability'
   const semesters = workflow?.academic?.currentSemesters ?? []
   const defaultSemesterId = workflow?.academic?.selectedSemester?.id ?? semesters[0]?.id ?? 0
+
+  const handleTabChange = (nextTab: 'availability' | 'calendar') => {
+    const next = new URLSearchParams(searchParams)
+    if (nextTab === 'availability') next.delete('tab')
+    else next.set('tab', nextTab)
+    setSearchParams(next, { replace: true })
+  }
 
   const [semesterId, setSemesterId] = useState<number>(defaultSemesterId)
   const [blocks, setBlocks] = useState<LecturerAvailabilityBlockDto[]>([])
@@ -146,17 +159,34 @@ export function LecturerAvailabilityPage() {
   return (
     <WorkspacePage
       size="wide"
-      title="Lịch bận cá nhân"
-      description="Khai báo khung giờ bận để bộ xếp lịch Hội đồng của Khoa tự động tránh trùng lịch giảng dạy hoặc công tác."
+      title="Lịch bận & Lịch .ics"
+      description="Khai báo khung giờ bận cho bộ xếp lịch Hội đồng và theo dõi lịch học vụ tổng hợp (.ics)."
       action={
-        <Button variant="secondary" icon="download" disabled={exportingIcs} onClick={() => void handleExportIcs()}>
-          {exportingIcs ? 'Đang xuất lịch…' : 'Xuất lịch (.ics)'}
-        </Button>
+        activeTab === 'availability' ? (
+          <Button variant="secondary" icon="download" disabled={exportingIcs} onClick={() => void handleExportIcs()}>
+            {exportingIcs ? 'Đang xuất lịch…' : 'Xuất lịch (.ics)'}
+          </Button>
+        ) : undefined
       }
     >
+      <SubnavButtonTabs
+        ariaLabel="Chuyển giữa Lịch bận cá nhân và Lịch tổng hợp"
+        activeId={activeTab}
+        onChange={handleTabChange}
+        items={[
+          { id: 'availability', label: 'Lịch bận cá nhân', icon: 'event_busy' },
+          { id: 'calendar', label: 'Lịch tổng hợp (.ics)', icon: 'calendar_month' },
+        ]}
+      />
+
       {feedback && <InlineAlert tone={feedback.tone}>{feedback.text}</InlineAlert>}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(300px,0.9fr)_minmax(0,1.4fr)] items-start">
+      {activeTab === 'calendar' ? (
+        <EmbeddedWorkspaceProvider>
+          <CalendarAttentionPage />
+        </EmbeddedWorkspaceProvider>
+      ) : (
+        <div className="grid gap-5 lg:grid-cols-[minmax(300px,0.9fr)_minmax(0,1.4fr)] items-start">
         <form onSubmit={(e) => void handleAdd(e)} className="api-form rounded-xl border border-hairline bg-card p-5 space-y-3">
           <h2 className="font-heading text-base font-bold text-ink">Thêm khung giờ bận</h2>
           {semesters.length > 0 && (
@@ -223,6 +253,7 @@ export function LecturerAvailabilityPage() {
           )}
         </section>
       </div>
+      )}
     </WorkspacePage>
   )
 }

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { DocumentPreviewModal, getFileCategory } from './DocumentPreviewModal'
 
 const office = vi.hoisted(() => ({
@@ -340,21 +341,23 @@ describe('DocumentPreviewModal', () => {
     annotationsApi.fetchFileStreamPdf.mockResolvedValueOnce(new Blob(['%PDF-1.7'], { type: 'application/pdf' }))
 
     render(
-      <DocumentPreviewModal
-        open
-        fileId={501}
-        onClose={vi.fn()}
-        fileName="spec-v53.docx"
-        fileSize={102400}
-        loadBlob={loadBlob}
-        loadSafePreview={loadSafePreview}
-        annotationContext={{
-          projectId: 120017,
-          targetType: 'PROJECT_FILE',
-          targetId: 501,
-          fileVersion: 1,
-        }}
-      />,
+      <MemoryRouter>
+        <DocumentPreviewModal
+          open
+          fileId={501}
+          onClose={vi.fn()}
+          fileName="spec-v53.docx"
+          fileSize={102400}
+          loadBlob={loadBlob}
+          loadSafePreview={loadSafePreview}
+          annotationContext={{
+            projectId: 120017,
+            targetType: 'PROJECT_FILE',
+            targetId: 501,
+            fileVersion: 1,
+          }}
+        />
+      </MemoryRouter>,
     )
 
     expect(await screen.findByLabelText('Nội dung tài liệu spec-v53.docx')).toBeTruthy()

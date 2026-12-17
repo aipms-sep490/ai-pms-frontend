@@ -13,6 +13,7 @@ export const MentorProjectWorkspacePage = lazy(() => import('../../features/ment
 export const MentorWorkspacePage = lazy(() => import('../../features/mentors/pages/MentorWorkspacePage').then(m => ({ default: m.MentorWorkspacePage })))
 
 export const OverviewPage = lazy(() => import('../pages/OverviewPage').then(m => ({ default: m.OverviewPage })))
+export const StudentProfileTeamPage = lazy(() => import('../../features/projects/pages/StudentProfileTeamPage').then(m => ({ default: m.StudentProfileTeamPage })))
 export const ActiveProjectWorkspacePage = lazy(() => import('../../features/projects/pages/ActiveProjectWorkspacePage').then(m => ({ default: m.ActiveProjectWorkspacePage })))
 export const StudentReferenceRubricsPage = lazy(() => import('../../features/student-collaboration/StudentReferenceRubricsPage').then(m => ({ default: m.StudentReferenceRubricsPage })))
 export const ProjectPeerContributionPage = lazy(() => import('../../features/peer-eval/ProjectPeerContributionPage').then(m => ({ default: m.ProjectPeerContributionPage })))

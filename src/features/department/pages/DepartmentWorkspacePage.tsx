@@ -1,11 +1,12 @@
 import { displayLabel } from '../../../components/ui/display-label'
 import { DepartmentWorkflowGuide } from '../components/DepartmentWorkflowGuide'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAcademicWorkflow } from '../../../app/context/useAcademicWorkflow'
 import { Button } from '../../../components/ui/Button'
 import { BulkActionBar } from '../../../components/ui/BulkActionBar'
+import { EmbeddedWorkspaceProvider } from '../../../components/ui/EmbeddedWorkspaceContext'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
 import { ListLoading } from '../../../components/ui/ListLoading'
 import { Pagination } from '../../../components/ui/Pagination'
@@ -24,6 +25,10 @@ import { list as listSupervisors, type Page as SupervisorPage, type Supervisor }
 import { getDepartmentUrgentActions, type ActionAggregatorResponse } from '../../calendar/action-aggregators-api'
 import { DepartmentExecutiveBriefPanel } from '../../ai-suite/DepartmentExecutiveBriefPanel'
 import { getPreSemesterReadiness, type PreSemesterReadiness } from '../api/pre-semester-api'
+
+const PortfolioDashboardPage = lazy(() =>
+  import('../../dashboard/pages/PortfolioDashboardPage').then((m) => ({ default: m.PortfolioDashboardPage })),
+)
 
 const emptyReviews = (data: ReviewQueuePage<ReviewProjectSummary>) => data.items.length === 0
 const emptyPortfolio = (data: PortfolioDashboard) => data.projects.items.length === 0
@@ -52,7 +57,23 @@ export function DepartmentWorkspacePage() {
   const academic = useAcademicWorkflow()
   const [searchParams, setSearchParams] = useSearchParams()
   const [selectedIds, setSelectedIds] = useState<number[]>([])
-  const [activeTab, setActiveTab] = useState<'all' | 'queue' | 'portfolio' | 'periods'>('all')
+  const urlTabParam = searchParams.get('tab')
+  const activeTab: 'all' | 'queue' | 'portfolio' | 'periods' =
+    urlTabParam === 'portfolio'
+      ? 'portfolio'
+      : urlTabParam === 'queue'
+        ? 'queue'
+        : urlTabParam === 'periods'
+          ? 'periods'
+          : 'all'
+  const setActiveTab = (nextTab: 'all' | 'queue' | 'portfolio' | 'periods') => {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      if (nextTab === 'all') next.delete('tab')
+      else next.set('tab', nextTab)
+      return next
+    }, { replace: true })
+  }
   const [preSemReadiness, setPreSemReadiness] = useState<PreSemesterReadiness | null>(null)
   const [portfolioSort, setPortfolioSort] = useState<'default' | 'title_asc' | 'code_asc'>('default')
   const [portfolioPageSize, setPortfolioPageSize] = useState(10)
@@ -179,9 +200,9 @@ export function DepartmentWorkspacePage() {
           onChange={setActiveTab}
           ariaLabel="Điều hướng khu vực quản trị bộ môn"
           tabs={[
-            { id: 'all' as const, label: 'Tổng quan', icon: 'dashboard' },
-            { id: 'queue' as const, label: 'Việc cần xử lý', icon: 'bolt', count: urgent.data?.totalCount ?? reviews.data?.totalCount ?? null, badgeTone: (urgent.data?.totalCount ?? 0) > 0 ? 'warning' : 'default' },
+            { id: 'all' as const, label: 'Tổng quan SLA', icon: 'dashboard' },
             { id: 'portfolio' as const, label: 'Danh mục đồ án', icon: 'folder_managed', count: portfolio.data?.summary.totalProjects ?? null },
+            { id: 'queue' as const, label: 'Việc cần xử lý', icon: 'bolt', count: urgent.data?.totalCount ?? reviews.data?.totalCount ?? null, badgeTone: (urgent.data?.totalCount ?? 0) > 0 ? 'warning' : 'default' },
             { id: 'periods' as const, label: 'Kỳ đồ án & Quy chế', icon: 'tune', count: academic.status === 'ready' ? periods.length : null },
           ]}
         />
@@ -350,8 +371,17 @@ export function DepartmentWorkspacePage() {
       </section>
       )}
 
-      {/* TIER 2: PROGRESS MONITORING */}
-      {(activeTab === 'all' || activeTab === 'portfolio') && (
+      {/* TIER 2: FULL PORTFOLIO TAB (with CSV/XLSX/PDF export, archiving & advanced filters) */}
+      {activeTab === 'portfolio' && (
+        <Suspense fallback={<ListLoading label="Đang tải danh mục đồ án đầy đủ…" />}>
+          <EmbeddedWorkspaceProvider>
+            <PortfolioDashboardPage />
+          </EmbeddedWorkspaceProvider>
+        </Suspense>
+      )}
+
+      {/* TIER 2: PROGRESS MONITORING (Summary in Overview tab) */}
+      {activeTab === 'all' && (
       <section id="monitoring" aria-labelledby="monitoring-heading" className="space-y-4">
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-md border border-primary/20 bg-primary-subtle px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-primary">
@@ -371,7 +401,7 @@ export function DepartmentWorkspacePage() {
               <h3 id="portfolio-heading" className="font-heading text-base font-semibold text-ink">Danh mục đồ án gần đây</h3>
               <p className="text-sm text-ink-muted">{departmentName} · {academic.academic?.selectedSemester?.name ?? 'Kỳ đang chọn'}</p>
             </div>
-            <Link to="/department/portfolio" className="workspace-action-link">Mở danh mục đầy đủ →</Link>
+            <Link to="/department/control-tower?tab=portfolio" className="workspace-action-link">Mở danh mục đầy đủ →</Link>
           </div>
 
           <FilterToolbar

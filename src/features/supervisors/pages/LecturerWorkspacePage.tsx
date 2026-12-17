@@ -23,7 +23,7 @@ import { CreateBroadcastModal, type BroadcastCandidateProject } from '../compone
 import { LecturerBroadcastsTab } from '../components/LecturerBroadcastsTab'
 
 type WorkspaceTab = 'projects' | 'broadcasts' | 'requests' | 'leader-changes'
-type ProjectStatusFilter = 'ALL' | 'ACTIVE' | 'FINALSUBMISSION' | 'COMPLETED' | 'OTHER'
+type ProjectStatusFilter = 'ALL' | 'ACTIVE' | 'FINALSUBMISSION' | 'DRAFT' | 'COMPLETED' | 'OTHER'
 type ProjectRoleFilter = 'ALL' | 'PRIMARY' | 'MENTOR' | 'CO'
 type ProjectSort = 'default' | 'attention' | 'title'
 type RequestStatusFilter = 'ALL' | 'PENDING' | 'ACCEPTED' | 'REJECTED'
@@ -78,18 +78,28 @@ export function LecturerWorkspacePage() {
   )
   const leaderChangeRequests = inbox.leaderChangeRequests ?? []
 
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const initialUrlTab = searchParams.get('tab') === 'broadcasts'
     ? 'broadcasts'
     : searchParams.get('tab') === 'requests'
       ? 'requests'
       : searchParams.get('tab') === 'leader-changes'
         ? 'leader-changes'
-        : null
+        : searchParams.get('role')
+          ? 'projects'
+          : null
   const highlightBroadcastId = Number(searchParams.get('broadcastId') ?? 0) || null
+  const urlRoleParam = (searchParams.get('role') ?? '').trim().toUpperCase()
+  const initialRoleFilter: ProjectRoleFilter = urlRoleParam === 'MENTOR'
+    ? 'MENTOR'
+    : urlRoleParam === 'PRIMARY'
+      ? 'PRIMARY'
+      : urlRoleParam === 'CO'
+        ? 'CO'
+        : 'ALL'
 
   const [tabOverride, setTabOverride] = useState<WorkspaceTab | null>(initialUrlTab)
-  const defaultTab: WorkspaceTab = assignedProjects.length > 0 ? 'projects' : 'requests'
+  const defaultTab: WorkspaceTab = assignedProjects.length > 0 || urlRoleParam === 'MENTOR' ? 'projects' : 'requests'
   const activeTab = tabOverride ?? defaultTab
 
   const [broadcasts, setBroadcasts] = useState<SupervisorBroadcastDto[]>([])
@@ -146,8 +156,20 @@ export function LecturerWorkspacePage() {
 
   const [projectSearch, setProjectSearch] = useState('')
   const [projectStatus, setProjectStatus] = useState<ProjectStatusFilter>('ALL')
-  const [projectRole, setProjectRole] = useState<ProjectRoleFilter>('ALL')
+  const [projectRole, setProjectRole] = useState<ProjectRoleFilter>(initialRoleFilter)
   const [projectSort, setProjectSort] = useState<ProjectSort>('default')
+
+  useEffect(() => {
+    setProjectRole(initialRoleFilter)
+  }, [initialRoleFilter])
+
+  const updateProjectRole = (nextRole: ProjectRoleFilter) => {
+    setProjectRole(nextRole)
+    const next = new URLSearchParams(searchParams)
+    if (nextRole === 'ALL') next.delete('role')
+    else next.set('role', nextRole.toLowerCase())
+    setSearchParams(next, { replace: true })
+  }
 
   const [requestSearch, setRequestSearch] = useState('')
   const [requestStatus, setRequestStatus] = useState<RequestStatusFilter>('ALL')
@@ -173,8 +195,9 @@ export function LecturerWorkspacePage() {
 
       if (projectStatus === 'ACTIVE' && normalized !== 'ACTIVE') return false
       if (projectStatus === 'FINALSUBMISSION' && normalized !== 'FINALSUBMISSION') return false
+      if (projectStatus === 'DRAFT' && !['DRAFT', 'SUBMITTED', 'UNDERREVIEW', 'REVISIONREQUIRED', 'SUPERVISORPENDING'].includes(normalized)) return false
       if (projectStatus === 'COMPLETED' && normalized !== 'COMPLETED' && normalized !== 'ARCHIVED') return false
-      if (projectStatus === 'OTHER' && ['ACTIVE', 'FINALSUBMISSION', 'COMPLETED', 'ARCHIVED'].includes(normalized)) return false
+      if (projectStatus === 'OTHER' && ['ACTIVE', 'FINALSUBMISSION', 'DRAFT', 'COMPLETED', 'ARCHIVED'].includes(normalized)) return false
 
       if (projectRole === 'PRIMARY' && !assignments.some(a => a.isPrimary)) return false
       if (projectRole === 'MENTOR' && !assignments.some(a => a.assignmentType === 'DISCIPLINE_MENTOR')) return false
@@ -206,12 +229,13 @@ export function LecturerWorkspacePage() {
   }, [assignedProjects, inbox.projects, inbox.teams, projectRole, projectSearch, projectSort, projectStatus, projectSummaries])
 
   const projectStatusCounts = useMemo(() => {
-    const counts = { ALL: assignedProjects.length, ACTIVE: 0, FINALSUBMISSION: 0, COMPLETED: 0 }
+    const counts = { ALL: assignedProjects.length, ACTIVE: 0, FINALSUBMISSION: 0, DRAFT: 0, COMPLETED: 0 }
     for (const assignments of assignedProjects) {
       const primary = assignments.find(item => item.isPrimary && !item.endedAt) ?? assignments.find(item => !item.endedAt) ?? assignments[0]
       const normalized = inbox.projects?.[primary.projectId]?.status?.replaceAll('_', '').toUpperCase() ?? ''
       if (normalized === 'ACTIVE') counts.ACTIVE += 1
       else if (normalized === 'FINALSUBMISSION') counts.FINALSUBMISSION += 1
+      else if (['DRAFT', 'SUBMITTED', 'UNDERREVIEW', 'REVISIONREQUIRED', 'SUPERVISORPENDING'].includes(normalized)) counts.DRAFT += 1
       else if (normalized === 'COMPLETED' || normalized === 'ARCHIVED') counts.COMPLETED += 1
     }
     return counts
@@ -311,8 +335,8 @@ export function LecturerWorkspacePage() {
 
   const projectActiveChips = [
     ...(projectSearch.trim() ? [{ id: 'search', label: 'Từ khóa', value: projectSearch.trim() }] : []),
-    ...(projectStatus !== 'ALL' ? [{ id: 'status', label: 'Trạng thái', value: ({ ACTIVE: 'Đang thực hiện', FINALSUBMISSION: 'Bàn giao cuối kỳ', COMPLETED: 'Đã hoàn thành', OTHER: 'Giai đoạn khác' })[projectStatus] }] : []),
-    ...(projectRole !== 'ALL' ? [{ id: 'role', label: 'Vai trò', value: ({ PRIMARY: 'Hướng dẫn chính', MENTOR: 'Hướng dẫn chuyên ngành', CO: 'Đồng hướng dẫn' })[projectRole] }] : []),
+    ...(projectStatus !== 'ALL' ? [{ id: 'status', label: 'Trạng thái', value: ({ ACTIVE: 'Đang thực hiện', FINALSUBMISSION: 'Bàn giao cuối kỳ', DRAFT: 'Bản nháp', COMPLETED: 'Đã hoàn thành', OTHER: 'Giai đoạn khác' })[projectStatus] }] : []),
+    ...(projectRole !== 'ALL' ? [{ id: 'role', label: 'Vai trò', value: ({ PRIMARY: 'GVHD chính', MENTOR: 'Cố vấn chuyên ngành', CO: 'Đồng hướng dẫn' })[projectRole] }] : []),
   ]
 
   const requestActiveChips = [
@@ -425,18 +449,38 @@ export function LecturerWorkspacePage() {
                 { value: 'ALL', label: 'Tất cả', count: projectStatusCounts.ALL },
                 { value: 'ACTIVE', label: 'Đang thực hiện', count: projectStatusCounts.ACTIVE },
                 { value: 'FINALSUBMISSION', label: 'Bàn giao cuối kỳ', count: projectStatusCounts.FINALSUBMISSION },
+                { value: 'DRAFT', label: 'Bản nháp', count: projectStatusCounts.DRAFT },
                 { value: 'COMPLETED', label: 'Hoàn thành / Lưu trữ', count: projectStatusCounts.COMPLETED },
               ]}
               controls={
-                <label className="ft-select-wrap">
-                  <span className="sr-only">Vai trò hướng dẫn</span>
-                  <select aria-label="Vai trò hướng dẫn" value={projectRole} onChange={(e) => setProjectRole(e.target.value as ProjectRoleFilter)} className="ft-select">
-                    <option value="ALL">Mọi vai trò</option>
-                    <option value="PRIMARY">Hướng dẫn chính</option>
-                    <option value="MENTOR">Hướng dẫn chuyên ngành</option>
-                    <option value="CO">Đồng hướng dẫn</option>
-                  </select>
-                </label>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="ws-toolbar__segments" role="group" aria-label="Lọc nhanh theo vai trò phụ trách">
+                    {([
+                      ['ALL', 'Tất cả vai trò'],
+                      ['PRIMARY', 'GVHD chính'],
+                      ['MENTOR', 'Cố vấn chuyên ngành'],
+                    ] as const).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        className="ws-toolbar__segment"
+                        aria-pressed={projectRole === value}
+                        onClick={() => updateProjectRole(value)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <label className="ft-select-wrap">
+                    <span className="sr-only">Vai trò hướng dẫn</span>
+                    <select aria-label="Vai trò hướng dẫn" value={projectRole} onChange={(e) => updateProjectRole(e.target.value as ProjectRoleFilter)} className="ft-select">
+                      <option value="ALL">Mọi vai trò</option>
+                      <option value="PRIMARY">GVHD chính</option>
+                      <option value="MENTOR">Cố vấn chuyên ngành</option>
+                      <option value="CO">Đồng hướng dẫn</option>
+                    </select>
+                  </label>
+                </div>
               }
               sort={{
                 value: projectSort,
@@ -451,9 +495,9 @@ export function LecturerWorkspacePage() {
               onRemoveChip={(id) => {
                 if (id === 'search') setProjectSearch('')
                 if (id === 'status') setProjectStatus('ALL')
-                if (id === 'role') setProjectRole('ALL')
+                if (id === 'role') updateProjectRole('ALL')
               }}
-              onClearAll={() => { setProjectSearch(''); setProjectStatus('ALL'); setProjectRole('ALL'); setProjectSort('default') }}
+              onClearAll={() => { setProjectSearch(''); setProjectStatus('ALL'); updateProjectRole('ALL'); setProjectSort('default') }}
               hasActiveFilters={projectActiveChips.length > 0}
               resultSummary={projectActiveChips.length > 0 ? `Hiển thị ${filteredProjects.length} / ${assignedProjects.length} đồ án` : undefined}
               pagination={projectPager.showPagination ? { page: projectPager.page, pages: projectPager.pages, total: projectPager.total, pageSize: projectPager.pageSize, onPage: projectPager.setPage } : undefined}
@@ -466,7 +510,7 @@ export function LecturerWorkspacePage() {
             <WorkspaceEmptyState
               title="Không có đồ án khớp bộ lọc"
               message="Thử đổi từ khóa hoặc xóa bộ lọc để xem toàn bộ đồ án được phân công."
-              action={<Button variant="secondary" onClick={() => { setProjectSearch(''); setProjectStatus('ALL'); setProjectRole('ALL') }}>Xóa bộ lọc</Button>}
+              action={<Button variant="secondary" onClick={() => { setProjectSearch(''); setProjectStatus('ALL'); updateProjectRole('ALL') }}>Xóa bộ lọc</Button>}
             />
           ) : null}
 

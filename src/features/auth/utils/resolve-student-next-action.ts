@@ -23,7 +23,7 @@ const details: Record<StudentJourneyState, Omit<StudentNextAction, 'route'>> = {
   REVISION_REQUIRED: { label: 'Xử lý yêu cầu sửa', detail: 'Đọc phản hồi, cập nhật đề cương và nộp lại khi đủ điều kiện.' },
   PROJECT_REJECTED: { label: 'Xem kết quả thẩm định', detail: 'Đề cương chưa được chấp thuận. Xem kết quả và lịch sử thẩm định.' },
   SUPERVISOR_PENDING: { label: 'Chọn giảng viên', detail: 'Tìm và gửi yêu cầu tới giảng viên phù hợp.' },
-  ACTIVE: { label: 'Mở không gian đồ án', detail: 'Đồ án đang thực hiện và đã có phân công hướng dẫn.' },
+  ACTIVE: { label: 'Mở tiến trình Chặng 1–3', detail: 'Theo dõi các Chặng đánh giá, công việc và báo cáo của đồ án đang thực hiện.' },
   FINAL_SUBMISSION: { label: 'Hoàn thiện bàn giao', detail: 'Kiểm tra hồ sơ và sản phẩm trước khi nộp bản cuối.' },
   COMPLETED: { label: 'Xem kết quả đồ án', detail: 'Kết quả đã được công bố và sẵn sàng để xem.' },
 }
@@ -48,8 +48,8 @@ export function resolveStudentNextAction({ journeyState, projectStatus, hasActiv
           detail: 'Tất cả thành viên cần xác nhận Cam kết nhóm để kích hoạt đồ án sang Đang thực hiện.',
         }
       : {
-          label: 'Mở không gian đồ án',
-          route: '/project/workspace',
+          label: 'Mở tiến trình Chặng 1–3',
+          route: '/project/stages',
           detail: 'Đồ án đã xác nhận GVHD chính và đang chờ kích hoạt sang Đang thực hiện.',
         }
   }

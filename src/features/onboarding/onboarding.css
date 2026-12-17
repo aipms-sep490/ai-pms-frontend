@@ -177,18 +177,6 @@
   display: none;
 }
 
-@media (min-width: 1024px) {
-  .tour-launcher {
-    gap: 6px;
-    padding: 0 10px;
-  }
-  .tour-launcher-label {
-    display: inline;
-    font-size: 13px;
-    font-weight: 600;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .tour-spotlight,
   .tour-popover,

@@ -55,6 +55,7 @@ function getSafeExternalUrl(raw: string): string | null {
 }
 
 export function ProjectHubPanel({
+  sections,
   pinnedResources,
   anchoredComments,
   heatmap,
@@ -86,6 +87,7 @@ export function ProjectHubPanel({
   onPromoteMessageToTask,
   onPromoteMessageToDecision,
 }: {
+  sections?: readonly ('pulse' | 'pins' | 'comments' | 'channel' | 'heatmap')[]
   pinnedResources: PinnedResource[]
   anchoredComments: AnchoredComment[]
   heatmap?: InternalContributionHeatmap | null
@@ -129,7 +131,13 @@ export function ProjectHubPanel({
   const [actionError, setActionError] = useState<string | null>(null)
   const [actionNotice, setActionNotice] = useState<string | null>(null)
 
-  const openCriticalCount = anchoredComments.filter(c => c.severity === 'CRITICAL' && c.status === 'OPEN').length
+  const showPulse = !sections || sections.includes('pulse')
+  const showPins = !sections || sections.includes('pins')
+  const showComments = !sections || sections.includes('comments')
+  const showChannel = !sections || sections.includes('channel')
+  const showHeatmap = !sections || sections.includes('heatmap')
+  const safeComments = Array.isArray(anchoredComments) ? anchoredComments : []
+  const openCriticalCount = safeComments.filter(c => c.severity === 'CRITICAL' && c.status === 'OPEN').length
   const pulseStyle = healthPulse ? PULSE_BADGE[healthPulse.status] : null
 
   async function handlePin() {
@@ -226,7 +234,7 @@ export function ProjectHubPanel({
         </div>
       )}
 
-      {healthPulse && pulseStyle ? (
+      {showPulse && (healthPulse && pulseStyle ? (
         <div className={`rounded-lg border p-3 ${pulseStyle.cls}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <strong className="inline-flex items-center gap-2 text-sm">
@@ -248,10 +256,10 @@ export function ProjectHubPanel({
             </button>
           )}
         </div>
-      ) : null}
+      ) : null)}
 
       {/* 1. Pinned Resources */}
-      <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
+      {showPins && <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
         <h3 className="text-xs font-bold text-ink">Tài liệu tham chiếu</h3>
         {pinnedError ? (
           <div className="flex items-center justify-between gap-2 rounded border border-status-warning-border bg-status-warning-bg px-2.5 py-2 text-xs text-status-warning-text">
@@ -320,10 +328,10 @@ export function ProjectHubPanel({
             <button type="button" disabled={busy || !title.trim() || !url.trim()} className="min-h-11 rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50" onClick={() => void handlePin()}>Ghim tài nguyên</button>
           </div>
         )}
-      </div>
+      </div>}
 
       {/* 2. Anchored Comments (with G1/G2/G3 switcher + create form + ACL-safe resolve) */}
-      <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
+      {showComments && <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-xs font-bold text-ink">Nhận xét ghim theo tiêu chí</h3>
@@ -424,10 +432,10 @@ export function ProjectHubPanel({
             </button>
           </div>
         )}
-      </div>
+      </div>}
 
       {/* 3. 3-Channel Context Chat + Convert to Task/Decision */}
-      {onSelectChannelScope && activeChannelScope && (
+      {showChannel && onSelectChannelScope && activeChannelScope && (
         <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-bold text-ink">Trao đổi theo ngữ cảnh</h3>
@@ -541,7 +549,7 @@ export function ProjectHubPanel({
       )}
 
       {/* 4. Internal Contribution Heatmap (Fault-Isolated!) */}
-      {(heatmap || heatmapError) && (
+      {showHeatmap && (heatmap || heatmapError) && (
         <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-bold text-ink">

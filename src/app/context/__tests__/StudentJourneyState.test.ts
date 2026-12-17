@@ -149,6 +149,6 @@ describe('computeStudentJourneyState', () => {
     expect(states).toEqual(['NO_TEAM', 'TEAM_FORMING', 'TEAM_ELIGIBLE', 'TEAM_ELIGIBLE', 'PROJECT_PENDING', 'PROJECT_PENDING', 'REVISION_REQUIRED', 'PROJECT_PENDING', 'SUPERVISOR_PENDING', 'ACTIVE'])
     expect(resolveStudentNextAction({ journeyState: states[3], projectStatus: 'DRAFT' }).route).toBe('/project/edit')
     expect(resolveStudentNextAction({ journeyState: states[8], projectStatus: 'APPROVED' }).route).toBe('/project/supervisor')
-    expect(resolveStudentNextAction({ journeyState: states[9], projectStatus: 'ACTIVE' }).route).toBe('/project/workspace')
+    expect(resolveStudentNextAction({ journeyState: states[9], projectStatus: 'ACTIVE' }).route).toBe('/project/stages')
   })
 })

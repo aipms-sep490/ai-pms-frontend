@@ -6,7 +6,10 @@ import { SupervisorProjectWorkspacePage } from './SupervisorProjectWorkspacePage
 const access = vi.hoisted(() => ({ useExecutionAccess: vi.fn() }))
 const operational = vi.hoisted(() => ({ useSupervisorOperationalSummary: vi.fn() }))
 const review = vi.hoisted(() => ({ useSupervisorProgressReview: vi.fn() }))
-vi.mock('../../execution/context/ExecutionAccessContext', () => access)
+vi.mock('../../execution/context/ExecutionAccessContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../execution/context/ExecutionAccessContext')>()),
+  ...access,
+}))
 vi.mock('../hooks/useSupervisorOperationalSummary', () => operational)
 vi.mock('../hooks/useSupervisorProgressReview', () => review)
 
@@ -44,17 +47,16 @@ describe('SupervisorProjectWorkspacePage', () => {
     expect(screen.getByRole('link', { name: /Mở Đánh giá chéo \(Box Voting\)/ }).getAttribute('href')).toBe('/supervisor/projects/9/peer-contribution')
     expect(screen.getByText(allowed ? 'Có quyền điều phối' : 'Chế độ theo dõi')).toBeTruthy()
   })
-  it('renders a read-oriented supervision workspace without student-leader controls', () => {
+  it('renders a clean read-oriented supervision overview without duplicate 12-button shortcut grid or student-leader controls', () => {
     access.useExecutionAccess.mockReturnValue({ project: { id: 9, code: 'SE-09', title: 'AI-PMS', status: 'ACTIVE', teamName: 'Team Alpha' }, supervisor: { supervisorName: 'Dr. Lan' }, routeBase: '/supervisor/projects/9' })
     operational.useSupervisorOperationalSummary.mockReturnValue(state())
     review.useSupervisorProgressReview.mockReturnValue({ attention: ready({ overdueTasks: [{ id: 1 }], blockedTasks: [{ id: 2 }] }), reload: vi.fn() })
     render(<MemoryRouter><SupervisorProjectWorkspacePage /></MemoryRouter>)
-    expect(screen.getByRole('heading', { name: 'Tổng quan đồ án' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: '2 báo cáo chờ phản hồi' }).getAttribute('href')).toBe('/supervisor/projects/9/progress')
-    expect(screen.getByRole('link', { name: /Công việc & mốc/ }).getAttribute('href')).toBe('/supervisor/projects/9/tasks')
-    expect(screen.getByRole('link', { name: /Kho tệp đồ án/ }).getAttribute('href')).toBe('/supervisor/projects/9/files')
-    expect(screen.getByRole('link', { name: /Đóng góp/ }).getAttribute('href')).toBe('/supervisor/projects/9/contributions')
-    expect(screen.getByRole('link', { name: /Bàn giao cuối/ }).getAttribute('href')).toBe('/supervisor/projects/9/final-submission')
+    expect(screen.getByRole('heading', { name: 'Tổng quan & AI' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: '2 báo cáo chờ phản hồi' }).getAttribute('href')).toBe('/supervisor/projects/9/reports')
+    expect(screen.getByRole('link', { name: /1 quá hạn · 1 vướng mắc/ }).getAttribute('href')).toBe('/supervisor/projects/9/tasks?overdue=true')
+    expect(screen.queryByRole('link', { name: /Danh sách đồ án/ })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Khu vực theo dõi' })).toBeNull()
     expect(screen.queryByRole('button', { name: /tạo công việc|tạo mốc|nộp báo cáo/i })).toBeNull()
     expect(screen.queryByRole('link', { name: /Phản biện Chặng/ })).toBeNull()
   })

@@ -1,5 +1,5 @@
 import { TOUR_ANCHOR } from '../../features/onboarding/tour-anchors'
-import { useContext, useEffect, useRef, useCallback, useState, useMemo, type RefObject } from 'react'
+import { useContext, useEffect, useRef, useCallback, useMemo, type RefObject } from 'react'
 import { Link, matchPath, useLocation, useNavigate } from 'react-router-dom'
 import { getWorkspaceNavigation, type WorkspaceRouteMeta } from '../router/workspace-route-registry'
 import { StudentJourneyContext } from '../context'
@@ -9,7 +9,6 @@ import { useAuthSession } from '../../features/auth/context/useAuthSession'
 import { getWorkspaceRole } from '../../features/auth/utils/role-access'
 import { markExplicitLogout } from '../../features/auth/utils/intended-destination'
 import '../../components/ui/page-loading.css'
-import { useChat } from '../../features/chat/ChatProvider'
 import { BrandLogo } from '../../components/ui/BrandLogo'
 import { getInitials } from '../../components/ui/initials'
 import { SelfAvatarImage } from '../../features/auth/components/SelfAvatarImage'
@@ -22,22 +21,68 @@ interface SidebarProps {
   triggerRef?: RefObject<HTMLButtonElement | null>
 }
 
-function isWorkspaceSubrouteActive(itemPath: string, pathname: string): boolean {
+function isWorkspaceSubrouteActive(itemPath: string, pathname: string, search: string): boolean {
+  if (itemPath === '/project/profile-team') {
+    return pathname === '/projects/lifecycle' || pathname === '/team' || pathname === '/team/create' || pathname === '/project/agreement'
+  }
   if (itemPath === '/project/tasks') return pathname.startsWith('/project/tasks/')
-  if (itemPath === '/project/milestones') return pathname.startsWith('/project/milestones/')
+  if (itemPath === '/project/milestones') return pathname.startsWith('/project/milestones/') || pathname === '/project/gantt'
   if (itemPath === '/project/meetings') return pathname.startsWith('/project/meetings/')
   if (itemPath === '/project/reports') return pathname.startsWith('/project/reports/')
-  if (itemPath === '/lecturer/projects') return pathname.startsWith('/supervisor/projects/')
-  if (itemPath === '/mentor/workspace') return pathname.startsWith('/mentor/projects/')
+  if (itemPath === '/project/rubrics') return pathname === '/project/templates'
+  if (itemPath === '/project/final-handover') return pathname === '/project/result' || pathname === '/project/final-submission'
+  if (itemPath === '/lecturer/projects') {
+    return pathname.startsWith('/supervisor/projects/')
+      || pathname.startsWith('/mentor/projects/')
+      || pathname === '/mentor/workspace'
+  }
   if (itemPath === '/lecturer/topics') return pathname.startsWith('/lecturer/topics/')
-  if (itemPath === '/department/portfolio') return /^\/department\/projects\/(?!review|archived|progress-matrix)/.test(pathname)
+  if (itemPath === '/profile?tab=lecturer') {
+    if (pathname === '/supervisor/profile') return true
+    if (pathname === '/profile') return new URLSearchParams(search).get('tab') === 'lecturer'
+    return false
+  }
+  if (itemPath === '/department/control-tower') {
+    return pathname === '/department/portfolio' || /^\/department\/projects\/(?!review|archived|progress-matrix)/.test(pathname)
+  }
   if (itemPath === '/department/projects/review') return pathname.startsWith('/department/projects/review/')
   if (itemPath === '/department/topics') return pathname.startsWith('/department/topics/')
   if (itemPath === '/department/supervisors') return pathname.startsWith('/department/supervisors/')
-  if (itemPath === '/department/students') return /^\/department\/students\/\d+/.test(pathname)
+  if (itemPath === '/department/students') {
+    return /^\/department\/students\/\d+/.test(pathname)
+      || pathname === '/department/student-operations'
+      || pathname === '/department/student-qualifications'
+      || pathname === '/academic/profile-verifications'
+  }
+  if (itemPath === '/department/academic-setup') {
+    return pathname === '/academic'
+      || pathname === '/academic/governance'
+      || pathname === '/academic/rubrics'
+      || pathname === '/academic/knowledge'
+      || pathname === '/academic/review-gates'
+      || pathname === '/department/documents'
+      || pathname === '/department/milestone-templates'
+      || pathname === '/department/pre-semester-setup'
+      || pathname === '/department/blueprints'
+  }
   if (itemPath === '/admin/users') return pathname.startsWith('/admin/access/users')
-  if (itemPath === '/messages') return pathname.startsWith('/messages/')
   return false
+}
+
+function isRouteItemActive(itemPath: string, pathname: string, search: string): boolean {
+  if (isWorkspaceSubrouteActive(itemPath, pathname, search)) return true
+  const queryIndex = itemPath.indexOf('?')
+  if (queryIndex >= 0) {
+    const basePath = itemPath.slice(0, queryIndex)
+    const expectedParams = new URLSearchParams(itemPath.slice(queryIndex + 1))
+    if (!matchPath({ path: basePath, end: true }, pathname)) return false
+    const actualParams = new URLSearchParams(search)
+    for (const [k, v] of expectedParams.entries()) {
+      if (actualParams.get(k) !== v) return false
+    }
+    return true
+  }
+  return Boolean(matchPath({ path: itemPath, end: itemPath === '/academic' }, pathname))
 }
 
 const SECTION_ORDER = ['student', 'lecturer', 'administration', 'governance', 'account'] as const
@@ -51,7 +96,6 @@ const SECTION_LABELS: Record<string, string> = {
 }
 
 export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse, triggerRef }: SidebarProps) {
-  const { unreadCount: chatUnread } = useChat()
   const location = useLocation()
   const navigate = useNavigate()
   const asideRef = useRef<HTMLElement | null>(null)
@@ -101,19 +145,15 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
     [access],
   )
 
-  const sectionLabel = role === 'student'
-    ? 'Hành trình đồ án'
-    : role === 'lecturer'
-      ? 'Không gian giảng viên'
-      : role === 'department'
-        ? 'Quản trị học vụ'
-        : role === 'admin'
-          ? 'Quản trị nền tảng'
-          : 'Hồ sơ tài khoản'
-
-  // Collapsible group navigation for Student (5 groups) & Department Staff (4 groups)
+  // Open flat groups for Student (4 groups), Lecturer (2 groups), Department Staff (3 groups)
   const navigationGroups = useMemo(() => {
-    const groupedSection = role === 'student' ? 'student' : role === 'department' ? 'governance' : null
+    const groupedSection = role === 'student'
+      ? 'student'
+      : role === 'lecturer'
+        ? 'lecturer'
+        : role === 'department'
+          ? 'governance'
+          : null
     const groupedItems = navigationItems.filter((item) => item.group && item.section === groupedSection)
     if (groupedItems.length === 0) return null
     const groupsMap = new Map<string, { group: string; order: number; items: WorkspaceRouteMeta[] }>()
@@ -130,17 +170,7 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
         })
       }
     }
-    const groups = Array.from(groupsMap.values())
-    // Before a student has an ACTIVE project, show "Hồ sơ & Đề tài" above "Nghiệm thu & Kết quả"
-    // so new students land on team/topic setup first instead of reference rubrics.
-    const isPreActiveStudent = role === 'student' && !groups.some(({ order }) => order <= 3)
-    return groups.sort((a, b) => {
-      if (isPreActiveStudent) {
-        if (a.order === 5 && b.order === 4) return -1
-        if (a.order === 4 && b.order === 5) return 1
-      }
-      return a.order - b.order
-    })
+    return Array.from(groupsMap.values()).sort((a, b) => a.order - b.order)
   }, [navigationItems, role])
 
   const groupedIds = useMemo(
@@ -151,35 +181,6 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
     () => navigationItems.filter((item) => !groupedIds.has(item.id)),
     [navigationItems, groupedIds],
   )
-
-  const activeNavigationGroup = navigationGroups?.find(({ items }) =>
-    items.some(
-      (item) =>
-        Boolean(matchPath({ path: item.path, end: item.path === '/academic' }, location.pathname))
-        || isWorkspaceSubrouteActive(item.path, location.pathname),
-    ),
-  )?.group
-
-  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
-  const groupReveal = useRef({ pathname: location.pathname, done: false })
-
-  const toggleGroup = useCallback((groupName: string) => {
-    setCollapsedGroups((prev) => ({
-      ...prev,
-      [groupName]: !prev[groupName],
-    }))
-  }, [])
-
-  // Auto-expand the group containing the active route on navigation while respecting manual toggles
-  useEffect(() => {
-    if (groupReveal.current.pathname !== location.pathname) {
-      groupReveal.current = { pathname: location.pathname, done: false }
-    }
-    if (activeNavigationGroup && !groupReveal.current.done) {
-      groupReveal.current.done = true
-      setCollapsedGroups((prev) => (prev[activeNavigationGroup] ? { ...prev, [activeNavigationGroup]: false } : prev))
-    }
-  }, [location.pathname, activeNavigationGroup])
 
   const handleClose = useCallback(() => {
     onClose()
@@ -245,58 +246,41 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
   }, [isOpen, handleClose])
 
   const renderNavLink = (item: WorkspaceRouteMeta, isPrimaryTourAnchor: boolean) => {
-    const subrouteActive = isWorkspaceSubrouteActive(item.path, location.pathname)
-    const directActive = Boolean(
-      matchPath({ path: item.path, end: item.path === '/academic' }, location.pathname),
-    )
-    const active = directActive || subrouteActive
+    const active = isRouteItemActive(item.path, location.pathname, location.search)
     return (
-    <Link
-      key={item.id}
-      to={item.path}
-      title={item.title}
-      aria-current={active ? 'page' : undefined}
-      data-active={active || undefined}
-      data-tour={isPrimaryTourAnchor ? TOUR_ANCHOR.sidebarPrimary : undefined}
-      onClick={() => {
-        if (window.innerWidth < 1024) handleClose()
-      }}
-      className={`sidebar-nav-link group relative flex items-center justify-between px-2.5 py-2 min-h-[40px] rounded-lg text-[13px] transition-colors duration-150 motion-reduce:transition-none ${
-        active
-          ? 'bg-primary-subtle text-primary font-semibold'
-          : 'text-ink-soft font-medium hover:text-ink hover:bg-canvas'
-      }`}
-    >
-      <div className="flex items-center gap-2.5 min-w-0">
-        <span
-          className={`material-symbols-outlined text-[18px] shrink-0 ${active ? 'text-primary' : 'text-ink-muted'}`}
-          aria-hidden="true"
-        >
-          {item.icon}
-        </span>
-        <span className="sidebar-item-label truncate" title={item.title}>{item.title}</span>
-      </div>
-      {item.id === 'chat' && chatUnread > 0 ? (
-        <>
+      <Link
+        key={item.id}
+        to={item.path}
+        title={item.title}
+        aria-current={active ? 'page' : undefined}
+        data-active={active || undefined}
+        data-tour={isPrimaryTourAnchor ? TOUR_ANCHOR.sidebarPrimary : undefined}
+        onClick={() => {
+          if (window.innerWidth < 1024) handleClose()
+        }}
+        className={`sidebar-nav-link group relative flex items-center justify-between text-[13px] transition-colors duration-150 motion-reduce:transition-none ${
+          active
+            ? 'bg-primary-subtle text-primary font-semibold'
+            : 'text-ink-soft font-medium hover:text-ink hover:bg-canvas'
+        }`}
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
           <span
-            className="sidebar-item-badge shrink-0 rounded-full bg-danger-strong px-1.5 py-0.5 text-xs font-bold text-white"
-            aria-label={`${chatUnread} tin nhắn chưa đọc`}
-          >
-            {chatUnread > 99 ? '99+' : chatUnread}
-          </span>
-          <span
-            className="sidebar-item-dot absolute right-2 top-2 h-2 w-2 rounded-full bg-danger-strong ring-2 ring-card"
+            className={`material-symbols-outlined text-[18px] shrink-0 ${active ? 'text-primary' : 'text-ink-muted'}`}
             aria-hidden="true"
+          >
+            {item.icon}
+          </span>
+          <span className="sidebar-item-label truncate" title={item.title}>{item.title}</span>
+        </div>
+        {item.actionDot ? (
+          <span
+            className="sidebar-item-badge h-2 w-2 shrink-0 rounded-full bg-danger-strong"
+            aria-hidden="true"
+            title="Có mục cần lưu ý"
           />
-        </>
-      ) : item.actionDot ? (
-        <span
-          className="sidebar-item-badge h-2 w-2 shrink-0 rounded-full bg-danger-strong"
-          aria-hidden="true"
-          title="Có mục cần lưu ý"
-        />
-      ) : null}
-    </Link>
+        ) : null}
+      </Link>
     )
   }
 
@@ -369,12 +353,8 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
             </div>
           </div>
 
-          {/* Grouped Role Navigation (Restored full features + V5.2 screens) */}
+          {/* Open Flat Balanced Groups (Option A — zero nested accordions, zero duplicate bottom utilities) */}
           <nav className="p-2.5 pb-4 flex flex-col gap-1 flex-1" aria-label="Danh mục chức năng">
-            <div className="sidebar-section-label px-2 py-1 text-xs font-mono font-semibold uppercase tracking-wider text-ink-muted">
-              {sectionLabel}
-            </div>
-
             {pendingStudent ? (
               <div className="app-nav-skeleton" aria-label="Đang tải điều hướng" role="status">
                 {[0, 1, 2, 3, 4, 5].map((item) => <span key={item} />)}
@@ -384,66 +364,32 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
                 Chưa tải được ngữ cảnh đồ án. Hãy tải lại trang.
               </div>
             ) : navigationGroups && navigationGroups.length > 0 ? (
-              <div className="flex flex-col gap-1.5">
-                {navigationGroups.map(({ group, items }, groupIndex) => {
-                  const isGroupCollapsed = Boolean(collapsedGroups[group])
-                  const hasActive = activeNavigationGroup === group
-                  const groupId = `workspace-nav-group-${groupIndex}`
-                  const cleanTitle = `${groupIndex + 1}. ${group.replace(/^\d+\.\s*/, '')}`
-
-                  return (
-                    <div key={group} className="flex flex-col">
-                      <button
-                        type="button"
-                        onClick={() => toggleGroup(group)}
-                        aria-expanded={!isGroupCollapsed}
-                        aria-controls={groupId}
-                        className={`sidebar-group-header flex items-center justify-between gap-1.5 px-2 py-1.5 min-h-[40px] rounded-lg text-xs font-bold transition-colors cursor-pointer select-none ${
-                          hasActive ? 'text-primary bg-primary-subtle/70' : 'text-ink-soft hover:text-ink hover:bg-canvas'
-                        }`}
-                      >
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span
-                            className="truncate whitespace-nowrap text-left text-xs leading-4 uppercase tracking-normal"
-                            title={cleanTitle}
-                          >
-                            {cleanTitle}
-                          </span>
-                          <span className="shrink-0 rounded-full bg-canvas border border-hairline px-1.5 py-0.5 text-xs font-semibold text-ink-soft">
-                            {items.length}
-                          </span>
-                        </div>
-                        <span
-                          className={`material-symbols-outlined text-[18px] text-ink-muted transition-transform duration-200 motion-reduce:transition-none shrink-0 ${
-                            isGroupCollapsed ? '' : 'rotate-180'
-                          }`}
-                          aria-hidden="true"
-                        >
-                          expand_more
-                        </span>
-                      </button>
-
-                      {(!isGroupCollapsed || (isCollapsed && !isOpen)) && (
-                        <div id={groupId} className="sidebar-nav-list flex flex-col gap-0.5 mt-0.5 pl-1.5 border-l-2 border-hairline ml-2">
-                          {items.map((item, itemIndex) => renderNavLink(item, groupIndex === 0 && itemIndex === 0))}
-                        </div>
-                      )}
+              <div className="flex flex-col gap-1">
+                {navigationGroups.map(({ group, items }, groupIndex) => (
+                  <div
+                    key={group}
+                    className={`sidebar-group-block flex flex-col ${groupIndex > 0 ? 'mt-1 pt-1.5 border-t border-hairline/70' : ''}`}
+                    role="group"
+                    aria-label={group}
+                  >
+                    <div className="sidebar-group-heading" title={group}>
+                      {group}
                     </div>
-                  )
-                })}
+                    <div className="sidebar-nav-list flex flex-col gap-0.5">
+                      {items.map((item, itemIndex) => renderNavLink(item, groupIndex === 0 && itemIndex === 0))}
+                    </div>
+                  </div>
+                ))}
 
-                {/* Shared utility & multi-role remaining sections */}
+                {/* Multi-role extra sections (e.g. Admin+Lecturer), if any */}
                 {Array.from(new Set(remainingItems.map((item) => item.section))).map((section) => {
                   const items = remainingItems.filter((item) => item.section === section)
                   return (
-                    <div key={section} className="mt-2 pt-2 border-t border-hairline flex flex-col gap-0.5">
-                      <div className="sidebar-group-header flex items-center justify-between px-2 py-1 text-xs font-bold text-ink-soft">
-                        <span>{SECTION_LABELS[section] ?? 'Tiện ích'}</span>
-                        <span className="shrink-0 rounded-full bg-canvas border border-hairline px-1.5 py-0.5 text-xs font-semibold text-ink-soft">
-                          {items.length}
-                        </span>
+                    <div key={section} className="sidebar-group-block mt-1 pt-1.5 border-t border-hairline flex flex-col">
+                      <div className="sidebar-group-heading">
+                        {SECTION_LABELS[section] ?? 'Chức năng'}
                       </div>
-                      <div className="sidebar-nav-list flex flex-col gap-0.5 pl-1.5 border-l-2 border-hairline ml-2">
+                      <div className="sidebar-nav-list flex flex-col gap-0.5">
                         {items.map((item) => renderNavLink(item, false))}
                       </div>
                     </div>
@@ -451,18 +397,15 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
                 })}
               </div>
             ) : (
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-1">
                 {Array.from(new Set(navigationItems.map((item) => item.section))).map((section, sectionIdx) => {
                   const items = navigationItems.filter((item) => item.section === section)
                   return (
-                    <div key={section} className={`flex flex-col gap-0.5 ${sectionIdx > 0 ? 'mt-1 pt-2 border-t border-hairline' : ''}`}>
-                      <div className="sidebar-group-header flex items-center justify-between px-2 py-1.5 text-xs font-bold text-ink-soft">
-                        <span>{SECTION_LABELS[section] ?? 'Chức năng'}</span>
-                        <span className="shrink-0 rounded-full bg-canvas border border-hairline px-1.5 py-0.5 text-xs font-semibold text-ink-soft">
-                          {items.length}
-                        </span>
+                    <div key={section} className={`sidebar-group-block flex flex-col ${sectionIdx > 0 ? 'mt-1 pt-1.5 border-t border-hairline' : ''}`}>
+                      <div className="sidebar-group-heading">
+                        {SECTION_LABELS[section] ?? 'Chức năng'}
                       </div>
-                      <div className="sidebar-nav-list flex flex-col gap-0.5 pl-1.5 border-l-2 border-hairline ml-2">
+                      <div className="sidebar-nav-list flex flex-col gap-0.5">
                         {items.map((item, itemIdx) => renderNavLink(item, sectionIdx === 0 && itemIdx === 0))}
                       </div>
                     </div>
@@ -499,7 +442,7 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
             onClick={() => void handleLogout()}
             aria-label="Đăng xuất"
             title="Đăng xuất"
-            className="min-h-[40px] min-w-[40px] p-1.5 text-ink-muted hover:text-ink hover:bg-canvas rounded-lg transition-colors shrink-0 flex items-center justify-center"
+            className="min-h-[36px] min-w-[36px] p-1.5 text-ink-muted hover:text-ink hover:bg-canvas rounded-lg transition-colors shrink-0 flex items-center justify-center"
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
           </button>

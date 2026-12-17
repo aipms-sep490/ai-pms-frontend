@@ -25,6 +25,8 @@ import {
 import { ProjectHubPanel } from './ProjectHubPanel'
 
 type WidgetStatus = 'loading' | 'ready' | 'error'
+export type ProjectHubSection = 'pulse' | 'pins' | 'comments' | 'channel' | 'heatmap'
+const ALL_SECTIONS: readonly ProjectHubSection[] = ['pulse', 'pins', 'comments', 'channel', 'heatmap']
 
 function filterHeatmapByMentorMajor(
   heatmap: InternalContributionHeatmap | null,
@@ -53,6 +55,7 @@ export function ProjectHubContainer({
   isStudent = false,
   currentUserId = null,
   mentorMajorId,
+  sections = ALL_SECTIONS,
 }: {
   projectId: number
   gateCode?: string
@@ -63,7 +66,13 @@ export function ProjectHubContainer({
   isStudent?: boolean
   currentUserId?: number | null
   mentorMajorId?: number | null
+  sections?: readonly ProjectHubSection[]
 }) {
+  const showPulse = sections.includes('pulse') && !isStudent
+  const showPins = sections.includes('pins')
+  const showComments = sections.includes('comments')
+  const showChannel = sections.includes('channel')
+  const showHeatmap = sections.includes('heatmap')
   const executionAccess = useContext(ExecutionAccessContext)
   const effectiveMentorMajorId = mentorMajorId !== undefined
     ? mentorMajorId
@@ -82,11 +91,12 @@ export function ProjectHubContainer({
   const [heatmapError, setHeatmapError] = useState<string | null>(null)
   const [pulseError, setPulseError] = useState<string | null>(null)
   const [channelError, setChannelError] = useState<string | null>(null)
-  const [pinnedStatus, setPinnedStatus] = useState<WidgetStatus>('loading')
-  const [commentsStatus, setCommentsStatus] = useState<WidgetStatus>('loading')
-  const [heatmapStatus, setHeatmapStatus] = useState<WidgetStatus>('loading')
-  const [pulseStatus, setPulseStatus] = useState<WidgetStatus | 'skipped'>(isStudent ? 'skipped' : 'loading')
-  const [channelStatus, setChannelStatus] = useState<WidgetStatus>('loading')
+  const [pinnedStatus, setPinnedStatus] = useState<WidgetStatus | 'skipped'>(showPins ? 'loading' : 'skipped')
+  const [commentsStatus, setCommentsStatus] = useState<WidgetStatus | 'skipped'>(showComments ? 'loading' : 'skipped')
+  const [heatmapStatus, setHeatmapStatus] = useState<WidgetStatus | 'skipped'>(showHeatmap ? 'loading' : 'skipped')
+  const [pulseStatus, setPulseStatus] = useState<WidgetStatus | 'skipped'>(showPulse ? 'loading' : 'skipped')
+  const [channelStatus, setChannelStatus] = useState<WidgetStatus | 'skipped'>(showChannel ? 'loading' : 'skipped')
+  const [settledProjectId, setSettledProjectId] = useState<number | null>(null)
 
   useEffect(() => {
     setSelectedGate(gateCode)
@@ -105,12 +115,13 @@ export function ProjectHubContainer({
     setHeatmapError(null)
     setPulseError(null)
     setChannelError(null)
-    setPinnedStatus('loading')
-    setCommentsStatus('loading')
-    setHeatmapStatus('loading')
-    setPulseStatus(isStudent ? 'skipped' : 'loading')
-    setChannelStatus('loading')
-  }, [projectId, isStudent])
+    setPinnedStatus(showPins ? 'loading' : 'skipped')
+    setCommentsStatus(showComments ? 'loading' : 'skipped')
+    setHeatmapStatus(showHeatmap ? 'loading' : 'skipped')
+    setPulseStatus(showPulse ? 'loading' : 'skipped')
+    setChannelStatus(showChannel ? 'loading' : 'skipped')
+    setSettledProjectId(null)
+  }, [projectId, isStudent, showPins, showComments, showHeatmap, showPulse, showChannel])
 
   const loadPinned = useCallback(async (signal?: AbortSignal) => {
     setPinnedStatus('loading')
@@ -118,7 +129,7 @@ export function ProjectHubContainer({
     try {
       const pins = await listPinnedResources(projectId, signal)
       if (signal?.aborted) return
-      setPinnedResources(pins)
+      setPinnedResources(Array.isArray(pins) ? pins : [])
       setPinnedError(null)
       setPinnedStatus('ready')
     } catch (reason) {
@@ -135,7 +146,7 @@ export function ProjectHubContainer({
     try {
       const comments = await listAnchoredComments(projectId, gate, signal)
       if (signal?.aborted) return
-      setAnchoredComments(comments)
+      setAnchoredComments(Array.isArray(comments) ? comments : [])
       setCommentsError(null)
       setCommentsStatus('ready')
     } catch (reason) {
@@ -158,7 +169,7 @@ export function ProjectHubContainer({
     try {
       const map = await getInternalHeatmap(projectId, 4, signal)
       if (signal?.aborted) return
-      setHeatmap(map)
+      setHeatmap(map && Array.isArray(map.members) ? map : null)
       setHeatmapError(null)
       setHeatmapStatus('ready')
     } catch (reason) {
@@ -198,7 +209,7 @@ export function ProjectHubContainer({
     try {
       const data = await getHubChannel(projectId, scope, signal)
       if (signal?.aborted) return
-      setChannelData(data)
+      setChannelData(data && Array.isArray(data.messages) ? data : null)
       setChannelError(null)
       setChannelStatus('ready')
     } catch (reason) {
@@ -215,44 +226,58 @@ export function ProjectHubContainer({
 
   useEffect(() => {
     const controller = new AbortController()
-    void Promise.all([
-      loadPinned(controller.signal),
-      loadHeatmap(controller.signal),
-      loadPulse(controller.signal),
-    ])
+    const jobs: Promise<void>[] = []
+    if (showPins) jobs.push(loadPinned(controller.signal))
+    if (showHeatmap) jobs.push(loadHeatmap(controller.signal))
+    if (showPulse) jobs.push(loadPulse(controller.signal))
+    void Promise.all(jobs)
     return () => { controller.abort() }
-  }, [loadPinned, loadHeatmap, loadPulse])
+  }, [loadPinned, loadHeatmap, loadPulse, showPins, showHeatmap, showPulse])
 
   useEffect(() => {
+    if (!showComments) return
     const controller = new AbortController()
     void loadComments(selectedGate, controller.signal)
     return () => { controller.abort() }
-  }, [loadComments, selectedGate])
+  }, [loadComments, selectedGate, showComments])
 
   useEffect(() => {
+    if (!showChannel) return
     const controller = new AbortController()
     void loadChannel(channelScope, controller.signal)
     return () => { controller.abort() }
-  }, [loadChannel, channelScope])
+  }, [loadChannel, channelScope, showChannel])
 
   const retryAll = useCallback(() => {
-    void loadPinned()
-    void loadComments(selectedGate)
-    void loadHeatmap()
-    void loadPulse()
-    void loadChannel(channelScope)
-  }, [loadPinned, loadComments, selectedGate, loadHeatmap, loadPulse, loadChannel, channelScope])
+    if (showPins) void loadPinned()
+    if (showComments) void loadComments(selectedGate)
+    if (showHeatmap) void loadHeatmap()
+    if (showPulse) void loadPulse()
+    if (showChannel) void loadChannel(channelScope)
+  }, [loadPinned, loadComments, selectedGate, loadHeatmap, loadPulse, loadChannel, channelScope, showPins, showComments, showHeatmap, showPulse, showChannel])
 
   const scopedHeatmap = useMemo(
     () => filterHeatmapByMentorMajor(heatmap, effectiveMentorMajorId),
     [heatmap, effectiveMentorMajorId],
   )
 
-  const activeStatuses: Array<WidgetStatus | 'skipped'> = isStudent
-    ? [pinnedStatus, commentsStatus, heatmapStatus, channelStatus]
-    : [pinnedStatus, commentsStatus, heatmapStatus, pulseStatus, channelStatus]
-  const isInitialLoading = activeStatuses.every(s => s === 'loading')
-  const allWidgetsFailed = activeStatuses.every(s => s === 'error')
+  const activeStatuses = [
+    showPins ? pinnedStatus : 'skipped',
+    showComments ? commentsStatus : 'skipped',
+    showHeatmap ? heatmapStatus : 'skipped',
+    showPulse ? pulseStatus : 'skipped',
+    showChannel ? channelStatus : 'skipped',
+  ].filter((s): s is WidgetStatus => s !== 'skipped')
+
+  useEffect(() => {
+    if (settledProjectId !== projectId && activeStatuses.some(s => s !== 'loading')) {
+      setSettledProjectId(projectId)
+    }
+  }, [activeStatuses, projectId, settledProjectId])
+
+  const hasLoadedOnce = settledProjectId === projectId
+  const isInitialLoading = !hasLoadedOnce && activeStatuses.length > 0 && activeStatuses.every(s => s === 'loading')
+  const allWidgetsFailed = activeStatuses.length > 1 && activeStatuses.every(s => s === 'error')
 
   if (isInitialLoading) {
     return (
@@ -273,6 +298,7 @@ export function ProjectHubContainer({
 
   return (
     <ProjectHubPanel
+      sections={sections}
       pinnedResources={pinnedResources}
       anchoredComments={anchoredComments}
       heatmap={scopedHeatmap}

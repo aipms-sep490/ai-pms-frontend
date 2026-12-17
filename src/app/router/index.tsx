@@ -1,5 +1,5 @@
 import { createBrowserRouter } from 'react-router-dom'
-import { RedirectPreserveQuery } from './RedirectPreserveQuery'
+import { RedirectParamPreserveQuery, RedirectPreserveQuery } from './RedirectPreserveQuery'
 import { RouteErrorBoundary, RouteFrame } from './RouteFrame'
 import { AppLayout } from '../layouts/AppLayout'
 import { HomeRedirect, RoleRoute } from '../../features/auth/components/RoleRoute'
@@ -16,18 +16,14 @@ import { DepartmentAcademicScopeRoute } from '../../features/department/componen
 import { ChatPage } from '../../features/chat/ChatPage'
 import { DepartmentDocumentsPage } from '../../features/department-documents/DepartmentDocumentsPage'
 import {
-  MilestoneTemplatesPage,
   LecturerWorkspacePage,
   LecturerAvailabilityPage,
-  SupervisorProfilePage,
   SupervisorProjectWorkspacePage,
-  SupervisorProgressReviewPage,
   SupervisorFinalSubmissionPage,
   SupervisorProjectResultPage,
   MentorProjectWorkspacePage,
-  MentorWorkspacePage,
   OverviewPage,
-  ActiveProjectWorkspacePage,
+  StudentProfileTeamPage,
   StudentReferenceRubricsPage,
   ProjectPeerContributionPage,
   TaskBoardPage,
@@ -53,8 +49,6 @@ import {
   ProfilePage,
   AcademicStructurePage,
   AcademicGovernancePage,
-  ProfileVerificationsPage,
-  QualificationVerificationPage,
   ProjectPeriodCatalogPage,
   PeriodPolicyManagementPage,
   AdminWorkspacePage,
@@ -69,12 +63,10 @@ import {
   DeliverablesPage,
   ResultPublicationPage,
   NotificationsPage,
-  PortfolioDashboardPage,
   SupervisorDashboardPage,
   FinalRequirementsPage,
   FinalSubmissionViewerPage,
   StudentFinalSubmissionPage,
-  RubricManagementPage,
   StudentProjectResultPage,
   ProjectContributionsPage,
   ProjectFilesPage,
@@ -85,20 +77,16 @@ import {
   DepartmentProjectRiskPage,
   DepartmentWorkspacePage,
   DepartmentStudentsPage,
-  DepartmentStudentsUnifiedPage,
   DepartmentStudentDetailPage,
   DepartmentAcademicSetupPage,
   DepartmentStageReviewsPage,
   DepartmentCouncilProposalsPage,
-  PreSemesterSetupHubPage,
-  AcademicBlueprintManagementPage,
   ArchivedProjectsPage,
   ProjectArchiveViewPage,
   CalendarAttentionPage,
   ReviewGateGovernancePage,
   StudentReviewTimelinePage,
   AssignedGateReviewPage,
-  AcademicKnowledgeManagementPage,
   AcademicAssistantPage,
 } from './lazy-pages'
 
@@ -136,18 +124,20 @@ export const appRouter = createBrowserRouter([
               ]
             : []),
 
-          // STUDENT — Original pages preserved + V5.2 replacements/additions (410 routes removed)
+          // STUDENT — Option A Balanced Navigation (14 items + unified wrappers + soft redirects)
           {
             element: <RoleRoute allowed={['student']} />,
             children: [
               { path: 'project/home', element: <OverviewPage /> },
+              { path: 'project/profile-team', element: <StudentProfileTeamPage /> },
               { path: 'project/stages', element: <StudentReviewTimelinePage /> },
               { path: 'project/rubrics', element: <StudentReferenceRubricsPage /> },
               { path: 'project/peer-contribution', element: <ProjectPeerContributionPage /> },
               { path: 'project/final-handover', element: <StudentFinalSubmissionPage /> },
               { path: 'project/result', element: <StudentProjectResultPage /> },
 
-              // Soft redirects from legacy URLs
+              // Soft redirects from legacy / retired duplicate URLs (preserving query & hash)
+              { path: 'project/workspace', element: <RedirectPreserveQuery to="/project/home" /> },
               { path: 'project/overview', element: <RedirectPreserveQuery to="/project/home" /> },
               { path: 'project/timeline', element: <RedirectPreserveQuery to="/project/stages" /> },
               { path: 'project/review-gates', element: <RedirectPreserveQuery to="/project/stages" /> },
@@ -158,7 +148,6 @@ export const appRouter = createBrowserRouter([
               {
                 element: <ActiveStudentProjectRoute />,
                 children: [
-                  { path: 'project/workspace', element: <ActiveProjectWorkspacePage /> },
                   { path: 'project/milestones/:milestoneId?', element: <MilestoneDetailPage /> },
                   { path: 'project/tasks', element: <TaskBoardPage /> },
                   { path: 'project/tasks/:taskId', element: <TaskDetailPage /> },
@@ -203,20 +192,20 @@ export const appRouter = createBrowserRouter([
               { path: 'lecturer/projects', element: <LecturerWorkspacePage /> },
               { path: 'lecturer/availability', element: <LecturerAvailabilityPage /> },
 
-              // Soft redirects from legacy lecturer URLs
+              // Soft redirects from legacy lecturer URLs (preserving query & hash)
               { path: 'supervisor/dashboard', element: <RedirectPreserveQuery to="/lecturer/inbox" /> },
               { path: 'supervisor/workspace', element: <RedirectPreserveQuery to="/lecturer/projects" /> },
+              { path: 'mentor/workspace', element: <RedirectPreserveQuery to="/lecturer/projects" defaultParams={{ role: 'mentor' }} /> },
+              { path: 'supervisor/profile', element: <RedirectPreserveQuery to="/profile" defaultParams={{ tab: 'lecturer' }} /> },
 
               // Deep links preserved
-              { path: 'supervisor/profile', element: <SupervisorProfilePage /> },
               { path: 'lecturer/topics', element: <TopicManagementPage mode="lecturer" /> },
               { path: 'lecturer/topics/:id', element: <TopicManagementPage mode="lecturer" /> },
-              { path: 'mentor/workspace', element: <MentorWorkspacePage /> },
               {
                 element: <SupervisorExecutionRoute />,
                 children: [
                   { path: 'supervisor/projects/:projectId/workspace', element: <SupervisorProjectWorkspacePage /> },
-                  { path: 'supervisor/projects/:projectId/progress', element: <SupervisorProgressReviewPage /> },
+                  { path: 'supervisor/projects/:projectId/progress', element: <RedirectParamPreserveQuery buildTo={({ projectId }) => projectId ? `/supervisor/projects/${projectId}/reports` : '/lecturer/projects'} /> },
                   { path: 'supervisor/projects/:projectId/milestones/:milestoneId?', element: <MilestoneDetailPage /> },
                   { path: 'supervisor/projects/:projectId/tasks', element: <TaskBoardPage /> },
                   { path: 'supervisor/projects/:projectId/tasks/:taskId', element: <TaskDetailPage /> },
@@ -230,6 +219,7 @@ export const appRouter = createBrowserRouter([
                   { path: 'supervisor/projects/:projectId/deliverables', element: <DeliverablesPage /> },
                   { path: 'supervisor/projects/:projectId/files', element: <ProjectFilesPage /> },
                   { path: 'supervisor/projects/:projectId/evidence', element: <ProjectEvidenceLedgerPage /> },
+                  { path: 'supervisor/projects/:projectId/rubrics', element: <StudentReferenceRubricsPage /> },
                   { path: 'supervisor/projects/:projectId/contributions', element: <ProjectContributionsPage /> },
                   { path: 'supervisor/projects/:projectId/peer-contribution', element: <ProjectPeerContributionPage /> },
                   { path: 'supervisor/projects/:projectId/final-submission', element: <SupervisorFinalSubmissionPage /> },
@@ -251,6 +241,7 @@ export const appRouter = createBrowserRouter([
                   { path: 'mentor/projects/:projectId/majors/:majorId/gantt', element: <GanttPage /> },
                   { path: 'mentor/projects/:projectId/majors/:majorId/deliverables', element: <DeliverablesPage /> },
                   { path: 'mentor/projects/:projectId/majors/:majorId/files', element: <ProjectFilesPage /> },
+                  { path: 'mentor/projects/:projectId/majors/:majorId/rubrics', element: <StudentReferenceRubricsPage /> },
                   { path: 'mentor/projects/:projectId/majors/:majorId/contributions', element: <ProjectContributionsPage /> },
                   { path: 'mentor/projects/:projectId/majors/:majorId/peer-contribution', element: <ProjectPeerContributionPage /> },
                   { path: 'mentor/projects/:projectId/majors/:majorId/reports', element: <ProgressReportsPage /> },
@@ -264,8 +255,8 @@ export const appRouter = createBrowserRouter([
                     path: 'mentor/projects/:projectId/majors/:majorId/final-submission',
                     element: (
                       <FinalSubmissionViewerPage
-                        backTo="/lecturer/projects"
-                        backLabel="Đồ án hướng dẫn"
+                        backTo="/lecturer/projects?role=mentor"
+                        backLabel="Đồ án phụ trách"
                         scopeNotice="Bạn đang kiểm tra hồ sơ bàn giao thuộc chuyên ngành phụ trách (Chung và Chuyên ngành)."
                         mentorReviewActions
                       />
@@ -292,7 +283,7 @@ export const appRouter = createBrowserRouter([
             ],
           },
 
-          // DEPARTMENT_STAFF — Original pages preserved + Dev 1 V5.2 pages (410 routes removed)
+          // DEPARTMENT_STAFF — Option A 10-item Balanced Navigation + 6-tab Academic Setup + legacy redirects
           {
             element: <RoleRoute allowed={['department']} />,
             children: [
@@ -300,29 +291,30 @@ export const appRouter = createBrowserRouter([
                 element: <DepartmentAcademicScopeRoute />,
                 children: [
                   { path: 'department/control-tower', element: <DepartmentWorkspacePage /> },
-                  { path: 'department/student-operations', element: <DepartmentStudentsUnifiedPage /> },
-                  { path: 'department/student-qualifications', element: <QualificationVerificationPage /> },
                   { path: 'department/academic-setup', element: <DepartmentAcademicSetupPage /> },
                   { path: 'department/stage-reviews', element: <DepartmentStageReviewsPage /> },
                   { path: 'department/council-proposals', element: <DepartmentCouncilProposalsPage /> },
 
-                  // Soft redirect from legacy department URL
+                  // Soft redirects preserving query & hash into consolidated tabs
                   { path: 'department/workspace', element: <RedirectPreserveQuery to="/department/control-tower" /> },
+                  { path: 'department/portfolio', element: <RedirectPreserveQuery to="/department/control-tower" forceParams={{ tab: 'portfolio' }} /> },
+                  { path: 'department/student-operations', element: <RedirectPreserveQuery to="/department/students" forceParams={{ tab: 'operations' }} /> },
+                  { path: 'department/student-qualifications', element: <RedirectPreserveQuery to="/department/students" forceParams={{ tab: 'qualifications' }} /> },
+                  { path: 'academic/profile-verifications', element: <RedirectPreserveQuery to="/department/students" forceParams={{ tab: 'profiles' }} /> },
+                  { path: 'department/pre-semester-setup', element: <RedirectPreserveQuery to="/department/academic-setup" forceParams={{ tab: 'periods', sub: 'pre-semester' }} /> },
+                  { path: 'department/blueprints', element: <RedirectPreserveQuery to="/department/academic-setup" forceParams={{ tab: 'templates', sub: 'blueprints' }} remapParams={{ tab: 'childTab' }} /> },
+                  { path: 'academic/review-gates', element: <RedirectPreserveQuery to="/department/academic-setup" forceParams={{ tab: 'stages' }} remapParams={{ tab: 'childTab' }} /> },
+                  { path: 'academic/rubrics', element: <RedirectPreserveQuery to="/department/academic-setup" forceParams={{ tab: 'resources', sub: 'rubrics' }} /> },
 
-                  // Preserved governance pages
+                  // Direct governance routes preserved
                   { path: 'department/projects/progress-matrix', element: <ReviewGateGovernancePage /> },
-                  { path: 'department/pre-semester-setup', element: <PreSemesterSetupHubPage /> },
-                  { path: 'department/blueprints', element: <AcademicBlueprintManagementPage /> },
-                  { path: 'academic/profile-verifications', element: <ProfileVerificationsPage /> },
                   { path: 'academic/project-periods/:periodId/review-gates', element: <ReviewGateGovernancePage /> },
-                  { path: 'academic/review-gates', element: <ReviewGateGovernancePage /> },
-                  { path: 'academic/rubrics', element: <RubricManagementPage /> },
                 ],
               },
-              { path: 'academic', element: <AcademicStructurePage /> },
-              { path: 'academic/governance', element: <AcademicGovernancePage /> },
+              { path: 'academic', element: <RedirectPreserveQuery to="/department/academic-setup" forceParams={{ tab: 'structure' }} /> },
+              { path: 'academic/governance', element: <RedirectPreserveQuery to="/department/academic-setup" forceParams={{ tab: 'periods', sub: 'governance' }} /> },
               { path: 'academic/project-periods/:periodId/policy', element: <PeriodPolicyManagementPage /> },
-              ...(env.academicAiAssistantEnabled ? [{ path: 'academic/knowledge', element: <AcademicKnowledgeManagementPage /> }] : []),
+              ...(env.academicAiAssistantEnabled ? [{ path: 'academic/knowledge', element: <RedirectPreserveQuery to="/department/academic-setup" forceParams={{ tab: 'resources', sub: 'knowledge' }} /> }] : []),
               { path: 'academic/project-periods/:periodId/room-planner', element: <RoomPlannerPage /> },
               {
                 element: <DepartmentAcademicScopeRoute />,
@@ -330,7 +322,6 @@ export const appRouter = createBrowserRouter([
                   {
                     element: <DepartmentProjectLayout />,
                     children: [
-                      { path: 'department/portfolio', element: <PortfolioDashboardPage /> },
                       { path: 'department/projects/archived', element: <ArchivedProjectsPage /> },
                       { path: 'department/projects/review', element: <ProjectReviewPage /> },
                       { path: 'department/projects/review/:id', element: <ProjectReviewPage /> },
@@ -341,7 +332,7 @@ export const appRouter = createBrowserRouter([
                         path: 'department/projects/:projectId/final-submission',
                         element: (
                           <FinalSubmissionViewerPage
-                            backTo="/department/portfolio"
+                            backTo="/department/control-tower?tab=portfolio"
                             backLabel="Danh mục đồ án"
                             departmentLeadActions
                           />
@@ -361,8 +352,8 @@ export const appRouter = createBrowserRouter([
                       { path: 'department/students/:userId', element: <DepartmentStudentDetailPage /> },
                       { path: 'department/topics', element: <TopicManagementPage /> },
                       { path: 'department/topics/:id', element: <TopicManagementPage /> },
-                      { path: 'department/documents', element: <DepartmentDocumentsPage manager /> },
-                      { path: 'department/milestone-templates', element: <MilestoneTemplatesPage /> },
+                      { path: 'department/documents', element: <RedirectPreserveQuery to="/department/academic-setup" forceParams={{ tab: 'resources', sub: 'documents' }} /> },
+                      { path: 'department/milestone-templates', element: <RedirectPreserveQuery to="/department/academic-setup" forceParams={{ tab: 'templates', sub: 'milestones' }} /> },
                     ],
                   },
                 ],

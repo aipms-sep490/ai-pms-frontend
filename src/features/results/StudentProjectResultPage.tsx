@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { WorkspacePage } from '../../components/ui/WorkspacePage'
 import { InlineAlert } from '../../components/ui/InlineAlert'
+import { SubnavLinkTabs } from '../../components/ui/SubnavTabs'
 import { useStudentJourney } from '../../app/context'
 import { getExternalResult } from '../../services/api/project-results.api'
 import type { ExternalResultDto } from '../../services/api/external-portals.api'
@@ -17,6 +18,13 @@ export function StudentProjectResultPage() {
       eyebrow="AI-PMS V5.2 · Đại học FPT"
       description="Điểm số chính thức và kết luận bảo vệ tốt nghiệp được Nhà trường công bố trên hệ thống FAP."
     >
+      <SubnavLinkTabs
+        ariaLabel="Bàn giao cuối EduNext và Kết quả FAP"
+        items={[
+          { id: 'handover', label: 'Bàn giao cuối EduNext', to: '/project/final-handover', icon: 'inventory_2', active: false },
+          { id: 'result', label: 'Kết quả FAP', to: '/project/result', icon: 'workspace_premium', active: true },
+        ]}
+      />
       {journey.isLoading ? (
         <p role="status">Đang tải hồ sơ đồ án…</p>
       ) : journey.error ? (

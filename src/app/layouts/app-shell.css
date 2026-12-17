@@ -51,19 +51,25 @@
   border-color: var(--color-hairline);
 }
 
-.collaboration-shell .sidebar-group-header {
+.collaboration-shell .sidebar-group-heading {
+  padding: 10px 8px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--color-ink-muted);
-  min-height: 36px;
-  padding-block: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.collaboration-shell .sidebar-group-header:hover {
-  color: var(--color-ink);
-  background: var(--color-canvas);
+.collaboration-shell .sidebar-group-block:first-child .sidebar-group-heading {
+  padding-top: 2px;
 }
 
 .collaboration-shell .sidebar-nav-link {
-  border-radius: 10px;
+  border-radius: 8px;
+  padding: 7px 10px;
+  min-height: 36px;
   transition: background-color 150ms ease, color 150ms ease, transform 120ms ease;
 }
 
@@ -104,6 +110,7 @@
   .collaboration-shell .sidebar-rail.is-collapsed .sidebar-brand-full,
   .collaboration-shell .sidebar-rail.is-collapsed .sidebar-context-badge,
   .collaboration-shell .sidebar-rail.is-collapsed .sidebar-section-label,
+  .collaboration-shell .sidebar-rail.is-collapsed .sidebar-group-heading,
   .collaboration-shell .sidebar-rail.is-collapsed .sidebar-group-header,
   .collaboration-shell .sidebar-rail.is-collapsed .sidebar-item-label,
   .collaboration-shell .sidebar-rail.is-collapsed .sidebar-item-badge,
@@ -173,7 +180,7 @@
 }
 
 .collaboration-shell .app-page-content:not(.is-full-chat) {
-  padding: 22px 28px 96px;
+  padding: 18px 24px 44px;
 }
 
 @media (max-width: 1023px) {
@@ -181,12 +188,12 @@
     padding-left: 0;
   }
   .collaboration-shell .app-page-content:not(.is-full-chat) {
-    padding: 18px 18px 92px;
+    padding: 16px 16px 40px;
   }
 }
 
 @media (max-width: 639px) {
   .collaboration-shell .app-page-content:not(.is-full-chat) {
-    padding: 16px 14px 92px;
+    padding: 14px 12px 36px;
   }
 }

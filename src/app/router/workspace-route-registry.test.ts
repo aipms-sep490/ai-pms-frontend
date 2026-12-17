@@ -60,40 +60,57 @@ describe('workspace route registry (Grouped role navigation + V5.2 screens)', ()
     expect(new Set(workspaceRouteRegistry.map((route) => route.path)).size).toBe(workspaceRouteRegistry.length)
   })
 
-  it('preserves full grouped features per role and wires all 5 Dev 1 V5.2 pages', () => {
+  it('preserves Option A balanced navigation per role (14 Student, 6 Lecturer, 10 Dept, 5 Admin) without bottom utility clutter', () => {
     const paths = workspaceRouteRegistry.map((r) => r.path)
     expect(paths).toEqual(
       expect.arrayContaining([
-        '/project/workspace',
+        '/project/home',
+        '/project/profile-team',
         '/project/stages',
         '/project/tasks',
+        '/project/milestones',
         '/project/meetings',
         '/project/reports',
+        '/project/deliverables',
+        '/project/files',
+        '/project/evidence',
+        '/project/rubrics',
+        '/project/contributions',
         '/project/peer-contribution',
         '/project/final-handover',
-        '/project/result',
-        '/project/rubrics',
         '/lecturer/inbox',
         '/lecturer/projects',
-        '/mentor/workspace',
         '/lecturer/stage-reviews',
+        '/lecturer/topics',
         '/lecturer/availability',
-        '/supervisor/profile',
+        '/profile?tab=lecturer',
         '/department/control-tower',
         '/department/students',
-        '/department/student-operations',
-        '/department/academic-setup',
+        '/department/projects/progress-matrix',
+        '/department/projects/review',
+        '/department/topics',
+        '/department/supervisors',
         '/department/stage-reviews',
         '/department/council-proposals',
-        '/department/portfolio',
+        '/department/projects/archived',
+        '/department/academic-setup',
         '/admin/users',
         '/admin/organization',
         '/admin/semesters',
         '/admin/audit-security',
         '/admin/ai-telemetry',
-        '/messages',
       ]),
     )
+    // Duplicate /project/workspace and bottom sidebar utilities are retired from primary sidebar registry
+    expect(paths).not.toContain('/project/workspace')
+    expect(paths).not.toContain('/messages')
+    expect(paths).not.toContain('/calendar')
+
+    const lecturer = getWorkspaceNavigation(access({ identityRole: 'lecturer', identityRoles: ['LECTURER'] }))
+    expect(lecturer).toHaveLength(6)
+
+    const department = getWorkspaceNavigation(access({ identityRole: 'department', identityRoles: ['DEPARTMENT_STAFF'] }))
+    expect(department).toHaveLength(10)
   })
 
   it('excludes all decommissioned V4 410 Gone routes from navigation registry', () => {
@@ -111,13 +128,30 @@ describe('workspace route registry (Grouped role navigation + V5.2 screens)', ()
     }
   })
 
-  it('keeps student-member and student-leader navigation consistent across snake_case and PascalCase states', () => {
+  it('keeps student-member and student-leader navigation consistent (14 ACTIVE items, hides /topics & /project/periods once ACTIVE)', () => {
     const member = getWorkspaceNavigation(access({ identityRole: 'student', identityRoles: ['STUDENT'], projectId: 4, projectState: 'ACTIVE', assignments: ['TEAM_MEMBER'] }))
     const leader = getWorkspaceNavigation(access({ identityRole: 'student', identityRoles: ['STUDENT'], projectId: 4, projectState: 'FinalSubmission', assignments: ['TEAM_LEADER'] }))
     expect(leader.map((route) => route.path)).toEqual(member.map((route) => route.path))
-    expect(leader.map((route) => route.path)).toEqual(
-      expect.arrayContaining(['/project/workspace', '/project/tasks', '/project/meetings', '/project/peer-contribution', '/project/final-handover', '/project/result', '/team', '/topics']),
-    )
+    expect(leader).toHaveLength(14)
+    expect(leader.map((route) => route.path)).toEqual([
+      '/project/home',
+      '/project/profile-team',
+      '/project/stages',
+      '/project/tasks',
+      '/project/milestones',
+      '/project/meetings',
+      '/project/reports',
+      '/project/deliverables',
+      '/project/files',
+      '/project/evidence',
+      '/project/rubrics',
+      '/project/contributions',
+      '/project/peer-contribution',
+      '/project/final-handover',
+    ])
+
+    const preActive = getWorkspaceNavigation(access({ identityRole: 'student', identityRoles: ['STUDENT'], projectId: null, projectState: null }))
+    expect(preActive.map((route) => route.path)).toEqual(expect.arrayContaining(['/project/home', '/project/profile-team', '/topics', '/project/periods', '/project/rubrics']))
   })
 
   it('keeps department academic governance strictly isolated from platform administration', () => {

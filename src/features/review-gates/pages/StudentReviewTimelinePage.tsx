@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { AuthSessionContext } from '../../auth/context/auth-session-context'
 import { StudentJourneyContext } from '../../../app/context/StudentJourneyContext'
+import { ExecutionAccessContext } from '../../execution/context/ExecutionAccessContext'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { PageLoading } from '../../../components/ui/PageLoading'
 import { getDefenseReadiness, getStudentReviewTimeline, submitGateForReview, submitRevision, submitSupervisorFeedback } from '../api/review-gates-api'
@@ -18,6 +19,7 @@ import { WorkspaceEmptyState } from '../../../components/ui/WorkspaceState'
 import { SubmissionPreflightPanel } from '../../ai-suite/SubmissionPreflightPanel'
 import { GateDeadlineChangePanel } from '../components/GateDeadlineChangePanel'
 import { ProjectBlueprintSummaryCard } from '../../academic/components/ProjectBlueprintSummaryCard'
+import { ProjectHubContainer } from '../../projects/components/ProjectHubContainer'
 
 function timelineError(error: unknown): string {
   if (error instanceof HttpError) {
@@ -32,6 +34,7 @@ function timelineError(error: unknown): string {
 export function StudentReviewTimelinePage() {
   const auth = useContext(AuthSessionContext)
   const studentJourney = useContext(StudentJourneyContext)
+  const executionAccess = useContext(ExecutionAccessContext)
   const params = useParams<{ projectId?: string }>()
   const [searchParams] = useSearchParams()
   const effectiveProjectId = params.projectId || searchParams.get('projectId') || undefined
@@ -264,6 +267,28 @@ export function StudentReviewTimelinePage() {
               targetId={currentGate && Number(currentGate.gateInstanceId) > 0 ? Number(currentGate.gateInstanceId) : null}
             />
           )}
+          {Number(timeline.projectId) > 0 && (() => {
+            const confirmedStatus = (
+              executionAccess?.project?.status
+              ?? timeline.projectStatus
+              ?? studentJourney?.project?.status
+              ?? ''
+            ).replaceAll('_', '').toUpperCase()
+            const canMutateComments = executionAccess
+              ? (!executionAccess.readOnly && confirmedStatus === 'ACTIVE')
+              : confirmedStatus === 'ACTIVE'
+            return (
+              <ProjectHubContainer
+                projectId={Number(timeline.projectId)}
+                gateCode={currentGate?.code ?? 'G1'}
+                sections={['comments']}
+                canCreateComment={canMutateComments}
+                canResolve={canMutateComments && (isLeader || isLecturer || isStaff)}
+                isStudent={viewerRole === 'student'}
+                currentUserId={currentUserId}
+              />
+            )
+          })()}
         </div>
       ) : null}
     </WorkspacePage>

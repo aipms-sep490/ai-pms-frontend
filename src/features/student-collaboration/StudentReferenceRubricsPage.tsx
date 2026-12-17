@@ -1,20 +1,26 @@
 import { useContext, useEffect, useState } from 'react'
+import { useInRouterContext } from 'react-router-dom'
 import { WorkspacePage } from '../../components/ui/WorkspacePage'
 import { InlineAlert } from '../../components/ui/InlineAlert'
 import { StatusBadge } from '../../components/ui/StatusBadge'
+import { SubnavLinkTabs } from '../../components/ui/SubnavTabs'
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../components/ui/Table'
 import { WorkspaceEmptyState, WorkspaceLoadingState } from '../../components/ui/WorkspaceState'
 import { StudentJourneyContext } from '../../app/context'
+import { ExecutionAccessContext } from '../execution/context/ExecutionAccessContext'
 import { getReferenceRubrics, type ReferenceRubricDto } from '../../services/api/external-portals.api'
 import { humanizeHttpError } from '../../services/http/humanize-http-error'
 
 /**
- * Trang Bộ tiêu chí tham khảo (Chỉ đọc) cho Sinh viên theo chuẩn V5.2.
- * Sinh viên đối chiếu các tiêu chí đánh giá của Khoa mà không có form chấm điểm số.
+ * Trang Bộ tiêu chí tham khảo (Chỉ đọc) cho Sinh viên & Giảng viên theo chuẩn V5.2.
+ * Đối chiếu các tiêu chí đánh giá của Khoa mà không có form chấm điểm số.
  */
 export function StudentReferenceRubricsPage() {
   const journey = useContext(StudentJourneyContext)
-  const projectId = journey?.project?.id ?? 0
+  const executionAccess = useContext(ExecutionAccessContext)
+  const inRouter = useInRouterContext()
+  const projectId = executionAccess?.project?.id ?? journey?.project?.id ?? 0
+  const isStudentContext = !executionAccess
   const [rubrics, setRubrics] = useState<ReferenceRubricDto[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -44,9 +50,18 @@ export function StudentReferenceRubricsPage() {
   return (
     <WorkspacePage
       size="wide"
-      title="Bộ tiêu chí tham khảo"
+      title="Tiêu chí & Gợi ý Khoa"
       description="Bộ tiêu chí đối chiếu chất lượng hồ sơ do Khoa công bố (chế độ chỉ đọc, không nhập điểm trên hệ thống)."
     >
+      {isStudentContext && inRouter && (
+        <SubnavLinkTabs
+          ariaLabel="Tiêu chí & Tài liệu gợi ý Khoa"
+          items={[
+            { id: 'rubrics', label: 'Bộ tiêu chí tham khảo', to: '/project/rubrics', icon: 'rule', active: true },
+            { id: 'templates', label: 'Tài liệu gợi ý Khoa', to: '/project/templates', icon: 'article', active: false },
+          ]}
+        />
+      )}
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
       {loading ? (
         <WorkspaceLoadingState label="Đang tải bộ tiêu chí tham khảo…" />

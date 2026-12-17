@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import { useStudentJourney } from '../../app/context'
 import { Button } from '../../components/ui/Button'
+import { useEmbeddedWorkspace } from '../../components/ui/EmbeddedWorkspaceContext'
 import { WorkspacePage } from '../../components/ui/WorkspacePage'
+import { StudentProfileTeamDirectTabs } from '../projects/components/StudentProfileTeamDirectTabs'
 import { WorkingAgreementWorkspace } from './WorkingAgreementWorkspace'
 
 export function ProjectWorkingAgreementPage() {
+  const isEmbedded = useEmbeddedWorkspace()
   const journey = useStudentJourney()
   const [refreshSignal, setRefreshSignal] = useState(0)
   return (
@@ -12,6 +15,7 @@ export function ProjectWorkingAgreementPage() {
       title="Cam kết làm việc nhóm"
       eyebrow="Thỏa thuận nhóm"
       description="Một thỏa thuận rõ ràng để cả nhóm cùng tiến về phía trước."
+      identity={!isEmbedded ? <StudentProfileTeamDirectTabs /> : undefined}
       action={
         journey.project ? (
           <Button

@@ -1,8 +1,18 @@
-import { useContext, useEffect, useState } from 'react'
+import { lazy, Suspense, useContext, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
+import { EmbeddedWorkspaceProvider } from '../../../components/ui/EmbeddedWorkspaceContext'
 import { InlineAlert } from '../../../components/ui/InlineAlert'
+import { ListLoading } from '../../../components/ui/ListLoading'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
+import { SubnavButtonTabs } from '../../../components/ui/SubnavTabs'
 import { AcademicWorkflowContext } from '../../../app/context'
+
+const ReviewGateGovernancePage = lazy(() =>
+  import('../../review-gates/pages/ReviewGateGovernancePage').then((m) => ({ default: m.ReviewGateGovernancePage })),
+)
+
+type StageReviewsTab = 'coi' | 'sessions' | 'policy'
 import { getProjects } from '../../../services/api/projects.api'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import {
@@ -35,6 +45,16 @@ function toIsoWithVnOffset(localValue: string): string {
 
 export function DepartmentStageReviewsPage() {
   const workflow = useContext(AcademicWorkflowContext)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const urlTab = searchParams.get('tab')
+  const activeTab: StageReviewsTab =
+    urlTab === 'coi' ? 'coi' : urlTab === 'policy' ? 'policy' : 'sessions'
+  const handleTabChange = (nextTab: StageReviewsTab) => {
+    const next = new URLSearchParams(searchParams)
+    if (nextTab === 'sessions') next.delete('tab')
+    else next.set('tab', nextTab)
+    setSearchParams(next, { replace: true })
+  }
   const periods = workflow?.academic?.periods ?? []
 
   const [projects, setProjects] = useState<ProjectSummaryDto[]>([])
@@ -188,13 +208,47 @@ export function DepartmentStageReviewsPage() {
   return (
     <WorkspacePage
       className="space-y-5"
-      title="Lịch Review Chặng 1–3 & Điều kiện Bảo vệ"
+      title="Điều phối Chặng 1–3"
       eyebrow="AI-PMS V5.2 · Thẩm định Chặng"
-      description="Xếp lịch Review trực tuyến hoặc trực tiếp cho Chặng 1, Chặng 2, Chặng 3 (tự động kiểm tra 0 trùng giờ, chỉ nhận xét & Đạt/Cần chỉnh sửa) và chốt điều kiện bảo vệ sau Chặng 3."
+      description="Phân công Phản biện Chặng (kiểm soát xung đột lợi ích COI D17), xếp lịch Phiên Review 0 trùng giờ và quản trị chính sách / gia hạn Chặng."
     >
-      {feedback && <InlineAlert tone={feedback.tone}>{feedback.text}</InlineAlert>}
+      <SubnavButtonTabs
+        ariaLabel="Khu vực điều phối Chặng 1–3"
+        activeId={activeTab}
+        onChange={handleTabChange}
+        items={[
+          { id: 'coi', label: 'Phân công COI D17', icon: 'verified_user' },
+          { id: 'sessions', label: 'Xếp lịch Phiên', icon: 'calendar_month' },
+          { id: 'policy', label: 'Chính sách & Gia hạn', icon: 'rule_settings' },
+        ]}
+      />
 
-      <section className="rounded-xl border border-hairline bg-card p-6 space-y-4">
+      {activeTab === 'coi' && (
+        <div className="space-y-4">
+          <InlineAlert tone="info">
+            <strong>Quy tắc COI D17:</strong> Giảng viên hướng dẫn chính và Cố vấn chuyên ngành của đồ án không được phân công làm Phản biện Chặng cho chính đồ án đó. Hệ thống tự động kiểm tra xung đột khi phân công.
+          </InlineAlert>
+          <Suspense fallback={<ListLoading label="Đang tải bảng phân công Phản biện Chặng…" />}>
+            <EmbeddedWorkspaceProvider>
+              <ReviewGateGovernancePage embeddedTab="matrix" />
+            </EmbeddedWorkspaceProvider>
+          </Suspense>
+        </div>
+      )}
+
+      {activeTab === 'policy' && (
+        <Suspense fallback={<ListLoading label="Đang tải chính sách & gia hạn Chặng…" />}>
+          <EmbeddedWorkspaceProvider>
+            <ReviewGateGovernancePage embeddedTab="deadlines" />
+          </EmbeddedWorkspaceProvider>
+        </Suspense>
+      )}
+
+      {activeTab === 'sessions' && (
+        <>
+          {feedback && <InlineAlert tone={feedback.tone}>{feedback.text}</InlineAlert>}
+
+          <section className="rounded-xl border border-hairline bg-card p-6 space-y-4">
         <h2 className="text-base font-bold text-ink">1. Danh sách &amp; Công bố lịch Review Chặng theo Đồ án</h2>
         <div className="flex flex-wrap items-end gap-3">
           <label className="grid gap-1 text-sm font-medium text-ink min-w-64">
@@ -496,6 +550,8 @@ export function DepartmentStageReviewsPage() {
           </div>
         </form>
       </section>
+        </>
+      )}
     </WorkspacePage>
   )
 }

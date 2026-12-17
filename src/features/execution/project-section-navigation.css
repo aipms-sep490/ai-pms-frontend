@@ -1,19 +1,18 @@
 .project-section-navigation {
-  margin-bottom: 24px;
-  padding: 14px 18px;
+  margin-bottom: 18px;
+  padding: 12px 16px;
   background: var(--color-card);
   border: 1px solid var(--color-hairline);
-  border-radius: 14px;
-  box-shadow: 0 1px 4px 0 color-mix(in oklab, var(--color-brand-navy) 4%, transparent);
+  border-radius: 12px;
 }
 
 .project-section-context {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-  margin-bottom: 12px;
-  padding-bottom: 10px;
+  gap: 8px 14px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--color-hairline);
   font-size: 13px;
 }
@@ -37,38 +36,94 @@
   font-weight: 500;
 }
 
-.project-section-navigation nav {
+.project-section-primary-tabs {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-wrap: nowrap;
+  gap: 4px;
   align-items: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
 }
 
-.project-section-navigation nav a {
+.project-section-primary-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.project-section-primary-tabs a {
   display: inline-flex;
   align-items: center;
-  padding: 7px 14px;
-  border-radius: 9999px;
+  gap: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 7px 12px;
+  border-radius: 8px;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--color-ink-soft);
   text-decoration: none;
   background: transparent;
   border: 1px solid transparent;
-  transition: all 0.15s ease;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
-.project-section-navigation nav a:hover {
+.project-section-primary-tabs a:hover {
   background: var(--color-canvas);
   color: var(--color-ink);
 }
 
-.project-section-navigation nav a[aria-current] {
+.project-section-primary-tabs a[aria-current="page"],
+.project-section-primary-tabs a.is-active {
   background: var(--color-primary-subtle);
   color: var(--color-primary);
   font-weight: 700;
-  border-color: color-mix(in oklab, var(--color-primary) 25%, transparent);
-  box-shadow: 0 1px 2px 0 color-mix(in oklab, var(--color-brand-navy) 4%, transparent);
+  border-color: color-mix(in oklab, var(--color-primary) 26%, transparent);
+}
+
+.project-section-subtabs {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-hairline);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.project-section-subtabs::-webkit-scrollbar {
+  display: none;
+}
+
+.project-section-subtabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  text-decoration: none;
+  border: 1px solid transparent;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.project-section-subtabs a:hover {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+.project-section-subtabs a[aria-current="page"],
+.project-section-subtabs a.is-active {
+  background: var(--color-subtle);
+  border-color: var(--color-line-strong);
+  color: var(--color-ink);
+  font-weight: 700;
 }
 
 .project-section-navigation a:focus-visible {
@@ -80,21 +135,22 @@
   display: none;
 }
 
-@media (max-width: 600px) {
-  .project-section-navigation nav {
+@media (max-width: 640px) {
+  .project-section-primary-tabs {
     display: none;
   }
   .project-section-mobile {
     display: block;
     width: 100%;
-    min-height: 44px;
-    border: 1px solid var(--color-hairline);
+    min-height: 40px;
+    border: 1px solid var(--color-control-border);
     border-radius: 8px;
-    background: var(--color-card);
-    padding: 8px 12px;
+    background-color: var(--color-card);
+    padding: 8px 34px 8px 12px;
     color: var(--color-primary);
     font: inherit;
-    font-size: 14px;
+    font-size: 13px;
+    font-weight: 600;
   }
   .project-section-mobile:focus-visible {
     outline: 2px solid var(--color-primary);

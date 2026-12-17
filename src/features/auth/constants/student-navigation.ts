@@ -53,9 +53,9 @@ export const studentNavigation: readonly StudentNavigationStep[] = [
   {
     state: 'ACTIVE',
     label: 'Project active',
-    route: '/project/workspace',
+    route: '/project/stages',
     availability: 'available',
-    action: 'Open workspace',
+    action: 'Open stage progress',
   },
   {
     state: 'FINAL_SUBMISSION',

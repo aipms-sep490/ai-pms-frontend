@@ -13,7 +13,9 @@ import { StudentQualificationCard } from '../../qualifications/components/Studen
 import { Modal } from '../../../components/ui/Modal'
 import { PageLoading } from '../../../components/ui/PageLoading'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
+import { useEmbeddedWorkspace } from '../../../components/ui/EmbeddedWorkspaceContext'
 import { StatTileRow, WorkspaceTabs } from '../../../components/ui'
+import { StudentProfileTeamDirectTabs } from '../../projects/components/StudentProfileTeamDirectTabs'
 import { services } from '../../../services/service-gateway'
 import { EligibilityHistoryPanel } from '../components/EligibilityHistoryPanel'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
@@ -38,6 +40,7 @@ function describeCreateTeamBlockedReason(reasons: readonly string[]): string {
 }
 
 export function TeamManagementPage() {
+  const isEmbedded = useEmbeddedWorkspace()
   const navigate = useNavigate()
   const management = useTeamManagement()
   const {
@@ -214,6 +217,7 @@ export function TeamManagementPage() {
       title="Thành viên nhóm"
       eyebrow="Khởi tạo và quản trị nhóm"
       description={`Học kỳ: ${semester?.name ?? 'Chưa xác định'} • Sinh viên: ${profile?.fullName ?? 'Sinh viên'}${profile?.studentCode ? ` (${profile.studentCode})` : ''}`}
+      identity={!isEmbedded ? <StudentProfileTeamDirectTabs /> : undefined}
       action={
         <>
           {!team && permissions.canCreateTeam && (

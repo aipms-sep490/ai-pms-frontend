@@ -352,6 +352,19 @@ export function PreDefenseLockPanel({ projectId, mode, projectStatus, mentorMajo
         onConfirm={() => void executeOverrideConfirm()}
       />
 
+      {isWaitingMentor && (mode !== 'mentor' || myReview?.decision === 'PENDING') && (
+        <InlineAlert tone="warning">
+          <strong>
+            {mode === 'mentor'
+              ? `Cần kiểm tra bàn giao chuyên ngành (${disciplinePartLabel}):`
+              : `Đang chờ Cố vấn chuyên ngành kiểm tra (${pendingMajorSummary ?? 'Chuyên ngành'}):`}
+          </strong>{' '}
+          {mode === 'mentor'
+            ? 'Nhóm đã gửi hồ sơ bàn giao cuối kỳ. Hãy kiểm tra phần chuyên ngành và xác nhận đạt hoặc trả về chỉnh sửa để chuyển sang bước GVHD chính xác nhận.'
+            : 'GVHD chính sẽ mở khóa nút Xác nhận phiên bản cuối ngay sau khi Cố vấn chuyên ngành hoàn tất kiểm tra.'}
+        </InlineAlert>
+      )}
+
       <section className="rounded-xl border border-hairline bg-card p-5 space-y-4" aria-label="Quy trình xác nhận hồ sơ bàn giao cuối kỳ">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>

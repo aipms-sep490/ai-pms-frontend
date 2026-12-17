@@ -53,6 +53,7 @@ export function AppLayout() {
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return
     const mql = window.matchMedia('(min-width: 1024px) and (max-width: 1366px)')
+    if (!mql || typeof mql.addEventListener !== 'function') return
     const onMediaChange = (event: MediaQueryListEvent) => {
       try {
         const saved = window.localStorage.getItem('aipms.sidebar.collapsed')
@@ -152,7 +153,7 @@ export function AppLayout() {
           tabIndex={-1}
           ref={entrance}
           data-experience="enhanced"
-          className={`app-page-content flex-1 ${isFullPageChat ? 'p-4 md:p-6 is-full-chat w-full' : 'px-4 py-4 sm:px-6 md:py-6 lg:px-8 pb-28 md:pb-28 max-w-[1680px] w-full mx-auto'}`}
+          className={`app-page-content flex-1 ${isFullPageChat ? 'p-4 md:p-6 is-full-chat w-full' : 'px-4 py-4 sm:px-6 md:py-5 lg:px-7 pb-10 md:pb-12 max-w-[1680px] w-full mx-auto'}`}
         >
           <Outlet />
         </main>

@@ -4,6 +4,7 @@ import { Avatar } from '../../../components/ui/Avatar'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
 import { Modal } from '../../../components/ui/Modal'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
+import { SubnavLinkTabs } from '../../../components/ui/SubnavTabs'
 import { useExecutionAccess } from '../../execution/context/ExecutionAccessContext'
 import { canEditMilestoneSchedule, canUseProjectExecutionAction } from '../../execution/execution-authority'
 import { ExecutionPage, ExIcon, ExState } from '../../execution/execution-ui'
@@ -311,6 +312,15 @@ export function GanttPage() {
         </>
       }
     >
+      {access.actor === 'student' && (
+        <SubnavLinkTabs
+          ariaLabel="Chuyển giữa Cột mốc và Biểu đồ Gantt"
+          items={[
+            { id: 'milestones', label: 'Cột mốc', to: `${routeBase}/milestones`, icon: 'flag', active: false },
+            { id: 'gantt', label: 'Biểu đồ Gantt', to: `${routeBase}/gantt`, icon: 'view_timeline', active: true },
+          ]}
+        />
+      )}
       {summary && (
         <div className="mb-5">
           <StatTileRow

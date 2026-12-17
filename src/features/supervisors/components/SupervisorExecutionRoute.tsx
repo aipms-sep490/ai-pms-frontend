@@ -35,6 +35,7 @@ function mapSupervisorSubpathToMentorSubpath(pathname: string): string {
     'meetings',
     'evidence',
     'review-gates',
+    'rubrics',
     'final-submission',
   ])
   return supportedMentorSegments.has(firstSegment) ? raw : 'workspace'

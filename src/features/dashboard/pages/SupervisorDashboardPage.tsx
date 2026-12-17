@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { HttpError } from '../../../services/http/http-client'
 import { getSupervisorDashboard, type DashboardFilter, type DashboardProject, type SupervisorDashboard } from '../api/dashboard-api'
+import { getSupervisorTriageQueue, type ActionAggregatorItem, type ActionAggregatorResponse } from '../../calendar/action-aggregators-api'
+import { safeInternalDeepLink } from '../../calendar/action-aggregators'
 import { env } from '../../../app/config/env'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { Button } from '../../../components/ui/Button'
@@ -15,12 +17,40 @@ import { StatTileRow } from '../../../components/ui/StatTileRow'
 
 const statuses = ['DRAFT', 'UNDER_REVIEW', 'APPROVED', 'ACTIVE', 'FINAL_SUBMISSION', 'COMPLETED', 'ARCHIVED']
 type SortKey = 'default' | 'risk' | 'pending' | 'progress-asc'
+type InboxQuickChip = 'ALL' | 'MENTOR_CHECK' | 'FINAL_LOCK' | 'WEEKLY_REPORT' | 'STAGE_REVIEW' | 'AI_RISK'
 
 const riskOrder: Record<string, number> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 }
 
+function matchTriageKind(kind: string, chip: Exclude<InboxQuickChip, 'ALL'>): boolean {
+  const k = kind.toUpperCase()
+  if (chip === 'MENTOR_CHECK') return k === 'FINAL_MENTOR_CHECK'
+  if (chip === 'FINAL_LOCK') return k === 'FINAL_LOCK_APPROVAL'
+  if (chip === 'WEEKLY_REPORT') return k === 'PROGRESS_REPORT' || k === 'PROGRESS_REVIEW'
+  if (chip === 'STAGE_REVIEW') return k === 'GATE_REVIEW_ASSIGNMENT' || k === 'REVIEWER_ASSIGNMENT' || k === 'REVIEW_GATE'
+  if (chip === 'AI_RISK') return k === 'TASK_BLOCKED_48H'
+  return false
+}
+
+function triageFallbackHref(item: ActionAggregatorItem): string {
+  const safeDeepLink = safeInternalDeepLink(item.deepLink)
+  if (safeDeepLink) return safeDeepLink
+  const k = item.kind.toUpperCase()
+  if (k === 'GATE_REVIEW_ASSIGNMENT' || k === 'REVIEWER_ASSIGNMENT' || k === 'REVIEW_GATE') return '/lecturer/stage-reviews'
+  if (k === 'FINAL_MENTOR_CHECK') return '/lecturer/projects?role=mentor'
+  if (item.projectId) {
+    if (k === 'FINAL_LOCK_APPROVAL') return `/supervisor/projects/${item.projectId}/final-submission`
+    if (k === 'PROGRESS_REPORT' || k === 'PROGRESS_REVIEW') return `/supervisor/projects/${item.projectId}/reports`
+    return `/supervisor/projects/${item.projectId}/workspace`
+  }
+  return '/lecturer/projects'
+}
+
 export function SupervisorDashboardPage() {
   const [data, setData] = useState<SupervisorDashboard | null>(null)
+  const [triageQueue, setTriageQueue] = useState<ActionAggregatorResponse | null>(null)
+  const [triageAvailable, setTriageAvailable] = useState<boolean>(false)
   const [filter, setFilter] = useState<DashboardFilter>({ page: 1, pageSize: 10 })
+  const [quickChip, setQuickChip] = useState<InboxQuickChip>('ALL')
   const [onlyAttention, setOnlyAttention] = useState(false)
   const [riskFilter, setRiskFilter] = useState<string>('ALL')
   const [sortBy, setSortBy] = useState<SortKey>('default')
@@ -32,8 +62,15 @@ export function SupervisorDashboardPage() {
     const current = ++request.current
     setLoading(true); setError(null)
     try {
-      const result = await getSupervisorDashboard(filter)
-      if (request.current === current) setData(result)
+      const [result, triageResult] = await Promise.all([
+        getSupervisorDashboard(filter),
+        getSupervisorTriageQueue().catch(() => null),
+      ])
+      if (request.current === current) {
+        setData(result)
+        setTriageQueue(triageResult)
+        setTriageAvailable(Boolean(triageResult))
+      }
     } catch (reason) {
       if (request.current !== current) return
       setData(null)
@@ -69,9 +106,37 @@ export function SupervisorDashboardPage() {
     })
   }, [])
 
+  const triageItems = useMemo(() => triageQueue?.items ?? [], [triageQueue?.items])
+
+  const chipCounts = useMemo(() => {
+    const formatTriage = (count: number) => (triageAvailable ? `${count}${triageQueue?.hasMore ? '+' : ''}` : '—')
+    return {
+      ALL: triageAvailable
+        ? `${triageQueue?.totalCount ?? triageItems.length}${triageQueue?.hasMore ? '+' : ''}`
+        : '—',
+      MENTOR_CHECK: formatTriage(triageItems.filter(item => matchTriageKind(item.kind, 'MENTOR_CHECK')).length),
+      FINAL_LOCK: formatTriage(triageItems.filter(item => matchTriageKind(item.kind, 'FINAL_LOCK')).length),
+      WEEKLY_REPORT: formatTriage(triageItems.filter(item => matchTriageKind(item.kind, 'WEEKLY_REPORT')).length),
+      STAGE_REVIEW: formatTriage(triageItems.filter(item => matchTriageKind(item.kind, 'STAGE_REVIEW')).length),
+      AI_RISK: formatTriage(triageItems.filter(item => matchTriageKind(item.kind, 'AI_RISK')).length),
+    }
+  }, [triageAvailable, triageItems, triageQueue?.hasMore, triageQueue?.totalCount])
+
+  const activeTriageItems = useMemo(() => {
+    if (quickChip === 'ALL') return triageItems
+    return triageItems.filter(item => matchTriageKind(item.kind, quickChip))
+  }, [quickChip, triageItems])
+
   const visibleProjects = useMemo(() => {
     const raw = data?.projects.items ?? []
+    const matchedTriageProjectIds = new Set(
+      activeTriageItems.map(item => item.projectId).filter((pid): pid is number => typeof pid === 'number' && pid > 0),
+    )
     const list = raw.filter((p) => {
+      if (quickChip !== 'ALL') {
+        if (!triageAvailable) return false
+        if (!matchedTriageProjectIds.has(p.id)) return false
+      }
       if (riskFilter !== 'ALL' && (p.analysis?.riskLevel ?? 'NONE') !== riskFilter) return false
       if (onlyAttention) {
         return (
@@ -95,9 +160,10 @@ export function SupervisorDashboardPage() {
       return [...list].sort((a, b) => (a.analysis?.progressSummary?.progressPercentage ?? 101) - (b.analysis?.progressSummary?.progressPercentage ?? 101))
     }
     return list
-  }, [data?.projects.items, onlyAttention, riskFilter, sortBy])
+  }, [activeTriageItems, data?.projects.items, onlyAttention, quickChip, riskFilter, sortBy, triageAvailable])
 
   const activeChips = [
+    ...(quickChip !== 'ALL' ? [{ id: 'quickChip', label: 'Hàng đợi', value: ({ MENTOR_CHECK: 'Check Mentor', FINAL_LOCK: 'Xác nhận cuối', WEEKLY_REPORT: 'Báo cáo tuần', STAGE_REVIEW: 'Phản biện Chặng', AI_RISK: 'Rủi ro AI' })[quickChip] }] : []),
     ...(filter.search ? [{ id: 'search', label: 'Từ khóa', value: filter.search }] : []),
     ...(filter.status ? [{ id: 'status', label: 'Trạng thái', value: projectStatusLabel(filter.status) }] : []),
     ...(riskFilter !== 'ALL' ? [{ id: 'risk', label: 'Rủi ro', value: displayLabel(riskFilter) }] : []),
@@ -106,6 +172,7 @@ export function SupervisorDashboardPage() {
 
   function clearFilters() {
     setFilter({ page: 1, pageSize: 10 })
+    setQuickChip('ALL')
     setOnlyAttention(false)
     setRiskFilter('ALL')
     setSortBy('default')
@@ -129,6 +196,88 @@ export function SupervisorDashboardPage() {
           },
         ]} />
       </section>
+
+      <section aria-label="Bộ lọc nhanh việc cần xử lý" className="ws-toolbar">
+        <div className="ws-toolbar__segments" role="group" aria-label="Phân loại nhanh theo nghiệp vụ V5.2">
+          {([
+            ['ALL', 'Tất cả'],
+            ['MENTOR_CHECK', 'Check Mentor'],
+            ['FINAL_LOCK', 'Xác nhận cuối'],
+            ['WEEKLY_REPORT', 'Báo cáo tuần'],
+            ['STAGE_REVIEW', 'Phản biện Chặng'],
+            ['AI_RISK', 'Rủi ro AI'],
+          ] as const).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className="ws-toolbar__segment"
+              aria-pressed={quickChip === key}
+              onClick={() => setQuickChip(key)}
+            >
+              <span>{label}</span>
+              <span className="font-mono text-xs text-ink-muted">({chipCounts[key]})</span>
+            </button>
+          ))}
+        </div>
+        {quickChip === 'STAGE_REVIEW' && (
+          <div className="ws-toolbar__end">
+            <Link to="/lecturer/stage-reviews" className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover">
+              Mở Phản biện Chặng
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
+            </Link>
+          </div>
+        )}
+      </section>
+
+      {(quickChip !== 'ALL' || (triageAvailable && activeTriageItems.length > 0)) && (
+        <section aria-label="Hàng đợi phân loại theo nghiệp vụ" className="rounded-xl border border-hairline bg-card p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-ink">
+              Hàng đợi: {({ ALL: 'Tất cả việc cần xử lý', MENTOR_CHECK: 'Check Mentor', FINAL_LOCK: 'Xác nhận cuối', WEEKLY_REPORT: 'Báo cáo tuần', STAGE_REVIEW: 'Phản biện Chặng', AI_RISK: 'Rủi ro AI' })[quickChip]}
+            </h2>
+            <span className="text-xs text-ink-muted">
+              {triageAvailable
+                ? `Nguồn: Hàng đợi công việc toàn cục${triageQueue?.hasMore ? ' (hiển thị các mục ưu tiên nhất)' : ''}`
+                : 'Chưa đồng bộ được hàng đợi tổng hợp từ máy chủ.'}
+            </span>
+          </div>
+          {!triageAvailable ? (
+            <p className="text-xs text-ink-muted">Không thể tải hàng đợi công việc lúc này. Bạn vẫn có thể theo dõi từng đồ án trong danh sách bên dưới.</p>
+          ) : activeTriageItems.length === 0 ? (
+            <p className="text-xs text-ink-muted">
+              {triageQueue?.hasMore
+                ? 'Chưa có đầu việc thuộc nhóm này trong trang ưu tiên đầu của hàng đợi.'
+                : 'Hiện không có đầu việc chờ xử lý thuộc nhóm này.'}
+            </p>
+          ) : (
+            <ul className="divide-y divide-hairline">
+              {activeTriageItems.map((item) => (
+                <li key={`${item.kind}-${item.id}`} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-ink">{item.title}</p>
+                    <p className="mt-0.5 text-ink-muted">
+                      {displayLabel(item.status)}
+                      {item.dueAt ? ` · Hạn ${new Date(item.dueAt).toLocaleDateString('vi-VN')}` : ''}
+                    </p>
+                  </div>
+                  <Link
+                    to={triageFallbackHref(item)}
+                    className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-hairline bg-canvas px-2.5 font-semibold text-primary hover:border-primary hover:bg-primary-subtle"
+                  >
+                    <span>Mở xử lý</span>
+                    <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          {quickChip !== 'ALL' && data.projects.totalPages > 1 && (
+            <p className="text-xs text-ink-muted">
+              Lưu ý: Danh sách đồ án bên dưới đang áp dụng bộ lọc trên trang {data.projects.page}/{data.projects.totalPages}; chuyển trang để xem thêm đồ án khác.
+            </p>
+          )}
+        </section>
+      )}
 
       {(() => {
         const urgentProjects = data.projects.items.filter(
@@ -302,6 +451,7 @@ export function SupervisorDashboardPage() {
           }}
           activeChips={activeChips}
           onRemoveChip={(id) => {
+            if (id === 'quickChip') setQuickChip('ALL')
             if (id === 'search') handleSearchChange('')
             if (id === 'status') handleStatusChange('')
             if (id === 'risk') setRiskFilter('ALL')

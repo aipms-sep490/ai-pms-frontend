@@ -11,54 +11,42 @@ import { useExecutionAccess } from '../../execution/context/ExecutionAccessConte
 import { formatMeetingTime } from '../../meetings/meeting-utils'
 import { projectStatusLabel } from '../../projects/utils/project-status'
 import { getPreDefenseLockStatus } from '../../review-gates/api/project-checklists-api'
+import { getAssignedReviewPage } from '../../review-gates/api/review-gates-api'
 import { ProjectChecklistPanel } from '../../review-gates/components/ProjectChecklistPanel'
 import { getProjectHealthPulse, type ProjectHealthPulse } from '../../projects/api/project-hub-api'
 import { ProjectHubContainer } from '../../projects/components/ProjectHubContainer'
 import { useSupervisorOperationalSummary, type SupervisorOperationalResource } from '../hooks/useSupervisorOperationalSummary'
 import { useSupervisorProgressReview } from '../hooks/useSupervisorProgressReview'
 
-type QuickLinkItem = { key: string; icon: string; title: string; path: string }
-
-const quickLinks: QuickLinkItem[] = [
-  { key: 'progress', icon: 'monitoring', title: 'Tiến độ & Báo cáo', path: 'progress' },
-  { key: 'review-gates', icon: 'fact_check', title: 'Đánh giá Chặng (1–3)', path: 'review-gates' },
-  { key: 'tasks', icon: 'checklist', title: 'Công việc & mốc', path: 'tasks' },
-  { key: 'meetings', icon: 'groups', title: 'Cuộc họp', path: 'meetings' },
-  { key: 'deliverables', icon: 'inventory_2', title: 'Hạng mục bàn giao', path: 'deliverables' },
-  { key: 'files', icon: 'folder_open', title: 'Kho tệp đồ án', path: 'files' },
-  { key: 'evidence', icon: 'verified', title: 'Sổ minh chứng', path: 'evidence' },
-  { key: 'contributions', icon: 'analytics', title: 'Đóng góp', path: 'contributions' },
-  { key: 'peer-contribution', icon: 'groups', title: 'Đánh giá chéo (Box Voting)', path: 'peer-contribution' },
-  { key: 'final', icon: 'task_alt', title: 'Bàn giao cuối kỳ', path: 'final-submission' },
-  { key: 'result', icon: 'workspace_premium', title: 'Kết quả công bố', path: 'result' },
-]
-
 /** Assignment-scoped, evidence-first cockpit. It does not invent a supervisor role or a write capability. */
 export function SupervisorProjectWorkspacePage() {
   const access = useExecutionAccess()
   const operational = useSupervisorOperationalSummary(access.project.id)
   const progress = useSupervisorProgressReview(access.project.id)
-  const [pendingFinalLock, setPendingFinalLock] = useState(false)
+  const [lockWorkflowStatus, setLockWorkflowStatus] = useState<string | null>(null)
   const [healthPulse, setHealthPulse] = useState<ProjectHealthPulse | null>(null)
+  const [hasGateReviewAssignment, setHasGateReviewAssignment] = useState(false)
   const [checklistGateCode, setChecklistGateCode] = useState<'G1' | 'G2' | 'G3'>('G1')
 
   useEffect(() => {
     let active = true
     void getPreDefenseLockStatus(access.project.id)
-      .then(st => { if (active) setPendingFinalLock(st.lockWorkflowStatus === 'PENDING_SUPERVISOR_LOCK') })
-      .catch(() => { if (active) setPendingFinalLock(false) })
+      .then(st => { if (active) setLockWorkflowStatus(st.lockWorkflowStatus ?? null) })
+      .catch(() => { if (active) setLockWorkflowStatus(null) })
     void getProjectHealthPulse(access.project.id)
       .then(pulse => { if (active) setHealthPulse(pulse) })
       .catch(() => { if (active) setHealthPulse(null) })
+    void getAssignedReviewPage(1, 50)
+      .then(page => {
+        if (!active) return
+        const items = Array.isArray(page?.items) ? page.items : []
+        setHasGateReviewAssignment(items.some(item => Number(item.projectId) === Number(access.project.id)))
+      })
+      .catch(() => { if (active) setHasGateReviewAssignment(false) })
     return () => { active = false }
   }, [access.project.id])
-  const evaluatorAssigned = operational.evaluator.state === 'ready' && operational.evaluator.data
-
-  const availableQuickLinks: QuickLinkItem[] = [
-    ...quickLinks,
-    ...(env.aiAdvisoryEnabled || env.aiProgressRiskEnabled ? [{ key: 'ai', icon: 'auto_awesome', title: 'Rủi ro & AI', path: 'ai' }] : []),
-    ...(evaluatorAssigned ? [{ key: 'evaluation', icon: 'rate_review', title: 'Phản biện Chặng', path: '/lecturer/stage-reviews' }] : []),
-  ]
+  const pendingFinalLock = lockWorkflowStatus === 'PENDING_SUPERVISOR_LOCK'
+  const pendingMentorCheck = lockWorkflowStatus === 'PENDING_MENTOR_CHECK'
 
   const progressSummary = progress.summary?.state === 'ready' ? progress.summary.data : null
   const overdueTasks = progress.attention.state === 'ready' ? progress.attention.data.overdueTasks : []
@@ -75,10 +63,8 @@ export function SupervisorProjectWorkspacePage() {
     <WorkspacePage
       size="wide"
       eyebrow={`Giảng viên hướng dẫn · ${access.project.code}`}
-      backTo="/supervisor/workspace"
-      backLabel="Danh sách đồ án"
-      title="Tổng quan đồ án"
-      description="Theo dõi tiến độ, nội dung cần phản hồi và các điểm cần lưu ý của nhóm được phân công."
+      title="Tổng quan & AI"
+      description="Theo dõi tiến độ, phân tích rủi ro AI và các nội dung cần phản hồi của nhóm được phân công."
       action={
         <Button
           variant="secondary"
@@ -91,12 +77,28 @@ export function SupervisorProjectWorkspacePage() {
       className="pb-12"
     >
       <div className="space-y-6">
+        {pendingMentorCheck && (
+          <InlineAlert
+            tone="warning"
+            action={<Link to={`${access.routeBase}/final-submission`} className="inline-flex min-h-9 items-center rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover">Xem hồ sơ bàn giao</Link>}
+          >
+            <strong>Đang chờ Cố vấn chuyên ngành kiểm tra (PENDING_MENTOR_CHECK):</strong> Hồ sơ bàn giao cuối kỳ đang ở bước kiểm tra phần chuyên ngành trước khi chuyển sang GVHD chính xác nhận.
+          </InlineAlert>
+        )}
         {pendingFinalLock && (
           <InlineAlert
             tone="warning"
             action={<Link to={`${access.routeBase}/final-submission`} className="inline-flex min-h-9 items-center rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover">Rà soát &amp; Xác nhận</Link>}
           >
             <strong>Chờ GVHD chính xác nhận phiên bản cuối:</strong> Trưởng nhóm đã gửi hồ sơ bàn giao cuối kỳ. Hãy kiểm tra và xác nhận phiên bản cuối hoặc trả về chỉnh sửa.
+          </InlineAlert>
+        )}
+        {(hasGateReviewAssignment || (operational.evaluator.state === 'ready' && operational.evaluator.data)) && (
+          <InlineAlert
+            tone="info"
+            action={<Link to="/lecturer/stage-reviews" className="inline-flex min-h-9 items-center rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover">Mở Phản biện Chặng</Link>}
+          >
+            <strong>Phân công Phản biện Chặng:</strong> Bạn có nhiệm vụ phản biện Chặng (Chặng 1–3) liên quan trong kỳ hiện tại.
           </InlineAlert>
         )}
         <section className="overflow-hidden rounded-xl border border-hairline bg-card shadow-xs" aria-labelledby="supervision-project-summary">
@@ -147,7 +149,7 @@ export function SupervisorProjectWorkspacePage() {
             <AttentionItem
               icon="assignment_late"
               title="Báo cáo chờ phản hồi"
-              link={`${access.routeBase}/progress`}
+              link={`${access.routeBase}/reports`}
               resource={operational.pendingReports}
               render={(data) => data.count ? `${data.count} báo cáo chờ phản hồi` : 'Không có báo cáo chờ phản hồi'}
             />
@@ -183,32 +185,6 @@ export function SupervisorProjectWorkspacePage() {
               </div>
             </div>
           )}
-        </section>
-
-        <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs" aria-labelledby="supervision-navigation">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 id="supervision-navigation" className="font-heading text-sm font-bold uppercase tracking-wider text-ink-soft">Lối tắt nhanh trong đồ án</h2>
-            </div>
-            {operational.evaluator.state === 'error' && (
-              <p role="alert" className="text-xs text-status-error-text">{operational.evaluator.message} Chức năng chấm điểm xuất hiện khi bạn được phân công đánh giá.</p>
-            )}
-          </div>
-          <nav className="flex flex-wrap gap-2" aria-label="Chức năng hướng dẫn đồ án">
-            {availableQuickLinks.map((area) => {
-              const to = area.path.startsWith('/') ? area.path : `${access.routeBase}/${area.path}`
-              return (
-                <Link
-                  key={area.key}
-                  to={to}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-hairline bg-canvas px-3.5 py-2 text-xs font-semibold text-ink-soft transition-colors hover:border-primary hover:bg-primary-subtle hover:text-primary"
-                >
-                  <span className="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">{area.icon}</span>
-                  <span>{area.title}</span>
-                </Link>
-              )
-            })}
-          </nav>
         </section>
 
         <div className="grid gap-6 xl:grid-cols-2 xl:items-stretch">

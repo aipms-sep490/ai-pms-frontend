@@ -22,19 +22,19 @@ export interface AppRouteMeta {
 export const mvpRoutes: readonly AppRouteMeta[] = [
   // Màn hình sinh viên chính + AI
   { id: 'student-home', path: '/project/home', title: 'Tổng quan lộ trình', breadcrumb: 'Tổng quan lộ trình', icon: 'dashboard', role: 'student', status: 'implemented', section: 'workspace' },
-  { id: 'student-stages', path: '/project/stages', title: 'Tiến trình các Chặng', breadcrumb: 'Tiến trình các Chặng', icon: 'flag_circle', role: 'student', status: 'implemented', section: 'workspace' },
+  { id: 'student-stages', path: '/project/stages', title: 'Tiến trình Chặng 1–3', breadcrumb: 'Tiến trình Chặng 1–3', icon: 'flag_circle', role: 'student', status: 'implemented', section: 'workspace' },
   { id: 'student-tasks', path: '/project/tasks', title: 'Công việc', breadcrumb: 'Công việc', icon: 'checklist', role: 'student', status: 'implemented', section: 'workspace' },
   { id: 'student-meetings', path: '/project/meetings', title: 'Lịch họp & Biên bản', breadcrumb: 'Lịch họp & Biên bản', icon: 'calendar_month', role: 'student', status: 'implemented', section: 'workspace' },
   { id: 'student-reports', path: '/project/reports', title: 'Báo cáo tiến độ tuần', breadcrumb: 'Báo cáo tiến độ tuần', icon: 'assignment', role: 'student', status: 'implemented', section: 'workspace' },
-  { id: 'student-rubrics', path: '/project/rubrics', title: 'Bộ tiêu chí tham khảo', breadcrumb: 'Bộ tiêu chí tham khảo', icon: 'rule', role: 'student', status: 'implemented', section: 'workspace' },
-  { id: 'student-peer-contribution', path: '/project/peer-contribution', title: 'Đánh giá chéo nội bộ', breadcrumb: 'Đánh giá chéo nội bộ', icon: 'groups', role: 'student', status: 'implemented', section: 'workspace' },
-  { id: 'student-final-handover', path: '/project/final-handover', title: 'Bàn giao cuối — EduNext', breadcrumb: 'Bàn giao cuối — EduNext', icon: 'inventory_2', role: 'student', status: 'implemented', section: 'workspace' },
+  { id: 'student-rubrics', path: '/project/rubrics', title: 'Tiêu chí & Gợi ý Khoa', breadcrumb: 'Tiêu chí & Gợi ý Khoa', icon: 'rule', role: 'student', status: 'implemented', section: 'workspace' },
+  { id: 'student-peer-contribution', path: '/project/peer-contribution', title: 'Đánh giá chéo Mốc 4', breadcrumb: 'Đánh giá chéo Mốc 4', icon: 'how_to_vote', role: 'student', status: 'implemented', section: 'workspace' },
+  { id: 'student-final-handover', path: '/project/final-handover', title: 'Bàn giao cuối & FAP', breadcrumb: 'Bàn giao cuối & FAP', icon: 'inventory_2', role: 'student', status: 'implemented', section: 'workspace' },
   { id: 'student-result', path: '/project/result', title: 'Kết quả — FAP', breadcrumb: 'Kết quả — FAP', icon: 'workspace_premium', role: 'student', status: 'implemented', section: 'workspace' },
   { id: 'student-ai', path: '/project/ai', title: 'Trợ lý AI & Phân tích', breadcrumb: 'Trợ lý AI & Phân tích', icon: 'neurology', role: 'student', status: 'implemented', section: 'workspace' },
 
   // Quản trị giảng viên & Khoa
-  { id: 'lecturer-projects', path: '/lecturer/projects', title: 'Đồ án hướng dẫn', breadcrumb: 'Đồ án hướng dẫn', icon: 'supervisor_account', role: 'supervisor', status: 'implemented', badge: 'GVHD', section: 'management' },
-  { id: 'dept-control-tower', path: '/department/control-tower', title: 'Điều hành & Ma trận Chặng', breadcrumb: 'Điều hành & Ma trận Chặng', icon: 'account_balance', role: 'department', status: 'implemented', badge: 'Khoa', section: 'management' },
+  { id: 'lecturer-projects', path: '/lecturer/projects', title: 'Đồ án phụ trách', breadcrumb: 'Đồ án phụ trách', icon: 'supervisor_account', role: 'supervisor', status: 'implemented', badge: 'GVHD', section: 'management' },
+  { id: 'dept-control-tower', path: '/department/control-tower', title: 'Tổng quan & Danh mục', breadcrumb: 'Tổng quan & Danh mục', icon: 'account_balance', role: 'department', status: 'implemented', badge: 'Khoa', section: 'management' },
 
   // Tài khoản
   { id: 'auth-login', path: '/login', title: 'Đăng nhập', breadcrumb: 'Đăng nhập', icon: 'lock', role: 'all', status: 'implemented', section: 'auth' },
@@ -56,12 +56,13 @@ export function getBreadcrumbForPath(pathname: string): string {
     return registryBreadcrumb
   }
   if (pathname === '/' || pathname === '/project/home' || pathname === '/project/overview') return 'Tổng quan lộ trình'
-  if (pathname === '/project/stages' || pathname === '/project/timeline' || pathname === '/project/review-gates') return 'Tiến trình các Chặng'
-  if (pathname === '/project/rubrics') return 'Bộ tiêu chí tham khảo'
-  if (pathname === '/project/peer-contribution' || pathname === '/project/peer-evaluation') return 'Đánh giá chéo nội bộ'
-  if (pathname === '/project/final-handover' || pathname === '/project/final-submission') return 'Bàn giao cuối — EduNext'
+  if (pathname === '/project/profile-team') return 'Nhóm, Hồ sơ & Cam kết'
+  if (pathname === '/project/stages' || pathname === '/project/timeline' || pathname === '/project/review-gates') return 'Tiến trình Chặng 1–3'
+  if (pathname === '/project/rubrics' || /^\/(?:supervisor|mentor)\/projects\/\d+(?:\/majors\/\d+)?\/rubrics(?:\/|$)/.test(pathname)) return 'Tiêu chí & Gợi ý Khoa'
+  if (pathname === '/project/peer-contribution' || pathname === '/project/peer-evaluation') return 'Đánh giá chéo Mốc 4'
+  if (pathname === '/project/final-handover' || pathname === '/project/final-submission') return 'Bàn giao cuối & FAP'
   if (pathname === '/project/result') return 'Kết quả — FAP'
-  if (pathname === '/project/workspace') return 'Phối hợp nhóm'
+  if (pathname === '/project/workspace') return 'Tổng quan lộ trình'
   if (pathname === '/project/templates') return 'Tài liệu gợi ý tham khảo'
   if (pathname === '/project/agreement') return 'Cam kết làm việc nhóm'
   if (pathname === '/projects/lifecycle') return 'Hồ sơ đồ án'
@@ -96,11 +97,11 @@ export function getBreadcrumbForPath(pathname: string): string {
 
   // Lecturer
   if (pathname === '/lecturer/inbox' || pathname === '/supervisor/dashboard') return 'Việc cần xử lý'
-  if (pathname === '/lecturer/projects' || pathname === '/supervisor/workspace') return 'Đồ án hướng dẫn'
+  if (pathname === '/lecturer/projects' || pathname === '/supervisor/workspace') return 'Đồ án phụ trách'
   if (pathname === '/lecturer/stage-reviews' || pathname === '/review/gate-assignments') return 'Phản biện Chặng'
-  if (pathname === '/lecturer/availability') return 'Lịch bận cá nhân'
-  if (pathname === '/supervisor/profile') return 'Hồ sơ giảng viên'
-  if (pathname === '/mentor/workspace') return 'Cố vấn chuyên ngành'
+  if (pathname === '/lecturer/availability') return 'Lịch bận & Lịch .ics'
+  if (pathname === '/supervisor/profile') return 'Hồ sơ & Hạn mức'
+  if (pathname === '/mentor/workspace') return 'Đồ án phụ trách'
   if (/^\/lecturer\/topics(?:\/\d+)?(?:\/|$)/.test(pathname)) return 'Đề xuất đề tài'
   if (/^\/supervisor\/projects\/\d+\/workspace(?:\/|$)/.test(pathname)) return 'Không gian đồ án'
   if (/^\/supervisor\/projects\/\d+\/progress(?:\/|$)/.test(pathname)) return 'Theo dõi tiến độ'
@@ -110,16 +111,16 @@ export function getBreadcrumbForPath(pathname: string): string {
   if (/^\/(?:supervisor|department|mentor)\/projects\/\d+(?:\/majors\/\d+)?\/final-submission(?:\/|$)/.test(pathname)) return 'Bàn giao cuối kỳ'
 
   // Department
-  if (pathname === '/department/control-tower' || pathname === '/department/workspace') return 'Điều hành & Tổng quan Khoa'
-  if (pathname === '/department/students') return 'Quản lý sinh viên'
+  if (pathname === '/department/control-tower' || pathname === '/department/workspace') return 'Tổng quan & Danh mục'
+  if (pathname === '/department/students') return 'Sinh viên & Nhóm'
   if (pathname === '/department/student-operations') return 'Nhập sinh viên & Ghép nhóm'
   if (pathname === '/department/student-qualifications') return 'Điều kiện tham gia đồ án'
   if (pathname === '/academic/profile-verifications') return 'Xác minh hồ sơ học vụ'
   if (/^\/department\/students\/\d+(?:\/|$)/.test(pathname)) return 'Chi tiết sinh viên'
   if (pathname.startsWith('/department/supervisors')) return 'Điều phối Giảng viên'
-  if (pathname === '/department/academic-setup') return 'Cấu hình học vụ & Cổng FPTU'
-  if (pathname === '/department/stage-reviews') return 'Tổ chức Phiên Chặng 1–3'
-  if (pathname === '/department/council-proposals') return 'Đề xuất Hội đồng bảo vệ'
+  if (pathname === '/department/academic-setup') return 'Cấu hình Học vụ (6 Tab)'
+  if (pathname === '/department/stage-reviews') return 'Điều phối Chặng 1–3'
+  if (pathname === '/department/council-proposals') return 'Đề xuất Hội đồng (.xlsx)'
   if (pathname === '/department/projects/progress-matrix') return 'Ma trận tiến độ Chặng'
   if (pathname === '/department/portfolio') return 'Danh mục đồ án'
   if (pathname === '/department/projects/archived') return 'Kho lưu trữ đồ án'
@@ -144,9 +145,9 @@ export function getBreadcrumbForPath(pathname: string): string {
   // Admin
   if (pathname === '/admin/users' || pathname === '/admin/access') return 'Quản trị tài khoản'
   if (pathname === '/admin/organization') return 'Tổ chức & Bộ môn'
-  if (pathname === '/admin/semesters') return 'Học kỳ nền tảng'
-  if (pathname === '/admin/audit-security' || pathname === '/admin/access/rbac') return 'Kiểm toán & Ma trận quyền'
-  if (pathname === '/admin/ai-telemetry') return 'Giám sát hệ thống AI'
+  if (pathname === '/admin/semesters') return 'Học kỳ & Cổng FPTU'
+  if (pathname === '/admin/audit-security' || pathname === '/admin/access/rbac') return 'Kiểm toán & Quyền'
+  if (pathname === '/admin/ai-telemetry') return 'Giám sát & Cờ AI'
   if (/^\/admin\/access\/users\/\d+(?:\/|$)/.test(pathname)) return 'Chi tiết tài khoản'
 
   // Shared

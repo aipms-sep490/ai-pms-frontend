@@ -20,6 +20,8 @@ export function DepartmentStudentsUnifiedPage() {
   const semesters = workflow?.academic?.currentSemesters ?? []
   const selectedSemesterId = workflow?.academic?.selectedSemester?.id ?? semesters[0]?.id ?? null
   const departments = workflow?.academic?.departments ?? []
+  const lockedDepartmentId = workflow?.authorization?.departmentIds?.[0] ?? departments[0]?.id ?? null
+  const lockedDepartment = departments.find((d) => d.id === lockedDepartmentId) ?? departments[0] ?? null
   const majors = workflow?.academic?.majors ?? []
 
   const [tab, setTab] = useState<ActiveTab>('import')
@@ -36,9 +38,9 @@ export function DepartmentStudentsUnifiedPage() {
   const [studentUserId, setStudentUserId] = useState('')
   const [reason, setReason] = useState('')
 
-  // Tab 3: Interdisciplinary roster export
+  // Tab 3: Interdisciplinary roster export (departmentId locked to current Staff department)
   const [rosterSemesterId, setRosterSemesterId] = useState(selectedSemesterId ? String(selectedSemesterId) : '')
-  const [rosterDepartmentId, setRosterDepartmentId] = useState(departments[0]?.id ? String(departments[0].id) : '')
+  const rosterDepartmentId = lockedDepartmentId ? String(lockedDepartmentId) : ''
   const [rosterMajorId, setRosterMajorId] = useState('')
 
   const [busy, setBusy] = useState(false)
@@ -410,22 +412,17 @@ export function DepartmentStudentsUnifiedPage() {
               )}
             </label>
 
-            {departments.length > 0 && (
-              <label className="grid gap-1 text-sm font-medium text-ink">
-                Khoa lọc (tùy chọn)
-                <select
-                  value={rosterDepartmentId}
-                  onChange={(e) => setRosterDepartmentId(e.target.value)}
-                  className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+            {lockedDepartment && (
+              <div className="grid gap-1 text-sm font-medium text-ink">
+                <span>Phạm vi Khoa (cố định)</span>
+                <div
+                  className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-hairline bg-canvas px-3 text-sm font-semibold text-ink-soft"
+                  title="Phạm vi Khoa được khóa theo phân quyền Cán bộ Khoa hiện tại"
                 >
-                  <option value="">Tất cả Khoa thuộc phạm vi</option>
-                  {departments.map((d) => (
-                    <option key={d.id} value={String(d.id)}>
-                      {d.code} — {d.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  <span className="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">lock</span>
+                  <span>{lockedDepartment.code} — {lockedDepartment.name}</span>
+                </div>
+              </div>
             )}
 
             {majors.length > 0 && (

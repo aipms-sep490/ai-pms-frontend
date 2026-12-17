@@ -7,12 +7,15 @@ import { projectStatusLabel } from '../utils/project-status'
 import { PageLoading } from '../../../components/ui/PageLoading'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Pagination, StatTileRow, useClientPagination } from '../../../components/ui'
+import { useEmbeddedWorkspace } from '../../../components/ui/EmbeddedWorkspaceContext'
 import { ExecutionPage, ExState } from '../../execution/execution-ui'
 import { dateTimeLabel } from '../../execution/execution-utils'
 import './project-lifecycle.css'
 import { ProjectResponsibilitiesPanel } from '../components/ProjectResponsibilitiesPanel'
+import { StudentProfileTeamDirectTabs } from '../components/StudentProfileTeamDirectTabs'
 
 export function ProjectLifecyclePage() {
+  const isEmbedded = useEmbeddedWorkspace()
   const journey = useStudentJourney()
   const { project, team, assignments, semester } = journey
   const [history, setHistory] = useState<ProjectStatusHistoryDto[]>([])
@@ -65,6 +68,7 @@ export function ProjectLifecyclePage() {
       </div>
     }
   >
+    {!isEmbedded && <StudentProfileTeamDirectTabs />}
     <div className="flex flex-col gap-5">
       {normalizedStatus === 'REVISIONREQUIRED' && (
         <section

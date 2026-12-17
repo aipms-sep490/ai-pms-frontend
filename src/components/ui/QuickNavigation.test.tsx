@@ -97,7 +97,7 @@ describe('QuickNavigation route integrity & V5.2 UX', () => {
     expect(searchInput).toBeTruthy()
 
     fireEvent.change(searchInput, { target: { value: 'hoi dong' } })
-    expect(screen.getByText('Đề xuất Hội đồng bảo vệ')).toBeTruthy()
+    expect(screen.getByText('Đề xuất Hội đồng (.xlsx)')).toBeTruthy()
 
     fireEvent.change(searchInput, { target: { value: 'khong-ton-tai-xyz' } })
     expect(screen.getByText(/Không tìm thấy chức năng/)).toBeTruthy()

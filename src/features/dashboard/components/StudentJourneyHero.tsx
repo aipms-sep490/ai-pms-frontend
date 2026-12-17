@@ -33,7 +33,7 @@ export function StudentJourneyHero() {
         icon: 'cloud_off',
         iconBg: 'bg-danger-strong text-white',
         ctaText: 'Thử tải lại',
-        ctaRoute: '/project/workspace',
+        ctaRoute: '/project/home',
         ctaIcon: 'refresh',
       }
     }

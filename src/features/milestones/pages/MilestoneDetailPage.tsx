@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
 import { Modal } from '../../../components/ui/Modal'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
+import { SubnavLinkTabs } from '../../../components/ui/SubnavTabs'
 import { useExecutionAccess } from '../../execution/context/ExecutionAccessContext'
 import { ExecutionPage, ExConfirm, ExIcon, ExProgress, ExState } from '../../execution/execution-ui'
 import { executionError, milestoneLabels } from '../../execution/execution-utils'
@@ -237,6 +238,15 @@ export function MilestoneDetailPage() {
         </>
       }
     >
+      {!milestoneId && access.actor === 'student' && (
+        <SubnavLinkTabs
+          ariaLabel="Chuyển giữa Cột mốc và Biểu đồ Gantt"
+          items={[
+            { id: 'milestones', label: 'Cột mốc', to: `${routeBase}/milestones`, icon: 'flag', active: true },
+            { id: 'gantt', label: 'Biểu đồ Gantt', to: `${routeBase}/gantt`, icon: 'view_timeline', active: false },
+          ]}
+        />
+      )}
       {!creating && !editing && mutation.error && <p className="ex-notice ex-notice-error" role="alert">{mutation.error}</p>}
       {mutation.notice && <p className="ex-notice" role="status">{mutation.notice}</p>}
       {progressError && <ExState message={progressError} retry={reload} />}

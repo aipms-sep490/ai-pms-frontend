@@ -108,13 +108,16 @@ describe('AppLayout & V5.2 Navigation Shell', () => {
     },
   )
 
-  it('renders V5.2 student navigation and notification access cleanly', () => {
+  it('renders Option A student navigation, TopHeader utilities, and zero floating mascot launcher blobs', () => {
     renderAppLayout()
     expect(screen.getByRole('img', { name: 'AIPMS' })).toBeDefined()
     expect(screen.getAllByText('Tổng quan lộ trình').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByRole('link', { name: 'Thành viên nhóm' })).toBeDefined()
-    expect(screen.getByRole('link', { name: 'Bộ tiêu chí tham khảo' })).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Nhóm, Hồ sơ & Cam kết' })).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Tiêu chí & Gợi ý Khoa' })).toBeDefined()
     expect(screen.getByRole('button', { name: /Mở thông báo học vụ/i })).toBeDefined()
+    expect(screen.getByRole('button', { name: /Cổng FPTU/i })).toBeDefined()
+    expect(document.querySelector('.assistant-launcher')).toBeNull()
+    expect(document.querySelector('.chat-launcher')).toBeNull()
   })
 
   it('toggles the mobile drawer and restores focus after Escape', () => {
@@ -131,7 +134,7 @@ describe('AppLayout & V5.2 Navigation Shell', () => {
 
   it('shows role-specific navigation without student routes for lecturers', () => {
     renderAppLayout(['/lecturer/projects'], ['LECTURER'])
-    expect(screen.getByRole('link', { name: /Đồ án hướng dẫn/ })).toBeDefined()
+    expect(screen.getByRole('link', { name: /Đồ án phụ trách/ })).toBeDefined()
     expect(screen.getByRole('link', { name: /Phản biện Chặng/ })).toBeDefined()
     expect(screen.queryByRole('link', { name: /Tổng quan lộ trình/ })).toBeNull()
   })
@@ -186,12 +189,12 @@ describe('AppLayout & V5.2 Navigation Shell', () => {
     expect(screen.getByRole('link', { name: 'Quản trị tài khoản' })).toBeDefined()
     expect(screen.queryByRole('link', { name: 'Duyệt đề cương' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Tìm chức năng' }))
-    expect(screen.getByRole('button', { name: /Kiểm toán & Ma trận quyền/ })).toBeDefined()
+    expect(screen.getByRole('button', { name: /Kiểm toán & Quyền/ })).toBeDefined()
     expect(screen.getByRole('button', { name: /Thông báo/ })).toBeDefined()
     expect(screen.queryByRole('button', { name: /Duyệt đề cương/ })).toBeNull()
   })
 
-  it('shows ACTIVE students the V5.2 peer-contribution, final-handover, and FAP result routes', () => {
+  it('shows ACTIVE students the Option A execution, peer-contribution, and final-handover routes', () => {
     const journey: StudentJourneyContextValue = {
       journeyState: 'ACTIVE',
       profile: null,
@@ -209,10 +212,10 @@ describe('AppLayout & V5.2 Navigation Shell', () => {
       setSimulatedJourneyState: () => {},
     }
     renderAppLayout(['/project/home'], ['STUDENT'], journey)
-    expect(screen.getByRole('link', { name: 'Tiến trình các Chặng' }).getAttribute('href')).toBe('/project/stages')
-    expect(screen.getByRole('link', { name: 'Đánh giá chéo nội bộ' }).getAttribute('href')).toBe('/project/peer-contribution')
-    expect(screen.getByRole('link', { name: 'Bàn giao cuối — EduNext' }).getAttribute('href')).toBe('/project/final-handover')
-    expect(screen.getByRole('link', { name: 'Kết quả — FAP' }).getAttribute('href')).toBe('/project/result')
+    expect(screen.getByRole('link', { name: 'Tiến trình Chặng 1–3' }).getAttribute('href')).toBe('/project/stages')
+    expect(screen.getByRole('link', { name: 'Đánh giá chéo Mốc 4' }).getAttribute('href')).toBe('/project/peer-contribution')
+    expect(screen.getByRole('link', { name: 'Bàn giao cuối & FAP' }).getAttribute('href')).toBe('/project/final-handover')
+    expect(screen.getByRole('link', { name: 'Kho tệp & Tham chiếu' }).getAttribute('href')).toBe('/project/files')
   })
 
   it('toggles desktop sidebar collapse via header button and Ctrl+B shortcut with localStorage persistence', () => {

@@ -1,6 +1,6 @@
 import { TOUR_ANCHOR } from '../../features/onboarding/tour-anchors'
 import { useCallback, useContext, useEffect, useRef, useState, type RefObject } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { getBreadcrumbForPath } from '../router/routes.config'
 import { useAcademicWorkflow } from '../context/useAcademicWorkflow'
 import { StudentJourneyContext } from '../context/StudentJourneyContext'
@@ -14,6 +14,28 @@ import { QuickNavigation } from '../../components/ui/QuickNavigation'
 import { TourLauncher } from '../../features/onboarding/TourLauncher'
 import { useChat } from '../../features/chat/ChatProvider'
 import { env } from '../config/env'
+import { toggleAssistant, toggleChatDock } from '../../features/ai/assistant-dock-events'
+import { getProjectExternalPortals, type ExternalPortalsDto } from '../../services/api/external-portals.api'
+
+const DEFAULT_FPTU_PORTALS: ExternalPortalsDto = {
+  flmUrl: 'https://flm.fpt.edu.vn',
+  eduNextUrl: 'https://fu-edunext.fpt.edu.vn',
+  fapUrl: 'https://fap.fpt.edu.vn',
+  flmLabel: 'FLM · Biểu mẫu chuẩn',
+  eduNextLabel: 'EduNext · Nộp bản cuối',
+  fapLabel: 'FAP · Điểm & Kết quả',
+}
+
+function safePortalUrl(raw: string | null | undefined, fallback: string): string {
+  const trimmed = raw?.trim()
+  if (!trimmed) return fallback
+  try {
+    const parsed = new URL(trimmed)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : fallback
+  } catch {
+    return fallback
+  }
+}
 
 interface TopHeaderProps {
   onToggleMobileMenu: () => void
@@ -31,18 +53,26 @@ export function TopHeader({
   triggerRef,
 }: TopHeaderProps) {
   const location = useLocation()
+  const navigate = useNavigate()
   const { academic } = useAcademicWorkflow()
   const journey = useContext(StudentJourneyContext)
   const workspaceAccess = useWorkspaceAccess()
   const selectedSemester = academic?.selectedSemester
   const { session } = useAuthSession()
-  const { unreadCount: chatUnread } = useChat()
+  const { unreadCount: chatUnread, chatDenied } = useChat()
   const live = useNotificationLive()
   const [fallbackUnreadCount, setFallbackUnreadCount] = useState<number | null>(null)
   const [fallbackUnreadStale, setFallbackUnreadStale] = useState(false)
   const unreadCount = live ? live.unreadCount : fallbackUnreadCount
   const unreadStale = live ? live.unreadStale : fallbackUnreadStale
   const [notificationOpen, setNotificationOpen] = useState(false)
+  const [portalsOpen, setPortalsOpen] = useState(false)
+  const [portalsFetch, setPortalsFetch] = useState<{
+    projectId: number
+    status: 'loading' | 'ready' | 'fallback'
+    data: ExternalPortalsDto
+  } | null>(null)
+  const [portalsRetrySeq, setPortalsRetrySeq] = useState(0)
   const [preview, setPreview] = useState<NotificationItem[]>([])
   const [previewLoading, setPreviewLoading] = useState(false)
   const [previewError, setPreviewError] = useState('')
@@ -56,7 +86,16 @@ export function TopHeader({
   const lastSyncRef = useRef(live?.syncVersion ?? 0)
   const notificationRef = useRef<HTMLDivElement | null>(null)
   const notificationTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const portalsRef = useRef<HTMLDivElement | null>(null)
+  const portalsTriggerRef = useRef<HTMLButtonElement | null>(null)
   const userId = session?.user.id
+
+  const routeProjectMatch = location.pathname.match(/^\/(?:supervisor|mentor|department)\/projects\/(\d+)(?:\/|$)/)?.[1]
+  const activeProjectId = routeProjectMatch ? Number(routeProjectMatch) : (journey?.project?.id ?? null)
+  const currentProjectPortals = activeProjectId && portalsFetch?.projectId === activeProjectId ? portalsFetch : null
+  const portalsLoading = Boolean(activeProjectId && (!currentProjectPortals || currentProjectPortals.status === 'loading'))
+  const portalsFallback = Boolean(activeProjectId && currentProjectPortals?.status === 'fallback')
+  const activePortals = currentProjectPortals?.data ?? DEFAULT_FPTU_PORTALS
 
   useEffect(() => {
     if (live || !userId) return
@@ -138,9 +177,83 @@ export function TopHeader({
     }
   }, [notificationOpen])
 
+  useEffect(() => {
+    if (!portalsOpen) return
+    const closeOutside = (event: MouseEvent) => {
+      if (!portalsRef.current?.contains(event.target as Node)) setPortalsOpen(false)
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setPortalsOpen(false)
+        portalsTriggerRef.current?.focus()
+      }
+    }
+    document.addEventListener('mousedown', closeOutside)
+    window.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('mousedown', closeOutside)
+      window.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [portalsOpen])
+
+  useEffect(() => {
+    if (!portalsOpen || !activeProjectId) return
+    if (portalsRetrySeq === 0 && portalsFetch?.projectId === activeProjectId && portalsFetch.status === 'ready') return
+    const controller = new AbortController()
+    setPortalsFetch((prev) => ({
+      projectId: activeProjectId,
+      status: 'loading',
+      data: prev?.projectId === activeProjectId ? prev.data : DEFAULT_FPTU_PORTALS,
+    }))
+    void getProjectExternalPortals(activeProjectId, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setPortalsFetch({
+            projectId: activeProjectId,
+            status: 'ready',
+            data: res ?? DEFAULT_FPTU_PORTALS,
+          })
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setPortalsFetch({
+            projectId: activeProjectId,
+            status: 'fallback',
+            data: DEFAULT_FPTU_PORTALS,
+          })
+        }
+      })
+    return () => controller.abort()
+  }, [portalsOpen, activeProjectId, portalsRetrySeq]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const toggleNotifications = () => {
+    setPortalsOpen(false)
     if (!notificationOpen) void loadPreview(previewFilter)
     setNotificationOpen(!notificationOpen)
+  }
+
+  const handleOpenChat = () => {
+    setPortalsOpen(false)
+    setNotificationOpen(false)
+    const isFullPageChat = location.pathname === '/messages' || location.pathname.startsWith('/messages/')
+    if (isFullPageChat) return
+    if (env.isMockMode || !env.chatEnabled || chatDenied) {
+      navigate('/messages')
+      return
+    }
+    toggleChatDock()
+  }
+
+  const handleOpenAssistant = () => {
+    setPortalsOpen(false)
+    setNotificationOpen(false)
+    if (location.pathname === '/academic/assistant') return
+    if (env.isMockMode) {
+      navigate('/academic/assistant')
+      return
+    }
+    toggleAssistant()
   }
 
   const readPreview = (item: NotificationItem) => {
@@ -267,50 +380,154 @@ export function TopHeader({
         </nav>
       </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
         {unavailableStudent && (
-          <span className="hidden md:inline text-xs text-status-warning-text" role="alert">
+          <span className="hidden md:inline text-xs text-status-warning-text mr-1" role="alert">
             Chưa tải được ngữ cảnh đồ án
           </span>
         )}
         <QuickNavigation access={workspaceAccess} />
-        <Link
-          to="/messages"
-          aria-label={chatUnread > 0 ? `Tin nhắn, ${chatUnread} chưa đọc` : 'Tin nhắn'}
-          title="Tin nhắn"
-          className="relative inline-flex min-h-10 min-w-10 h-10 w-10 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-primary-subtle hover:text-primary"
-        >
-          <span className="material-symbols-outlined text-[20px]" aria-hidden="true">chat</span>
-          {chatUnread > 0 && (
-            <span
-              aria-hidden="true"
-              className="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger-strong px-1 text-center text-xs font-bold leading-none text-white ring-2 ring-card"
-            >
-              {chatUnread > 99 ? '99+' : chatUnread}
+
+        {/* Cổng FPTU quick popover (FLM / EduNext / FAP) */}
+        <div className="relative" ref={portalsRef}>
+          <button
+            ref={portalsTriggerRef}
+            type="button"
+            onClick={() => { setNotificationOpen(false); setPortalsOpen(open => !open) }}
+            aria-haspopup="menu"
+            aria-expanded={portalsOpen}
+            aria-controls="fptu-portals-popover"
+            aria-label="Cổng FPTU"
+            title="Cổng FPTU (FLM · EduNext · FAP)"
+            className="ws-portals-trigger"
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">school</span>
+            <span className="ws-portals-trigger__label">Cổng FPTU</span>
+            <span className="material-symbols-outlined ws-portals-trigger__label" aria-hidden="true">
+              {portalsOpen ? 'expand_less' : 'expand_more'}
             </span>
+          </button>
+          {portalsOpen && (
+            <div
+              id="fptu-portals-popover"
+              role="menu"
+              aria-label="Liên kết cổng trường FPTU"
+              className="ws-portals-popover"
+            >
+              <div className="ws-portals-popover__heading">
+                Cổng trường Đại học FPT{selectedSemester?.code ? ` · ${selectedSemester.code}` : ''}
+              </div>
+              {portalsLoading ? (
+                <div role="status" className="flex items-center gap-2 px-2.5 py-3 text-xs text-ink-muted">
+                  <span className="material-symbols-outlined text-[16px] animate-spin" aria-hidden="true">progress_activity</span>
+                  <span>Đang tải đường dẫn cổng FPTU của đồ án…</span>
+                </div>
+              ) : (
+                <>
+                  {portalsFallback && (
+                    <div role="status" className="mx-1 mb-1.5 flex items-center justify-between gap-2 rounded-lg border border-status-warning-border bg-status-warning-bg px-2.5 py-1.5 text-xs text-status-warning-text">
+                      <span>Chưa tải được cấu hình riêng — đang dùng địa chỉ mặc định FPTU.</span>
+                      <button
+                        type="button"
+                        onClick={() => setPortalsRetrySeq(seq => seq + 1)}
+                        className="shrink-0 font-semibold underline underline-offset-2 hover:opacity-80"
+                      >
+                        Thử lại
+                      </button>
+                    </div>
+                  )}
+                  <a
+                    role="menuitem"
+                    href={safePortalUrl(activePortals.flmUrl, DEFAULT_FPTU_PORTALS.flmUrl)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setPortalsOpen(false)}
+                    className="ws-portals-item"
+                  >
+                    <span>
+                      {activePortals.flmLabel || 'FLM · Biểu mẫu chuẩn'}
+                      <span className="ws-portals-item__sub">Tài liệu &amp; biểu mẫu chính thức</span>
+                    </span>
+                    <span className="material-symbols-outlined" aria-hidden="true">open_in_new</span>
+                  </a>
+                  <a
+                    role="menuitem"
+                    href={safePortalUrl(activePortals.eduNextUrl, DEFAULT_FPTU_PORTALS.eduNextUrl)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setPortalsOpen(false)}
+                    className="ws-portals-item"
+                  >
+                    <span>
+                      {activePortals.eduNextLabel || 'EduNext · Nộp bản cuối'}
+                      <span className="ws-portals-item__sub">Nộp hồ sơ &amp; sản phẩm tốt nghiệp</span>
+                    </span>
+                    <span className="material-symbols-outlined" aria-hidden="true">open_in_new</span>
+                  </a>
+                  <a
+                    role="menuitem"
+                    href={safePortalUrl(activePortals.fapUrl, DEFAULT_FPTU_PORTALS.fapUrl)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setPortalsOpen(false)}
+                    className="ws-portals-item"
+                  >
+                    <span>
+                      {activePortals.fapLabel || 'FAP · Điểm & Kết quả'}
+                      <span className="ws-portals-item__sub">Tra cứu kết quả học tập chính thức</span>
+                    </span>
+                    <span className="material-symbols-outlined" aria-hidden="true">open_in_new</span>
+                  </a>
+                </>
+              )}
+            </div>
           )}
-        </Link>
+        </div>
+
         {role !== 'admin' && (
           <Link
             to="/calendar"
             aria-label="Lịch tổng hợp"
             title="Lịch tổng hợp"
-            className="inline-flex min-h-10 min-w-10 h-10 w-10 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-primary-subtle hover:text-primary"
+            className="ws-icon-btn"
           >
-            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">calendar_month</span>
+            <span className="material-symbols-outlined" aria-hidden="true">calendar_month</span>
           </Link>
         )}
+
+        {!chatDenied && (
+          <button
+            type="button"
+            data-chat-trigger
+            onClick={handleOpenChat}
+            aria-label={chatUnread > 0 ? `Tin nhắn, ${chatUnread} chưa đọc` : 'Tin nhắn'}
+            title="Tin nhắn"
+            className="ws-icon-btn"
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">chat</span>
+            {chatUnread > 0 && (
+              <span aria-hidden="true" className="ws-icon-btn__badge">
+                {chatUnread > 99 ? '99+' : chatUnread}
+              </span>
+            )}
+          </button>
+        )}
+
         {env.academicAiAssistantEnabled && (
-          <Link
-            to="/academic/assistant"
-            aria-label="Trợ lý AI học vụ"
-            title="Trợ lý AI học vụ"
-            className="inline-flex min-h-10 min-w-10 h-10 w-10 items-center justify-center rounded-lg text-assistant-primary transition-colors hover:bg-assistant-subtle"
+          <button
+            type="button"
+            data-assistant-trigger
+            onClick={handleOpenAssistant}
+            aria-label="Trợ lý AI (Alt+A)"
+            title="Trợ lý AI (Alt+A)"
+            className="ws-icon-btn text-assistant-primary"
           >
-            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">auto_awesome</span>
-          </Link>
+            <span className="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+          </button>
         )}
+
         <TourLauncher />
+
         <div className="relative" ref={notificationRef}>
           <button
             ref={notificationTriggerRef}
@@ -319,15 +536,13 @@ export function TopHeader({
             onClick={toggleNotifications}
             aria-expanded={notificationOpen}
             aria-controls="notification-preview"
+            title="Thông báo"
             aria-label={unreadCount === null ? 'Mở thông báo học vụ' : `Mở thông báo học vụ, ${unreadCount} chưa đọc${unreadStale ? ', đang chờ đồng bộ' : ''}`}
-            className="relative flex min-h-10 min-w-10 h-10 w-10 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-primary-subtle hover:text-primary"
+            className="ws-icon-btn"
           >
-            <span className="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">notifications</span>
+            <span className="material-symbols-outlined shrink-0" aria-hidden="true">notifications</span>
             {unreadCount !== null && unreadCount > 0 && (
-              <span
-                aria-hidden="true"
-                className="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger-strong px-1 text-center text-xs font-bold leading-none text-white ring-2 ring-card"
-              >
+              <span aria-hidden="true" className="ws-icon-btn__badge">
                 {unreadCount > 99 ? '99+' : unreadCount}
               </span>
             )}

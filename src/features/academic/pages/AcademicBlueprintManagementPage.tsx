@@ -29,7 +29,7 @@ export function AcademicBlueprintManagementPage() {
 
 function AcademicBlueprintManagementRouterShell() {
   const [searchParams] = useSearchParams()
-  const rawTab = searchParams.get('tab')
+  const rawTab = searchParams.get('childTab') ?? searchParams.get('tab')
   const rawPeriodType = searchParams.get('periodType')?.toUpperCase()
   return (
     <AcademicBlueprintManagementInner

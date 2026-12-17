@@ -13,9 +13,10 @@ import { StatTileRow } from '../../components/ui/StatTileRow'
 import { FilterToolbar } from '../../components/ui/FilterToolbar'
 import type { FilterChipItem } from '../../components/ui/FilterChips'
 import { dateTimeLabel, utcTimestamp } from '../execution/execution-utils'
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useStudentJourney } from '../../app/context'
+import { ExecutionAccessContext } from '../execution/context/ExecutionAccessContext'
 import { services } from '../../services/service-gateway'
 import { getMeetings } from '../../services/api/meetings.api'
 import { getDeliverables, getDeliverableVersions } from '../../services/api/deliverables.api'
@@ -30,6 +31,7 @@ import { WorkspacePage } from '../../components/ui/WorkspacePage'
 import { ListLoading } from '../../components/ui/ListLoading'
 import { getUploadPolicy, uploadPolicyLabel, validateUploadFile, type UploadPolicy } from '../../services/api/upload-policies.api'
 import { cancelProjectFileUpload, getSavedProjectFileUploads, type ProjectFileUploadSession, type SavedProjectFileUpload } from './project-file-uploads'
+import { ProjectHubContainer } from '../projects/components/ProjectHubContainer'
 
 type ParentOption = { type: FileParentType; id: number; label: string }
 type FileSort = 'newest' | 'oldest' | 'name_asc' | 'size_desc'
@@ -73,8 +75,12 @@ export function ProjectFilesPage() {
   const isDepartmentRoute = location.pathname.startsWith('/department/projects/')
   const isSupervisorRoute = location.pathname.startsWith('/supervisor/projects/')
   const isMentorRoute = location.pathname.startsWith('/mentor/projects/')
+  const executionAccess = useContext(ExecutionAccessContext)
   const activeStudentProject = !isDepartmentRoute && !isSupervisorRoute && !isMentorRoute && role === 'student' && journey.journeyState === 'ACTIVE' && journey.project?.id === projectId
   const canUpload = activeStudentProject || (!isDepartmentRoute && !isMentorRoute && (isSupervisorRoute || role === 'lecturer') && Number.isInteger(routeId) && routeId > 0)
+  const canPinResources = executionAccess
+    ? (!executionAccess.readOnly && (executionAccess.project?.status ?? '').replaceAll('_', '').toUpperCase() === 'ACTIVE')
+    : activeStudentProject
 
   const [filters, setFilters] = useState<ProjectFileFilters>({ page: 1, pageSize: 12 })
   const [fromDate, setFromDate] = useState('')
@@ -777,6 +783,17 @@ export function ProjectFilesPage() {
           }}
         />
       )}
+      {projectId ? (
+        <div className="mt-5">
+          <ProjectHubContainer
+            projectId={projectId}
+            sections={['pins']}
+            canPin={canPinResources}
+            isStudent={role === 'student'}
+            currentUserId={session?.user.id ?? null}
+          />
+        </div>
+      ) : null}
     </WorkspacePage>
   )
 }

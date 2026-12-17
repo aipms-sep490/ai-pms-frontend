@@ -1,9 +1,11 @@
 import { AcademicProfileSummary } from '../../academic/components/AcademicProfileSummary'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '../../../components/ui/Button'
 import { displayLabel } from '../../../components/ui/display-label'
+import { EmbeddedWorkspaceProvider } from '../../../components/ui/EmbeddedWorkspaceContext'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
+import { SubnavButtonTabs } from '../../../components/ui/SubnavTabs'
 import { HttpError } from '../../../services/http/http-client'
 import { useAuthSession } from '../context/useAuthSession'
 import { getMyProfile, type EditableProfile, type StoredProfile } from '../api/auth-api'
@@ -12,6 +14,7 @@ import type { LoginSession } from '../types/auth.types'
 import './auth-pages.css'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { ProfileAvatar } from '../components/ProfileAvatar'
+import { SupervisorProfilePage } from '../../supervisors/pages/SupervisorProfilePage'
 
 const PROFILE_ROLE_LABELS: Record<string, string> = {
   STUDENT: 'Sinh viên',
@@ -50,7 +53,16 @@ export function ProfilePage() {
 }
 
 function AuthenticatedProfile({ session, status, error, refreshProfile, updateProfile }: AuthSessionContextValue & { session: LoginSession }) {
+  const [searchParams, setSearchParams] = useSearchParams()
   const isPureStudent = session.user.roles.includes('STUDENT') && !session.user.roles.some(r => r !== 'STUDENT')
+  const isLecturer = session.user.roles.some(r => r.toUpperCase() === 'LECTURER')
+  const activeTab: 'account' | 'lecturer' = isLecturer && searchParams.get('tab') === 'lecturer' ? 'lecturer' : 'account'
+  const handleTabChange = (nextTab: 'account' | 'lecturer') => {
+    const next = new URLSearchParams(searchParams)
+    if (nextTab === 'account') next.delete('tab')
+    else next.set('tab', 'lecturer')
+    setSearchParams(next, { replace: true })
+  }
   const [isEditing, setIsEditing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -164,13 +176,32 @@ function AuthenticatedProfile({ session, status, error, refreshProfile, updatePr
   return (
     <WorkspacePage
       size="wide"
-      title="Hồ sơ tài khoản"
+      title={activeTab === 'lecturer' ? 'Hồ sơ giảng viên & Hạn mức' : 'Hồ sơ tài khoản'}
       eyebrow="Tài khoản cá nhân"
-      description="Quản lý thông tin cá nhân và thiết lập bảo mật của bạn."
-      action={
+      description={activeTab === 'lecturer'
+        ? 'Cập nhật tiểu sử chuyên môn, trạng thái sẵn sàng hướng dẫn và theo dõi hạn mức đồ án.'
+        : 'Quản lý thông tin cá nhân và thiết lập bảo mật của bạn.'}
+      action={activeTab === 'account' ? (
         <Button variant="secondary" size="sm" onClick={() => { void refreshProfile(); retryProfile() }} disabled={isRefreshing || profileLoading} icon="refresh" aria-label="Làm mới hồ sơ" title="Làm mới hồ sơ" />
-      }
+      ) : undefined}
     >
+      {isLecturer && (
+        <SubnavButtonTabs
+          ariaLabel="Khu vực hồ sơ giảng viên"
+          activeId={activeTab}
+          onChange={handleTabChange}
+          items={[
+            { id: 'account', label: 'Thông tin tài khoản', icon: 'account_circle' },
+            { id: 'lecturer', label: 'Hồ sơ giảng viên & Hạn mức', icon: 'badge' },
+          ]}
+        />
+      )}
+
+      {activeTab === 'lecturer' ? (
+        <EmbeddedWorkspaceProvider>
+          <SupervisorProfilePage />
+        </EmbeddedWorkspaceProvider>
+      ) : (
       <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-12">
         {/* Left Bento Column: Identity Card, Avatar & Security Action */}
         <section className="workspace-surface flex h-full flex-col gap-4 p-5 sm:p-6 xl:col-span-4" aria-labelledby="profile-title">
@@ -306,6 +337,7 @@ function AuthenticatedProfile({ session, status, error, refreshProfile, updatePr
           ) : null}
         </section>
       </div>
+      )}
     </WorkspacePage>
   )
 }

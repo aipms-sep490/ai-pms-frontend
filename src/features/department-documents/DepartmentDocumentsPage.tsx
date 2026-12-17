@@ -9,6 +9,7 @@ import { InlineAlert } from '../../components/ui/InlineAlert'
 import { Modal } from '../../components/ui/Modal'
 import { Pagination } from '../../components/ui/Pagination'
 import { StatusBadge } from '../../components/ui/StatusBadge'
+import { SubnavLinkTabs } from '../../components/ui/SubnavTabs'
 import { useClientPagination } from '../../components/ui/useClientPagination'
 import { WorkspacePage } from '../../components/ui/WorkspacePage'
 import { getAcademicHierarchy } from '../academic/api/academic-api'
@@ -272,6 +273,15 @@ export function DepartmentDocumentsPage({ manager = false }: { manager?: boolean
       </div>
     }
   >
+    {!manager && inRouter && (
+      <SubnavLinkTabs
+        ariaLabel="Tiêu chí & Tài liệu gợi ý Khoa"
+        items={[
+          { id: 'rubrics', label: 'Bộ tiêu chí tham khảo', to: '/project/rubrics', icon: 'rule', active: false },
+          { id: 'templates', label: 'Tài liệu gợi ý Khoa', to: '/project/templates', icon: 'article', active: true },
+        ]}
+      />
+    )}
     {catalogError && <InlineAlert tone="error">{catalogError}</InlineAlert>}
 
     {manager && !unsupported && uploadOpen && (

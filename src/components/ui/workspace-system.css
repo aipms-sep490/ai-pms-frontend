@@ -370,6 +370,13 @@
   font-weight: 400;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
+.api-form select:not([multiple]),
+.app-page-content :is(.ex-form, .mtg-form, .report-editor, .admin-form) select:not([multiple]) {
+  padding-right: 34px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .api-form :is(input, select, textarea):focus-visible,
 .app-page-content :is(.ex-form, .mtg-form, .report-editor, .admin-form) :is(input, select, textarea):focus-visible {
   outline: 2px solid var(--color-primary);

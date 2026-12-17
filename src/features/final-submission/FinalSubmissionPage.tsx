@@ -26,6 +26,7 @@ import * as api from './final-submission-api'
 import type { FinalChecklist, FinalDraft, FinalPeriod, FinalRequirements, LockedFinalSubmission } from './final-submission-api'
 import { SubmissionPreflightPanel } from '../ai-suite/SubmissionPreflightPanel'
 import { StatusBadge } from '../../components/ui/StatusBadge'
+import { SubnavLinkTabs } from '../../components/ui/SubnavTabs'
 import { v5Label } from '../../shared/v5-terminology'
 import { resolveMajorDisplayName } from '../../shared/major-labels'
 
@@ -382,7 +383,7 @@ function FinalSubmissionWorkspace({
   return <WorkspacePage
     size="wide"
     className="space-y-5"
-    title="Bàn giao cuối — EduNext"
+    title="Bàn giao cuối & FAP"
     description="Hoàn thiện hồ sơ cuối kỳ, gửi xác nhận phiên bản cuối và cập nhật biên nhận nộp trên EduNext."
     action={
       <div className="flex items-center gap-2">
@@ -391,6 +392,13 @@ function FinalSubmissionWorkspace({
       </div>
     }
   >
+    <SubnavLinkTabs
+      ariaLabel="Bàn giao cuối EduNext và Kết quả FAP"
+      items={[
+        { id: 'handover', label: 'Bàn giao cuối EduNext', to: '/project/final-handover', icon: 'inventory_2', active: true },
+        { id: 'result', label: 'Kết quả FAP', to: '/project/result', icon: 'workspace_premium', active: false },
+      ]}
+    />
     {confirmationDialog}
     {error && <p role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg p-4 text-sm text-status-error-text">{error} <button type="button" className="min-h-10 font-semibold underline" onClick={() => void load()}>Tải lại</button></p>}
     {notice && <InlineAlert tone="success">{notice}</InlineAlert>}

@@ -1,0 +1,654 @@
+/* ==========================================================================
+   AI-PMS V3 Unified Workspace Design Grammar & Shell Primitives
+   Operate-mode precision: 4-step typography scale, compact above-the-fold
+   chrome (<= 120px), flat hairline surfaces, zero hardcoded hex/rgba.
+   ========================================================================== */
+
+:root {
+  /* Strict 4-step workspace typography scale */
+  --ws-h1-size: 1.25rem;     /* 20px */
+  --ws-h1-weight: 700;
+  --ws-h1-tracking: -0.02em;
+  --ws-h1-lh: 1.25;
+
+  --ws-h2-size: 0.9375rem;   /* 15px */
+  --ws-h2-weight: 600;
+  --ws-h2-lh: 1.35;
+
+  --ws-body-size: 0.8125rem; /* 13px */
+  --ws-body-lh: 1.5;
+
+  --ws-meta-size: 0.75rem;   /* 12px — floor enforced by design-tokens.test.ts */
+  --ws-meta-weight: 500;
+  --ws-meta-lh: 1.4;
+
+  --ws-transition-fast: 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Typography helpers */
+.ws-h1 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--ws-h1-size);
+  font-weight: var(--ws-h1-weight);
+  letter-spacing: var(--ws-h1-tracking);
+  line-height: var(--ws-h1-lh);
+  color: var(--color-ink);
+}
+
+.ws-h2 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--ws-h2-size);
+  font-weight: var(--ws-h2-weight);
+  line-height: var(--ws-h2-lh);
+  color: var(--color-ink);
+}
+
+.ws-body {
+  font-size: var(--ws-body-size);
+  line-height: var(--ws-body-lh);
+  color: var(--color-ink-soft);
+}
+
+.ws-meta {
+  font-size: var(--ws-meta-size);
+  font-weight: var(--ws-meta-weight);
+  line-height: var(--ws-meta-lh);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-muted);
+}
+
+/* ==========================================================================
+   1. .ws-page-header — Compact single strip (min-height: 44px, <= 120px chrome)
+   ========================================================================== */
+.ws-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  min-height: 44px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.ws-page-header__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.ws-page-header__title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--ws-h1-size);
+  font-weight: var(--ws-h1-weight);
+  letter-spacing: var(--ws-h1-tracking);
+  line-height: var(--ws-h1-lh);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.ws-page-header__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 9999px;
+  border: 1px solid var(--color-hairline);
+  background-color: var(--color-subtle);
+  color: var(--color-ink-soft);
+  font-size: var(--ws-meta-size);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ws-page-header__actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Tighten global WorkspacePage heading to align with the 4-step typography scale */
+.workspace-page .workspace-heading {
+  gap: 10px 16px;
+  margin-bottom: 14px;
+  padding-bottom: 11px;
+}
+
+.workspace-page .workspace-heading h1,
+.app-page-content h1 {
+  font-size: var(--ws-h1-size);
+  font-weight: var(--ws-h1-weight);
+  letter-spacing: var(--ws-h1-tracking);
+  line-height: var(--ws-h1-lh);
+}
+
+.workspace-page .workspace-heading-copy > p {
+  font-size: var(--ws-body-size);
+  line-height: var(--ws-body-lh);
+  margin-top: 3px;
+}
+
+/* ==========================================================================
+   2. .ws-metric-strip — Slim horizontal 4-column typographic stat bar (56px)
+   ========================================================================== */
+.ws-metric-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  min-height: 56px;
+  margin: 0 0 14px;
+  padding: 10px 0;
+  border: 1px solid var(--color-hairline);
+  border-radius: 12px;
+  background-color: var(--color-card);
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-metric-strip__item {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 2px 16px;
+}
+
+.ws-metric-strip__item + .ws-metric-strip__item {
+  border-left: 1px solid var(--color-hairline);
+}
+
+.ws-metric-strip__label {
+  font-size: var(--ws-meta-size);
+  font-weight: var(--ws-meta-weight);
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ws-metric-strip__value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-family: var(--font-heading);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-metric-strip__sub {
+  font-size: var(--ws-meta-size);
+  font-weight: 500;
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ws-metric-strip__item[data-tone="primary"] .ws-metric-strip__value { color: var(--color-primary); }
+.ws-metric-strip__item[data-tone="success"] .ws-metric-strip__value { color: var(--color-status-success-text); }
+.ws-metric-strip__item[data-tone="warning"] .ws-metric-strip__value { color: var(--color-status-warning-text); }
+.ws-metric-strip__item[data-tone="danger"] .ws-metric-strip__value { color: var(--color-status-error-text); }
+
+@media (max-width: 900px) {
+  .ws-metric-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 4px 0;
+  }
+  .ws-metric-strip__item {
+    padding: 8px 14px;
+  }
+  .ws-metric-strip__item:nth-child(odd) {
+    border-left: 0;
+  }
+  .ws-metric-strip__item:nth-child(n + 3) {
+    border-top: 1px solid var(--color-hairline);
+  }
+}
+
+/* ==========================================================================
+   3. .ws-toolbar — Single-row filter toolbar
+   ========================================================================== */
+.ws-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 9px 12px;
+  margin-bottom: 14px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 12px;
+  background-color: var(--color-card);
+  min-width: 0;
+}
+
+.ws-toolbar__search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 200px;
+  min-width: 160px;
+}
+
+.ws-toolbar__search input {
+  width: 100%;
+  min-height: 34px;
+  height: 34px;
+  padding: 5px 10px 5px 32px;
+  border: 1px solid var(--color-control-border);
+  border-radius: 8px;
+  background-color: var(--color-card);
+  color: var(--color-ink);
+  font-size: var(--ws-body-size);
+}
+
+.ws-toolbar__segments {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 9px;
+  background-color: var(--color-canvas);
+}
+
+.ws-toolbar__segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 7px;
+  background-color: transparent;
+  color: var(--color-ink-soft);
+  font-size: var(--ws-meta-size);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--ws-transition-fast), color var(--ws-transition-fast);
+}
+
+.ws-toolbar__segment:hover:not(:disabled) {
+  color: var(--color-ink);
+  background-color: color-mix(in oklab, var(--color-primary) 7%, transparent);
+}
+
+.ws-toolbar__segment[aria-pressed="true"],
+.ws-toolbar__segment.is-active {
+  background-color: var(--color-card);
+  color: var(--color-primary);
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--color-brand-navy) 8%, transparent);
+}
+
+.ws-toolbar__end {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   4. .ws-icon-btn — 34px x 34px crisp ghost icon button
+   ========================================================================== */
+.ws-icon-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background-color: transparent;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--ws-transition-fast), border-color var(--ws-transition-fast), color var(--ws-transition-fast);
+}
+
+.ws-icon-btn:hover:not(:disabled) {
+  background-color: var(--color-primary-subtle);
+  color: var(--color-primary);
+}
+
+.ws-icon-btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.ws-icon-btn[aria-expanded="true"],
+.ws-icon-btn[aria-pressed="true"],
+.ws-icon-btn.is-active {
+  background-color: var(--color-primary-subtle);
+  border-color: color-mix(in oklab, var(--color-primary) 26%, transparent);
+  color: var(--color-primary);
+}
+
+.ws-icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ws-icon-btn--bordered {
+  border-color: var(--color-hairline);
+  background-color: var(--color-card);
+}
+
+.ws-icon-btn--bordered:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--color-primary) 38%, transparent);
+}
+
+.ws-icon-btn .material-symbols-outlined {
+  font-size: 19px;
+}
+
+/* Unread badge positioned 2px lower so it never clips the top viewport edge */
+.ws-icon-btn__badge {
+  position: absolute;
+  top: 3px;
+  right: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 9999px;
+  background-color: var(--color-danger-strong);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--color-card);
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   5. .ws-subnav-tabs — Single-row underline/pill sub-tab strip for merged pages
+   ========================================================================== */
+.ws-subnav-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  padding: 4px;
+  margin-bottom: 14px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 11px;
+  background-color: var(--color-card);
+}
+
+.ws-subnav-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.ws-subnav-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background-color: transparent;
+  color: var(--color-ink-soft);
+  font-size: var(--ws-body-size);
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--ws-transition-fast), border-color var(--ws-transition-fast), color var(--ws-transition-fast);
+}
+
+.ws-subnav-tab:hover:not(:disabled) {
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+.ws-subnav-tab:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.ws-subnav-tab[aria-selected="true"],
+.ws-subnav-tab[aria-current="page"],
+.ws-subnav-tab.is-active {
+  background-color: var(--color-primary-subtle);
+  border-color: color-mix(in oklab, var(--color-primary) 26%, transparent);
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.ws-subnav-tab .material-symbols-outlined {
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.ws-subnav-tab__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9999px;
+  background-color: var(--color-subtle);
+  color: var(--color-ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-subnav-tab[aria-selected="true"] .ws-subnav-tab__count,
+.ws-subnav-tab[aria-current="page"] .ws-subnav-tab__count,
+.ws-subnav-tab.is-active .ws-subnav-tab__count {
+  background-color: var(--color-primary);
+  color: #fff;
+}
+
+/* ==========================================================================
+   6. TopHeader FPTU Portals Popover
+   ========================================================================== */
+.ws-portals-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 8px;
+  background-color: var(--color-canvas);
+  color: var(--color-ink-soft);
+  font-size: var(--ws-meta-size);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--ws-transition-fast), border-color var(--ws-transition-fast), color var(--ws-transition-fast);
+}
+
+.ws-portals-trigger:hover,
+.ws-portals-trigger[aria-expanded="true"] {
+  border-color: color-mix(in oklab, var(--color-primary) 35%, transparent);
+  background-color: var(--color-primary-subtle);
+  color: var(--color-primary);
+}
+
+.ws-portals-trigger:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.ws-portals-trigger .material-symbols-outlined {
+  font-size: 16px;
+}
+
+.ws-portals-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: var(--z-index-drawer);
+  width: min(292px, calc(100vw - 24px));
+  padding: 6px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 12px;
+  background-color: var(--color-card);
+  box-shadow: 0 14px 32px -12px color-mix(in oklab, var(--color-brand-navy) 22%, transparent);
+}
+
+@media (max-width: 640px) {
+  .ws-portals-popover {
+    position: fixed;
+    top: 58px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: calc(100vw - 24px);
+  }
+}
+
+.ws-portals-popover__heading {
+  padding: 6px 10px 5px;
+  font-size: var(--ws-meta-size);
+  font-weight: 700;
+  color: var(--color-ink-muted);
+  border-bottom: 1px solid var(--color-hairline);
+  margin-bottom: 4px;
+}
+
+.ws-portals-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--color-ink);
+  font-size: var(--ws-body-size);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--ws-transition-fast), color var(--ws-transition-fast);
+}
+
+.ws-portals-item:hover,
+.ws-portals-item:focus-visible {
+  background-color: var(--color-primary-subtle);
+  color: var(--color-primary);
+  outline: none;
+}
+
+.ws-portals-item__sub {
+  display: block;
+  font-size: var(--ws-meta-size);
+  font-weight: 400;
+  color: var(--color-ink-muted);
+}
+
+.ws-portals-item .material-symbols-outlined {
+  font-size: 16px;
+  color: var(--color-ink-muted);
+  flex-shrink: 0;
+}
+
+.ws-portals-item:hover .material-symbols-outlined {
+  color: var(--color-primary);
+}
+
+@media (max-width: 639px) {
+  .ws-portals-trigger__label {
+    display: none;
+  }
+  .ws-portals-trigger {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+/* ==========================================================================
+   7. Global Single-Chevron <select> Normalization (T19 Foundation)
+      Guarantees ONE crisp SVG chevron on right, zero native/duplicate arrows,
+      zero background shorthand clobbering, zero chevron wrapping onto line 2.
+   ========================================================================== */
+:where(select:not([multiple])) {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: var(--ws-select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 16px 16px;
+  padding-right: 34px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-page-content select:not([multiple]),
+.app-modal select:not([multiple]),
+dialog select:not([multiple]) {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: var(--ws-select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 16px 16px;
+  padding-right: 34px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+select:not([multiple])::-ms-expand {
+  display: none;
+}
+
+/* Compact inline toolbar selects keep safe right clearance for chevron */
+.ft-bar .ft-controls select:not([multiple]),
+.ft-bar .ft-sort-wrap .ft-sort-select:not([multiple]) {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: var(--ws-select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 15px 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-icon-btn,
+  .ws-subnav-tab,
+  .ws-toolbar__segment,
+  .ws-portals-trigger,
+  .ws-portals-item {
+    transition: none;
+  }
+}

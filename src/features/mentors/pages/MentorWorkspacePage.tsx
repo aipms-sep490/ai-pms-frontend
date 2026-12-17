@@ -1,5 +1,5 @@
-import { SpotlightLink } from '../../../components/ui/SpotlightLink'
 import { ButtonLink } from '../../../components/ui/ButtonLink'
+import { InlineAlert } from '../../../components/ui/InlineAlert'
 import { projectStatusLabel } from '../../projects/utils/project-status'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Button } from '../../../components/ui/Button'
@@ -25,6 +25,7 @@ import type { AcademicHierarchyOrganization } from '../../academic/types/academi
 import { createAcademicNameResolver } from '../../projects/components/academic-name-resolver'
 import { ProjectHubContainer } from '../../projects/components/ProjectHubContainer'
 import { ProjectChecklistPanel } from '../../review-gates/components/ProjectChecklistPanel'
+import { getPreDefenseLockStatus } from '../../review-gates/api/project-checklists-api'
 
 type AssignmentProject = { assignment: SupervisorAssignmentDto; project: ProjectDto | null; error: string | null }
 type MentorStatusFilter = 'ALL' | 'ACTIVE' | 'READONLY' | 'OTHER'
@@ -301,12 +302,37 @@ export function MentorProjectWorkspacePage() {
   const access = useExecutionAccess()
   const progress = useSupervisorProgressReview(access.project.id)
   const [activeGateCode, setActiveGateCode] = useState<'G1' | 'G2' | 'G3'>('G1')
+  const [pendingMentorCheck, setPendingMentorCheck] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    void getPreDefenseLockStatus(access.project.id)
+      .then((st) => {
+        if (!active) return
+        if (st.lockWorkflowStatus !== 'PENDING_MENTOR_CHECK') {
+          setPendingMentorCheck(false)
+          return
+        }
+        const reviews = st.mentorReviews ?? []
+        const myUserId = access.currentUserId ?? null
+        const myMajorId = access.supervisor?.majorId ?? null
+        const matched = reviews.find((review) => {
+          const matchesUser = myUserId != null && Number(review.reviewerUserId) === Number(myUserId)
+          const matchesMajor = myMajorId != null && review.majorId != null && Number(review.majorId) === Number(myMajorId)
+          return myUserId != null && myMajorId != null
+            ? (matchesUser && matchesMajor)
+            : (matchesUser || matchesMajor)
+        })
+        setPendingMentorCheck(matched ? matched.decision === 'PENDING' : false)
+      })
+      .catch(() => { if (active) setPendingMentorCheck(false) })
+    return () => { active = false }
+  }, [access.project.id, access.currentUserId, access.supervisor?.majorId])
 
   const resolvedMajorName = access.supervisor?.majorId
     ? access.project.majors?.find(m => m.majorId === access.supervisor?.majorId)?.majorName ?? null
     : null
   const mentorMajorName = resolvedMajorName ?? 'Hướng dẫn chuyên ngành'
-  const majorPartLabel = resolvedMajorName ? `phần ${resolvedMajorName}` : 'phần chuyên ngành'
 
   const majorMembers = useMemo(() => {
     const all = access.team?.members ?? []
@@ -319,27 +345,23 @@ export function MentorProjectWorkspacePage() {
   const attention = progress.attention.state === 'ready' ? progress.attention.data : null
   const reportsData = progress.reports.state === 'ready' ? progress.reports.data : null
 
-  const areas: Array<[string, string, string, string]> = [
-    ['review-gates', 'fact_check', 'Đánh giá Chặng (1–3) & Nhận xét chuyên ngành', 'Theo dõi tiến trình nộp minh chứng, gửi góp ý định hướng chuyên ngành và xem phản hồi của hội đồng phản biện Chặng.'],
-    ['tasks', 'checklist', 'Công việc theo phạm vi', 'Theo dõi phần việc trong chuyên ngành được phân công.'],
-    ['milestones', 'flag', 'Mốc đồ án & Lịch thực hiện', 'Theo dõi các mốc tiến độ và kế hoạch thực hiện của nhóm.'],
-    ['deliverables', 'assignment_turned_in', 'Hạng mục cần nộp & Kho tệp', 'Kiểm tra phiên bản sản phẩm và tài liệu bàn giao theo chuyên ngành.'],
-    ['reports', 'description', 'Báo cáo tiến độ', 'Theo dõi báo cáo định kỳ và phản hồi kết quả thực hiện của nhóm.'],
-    ['meetings', 'groups', 'Cuộc họp & Phòng trực tuyến', 'Xem lịch trao đổi, tham gia phòng họp trực tuyến và biên bản.'],
-    ['contributions', 'leaderboard', 'Đóng góp thành viên', 'Theo dõi mức độ đóng góp và khối lượng thực hiện của sinh viên.'],
-    ['evidence', 'verified', 'Sổ minh chứng', 'Đối chiếu tài liệu và kết quả theo nguồn, chuyên ngành.'],
-    ['final-submission', 'inventory_2', `Bàn giao cuối kỳ (Kiểm tra ${majorPartLabel})`, `Rà soát tài liệu chuyên ngành, xác nhận ${majorPartLabel} đạt hoặc trả về chỉnh sửa.`],
-  ]
-
   return (
     <WorkspacePage
       size="wide"
       className="space-y-6 pb-12"
       title={access.project.title}
-      eyebrow={`Theo dõi theo chuyên ngành · ${mentorMajorName}`}
+      eyebrow={`Cố vấn chuyên ngành · ${mentorMajorName}`}
       description="Theo dõi tiến độ, công việc, báo cáo và minh chứng trong phạm vi chuyên ngành được phân công."
       action={<Button variant="secondary" size="sm" icon="refresh" aria-label="Làm mới dữ liệu" onClick={progress.reload} />}
     >
+      {pendingMentorCheck && (
+        <InlineAlert
+          tone="warning"
+          action={<Link to={`${access.routeBase}/final-submission`} className="inline-flex min-h-9 items-center rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover">Kiểm tra &amp; Xác nhận ngay</Link>}
+        >
+          <strong>Cần Cố vấn chuyên ngành kiểm tra bàn giao cuối (PENDING_MENTOR_CHECK):</strong> Nhóm đã nộp hồ sơ cuối kỳ. Hãy rà soát phần {mentorMajorName} và xác nhận đạt hoặc trả về chỉnh sửa.
+        </InlineAlert>
+      )}
       <StatTileRow
         tiles={[
           {
@@ -404,33 +426,23 @@ export function MentorProjectWorkspacePage() {
               Kế hoạch tổng thể và quyết định đánh giá cuối cùng do Giảng viên hướng dẫn chính và Hội đồng thẩm định quản trị.
             </p>
           </div>
-          {attention && (attention.overdueTasks.length > 0 || attention.blockedTasks.length > 0) && (
-            <div className="rounded-lg border border-hairline border-l-4 border-l-[var(--color-accent-amber)] bg-card p-3 text-xs text-ink-soft">
-              <p className="font-semibold text-status-warning-text">Đồ án hiện có {attention.overdueTasks.length} việc quá hạn và {attention.blockedTasks.length} việc vướng mắc.</p>
-              <Link to={`${access.routeBase}/tasks?overdue=true`} className="mt-1 inline-block font-bold text-primary underline">Kiểm tra danh sách công việc →</Link>
-            </div>
-          )}
+          <div className="space-y-2.5 border-t border-hairline pt-3">
+            {attention && (attention.overdueTasks.length > 0 || attention.blockedTasks.length > 0) && (
+              <div className="rounded-lg border border-hairline border-l-4 border-l-[var(--color-accent-amber)] bg-card p-3 text-xs text-ink-soft">
+                <p className="font-semibold text-status-warning-text">Đồ án hiện có {attention.overdueTasks.length} việc quá hạn và {attention.blockedTasks.length} việc vướng mắc.</p>
+                <Link to={`${access.routeBase}/tasks?overdue=true`} className="mt-1 inline-block font-bold text-primary underline">Kiểm tra danh sách công việc →</Link>
+              </div>
+            )}
+            <Link
+              to={`${access.routeBase}/final-submission`}
+              className="flex items-center justify-between gap-2 rounded-lg border border-hairline bg-canvas px-3 py-2 text-xs font-semibold text-ink transition-colors hover:border-primary hover:text-primary"
+            >
+              <span>Bàn giao cuối kỳ (Kiểm tra phần {mentorMajorName})</span>
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+            </Link>
+          </div>
         </div>
       </section>
-
-      <nav className="workspace-launchpad grid items-stretch overflow-hidden workspace-surface sm:grid-cols-2" aria-label="Khu vực hướng dẫn chuyên ngành">
-        {areas.map(([path, icon, title, description]) => (
-          <SpotlightLink
-            key={path}
-            to={`${access.routeBase}/${path}`}
-            className="flex h-full min-w-0 flex-col justify-between gap-2 border-b border-hairline p-5 hover:bg-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary sm:border-r"
-          >
-            <div className="space-y-2">
-              <span className="inline-flex items-center gap-2 font-semibold text-ink">
-                <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">{icon}</span>
-                <span className="break-words">{title}</span>
-              </span>
-              <span className="block break-words text-sm leading-6 text-ink-muted">{description}</span>
-            </div>
-            <span className="workspace-action-link mt-2">Xem chi tiết<span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span></span>
-          </SpotlightLink>
-        ))}
-      </nav>
 
       <section className="space-y-3 rounded-xl border border-hairline bg-card p-5 shadow-xs" aria-labelledby="mentor-checklist-heading">
         <div className="flex flex-wrap items-center justify-between gap-2">

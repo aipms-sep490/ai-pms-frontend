@@ -109,7 +109,11 @@ export function ProjectPeriodCatalogPage() {
   const clearAll = () => {
     setWindowFilter('')
     setSortBy('default')
-    setSearchParams({})
+    const nextParams = new URLSearchParams(searchParams)
+    nextParams.delete('q')
+    nextParams.delete('semesterId')
+    nextParams.delete('page')
+    setSearchParams(nextParams)
   }
 
   const visiblePeriods = useMemo(() => {

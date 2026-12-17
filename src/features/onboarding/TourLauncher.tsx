@@ -14,12 +14,12 @@ export function TourLauncher() {
       onClick={() => startTour('manual')}
       aria-haspopup="dialog"
       aria-expanded={isActive}
-      aria-label={label ? `Mở ${label.toLowerCase()}` : 'Mở hướng dẫn sử dụng'}
-      title="Hướng dẫn sử dụng"
-      className="tour-launcher relative flex min-h-11 min-w-11 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-primary-subtle hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      aria-label={label ? `Mở ${label.toLowerCase()}` : 'Hướng dẫn'}
+      title="Hướng dẫn"
+      className="tour-launcher ws-icon-btn"
     >
-      <span className="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">help</span>
-      <span className="tour-launcher-label">Hướng dẫn</span>
+      <span className="material-symbols-outlined text-[19px] shrink-0" aria-hidden="true">help</span>
+      <span className="sr-only">Hướng dẫn</span>
     </button>
   )
 }

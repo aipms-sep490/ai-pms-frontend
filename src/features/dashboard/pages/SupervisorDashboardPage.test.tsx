@@ -3,8 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { SupervisorDashboardPage } from './SupervisorDashboardPage'
 
-const api = vi.hoisted(() => ({ getSupervisorDashboard: vi.fn(), getActorDashboard: vi.fn() }))
+const api = vi.hoisted(() => ({
+  getSupervisorDashboard: vi.fn(),
+  getActorDashboard: vi.fn(),
+  getSupervisorTriageQueue: vi.fn(),
+}))
 vi.mock('../api/dashboard-api', () => ({ getSupervisorDashboard: api.getSupervisorDashboard, getActorDashboard: api.getActorDashboard }))
+vi.mock('../../calendar/action-aggregators-api', () => ({ getSupervisorTriageQueue: api.getSupervisorTriageQueue }))
 
 const dashboard = {
   asOfUtc: '2026-09-28T00:00:00Z',
@@ -13,7 +18,21 @@ const dashboard = {
   projects: { items: [{ id: 7, code: 'PRJ-7', title: 'Dashboard contract', status: 'ACTIVE', teamId: 2, semesterId: 1, pendingProgressReviews: 1, departmentId: 1, departmentName: 'SE', majors: [], supervisor: { userId: 4, name: 'GV A' }, analysis: { dataStatus: 'READY', riskLevel: 'HIGH', trendStatus: 'UP', progressSummary: { progressPercentage: 50, overdueTasks: 1, blockedTasks: 0 } } }], page: 1, pageSize: 10, totalCount: 22, totalPages: 3 },
 }
 
-beforeEach(() => { vi.clearAllMocks(); api.getSupervisorDashboard.mockResolvedValue(dashboard); api.getActorDashboard.mockRejectedValue(new Error('not under test')) })
+beforeEach(() => {
+  vi.clearAllMocks()
+  api.getSupervisorDashboard.mockResolvedValue(dashboard)
+  api.getActorDashboard.mockRejectedValue(new Error('not under test'))
+  api.getSupervisorTriageQueue.mockResolvedValue({
+    asOfUtc: '2026-09-28T00:00:00Z',
+    totalCount: 3,
+    hasMore: false,
+    items: [
+      { kind: 'FINAL_MENTOR_CHECK', id: 101, projectId: 7, title: 'Kiểm tra bàn giao chuyên ngành MKT', status: 'PENDING_MENTOR_CHECK', severity: 'HIGH', dueAt: null, deepLink: '/mentor/projects/7/majors/2/final-submission' },
+      { kind: 'FINAL_LOCK_APPROVAL', id: 102, projectId: 7, title: 'Xác nhận phiên bản cuối PRJ-7', status: 'PENDING_SUPERVISOR_LOCK', severity: 'HIGH', dueAt: null, deepLink: '/supervisor/projects/7/final-submission' },
+      { kind: 'GATE_REVIEW_ASSIGNMENT', id: 103, projectId: 8, title: 'Phản biện Chặng 2 nhóm PRJ-8', status: 'ASSIGNED', severity: 'NORMAL', dueAt: null, deepLink: '/lecturer/stage-reviews' },
+    ],
+  })
+})
 afterEach(cleanup)
 
 describe('SupervisorDashboardPage', () => {
@@ -71,5 +90,35 @@ describe('SupervisorDashboardPage', () => {
     render(<MemoryRouter><SupervisorDashboardPage /></MemoryRouter>)
     const link = await screen.findByRole('link', { name: /Xem hồ sơ \(Chỉ xem\)/ })
     expect(link.getAttribute('href')).toBe('/supervisor/projects/9/workspace')
+  })
+
+  it('derives the 6 V5.2 inbox quick chips from authoritative triage-queue assignments and rejects protocol-relative deepLinks', async () => {
+    api.getSupervisorTriageQueue.mockResolvedValueOnce({
+      asOfUtc: '2026-09-28T00:00:00Z',
+      totalCount: 4,
+      hasMore: false,
+      items: [
+        { kind: 'FINAL_MENTOR_CHECK', id: 101, projectId: 7, title: 'Kiểm tra bàn giao chuyên ngành MKT', status: 'PENDING_MENTOR_CHECK', severity: 'HIGH', dueAt: null, deepLink: '//evil.example/phish' },
+        { kind: 'FINAL_LOCK_APPROVAL', id: 102, projectId: 7, title: 'Xác nhận phiên bản cuối PRJ-7', status: 'PENDING_SUPERVISOR_LOCK', severity: 'HIGH', dueAt: null, deepLink: '/supervisor/projects/7/final-submission' },
+        { kind: 'GATE_REVIEW_ASSIGNMENT', id: 103, projectId: 8, title: 'Phản biện Chặng 2 nhóm PRJ-8', status: 'ASSIGNED', severity: 'NORMAL', dueAt: null, deepLink: '/lecturer/stage-reviews' },
+        { kind: 'SUPERVISOR_REQUEST', id: 104, projectId: 9, title: 'Đề nghị hướng dẫn mới', status: 'PENDING', severity: 'NORMAL', dueAt: null, deepLink: '/lecturer/projects' },
+      ],
+    })
+    render(<MemoryRouter><SupervisorDashboardPage /></MemoryRouter>)
+    await screen.findByText('PRJ-7 · Dashboard contract')
+
+    // ALL chip exposes every item including SUPERVISOR_REQUEST
+    const queueSection = screen.getByRole('region', { name: 'Hàng đợi phân loại theo nghiệp vụ' })
+    expect(within(queueSection).getByText('Đề nghị hướng dẫn mới')).toBeTruthy()
+
+    const mentorChip = screen.getByRole('button', { name: /Check Mentor/ })
+    expect(mentorChip.textContent).toContain('(1)')
+    fireEvent.click(mentorChip)
+    expect(within(queueSection).getByText('Kiểm tra bàn giao chuyên ngành MKT')).toBeTruthy()
+    expect(within(queueSection).getByRole('link', { name: /Mở xử lý/ }).getAttribute('href')).toBe('/lecturer/projects?role=mentor')
+    expect(within(queueSection).queryByText('Xác nhận phiên bản cuối PRJ-7')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận cuối/ }))
+    expect(within(queueSection).getByText('Xác nhận phiên bản cuối PRJ-7')).toBeTruthy()
   })
 })

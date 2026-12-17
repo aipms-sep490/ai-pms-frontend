@@ -20,6 +20,7 @@ import { getFileSafePreview } from '../../services/api/office-preview.api'
 import * as api from './contributions-api'
 import type { ContributionEvidence, ContributionSummary } from './contributions-api'
 import { ContributionFairnessPanel } from '../ai-suite/ContributionFairnessPanel'
+import { ProjectHubContainer } from '../projects/components/ProjectHubContainer'
 
 type MemberSort = 'score_desc' | 'tasks_desc' | 'evidence_desc' | 'name_asc'
 
@@ -491,6 +492,16 @@ export function ProjectContributionsPage() {
               onClose={() => setPreviewEvidenceFile(null)}
             />
           )}
+          {projectId ? (
+            <div className="mt-5">
+              <ProjectHubContainer
+                projectId={projectId}
+                sections={['heatmap']}
+                isStudent={role === 'student'}
+                currentUserId={session?.user.id ?? null}
+              />
+            </div>
+          ) : null}
         </>
       )}
     </WorkspacePage>

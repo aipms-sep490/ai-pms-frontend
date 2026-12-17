@@ -8,6 +8,9 @@ import * as authApi from '../api/auth-api'
 
 vi.mock('../api/auth-api', () => ({ getMyProfile: vi.fn() }))
 vi.mock('../components/ProfileAvatar', () => ({ ProfileAvatar: () => null }))
+vi.mock('../../supervisors/pages/SupervisorProfilePage', () => ({
+  SupervisorProfilePage: () => <section data-testid="embedded-lecturer-profile">Hồ sơ giảng viên &amp; Hạn mức embedded</section>,
+}))
 
 const authSession = vi.hoisted(() => ({
   session: null as { user: AuthUser } | null,
@@ -439,5 +442,35 @@ describe('ProfilePage', () => {
     expect(nameInput.getAttribute('aria-invalid')).toBe('true')
     expect(screen.getByText('Họ và tên không được để trống.', { selector: '#profile-name-error' })).toBeTruthy()
     expect(authSession.updateProfile).not.toHaveBeenCalled()
+  })
+
+  it('embeds SupervisorProfilePage as Tab 2 for LECTURER users via ?tab=lecturer and hides it for STUDENT users (T16)', async () => {
+    authSession.session = {
+      user: { id: 42, email: 'gv@example.edu.vn', fullName: 'TS. Nguyễn A', roles: ['LECTURER'] },
+    }
+    authSession.status = 'authenticated'
+
+    render(
+      <MemoryRouter initialEntries={['/profile?tab=lecturer']}>
+        <ProfilePage />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('tab', { name: 'Hồ sơ giảng viên & Hạn mức' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByTestId('embedded-lecturer-profile')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Thông tin tài khoản' }))
+    expect(await screen.findByRole('button', { name: 'Chỉnh sửa hồ sơ' })).toBeTruthy()
+    cleanup()
+
+    authSession.session = {
+      user: { id: 43, email: 'sv@example.edu.vn', fullName: 'Sinh viên B', roles: ['STUDENT'] },
+    }
+    render(
+      <MemoryRouter initialEntries={['/profile?tab=lecturer']}>
+        <ProfilePage />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('tab', { name: 'Hồ sơ giảng viên & Hạn mức' })).toBeNull()
+    expect(screen.queryByTestId('embedded-lecturer-profile')).toBeNull()
   })
 })
