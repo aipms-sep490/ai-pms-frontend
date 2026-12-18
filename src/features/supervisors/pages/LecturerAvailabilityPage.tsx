@@ -493,9 +493,10 @@ export function LecturerAvailabilityPage() {
             </label>
 
             <div className="rounded-lg border border-hairline bg-canvas/70 p-3 space-y-2.5">
-              <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink">
+              <label className="!flex !flex-row cursor-pointer items-center gap-2.5 text-xs font-semibold text-ink">
                 <input
                   type="checkbox"
+                  className="size-4 shrink-0 accent-primary"
                   checked={repeatWeekly}
                   onChange={(e) => toggleRepeatWeekly(e.target.checked)}
                 />

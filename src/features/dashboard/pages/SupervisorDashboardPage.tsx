@@ -202,32 +202,23 @@ export function SupervisorDashboardPage() {
     <div className="workspace-page workspace-flat workspace-page--wide space-y-5">
       <header className="ui-canvas-header">
         <div className="ui-canvas-header__left">
-          <h1 className="ui-canvas-header__title">Hộp thư hành động</h1>
-          <div className="ui-canvas-header__meta">
-            <span>Giảng viên</span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="ui-canvas-header__title">Hộp thư hành động</h1>
             {data && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
-                    !data.workload.hasProfile || !data.workload.isAvailable
-                      ? 'border-status-warning-border bg-status-warning-bg text-status-warning-text'
-                      : 'border-status-success-border bg-status-success-bg text-status-success-text'
-                  }`}
-                >
-                  {!data.workload.hasProfile || !data.workload.isAvailable ? 'Chưa mở nhận thêm' : 'Sẵn sàng tiếp nhận'}
-                </span>
-              </>
-            )}
-            {data && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="tabular-nums">Cập nhật {formatAsOf(data.asOfUtc)}</span>
-              </>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                  !data.workload.hasProfile || !data.workload.isAvailable
+                    ? 'border-status-warning-border bg-status-warning-bg text-status-warning-text'
+                    : 'border-status-success-border bg-status-success-bg text-status-success-text'
+                }`}
+              >
+                {!data.workload.hasProfile || !data.workload.isAvailable ? 'Chưa mở nhận thêm' : 'Sẵn sàng tiếp nhận'}
+              </span>
             )}
           </div>
           <p className="m-0 max-w-2xl text-sm text-ink-muted">
-            Tập trung việc cần xử lý, thẩm định Chặng, báo cáo tuần và theo dõi rủi ro các đồ án phụ trách.
+            Tập trung việc cần xử lý, thẩm định Chặng, báo cáo tuần và theo dõi rủi ro các đồ án phụ trách
+            {data ? ` · Cập nhật ${formatAsOf(data.asOfUtc)}` : ''}.
           </p>
         </div>
 

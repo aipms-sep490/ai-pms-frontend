@@ -551,7 +551,6 @@ export function DepartmentCouncilProposalsPage() {
     <WorkspacePage
       className="space-y-5"
       title="Đề xuất Đa Hội đồng & Đóng Lưu trữ Cuối kỳ"
-      eyebrow="AI-PMS V5.2 · Gửi Phòng Khảo thí"
       description="Lập đề xuất hội đồng bảo vệ chống trùng lịch, xuất Excel gửi Phòng Khảo thí và xác nhận lưu trữ đồ án cuối kỳ."
     >
       <div className="ws-toolbar">
@@ -560,17 +559,17 @@ export function DepartmentCouncilProposalsPage() {
             type="button"
             aria-pressed={tab === 'councils'}
             onClick={() => setTab('councils')}
-            className="ws-toolbar__segment !min-h-10 !px-3.5"
+            className="ws-toolbar__segment"
           >
-            Tab 1 · Đề xuất Đa Hội đồng &amp; Xuất Excel 3 Sheet
+            Đề xuất Hội đồng &amp; Xuất Excel
           </button>
           <button
             type="button"
             aria-pressed={tab === 'archive'}
             onClick={() => setTab('archive')}
-            className="ws-toolbar__segment !min-h-10 !px-3.5"
+            className="ws-toolbar__segment"
           >
-            Tab 2 · Hoàn tất Bảo vệ &amp; Đóng Lưu trữ
+            Hoàn tất Bảo vệ &amp; Lưu trữ
           </button>
         </div>
       </div>

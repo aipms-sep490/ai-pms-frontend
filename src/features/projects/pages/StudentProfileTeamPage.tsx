@@ -73,22 +73,15 @@ export function StudentProfileTeamPage() {
     <div className="workspace-page workspace-flat workspace-page--wide spt-page">
       <header className="ui-canvas-header spt-header">
         <div className="ui-canvas-header__left">
-          <h1 className="ui-canvas-header__title">Hồ sơ &amp; Thành viên</h1>
-          <div className="ui-canvas-header__meta">
-            <span>Sinh viên</span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="ui-canvas-header__title">Hồ sơ &amp; Thành viên</h1>
             {journey.project?.code && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="spt-header__code">{journey.project.code}</span>
-              </>
-            )}
-            {teamCode && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>{teamCode}</span>
-              </>
+              <span className="spt-header__code">{journey.project.code}</span>
             )}
           </div>
+          <p className="m-0 max-w-2xl text-sm text-ink-muted">
+            Quản lý hồ sơ đề tài, đội hình thành viên và cam kết làm việc nhóm{teamCode ? ` · ${teamCode}` : ''}.
+          </p>
         </div>
 
         <div className="ui-canvas-header__actions">

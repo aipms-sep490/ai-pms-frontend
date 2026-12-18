@@ -354,11 +354,6 @@ export function LecturerWorkspacePage() {
       <header className="ui-canvas-header">
         <div className="ui-canvas-header__left">
           <h1 className="ui-canvas-header__title">Đồ án phụ trách</h1>
-          <div className="ui-canvas-header__meta">
-            <span>Giảng viên</span>
-            <span aria-hidden="true">·</span>
-            <span>Hướng dẫn chính · Cố vấn chuyên ngành</span>
-          </div>
           <p className="m-0 max-w-2xl text-sm text-ink-muted">
             Theo dõi tiến độ nhóm được phân công, giao mốc kiểm tra chung và xử lý yêu cầu hướng dẫn.
           </p>

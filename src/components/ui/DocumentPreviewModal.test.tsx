@@ -170,14 +170,14 @@ describe('DocumentPreviewModal', () => {
     expect(iframe.tagName).toBe('IFRAME')
     expect(office.previewOfficeAsPdf).toHaveBeenCalledWith(expect.any(Blob), 'MỞ BÀI.docx', expect.any(AbortSignal))
     expect(office.previewOfficeFile).not.toHaveBeenCalled()
-    expect(screen.getByTitle('Mở trong tab mới')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Mở trong tab mới' })).toBeTruthy()
   })
 
   it('shows a recoverable error when an authorized download fails', async () => {
     render(<DocumentPreviewModal open onClose={vi.fn()} fileName="report.pdf"
       loadBlob={vi.fn().mockResolvedValue(new Blob(['%PDF']))}
       onDownload={vi.fn().mockRejectedValue(new Error('network'))} />)
-    await screen.findByTitle('Mở trong tab mới')
+    await screen.findByRole('button', { name: 'Mở trong tab mới' })
     fireEvent.click(screen.getByRole('button', { name: 'Tải về' }))
     expect(await screen.findByText(/Không thể tải tệp về máy/)).toBeTruthy()
   })

@@ -254,6 +254,7 @@ function ReportList({
       <section className="ui-tactile-card overflow-hidden report-panel" aria-label="Danh sách báo cáo">
         <FilterToolbar
           embedded
+          layout={showDisciplineFilter ? 'stacked' : 'auto'}
           tabs={[
             { value: '', label: 'Tất cả' },
             ...Object.entries(reportStatusLabels)

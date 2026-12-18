@@ -175,19 +175,9 @@ export function DepartmentWorkspacePage() {
       <header className="ui-canvas-header">
         <div className="ui-canvas-header__left">
           <h1 className="ui-canvas-header__title">Quản lý đồ án bộ môn</h1>
-          <div className="ui-canvas-header__meta">
-            <span>Điều hành Khoa</span>
-            <span aria-hidden="true">·</span>
-            <span>{departmentName}</span>
-            {academic.academic?.selectedSemester?.name && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>{academic.academic.selectedSemester.name}</span>
-              </>
-            )}
-          </div>
           <p className="m-0 max-w-2xl text-sm text-ink-muted">
-            Theo dõi danh mục đồ án, hồ sơ đề cương chờ thẩm định và nguồn lực hướng dẫn trong học kỳ.
+            Theo dõi danh mục đồ án, hồ sơ đề cương chờ thẩm định và nguồn lực hướng dẫn · {departmentName}
+            {academic.academic?.selectedSemester?.name ? ` · ${academic.academic.selectedSemester.name}` : ''}.
           </p>
         </div>
 

@@ -250,7 +250,7 @@ describe('V5.2 Department Business Core Pages', () => {
     expect(await screen.findByText(/Xung đột COI D17/i)).toBeTruthy()
 
     // Tab 2: Archive project via EntitySearchSelect + archiveProject
-    fireEvent.click(screen.getByRole('button', { name: /Tab 2 · Hoàn tất Bảo vệ & Đóng Lưu trữ/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Hoàn tất Bảo vệ & Lưu trữ/i }))
     const archiveInput = screen.getByPlaceholderText(/Tìm đồ án đã Hoàn thành để đóng lưu trữ/i)
     fireEvent.focus(archiveInput)
     fireEvent.click(await screen.findByText(/CP-20 — Đồ án AI-PMS/i))
@@ -328,7 +328,7 @@ describe('V5.2 Department Business Core Pages', () => {
     expect(container.textContent).not.toContain('403 SCOPE_ACCESS_DENIED')
 
     // Tab 2: Orphan assignment via EntitySearchSelect
-    fireEvent.click(screen.getByRole('button', { name: 'Ghép SV lẻ sau hạn N1' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ghép SV lẻ sau hạn đăng ký' }))
     fireEvent.focus(screen.getByPlaceholderText(/Tìm theo tên nhóm hoặc mã đồ án/i))
     fireEvent.click(await screen.findByText(/Nhóm SE28 \(CP-28\)/i))
 

@@ -301,7 +301,7 @@ export function DepartmentDocumentsPage({ manager = false }: { manager?: boolean
     title="Tài liệu gợi ý tham khảo của Khoa"
     eyebrow={manager ? 'Điều hành học vụ' : 'Tiến trình đồ án'}
     description={manager
-      ? 'Quản lý tài liệu gợi ý tham khảo bổ sung theo ngành/kỳ. Biểu mẫu chuẩn chính thức được phát hành trực tiếp trên cổng FLM (V5-POL-02).'
+      ? 'Quản lý tài liệu gợi ý tham khảo bổ sung theo ngành/kỳ. Biểu mẫu chuẩn chính thức được phát hành trực tiếp trên cổng FLM.'
       : 'Xem tài liệu gợi ý tham khảo do Khoa công bố cho ngành hoặc kỳ đồ án của bạn. Biểu mẫu chuẩn nộp bài được tải trực tiếp từ cổng FLM.'}
     action={
       <div className="flex flex-wrap items-center gap-2">
@@ -335,7 +335,7 @@ export function DepartmentDocumentsPage({ manager = false }: { manager?: boolean
         </span>
         <div className="min-w-0">
           <p className="text-sm font-semibold text-ink">
-            Biểu mẫu chuẩn chính thức phát hành trên cổng FLM (V5-POL-02)
+            Biểu mẫu chuẩn chính thức phát hành trên cổng FLM
           </p>
           <p className="mt-0.5 text-xs text-ink-soft">
             Các tệp bên dưới là tài liệu gợi ý tham khảo bổ sung của Khoa. Để tải đúng bộ biểu mẫu chuẩn của học kỳ, vui lòng mở trực tiếp cổng FLM FPTU.

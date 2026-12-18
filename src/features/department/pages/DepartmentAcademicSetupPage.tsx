@@ -354,20 +354,21 @@ export function DepartmentAcademicSetupPage({ adminPortalOnly = false }: { admin
   return (
     <WorkspacePage
       className="space-y-5"
-      title={isAdminOnly ? 'Cấu hình Cổng Trường Mặc định' : 'Cấu hình Học vụ (6 Tab)'}
-      eyebrow={isAdminOnly ? 'Quản trị Hệ thống' : 'Học vụ Khoa'}
+      title={isAdminOnly ? 'Cấu hình Cổng Trường Mặc định' : 'Thiết lập Quy chế Học vụ'}
       description={
         isAdminOnly
-          ? 'Quản trị viên thiết lập đường dẫn mặc định toàn trường cho các cổng FLM, EduNext và FAP theo học kỳ.'
-          : 'Cấu hình tập trung 6 nhóm thiết lập học vụ: Cổng FPTU, Kỳ & Cửa sổ N1, 3 Chặng + Mốc 4, Chu kỳ & Mẫu cột mốc, Cấu trúc đào tạo & Phòng, Tiêu chí & Tri thức AI.'
+          ? 'Thiết lập đường dẫn mặc định toàn trường cho các cổng FLM, EduNext và FAP theo học kỳ.'
+          : 'Thiết lập tập trung cổng FPTU, học kỳ, tiến trình 3 Chặng, chu kỳ báo cáo, cấu trúc đào tạo và bộ tiêu chí đánh giá.'
       }
     >
-      <SubnavButtonTabs
-        ariaLabel={isAdminOnly ? 'Cấu hình cổng trường mặc định' : '6 nhóm cấu hình học vụ Khoa'}
-        activeId={activeTab}
-        onChange={handleTabChange}
-        items={setupTabs}
-      />
+      {setupTabs.length > 1 && (
+        <SubnavButtonTabs
+          ariaLabel="Nhóm thiết lập học vụ Khoa"
+          activeId={activeTab}
+          onChange={handleTabChange}
+          items={setupTabs}
+        />
+      )}
 
       {/* Tab 1: Cổng FLM / EduNext / FAP */}
       {activeTab === 'portals' && (

@@ -349,11 +349,6 @@ export function AdminWorkspacePage() {
           <h1 id="admin-title" className="ui-canvas-header__title">
             Hệ thống và quyền truy cập
           </h1>
-          <div className="ui-canvas-header__meta">
-            <span>Quản trị nền tảng</span>
-            <span aria-hidden="true">·</span>
-            <span>Tài khoản · Vai trò · Nhật ký bảo mật</span>
-          </div>
           <p className="m-0 max-w-2xl text-sm text-ink-muted">
             Quản lý tài khoản, phân quyền toàn hệ thống và theo dõi nhật ký bảo mật trên nền tảng.
           </p>

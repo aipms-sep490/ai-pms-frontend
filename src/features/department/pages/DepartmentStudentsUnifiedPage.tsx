@@ -339,7 +339,6 @@ export function DepartmentStudentsUnifiedPage() {
     <WorkspacePage
       className="space-y-5"
       title="Quản lý Sinh viên & Đội nhóm Khoa"
-      eyebrow="AI-PMS V5.2 · Học vụ Khoa"
       description="Nhập danh sách sinh viên từ FAP (tự động xác minh học vụ trong phạm vi Khoa), ghép sinh viên lẻ sau hạn đăng ký, rút thành viên và xuất danh sách đội hình liên ngành."
     >
       <div className="ws-toolbar">
@@ -348,7 +347,7 @@ export function DepartmentStudentsUnifiedPage() {
             type="button"
             aria-pressed={tab === 'import'}
             onClick={() => { setTab('import'); setMessage(null) }}
-            className="ws-toolbar__segment !min-h-10 !px-3.5"
+            className="ws-toolbar__segment"
           >
             Nhập SV từ FAP
           </button>
@@ -356,15 +355,15 @@ export function DepartmentStudentsUnifiedPage() {
             type="button"
             aria-pressed={tab === 'orphan'}
             onClick={() => { setTab('orphan'); setMessage(null) }}
-            className="ws-toolbar__segment !min-h-10 !px-3.5"
+            className="ws-toolbar__segment"
           >
-            Ghép SV lẻ sau hạn N1
+            Ghép SV lẻ sau hạn đăng ký
           </button>
           <button
             type="button"
             aria-pressed={tab === 'withdraw'}
             onClick={() => { setTab('withdraw'); setMessage(null) }}
-            className="ws-toolbar__segment !min-h-10 !px-3.5"
+            className="ws-toolbar__segment"
           >
             Rút thành viên đồ án
           </button>
@@ -372,7 +371,7 @@ export function DepartmentStudentsUnifiedPage() {
             type="button"
             aria-pressed={tab === 'roster'}
             onClick={() => { setTab('roster'); setMessage(null) }}
-            className="ws-toolbar__segment !min-h-10 !px-3.5"
+            className="ws-toolbar__segment"
           >
             Danh sách Liên ngành 2 Khoa
           </button>
