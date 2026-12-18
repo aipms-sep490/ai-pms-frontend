@@ -3,6 +3,7 @@ import { Link, useSearchParams, useLocation, useNavigate } from 'react-router-do
 import { Avatar } from '../../../components/ui/Avatar'
 import type { FilterChipItem } from '../../../components/ui/FilterChips'
 import { IconActionButton } from '../../../components/ui/IconActionButton'
+import { InstantTooltip } from '../../../components/ui/InstantTooltip'
 import { Modal } from '../../../components/ui/Modal'
 import { useExecutionAccess } from '../../execution/context/ExecutionAccessContext'
 import { ExIcon, ExPagination, ExState } from '../../execution/execution-ui'
@@ -87,6 +88,32 @@ function collectTaskChips(task: TaskDto): Array<{ key: string; label: string; to
   pushRaw(task.taskCategory)
   for (const label of task.labels ?? []) pushRaw(label)
   return result
+}
+
+function githubStatusIcon(status: string): string {
+  switch (status) {
+    case 'TODO': return 'radio_button_unchecked'
+    case 'IN_PROGRESS': return 'timelapse'
+    case 'BLOCKED': return 'error_outline'
+    case 'IN_REVIEW': return 'pending'
+    case 'DONE': return 'check_circle'
+    case 'CANCELLED': return 'cancel'
+    default: return 'radio_button_unchecked'
+  }
+}
+
+function readOnlyLockReason(projectStatus: string | null | undefined, actor: string): string {
+  const normalized = (projectStatus ?? '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase()
+  if (normalized === 'FINALSUBMISSION') {
+    return 'Đồ án đang ở giai đoạn Bàn giao cuối kỳ nên khóa kéo thả để bảo toàn dữ liệu đánh giá. Chỉ kéo thả được khi đồ án ở trạng thái Đang thực hiện (ACTIVE).'
+  }
+  if (normalized === 'COMPLETED' || normalized === 'ARCHIVED') {
+    return 'Đồ án đã hoàn tất hoặc lưu trữ — bảng công việc ở chế độ chỉ xem.'
+  }
+  if (actor !== 'student') {
+    return 'Tài khoản hiện tại chỉ có quyền xem bảng công việc của đồ án này.'
+  }
+  return 'Bảng công việc đang ở chế độ chỉ xem — không thể kéo thả thay đổi trạng thái.'
 }
 
 function blockedDropHint(source: BackendTaskStatus, target: BackendTaskStatus, canApproveDone = true): string {
@@ -1209,10 +1236,17 @@ export function TaskBoardPage() {
                   <span>Tạo công việc</span>
                 </button>
               ) : access.readOnly ? (
-                <span className="tb-readonly-tag" title="Bảng công việc đang ở chế độ chỉ xem">
-                  <span className="material-symbols-outlined" aria-hidden="true">visibility</span>
-                  <span>Chỉ xem</span>
-                </span>
+                <InstantTooltip content={readOnlyLockReason(project.status, access.actor)}>
+                  <button
+                    type="button"
+                    className="tb-readonly-tag"
+                    title={readOnlyLockReason(project.status, access.actor)}
+                    onClick={() => showToast({ message: readOnlyLockReason(project.status, access.actor), tone: 'info' }, 5500)}
+                  >
+                    <span className="material-symbols-outlined" aria-hidden="true">lock</span>
+                    <span>Chỉ xem</span>
+                  </button>
+                </InstantTooltip>
               ) : null}
             </div>
           )}
@@ -1346,217 +1380,228 @@ export function TaskBoardPage() {
                           <header className="task-board-column-head">
                             <div className="task-board-column-head__left">
                               <h2>
-                                <span className={`task-board-status-dot task-board-status-dot--${value}`} aria-hidden="true" />
+                                <span
+                                  className={`material-symbols-outlined tb-gh-status-icon tb-gh-status-icon--${value}`}
+                                  aria-hidden="true"
+                                >
+                                  {githubStatusIcon(value)}
+                                </span>
                                 <span className="task-board-column-title">{taskStatusLabel(value)}</span>
                               </h2>
                               <span className="task-board-column-count" aria-label={`${colTasks.length} công việc`}>
                                 {colTasks.length}
                               </span>
                             </div>
-                            {value === 'TODO' && canCreate && !access.readOnly && (
-                              <IconActionButton
-                                icon="add"
-                                label="Thêm công việc"
-                                size="sm"
-                                onClick={() => { setCreating(true); setCreated(false) }}
-                              />
-                            )}
                           </header>
 
-                          {isBlockedTarget && draggingTask && (
-                            <p className="task-board-drop-hint task-board-drop-hint--blocked">
-                              {blockedDropHint(draggingTask.status as BackendTaskStatus, value, canApproveDone)}
-                            </p>
-                          )}
+                          <div className="tb-gh-column-body">
+                            {isBlockedTarget && draggingTask && (
+                              <p className="task-board-drop-hint task-board-drop-hint--blocked">
+                                {blockedDropHint(draggingTask.status as BackendTaskStatus, value, canApproveDone)}
+                              </p>
+                            )}
 
-                          {isOver && isAllowedTarget && (
-                            <div className="task-board-dropzone-cue" aria-hidden="true">
-                              {value === 'BLOCKED'
-                                ? 'Thả vào đây để ghi nhận vướng mắc…'
-                                : `Thả để chuyển sang "${taskStatusLabel(value)}"`}
-                            </div>
-                          )}
+                            {isOver && isAllowedTarget && (
+                              <div className="task-board-dropzone-cue" aria-hidden="true">
+                                {value === 'BLOCKED'
+                                  ? 'Thả vào đây để ghi nhận vướng mắc…'
+                                  : `Thả để chuyển sang "${taskStatusLabel(value)}"`}
+                              </div>
+                            )}
 
-                          <ul className="task-board-list">
-                            {visibleTasks.map(task => {
-                              const taskSaving = savingTaskIds.has(task.id)
-                              const canDrag = !taskSaving && !access.readOnly
-                              const taskOverdue = task.status !== 'DONE' && task.status !== 'CANCELLED' && isOverdue({ ...task, assignees: [] }, observedAt)
-                              const milestoneTitle = milestoneTitleById.get(task.milestoneId)
-                              const rawNextTransitions = taskTransitions[task.status] ?? []
-                              const nextTransitions = canApproveDone
-                                ? rawNextTransitions
-                                : rawNextTransitions.filter(nextStatus => nextStatus !== 'DONE')
-                              const isMenuOpen = openQuickMenuTaskId === task.id
-                              const parsedTitle = resolveTaskDisplayIdentity(task.title, task.taskCode, 'board')
-                              const priorityInfo = compactPriorityDisplay(task.priority)
-                              const chips = collectTaskChips(task)
-                              const handoffShort = handoffFlagShortLabel(task.handoffFlag)
-                              const visibleChips = chips.slice(0, 2)
-                              const extraChipCount = chips.length - visibleChips.length
+                            <ul className="task-board-list">
+                              {visibleTasks.map(task => {
+                                const taskSaving = savingTaskIds.has(task.id)
+                                const canDrag = !taskSaving && !access.readOnly
+                                const taskOverdue = task.status !== 'DONE' && task.status !== 'CANCELLED' && isOverdue({ ...task, assignees: [] }, observedAt)
+                                const milestoneTitle = milestoneTitleById.get(task.milestoneId)
+                                const rawNextTransitions = taskTransitions[task.status] ?? []
+                                const nextTransitions = canApproveDone
+                                  ? rawNextTransitions
+                                  : rawNextTransitions.filter(nextStatus => nextStatus !== 'DONE')
+                                const isMenuOpen = openQuickMenuTaskId === task.id
+                                const parsedTitle = resolveTaskDisplayIdentity(task.title, task.taskCode, 'board')
+                                const priorityInfo = compactPriorityDisplay(task.priority)
+                                const chips = collectTaskChips(task)
+                                const handoffShort = handoffFlagShortLabel(task.handoffFlag)
+                                const visibleChips = chips.slice(0, 2)
+                                const extraChipCount = chips.length - visibleChips.length
 
-                              return (
-                                <li
-                                  key={task.id}
-                                  draggable={canDrag}
-                                  onDragStart={e => {
-                                    if (!canDrag) { e.preventDefault(); return }
-                                    if (dragResetTimerRef.current !== null) {
-                                      window.clearTimeout(dragResetTimerRef.current)
-                                      dragResetTimerRef.current = null
-                                    }
-                                    e.dataTransfer?.setData?.(TASK_DND_MIME, String(task.id))
-                                    e.dataTransfer?.setData?.('text/plain', String(task.id))
-                                    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
-                                    dragActive.current = true
-                                    draggingTaskIdRef.current = task.id
-                                    setOpenQuickMenuTaskId(null)
-                                    setDraggingTaskId(task.id)
-                                  }}
-                                  onDragEnd={() => {
-                                    draggingTaskIdRef.current = null
-                                    setDraggingTaskId(null)
-                                    setDragOverColumn(null)
-                                    clearDragActiveSoon()
-                                  }}
-                                  className={[
-                                    'task-board-item',
-                                    draggingTaskId === task.id ? 'is-card-dragging' : '',
-                                    taskSaving ? 'is-card-saving' : '',
-                                  ].filter(Boolean).join(' ')}
-                                >
-                                  <div
-                                    className={[
-                                      'task-board-card',
-                                      `task-board-card--${task.status}`,
-                                      taskOverdue ? 'is-overdue-card' : '',
-                                      task.priority === 'CRITICAL' ? 'is-critical-card' : '',
-                                    ].filter(Boolean).join(' ')}
-                                    onClick={e => {
-                                      if ((e.target as HTMLElement).closest('button, a, [data-quick-move-root]')) return
-                                      if (!dragActive.current) openTaskDetail(task.id)
+                                return (
+                                  <li
+                                    key={task.id}
+                                    draggable={canDrag}
+                                    onDragStart={e => {
+                                      if (!canDrag) { e.preventDefault(); return }
+                                      if (dragResetTimerRef.current !== null) {
+                                        window.clearTimeout(dragResetTimerRef.current)
+                                        dragResetTimerRef.current = null
+                                      }
+                                      e.dataTransfer?.setData?.(TASK_DND_MIME, String(task.id))
+                                      e.dataTransfer?.setData?.('text/plain', String(task.id))
+                                      if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
+                                      dragActive.current = true
+                                      draggingTaskIdRef.current = task.id
+                                      setOpenQuickMenuTaskId(null)
+                                      setDraggingTaskId(task.id)
                                     }}
+                                    onDragEnd={() => {
+                                      draggingTaskIdRef.current = null
+                                      setDraggingTaskId(null)
+                                      setDragOverColumn(null)
+                                      clearDragActiveSoon()
+                                    }}
+                                    className={[
+                                      'task-board-item',
+                                      draggingTaskId === task.id ? 'is-card-dragging' : '',
+                                      taskSaving ? 'is-card-saving' : '',
+                                    ].filter(Boolean).join(' ')}
                                   >
-                                    <div className="task-board-card-top">
-                                      <div className="tb-card-top-left">
-                                        {parsedTitle.code && (
-                                          <span className="tb-card-key">{parsedTitle.code}</span>
-                                        )}
-                                        {priorityInfo && (
-                                          <span className={`task-priority-badge task-priority-badge--${priorityInfo.code}`}>
-                                            <span className="task-priority-dot" aria-hidden="true" />
-                                            <span>{priorityInfo.label}</span>
-                                          </span>
-                                        )}
-                                      </div>
-
-                                      <div className="task-board-card-actions">
-                                        {(() => {
-                                          const wf = weeklyFocusMap.get(task.id)
-                                          const isSupPin = Boolean(wf && wf.pinnedByRole !== 'STUDENT')
-                                          const lockedForStudent = isSupPin && access.actor === 'student'
-                                          if (task.status === 'CANCELLED' && !wf) return null
-                                          return (
-                                            <button
-                                              type="button"
-                                              disabled={focusBusyIds.has(task.id) || access.readOnly || lockedForStudent}
-                                              onClick={e => {
-                                                e.stopPropagation()
-                                                void toggleWeeklyFocus(task)
-                                              }}
-                                              aria-pressed={Boolean(wf)}
-                                              aria-label={wf ? `Bỏ sao Trọng tâm tuần cho ${task.title}` : `Gắn sao Trọng tâm tuần cho ${task.title}`}
-                                              title={
-                                                isSupPin
-                                                  ? `★ GVHD ghim${wf?.note ? `: ${wf.note}` : ''}${lockedForStudent ? ' (không thể tự gỡ)' : ''}`
-                                                  : wf
-                                                    ? '★ Trọng tâm tuần này (bấm để bỏ)'
-                                                    : 'Gắn vào ★ Trọng tâm tuần này'
-                                              }
-                                              className={`task-card-star ${isSupPin ? 'is-sup-pin' : wf ? 'is-pinned' : ''} ${lockedForStudent ? 'is-locked' : ''}`}
-                                            >
-                                              <span className={`material-symbols-outlined ${wf ? 'material-symbols-fill' : ''}`} aria-hidden="true">star</span>
-                                              {isSupPin && <span>GVHD</span>}
-                                            </button>
-                                          )
-                                        })()}
-
-                                        {taskSaving ? (
-                                          <span className="task-card-sync-pill" aria-label="Đang lưu">Đang lưu…</span>
-                                        ) : !access.readOnly && nextTransitions.length > 0 ? (
-                                          <div className="task-quick-move" data-quick-move-root>
-                                            <button
-                                              type="button"
-                                              className="task-quick-move-trigger"
-                                              aria-label={`Chuyển trạng thái ${task.title}`}
-                                              aria-expanded={isMenuOpen}
-                                              aria-haspopup="menu"
-                                              title="Chuyển trạng thái nhanh"
-                                              draggable={false}
-                                              onClick={e => {
-                                                e.stopPropagation()
-                                                setOpenQuickMenuTaskId(isMenuOpen ? null : task.id)
-                                              }}
-                                            >
-                                              <ExIcon name="more_horiz" />
-                                            </button>
-                                            {isMenuOpen && (
-                                              <div className="task-quick-move-menu" role="menu" aria-label={`Chuyển trạng thái cho ${task.title}`}>
-                                                <p className="task-quick-move-heading">Chuyển sang</p>
-                                                {nextTransitions.map(nextStatus => (
-                                                  <button
-                                                    key={nextStatus}
-                                                    type="button"
-                                                    role="menuitem"
-                                                    className="task-quick-move-item"
-                                                    onClick={e => {
-                                                      e.stopPropagation()
-                                                      initiateStatusTransition(task, nextStatus)
-                                                    }}
-                                                  >
-                                                    <span className={`task-board-status-dot task-board-status-dot--${nextStatus}`} aria-hidden="true" />
-                                                    <span>{taskStatusLabel(nextStatus)}</span>
-                                                  </button>
-                                                ))}
-                                              </div>
-                                            )}
-                                          </div>
-                                        ) : null}
-                                      </div>
-                                    </div>
-
-                                    <Link
-                                      className="task-board-card-title"
-                                      to={`${routeBase}/tasks/${task.id}`}
-                                      state={{ taskListSearch: params.toString() }}
-                                      title={task.title}
-                                      draggable={false}
-                                      onDragStart={e => e.preventDefault()}
+                                    <div
+                                      className={[
+                                        'task-board-card',
+                                        `task-board-card--${task.status}`,
+                                        taskOverdue ? 'is-overdue-card' : '',
+                                        task.priority === 'CRITICAL' ? 'is-critical-card' : '',
+                                      ].filter(Boolean).join(' ')}
                                       onClick={e => {
-                                        if (e.metaKey || e.ctrlKey || e.shiftKey) return
-                                        e.preventDefault()
-                                        e.stopPropagation()
+                                        if ((e.target as HTMLElement).closest('button, a, [data-quick-move-root]')) return
                                         if (!dragActive.current) openTaskDetail(task.id)
                                       }}
                                     >
-                                      <strong>{parsedTitle.title}</strong>
-                                    </Link>
+                                      {/* GitHub Projects Row 1: Grip + Status Ring + Key | Avatar + Star + Menu */}
+                                      <div className="task-board-card-top">
+                                        <div className="tb-card-top-left">
+                                          {canDrag && (
+                                            <span className="material-symbols-outlined tb-gh-drag-grip" aria-hidden="true">
+                                              drag_indicator
+                                            </span>
+                                          )}
+                                          <span
+                                            className={`material-symbols-outlined tb-gh-card-status tb-gh-status-icon--${task.status}`}
+                                            aria-hidden="true"
+                                          >
+                                            {githubStatusIcon(task.status)}
+                                          </span>
+                                          {parsedTitle.code && (
+                                            <span className="tb-card-key">{parsedTitle.code}</span>
+                                          )}
+                                        </div>
 
-                                    {milestoneTitle && (
-                                      <p className="task-board-card-milestone" title={milestoneTitle}>
-                                        <span className="material-symbols-outlined" aria-hidden="true">flag</span>
-                                        <span className="truncate">{milestoneTitle}</span>
-                                      </p>
-                                    )}
+                                        <div className="task-board-card-actions">
+                                          {task.assignees.length > 0 ? (
+                                            <span className="flex items-center -space-x-1 shrink-0 mr-0.5">
+                                              {task.assignees.slice(0, 2).map(person => (
+                                                <Avatar key={person.userId} name={person.userFullName} title={person.userFullName} size="xs" shape="circle" />
+                                              ))}
+                                              {task.assignees.length > 2 && (
+                                                <span className="tb-avatar-overflow" title={task.assignees.slice(2).map(p => p.userFullName).join(', ')}>
+                                                  +{task.assignees.length - 2}
+                                                </span>
+                                              )}
+                                            </span>
+                                          ) : null}
 
-                                    {handoffShort && (
-                                      <div>
-                                        <span className="tb-chip tb-chip--warning">{handoffShort}</span>
+                                          {(() => {
+                                            const wf = weeklyFocusMap.get(task.id)
+                                            const isSupPin = Boolean(wf && wf.pinnedByRole !== 'STUDENT')
+                                            const lockedForStudent = isSupPin && access.actor === 'student'
+                                            if (task.status === 'CANCELLED' && !wf) return null
+                                            return (
+                                              <button
+                                                type="button"
+                                                disabled={focusBusyIds.has(task.id) || access.readOnly || lockedForStudent}
+                                                onClick={e => {
+                                                  e.stopPropagation()
+                                                  void toggleWeeklyFocus(task)
+                                                }}
+                                                aria-pressed={Boolean(wf)}
+                                                aria-label={wf ? `Bỏ sao Trọng tâm tuần cho ${task.title}` : `Gắn sao Trọng tâm tuần cho ${task.title}`}
+                                                title={
+                                                  isSupPin
+                                                    ? `★ GVHD ghim${wf?.note ? `: ${wf.note}` : ''}${lockedForStudent ? ' (không thể tự gỡ)' : ''}`
+                                                    : wf
+                                                      ? '★ Trọng tâm tuần này (bấm để bỏ)'
+                                                      : 'Gắn vào ★ Trọng tâm tuần này'
+                                                }
+                                                className={`task-card-star ${isSupPin ? 'is-sup-pin' : wf ? 'is-pinned' : ''} ${lockedForStudent ? 'is-locked' : ''}`}
+                                              >
+                                                <span className={`material-symbols-outlined ${wf ? 'material-symbols-fill' : ''}`} aria-hidden="true">star</span>
+                                                {isSupPin && <span>GVHD</span>}
+                                              </button>
+                                            )
+                                          })()}
+
+                                          {taskSaving ? (
+                                            <span className="task-card-sync-pill" aria-label="Đang lưu">Đang lưu…</span>
+                                          ) : !access.readOnly && nextTransitions.length > 0 ? (
+                                            <div className="task-quick-move" data-quick-move-root>
+                                              <button
+                                                type="button"
+                                                className="task-quick-move-trigger"
+                                                aria-label={`Chuyển trạng thái ${task.title}`}
+                                                aria-expanded={isMenuOpen}
+                                                aria-haspopup="menu"
+                                                title="Chuyển trạng thái nhanh"
+                                                draggable={false}
+                                                onClick={e => {
+                                                  e.stopPropagation()
+                                                  setOpenQuickMenuTaskId(isMenuOpen ? null : task.id)
+                                                }}
+                                              >
+                                                <ExIcon name="more_horiz" />
+                                              </button>
+                                              {isMenuOpen && (
+                                                <div className="task-quick-move-menu" role="menu" aria-label={`Chuyển trạng thái cho ${task.title}`}>
+                                                  <p className="task-quick-move-heading">Chuyển sang</p>
+                                                  {nextTransitions.map(nextStatus => (
+                                                    <button
+                                                      key={nextStatus}
+                                                      type="button"
+                                                      role="menuitem"
+                                                      className="task-quick-move-item"
+                                                      onClick={e => {
+                                                        e.stopPropagation()
+                                                        initiateStatusTransition(task, nextStatus)
+                                                      }}
+                                                    >
+                                                      <span className={`task-board-status-dot task-board-status-dot--${nextStatus}`} aria-hidden="true" />
+                                                      <span>{taskStatusLabel(nextStatus)}</span>
+                                                    </button>
+                                                  ))}
+                                                </div>
+                                              )}
+                                            </div>
+                                          ) : null}
+                                        </div>
                                       </div>
-                                    )}
 
-                                    <div className="task-board-card-footer">
-                                      <div className="tb-card-meta-left">
+                                      {/* GitHub Projects Row 2: Clean Issue Title */}
+                                      <div className="tb-gh-title-wrap">
+                                        <Link
+                                          className="task-board-card-title"
+                                          to={`${routeBase}/tasks/${task.id}`}
+                                          state={{ taskListSearch: params.toString() }}
+                                          title={task.title}
+                                          draggable={false}
+                                          onClick={e => {
+                                            if (e.metaKey || e.ctrlKey || e.shiftKey) return
+                                            e.preventDefault()
+                                            e.stopPropagation()
+                                            if (!dragActive.current) openTaskDetail(task.id)
+                                          }}
+                                        >
+                                          <strong>{parsedTitle.title}</strong>
+                                        </Link>
+                                      </div>
+
+                                      {/* GitHub Projects Row 3: Compact Field Pills (Priority + Label + Points + Due) */}
+                                      <div className="tb-gh-field-row">
+                                        {priorityInfo && (
+                                          <span className={`tb-gh-priority-pill tb-gh-priority-pill--${priorityInfo.code}`}>
+                                            {priorityInfo.label}
+                                          </span>
+                                        )}
                                         {visibleChips.map(chip => (
                                           <span key={chip.key} className={`tb-chip tb-chip--${chip.tone}`} title={chip.label}>
                                             {chip.label}
@@ -1567,6 +1612,11 @@ export function TaskBoardPage() {
                                             +{extraChipCount}
                                           </span>
                                         )}
+                                        {handoffShort && (
+                                          <span className="tb-chip tb-chip--warning" title={handoffShort}>
+                                            {handoffShort}
+                                          </span>
+                                        )}
                                         {task.storyPoints != null && (
                                           <span className="tb-point-chip" aria-label={`${task.storyPoints} điểm`}>
                                             {task.storyPoints}đ
@@ -1574,64 +1624,67 @@ export function TaskBoardPage() {
                                         )}
                                         {task.dueAt && (
                                           <span className={`task-board-card-due ${taskOverdue ? 'is-overdue' : ''}`}>
-                                            {taskOverdue && <span className="material-symbols-outlined" aria-hidden="true">schedule</span>}
+                                            <span className="material-symbols-outlined" aria-hidden="true">schedule</span>
                                             <span>{dateLabel(task.dueAt)}</span>
                                           </span>
                                         )}
                                       </div>
 
-                                      <div className="tb-card-meta-right">
-                                        {task.assignees.length > 0 ? (
-                                          <>
-                                            <span className="flex items-center -space-x-1 shrink-0">
-                                              {task.assignees.slice(0, 2).map(person => (
-                                                <Avatar key={person.userId} name={person.userFullName} title={person.userFullName} size="xs" shape="circle" />
-                                              ))}
-                                            </span>
-                                            {task.assignees.length > 2 && (
-                                              <span className="tb-avatar-overflow" title={task.assignees.slice(2).map(p => p.userFullName).join(', ')}>
-                                                +{task.assignees.length - 2}
-                                              </span>
-                                            )}
-                                          </>
-                                        ) : (
-                                          <span className="tb-unassigned-icon" title="Chưa phân công" aria-hidden="true">
-                                            <span className="material-symbols-outlined">person_outline</span>
-                                          </span>
-                                        )}
-                                      </div>
+                                      {milestoneTitle && (
+                                        <p className="task-board-card-milestone" title={milestoneTitle}>
+                                          <span className="material-symbols-outlined" aria-hidden="true">flag</span>
+                                          <span className="truncate">{milestoneTitle}</span>
+                                        </p>
+                                      )}
+
+                                      <span className="sr-only">{task.assignees.map(person => person.userFullName).join(', ') || 'Chưa phân công'}</span>
                                     </div>
-                                    <span className="sr-only">{task.assignees.map(person => person.userFullName).join(', ') || 'Chưa phân công'}</span>
-                                  </div>
-                                </li>
-                              )
-                            })}
-                          </ul>
+                                  </li>
+                                )
+                              })}
+                            </ul>
 
-                          {!colTasks.length && !(isOver && isAllowedTarget) && (
-                            <p className="task-board-empty">Không có việc trong cột này.</p>
-                          )}
+                            {!colTasks.length && !(isOver && isAllowedTarget) && (
+                              <div className="task-board-empty">
+                                <span className="material-symbols-outlined" aria-hidden="true">inbox</span>
+                                <span>Không có việc trong cột này.</span>
+                              </div>
+                            )}
 
-                          {hiddenCount > 0 && (
-                            <button
-                              type="button"
-                              className="tb-lane-more-btn"
-                              onClick={() => setExpandedColumns(prev => ({ ...prev, [value]: true }))}
-                            >
-                              <span className="material-symbols-outlined" aria-hidden="true">expand_more</span>
-                              <span>Xem thêm {hiddenCount} công việc</span>
-                            </button>
-                          )}
+                            {hiddenCount > 0 && (
+                              <button
+                                type="button"
+                                className="tb-lane-more-btn"
+                                onClick={() => setExpandedColumns(prev => ({ ...prev, [value]: true }))}
+                              >
+                                <span className="material-symbols-outlined" aria-hidden="true">expand_more</span>
+                                <span>Xem thêm {hiddenCount} công việc</span>
+                              </button>
+                            )}
 
-                          {isExpanded && colTasks.length > COLUMN_DEFAULT_LIMIT && (
-                            <button
-                              type="button"
-                              className="tb-lane-more-btn"
-                              onClick={() => setExpandedColumns(prev => ({ ...prev, [value]: false }))}
-                            >
-                              <span className="material-symbols-outlined" aria-hidden="true">expand_less</span>
-                              <span>Thu gọn cột</span>
-                            </button>
+                            {isExpanded && colTasks.length > COLUMN_DEFAULT_LIMIT && (
+                              <button
+                                type="button"
+                                className="tb-lane-more-btn"
+                                onClick={() => setExpandedColumns(prev => ({ ...prev, [value]: false }))}
+                              >
+                                <span className="material-symbols-outlined" aria-hidden="true">expand_less</span>
+                                <span>Thu gọn cột</span>
+                              </button>
+                            )}
+                          </div>
+
+                          {value === 'TODO' && canCreate && !access.readOnly && (
+                            <footer className="tb-gh-column-footer">
+                              <button
+                                type="button"
+                                className="tb-gh-add-item-btn"
+                                onClick={() => { setCreating(true); setCreated(false) }}
+                              >
+                                <span className="material-symbols-outlined" aria-hidden="true">add</span>
+                                <span>Thêm công việc</span>
+                              </button>
+                            </footer>
                           )}
                         </section>
                       )
