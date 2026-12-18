@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useAcademicWorkflow } from '../../../app/context/useAcademicWorkflow'
 import { Button } from '../../../components/ui/Button'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { ListLoading } from '../../../components/ui/ListLoading'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import type { BadgeTone } from '../../../components/ui/status-badge-tone'
@@ -211,7 +212,7 @@ export function DepartmentStudentDetailPage() {
       backLabel="Danh sách sinh viên Khoa"
       description="Xem toàn diện thông tin danh tính, cập nhật lớp/chuyên ngành hẹp/khung CTĐT, xác minh hồ sơ học vụ và theo dõi trạng thái nhóm đồ án."
       action={
-        <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" disabled={loading || saving} onClick={() => void load()} />
+        <IconActionButton bordered icon="refresh" label="Tải lại" disabled={loading || saving} onClick={() => void load()} />
       }
     >
       {confirmationDialog}

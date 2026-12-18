@@ -4,6 +4,7 @@ import { Avatar } from '../../../components/ui/Avatar'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { Button } from '../../../components/ui/Button'
 import { FilterToolbar, type ActiveFilterChip } from '../../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { ListLoading } from '../../../components/ui/ListLoading'
 import { Pagination } from '../../../components/ui/Pagination'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
@@ -239,7 +240,7 @@ export function ProfileVerificationsPage({ embedded = false }: { embedded?: bool
           { value: 'code_asc', label: 'MSSV A–Z' },
         ],
       }}
-      rightActions={embedded ? <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" disabled={loading || busy} onClick={() => void load()} /> : undefined}
+      rightActions={embedded ? <IconActionButton bordered icon="refresh" label="Tải lại" disabled={loading || busy} onClick={() => void load()} /> : undefined}
       activeChips={activeChips}
       onRemoveChip={chipId => {
         if (chipId === 'dept') setDeptFilter('ALL')
@@ -286,7 +287,7 @@ export function ProfileVerificationsPage({ embedded = false }: { embedded?: bool
   </>
 
   if (embedded) return <div className="execution-page space-y-4">{content}</div>
-  return <WorkspacePage size="wide" className="execution-page" title="Xác minh hồ sơ học vụ" eyebrow="Quản lý học vụ" description="Kiểm tra thông tin bộ môn, chuyên ngành, lớp và phản hồi hồ sơ cần bổ sung." action={<Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" disabled={loading || busy} onClick={() => void load()} />}>
+  return <WorkspacePage size="wide" className="execution-page" title="Xác minh hồ sơ học vụ" eyebrow="Quản lý học vụ" description="Kiểm tra thông tin bộ môn, chuyên ngành, lớp và phản hồi hồ sơ cần bổ sung." action={<IconActionButton bordered icon="refresh" label="Tải lại" disabled={loading || busy} onClick={() => void load()} />}>
     {content}
   </WorkspacePage>
 }

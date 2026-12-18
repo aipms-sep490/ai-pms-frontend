@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'r
 import { Link } from 'react-router-dom'
 import { AcademicWorkflowContext } from '../../../app/context/academic-workflow-context'
 import { Button } from '../../../components/ui/Button'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { Modal } from '../../../components/ui/Modal'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import type { BadgeTone } from '../../../components/ui/status-badge-tone'
@@ -294,7 +295,7 @@ export function PreSemesterSetupHubPage() {
               )}
             </div>
           </div>
-          <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" disabled={loading} onClick={() => void loadReadiness(targetSemesterId)} />
+          <IconActionButton bordered icon="refresh" label="Tải lại" disabled={loading} onClick={() => void loadReadiness(targetSemesterId)} />
         </div>
 
         <div className="space-y-1.5">

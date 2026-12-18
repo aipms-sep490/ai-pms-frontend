@@ -2,6 +2,9 @@ import { useCallback, useContext, useEffect, useId, useMemo, useState, type Form
 import { useSearchParams } from 'react-router-dom'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { Button } from '../../../components/ui/Button'
+import { DatePicker } from '../../../components/ui/DatePicker'
+import { DateTimePicker } from '../../../components/ui/DateTimePicker'
+import { getVietnamNowParts } from '../../../components/ui/date-picker-utils'
 import { EmbeddedWorkspaceProvider } from '../../../components/ui/EmbeddedWorkspaceContext'
 import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { InlineAlert } from '../../../components/ui/InlineAlert'
@@ -266,6 +269,7 @@ export function LecturerAvailabilityPage() {
     const nextErrors: Record<string, string> = {}
     if (!semesterId) nextErrors.semester = 'Vui lòng chọn học kỳ áp dụng.'
     if (!startAt) nextErrors.startAt = 'Vui lòng chọn thời gian bắt đầu.'
+    else if (startAt < getVietnamNowParts().nowDateTimeIso) nextErrors.startAt = 'Không thể đăng ký khung lịch bận trong quá khứ (giờ Việt Nam).'
     if (!endAt) nextErrors.endAt = 'Vui lòng chọn thời gian kết thúc.'
     if (startAt && endAt && new Date(endAt) <= new Date(startAt)) {
       nextErrors.endAt = 'Thời gian kết thúc phải sau thời gian bắt đầu.'
@@ -388,11 +392,20 @@ export function LecturerAvailabilityPage() {
       title="Lịch bận & Lịch .ics"
       description="Khai báo khung giờ bận cho bộ xếp lịch Hội đồng và theo dõi lịch học vụ tổng hợp (.ics)."
       action={
-        activeTab === 'availability' ? (
+        <>
           <Button variant="secondary" icon="download" disabled={exportingIcs} onClick={() => void handleExportIcs()}>
             {exportingIcs ? 'Đang xuất lịch…' : 'Xuất lịch (.ics)'}
           </Button>
-        ) : undefined
+          {activeTab === 'availability' && (
+            <IconActionButton
+              icon="refresh"
+              label="Làm mới"
+              bordered
+              disabled={loading || busy}
+              onClick={() => void loadBlocks()}
+            />
+          )}
+        </>
       }
     >
       <SubnavButtonTabs
@@ -441,13 +454,15 @@ export function LecturerAvailabilityPage() {
             )}
             <label htmlFor={`${formId}-start`}>
               <span>Thời gian bắt đầu <span className="text-status-error-text" aria-hidden="true">*</span></span>
-              <input
+              <DateTimePicker
                 id={`${formId}-start`}
-                type="datetime-local"
+                disablePast
+                delegatePastValidation
+                max={endAt || undefined}
                 aria-invalid={Boolean(fieldErrors.startAt)}
                 aria-describedby={fieldErrors.startAt ? `${formId}-start-err` : undefined}
                 value={startAt}
-                onChange={(e) => handleStartAtChange(e.target.value)}
+                onChange={handleStartAtChange}
               />
               {fieldErrors.startAt && (
                 <span id={`${formId}-start-err`} role="alert" className="block text-xs font-medium text-status-error-text">
@@ -457,14 +472,16 @@ export function LecturerAvailabilityPage() {
             </label>
             <label htmlFor={`${formId}-end`}>
               <span>Thời gian kết thúc <span className="text-status-error-text" aria-hidden="true">*</span></span>
-              <input
+              <DateTimePicker
                 id={`${formId}-end`}
-                type="datetime-local"
+                disablePast
+                delegatePastValidation
+                min={startAt || undefined}
                 aria-invalid={Boolean(fieldErrors.endAt)}
                 aria-describedby={fieldErrors.endAt ? `${formId}-end-err` : undefined}
                 value={endAt}
-                onChange={(e) => {
-                  setEndAt(e.target.value)
+                onChange={(val) => {
+                  setEndAt(val)
                   setFieldErrors((prev) => ({ ...prev, endAt: '' }))
                 }}
               />
@@ -518,15 +535,16 @@ export function LecturerAvailabilityPage() {
                   </div>
                   <label htmlFor={`${formId}-repeat-until`}>
                     <span>Lặp đến hết ngày <span className="text-status-error-text" aria-hidden="true">*</span></span>
-                    <input
+                    <DatePicker
                       id={`${formId}-repeat-until`}
-                      type="date"
+                      disablePast
+                      delegatePastValidation
                       min={startAt ? startAt.slice(0, 10) : undefined}
                       aria-invalid={Boolean(fieldErrors.repeatUntil)}
                       aria-describedby={fieldErrors.repeatUntil ? `${formId}-repeat-until-err` : undefined}
                       value={repeatUntil}
-                      onChange={(e) => {
-                        setRepeatUntil(e.target.value)
+                      onChange={(val) => {
+                        setRepeatUntil(val)
                         setFieldErrors((prev) => ({ ...prev, repeatUntil: '' }))
                       }}
                     />

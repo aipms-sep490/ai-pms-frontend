@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Button } from '../../../components/ui/Button'
+import { DateTimePicker } from '../../../components/ui/DateTimePicker'
 import { InlineAlert } from '../../../components/ui/InlineAlert'
 import { Modal } from '../../../components/ui/Modal'
 import { createSupervisorBroadcast, type SupervisorBroadcastDto } from '../../../services/api/supervisor-broadcasts.api'
@@ -175,11 +176,10 @@ export function CreateBroadcastModal({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block space-y-1 text-xs font-semibold text-ink">
             <span>Hạn chót (tùy chọn)</span>
-            <input
-              type="datetime-local"
+            <DateTimePicker
+              disablePast
               value={dueAt}
-              onChange={e => setDueAt(e.target.value)}
-              className="w-full rounded-lg border border-hairline bg-card px-3 py-2 text-sm font-normal text-ink"
+              onChange={setDueAt}
             />
           </label>
 

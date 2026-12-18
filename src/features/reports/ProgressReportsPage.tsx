@@ -177,6 +177,12 @@ function ReportList({
       description={actor === 'student' ? 'Ghi nhận tiến độ từng tuần, đính kèm minh chứng và theo dõi nhận xét của giảng viên hướng dẫn.' : 'Theo dõi kết quả từng kỳ và gửi nhận xét để nhóm triển khai bước tiếp theo.'}
       action={
         <div className="flex flex-wrap items-center gap-2">
+          {canCreate && (
+            <Link className="report-button" to={`${routeBase}/reports/new`}>
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+              <span>Tạo báo cáo</span>
+            </Link>
+          )}
           <IconActionButton
             icon="refresh"
             label="Làm mới"
@@ -184,12 +190,6 @@ function ReportList({
             disabled={loading}
             onClick={() => setRevision((value) => value + 1)}
           />
-          {canCreate && (
-            <Link className="report-button" to={`${routeBase}/reports/new`}>
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
-              <span>Tạo báo cáo</span>
-            </Link>
-          )}
         </div>
       }
     >

@@ -15,11 +15,10 @@ export function ProjectWorkingAgreementPage() {
         <>
           <header className="ui-canvas-header">
             <div className="ui-canvas-header__left">
-              <div className="ui-canvas-header__meta">
-                <span>Thỏa thuận nhóm</span>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="ui-canvas-header__title">Cam kết làm việc nhóm</h1>
                 {journey.project?.code && <span className="ui-code-pill">{journey.project.code}</span>}
               </div>
-              <h1 className="ui-canvas-header__title">Cam kết làm việc nhóm</h1>
               <p className="text-sm text-ink-muted">Một thỏa thuận rõ ràng để cả nhóm cùng tiến về phía trước.</p>
             </div>
             {journey.project && (

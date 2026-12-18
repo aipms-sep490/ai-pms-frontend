@@ -122,7 +122,8 @@ export function formatGateDisplayTitle(code: string | null | undefined, rawTitle
 
 const TRIVIAL_DECISION_NOTES = new Set([
   'dat',
-  'đạt',
+  'dat yeu cau',
+  'tot',
   'ok',
   'oke',
   'okay',
@@ -133,17 +134,14 @@ const TRIVIAL_DECISION_NOTES = new Set([
   'accepted',
   'approved',
   'chap thuan',
-  'chấp thuận',
   'da duyet',
-  'đã duyệt',
   'dong y',
-  'đồng ý',
 ])
 
 /**
- * Suppresses redundant 1-word decision echoes ("đạt", "Đạt", "ok") or single-char placeholder
+ * Suppresses redundant 1-word decision echoes ("đạt", "dạt", "Đạt", "ok", "tốt") or single-char placeholder
  * notes ("1", ".") so reviewer verdict chips never display awkward duplicates like
- * "Chấp thuận · đạt" or "Chấp thuận · Đạt".
+ * "Chấp thuận · dạt" or "Đã duyệt · Đạt". Also capitalizes the leading character of substantive notes.
  */
 export function normalizeSubstantiveNote(rawNote: string | null | undefined): string | null {
   const cleaned = (rawNote ?? '').replace(/\s+/g, ' ').trim()
@@ -152,8 +150,11 @@ export function normalizeSubstantiveNote(rawNote: string | null | undefined): st
   if (cleaned.length <= 2 && /^[\d.,\-_!?]+$/.test(cleaned)) return null
   const normalized = cleaned
     .toLowerCase()
+    .replace(/đ/g, 'd')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[.!?,;]+$/g, '')
     .trim()
   if (TRIVIAL_DECISION_NOTES.has(normalized)) return null
-  return cleaned
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1)
 }

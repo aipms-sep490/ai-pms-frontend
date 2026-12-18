@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { Avatar } from '../../../components/ui/Avatar'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { Modal } from '../../../components/ui/Modal'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { SubnavLinkTabs } from '../../../components/ui/SubnavTabs'
@@ -298,7 +299,6 @@ export function GanttPage() {
       description="Theo dõi tiến độ theo dòng thời gian, bấm vào từng mốc hoặc công việc để cập nhật trạng thái và điều chỉnh hạn."
       action={
         <>
-          <button type="button" className="ex-button ex-button-icon" aria-label="Làm mới" title="Làm mới" disabled={loading} onClick={reload}><ExIcon name="refresh" /></button>
           <Link className="ex-button" to={`${routeBase}/milestones`}><ExIcon name="flag" />Quản lý mốc</Link>
           {canCreateTask && editableMilestones.length > 0 && (
             <button
@@ -309,6 +309,7 @@ export function GanttPage() {
               <ExIcon name="add" />Tạo công việc
             </button>
           )}
+          <IconActionButton bordered icon="refresh" label="Làm mới" disabled={loading} onClick={reload} />
         </>
       }
     >

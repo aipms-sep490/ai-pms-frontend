@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '../../components/ui/Button'
 import { FilterToolbar, type ActiveFilterChip } from '../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import { InlineAlert } from '../../components/ui/InlineAlert'
 import { Pagination } from '../../components/ui/Pagination'
 import { SegmentedControl } from '../../components/ui/SegmentedControl'
@@ -294,20 +295,19 @@ export function NotificationsPage() {
           <Button
             variant="secondary"
             size="sm"
-            icon="refresh"
-            aria-label="Làm mới"
-            disabled={busy || loading}
-            onClick={() => void load()}
-          />
-          <Button
-            variant="secondary"
-            size="sm"
             icon="done_all"
             disabled={busy || loading || (unreadCount === null ? !data?.items.some(item => !item.isRead) : unreadCount === 0)}
             onClick={() => void mutate(markAllNotificationsRead).catch(() => {})}
           >
             Đánh dấu tất cả đã đọc
           </Button>
+          <IconActionButton
+            icon="refresh"
+            label="Làm mới"
+            bordered
+            disabled={busy || loading}
+            onClick={() => void load()}
+          />
         </div>
       }
     >

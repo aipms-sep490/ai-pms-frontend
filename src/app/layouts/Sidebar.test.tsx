@@ -27,7 +27,13 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-function mount(path = '/project/home', loading = false, roles: string[] = ['STUDENT'], projectStatus: string | null = 'ACTIVE') {
+function mount(
+  path = '/project/home',
+  loading = false,
+  roles: string[] = ['STUDENT'],
+  projectStatus: string | null = 'ACTIVE',
+  team: StudentJourneyContextValue['team'] = null,
+) {
   const auth: AuthSessionContextValue = {
     session: {
       accessToken: 'unit-test',
@@ -54,7 +60,7 @@ function mount(path = '/project/home', loading = false, roles: string[] = ['STUD
     profile: null,
     semester: null,
     period: null,
-    team: null,
+    team,
     project: projectStatus ? ({ id: 1, status: projectStatus } as NonNullable<StudentJourneyContextValue['project']>) : null,
     assignments: [],
     workflowContext: null,
@@ -297,5 +303,47 @@ describe('Sidebar Option A balanced role navigation', () => {
     await waitFor(() => expect(actionApi.getSupervisorTriageQueue).toHaveBeenCalledTimes(2))
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.queryByTestId('sidebar-badge-lecturer-inbox')).toBeNull()
+  })
+
+  it('displays all 5 member avatars for a 5-member team and +N overflow chip when >5 members', () => {
+    const fiveMembers = [
+      { userId: 1, fullName: 'Võ Văn Đông', role: 'LEADER' },
+      { userId: 2, fullName: 'Trần Bảo Ngọc', role: 'MEMBER' },
+      { userId: 3, fullName: 'Nguyễn Minh Tuấn', role: 'MEMBER' },
+      { userId: 4, fullName: 'Vũ Quang Vinh', role: 'MEMBER' },
+      { userId: 5, fullName: 'Lê Gia Huy', role: 'MEMBER' },
+    ]
+    const fiveTeam = {
+      id: 10,
+      code: 'G01',
+      name: 'GreenBite',
+      members: fiveMembers,
+    } as unknown as NonNullable<StudentJourneyContextValue['team']>
+
+    const fiveView = mount('/project/home', false, ['STUDENT'], 'ACTIVE', fiveTeam)
+    const fiveLink = screen.getByRole('link', { name: 'Xem nhóm đồ án (5 thành viên)' })
+    const fiveDots = Array.from(fiveLink.querySelectorAll('.ui-avatar-dot')).map((el) => el.textContent?.trim())
+    expect(fiveDots).toEqual(['VĐ', 'TN', 'NT', 'VV', 'LH'])
+    expect(fiveLink.querySelector('.ui-avatar-dot--overflow')).toBeNull()
+    expect(fiveLink.textContent).toContain('5 thành viên')
+    fiveView.unmount()
+
+    const sevenTeam = {
+      id: 11,
+      code: 'G02',
+      name: 'GreenBite Plus',
+      members: [
+        ...fiveMembers,
+        { userId: 6, fullName: 'Phạm Thùy Dương', role: 'MEMBER' },
+        { userId: 7, fullName: 'Hoàng Gia Bảo', role: 'MEMBER' },
+      ],
+    } as unknown as NonNullable<StudentJourneyContextValue['team']>
+
+    mount('/project/home', false, ['STUDENT'], 'ACTIVE', sevenTeam)
+    const sevenLink = screen.getByRole('link', { name: 'Xem nhóm đồ án (7 thành viên)' })
+    const sevenDots = Array.from(sevenLink.querySelectorAll('.ui-avatar-dot')).map((el) => el.textContent?.trim())
+    expect(sevenDots).toEqual(['VĐ', 'TN', 'NT', 'VV', 'LH', '+2'])
+    expect(sevenLink.querySelector('.ui-avatar-dot--overflow')?.textContent?.trim()).toBe('+2')
+    expect(sevenLink.textContent).toContain('7 thành viên')
   })
 })

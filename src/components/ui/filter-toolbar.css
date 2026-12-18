@@ -36,7 +36,7 @@
   padding: 3px;
   background: var(--color-card);
   border: 1px solid var(--color-hairline);
-  border-radius: 9px;
+  border-radius: 10px;
   max-width: 100%;
 }
 
@@ -48,14 +48,15 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 30px;
-  padding: 4px 10px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   background: transparent;
-  color: var(--color-ink-muted);
+  color: var(--color-ink-soft);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
   transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
@@ -69,6 +70,7 @@
 .ft-tab.is-active {
   background: var(--color-primary-subtle);
   color: var(--color-primary);
+  font-weight: 600;
   box-shadow: 0 1px 2px color-mix(in oklab, var(--color-brand-navy) 6%, transparent);
 }
 
@@ -89,7 +91,7 @@
 
 .ft-tab.is-active .ft-tab-count {
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
 }
 
 .ft-main-row {
@@ -118,7 +120,7 @@
 /* Match SegmentedControl height & compactness to .ft-tabs when embedded in FilterToolbar */
 .ft-leading .ui-segmented {
   padding: 3px;
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--color-card);
 }
 
@@ -127,16 +129,24 @@
   top: 3px;
   bottom: 3px;
   width: calc((100% - 6px) / var(--segments));
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--color-primary-subtle);
   box-shadow: 0 1px 2px color-mix(in oklab, var(--color-brand-navy) 6%, transparent);
 }
 
 .ft-leading .ui-segmented button {
-  min-height: 30px;
-  padding: 4px 10px;
-  border-radius: 6px;
-  font-size: 12px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-ink-soft);
+}
+
+.ft-leading .ui-segmented button[aria-pressed="true"] {
+  font-weight: 600;
+  color: var(--color-primary);
 }
 
 .ft-query-group {
@@ -149,8 +159,10 @@
 }
 
 .ft-bar--inline .ft-tab {
-  padding: 4px 8px;
-  font-size: 12px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
 }
 
 .ft-bar--inline .ft-search {
@@ -163,14 +175,14 @@
 }
 
 .ft-bar--inline .ft-controls select {
-  padding: 5px 24px 5px 8px !important;
+  padding: 5px 24px 5px 8px;
   background-position: right 6px center;
   font-size: 12px;
   max-width: 210px;
 }
 
 .ft-bar--inline .ft-sort-wrap .ft-sort-select {
-  padding: 5px 24px 5px 26px !important;
+  padding: 5px 24px 5px 26px;
   background-position: right 6px center;
   font-size: 12px;
   max-width: 195px;
@@ -295,7 +307,7 @@
   width: auto;
   min-height: 36px;
   height: 36px;
-  padding: 5px 30px 5px 10px !important;
+  padding: 5px 30px 5px 10px;
   border: 1px solid var(--color-control-border);
   border-radius: 10px;
   background-color: var(--color-card);
@@ -311,6 +323,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   transition: border-color 140ms ease;
+}
+
+@supports (appearance: base-select) {
+  .ft-bar .ft-controls select:not([multiple]),
+  .ft-bar .ft-sort-wrap .ft-sort-select:not([multiple]) {
+    padding-right: 11px;
+  }
 }
 
 .ft-bar .ft-sort-wrap .ft-sort-select {
@@ -596,7 +615,7 @@
   padding: 0 5px;
   border-radius: 9999px;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 700;

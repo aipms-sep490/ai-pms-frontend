@@ -258,7 +258,9 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
           ? 'Quản trị Nền tảng'
           : 'AI-PMS Studio'
   const studioMembers = role === 'student' && !pendingStudent ? (team?.members ?? []) : []
-  const studioAvatarTones = ['', 'ui-avatar-dot--emerald', 'ui-avatar-dot--mkt', 'ui-avatar-dot--amber', ''] as const
+  const studioVisibleMembers = studioMembers.slice(0, 5)
+  const studioOverflowCount = Math.max(0, studioMembers.length - 5)
+  const studioAvatarTones = ['', 'ui-avatar-dot--emerald', 'ui-avatar-dot--mkt', 'ui-avatar-dot--amber', 'ui-avatar-dot--slate'] as const
 
   const navigationItems = useMemo(
     () =>
@@ -508,16 +510,21 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
                   aria-label={`Xem nhóm đồ án (${studioMembers.length} thành viên)`}
                 >
                   <span className="ui-avatar-stack" aria-hidden="true">
-                    {studioMembers.slice(0, 4).map((member, index) => (
+                    {studioVisibleMembers.map((member, index) => (
                       <span
                         key={member.userId}
-                        className={`ui-avatar-dot ${studioAvatarTones[index % studioAvatarTones.length]}`}
+                        className={`ui-avatar-dot ${studioAvatarTones[index % studioAvatarTones.length]}`.trim()}
                       >
                         {getInitials(member.fullName)}
                       </span>
                     ))}
+                    {studioOverflowCount > 0 && (
+                      <span className="ui-avatar-dot ui-avatar-dot--overflow">
+                        +{studioOverflowCount}
+                      </span>
+                    )}
                   </span>
-                  <span className="tabular-nums">{studioMembers.length} thành viên</span>
+                  <span className="tabular-nums shrink-0 whitespace-nowrap">{studioMembers.length} thành viên</span>
                 </Link>
               )}
             </div>
@@ -527,7 +534,6 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
                 <button
                   type="button"
                   onClick={onToggleCollapse}
-                  title="Mở rộng thanh điều hướng (Ctrl+B)"
                   aria-label="Mở rộng thanh điều hướng AIPMS"
                   className="sidebar-brand-mini studio-workspace-monogram min-h-10 min-w-10 h-10 w-10 transition-transform hover:scale-105"
                 >
@@ -627,7 +633,6 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
                 type="button"
                 onClick={() => void handleLogout()}
                 aria-label="Đăng xuất"
-                title="Đăng xuất"
                 className="min-h-[34px] min-w-[34px] p-1.5 text-ink-muted hover:text-ink hover:bg-canvas rounded-lg transition-colors shrink-0 flex items-center justify-center"
               >
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>

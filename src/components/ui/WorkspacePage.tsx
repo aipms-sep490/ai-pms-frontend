@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { BackLink } from './BackLink'
 import { useEmbeddedWorkspace } from './EmbeddedWorkspaceContext'
 import { useTour } from '../../features/onboarding/tour-context'
@@ -6,12 +6,9 @@ import './workspace-system.css'
 
 export type WorkspacePageSize = 'wide' | 'standard' | 'narrow'
 
-const SHORT_DESCRIPTION_LIMIT = 48
-
 export function WorkspacePage({
   title,
   description,
-  eyebrow,
   backTo,
   backLabel = 'Quay lại',
   action,
@@ -23,6 +20,7 @@ export function WorkspacePage({
 }: {
   title: string
   description?: string
+  /** Deprecated: kept optional for caller compatibility; breadcrumb in TopHeader already conveys section hierarchy. */
   eyebrow?: string
   backTo?: string
   backLabel?: string
@@ -35,9 +33,6 @@ export function WorkspacePage({
 }) {
   const isEmbedded = useEmbeddedWorkspace()
   const { setGuideId } = useTour()
-  const [helpOpen, setHelpOpen] = useState(false)
-  const helpRef = useRef<HTMLDivElement | null>(null)
-  const helpId = useId()
 
   useEffect(() => {
     if (!guideId) return
@@ -45,26 +40,7 @@ export function WorkspacePage({
     return () => setGuideId(null)
   }, [guideId, setGuideId])
 
-  useEffect(() => {
-    if (!helpOpen) return
-    const onDown = (event: MouseEvent) => {
-      if (!helpRef.current?.contains(event.target as Node)) setHelpOpen(false)
-    }
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setHelpOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [helpOpen])
-
   const trimmedDescription = description?.trim()
-  const isLongDescription = Boolean(trimmedDescription && trimmedDescription.length > SHORT_DESCRIPTION_LIMIT)
-  const contextParts = eyebrow?.split(/[•·]/).map(part => part.trim()).filter(Boolean) ?? []
-  const contextDetail = contextParts.length > 1 ? contextParts.slice(1).join(' · ') : null
 
   if (isEmbedded) {
     return (
@@ -92,37 +68,8 @@ export function WorkspacePage({
               </BackLink>
             )}
             <h1>{title}</h1>
-            {contextDetail && (
-              <span className="workspace-context-detail" title={contextDetail}>
-                {contextDetail}
-              </span>
-            )}
-            {isLongDescription && trimmedDescription && (
-              <div className="workspace-help-wrap" ref={helpRef}>
-                <button
-                  type="button"
-                  className="workspace-help-btn"
-                  aria-label="Xem mô tả chi tiết trang"
-                  aria-expanded={helpOpen}
-                  aria-controls={helpId}
-                  title={trimmedDescription}
-                  onClick={() => setHelpOpen(open => !open)}
-                >
-                  ?
-                </button>
-                {helpOpen ? (
-                  <div id={helpId} role="tooltip" className="workspace-help-popover">
-                    {trimmedDescription}
-                  </div>
-                ) : (
-                  <span id={helpId} className="sr-only">
-                    {trimmedDescription}
-                  </span>
-                )}
-              </div>
-            )}
           </div>
-          {trimmedDescription && !isLongDescription && <p>{trimmedDescription}</p>}
+          {trimmedDescription && <p className="workspace-heading-subtitle">{trimmedDescription}</p>}
         </div>
         {action && <div className="workspace-heading-actions">{action}</div>}
       </header>

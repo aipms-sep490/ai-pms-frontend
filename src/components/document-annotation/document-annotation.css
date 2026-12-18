@@ -1,8 +1,8 @@
 .ann-pdf-page {
   position: relative;
   margin: 0 auto 1rem auto;
-  background: #fff;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12);
+  background: var(--color-card);
+  box-shadow: 0 2px 10px color-mix(in oklab, var(--color-brand-navy) 12%, transparent);
   border-radius: 4px;
   overflow: hidden;
 }
@@ -67,7 +67,7 @@
 }
 
 .ann-text-layer ::selection {
-  background: rgba(37, 99, 235, 0.30);
+  background: color-mix(in oklab, var(--color-primary) 30%, transparent);
   color: transparent;
 }
 
@@ -94,8 +94,8 @@
 }
 
 .ann-highlight-rect--pending {
-  background: rgba(37, 99, 235, 0.28);
-  border: 1px dashed rgba(37, 99, 235, 0.85);
+  background: color-mix(in oklab, var(--color-primary) 28%, transparent);
+  border: 1px dashed color-mix(in oklab, var(--color-primary) 85%, transparent);
   pointer-events: none;
   z-index: 24;
 }
@@ -116,18 +116,18 @@
 }
 
 .ann-highlight-rect--MUST_FIX {
-  background: rgba(239, 68, 68, 0.24);
-  border: 1px solid rgba(220, 38, 38, 0.55);
+  background: color-mix(in oklab, var(--color-danger-strong) 24%, transparent);
+  border: 1px solid color-mix(in oklab, var(--color-danger-strong) 55%, transparent);
 }
 
 .ann-highlight-rect--CLARIFY {
-  background: rgba(245, 158, 11, 0.26);
-  border: 1px solid rgba(217, 119, 6, 0.55);
+  background: color-mix(in oklab, var(--color-accent-amber) 36%, transparent);
+  border: 1px solid color-mix(in oklab, var(--color-academic-amber) 55%, transparent);
 }
 
 .ann-highlight-rect--SUGGESTION {
-  background: rgba(59, 130, 246, 0.22);
-  border: 1px solid rgba(37, 99, 235, 0.55);
+  background: color-mix(in oklab, var(--color-primary) 22%, transparent);
+  border: 1px solid color-mix(in oklab, var(--color-primary) 55%, transparent);
 }
 
 .ann-highlight-rect--DRAFT {
@@ -140,13 +140,13 @@
 
 .ann-highlight-rect--active,
 .ann-highlight-rect--pulse {
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.65);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 65%, transparent);
   z-index: 25;
 }
 
 @keyframes annPulseKeyframes {
-  0%, 100% { box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.9); }
-  50% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0.25); }
+  0%, 100% { box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-danger-strong) 90%, transparent); }
+  50% { box-shadow: 0 0 0 7px color-mix(in oklab, var(--color-danger-strong) 25%, transparent); }
 }
 
 .ann-highlight-rect--pulse {

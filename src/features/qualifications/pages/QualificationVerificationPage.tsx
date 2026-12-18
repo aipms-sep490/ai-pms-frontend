@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Button } from '../../../components/ui/Button'
 import { FilterToolbar, type ActiveFilterChip } from '../../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { ListLoading } from '../../../components/ui/ListLoading'
 import { Pagination } from '../../../components/ui/Pagination'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
@@ -127,7 +128,7 @@ export function QualificationVerificationPage({ embedded = false }: { embedded?:
           <Button variant="secondary" size="sm" icon="upload_file" onClick={() => setImportOpen(true)} disabled={pendingId !== null}>
             Nhập danh sách đủ điều kiện
           </Button>
-          {embedded && <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" onClick={() => void queue.refresh()} disabled={queue.loading || pendingId !== null} />}
+          {embedded && <IconActionButton bordered icon="refresh" label="Tải lại" onClick={() => void queue.refresh()} disabled={queue.loading || pendingId !== null} />}
         </div>
       }
       activeChips={activeChips}
@@ -211,7 +212,7 @@ export function QualificationVerificationPage({ embedded = false }: { embedded?:
     )}
   </>
   if (embedded) return <div className="space-y-4">{body}</div>
-  return <WorkspacePage title="Xác minh điều kiện tham gia đồ án" eyebrow="Điều kiện tham gia" description="Kiểm tra hồ sơ đào tạo và thông tin chứng chỉ của sinh viên thuộc bộ môn trước khi đăng ký đồ án." action={<Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" onClick={() => void queue.refresh()} disabled={queue.loading || pendingId !== null} />}>
+  return <WorkspacePage title="Xác minh điều kiện tham gia đồ án" eyebrow="Điều kiện tham gia" description="Kiểm tra hồ sơ đào tạo và thông tin chứng chỉ của sinh viên thuộc bộ môn trước khi đăng ký đồ án." action={<IconActionButton bordered icon="refresh" label="Tải lại" onClick={() => void queue.refresh()} disabled={queue.loading || pendingId !== null} />}>
     {body}
   </WorkspacePage>
 }

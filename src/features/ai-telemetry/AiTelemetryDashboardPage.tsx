@@ -209,18 +209,17 @@ export function AiTelemetryDashboardPage() {
   return (
     <div className="ai-telemetry-page space-y-6">
       {confirmationDialog}
-      <header className="ui-command-hero flex flex-wrap items-start justify-between gap-4 p-6">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-            <span className="ui-code-pill">AI &amp; Học máy</span>
-            <span>Hybrid RAG · ONNX Ensemble</span>
+      <header className="ui-canvas-header">
+        <div className="ui-canvas-header__left">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="ui-canvas-header__title">Giám sát Chất lượng Mô hình AI</h1>
+            <span className="ui-code-pill">Hybrid RAG · ONNX Ensemble</span>
           </div>
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-ink">Giám sát Chất lượng Mô hình AI</h1>
-          <p className="max-w-3xl text-sm leading-relaxed text-ink-soft">
+          <p className="max-w-3xl text-sm leading-relaxed text-ink-muted">
             Theo dõi hiệu năng vận hành thực tế của Hybrid RAG, mô hình dự báo rủi ro tiến độ (ONNX Ensemble), độ phủ vector embedding và kết quả các cổng kiểm định chất lượng.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="ui-canvas-header__actions">
           <div className="ws-toolbar__segments" role="group" aria-label="Khung thời gian thống kê">
             {WINDOWS.map(d => (
               <button
@@ -228,16 +227,16 @@ export function AiTelemetryDashboardPage() {
                 type="button"
                 aria-pressed={windowDays === d}
                 onClick={() => handleWindowChange(d)}
-                className="ws-toolbar__segment !min-h-9 !px-3"
+                className="ws-toolbar__segment"
               >
                 {d === 365 ? 'Toàn thời gian' : `${d} ngày`}
               </button>
             ))}
           </div>
-          <IconActionButton icon="refresh" label="Làm mới" loading={loading} bordered onClick={triggerReload} />
           <Button variant="primary" onClick={() => void handleReindex()} disabled={reindexing}>
             {reindexing ? 'Đang re-index…' : 'Re-index Vector RAG'}
           </Button>
+          <IconActionButton icon="refresh" label="Làm mới" loading={loading} bordered onClick={triggerReload} />
         </div>
       </header>
 

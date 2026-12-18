@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactElement, type ReactNode } from 'react'
+import { cloneElement, createContext, useCallback, useContext, useState, type ReactElement, type ReactNode } from 'react'
 import * as Tooltip from '@radix-ui/react-tooltip'
 
 const InstantTooltipProviderContext = createContext(false)
@@ -29,7 +29,10 @@ export interface InstantTooltipProps {
 
 /**
  * Crisp instant light-mode tooltip powered by @radix-ui/react-tooltip.
- * Safely degrades to plain children when rendered outside AppLayout (e.g., isolated unit tests).
+ * - Portals into the closest open `<dialog>` when rendered inside a native top-layer modal,
+ *   preventing tooltips from hiding behind `dialog::backdrop`.
+ * - Strips native `title` attribute on the trigger when active to eliminate double OS + Radix tooltips.
+ * - Safely degrades to plain children when rendered outside AppLayout (e.g., isolated unit tests).
  */
 export function InstantTooltip({
   content,
@@ -39,14 +42,29 @@ export function InstantTooltip({
   disabled = false,
 }: InstantTooltipProps) {
   const hasProvider = useContext(InstantTooltipProviderContext)
-  if (!hasProvider || disabled || !content.trim()) {
+  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null)
+
+  const syncPortalContainer = useCallback((el: HTMLElement | null) => {
+    const openDialog = el?.closest('dialog[open]') as HTMLElement | null
+    setPortalContainer((prev) => (prev === openDialog ? prev : openDialog))
+  }, [])
+
+  if (!hasProvider || typeof ResizeObserver === 'undefined' || disabled || !content.trim()) {
     return children
   }
 
+  const triggerChild = cloneElement(children as ReactElement<{ title?: string }>, { title: undefined })
+
   return (
     <Tooltip.Root>
-      <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
-      <Tooltip.Portal>
+      <Tooltip.Trigger
+        asChild
+        onPointerEnter={(event) => syncPortalContainer(event.currentTarget)}
+        onFocus={(event) => syncPortalContainer(event.currentTarget)}
+      >
+        {triggerChild}
+      </Tooltip.Trigger>
+      <Tooltip.Portal container={portalContainer ?? undefined}>
         <Tooltip.Content
           side={side}
           sideOffset={sideOffset}

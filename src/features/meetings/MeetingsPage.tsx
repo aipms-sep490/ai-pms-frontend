@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
 import { IconActionButton } from '../../components/ui/IconActionButton'
+import { DatePicker } from '../../components/ui/DatePicker'
 import { FilterToolbar } from '../../components/ui/FilterToolbar'
 import { StatTileRow } from '../../components/ui/StatTileRow'
 import type { FilterChipItem } from '../../components/ui/FilterChips'
@@ -140,6 +141,12 @@ function MeetingList() {
       backTo={actor === 'student' ? undefined : `${routeBase}/workspace`}
       action={
         <div className="flex flex-wrap items-center gap-2">
+          {canSchedule && (
+            <Link className="mtg-button" to={`${routeBase}/meetings/new`}>
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+              <span>Lên lịch họp</span>
+            </Link>
+          )}
           <IconActionButton
             icon="refresh"
             label="Làm mới"
@@ -147,12 +154,6 @@ function MeetingList() {
             disabled={loading}
             onClick={() => setRevision(v => v + 1)}
           />
-          {canSchedule && (
-            <Link className="mtg-button" to={`${routeBase}/meetings/new`}>
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
-              <span>Lên lịch họp</span>
-            </Link>
-          )}
         </div>
       }
     >
@@ -225,10 +226,10 @@ function MeetingList() {
           advancedControls={
             <>
               <label>Từ ngày
-                <input type="date" aria-label="Từ ngày" value={from} onChange={(e) => updateParam('from', e.target.value)} />
+                <DatePicker aria-label="Từ ngày" value={from} max={to || undefined} onChange={(val) => updateParam('from', val)} />
               </label>
               <label>Đến ngày
-                <input type="date" aria-label="Đến ngày" min={from || undefined} value={to} onChange={(e) => updateParam('to', e.target.value)} />
+                <DatePicker aria-label="Đến ngày" min={from || undefined} value={to} onChange={(val) => updateParam('to', val)} />
               </label>
             </>
           }

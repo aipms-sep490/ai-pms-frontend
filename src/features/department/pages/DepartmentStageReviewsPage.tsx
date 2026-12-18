@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { EmbeddedWorkspaceProvider } from '../../../components/ui/EmbeddedWorkspaceContext'
 import { EntitySearchSelect, type EntitySearchOption } from '../../../components/ui/EntitySearchSelect'
+import { DateTimePicker } from '../../../components/ui/DateTimePicker'
 import { InlineAlert } from '../../../components/ui/InlineAlert'
 import { ListLoading } from '../../../components/ui/ListLoading'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
@@ -466,21 +467,21 @@ export function DepartmentStageReviewsPage() {
                 </label>
                 <label className="grid gap-1 text-xs font-medium text-ink">
                   <span>Bắt đầu (Giờ Việt Nam) <span className="text-status-error-text" aria-hidden="true">*</span></span>
-                  <input
-                    type="datetime-local"
+                  <DateTimePicker
+                    disablePast
                     value={scheduledStartAt}
-                    onChange={(e) => setScheduledStartAt(e.target.value)}
-                    className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                    max={scheduledEndAt || undefined}
+                    onChange={setScheduledStartAt}
                     required
                   />
                 </label>
                 <label className="grid gap-1 text-xs font-medium text-ink">
                   <span>Kết thúc (Giờ Việt Nam) <span className="text-status-error-text" aria-hidden="true">*</span></span>
-                  <input
-                    type="datetime-local"
+                  <DateTimePicker
+                    disablePast
                     value={scheduledEndAt}
-                    onChange={(e) => setScheduledEndAt(e.target.value)}
-                    className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                    min={scheduledStartAt || undefined}
+                    onChange={setScheduledEndAt}
                     required
                   />
                 </label>
@@ -605,11 +606,10 @@ export function DepartmentStageReviewsPage() {
                 </label>
                 <label className="grid gap-1 text-xs font-medium text-ink">
                   Khung giờ bắt đầu (tùy chọn)
-                  <input
-                    type="datetime-local"
+                  <DateTimePicker
+                    disablePast
                     value={autoStartAt}
-                    onChange={(e) => setAutoStartAt(e.target.value)}
-                    className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                    onChange={setAutoStartAt}
                   />
                 </label>
                 <label className="grid gap-1 text-xs font-medium text-ink">

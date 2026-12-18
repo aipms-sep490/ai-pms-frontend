@@ -129,7 +129,7 @@ describe('StudentProfileTeamPage (V7 Header, Inline Refresh & Compact Topics Bar
     expect(refreshAll).toHaveBeenCalledTimes(1)
   })
 
-  it('replaces both bulky notice boxes in Đề tài & Kỳ đăng ký with a compact inline badge and inline propose button', () => {
+  it('hides the propose-topic action when the project is already active (read-only lookup mode)', () => {
     render(
       <MemoryRouter initialEntries={['/project/profile-team?tab=topics-periods']}>
         <StudentProfileTeamPage />
@@ -142,16 +142,33 @@ describe('StudentProfileTeamPage (V7 Header, Inline Refresh & Compact Topics Bar
     // Header Refresh button is scoped to lifecycle tab so non-lifecycle tabs never show a deceptive stale refresh
     expect(screen.queryByRole('button', { name: 'Làm mới' })).toBeNull()
 
-    // Compact inline read-only pill & single inline Đề xuất đề tài riêng button on the same toolbar
+    // Compact inline read-only pill is shown and proposing a new custom topic is hidden
     expect(screen.getByText('Chỉ xem · Tra cứu')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Đề xuất đề tài riêng/ })).toBeNull()
+
+    // Sleek Topic Card footer shows department + compact detail button
+    expect(screen.getByText('Chi tiết')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Xem chi tiết' })).toBeTruthy()
+  })
+
+  it('shows the inline propose-topic action when the student does not yet have an active project', () => {
+    const current = journeyMock.useStudentJourney.mock.results[0]?.value ?? journeyMock.useStudentJourney()
+    journeyMock.useStudentJourney.mockReturnValue({
+      ...current,
+      project: null,
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/project/profile-team?tab=topics-periods']}>
+        <StudentProfileTeamPage />
+      </MemoryRouter>,
+    )
+
+    expect(screen.queryByText('Chỉ xem · Tra cứu')).toBeNull()
     const proposeButtons = screen.getAllByRole('button', { name: /Đề xuất đề tài riêng/ })
     expect(proposeButtons).toHaveLength(1)
 
     fireEvent.click(proposeButtons[0])
     expect(navigateMock).toHaveBeenCalledWith('/project/source')
-
-    // Sleek Topic Card footer shows department + compact detail button
-    expect(screen.getByText('Chi tiết')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Xem chi tiết' })).toBeTruthy()
   })
 })

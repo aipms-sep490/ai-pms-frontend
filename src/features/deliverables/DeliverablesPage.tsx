@@ -6,6 +6,7 @@ import { displayLabel } from '../../components/ui/display-label'
 import { DocumentPreviewModal, getFileCategory } from '../../components/ui/DocumentPreviewModal'
 import { useEmbeddedWorkspace } from '../../components/ui/EmbeddedWorkspaceContext'
 import { IconActionButton } from '../../components/ui/IconActionButton'
+import { DateTimePicker } from '../../components/ui/DateTimePicker'
 import { Modal } from '../../components/ui/Modal'
 import { ScanStatusBadge } from '../../components/ui/ScanStatusBadge'
 import * as api from '../../services/api/deliverables.api'
@@ -509,13 +510,6 @@ function DeliverablesView() {
             </p>
           </div>
           <div className="ui-canvas-header__actions">
-            <IconActionButton
-              icon="refresh"
-              label="Tải lại"
-              bordered
-              disabled={loading}
-              onClick={() => setRevision(v => v + 1)}
-            />
             {canCreateDeliverable && (
               <button
                 className="ex-button ex-button-primary deliv-primary-cta"
@@ -526,17 +520,17 @@ function DeliverablesView() {
                 <span>{actor === 'student' ? 'Tạo hạng mục nội bộ' : 'Tạo hạng mục'}</span>
               </button>
             )}
+            <IconActionButton
+              icon="refresh"
+              label="Tải lại"
+              bordered
+              disabled={loading}
+              onClick={() => setRevision(v => v + 1)}
+            />
           </div>
         </header>
       ) : (
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <IconActionButton
-            icon="refresh"
-            label="Tải lại"
-            bordered
-            disabled={loading}
-            onClick={() => setRevision(v => v + 1)}
-          />
           {canCreateDeliverable && (
             <button
               className="ex-button ex-button-primary deliv-primary-cta"
@@ -547,6 +541,13 @@ function DeliverablesView() {
               <span>{actor === 'student' ? 'Tạo hạng mục nội bộ' : 'Tạo hạng mục'}</span>
             </button>
           )}
+          <IconActionButton
+            icon="refresh"
+            label="Tải lại"
+            bordered
+            disabled={loading}
+            onClick={() => setRevision(v => v + 1)}
+          />
         </div>
       )}
 
@@ -1420,10 +1421,10 @@ function DefinitionForm({ item, majors, members, milestones, busy, fieldErrors, 
           <label className="ex-full">Mô tả<textarea name="description" maxLength={10000} rows={4} defaultValue={item?.description ?? ''} aria-invalid={fieldErrors?.description ? true : undefined} />{field('description')}</label>
           <label className="ex-full">
             Hạn nộp theo giờ Việt Nam
-            <input
+            <DateTimePicker
               name="dueAt"
-              type="datetime-local"
-              min={!item ? minDateTimeInput() : undefined}
+              disablePast
+              delegatePastValidation
               defaultValue={toDateTimeInput(item?.dueAt ?? null)}
               aria-invalid={fieldErrors?.dueAt ? true : undefined}
             />
@@ -1546,7 +1547,6 @@ function deliverableFileVisual(contentType?: string | null, fileName?: string | 
   return { icon: 'description', kind: 'doc' }
 }
 
-function minDateTimeInput() { return toDateTimeInput(new Date(Date.now() + 60_000).toISOString()) }
 function positivePage(value: string | null) { const parsed = Number(value ?? 1); return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1 }
 function toUtc(value: string): string | null { return value ? new Date(`${value}:00+07:00`).toISOString() : null }
 function toDateTimeInput(value: string | null) { if (!value) return ''; const date = new Date(utcTimestamp(value)); if (Number.isNaN(date.getTime())) return ''; return new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(date).replace(' ', 'T') }

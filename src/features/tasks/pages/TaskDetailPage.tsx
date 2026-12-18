@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { DateTimePicker } from '../../../components/ui/DateTimePicker'
 import { useExecutionAccess } from '../../execution/context/ExecutionAccessContext'
 import { ExecutionPage, ExConfirm, ExIcon, ExState } from '../../execution/execution-ui'
 import { dateTimeLabel, dependencyLabels, executionError, localDateTime, priorityLabels, taskTransitions, toUtcDateTime } from '../../execution/execution-utils'
@@ -132,7 +133,7 @@ function TaskDetail({ id }: { id: number }) {
   const saved = () => { setEditing(null); reload() }
   const parsedTitle = resolveTaskDisplayIdentity(task.title, task.taskCode, 'board')
   return <ExecutionPage title={parsedTitle.title} eyebrow={milestone?.title ?? project.code} backTo={taskListUrl}
-    action={<><IconActionButton bordered icon="refresh" label="Cập nhật" disabled={loading || mutation.busy} onClick={reload} />{canUpdate && <button type="button" className="ex-button" disabled={mutation.busy} onClick={() => { mutation.clear(); setEditing('content') }}><ExIcon name="edit" />Chỉnh sửa</button>}{mayDelete && <button type="button" className="ex-button border-status-error-border text-status-error-text hover:bg-status-error-bg" disabled={mutation.busy} onClick={() => { mutation.clear(); setDeleting(true) }}>Xóa công việc</button>}</>}>
+    action={<>{canUpdate && <button type="button" className="ex-button" disabled={mutation.busy} onClick={() => { mutation.clear(); setEditing('content') }}><ExIcon name="edit" />Chỉnh sửa</button>}{mayDelete && <button type="button" className="ex-button border-status-error-border text-status-error-text hover:bg-status-error-bg" disabled={mutation.busy} onClick={() => { mutation.clear(); setDeleting(true) }}>Xóa công việc</button>}<IconActionButton bordered icon="refresh" label="Cập nhật" disabled={loading || mutation.busy} onClick={reload} /></>}>
     <div className="td-page">
     <div className="ex-actions mb-5 flex flex-wrap items-center gap-2">
       {parsedTitle.code && <span className="ui-code-pill">{parsedTitle.code}</span>}
@@ -336,6 +337,9 @@ export function TaskContentEditor({
       .map((slug) => ({ slug, name: slug })),
   ]
 
+  const [startAtVal, setStartAtVal] = useState(() => localDateTime(task.startAt))
+  const [dueAtVal, setDueAtVal] = useState(() => localDateTime(task.dueAt))
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
@@ -399,8 +403,8 @@ export function TaskContentEditor({
             <label className="ex-full">Mô tả<textarea name="description" defaultValue={task.description ?? ''} rows={3} maxLength={10000} /></label>
             <label>Mốc đồ án<select name="milestoneId" value={selectedMilestoneId} onChange={event => setSelectedMilestoneId(Number(event.target.value))}>{timeline?.milestones.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
             <label>Mức ưu tiên<select name="priority" defaultValue={task.priority ?? 'MEDIUM'}>{Object.entries(priorityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-            <label>Bắt đầu dự kiến<input type="datetime-local" name="startAt" min={minDate ? `${minDate}T00:00` : undefined} max={maxDate ? `${maxDate}T23:59` : undefined} defaultValue={localDateTime(task.startAt)} /></label>
-            <label>Hạn hoàn thành<input type="datetime-local" name="dueAt" min={minDate ? `${minDate}T00:00` : undefined} max={maxDate ? `${maxDate}T23:59` : undefined} defaultValue={localDateTime(task.dueAt)} /></label>
+            <label>Bắt đầu dự kiến<DateTimePicker name="startAt" disablePast delegatePastValidation min={minDate ? `${minDate}T00:00` : undefined} max={dueAtVal || (maxDate ? `${maxDate}T23:59` : undefined)} value={startAtVal} onChange={setStartAtVal} /></label>
+            <label>Hạn hoàn thành<DateTimePicker name="dueAt" disablePast delegatePastValidation min={startAtVal || (minDate ? `${minDate}T00:00` : undefined)} max={maxDate ? `${maxDate}T23:59` : undefined} value={dueAtVal} onChange={setDueAtVal} /></label>
             <label>
               Sprint
               <select name="sprintId" value={sprintId} onChange={(e) => setSprintId(e.target.value)}>

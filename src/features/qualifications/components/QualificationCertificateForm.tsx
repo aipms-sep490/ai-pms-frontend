@@ -1,5 +1,7 @@
 import { getUploadPolicy, uploadPolicyLabel, validateUploadFile, type UploadPolicy } from '../../../services/api/upload-policies.api'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { DatePicker } from '../../../components/ui/DatePicker'
+import { todayVnIso } from '../../../components/ui/format'
 import { env } from '../../../app/config/env'
 import { services } from '../../../services/service-gateway'
 import { HttpError } from '../../../services/http/http-client'
@@ -19,6 +21,8 @@ export function QualificationCertificateForm({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [fileName, setFileName] = useState('Chưa chọn tệp')
+  const [issuedAt, setIssuedAt] = useState('')
+  const [expiresAt, setExpiresAt] = useState('')
   const [policy, setPolicy] = useState<UploadPolicy | null>(null)
   useEffect(() => { if (!env.isMockMode) void getUploadPolicy('STUDENT_QUALIFICATION').then(setPolicy).catch(() => {}) }, [])
   const pending = useRef(false)
@@ -46,6 +50,8 @@ export function QualificationCertificateForm({
         expiresAt: expires ? new Date(`${expires}T00:00:00+07:00`).toISOString() : undefined,
       })
       form.reset()
+      setIssuedAt('')
+      setExpiresAt('')
       setFileName('Chưa chọn tệp')
       onSubmitted(value)
     } catch (reason) { fail(uploadError(reason)) }
@@ -65,8 +71,8 @@ export function QualificationCertificateForm({
         </div>
       </div>
       <label className="text-sm font-medium text-ink-soft sm:col-span-2">Số chứng nhận (không bắt buộc)<input name="certificateNumber" maxLength={100} className={inputClass} /></label>
-      <label className="text-sm font-medium text-ink-soft">Ngày cấp (không bắt buộc)<input name="issuedAt" type="date" className={inputClass} /></label>
-      <label className="text-sm font-medium text-ink-soft">Ngày hết hạn (không bắt buộc)<input name="expiresAt" type="date" className={inputClass} /></label>
+      <label className="text-sm font-medium text-ink-soft">Ngày cấp (không bắt buộc)<DatePicker name="issuedAt" value={issuedAt} max={todayVnIso()} onChange={setIssuedAt} className="mt-1" /></label>
+      <label className="text-sm font-medium text-ink-soft">Ngày hết hạn (không bắt buộc)<DatePicker name="expiresAt" value={expiresAt} min={issuedAt || todayVnIso()} onChange={setExpiresAt} className="mt-1" /></label>
       <label className="flex min-h-11 items-center gap-3 text-sm text-ink sm:col-span-2"><input name="completed" type="checkbox" />Tôi đã hoàn thành đào tạo và gửi chứng nhận để xác minh.</label>
     </fieldset>
     <p id="certificate-error" ref={errorRef} tabIndex={-1} role={error ? 'alert' : undefined} className={error ? 'mt-2 rounded-lg border border-status-error-border bg-status-error-bg p-3 text-sm text-status-error-text' : 'mt-2 text-sm text-status-error-text'}>{error}</p>

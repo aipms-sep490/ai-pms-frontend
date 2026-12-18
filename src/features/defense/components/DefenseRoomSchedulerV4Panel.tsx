@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { DateTimePicker } from '../../../components/ui/DateTimePicker'
 import { InlineAlert } from '../../../components/ui/InlineAlert'
 import { displayLabel } from '../../../components/ui/display-label'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
@@ -99,11 +100,11 @@ export function DefenseRoomSchedulerV4Panel({
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-xs text-ink-soft">
           Mốc kết thúc cửa sổ bàn giao cuối kỳ (giờ Việt Nam)
-          <input
-            type="datetime-local"
-            className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm"
+          <DateTimePicker
+            disablePast
+            className="mt-1"
             value={localDateTime(coldEnd)}
-            onChange={e => setColdEnd(toUtcDateTime(e.target.value) ?? '')}
+            onChange={val => setColdEnd(toUtcDateTime(val) ?? '')}
           />
         </label>
         <label className="text-xs text-ink-soft">

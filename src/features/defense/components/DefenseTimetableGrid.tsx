@@ -1,4 +1,6 @@
 import React, { useState } from 'react'
+import { DatePicker } from '../../../components/ui/DatePicker'
+import { InstantTooltip } from '../../../components/ui/InstantTooltip'
 import { shiftIsoDate, todayVnIso } from '../../../components/ui/format'
 import type { DefenseSession } from '../defense-types'
 
@@ -123,29 +125,34 @@ export const DefenseTimetableGrid: React.FC<DefenseTimetableGridProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-hairline bg-card p-4 shadow-xs">
         {/* Date Navigator */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex min-h-11 items-center rounded-lg border border-hairline bg-canvas p-1 text-xs">
-            <button
-              type="button"
-              onClick={handlePrevDay}
-              className="rounded p-1.5 text-ink-muted transition-colors hover:bg-card hover:text-ink"
-              title="Ngày trước"
-            >
-              ◀
-            </button>
-            <input
-              type="date"
+          <div className="flex min-h-11 items-center gap-1 rounded-lg border border-hairline bg-canvas p-1 text-xs">
+            <InstantTooltip content="Ngày trước">
+              <button
+                type="button"
+                onClick={handlePrevDay}
+                aria-label="Ngày trước"
+                className="inline-flex h-8 w-8 items-center justify-center rounded text-ink-muted transition-colors hover:bg-card hover:text-ink"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_left</span>
+              </button>
+            </InstantTooltip>
+            <DatePicker
+              aria-label="Chọn ngày xem lịch"
               value={currentDate}
-              onChange={(e) => onDateChange?.(e.target.value)}
-              className="border-0 bg-transparent px-2 py-0.5 text-xs font-semibold text-ink focus:outline-none"
+              allowClear={false}
+              onChange={(val) => { if (val) onDateChange?.(val) }}
+              className="w-[152px]"
             />
-            <button
-              type="button"
-              onClick={handleNextDay}
-              className="rounded p-1.5 text-ink-muted transition-colors hover:bg-card hover:text-ink"
-              title="Ngày tiếp theo"
-            >
-              ▶
-            </button>
+            <InstantTooltip content="Ngày tiếp theo">
+              <button
+                type="button"
+                onClick={handleNextDay}
+                aria-label="Ngày tiếp theo"
+                className="inline-flex h-8 w-8 items-center justify-center rounded text-ink-muted transition-colors hover:bg-card hover:text-ink"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_right</span>
+              </button>
+            </InstantTooltip>
           </div>
           <button
             type="button"

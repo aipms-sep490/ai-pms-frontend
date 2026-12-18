@@ -5,7 +5,7 @@
 .meetings h1:not(.ui-canvas-header__title) { font-size: 24px; font-weight: 700; letter-spacing: -.025em; line-height: 1.25; overflow-wrap: anywhere; font-family: var(--font-heading); color: var(--color-ink); }
 .meetings h2 { font-size: 16px; font-weight: 700; color: var(--color-ink); }
 .meetings h3 { font-size: 16px; font-weight: 650; overflow-wrap: anywhere; color: var(--color-ink); }
-.meetings button, .meetings input, .meetings select, .meetings textarea { font: inherit; }
+:where(.meetings) :where(button, input, select, textarea) { font-family: inherit; }
 .meetings button, .meetings a { -webkit-tap-highlight-color: transparent; }
 .meetings :is(button, a, input, textarea):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .meetings select:not([multiple]):focus { border-color: var(--color-primary); outline: none; box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 16%, transparent); }

@@ -79,7 +79,7 @@
 .workspace-back-inline .material-symbols-outlined { font-size: 15px; transition: transform 150ms ease; }
 .workspace-back-inline:hover .material-symbols-outlined { transform: translateX(-2px); }
 
-/* 3. Compact 1-2 tier Workspace Heading + (?) Help Tooltip */
+/* 3. Compact 1-2 tier Workspace Heading */
 .workspace-heading {
   display: flex;
   flex-wrap: wrap;
@@ -93,7 +93,7 @@
 }
 .workspace-page.academic-page > .workspace-heading,
 .workspace-page.governance-page > .workspace-heading { margin-bottom: 0; }
-.workspace-heading-copy { min-width: 0; flex: 1; }
+.workspace-heading-copy { min-width: 0; flex: 1 1 320px; }
 .workspace-heading-title-row {
   display: flex;
   flex-wrap: wrap;
@@ -124,76 +124,22 @@
   font-size: 12px;
   font-weight: 700;
 }
-.workspace-page .workspace-heading-copy > p {
-  max-width: 72ch;
+.workspace-page .workspace-heading-copy > p,
+.workspace-heading-subtitle {
+  max-width: 76ch;
   margin: 4px 0 0;
   color: var(--color-ink-muted);
-  font-size: 14px;
+  font-size: 13.5px;
   line-height: 1.5;
 }
 .workspace-heading-actions {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
+  margin-left: auto;
   flex-shrink: 0;
-}
-.workspace-context-detail {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 9px;
-  border-radius: 999px;
-  border: 1px solid var(--color-hairline);
-  background: var(--color-subtle);
-  color: var(--color-ink-soft);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-/* (?) Help Tooltip for long descriptions */
-.workspace-help-wrap {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-.workspace-help-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  border: 1px solid var(--color-control-border);
-  background: var(--color-card);
-  color: var(--color-ink-muted);
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1;
-  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
-}
-.workspace-help-btn:hover,
-.workspace-help-btn:focus-visible,
-.workspace-help-btn[aria-expanded='true'] {
-  border-color: var(--color-primary);
-  background: var(--color-primary-subtle);
-  color: var(--color-primary);
-  outline: none;
-}
-.workspace-help-popover {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  z-index: 35;
-  width: min(340px, calc(100vw - 48px));
-  padding: 12px 14px;
-  border: 1px solid var(--color-control-border);
-  border-radius: 10px;
-  background: var(--color-card);
-  color: var(--color-ink-soft);
-  font-size: 13px;
-  line-height: 1.55;
-  box-shadow: 0 12px 28px -12px color-mix(in oklab, var(--color-brand-navy) 24%, transparent);
 }
 
 /* 4. Single-elevation Hairline Surfaces (Version B — FPT Academic 02) */
@@ -547,7 +493,7 @@
 @media (max-width: 760px) {
   .workspace-page { --page-gutter: 16px; }
   .workspace-heading { flex-direction: column; align-items: stretch; gap: 12px; }
-  .workspace-heading-actions { max-width: 100%; }
+  .workspace-heading-actions { max-width: 100%; margin-left: 0; justify-content: flex-end; }
   .workspace-flat :is(.ex-detail-grid > div:first-child, .mtg-detail-grid > .mtg-stack:first-child, .report-main, .lifecycle-page) { padding: 18px; }
   .academic-node-tools, .academic-major .academic-node-tools { max-width: 100%; justify-content: start; }
   .major-list { padding-left: 12px; }

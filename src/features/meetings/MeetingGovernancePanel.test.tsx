@@ -176,15 +176,15 @@ afterEach(() => {
 })
 
 describe('MeetingGovernancePanel: Deadline Validation (ISSUE-02)', () => {
-  it('renders datetime-local input with min constraint', async () => {
+  it('renders custom Vietnamese DateTimePicker with min constraint', async () => {
     renderPanel()
     await screen.findByRole('heading', { name: 'Kết luận và công việc sau họp' })
 
     fireEvent.click(screen.getByRole('button', { name: 'Thêm công việc' }))
     const dueInput = screen.getByLabelText(/Hạn hoàn thành/) as HTMLInputElement
 
-    expect(dueInput.type).toBe('datetime-local')
-    expect(dueInput.min).toBe('2026-11-18T17:00')
+    expect(dueInput.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(dueInput.getAttribute('data-min')).toBe('2026-11-18T17:00')
   })
 
   it('rejects a past deadline with inline error and blocks submission', async () => {

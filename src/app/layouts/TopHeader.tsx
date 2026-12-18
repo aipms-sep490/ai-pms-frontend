@@ -332,7 +332,9 @@ export function TopHeader({
     : session?.user.fullName || 'Tài khoản'
 
   const teamMembers = role === 'student' && !pendingStudent ? (journey?.team?.members ?? []) : []
-  const avatarTones = ['', 'ui-avatar-dot--emerald', 'ui-avatar-dot--mkt', 'ui-avatar-dot--amber', ''] as const
+  const visibleHeaderMembers = teamMembers.slice(0, 5)
+  const overflowHeaderMembers = Math.max(0, teamMembers.length - 5)
+  const avatarTones = ['', 'ui-avatar-dot--emerald', 'ui-avatar-dot--mkt', 'ui-avatar-dot--amber', 'ui-avatar-dot--slate'] as const
 
   return (
     <header className="app-top-header sticky top-0 z-30 px-3 sm:px-5 md:px-6 flex items-center justify-between gap-4">
@@ -360,7 +362,6 @@ export function TopHeader({
                 aria-label={isSidebarCollapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
                 aria-expanded={!isSidebarCollapsed}
                 aria-controls="main-sidebar"
-                title={isSidebarCollapsed ? 'Mở rộng thanh điều hướng (Ctrl+B)' : 'Thu gọn thanh điều hướng (Ctrl+B)'}
                 className="hidden lg:inline-flex min-h-9 min-w-9 h-9 w-9 items-center justify-center rounded-xl text-ink-muted transition-colors hover:bg-card hover:text-ink shrink-0"
               >
                 <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
@@ -411,14 +412,19 @@ export function TopHeader({
               aria-label={`Xem nhóm đồ án (${teamMembers.length} thành viên)`}
             >
               <span className="ui-avatar-stack" aria-hidden="true">
-                {teamMembers.slice(0, 3).map((member, index) => (
+                {visibleHeaderMembers.map((member, index) => (
                   <span
                     key={member.userId}
-                    className={`ui-avatar-dot ${avatarTones[index % avatarTones.length]}`}
+                    className={`ui-avatar-dot ${avatarTones[index % avatarTones.length]}`.trim()}
                   >
                     {getInitials(member.fullName)}
                   </span>
                 ))}
+                {overflowHeaderMembers > 0 && (
+                  <span className="ui-avatar-dot ui-avatar-dot--overflow">
+                    +{overflowHeaderMembers}
+                  </span>
+                )}
               </span>
               <span className="tabular-nums">{teamMembers.length}</span>
             </Link>
@@ -436,7 +442,6 @@ export function TopHeader({
               aria-expanded={portalsOpen}
               aria-controls="fptu-portals-popover"
               aria-label="Cổng FPTU"
-              title="Cổng FPTU (FLM · EduNext · FAP)"
               className={`ws-icon-btn ${portalsOpen ? 'bg-primary-subtle text-primary' : ''}`}
             >
               <span className="material-symbols-outlined" aria-hidden="true">school</span>
@@ -524,7 +529,6 @@ export function TopHeader({
             <Link
               to="/calendar"
               aria-label="Lịch tổng hợp"
-              title="Lịch tổng hợp"
               className="ws-icon-btn"
             >
               <span className="material-symbols-outlined" aria-hidden="true">calendar_month</span>
@@ -539,7 +543,6 @@ export function TopHeader({
               data-chat-trigger
               onClick={handleOpenChat}
               aria-label={chatUnread > 0 ? `Tin nhắn, ${chatUnread} chưa đọc` : 'Tin nhắn'}
-              title="Tin nhắn"
               className="ws-icon-btn"
             >
               <span className="material-symbols-outlined" aria-hidden="true">chat</span>
@@ -559,7 +562,6 @@ export function TopHeader({
               data-assistant-trigger
               onClick={handleOpenAssistant}
               aria-label="Trợ lý AI (Alt+A)"
-              title="Trợ lý AI (Alt+A)"
               className="ws-icon-btn text-assistant-primary"
             >
               <span className="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
@@ -570,24 +572,25 @@ export function TopHeader({
         <TourLauncher />
 
         <div className="relative" ref={notificationRef}>
-          <button
-            ref={notificationTriggerRef}
-            type="button"
-            data-tour={TOUR_ANCHOR.notifications}
-            onClick={toggleNotifications}
-            aria-expanded={notificationOpen}
-            aria-controls="notification-preview"
-            title="Thông báo"
-            aria-label={unreadCount === null ? 'Mở thông báo học vụ' : `Mở thông báo học vụ, ${unreadCount} chưa đọc${unreadStale ? ', đang chờ đồng bộ' : ''}`}
-            className="ws-icon-btn"
-          >
-            <span className="material-symbols-outlined shrink-0" aria-hidden="true">notifications</span>
-            {unreadCount !== null && unreadCount > 0 && (
-              <span aria-hidden="true" className="ws-icon-btn__badge">
-                {unreadCount > 99 ? '99+' : unreadCount}
-              </span>
-            )}
-          </button>
+          <InstantTooltip content="Thông báo">
+            <button
+              ref={notificationTriggerRef}
+              type="button"
+              data-tour={TOUR_ANCHOR.notifications}
+              onClick={toggleNotifications}
+              aria-expanded={notificationOpen}
+              aria-controls="notification-preview"
+              aria-label={unreadCount === null ? 'Mở thông báo học vụ' : `Mở thông báo học vụ, ${unreadCount} chưa đọc${unreadStale ? ', đang chờ đồng bộ' : ''}`}
+              className="ws-icon-btn"
+            >
+              <span className="material-symbols-outlined shrink-0" aria-hidden="true">notifications</span>
+              {unreadCount !== null && unreadCount > 0 && (
+                <span aria-hidden="true" className="ws-icon-btn__badge">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
+            </button>
+          </InstantTooltip>
           {notificationOpen && (
             <section id="notification-preview" aria-label="Thông báo mới" className="notification-popover">
               <div className="notification-popover-header">
@@ -605,25 +608,27 @@ export function TopHeader({
                   </span>
                 </div>
                 <div className="notification-popover-actions">
-                  <button
-                    type="button"
-                    className="notification-icon-btn"
-                    aria-label="Làm mới"
-                    title="Làm mới"
-                    disabled={previewLoading || previewBusy}
-                    onClick={() => { emitNotificationsChanged(); void loadPreview(previewFilter) }}
-                  >
-                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">refresh</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="notification-icon-btn"
-                    aria-label="Đóng bảng thông báo"
-                    title="Đóng (Esc)"
-                    onClick={() => { setNotificationOpen(false); notificationTriggerRef.current?.focus() }}
-                  >
-                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
-                  </button>
+                  <InstantTooltip content="Làm mới">
+                    <button
+                      type="button"
+                      className="notification-icon-btn"
+                      aria-label="Làm mới"
+                      disabled={previewLoading || previewBusy}
+                      onClick={() => { emitNotificationsChanged(); void loadPreview(previewFilter) }}
+                    >
+                      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">refresh</span>
+                    </button>
+                  </InstantTooltip>
+                  <InstantTooltip content="Đóng (Esc)">
+                    <button
+                      type="button"
+                      className="notification-icon-btn"
+                      aria-label="Đóng bảng thông báo"
+                      onClick={() => { setNotificationOpen(false); notificationTriggerRef.current?.focus() }}
+                    >
+                      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+                    </button>
+                  </InstantTooltip>
                 </div>
               </div>
               <div className="notification-toolbar">

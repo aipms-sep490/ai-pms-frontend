@@ -1,4 +1,6 @@
 import React, { useState } from 'react'
+import { DatePicker } from '../../../components/ui/DatePicker'
+import { todayVnIso } from '../../../components/ui/format'
 import type { DefenseSessionExtended, RoomInfo } from './DefenseTimetableGrid'
 import { DEFENSE_OFFICE_SLOTS } from './DefenseTimetableGrid'
 
@@ -17,7 +19,7 @@ export const RescheduleRequestModal: React.FC<RescheduleRequestModalProps> = ({
   onClose,
   onSubmitSuccess,
 }) => {
-  const [newDate, setNewDate] = useState('2026-11-22')
+  const [newDate, setNewDate] = useState(() => todayVnIso(1))
   const [newSlotNumber, setNewSlotNumber] = useState<number>(2)
   const [targetRoomId, setTargetRoomId] = useState<string>('')
   const [reasonCategory, setReasonCategory] = useState('FACILITY_ISSUE')
@@ -91,14 +93,15 @@ export const RescheduleRequestModal: React.FC<RescheduleRequestModalProps> = ({
           {/* 2. Target Date & Slot */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="font-semibold text-ink">Ngày mong muốn đổi sang *</label>
-              <input
-                type="date"
-                required
-                value={newDate}
-                onChange={(e) => setNewDate(e.target.value)}
-                className="mt-1 block min-h-11 w-full rounded-lg border border-hairline bg-card px-3 py-2 text-xs text-ink focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              />
+              <label className="font-semibold text-ink">Ngày mong muốn đổi sang *
+                <DatePicker
+                  disablePast
+                  required
+                  value={newDate}
+                  onChange={setNewDate}
+                  className="mt-1"
+                />
+              </label>
             </div>
 
             <div>

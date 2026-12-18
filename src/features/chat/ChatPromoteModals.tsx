@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
+import { DateTimePicker } from '../../components/ui/DateTimePicker'
 import { InlineAlert } from '../../components/ui/InlineAlert'
 import { Modal } from '../../components/ui/Modal'
 import { StatusBadge } from '../../components/ui/StatusBadge'
@@ -168,11 +169,10 @@ export function ChatPromoteTaskModal({
 
           <label className="block space-y-1 text-xs font-semibold text-ink">
             <span>Hạn hoàn thành</span>
-            <input
-              type="datetime-local"
+            <DateTimePicker
+              disablePast
               value={dueAt}
-              onChange={e => setDueAt(e.target.value)}
-              className="w-full rounded-lg border border-hairline bg-card px-3 py-2 text-sm font-normal text-ink"
+              onChange={setDueAt}
             />
           </label>
         </div>

@@ -4,6 +4,7 @@ import { BackLink } from '../../components/ui/BackLink'
 import { DocumentPreviewModal, getFileCategory } from '../../components/ui/DocumentPreviewModal'
 import { useEmbeddedWorkspace } from '../../components/ui/EmbeddedWorkspaceContext'
 import { IconActionButton } from '../../components/ui/IconActionButton'
+import { DatePicker } from '../../components/ui/DatePicker'
 import { ListLoading } from '../../components/ui/ListLoading'
 import { Modal } from '../../components/ui/Modal'
 import { Pagination } from '../../components/ui/Pagination'
@@ -481,13 +482,6 @@ export function ProjectFilesPage() {
             </p>
           </div>
           <div className="ui-canvas-header__actions">
-            <IconActionButton
-              icon="refresh"
-              label="Tải lại"
-              bordered
-              disabled={loading}
-              onClick={() => void load()}
-            />
             {canUpload && (
               <button
                 type="button"
@@ -498,17 +492,17 @@ export function ProjectFilesPage() {
                 <span>Tải tệp lên</span>
               </button>
             )}
+            <IconActionButton
+              icon="refresh"
+              label="Tải lại"
+              bordered
+              disabled={loading}
+              onClick={() => void load()}
+            />
           </div>
         </header>
       ) : (
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <IconActionButton
-            icon="refresh"
-            label="Tải lại"
-            bordered
-            disabled={loading}
-            onClick={() => void load()}
-          />
           {canUpload && (
             <button
               type="button"
@@ -519,6 +513,13 @@ export function ProjectFilesPage() {
               <span>Tải tệp lên</span>
             </button>
           )}
+          <IconActionButton
+            icon="refresh"
+            label="Tải lại"
+            bordered
+            disabled={loading}
+            onClick={() => void load()}
+          />
         </div>
       )}
 
@@ -698,20 +699,20 @@ export function ProjectFilesPage() {
             )}
             <label className="pf-advanced-field">
               <span>Từ ngày</span>
-              <input
-                type="date"
+              <DatePicker
                 aria-label="Từ ngày"
                 value={fromDate}
-                onChange={e => updateDateRange(e.target.value, toDate)}
+                max={toDate || undefined}
+                onChange={val => updateDateRange(val, toDate)}
               />
             </label>
             <label className="pf-advanced-field">
               <span>Đến hết ngày</span>
-              <input
-                type="date"
+              <DatePicker
                 aria-label="Đến hết ngày"
                 value={toDate}
-                onChange={e => updateDateRange(fromDate, e.target.value)}
+                min={fromDate || undefined}
+                onChange={val => updateDateRange(fromDate, val)}
               />
             </label>
           </div>

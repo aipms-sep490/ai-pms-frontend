@@ -413,11 +413,10 @@ export function ProjectPeerContributionPage() {
       {confirmationDialog}
       <header className="ui-canvas-header">
         <div className="ui-canvas-header__left">
-          <div className="ui-canvas-header__meta">
-            <span>Đánh giá mức độ đóng góp giữa các thành viên trong nhóm</span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="ui-canvas-header__title">Đánh giá chéo thành viên</h1>
             {currentRound && <StatusBadge tone={currentRound.status === 'CLOSED' || currentRound.status === 'CLOSED_BY_OVERRIDE' || currentRound.status === 'EXEMPT' ? 'success' : currentRound.status === 'OPEN' ? 'info' : 'neutral'} label={currentStatusLabel} />}
           </div>
-          <h1 className="ui-canvas-header__title">Đánh giá chéo thành viên</h1>
           <p className="text-sm text-ink-muted">
             {mine?.submission?.affectsOfficialResult === false
               ? 'Đánh giá mức độ đóng góp giữa các thành viên trong nhóm bằng quỹ 100 điểm, bình chọn 1 thành viên tiêu biểu (Champion) và đối chiếu minh chứng hệ thống (chỉ tham khảo nội bộ, không ảnh hưởng điểm học phần).'

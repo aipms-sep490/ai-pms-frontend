@@ -51,8 +51,12 @@ describe('projectDisplayTitle utilities', () => {
 
   it('filters trivial decision echoes and placeholder notes cleanly', () => {
     expect(normalizeSubstantiveNote('đạt')).toBeNull()
-    expect(normalizeSubstantiveNote('Đạt')).toBeNull()
+    expect(normalizeSubstantiveNote('dạt')).toBeNull()
+    expect(normalizeSubstantiveNote('Đạt.')).toBeNull()
+    expect(normalizeSubstantiveNote('tốt')).toBeNull()
+    expect(normalizeSubstantiveNote('đạt yêu cầu')).toBeNull()
     expect(normalizeSubstantiveNote('1')).toBeNull()
+    expect(normalizeSubstantiveNote('cần bổ sung phụ lục kiểm thử tải')).toBe('Cần bổ sung phụ lục kiểm thử tải')
     expect(normalizeSubstantiveNote('Cần bổ sung phụ lục kiểm thử tải')).toBe('Cần bổ sung phụ lục kiểm thử tải')
   })
 })

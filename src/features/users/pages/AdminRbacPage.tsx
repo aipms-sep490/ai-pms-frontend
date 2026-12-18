@@ -176,17 +176,15 @@ export function AdminRbacPage() {
     <div className="workspace-page admin-workspace" aria-labelledby="rbac-title">
       <header className="ui-canvas-header">
         <div className="ui-canvas-header__left">
-          <div className="workspace-context">
+          <div className="workspace-heading-title-row">
             <BackLink className="workspace-back-inline" fallback="/admin/access">
               <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
               <span>Về tổng quan</span>
             </BackLink>
-            <span className="workspace-context-sep" aria-hidden="true" />
-            <span className="ui-code-pill">Phân quyền nền tảng</span>
+            <h1 id="rbac-title" className="ui-canvas-header__title">
+              Vai trò và quyền truy cập
+            </h1>
           </div>
-          <h1 id="rbac-title" className="ui-canvas-header__title">
-            Vai trò và quyền truy cập
-          </h1>
           <p className="m-0 max-w-2xl text-sm text-ink-muted">
             {canEdit ? 'Quản lý quyền truy cập của từng vai trò.' : 'Xem quyền truy cập của từng vai trò (chỉ đọc).'} Phân công trong đồ án được quản lý ở không gian học vụ.
           </p>

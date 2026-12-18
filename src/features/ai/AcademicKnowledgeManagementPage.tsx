@@ -8,9 +8,10 @@ import * as knowledge from './academic-knowledge-api'
 import type { Department } from '../academic/types/academic.types'
 import { useAuthSession } from '../auth/context/useAuthSession'
 import { useActionConfirmation } from '../../components/ui/useActionConfirmation'
-import { Button } from '../../components/ui/Button'
 import { ConfigModeFrame } from '../../components/ui/ConfigModeFrame'
+import { DateTimePicker } from '../../components/ui/DateTimePicker'
 import { FilterToolbar, type ActiveFilterChip } from '../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import { Modal } from '../../components/ui/Modal'
 import { Pagination } from '../../components/ui/Pagination'
 import { StatTileRow } from '../../components/ui/StatTileRow'
@@ -253,7 +254,7 @@ export function AcademicKnowledgeManagementPage() {
       <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-heading text-lg font-semibold text-ink">Tài liệu trong phạm vi quản lý</h2>
-          <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại danh sách" disabled={busy} onClick={() => setReload(value => value + 1)} />
+          <IconActionButton bordered icon="refresh" label="Tải lại danh sách" disabled={busy} onClick={() => setReload(value => value + 1)} />
         </div>
         {ready && (
           <FilterToolbar
@@ -451,7 +452,7 @@ export function AcademicKnowledgeManagementPage() {
               <label className="text-sm text-ink">Kỳ áp dụng<select required={!departmentId} value={semesterId} onChange={e => { setSemesterId(e.target.value); setPeriodId('') }} className={field}><option value="">{departmentId ? 'Mọi kỳ trong khoa' : 'Chọn kỳ để xác định trường'}</option>{semesters.filter(s => !dep || s.organizationId === dep.organizationId).map(s => <option key={s.id} value={s.id}>{s.name} · {s.organizationName}</option>)}</select></label>
               <label className="text-sm text-ink md:col-span-2">Đợt đồ án<select disabled={!semesterId} value={periodId} onChange={e => setPeriodId(e.target.value)} className={field}><option value="">Mọi đợt trong kỳ</option>{periods.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
             </div>}
-            <div className="grid gap-3 sm:grid-cols-3"><label className="text-sm text-ink">Phiên bản<input aria-label="Phiên bản" {...invalid('version')} required maxLength={64} value={version} onChange={e => setVersion(e.target.value)} className={field} />{fieldError('version')}</label><label className="text-sm text-ink">Hiệu lực từ (giờ Việt Nam)<input aria-label="Hiệu lực từ (giờ Việt Nam)" {...invalid('effectiveFrom')} type="datetime-local" value={from} onChange={e => setFrom(e.target.value)} className={field} />{fieldError('effectiveFrom')}</label><label className="text-sm text-ink">Hết hiệu lực (giờ Việt Nam)<input aria-label="Hết hiệu lực (giờ Việt Nam)" {...invalid('effectiveTo')} type="datetime-local" value={to} onChange={e => setTo(e.target.value)} className={field} />{fieldError('effectiveTo')}</label></div>
+            <div className="grid gap-3 sm:grid-cols-3"><label className="text-sm text-ink">Phiên bản<input aria-label="Phiên bản" {...invalid('version')} required maxLength={64} value={version} onChange={e => setVersion(e.target.value)} className={field} />{fieldError('version')}</label><label className="text-sm text-ink">Hiệu lực từ (giờ Việt Nam)<DateTimePicker aria-label="Hiệu lực từ (giờ Việt Nam)" {...invalid('effectiveFrom')} disablePast delegatePastValidation value={from} max={to || undefined} onChange={setFrom} className="mt-1" />{fieldError('effectiveFrom')}</label><label className="text-sm text-ink">Hết hiệu lực (giờ Việt Nam)<DateTimePicker aria-label="Hết hiệu lực (giờ Việt Nam)" {...invalid('effectiveTo')} disablePast delegatePastValidation value={to} min={from || undefined} onChange={setTo} className="mt-1" />{fieldError('effectiveTo')}</label></div>
             <label className="block text-sm text-ink">Nội dung tài liệu<textarea aria-label="Nội dung tài liệu" {...invalid('content')} required maxLength={100000} value={content} onChange={e => { setContent(e.target.value); if (customChunks) setCustomChunks(null) }} rows={8} className={field} />{fieldError('content')}</label>
             {selected && <button type="button" className={button} onClick={() => { setSelected(null); setContent(''); setCustomChunks(null); setSourceFileName(null); setExtractPreview(null); setExtractError(null) }}>Hủy tạo phiên bản</button>}
             </fieldset>
