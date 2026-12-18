@@ -50,7 +50,7 @@ export function TaskReviewCallout({
 
   return (
     <section
-      aria-label="Khung nghiệm thu và chấm task"
+      aria-label="Khung nghiệm thu công việc"
       className="task-review-callout mb-5 rounded-[20px] border border-primary/25 bg-primary-subtle/55 p-5 shadow-[var(--studio-shadow-card)]"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--studio-border)] pb-3">
@@ -59,7 +59,7 @@ export function TaskReviewCallout({
             <span className="material-symbols-outlined text-base" aria-hidden="true">rate_review</span>
           </span>
           <div>
-            <h3 className="text-sm font-bold text-ink">Nghiệm thu công việc &amp; Chấm task</h3>
+            <h3 className="text-sm font-bold text-ink">Nghiệm thu công việc</h3>
             <p className="text-xs text-ink-muted">Giai đoạn kiểm tra chất lượng kết quả và minh chứng đã nộp</p>
           </div>
         </div>

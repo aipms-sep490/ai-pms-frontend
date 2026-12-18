@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { getTaskCriteria, replaceTaskCriteria, toggleTaskCriterion, type TaskCriteriaList } from '../task-criteria-api'
+import { Pagination } from '../../../components/ui/Pagination'
+import { useClientPagination } from '../../../components/ui/useClientPagination'
 import { HttpError } from '../../../services/http/http-client'
+import { getTaskCriteria, replaceTaskCriteria, toggleTaskCriterion, type TaskCriteriaList } from '../task-criteria-api'
 
 export function TaskCriteriaPanel({ taskId, revision = 0 }: { taskId: number; revision?: number }) {
   const [data, setData] = useState<TaskCriteriaList | null>(null)
@@ -13,7 +15,8 @@ export function TaskCriteriaPanel({ taskId, revision = 0 }: { taskId: number; re
 
   useEffect(() => {
     const controller = new AbortController()
-    setLoading(true); setError('')
+    setLoading(true)
+    setError('')
     getTaskCriteria(taskId, controller.signal)
       .then(result => {
         if (!controller.signal.aborted) {
@@ -23,18 +26,25 @@ export function TaskCriteriaPanel({ taskId, revision = 0 }: { taskId: number; re
       })
       .catch(reason => {
         if (!controller.signal.aborted) {
-          setError(reason instanceof HttpError && reason.status === 403
-            ? 'Bạn không có quyền xem tiêu chí công việc này.'
-            : 'Chưa tải được danh sách tiêu chí hoàn thành.')
+          setError(
+            reason instanceof HttpError && reason.status === 403
+              ? 'Bạn không có quyền xem tiêu chí công việc này.'
+              : 'Chưa tải được danh sách tiêu chí hoàn thành.',
+          )
         }
       })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
     return () => controller.abort()
   }, [taskId, revision, retryKey])
 
+  const pager = useClientPagination(data?.items ?? [], 8)
+
   const handleToggle = async (criterionId: number, nextCompleted: boolean) => {
     if (busy || !data?.canToggle) return
-    setBusy(true); setError('')
+    setBusy(true)
+    setError('')
     try {
       const updated = await toggleTaskCriterion(taskId, criterionId, nextCompleted)
       setData(updated)
@@ -49,14 +59,19 @@ export function TaskCriteriaPanel({ taskId, revision = 0 }: { taskId: number; re
     event.preventDefault()
     if (busy || !data?.canManage) return
     const titles = draftText.split('\n').map(line => line.trim()).filter(Boolean)
-    setBusy(true); setError('')
+    setBusy(true)
+    setError('')
     try {
       const updated = await replaceTaskCriteria(taskId, titles.map(title => ({ title })))
       setData(updated)
       setDraftText(updated.items.map(item => item.title).join('\n'))
       setEditing(false)
     } catch (reason) {
-      setError(reason instanceof HttpError && reason.message ? reason.message : 'Chưa lưu được danh sách tiêu chí. Nội dung nháp vẫn được giữ nguyên.')
+      setError(
+        reason instanceof HttpError && reason.message
+          ? reason.message
+          : 'Chưa lưu được danh sách tiêu chí. Nội dung nháp vẫn được giữ nguyên.',
+      )
     } finally {
       setBusy(false)
     }
@@ -72,7 +87,15 @@ export function TaskCriteriaPanel({ taskId, revision = 0 }: { taskId: number; re
           )}
         </div>
         {data?.canManage && !editing && (
-          <button type="button" className="ex-text-button" disabled={busy} onClick={() => { setDraftText(data.items.map(i => i.title).join('\n')); setEditing(true) }}>
+          <button
+            type="button"
+            className="ex-text-button"
+            disabled={busy}
+            onClick={() => {
+              setDraftText(data.items.map(i => i.title).join('\n'))
+              setEditing(true)
+            }}
+          >
             {data.totalCount > 0 ? 'Chỉnh sửa tiêu chí' : 'Thêm tiêu chí'}
           </button>
         )}
@@ -83,34 +106,67 @@ export function TaskCriteriaPanel({ taskId, revision = 0 }: { taskId: number; re
         {error && (
           <p role="alert" className="ex-notice ex-notice-error">
             {error}{' '}
-            {!data && <button type="button" className="underline" onClick={() => setRetryKey(v => v + 1)}>Thử lại</button>}
+            {!data && (
+              <button type="button" className="underline" onClick={() => setRetryKey(v => v + 1)}>
+                Thử lại
+              </button>
+            )}
           </p>
         )}
 
         {!loading && data && !editing && (
           data.items.length === 0 ? (
-            <p className="ex-muted">Chưa có tiêu chí nghiệm thu nào cho công việc này. Trưởng nhóm/GVHD có thể thêm thủ công hoặc dùng Trợ lý AI để tự động thiết lập.</p>
+            <p className="ex-muted">
+              Chưa có tiêu chí nghiệm thu nào cho công việc này. Trưởng nhóm hoặc GVHD có thể thêm thủ công hoặc dùng Trợ lý AI để tự động thiết lập.
+            </p>
           ) : (
-            <ul className="space-y-2">
-              {data.items.map(item => (
-                <li key={item.id} className="flex items-start gap-2.5 rounded-lg border border-hairline bg-canvas p-2.5 text-sm">
-                  <input
-                    type="checkbox"
-                    aria-label={item.title}
-                    checked={item.isCompleted}
-                    disabled={busy || !data.canToggle}
-                    onChange={e => void handleToggle(item.id, e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-primary"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <span className={item.isCompleted ? 'line-through text-ink-muted' : 'text-ink'}>{item.title}</span>
-                    {item.isCompleted && item.completedByName && (
-                      <p className="mt-0.5 text-xs text-ink-muted">Xác nhận bởi {item.completedByName}</p>
+            <div className="space-y-3">
+              <ul className="space-y-2">
+                {pager.paginatedItems.map(item => (
+                  <li
+                    key={item.id}
+                    className="flex items-start gap-2.5 rounded-xl border border-[var(--studio-border)] bg-[var(--studio-canvas)] p-3 text-sm"
+                  >
+                    {data.canToggle ? (
+                      <input
+                        type="checkbox"
+                        aria-label={item.title}
+                        checked={item.isCompleted}
+                        disabled={busy}
+                        onChange={e => void handleToggle(item.id, e.target.checked)}
+                        className="mt-0.5 h-4 w-4 accent-primary"
+                      />
+                    ) : (
+                      <span
+                        className={`material-symbols-outlined mt-0.5 text-[18px] shrink-0 ${
+                          item.isCompleted ? 'text-status-success-text' : 'text-ink-muted'
+                        }`}
+                        aria-label={item.isCompleted ? 'Đã đạt' : 'Chưa đạt'}
+                      >
+                        {item.isCompleted ? 'check_circle' : 'radio_button_unchecked'}
+                      </span>
                     )}
-                  </div>
-                </li>
-              ))}
-            </ul>
+                    <div className="min-w-0 flex-1">
+                      <span className={item.isCompleted ? 'line-through text-ink-muted' : 'text-ink'}>
+                        {item.title}
+                      </span>
+                      {item.isCompleted && item.completedByName && (
+                        <p className="mt-0.5 text-xs text-ink-muted">Xác nhận bởi {item.completedByName}</p>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {pager.showPagination && (
+                <Pagination
+                  page={pager.page}
+                  pages={pager.pages}
+                  total={pager.total}
+                  pageSize={pager.pageSize}
+                  onPage={pager.setPage}
+                />
+              )}
+            </div>
           )
         )}
 
@@ -123,12 +179,16 @@ export function TaskCriteriaPanel({ taskId, revision = 0 }: { taskId: number; re
                 value={draftText}
                 disabled={busy}
                 onChange={e => setDraftText(e.target.value)}
-                placeholder="Ví dụ:&#10;Hoàn thiện API và test unit&#10;Kiểm tra phân quyền cho các vai trò"
+                placeholder={'Ví dụ:\nHoàn thiện chức năng và kiểm thử đơn vị\nKiểm tra phân quyền cho các vai trò'}
               />
             </label>
             <div className="ex-form-footer">
-              <button type="button" className="ex-button" disabled={busy} onClick={() => setEditing(false)}>Hủy</button>
-              <button type="submit" className="ex-button ex-button-primary" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu tiêu chí'}</button>
+              <button type="button" className="ex-button" disabled={busy} onClick={() => setEditing(false)}>
+                Hủy
+              </button>
+              <button type="submit" className="ex-button ex-button-primary" disabled={busy}>
+                {busy ? 'Đang lưu…' : 'Lưu tiêu chí'}
+              </button>
             </div>
           </form>
         )}

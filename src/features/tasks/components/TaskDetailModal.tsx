@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Avatar } from '../../../components/ui/Avatar'
 import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { Modal } from '../../../components/ui/Modal'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
@@ -188,7 +189,7 @@ export function TaskDetailModal({
                   label={`Ưu tiên ${priorityLabels[task.priority ?? '']?.toLowerCase() ?? 'chưa chọn'}`}
                 />
                 {task.isCoreGateTask && (
-                  <StatusBadge tone="info" label="Việc lõi Chặng (không thể xóa)" />
+                  <StatusBadge tone="info" label="Việc bắt buộc theo Chặng (không thể xóa)" />
                 )}
               </>
             )}
@@ -234,7 +235,7 @@ export function TaskDetailModal({
         {task && deleting && mayDelete && (
           <ExConfirm
             title="Xóa công việc này?"
-            description="Công việc sẽ được chuyển sang trạng thái đã xóa (có thể hoàn tác trong 5 giây). Các công việc lõi Chặng, đã hoàn thành (DONE), thuộc Sprint đã đóng hoặc đã gắn minh chứng học thuật không thể xóa."
+            description="Công việc sẽ được chuyển sang trạng thái đã xóa (có thể hoàn tác trong 5 giây). Các công việc bắt buộc theo Chặng, đã hoàn thành, thuộc đợt đã đóng hoặc đã gắn minh chứng học thuật không thể xóa."
             busy={mutation.busy}
             onCancel={() => setDeleting(false)}
             onConfirm={() => {
@@ -263,6 +264,13 @@ export function TaskDetailModal({
         ) : task ? (
           <>
             <TaskLifecycleStepper status={task.status} />
+            {task.status === 'BLOCKED' && (task.blockerReason || task.blockedSinceAt) && (
+              <div role="alert" className="rounded-xl border border-status-error-border bg-status-error-bg p-3.5 text-sm text-status-error-text space-y-1">
+                <p className="font-semibold">Công việc đang vướng mắc</p>
+                {task.blockerReason && <p>{task.blockerReason}</p>}
+                {task.blockedSinceAt && <p className="text-xs opacity-90">Thời điểm ghi nhận vướng mắc: {dateTimeLabel(task.blockedSinceAt)}</p>}
+              </div>
+            )}
             <TaskReviewCallout
               task={task}
               canUpdateStatus={canApproveTask}
@@ -360,10 +368,17 @@ export function TaskDetailModal({
                       onCancel={() => setEditing(null)}
                       onSubmit={ids => task.concurrencyToken ? mutation.run(() => services.task.setTaskAssignees(task.id, ids, task.concurrencyToken!), saved) : Promise.resolve(false)}
                     />
+                  ) : task.assignees.length > 0 ? (
+                    <ul className="space-y-2">
+                      {task.assignees.map(person => (
+                        <li key={person.userId} className="flex items-center gap-2.5 text-sm font-medium text-ink">
+                          <Avatar name={person.userFullName} size="xs" shape="circle" />
+                          <span className="truncate">{person.userFullName}</span>
+                        </li>
+                      ))}
+                    </ul>
                   ) : (
-                    <p className="text-sm text-ink">
-                      {task.assignees.map(person => person.userFullName).join(', ') || 'Chưa phân công người phụ trách.'}
-                    </p>
+                    <p className="text-sm text-ink-muted">Chưa phân công người phụ trách.</p>
                   )}
                   {taskResultLocked && <p className="mt-2 text-xs text-ink-muted">Phân công đã khóa khi chờ nghiệm thu hoặc hoàn thành. Nếu cần chỉnh sửa, trưởng nhóm hoặc GVHD phải mở lại công việc và ghi lý do.</p>}
                   {!team && editing === 'assignees' && (
@@ -485,13 +500,13 @@ export function TaskDetailModal({
                 {/* Deletion status notice when restricted */}
                 {task.isCoreGateTask ? (
                   <p className="pt-1 text-xs text-ink-muted">
-                    Công việc lõi bắt buộc do hệ thống tự sinh theo Khung kế hoạch học vụ (Chặng đánh giá) nên không thể xóa.
+                    Công việc bắt buộc do hệ thống tự sinh theo Khung kế hoạch học vụ (Chặng đánh giá) nên không thể xóa.
                   </p>
                 ) : !mayDelete && access.canManageStructure && !access.readOnly && allowed('delete_task')?.allowed === false ? (
                   <p className="pt-1 text-xs text-ink-muted">
                     {task.status === 'DONE'
-                      ? 'Công việc đã hoàn thành (DONE) nên không thể xóa — hãy mở lại trạng thái nếu cần chỉnh sửa.'
-                      : 'Công việc thuộc Sprint đã đóng hoặc đã gắn minh chứng học thuật nên không thể xóa — hãy chuyển trạng thái sang Đã hủy (CANCELLED).'}
+                      ? 'Công việc đã hoàn thành nên không thể xóa — hãy mở lại trạng thái nếu cần chỉnh sửa.'
+                      : 'Công việc thuộc đợt đã đóng hoặc đã gắn minh chứng học thuật nên không thể xóa — hãy chuyển trạng thái sang Đã hủy.'}
                   </p>
                 ) : null}
               </div>

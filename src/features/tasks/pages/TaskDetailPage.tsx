@@ -30,9 +30,17 @@ import * as disciplineApi from '../../projects/api/discipline-governance-api'
 import { Modal } from '../../../components/ui/Modal'
 import { Avatar } from '../../../components/ui/Avatar'
 import { IconActionButton } from '../../../components/ui/IconActionButton'
+import { Pagination } from '../../../components/ui/Pagination'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import type { BadgeTone } from '../../../components/ui/status-badge-tone'
-import { resolveTaskDisplayIdentity } from '../task-display-utils'
+import { useClientPagination } from '../../../components/ui/useClientPagination'
+import {
+  cleanTaxonomyOptionLabel,
+  formatSprintDisplayName,
+  resolveTaskDisplayIdentity,
+  safeLocalizeProjectLabel,
+  safeLocalizeTaskCategory,
+} from '../task-display-utils'
 import './task-board.css'
 
 export function taskStatusTone(status?: string | null): BadgeTone {
@@ -139,12 +147,12 @@ function TaskDetail({ id }: { id: number }) {
       {parsedTitle.code && <span className="ui-code-pill">{parsedTitle.code}</span>}
       <StatusBadge status={task.status} label={taskStatusLabel(task.status)} tone={taskStatusTone(task.status)} />
       <StatusBadge tone={taskPriorityTone(task.priority)} label={`Ưu tiên ${priorityLabels[task.priority ?? '']?.toLowerCase() ?? 'chưa chọn'}`} />
-      {task.isCoreGateTask && <StatusBadge tone="info" label="Việc lõi Chặng (không thể xóa)" />}
+      {task.isCoreGateTask && <StatusBadge tone="info" label="Việc bắt buộc theo Chặng (không thể xóa)" />}
     </div>
     <TaskLifecycleStepper status={task.status} />
     {task.status === 'BLOCKED' && (task.blockerReason || task.blockedSinceAt) && (
       <div role="alert" className="mb-4 rounded-xl border border-status-error-border bg-status-error-bg p-4 text-sm text-status-error-text space-y-1">
-        <p className="font-semibold">Công việc đang bị chặn (BLOCKED)</p>
+        <p className="font-semibold">Công việc đang vướng mắc</p>
         {task.blockerReason && <p>{task.blockerReason}</p>}
         {task.blockedSinceAt && <p className="text-xs opacity-90">Thời điểm ghi nhận vướng mắc: {dateTimeLabel(task.blockedSinceAt)}</p>}
       </div>
@@ -204,15 +212,15 @@ function TaskDetail({ id }: { id: number }) {
           {editing === 'dependency' && <DependencyEditor tasks={allTasks.filter(item => item.id !== task.id && !task.dependencies.some(dependency => dependency.dependsOnTaskId === item.id))} busy={mutation.busy} onCancel={() => setEditing(null)} onSubmit={(dependsOnTaskId, dependencyType) => task.concurrencyToken ? mutation.run(() => services.task.addTaskDependency({ taskId: task.id, dependsOnTaskId, dependencyType, concurrencyToken: task.concurrencyToken! }), saved) : Promise.resolve(false)} />}
         </div>
       </section>
-      <section className="ex-panel"><div className="ex-panel-heading"><h2>Lịch sử cập nhật</h2></div><div className="ex-padding">{historyLoading ? <ExState loading /> : historyError ? <ExState message={historyError} retry={reload} /> : history.length ? <ol className="ex-history">{[...history].sort((a,b) => utcTimestamp(b.changedAt) - utcTimestamp(a.changedAt) || b.id - a.id).map(item => <li key={item.id}><strong>{item.oldStatus ? taskStatusLabel(item.oldStatus) : 'Tạo công việc'} → {taskStatusLabel(item.newStatus)}</strong><time>{dateTimeLabel(item.changedAt)} · {item.changedByFullName}</time>{item.reason && <p>{item.reason}</p>}</li>)}</ol> : <p className="ex-muted">Chưa có thay đổi trạng thái.</p>}</div></section>
+      <section className="ex-panel"><div className="ex-panel-heading"><h2>Lịch sử cập nhật</h2></div><div className="ex-padding">{historyLoading ? <ExState loading /> : historyError ? <ExState message={historyError} retry={reload} /> : history.length ? <TaskHistoryList history={history} /> : <p className="ex-muted">Chưa có thay đổi trạng thái.</p>}</div></section>
       <TaskEvidenceAndComments taskId={task.id} projectId={project.id} majors={project.majors ?? []} mentorMajorId={access.actor === 'mentor' ? access.supervisor?.majorId ?? null : null} canAddEvidence={canAddEvidence} />
       <TaskDisciplinePanel taskId={task.id} majors={project.majors} canManage={canManageDisciplines} />
       {task.isCoreGateTask ? (
-        <p className="ex-muted">Công việc lõi bắt buộc do hệ thống tự sinh theo Khung kế hoạch học vụ (Chặng đánh giá) nên không thể xóa.</p>
+        <p className="ex-muted">Công việc bắt buộc do hệ thống tự sinh theo Khung kế hoạch học vụ (Chặng đánh giá) nên không thể xóa.</p>
       ) : mayDelete && deleting ? (
-        <ExConfirm title="Xóa công việc này?" description="Công việc sẽ được chuyển sang trạng thái đã xóa (có thể hoàn tác trong 5 giây). Các công việc lõi Gate, đã hoàn thành (DONE), thuộc Sprint đã đóng hoặc đã gắn minh chứng học thuật không thể xóa." busy={mutation.busy} onCancel={() => setDeleting(false)} onConfirm={() => { if (task.concurrencyToken) { const deletedInfo = { id: task.id, title: task.title }; void mutation.run(() => services.task.deleteTask(task.id, task.concurrencyToken!), () => navigate(`${routeBase}/tasks`, { replace: true, state: { deletedTask: deletedInfo } }), 'Đã xóa công việc.') } }} />
+        <ExConfirm title="Xóa công việc này?" description="Công việc sẽ được chuyển sang trạng thái đã xóa (có thể hoàn tác trong 5 giây). Các công việc bắt buộc theo Chặng, đã hoàn thành, thuộc đợt đã đóng hoặc đã gắn minh chứng học thuật không thể xóa." busy={mutation.busy} onCancel={() => setDeleting(false)} onConfirm={() => { if (task.concurrencyToken) { const deletedInfo = { id: task.id, title: task.title }; void mutation.run(() => services.task.deleteTask(task.id, task.concurrencyToken!), () => navigate(`${routeBase}/tasks`, { replace: true, state: { deletedTask: deletedInfo } }), 'Đã xóa công việc.') } }} />
       ) : !mayDelete && access.canManageStructure && !access.readOnly && allowed('delete_task')?.allowed === false ? (
-        <p className="ex-muted">{task.status === 'DONE' ? 'Công việc đã hoàn thành (DONE) nên không thể xóa — hãy mở lại trạng thái nếu cần chỉnh sửa.' : 'Công việc thuộc Sprint đã đóng hoặc đã gắn minh chứng học thuật nên không thể xóa — hãy chuyển trạng thái sang Đã hủy (CANCELLED).'}</p>
+        <p className="ex-muted">{task.status === 'DONE' ? 'Công việc đã hoàn thành nên không thể xóa — hãy mở lại trạng thái nếu cần chỉnh sửa.' : 'Công việc thuộc đợt đã đóng hoặc đã gắn minh chứng học thuật nên không thể xóa — hãy chuyển trạng thái sang Đã hủy.'}</p>
       ) : null}
     </div><aside className="xl:col-span-4 space-y-5 min-w-0">
       <section className="ex-panel"><div className="ex-panel-heading"><h2>Cập nhật tiến độ</h2></div><div className="ex-padding">{canUpdateStatus ? <StatusEditor key={task.status} task={task} canApproveDone={canApproveTask} busy={mutation.busy} onSubmit={(newStatus, reason) => task.concurrencyToken ? mutation.run(() => services.task.updateTaskStatus(task.id, { newStatus, reason: reason.trim() || null, concurrencyToken: task.concurrencyToken! }), reload, 'Đã cập nhật trạng thái.') : Promise.resolve(false)} />
@@ -234,6 +242,33 @@ function TaskDetail({ id }: { id: number }) {
     </aside></div>
     </div>
   </ExecutionPage>
+}
+
+function TaskHistoryList({ history }: { history: TaskStatusHistoryDto[] }) {
+  const sorted = [...history].sort((a, b) => utcTimestamp(b.changedAt) - utcTimestamp(a.changedAt) || b.id - a.id)
+  const pager = useClientPagination(sorted, 6)
+  return (
+    <div className="space-y-3">
+      <ol className="ex-history">
+        {pager.paginatedItems.map(item => (
+          <li key={item.id}>
+            <strong>{item.oldStatus ? taskStatusLabel(item.oldStatus) : 'Tạo công việc'} → {taskStatusLabel(item.newStatus)}</strong>
+            <time>{dateTimeLabel(item.changedAt)} · {item.changedByFullName}</time>
+            {item.reason && <p>{item.reason}</p>}
+          </li>
+        ))}
+      </ol>
+      {pager.showPagination && (
+        <Pagination
+          page={pager.page}
+          pages={pager.pages}
+          total={pager.total}
+          pageSize={pager.pageSize}
+          onPage={pager.setPage}
+        />
+      )}
+    </div>
+  )
 }
 
 function formatCalendarIsoVn(isoDate?: string | null): string | null {
@@ -331,10 +366,16 @@ export function TaskContentEditor({
   const dueVn = formatCalendarIsoVn(maxDate)
   const rangeText = startVn && dueVn ? `${startVn} – ${dueVn}` : startVn ? `từ ${startVn}` : dueVn ? `đến ${dueVn}` : null
   const mergedLabelOptions: Array<{ slug: string; name: string }> = [
-    ...projectLabels.map((l) => ({ slug: l.slug, name: l.name })),
+    ...projectLabels.map((l) => {
+      const localized = safeLocalizeProjectLabel(l.slug)
+      const displayName = l.isSystem || l.name.trim().toLowerCase() === l.slug.trim().toLowerCase()
+        ? (localized !== l.slug ? localized : l.name)
+        : l.name
+      return { slug: l.slug, name: displayName }
+    }),
     ...selectedLabels
       .filter((slug) => !projectLabels.some((l) => l.slug === slug))
-      .map((slug) => ({ slug, name: slug })),
+      .map((slug) => ({ slug, name: safeLocalizeProjectLabel(slug) })),
   ]
 
   const [startAtVal, setStartAtVal] = useState(() => localDateTime(task.startAt))
@@ -406,19 +447,19 @@ export function TaskContentEditor({
             <label>Bắt đầu dự kiến<DateTimePicker name="startAt" disablePast delegatePastValidation min={minDate ? `${minDate}T00:00` : undefined} max={dueAtVal || (maxDate ? `${maxDate}T23:59` : undefined)} value={startAtVal} onChange={setStartAtVal} /></label>
             <label>Hạn hoàn thành<DateTimePicker name="dueAt" disablePast delegatePastValidation min={startAtVal || (minDate ? `${minDate}T00:00` : undefined)} max={maxDate ? `${maxDate}T23:59` : undefined} value={dueAtVal} onChange={setDueAtVal} /></label>
             <label>
-              Sprint
+              Đợt thực hiện
               <select name="sprintId" value={sprintId} onChange={(e) => setSprintId(e.target.value)}>
-                <option value="">Backlog (chưa gắn Sprint)</option>
+                <option value="">Chưa xếp đợt</option>
                 {sprintId && !sprints.some((s) => String(s.id) === sprintId) && (
-                  <option value={sprintId}>Sprint #{sprintId}</option>
+                  <option value={sprintId}>Đợt #{sprintId}</option>
                 )}
                 {sprints.filter((s) => s.status !== 'COMPLETED' || String(s.id) === sprintId).map((s) => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
+                  <option key={s.id} value={s.id}>{formatSprintDisplayName(s.name)}</option>
                 ))}
               </select>
             </label>
             <label>
-              Story Points
+              Điểm khối lượng
               <select name="storyPoints" value={storyPoints} onChange={(e) => setStoryPoints(e.target.value)}>
                 <option value="">— Chưa ước lượng —</option>
                 {[1, 2, 3, 5, 8, 13].map((pt) => <option key={pt} value={pt}>{pt} điểm</option>)}
@@ -430,7 +471,9 @@ export function TaskContentEditor({
                 <option value="">— Chưa phân loại —</option>
                 {TASK_CATEGORY_GROUPS.map((group) => (
                   <optgroup key={group.group} label={group.group}>
-                    {group.options.map((option) => <option key={option} value={option}>{option}</option>)}
+                    {group.options.map((option) => (
+                      <option key={option} value={option}>{safeLocalizeTaskCategory(option)}</option>
+                    ))}
                   </optgroup>
                 ))}
               </select>
@@ -441,15 +484,19 @@ export function TaskContentEditor({
                 <option value="">— Mặc định —</option>
                 {TASK_SUB_STATUS_GROUPS.map((group) => (
                   <optgroup key={group.group} label={group.group}>
-                    {group.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    {group.options.map((option) => (
+                      <option key={option.value} value={option.value}>{cleanTaxonomyOptionLabel(option.label)}</option>
+                    ))}
                   </optgroup>
                 ))}
               </select>
             </label>
             <label className="ex-full">
-              Cờ chuyển giao liên ngành (Handoff)
+              Cờ chuyển giao liên ngành
               <select name="handoffFlag" value={handoffFlag} onChange={(e) => setHandoffFlag(e.target.value)}>
-                {HANDOFF_FLAG_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                {HANDOFF_FLAG_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>{cleanTaxonomyOptionLabel(option.label)}</option>
+                ))}
               </select>
             </label>
             {mergedLabelOptions.length > 0 && (

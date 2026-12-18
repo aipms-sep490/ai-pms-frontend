@@ -6,6 +6,10 @@ import type { FilterChipItem } from '../../../components/ui/FilterChips'
 import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { InstantTooltip } from '../../../components/ui/InstantTooltip'
 import { Modal } from '../../../components/ui/Modal'
+import { Pagination } from '../../../components/ui/Pagination'
+import { StatusBadge } from '../../../components/ui/StatusBadge'
+import type { BadgeTone } from '../../../components/ui/status-badge-tone'
+import { useClientPagination } from '../../../components/ui/useClientPagination'
 import { useExecutionAccess } from '../../execution/context/ExecutionAccessContext'
 import { ExIcon, ExPagination, ExState } from '../../execution/execution-ui'
 import { executionError, priorityLabels, taskTransitions } from '../../execution/execution-utils'
@@ -160,6 +164,17 @@ function collectTaskChips(task: TaskDto): Array<{ key: string; label: string; to
   return result
 }
 
+function resolveBoardStatusTone(status?: string | null): BadgeTone {
+  switch ((status ?? '').toUpperCase()) {
+    case 'DONE':
+    case 'COMPLETED': return 'success'
+    case 'IN_PROGRESS': return 'info'
+    case 'IN_REVIEW': return 'warning'
+    case 'BLOCKED': return 'danger'
+    default: return 'neutral'
+  }
+}
+
 function githubStatusIcon(status: string): string {
   switch (status) {
     case 'TODO': return 'radio_button_unchecked'
@@ -232,7 +247,7 @@ export function TaskBoardPage() {
   const modalTaskId = positiveId(params.get('taskDetail'))
   const rawView = params.get('view')
   const view: TaskViewMode = rawView === 'list' || rawView === 'status' || (rawView === 'sprint' && env.jiraSprintEnabled) ? rawView : 'board'
-  const effectivePageSize = view === 'board' ? 100 : 12
+  const effectivePageSize = view === 'list' ? 12 : 100
   const [sortBy, setSortBy] = useState<TaskSortMode>('default')
   const [showCancelledColumn, setShowCancelledColumn] = useState(false)
   const [cardOrder, setCardOrder] = useState<CardOrderMap>(() => readStoredCardOrder(project.id))
@@ -633,7 +648,7 @@ export function TaskBoardPage() {
     if (targetStatus === 'DONE' && !canApproveDone) {
       const canSubmitForReview = currentTask.status === 'IN_PROGRESS'
       showToast({
-        message: 'Chỉ Trưởng nhóm hoặc GVHD Chính mới được xác nhận hoàn thành (DONE). Hãy chuyển sang "Chờ nghiệm thu".',
+        message: 'Chỉ Trưởng nhóm hoặc GVHD Chính mới được xác nhận hoàn thành. Hãy chuyển sang "Chờ nghiệm thu".',
         tone: 'warning',
         action: canSubmitForReview
           ? {
@@ -1101,11 +1116,11 @@ export function TaskBoardPage() {
         <div className="tb-cmd-left">
           <h1 className="ui-canvas-header__title tb-cmd-title">Bảng công việc</h1>
 
-          {view !== 'sprint' && (
-            <span
-              className="tb-progress-pill"
-              title={totalNonCancelledCount !== null ? `Đang thực hiện: ${inProgressCount}` : undefined}
-            >
+          <InstantTooltip
+            content={totalNonCancelledCount !== null ? `Đang thực hiện: ${inProgressCount} công việc` : ''}
+            disabled={totalNonCancelledCount === null}
+          >
+            <span className="tb-progress-pill">
               <span className="tb-progress-pill__dot" aria-hidden="true" />
               {totalNonCancelledCount === null ? (
                 <span>{initialLoading ? 'Đang tải…' : '—'}</span>
@@ -1129,7 +1144,7 @@ export function TaskBoardPage() {
                 </>
               )}
             </span>
-          )}
+          </InstantTooltip>
 
           {!canCreate && access.readOnly && (
             <InstantTooltip content={readOnlyLockReason(project.status, access.actor)}>
@@ -1176,11 +1191,11 @@ export function TaskBoardPage() {
               <button
                 type="button"
                 className="tb-view-tab"
-                aria-label="Kế hoạch Sprint"
+                aria-label="Đợt thực hiện"
                 aria-pressed={view === 'sprint'}
                 onClick={() => setView('sprint')}
               >
-                Sprint
+                Đợt thực hiện
               </button>
             )}
           </div>
@@ -1575,11 +1590,22 @@ export function TaskBoardPage() {
       )}
 
       <section
-        className={view === 'board' && !initialLoading && !error && sortedItems.length > 0 ? 'tb-board-surface' : 'ui-sheet task-board-panel'}
-        aria-label="Danh sách công việc"
+        className={
+          (view === 'board' && !initialLoading && !error && sortedItems.length > 0) ||
+          view === 'sprint' ||
+          (view === 'status' && !initialLoading && !error && sortedItems.length > 0)
+            ? 'tb-board-surface'
+            : 'ui-sheet task-board-panel'
+        }
+        aria-label={view === 'sprint' ? 'Kế hoạch đợt thực hiện' : 'Danh sách công việc'}
       >
         {view === 'sprint' ? (
-          <SprintBacklogPanel projectId={project.id} routeBase={routeBase} canManage={!access.readOnly && access.canManageStructure} />
+          <SprintBacklogPanel
+            projectId={project.id}
+            routeBase={routeBase}
+            canManage={!access.readOnly && access.canManageStructure}
+            onOpenTask={openTaskDetail}
+          />
         ) : initialLoading ? (
           <ExState loading />
         ) : error && !data ? (
@@ -1838,28 +1864,28 @@ export function TaskBoardPage() {
                                               const isSupPin = Boolean(wf && wf.pinnedByRole !== 'STUDENT')
                                               const lockedForStudent = isSupPin && access.actor === 'student'
                                               if (task.status === 'CANCELLED' && !wf) return null
+                                              const starTooltip = isSupPin
+                                                ? `★ GVHD ghim${wf?.note ? `: ${wf.note}` : ''}${lockedForStudent ? ' (không thể tự gỡ)' : ''}`
+                                                : wf
+                                                  ? '★ Trọng tâm tuần này (bấm để bỏ)'
+                                                  : 'Gắn vào ★ Trọng tâm tuần này'
                                               return (
-                                                <button
-                                                  type="button"
-                                                  disabled={focusBusyIds.has(task.id) || access.readOnly || lockedForStudent}
-                                                  onClick={e => {
-                                                    e.stopPropagation()
-                                                    void toggleWeeklyFocus(task)
-                                                  }}
-                                                  aria-pressed={Boolean(wf)}
-                                                  aria-label={wf ? `Bỏ sao Trọng tâm tuần cho ${task.title}` : `Gắn sao Trọng tâm tuần cho ${task.title}`}
-                                                  title={
-                                                    isSupPin
-                                                      ? `★ GVHD ghim${wf?.note ? `: ${wf.note}` : ''}${lockedForStudent ? ' (không thể tự gỡ)' : ''}`
-                                                      : wf
-                                                        ? '★ Trọng tâm tuần này (bấm để bỏ)'
-                                                        : 'Gắn vào ★ Trọng tâm tuần này'
-                                                  }
-                                                  className={`task-card-star ${isSupPin ? 'is-sup-pin' : wf ? 'is-pinned' : ''} ${lockedForStudent ? 'is-locked' : ''}`}
-                                                >
-                                                  <span className={`material-symbols-outlined ${wf ? 'material-symbols-fill' : ''}`} aria-hidden="true">star</span>
-                                                  {isSupPin && <span>GVHD</span>}
-                                                </button>
+                                                <InstantTooltip content={starTooltip}>
+                                                  <button
+                                                    type="button"
+                                                    disabled={focusBusyIds.has(task.id) || access.readOnly || lockedForStudent}
+                                                    onClick={e => {
+                                                      e.stopPropagation()
+                                                      void toggleWeeklyFocus(task)
+                                                    }}
+                                                    aria-pressed={Boolean(wf)}
+                                                    aria-label={wf ? `Bỏ sao Trọng tâm tuần cho ${task.title}` : `Gắn sao Trọng tâm tuần cho ${task.title}`}
+                                                    className={`task-card-star ${isSupPin ? 'is-sup-pin' : wf ? 'is-pinned' : ''} ${lockedForStudent ? 'is-locked' : ''}`}
+                                                  >
+                                                    <span className={`material-symbols-outlined ${wf ? 'material-symbols-fill' : ''}`} aria-hidden="true">star</span>
+                                                    {isSupPin && <span>GVHD</span>}
+                                                  </button>
+                                                </InstantTooltip>
                                               )
                                             })()}
 
@@ -1867,31 +1893,32 @@ export function TaskBoardPage() {
                                               <span className="task-card-sync-pill" aria-label="Đang lưu">Đang lưu…</span>
                                             ) : !access.readOnly && nextTransitions.length > 0 ? (
                                               <div className="task-quick-move" data-quick-move-root>
-                                                <button
-                                                  type="button"
-                                                  className="task-quick-move-trigger"
-                                                  aria-label={`Chuyển trạng thái ${task.title}`}
-                                                  aria-expanded={isMenuOpen}
-                                                  aria-haspopup="menu"
-                                                  title="Chuyển trạng thái nhanh"
-                                                  draggable={false}
-                                                  onClick={e => {
-                                                    e.stopPropagation()
-                                                    if (isMenuOpen) {
-                                                      setOpenQuickMenu(null)
-                                                      return
-                                                    }
-                                                    const rect = e.currentTarget.getBoundingClientRect()
-                                                    const estimatedMenuHeight = 42 + nextTransitions.length * 38
-                                                    const spaceBelow = window.innerHeight - rect.bottom
-                                                    const openUpward = spaceBelow < estimatedMenuHeight + 16 && rect.top > estimatedMenuHeight + 16
-                                                    const top = openUpward ? Math.max(12, rect.top - 4) : rect.bottom + 4
-                                                    const right = Math.max(12, window.innerWidth - rect.right)
-                                                    setOpenQuickMenu({ task, transitions: nextTransitions, top, right, openUpward })
-                                                  }}
-                                                >
-                                                  <ExIcon name="more_horiz" />
-                                                </button>
+                                                <InstantTooltip content="Chuyển trạng thái nhanh">
+                                                  <button
+                                                    type="button"
+                                                    className="task-quick-move-trigger"
+                                                    aria-label={`Chuyển trạng thái ${task.title}`}
+                                                    aria-expanded={isMenuOpen}
+                                                    aria-haspopup="menu"
+                                                    draggable={false}
+                                                    onClick={e => {
+                                                      e.stopPropagation()
+                                                      if (isMenuOpen) {
+                                                        setOpenQuickMenu(null)
+                                                        return
+                                                      }
+                                                      const rect = e.currentTarget.getBoundingClientRect()
+                                                      const estimatedMenuHeight = 42 + nextTransitions.length * 38
+                                                      const spaceBelow = window.innerHeight - rect.bottom
+                                                      const openUpward = spaceBelow < estimatedMenuHeight + 16 && rect.top > estimatedMenuHeight + 16
+                                                      const top = openUpward ? Math.max(12, rect.top - 4) : rect.bottom + 4
+                                                      const right = Math.max(12, window.innerWidth - rect.right)
+                                                      setOpenQuickMenu({ task, transitions: nextTransitions, top, right, openUpward })
+                                                    }}
+                                                  >
+                                                    <ExIcon name="more_horiz" />
+                                                  </button>
+                                                </InstantTooltip>
                                               </div>
                                             ) : null}
                                           </div>
@@ -2041,25 +2068,47 @@ export function TaskBoardPage() {
                       })}
                     </section>
                   </>
-                ) : (
-                  <>
-                    <div className="ex-task-list-heading" aria-hidden="true">
-                      <span>Công việc / mốc đồ án</span>
+                ) : view === 'list' ? (
+                  <div className="tb-list-surface">
+                    <div className="tb-list-head" aria-hidden="true">
+                      <span>Công việc &amp; phân loại</span>
                       <span>Người phụ trách</span>
                       <span>Trạng thái</span>
-                      <span>Hạn hoàn thành</span>
+                      <span className="tb-list-head__right">Hạn hoàn thành</span>
                     </div>
-                    {view === 'list' ? (
-                      <ul>{sortedItems.map(task => <TaskRow key={task.id} task={task} observedAt={observedAt} routeBase={routeBase} milestones={milestones} listSearch={params.toString()} onSelect={openTaskDetail} />)}</ul>
-                    ) : (
-                      statuses.filter(value => sortedItems.some(task => task.status === value)).map(value => (
-                        <div key={value}>
-                          <h2 className="ex-group-heading">{taskStatusLabel(value)} <span className="ex-muted">· {sortedItems.filter(task => task.status === value).length} việc</span></h2>
-                          <ul>{sortedItems.filter(task => task.status === value).map(task => <TaskRow key={task.id} task={task} observedAt={observedAt} routeBase={routeBase} milestones={milestones} listSearch={params.toString()} onSelect={openTaskDetail} />)}</ul>
-                        </div>
-                      ))
-                    )}
-                  </>
+                    <ul className="tb-list-rows">
+                      {sortedItems.map(task => (
+                        <TaskRow
+                          key={task.id}
+                          task={task}
+                          observedAt={observedAt}
+                          routeBase={routeBase}
+                          milestones={milestones}
+                          listSearch={params.toString()}
+                          weeklyFocusItem={weeklyFocusMap.get(task.id)}
+                          onSelect={openTaskDetail}
+                        />
+                      ))}
+                    </ul>
+                  </div>
+                ) : (
+                  <div className="tb-status-groups">
+                    {statuses
+                      .filter(value => sortedItems.some(task => task.status === value))
+                      .map(value => (
+                        <StatusGroupSection
+                          key={value}
+                          statusValue={value}
+                          tasks={sortedItems.filter(task => task.status === value)}
+                          observedAt={observedAt}
+                          routeBase={routeBase}
+                          milestones={milestones}
+                          listSearch={params.toString()}
+                          weeklyFocusMap={weeklyFocusMap}
+                          onSelect={openTaskDetail}
+                        />
+                      ))}
+                  </div>
                 )}
               </>
             )}
@@ -2241,17 +2290,121 @@ function compactMajorLabel(major: { majorCode?: string | null; majorName: string
   return humanized || name
 }
 
-function TaskRow({ task, observedAt, routeBase, milestones, listSearch, onSelect }: {
-  task: TaskDto; observedAt: number; routeBase: string; milestones: MilestoneDto[]; listSearch: string; onSelect?: (id: number) => void
+function StatusGroupSection({
+  statusValue,
+  tasks,
+  observedAt,
+  routeBase,
+  milestones,
+  listSearch,
+  weeklyFocusMap,
+  onSelect,
+}: {
+  statusValue: BackendTaskStatus
+  tasks: TaskDto[]
+  observedAt: number
+  routeBase: string
+  milestones: MilestoneDto[]
+  listSearch: string
+  weeklyFocusMap: Map<number, WeeklyFocusTaskDto>
+  onSelect?: (id: number) => void
 }) {
-  const overdue = isOverdue({ ...task, assignees: [] }, observedAt)
-  const parsed = resolveTaskDisplayIdentity(task.title, task.taskCode, 'board')
-  const chips = collectTaskChips(task).slice(0, 1)
+  const [collapsed, setCollapsed] = useState(false)
+  const pager = useClientPagination(tasks, 8)
 
   return (
-    <li>
+    <section className="tb-status-group" aria-label={taskStatusLabel(statusValue)}>
+      <button
+        type="button"
+        className="tb-status-group__head"
+        aria-expanded={!collapsed}
+        onClick={() => setCollapsed(prev => !prev)}
+      >
+        <div className="tb-status-group__title">
+          <span
+            className={`material-symbols-outlined tb-gh-status-icon tb-gh-status-icon--${statusValue}`}
+            aria-hidden="true"
+          >
+            {githubStatusIcon(statusValue)}
+          </span>
+          <h2>{taskStatusLabel(statusValue)}</h2>
+          <span className="tb-status-group__count">{tasks.length} việc</span>
+        </div>
+        <span className="material-symbols-outlined tb-status-group__chevron" aria-hidden="true">
+          {collapsed ? 'expand_more' : 'expand_less'}
+        </span>
+      </button>
+
+      {!collapsed && (
+        <>
+          <div className="tb-list-head" aria-hidden="true">
+            <span>Công việc &amp; phân loại</span>
+            <span>Người phụ trách</span>
+            <span>Trạng thái</span>
+            <span className="tb-list-head__right">Hạn hoàn thành</span>
+          </div>
+          <ul className="tb-list-rows">
+            {pager.paginatedItems.map(task => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                observedAt={observedAt}
+                routeBase={routeBase}
+                milestones={milestones}
+                listSearch={listSearch}
+                weeklyFocusItem={weeklyFocusMap.get(task.id)}
+                onSelect={onSelect}
+              />
+            ))}
+          </ul>
+          {pager.showPagination && (
+            <div className="tb-status-group__pager">
+              <Pagination
+                page={pager.page}
+                pages={pager.pages}
+                total={pager.total}
+                pageSize={pager.pageSize}
+                onPage={pager.setPage}
+              />
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
+function TaskRow({ task, observedAt, routeBase, milestones, listSearch, weeklyFocusItem, onSelect }: {
+  task: TaskDto
+  observedAt: number
+  routeBase: string
+  milestones: MilestoneDto[]
+  listSearch: string
+  weeklyFocusItem?: WeeklyFocusTaskDto
+  onSelect?: (id: number) => void
+}) {
+  const overdue =
+    task.status !== 'DONE' &&
+    task.status !== 'CANCELLED' &&
+    isOverdue({ ...task, assignees: [] }, observedAt)
+  const parsed = resolveTaskDisplayIdentity(task.title, task.taskCode, 'board')
+  const handoffShort = handoffFlagShortLabel(task.handoffFlag)
+  const rawChips = collectTaskChips(task)
+  const allChips: Array<{ key: string; label: string; tone: 'se' | 'mkt' | 'integration' | 'warning' | 'neutral' }> = [
+    ...(handoffShort ? [{ key: `handoff:${handoffShort}`, label: handoffShort, tone: 'warning' as const }] : []),
+    ...rawChips,
+  ]
+  const visibleChips = allChips.slice(0, 2)
+  const overflowChips = allChips.slice(2)
+  const priorityInfo = compactPriorityDisplay(task.priority)
+  const highPriority = priorityInfo && (priorityInfo.code === 'CRITICAL' || priorityInfo.code === 'HIGH') ? priorityInfo : null
+  const milestoneTitle = milestones.find(item => item.id === task.milestoneId)?.title || 'Công việc của đồ án'
+  const hasPoints = task.storyPoints != null && task.storyPoints > 0
+
+  return (
+    <li className="tb-list-item">
       <Link
-        className="ex-task-row"
+        className="tb-list-row"
         to={`${routeBase}/tasks/${task.id}`}
         state={{ taskListSearch: listSearch }}
         onClick={e => {
@@ -2262,23 +2415,53 @@ function TaskRow({ task, observedAt, routeBase, milestones, listSearch, onSelect
           }
         }}
       >
-        <span className="ex-task-title">
-          <ExIcon name={task.status === 'DONE' ? 'check_circle' : task.status === 'BLOCKED' ? 'pause_circle' : 'radio_button_unchecked'} />
-          <div>
-            <div className="tb-list-title-line">
-              {parsed.code && <span className="ui-code-pill">{parsed.code}</span>}
-              <strong>{parsed.title}</strong>
-              {chips.map(chip => (
-                <span key={chip.key} className={`tb-chip tb-chip--${chip.tone}`}>{chip.label}</span>
-              ))}
+        <div className="tb-list-main">
+          <span
+            className={`material-symbols-outlined tb-gh-status-icon tb-gh-status-icon--${task.status} tb-list-status-icon`}
+            aria-hidden="true"
+          >
+            {githubStatusIcon(task.status)}
+          </span>
+          <div className="tb-list-body">
+            <div className="tb-list-title-row">
+              {parsed.code && <span className="ui-code-pill shrink-0">{parsed.code}</span>}
+              <strong className="tb-list-title-text" title={parsed.title}>{parsed.title}</strong>
+              {weeklyFocusItem && (
+                <InstantTooltip content={weeklyFocusItem.pinnedByRole !== 'STUDENT' ? 'Trọng tâm tuần (GVHD ghim)' : 'Trọng tâm tuần này'}>
+                  <span className="tb-list-focus-pill" aria-label="Trọng tâm tuần">
+                    <span className="material-symbols-outlined material-symbols-fill" aria-hidden="true">star</span>
+                    <span>{weeklyFocusItem.pinnedByRole !== 'STUDENT' ? 'GVHD' : 'Trọng tâm'}</span>
+                  </span>
+                </InstantTooltip>
+              )}
             </div>
-            <small>
-              {milestones.find(item => item.id === task.milestoneId)?.title || 'Công việc của đồ án'} · Ưu tiên {priorityLabels[task.priority ?? '']?.toLowerCase() ?? 'chưa chọn'}
-              {task.storyPoints != null ? ` · ${task.storyPoints}đ` : ''}
-            </small>
+            <div className="tb-list-meta-row">
+              <span className="tb-list-milestone">{milestoneTitle}</span>
+              {highPriority && (
+                <span className={`tb-gh-priority-pill tb-gh-priority-pill--${highPriority.code}`}>
+                  {highPriority.shortLabel}
+                </span>
+              )}
+              {hasPoints && (
+                <span className="tb-card-points" aria-label={`${task.storyPoints} điểm khối lượng`}>
+                  {task.storyPoints}đ
+                </span>
+              )}
+              {visibleChips.map(chip => (
+                <span key={chip.key} className={`tb-chip tb-chip--${chip.tone}`}>
+                  {chip.label}
+                </span>
+              ))}
+              {overflowChips.length > 0 && (
+                <InstantTooltip content={overflowChips.map(c => c.label).join(', ')}>
+                  <span className="tb-chip tb-chip--neutral">+{overflowChips.length}</span>
+                </InstantTooltip>
+              )}
+            </div>
           </div>
-        </span>
-        <span className="ex-task-assignee flex items-center gap-2">
+        </div>
+
+        <div className="tb-list-assignee">
           {task.assignees.length > 0 ? (
             <>
               <span className="flex items-center -space-x-1 shrink-0">
@@ -2286,19 +2469,27 @@ function TaskRow({ task, observedAt, routeBase, milestones, listSearch, onSelect
                   <Avatar key={person.userId} name={person.userFullName} title={person.userFullName} size="xs" shape="circle" />
                 ))}
               </span>
-              <span className="truncate">{task.assignees.map(person => person.userFullName).join(', ')}</span>
+              <span className="truncate" title={task.assignees.map(person => person.userFullName).join(', ')}>
+                {task.assignees.map(person => person.userFullName).join(', ')}
+              </span>
             </>
           ) : (
-            <span className="text-ink-muted italic">Chưa phân công</span>
+            <span className="tb-list-unassigned">Chưa phân công</span>
           )}
-        </span>
-        <span className="ex-task-status">
-          <span className={`ex-badge ex-badge-${task.status}`}>{taskStatusLabel(task.status)}</span>
-        </span>
-        <span className={`ex-task-date ${overdue ? 'is-overdue' : ''}`}>
-          {dateLabel(task.dueAt)}
-          {overdue && <small>Quá hạn</small>}
-        </span>
+        </div>
+
+        <div className="tb-list-status">
+          <StatusBadge
+            status={task.status}
+            label={taskStatusLabel(task.status)}
+            tone={resolveBoardStatusTone(task.status)}
+          />
+        </div>
+
+        <div className={`tb-list-due ${overdue ? 'is-overdue' : ''}`}>
+          <span>{dateLabel(task.dueAt)}</span>
+          {overdue && <span className="tb-list-overdue-tag">Quá hạn</span>}
+        </div>
       </Link>
     </li>
   )

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { ExecutionAccessProvider } from '../../execution/context/ExecutionAccessProvider'
+import { env } from '../../../app/config/env'
 import { TaskBoardPage } from './TaskBoardPage'
 
 const api = vi.hoisted(() => ({
@@ -772,5 +773,72 @@ describe('TaskBoardPage', () => {
     // Escape closes the portaled menu cleanly
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('menu', { name: `Chuyển trạng thái cho ${item.title}` })).toBeNull()
+  })
+
+  it('renames the Sprint tab to Đợt thực hiện, prevents completed tasks from showing Quá hạn in list view, and loads full status groups in status view (V10)', async () => {
+    const pastIso = '2020-01-01T10:00:00Z'
+    api.getProjectTasks.mockResolvedValue({
+      ...empty,
+      pageSize: 12,
+      items: [
+        {
+          ...item,
+          id: 51,
+          title: '[GB-M3-51] Việc đã hoàn thành quá ngày cũ',
+          status: 'DONE',
+          dueAt: pastIso,
+          labels: ['pilot-data', 'g3-ready'],
+          storyPoints: 5,
+        },
+        {
+          ...item,
+          id: 52,
+          title: '[GB-M3-52] Việc đang làm bị trễ hạn',
+          status: 'IN_PROGRESS',
+          dueAt: pastIso,
+          priority: 'HIGH',
+          storyPoints: 3,
+        },
+      ],
+      totalCount: 2,
+      totalPages: 1,
+    })
+
+    const prevSprintFlag = env.jiraSprintEnabled
+    ;(env as { jiraSprintEnabled: boolean }).jiraSprintEnabled = true
+    try {
+      renderBoard(false, '/project/tasks?view=list')
+      await screen.findByText('Việc đã hoàn thành quá ngày cũ')
+
+      // Sprint tab is now localized to Đợt thực hiện
+      expect(screen.getByRole('button', { name: 'Đợt thực hiện' })).toBeTruthy()
+      expect(screen.queryByRole('button', { name: 'Kế hoạch Sprint' })).toBeNull()
+
+      // Completed task with past dueAt MUST NOT show red Quá hạn; active overdue task MUST show Quá hạn
+      const doneRow = screen.getByRole('link', { name: /Việc đã hoàn thành quá ngày cũ/ })
+      expect(within(doneRow).queryByText('Quá hạn')).toBeNull()
+      expect(within(doneRow).getByText('Dữ liệu thử nghiệm')).toBeTruthy()
+      expect(within(doneRow).getByText('Sẵn sàng Chặng 3')).toBeTruthy()
+
+      const activeRow = screen.getByRole('link', { name: /Việc đang làm bị trễ hạn/ })
+      expect(within(activeRow).getByText('Quá hạn')).toBeTruthy()
+
+      // Switching to Trạng thái view fetches full pageSize=100 and groups into collapsible status sections
+      fireEvent.click(screen.getByRole('button', { name: 'Theo trạng thái' }))
+      await waitFor(() =>
+        expect(api.getProjectTasks).toHaveBeenLastCalledWith(
+          9,
+          expect.objectContaining({ page: 1, pageSize: 100 }),
+          expect.any(AbortSignal),
+        ),
+      )
+      const doneGroup = await screen.findByRole('region', { name: 'Hoàn thành' })
+      expect(within(doneGroup).getByText('1 việc')).toBeTruthy()
+      expect(within(doneGroup).getByText('Việc đã hoàn thành quá ngày cũ')).toBeTruthy()
+      fireEvent.click(within(doneGroup).getByRole('button', { name: /Hoàn thành/ }))
+      expect(within(doneGroup).queryByText('Việc đã hoàn thành quá ngày cũ')).toBeNull()
+    } finally {
+      ;(env as { jiraSprintEnabled: boolean }).jiraSprintEnabled = prevSprintFlag
+    }
   })
 })
