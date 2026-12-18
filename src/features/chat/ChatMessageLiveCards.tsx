@@ -59,7 +59,7 @@ export function ChatMessageLiveCards({
               title={link.targetLabel ?? code}
               className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-opacity hover:opacity-85 ${taskToneClasses(link.liveStatus)}`}
             >
-              <span aria-hidden="true">📋</span>
+              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">assignment</span>
               <span className="truncate">
                 {code} · {taskStatusLabelShort(link.liveStatus)}
               </span>
@@ -75,7 +75,7 @@ export function ChatMessageLiveCards({
               title={link.targetLabel ?? 'Quyết định đã chốt'}
               className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-status-warning-border bg-status-warning-bg px-2.5 py-0.5 text-xs font-semibold text-status-warning-text transition-opacity hover:opacity-85"
             >
-              <span aria-hidden="true">📌</span>
+              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">push_pin</span>
               <span className="truncate">Đã chốt vào Sổ Quyết định</span>
             </button>
           )
@@ -91,7 +91,7 @@ export function ChatMessageLiveCards({
               title={link.targetLabel ?? code}
               className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-primary/25 bg-primary-subtle/70 px-2.5 py-0.5 text-xs font-semibold text-primary transition-opacity hover:opacity-85"
             >
-              <span aria-hidden="true">📎</span>
+              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">attach_file</span>
               <span className="truncate">Đã gắn minh chứng cho {code}</span>
             </button>
           )

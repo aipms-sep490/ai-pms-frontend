@@ -172,10 +172,10 @@ export function ResultPublicationPage() {
               <div>
                 <h2 className="font-heading text-base font-bold text-ink">Cổng kết quả chính thức FPTU</h2>
                 <p className="mt-0.5 text-sm text-ink-soft">
-                  {externalResult?.message || 'AI-PMS V5.2 không chấm điểm số nội bộ; toàn bộ điểm Hội đồng bảo vệ được công bố chính thức trên FAP.'}
+                  {externalResult?.message || 'Hệ thống không chấm điểm số nội bộ; toàn bộ điểm Hội đồng bảo vệ được công bố chính thức trên FAP.'}
                 </p>
               </div>
-              <StatusBadge tone="info" label="Chuẩn V5.2 · Không chấm điểm nội bộ" />
+              <StatusBadge tone="info" label="Không chấm điểm nội bộ" />
             </div>
             <div className="flex flex-wrap gap-3">
               <a

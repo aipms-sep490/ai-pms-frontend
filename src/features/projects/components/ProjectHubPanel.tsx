@@ -690,13 +690,12 @@ export function ProjectHubPanel({
                       className="grid min-h-[54px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 bg-card px-4 py-3 transition-colors hover:bg-[var(--studio-surface-soft)] @[600px]:gap-x-2 @[600px]:gap-y-0 @[600px]:[grid-template-columns:var(--hub-matrix-cols)]"
                       style={{ '--hub-matrix-cols': matrixGridCols } as CSSProperties}
                     >
-                      <div className="col-start-1 row-start-1 min-w-0 space-y-1">
-                        <div className="relative flex min-w-0 flex-wrap items-center gap-2" data-member-name-disclosure>
+                      <div className="col-start-1 row-start-1 min-w-0">
+                        <div className="relative flex min-w-0 flex-col items-start gap-1.5" data-member-name-disclosure>
                           <InstantTooltip content={member.fullName}>
                             <button
                               type="button"
-                              className="min-w-0 max-w-full truncate rounded text-left text-sm font-bold text-ink hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                              title={member.fullName}
+                              className="block max-w-full truncate rounded text-left text-sm font-bold leading-snug text-ink hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                               aria-expanded={expandedMemberId === member.userId}
                               onClick={() => setExpandedMemberId(prev => (prev === member.userId ? null : member.userId))}
                             >
@@ -705,7 +704,7 @@ export function ProjectHubPanel({
                           </InstantTooltip>
                           {member.isSilentMember && (
                             <span
-                              className="inline-flex max-w-full items-center gap-1 truncate rounded-full border border-status-warning-border bg-status-warning-bg px-2 py-0.5 text-xs font-semibold text-status-warning-text"
+                              className="inline-flex max-w-full items-center gap-1 rounded-full border border-status-warning-border bg-status-warning-bg px-2 py-0.5 text-xs font-semibold text-status-warning-text"
                               title="Cần hỗ trợ — chưa có hoạt động > 10 ngày"
                             >
                               <span className="material-symbols-outlined shrink-0 text-[13px]" aria-hidden="true">schedule</span>

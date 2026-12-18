@@ -41,6 +41,7 @@ export const PROJECT_LABEL_VI_MAP: Record<string, string> = {
   frontend: 'Giao diện (Frontend)',
   bug: 'Lỗi cần sửa',
   documentation: 'Tài liệu',
+  docs: 'Tài liệu',
   testing: 'Kiểm thử',
   design: 'Thiết kế UI/UX',
   marketing: 'Marketing',
@@ -53,6 +54,16 @@ export const PROJECT_LABEL_VI_MAP: Record<string, string> = {
   security: 'Bảo mật',
   content: 'Nội dung truyền thông',
   analytics: 'Phân tích dữ liệu',
+  'pilot-data': 'Dữ liệu thử nghiệm',
+  'priority-review': 'Ưu tiên rà soát',
+  'g1-ready': 'Sẵn sàng Chặng 1',
+  'g2-ready': 'Sẵn sàng Chặng 2',
+  'g3-ready': 'Sẵn sàng Chặng 3',
+  'cold-submission': 'Hồ sơ bàn giao cuối kỳ',
+  'review-needed': 'Cần rà soát',
+  hotfix: 'Sửa lỗi gấp',
+  blocker: 'Vướng mắc chặn tiến độ',
+  demo: 'Bản trình diễn',
 }
 
 export function localizeProjectLabelName(slug: string, name?: string | null): string {
@@ -135,32 +146,32 @@ export const TASK_CATEGORY_GROUPS: Array<{ group: string; options: string[] }> =
 
 export const TASK_SUB_STATUS_GROUPS: Array<{ group: string; options: Array<{ value: string; label: string }> }> = [
   {
-    group: 'Trạng thái chuyên môn IT',
+    group: 'Trạng thái chuyên môn CNTT',
     options: [
-      { value: 'CODING', label: 'Đang lập trình (CODING)' },
-      { value: 'PR_OPENED', label: 'Đã mở PR (PR_OPENED)' },
-      { value: 'QA_TESTING', label: 'Đang kiểm thử (QA_TESTING)' },
-      { value: 'BUG_RETURNED', label: 'Trả lỗi cần sửa (BUG_RETURNED)' },
-      { value: 'MERGED_DEPLOYED', label: 'Đã merge/deploy (MERGED_DEPLOYED)' },
+      { value: 'CODING', label: 'Đang lập trình' },
+      { value: 'PR_OPENED', label: 'Đã gửi mã duyệt' },
+      { value: 'QA_TESTING', label: 'Đang kiểm thử' },
+      { value: 'BUG_RETURNED', label: 'Trả lỗi cần sửa' },
+      { value: 'MERGED_DEPLOYED', label: 'Đã tích hợp & triển khai' },
     ],
   },
   {
-    group: 'Trạng thái chuyên môn MKT',
+    group: 'Trạng thái chuyên môn Marketing',
     options: [
       { value: 'DRAFTING', label: 'Đang soạn thảo (DRAFTING)' },
-      { value: 'INTERNAL_REVIEW', label: 'Rà soát nội bộ (INTERNAL_REVIEW)' },
-      { value: 'MENTOR_BRAND_REVIEW', label: 'Chờ Mentor duyệt (MENTOR_BRAND_REVIEW)' },
-      { value: 'REVISION_NEEDED', label: 'Cần chỉnh sửa (REVISION_NEEDED)' },
-      { value: 'SCHEDULED_LIVE', label: 'Đã lên lịch phát hành (SCHEDULED_LIVE)' },
-      { value: 'MEASURED', label: 'Đã đo lường hiệu quả (MEASURED)' },
+      { value: 'INTERNAL_REVIEW', label: 'Rà soát nội bộ' },
+      { value: 'MENTOR_BRAND_REVIEW', label: 'Chờ Cố vấn duyệt' },
+      { value: 'REVISION_NEEDED', label: 'Cần chỉnh sửa' },
+      { value: 'SCHEDULED_LIVE', label: 'Đã lên lịch phát hành' },
+      { value: 'MEASURED', label: 'Đã đo lường hiệu quả' },
     ],
   },
 ]
 
 export const HANDOFF_FLAG_OPTIONS: Array<{ value: 'NONE' | 'WAITING_FOR_IT' | 'WAITING_FOR_MKT'; label: string; shortLabel: string }> = [
   { value: 'NONE', label: 'Không chờ bàn giao', shortLabel: '' },
-  { value: 'WAITING_FOR_IT', label: 'Chờ đầu ra từ nhánh IT (WAITING_FOR_IT)', shortLabel: 'Chờ IT' },
-  { value: 'WAITING_FOR_MKT', label: 'Chờ đầu ra từ nhánh MKT (WAITING_FOR_MKT)', shortLabel: 'Chờ MKT' },
+  { value: 'WAITING_FOR_IT', label: 'Chờ đầu ra từ nhánh CNTT', shortLabel: 'Chờ CNTT' },
+  { value: 'WAITING_FOR_MKT', label: 'Chờ đầu ra từ nhánh Marketing', shortLabel: 'Chờ Marketing' },
 ]
 
 export function handoffFlagShortLabel(flag?: string | null): string | null {

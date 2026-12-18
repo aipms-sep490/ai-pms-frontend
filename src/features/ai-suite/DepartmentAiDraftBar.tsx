@@ -149,7 +149,7 @@ export function DepartmentAiDraftBar({
     >
       <div className="space-y-4">
         <div className="rounded-lg border border-primary/20 bg-primary-subtle/60 px-3.5 py-2.5 text-xs text-ink-soft">
-          <strong className="text-primary">AI chỉ soạn bản nháp (DRAFT):</strong> Mọi nội dung AI trích xuất từ tệp hoặc mô tả đều cho phép bạn kiểm tra, chỉnh sửa trực tiếp rồi mới bấm lưu nháp — không tự công bố hay phê duyệt thay bạn.
+          <strong className="text-primary">AI chỉ soạn bản nháp:</strong> Mọi nội dung AI trích xuất từ tệp hoặc mô tả đều cho phép bạn kiểm tra, chỉnh sửa trực tiếp rồi mới bấm lưu nháp — không tự công bố hay phê duyệt thay bạn.
         </div>
 
         <form onSubmit={e => void generate(e)} className="space-y-3">

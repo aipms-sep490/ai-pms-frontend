@@ -1,9 +1,12 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
+import { displayLabel } from '../../../components/ui/display-label'
 import { EntitySearchSelect, type EntitySearchOption } from '../../../components/ui/EntitySearchSelect'
 import { InlineAlert } from '../../../components/ui/InlineAlert'
+import { Pagination } from '../../../components/ui/Pagination'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../../components/ui/Table'
+import { useClientPagination } from '../../../components/ui/useClientPagination'
 import { AcademicWorkflowContext } from '../../../app/context'
 import { httpGet } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
@@ -137,7 +140,7 @@ export function DepartmentStudentsUnifiedPage() {
         primaryLabel: p.teamName ? `${p.teamName} (${p.code})` : `Nhóm đồ án ${p.code}`,
         secondaryLabel: p.title,
         metaLabel: `Nhóm #${p.teamId}`,
-        badgeLabel: p.status,
+        badgeLabel: displayLabel(p.status),
       })
     }
     return [...byTeam.values()]
@@ -153,10 +156,12 @@ export function DepartmentStudentsUnifiedPage() {
           p.teamName ? `Nhóm: ${p.teamName}` : null,
           displayTitle.subtitle ? p.title : (!p.teamName ? `Đồ án #${p.id}` : null),
         ].filter(Boolean).join(' · '),
-        badgeLabel: p.status,
+        badgeLabel: displayLabel(p.status),
       }
     })
   }, [projects])
+
+  const importPreviewPager = useClientPagination(importPreview?.rows ?? [], 20)
 
   const loadDepartmentStudentOptions = useCallback(async (query: string, signal: AbortSignal): Promise<EntitySearchOption[]> => {
     const res = await listDepartmentStudents(
@@ -388,7 +393,7 @@ export function DepartmentStudentsUnifiedPage() {
               {lockedDepartment && (
                 <span
                   className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-canvas px-3 py-1 text-xs font-semibold text-ink-soft"
-                  title="Phạm vi Khoa được cố định theo phân quyền Cán bộ Khoa (V5-POL-03)"
+                  title="Phạm vi Khoa được cố định theo phân quyền Cán bộ Khoa"
                 >
                   <span className="material-symbols-outlined text-[14px] text-primary" aria-hidden="true">lock</span>
                   <span>{lockedDepartment.code} — {lockedDepartment.name}</span>
@@ -398,7 +403,7 @@ export function DepartmentStudentsUnifiedPage() {
             </div>
           </div>
           <InlineAlert tone="info">
-            <p className="font-semibold">Quyền nhập danh sách theo phạm vi Khoa (V5-POL-03)</p>
+            <p className="font-semibold">Quyền nhập danh sách theo phạm vi Khoa</p>
             <p className="mt-1">
               Giáo vụ Khoa được phép tải lên trực tiếp tệp Excel sinh viên xuất từ FAP cho các chuyên ngành thuộc Khoa mình phụ trách. Hệ thống tự động bảo vệ dữ liệu và từ chối nếu chọn chuyên ngành thuộc Khoa khác.
             </p>
@@ -523,7 +528,7 @@ export function DepartmentStudentsUnifiedPage() {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {importPreview.rows.map((r) => (
+                  {importPreviewPager.paginatedItems.map((r) => (
                     <TableRow key={r.account.rowNumber}>
                       <TableCell>{r.account.rowNumber}</TableCell>
                       <TableCell>{r.account.studentCode}</TableCell>
@@ -540,6 +545,16 @@ export function DepartmentStudentsUnifiedPage() {
                   ))}
                 </TableBody>
               </Table>
+              {importPreviewPager.showPagination && (
+                <Pagination
+                  page={importPreviewPager.page}
+                  pages={importPreviewPager.pages}
+                  total={importPreviewPager.total}
+                  pageSize={importPreviewPager.pageSize}
+                  onPage={importPreviewPager.setPage}
+                  onPageSizeChange={importPreviewPager.setPageSize}
+                />
+              )}
             </div>
           )}
         </section>
@@ -547,7 +562,7 @@ export function DepartmentStudentsUnifiedPage() {
 
       {tab === 'orphan' && (
         <section className="ui-tactile-card p-6 space-y-4">
-          <h2 className="font-heading text-base font-bold text-ink">Ghép Sinh viên lẻ sau hạn đăng ký (N1)</h2>
+          <h2 className="font-heading text-base font-bold text-ink">Ghép sinh viên lẻ sau hạn đăng ký</h2>
           <p className="text-sm text-ink-muted">
             Cho phép Khoa ghép sinh viên đã được xác minh học vụ vào nhóm chưa nộp đề cương sau khi cửa sổ đăng ký đóng. Mọi thao tác đều được ghi nhật ký kiểm toán.
           </p>
@@ -576,7 +591,7 @@ export function DepartmentStudentsUnifiedPage() {
                     value={manualTeamId}
                     onChange={(e) => setManualTeamId(e.target.value)}
                     className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
-                    placeholder="VD: 110028"
+                    placeholder="Nhập mã số nhóm"
                     required
                   />
                 </label>

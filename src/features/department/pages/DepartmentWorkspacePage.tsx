@@ -226,7 +226,7 @@ export function DepartmentWorkspacePage() {
           onChange={setActiveTab}
           ariaLabel="Điều hướng khu vực quản trị bộ môn"
           tabs={[
-            { id: 'all' as const, label: 'Tổng quan SLA', icon: 'dashboard' },
+            { id: 'all' as const, label: 'Tổng quan tiến độ xử lý', icon: 'dashboard' },
             { id: 'portfolio' as const, label: 'Danh mục đồ án', icon: 'folder_managed', count: portfolio.data?.summary.totalProjects ?? null },
             { id: 'queue' as const, label: 'Việc cần xử lý', icon: 'bolt', count: urgent.data?.totalCount ?? reviews.data?.totalCount ?? null, badgeTone: (urgent.data?.totalCount ?? 0) > 0 ? 'warning' : 'default' },
             { id: 'periods' as const, label: 'Kỳ đồ án & Quy chế', icon: 'tune', count: academic.status === 'ready' ? periods.length : null },

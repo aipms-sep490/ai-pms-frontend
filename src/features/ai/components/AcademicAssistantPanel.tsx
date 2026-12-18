@@ -65,7 +65,7 @@ function buildQuickCards(projectId: number | undefined, userRoles: readonly stri
 
   if (isStaff) {
     return [
-      { icon: 'grading', title: 'Thiết lập Rubric 100%', detail: 'Tạo khung tiêu chí chuẩn (DRAFT) nhanh', query: 'Thiết lập bộ tiêu chí chấm điểm (Rubric DRAFT tổng 100%) cho chuyên ngành/giai đoạn sau: ', mode: 'RUBRIC_SETUP' },
+      { icon: 'grading', title: 'Thiết lập bộ tiêu chí 100%', detail: 'Tạo bản nháp khung tiêu chí chuẩn nhanh', query: 'Thiết lập bản nháp bộ tiêu chí chấm điểm tổng 100% cho chuyên ngành/giai đoạn sau: ', mode: 'RUBRIC_SETUP' },
       { icon: 'menu_book', title: 'Tra cứu quy định Khoa', detail: 'Kiểm tra văn bản học vụ đang hiệu lực', query: 'Hạn nộp và biểu mẫu cần dùng trong học kỳ hiện tại là gì?' },
       { icon: 'fact_check', title: 'Tiêu chí & trọng số chấm', detail: 'Rà soát cấu trúc đánh giá các vòng', query: 'Rubric của ngành tôi gồm những tiêu chí nào?' },
       { icon: 'school', title: 'Điều kiện công bố điểm', detail: 'Kiểm tra các điều kiện khóa & công bố', query: 'Điều kiện để công bố điểm là gì?' },
@@ -582,7 +582,7 @@ export function AcademicAssistantPanel({
       PROGRESS: 'Tóm tắt tiến độ tài liệu, các Chặng đánh giá, công việc quá hạn và các mốc cần chú ý của đồ án.',
       REPORT_REVIEW: 'Nhận xét báo cáo đính kèm theo bộ tiêu chí đã chọn: điểm tốt, minh chứng còn thiếu và cách cải thiện.',
       PROJECT_SETUP: 'Đề xuất và thiết lập giúp nhóm các mốc tiến độ, hạng mục tài liệu kèm tiêu chí đạt yêu cầu và danh sách công việc phù hợp với đồ án này cho giai đoạn: ',
-      RUBRIC_SETUP: 'Thiết lập bộ tiêu chí chấm điểm (Rubric DRAFT tổng 100%) cho chuyên ngành/giai đoạn sau: ',
+      RUBRIC_SETUP: 'Thiết lập bản nháp bộ tiêu chí chấm điểm tổng 100% cho chuyên ngành/giai đoạn sau: ',
       WEEKLY_REPORT: 'Soạn báo cáo tuần gồm việc đã làm, đang làm, vướng mắc và kế hoạch tuần tới. Nội dung tuần này: ',
       MEETING_MINUTES: 'Soạn biên bản họp từ ghi chú sau, gồm nội dung, quyết định và việc cần làm: ',
       WORK_PLAN: 'Lập kế hoạch công việc và sản phẩm bàn giao cho mục tiêu sau: ',
@@ -1108,7 +1108,7 @@ export function AcademicAssistantPanel({
                     : toolMode === 'PROJECT_SETUP'
                     ? 'Mô tả giai đoạn hoặc mục tiêu cần làm (có thể đính kèm đề cương/SRS). AI sẽ đề xuất mốc, hạng mục tài liệu, tiêu chí nghiệm thu và công việc để bạn chỉnh nhanh rồi áp dụng 1 chạm.'
                     : toolMode === 'RUBRIC_SETUP'
-                    ? 'Mô tả chuyên ngành, giai đoạn và trọng số mong muốn. AI tạo khung Rubric tổng 100% để bạn kiểm tra và lưu ở trạng thái DRAFT.'
+                    ? 'Mô tả chuyên ngành, giai đoạn và trọng số mong muốn. AI tạo khung bộ tiêu chí tổng 100% để bạn kiểm tra và lưu ở trạng thái bản nháp.'
                     : 'Bổ sung nội dung thực tế vào câu hỏi. Trợ lý giúp sắp xếp thành tài liệu để bạn chỉnh sửa và tải về.'}
                 </p>
               </div>

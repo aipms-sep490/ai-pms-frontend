@@ -77,7 +77,7 @@ export function CreateBroadcastModal({
     <Modal
       open={open}
       title="Giao mốc kiểm tra chung cho nhiều nhóm"
-      description="Gửi 1 yêu cầu kiểm tra đồng thời tới các nhóm đang thực hiện (ACTIVE) và theo dõi tiến độ phản hồi tập trung."
+      description="Gửi 1 yêu cầu kiểm tra đồng thời tới các nhóm đang thực hiện và theo dõi tiến độ phản hồi tập trung."
       onClose={onClose}
     >
       <form className="space-y-4" onSubmit={e => void handleSubmit(e)}>
@@ -86,7 +86,7 @@ export function CreateBroadcastModal({
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold text-ink">
-              Chọn nhóm đích ({selectedIds.length}/{candidates.length} nhóm ACTIVE)
+              Chọn nhóm đích ({selectedIds.length}/{candidates.length} nhóm đang thực hiện)
             </span>
             <div className="flex flex-wrap gap-1.5">
               {primaryIds.length > 0 && (

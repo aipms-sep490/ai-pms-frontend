@@ -51,7 +51,7 @@ describe('academic error guidance', () => {
 
     expect(error.code).toBe('PERIOD_CALENDAR_NOT_CONFIGURED')
     expect(error.blockingItems).toHaveLength(2)
-    expect(error.blockingItems?.[0]).toContain('Đăng ký (REGISTRATION)')
+    expect(error.blockingItems?.[0]).toContain('giai đoạn Đăng ký')
     expect(error.blockingItems?.[1]).toContain('Liên ngành CNTT × Marketing')
     expect(error.setupAction).toEqual({
       label: 'Cấu hình Lịch làm việc & Ngày nghỉ lễ',
@@ -68,7 +68,7 @@ describe('academic error guidance', () => {
     }), 'governance')
 
     expect(error.setupAction).toEqual({
-      label: 'Mở cấu hình AcademicBlueprint',
+      label: 'Mở Khung kế hoạch học vụ',
       to: '/department/blueprints',
     })
     expect(JSON.stringify(error)).not.toContain('PRIVATE')

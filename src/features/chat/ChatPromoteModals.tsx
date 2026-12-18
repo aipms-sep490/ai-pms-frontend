@@ -4,6 +4,7 @@ import { DateTimePicker } from '../../components/ui/DateTimePicker'
 import { InlineAlert } from '../../components/ui/InlineAlert'
 import { Modal } from '../../components/ui/Modal'
 import { StatusBadge } from '../../components/ui/StatusBadge'
+import { taskStatusLabel } from '../projects/utils/collaboration-workspace'
 import { getProjectMilestones } from '../../services/api/milestones.api'
 import { getProjectTasks } from '../../services/api/tasks.api'
 import { humanizeHttpError } from '../../services/http/humanize-http-error'
@@ -65,7 +66,7 @@ export function ChatPromoteTaskModal({
     e.preventDefault()
     setError(null)
     if (!milestoneId) {
-      setError('Vui lòng chọn một Mốc đồ án (Milestone) để gắn công việc.')
+      setError('Vui lòng chọn một Mốc đồ án để gắn công việc.')
       return
     }
     if (!title.trim()) {
@@ -94,8 +95,8 @@ export function ChatPromoteTaskModal({
   return (
     <Modal
       open
-      title="Tạo Công việc từ tin nhắn Chat"
-      description="Biến nội dung trao đổi thành công việc thật trên TaskBoard và gắn Live Card đồng bộ trạng thái ngay trong phòng chat."
+      title="Tạo công việc từ tin nhắn"
+      description="Biến nội dung trao đổi thành công việc trên Bảng công việc và gắn thẻ trạng thái trực tiếp ngay trong phòng chat."
       onClose={onClose}
     >
       <form className="space-y-3.5" onSubmit={e => void handleSubmit(e)}>
@@ -362,7 +363,7 @@ export function ChatPromoteEvidenceModal({
           >
             <option value="">-- Chọn công việc --</option>
             {tasks.map(t => (
-              <option key={t.id} value={t.id}>TASK-{t.id} · {t.title} ({t.status})</option>
+              <option key={t.id} value={t.id}>#{t.id} · {t.title} ({taskStatusLabel(t.status)})</option>
             ))}
           </select>
         </label>

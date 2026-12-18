@@ -116,7 +116,7 @@ function ExternalFapResultPanel({ project }: { project: ProjectDto }) {
   const syncLabel = isSynced ? 'Đã đồng bộ FAP' : 'Chờ kết nối FAP'
 
   return (
-    <section className="ui-command-hero p-6 sm:p-8 space-y-5">
+    <section className="ui-tactile-card p-6 sm:p-8 space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">

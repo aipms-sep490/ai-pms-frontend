@@ -395,7 +395,7 @@ export function GanttPage() {
 
           <div className="gantt-toolbar__right">
             {cpm.criticalPathDays > 0 && (
-              <span className="gantt-range-pill" title="Độ dài chuỗi công việc phụ thuộc dài nhất (CPM)">
+              <span className="gantt-range-pill" title="Độ dài chuỗi công việc phụ thuộc dài nhất">
                 <ExIcon name="timeline" />
                 Đường găng: {cpm.criticalPathDays} ngày ({cpm.criticalTaskIds.size} việc)
               </span>
@@ -483,8 +483,9 @@ export function GanttPage() {
                   ))}
                 </div>
                 {milestoneOverGateCount > 0 && (
-                  <span className="font-semibold text-status-warning-text">
-                    ⚠ {milestoneOverGateCount} mốc đang mở có hạn sau Chặng đánh giá kế tiếp
+                  <span className="inline-flex items-center gap-1 font-semibold text-status-warning-text">
+                    <ExIcon name="warning" />
+                    {milestoneOverGateCount} mốc đang mở có hạn sau Chặng đánh giá kế tiếp
                   </span>
                 )}
               </div>

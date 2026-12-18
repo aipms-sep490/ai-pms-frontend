@@ -159,7 +159,7 @@ describe('ReviewGateGovernancePage (Academic Review Gates Vertical Slice)', () =
     // Click on IT-01 which has REVISION_REQUIRED
     fireEvent.click(screen.getByText('Campus Support Platform'))
 
-    expect(await screen.findByText('Lý do chưa đạt / Kiến nghị của Reviewer:')).toBeTruthy()
+    expect(await screen.findByText('Lý do chưa đạt / Kiến nghị của Phản biện:')).toBeTruthy()
     expect(screen.getByText(/Reviewer yêu cầu cập nhật sơ đồ kiến trúc SDD/)).toBeTruthy()
   })
 
@@ -377,7 +377,7 @@ describe('ReviewGateGovernancePage (Academic Review Gates Vertical Slice)', () =
     })
 
     // Drawer MUST remain open and display the success confirmation banner after background matrix refresh!
-    expect(await screen.findByText(/Đã phân công TS\. Vũ Đức Minh vào Hội đồng Phản biện cho các cổng G2, G3 thành công\./)).toBeTruthy()
+    expect(await screen.findByText(/Đã phân công TS\. Vũ Đức Minh vào Hội đồng Phản biện cho các Chặng G2, G3 thành công\./)).toBeTruthy()
     expect(screen.getByText('1. Hội đồng Phản biện (G2)')).toBeTruthy()
     await waitFor(() => {
       expect(matrixRefreshSpy.mock.calls.length).toBeGreaterThanOrEqual(2)

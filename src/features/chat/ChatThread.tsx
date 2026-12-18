@@ -547,7 +547,7 @@ export function ChatThread({ id, userId, active = true }: { id: string; userId: 
                 <button type="button" className="chat-ai-mini-btn" onClick={() => void copySummaryText()}>{copiedSummary ? 'Đã sao chép' : 'Sao chép biên bản'}</button>
                 <button type="button" className="chat-ai-mini-btn" onClick={closeAiStudio}>Đóng</button>
               </div>
-              <small>Kết quả chỉ mang tính gợi ý. {aiSummary.generationStatus ? `Trạng thái: ${aiSummary.generationStatus === 'COMPLETED' ? 'Hoàn tất' : aiSummary.generationStatus}. ` : ''} {aiSummary.generatedAt ? `Phân tích lúc ${new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(aiSummary.generatedAt))}. ` : ''}Kiểm tra lại trước khi tạo công việc chính thức.</small>
+              <small>Kết quả chỉ mang tính gợi ý. {aiSummary.generationStatus ? `Trạng thái: ${aiSummary.generationStatus === 'COMPLETED' ? 'Hoàn tất' : aiSummary.generationStatus === 'FALLBACK' ? 'Chế độ dự phòng' : aiSummary.generationStatus === 'FAILED' ? 'Chưa hoàn tất' : aiSummary.generationStatus}. ` : ''} {aiSummary.generatedAt ? `Phân tích lúc ${new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(aiSummary.generatedAt))}. ` : ''}Kiểm tra lại trước khi tạo công việc chính thức.</small>
             </>}
             {!aiBusy && !aiSummary && <button type="button" className="chat-ai-primary-btn" onClick={() => void summarizeChat(aiMessageCount)}>Bắt đầu tóm tắt {aiMessageCount} tin gần nhất</button>}
           </div>

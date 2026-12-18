@@ -53,15 +53,15 @@ function localizeReadinessBlocker(blocker: { code?: string | null; message: stri
     const hasReg = /\bREGISTRATION\b/i.test(combined)
     const hasExec = /\bEXECUTION\b/i.test(combined)
     if (hasReg && hasExec) {
-      return 'Chưa cấu hình Lịch làm việc & Ngày nghỉ lễ (PeriodCalendar) cho giai đoạn Đăng ký và Thực hiện.'
+      return 'Chưa cấu hình Lịch làm việc & Ngày nghỉ lễ cho giai đoạn Đăng ký và Thực hiện.'
     }
     if (hasReg) {
-      return 'Chưa cấu hình Lịch làm việc & Ngày nghỉ lễ (PeriodCalendar) cho giai đoạn Đăng ký (REGISTRATION).'
+      return 'Chưa cấu hình Lịch làm việc & Ngày nghỉ lễ cho giai đoạn Đăng ký.'
     }
     if (hasExec) {
-      return 'Chưa cấu hình Lịch làm việc & Ngày nghỉ lễ (PeriodCalendar) cho giai đoạn Thực hiện (EXECUTION).'
+      return 'Chưa cấu hình Lịch làm việc & Ngày nghỉ lễ cho giai đoạn Thực hiện.'
     }
-    return 'Chưa cấu hình Lịch làm việc & Ngày nghỉ lễ (PeriodCalendar) cho giai đoạn Đăng ký / Thực hiện.'
+    return 'Chưa cấu hình Lịch làm việc & Ngày nghỉ lễ cho giai đoạn Đăng ký / Thực hiện.'
   }
 
   if (
@@ -71,7 +71,7 @@ function localizeReadinessBlocker(blocker: { code?: string | null; message: stri
   ) {
     const tracks = translateTracks(combined)
     if (/\b(IT_ONLY|MKT_ONLY|IT_MKT)\b/.test(combined)) {
-      return `Chưa có Khung kế hoạch học vụ (Blueprint) ở trạng thái Đã công bố cho: ${tracks}.`
+      return `Chưa có Khung kế hoạch học vụ ở trạng thái Đã công bố cho: ${tracks}.`
     }
     return ERROR_CODE_MAP.BLUEPRINT_NOT_PUBLISHED
   }
@@ -202,7 +202,7 @@ export function AcademicBlueprintPanel({
       const diff = await api.dryRunBlueprintPlan(projectId, bpId)
       setDryRun(diff)
     } catch (reason) {
-      setError(humanizeHttpError(reason, 'Không thể chạy mô phỏng xem trước (Dry-Run Diff).'))
+      setError(humanizeHttpError(reason, 'Không thể chạy mô phỏng xem trước thay đổi.'))
     } finally {
       setBusyId(null)
     }
@@ -270,11 +270,11 @@ export function AcademicBlueprintPanel({
       if (hasCalendarBlocker && !hasBlueprintBlocker && !hasPeriodBlocker) {
         badgeLabel = 'Chưa cấu hình Lịch làm việc'
       } else if (hasCalendarBlocker && hasBlueprintBlocker) {
-        badgeLabel = 'Thiếu Blueprint & Lịch làm việc'
+        badgeLabel = 'Thiếu Khung kế hoạch & Lịch làm việc'
       } else if (hasPeriodBlocker && !hasBlueprintBlocker && !hasCalendarBlocker) {
         badgeLabel = 'Thiếu giai đoạn học kỳ'
       } else if (hasBlueprintBlocker) {
-        badgeLabel = 'Chưa đủ Blueprint đã công bố'
+        badgeLabel = 'Chưa đủ Khung kế hoạch đã công bố'
       } else {
         badgeLabel = 'Chưa sẵn sàng mở Đăng ký'
       }
@@ -293,13 +293,13 @@ export function AcademicBlueprintPanel({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-ink">Khung kế hoạch học vụ (Blueprint) &amp; Sẵn sàng Mở đợt Học kỳ</h2>
+            <h2 className="text-base font-semibold text-ink">Khung kế hoạch học vụ &amp; Sẵn sàng Mở đợt Học kỳ</h2>
             <span className="rounded-full border border-primary/25 bg-primary-subtle px-2.5 py-0.5 text-xs font-semibold text-primary">
               Nguồn chuẩn học vụ
             </span>
           </div>
           <p className="text-xs text-ink-soft">
-            Khung lộ trình 4 tháng dùng chung cho mọi đồ án trong cùng đường chạy. Công bố xong sẽ gửi thông báo tới sinh viên và tự động sinh lịch kiểm tra, mốc tiến độ &amp; Sprint ngay khi đồ án bắt đầu chạy (task do Trưởng nhóm tự tạo).
+            Khung lộ trình 4 tháng dùng chung cho mọi đồ án trong cùng lộ trình. Công bố xong sẽ gửi thông báo tới sinh viên và tự động sinh lịch kiểm tra, mốc tiến độ &amp; đợt thực hiện ngay khi đồ án bắt đầu chạy (công việc do Trưởng nhóm tự tạo).
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -316,7 +316,7 @@ export function AcademicBlueprintPanel({
               onClick={() => { setEditingBlueprint(null); setModalReadOnly(false); setModalOpen(true) }}
               className="min-h-11 rounded-md bg-primary px-3.5 py-1.5 text-xs font-medium text-white hover:bg-primary-hover"
             >
-              Tạo Blueprint
+              Tạo Khung kế hoạch
             </button>
           )}
           {readiness && readinessSummary && (
@@ -338,10 +338,10 @@ export function AcademicBlueprintPanel({
           <div className="font-semibold text-ink">Quy trình 3 bước dễ hiểu khi dùng Khung kế hoạch học vụ</div>
           <ol className="list-decimal pl-4 space-y-1">
             <li>
-              <strong>Soạn &amp; Đồng duyệt:</strong> Khoa chủ trì tạo bản nháp cho từng đường chạy (Đơn ngành hoặc Liên ngành CNTT × Marketing) rồi bấm <strong>Trình duyệt</strong>. Với Liên ngành, hệ thống tự gửi thông báo mời Khoa phối hợp vào bấm <strong>Duyệt Khoa</strong> (hoặc <strong>Từ chối Khoa</strong> kèm lý do nếu cần điều chỉnh) — đủ cả 2 Khoa đồng ý mới được công bố.
+              <strong>Soạn &amp; Đồng duyệt:</strong> Khoa chủ trì tạo bản nháp cho từng lộ trình (Đơn ngành hoặc Liên ngành CNTT × Marketing) rồi bấm <strong>Trình duyệt</strong>. Với Liên ngành, hệ thống tự gửi thông báo mời Khoa phối hợp vào bấm <strong>Duyệt Khoa</strong> (hoặc <strong>Từ chối Khoa</strong> kèm lý do nếu cần điều chỉnh) — đủ cả 2 Khoa đồng ý mới được công bố.
             </li>
             <li>
-              <strong>Công bố &amp; Thông báo sinh viên:</strong> Khi Khoa chủ trì bấm <strong>Công bố</strong>, bản Blueprint được khóa bất biến (bản cũ tự chuyển sang <em>Đã thay thế</em>), mở điều kiện cho kỳ Đăng ký và tự động gửi thông báo tới sinh viên thuộc phạm vi Khoa để nắm lịch G1–G3 và đầu ra bắt buộc.
+              <strong>Công bố &amp; Thông báo sinh viên:</strong> Khi Khoa chủ trì bấm <strong>Công bố</strong>, bản Khung kế hoạch được khóa bất biến (bản cũ tự chuyển sang <em>Đã thay thế</em>), mở điều kiện cho kỳ Đăng ký và tự động gửi thông báo tới sinh viên thuộc phạm vi Khoa để nắm lịch Chặng 1–3 và đầu ra bắt buộc.
             </li>
             <li>
               <strong>Tự động áp dụng khi đồ án chạy:</strong> Khi sinh viên lập nhóm sẽ được tự điền sẵn cấu hình ngành; ngay lúc đồ án được duyệt &amp; chuyển sang Đang thực hiện, hệ thống tự tạo đủ 3 Chặng đánh giá (tính ngày làm việc bỏ T7/CN &amp; lễ), các mốc tiến độ theo Mẫu mốc và gửi thông báo kèm email cho cả nhóm lẫn GVHD.
@@ -389,7 +389,7 @@ export function AcademicBlueprintPanel({
         </div>
       ) : blueprints.length === 0 ? (
         <div className="rounded-lg border border-dashed border-hairline bg-canvas p-4 text-xs text-ink-soft">
-          Chưa có Khung kế hoạch học vụ nào trong học kỳ này. Hãy bấm <strong>Tạo Blueprint</strong> để thiết lập lộ trình chuẩn cho từng đường chạy (Đơn ngành hoặc Liên ngành).
+          Chưa có Khung kế hoạch học vụ nào trong học kỳ này. Hãy bấm <strong>Tạo Khung kế hoạch</strong> để thiết lập lộ trình chuẩn cho từng lộ trình (Đơn ngành hoặc Liên ngành).
         </div>
       ) : (
         <div className="divide-y divide-hairline">
@@ -443,7 +443,7 @@ export function AcademicBlueprintPanel({
                             .join(' · ')}
                         </span>
                       )}
-                      {sprintRules.length > 0 && <span>· {sprintRules.length} Sprint mẫu</span>}
+                      {sprintRules.length > 0 && <span>· {sprintRules.length} đợt thực hiện mẫu</span>}
                       {coreTaskCount > 0 && <span>· {coreTaskCount} công việc lõi khóa xóa</span>}
                       {intCodes.length > 0 && (
                         <span className="font-medium text-tag-se">· Tích hợp: {intCodes.join(', ')}</span>
@@ -453,7 +453,7 @@ export function AcademicBlueprintPanel({
                           · Mẫu mốc: {milestoneTemplateNameById.get(bp.milestoneTemplateId) ?? `#${bp.milestoneTemplateId}`}
                         </span>
                       )}
-                      {bp.gateTemplateId && <span>· Mẫu cổng #{bp.gateTemplateId}</span>}
+                      {bp.gateTemplateId && <span>· Mẫu Chặng #{bp.gateTemplateId}</span>}
                       {bp.rubricId && <span>· Bộ tiêu chí #{bp.rubricId}</span>}
                     </div>
                   </div>
@@ -546,7 +546,7 @@ export function AcademicBlueprintPanel({
                           onClick={() => void handleDryRun(bp.id)}
                           className="min-h-11 rounded-md border border-status-success-border bg-card px-3 py-1.5 text-xs font-medium text-status-success-text hover:bg-status-success-bg"
                         >
-                          Xem trước Dry-Run Diff
+                          Xem trước thay đổi
                         </button>
                         <button
                           type="button"
@@ -572,7 +572,7 @@ export function AcademicBlueprintPanel({
                       value={rejectNotes}
                       disabled={busyId === bp.id}
                       onChange={e => setRejectNotes(e.target.value)}
-                      placeholder="Nhập lý do từ chối / yêu cầu điều chỉnh Blueprint…"
+                      placeholder="Nhập lý do từ chối / yêu cầu điều chỉnh Khung kế hoạch…"
                       className="min-h-11 flex-1 rounded border border-hairline bg-card px-2.5 text-xs text-ink"
                     />
                     <button
@@ -610,8 +610,8 @@ export function AcademicBlueprintPanel({
       {dryRun && (
         <div className="rounded-lg border border-hairline bg-canvas p-4 space-y-2 text-xs" data-testid="blueprint-dry-run-diff">
           <div className="font-semibold text-ink">
-            Kết quả mô phỏng áp dụng (Không ghi CSDL) — Phiên bản v{dryRun.blueprintVersion} · {dryRun.gates.length} Cổng · {dryRun.milestones.length} Mốc · {dryRun.sprints.length} Sprint
-            {dryRun.coreTasks.length > 0 ? ` · ${dryRun.coreTasks.length} Công việc lõi` : ' · 0 task sẵn (Trưởng nhóm tự tạo)'}
+            Kết quả mô phỏng áp dụng (Chưa ghi dữ liệu) — Phiên bản v{dryRun.blueprintVersion} · {dryRun.gates.length} Chặng · {dryRun.milestones.length} Mốc · {dryRun.sprints.length} Đợt
+            {dryRun.coreTasks.length > 0 ? ` · ${dryRun.coreTasks.length} Công việc lõi` : ' · chưa tạo sẵn công việc (Trưởng nhóm tự tạo)'}
           </div>
           {dryRun.preservedCustomizedItems.length > 0 && (
             <div className="text-status-success-text">
@@ -647,14 +647,14 @@ export function AcademicBlueprintPanel({
       )}
       <ImpactDiffSheet
         open={publishConfirmTarget !== null}
-        title="Xác nhận công bố Khung kế hoạch học vụ (Blueprint)?"
-        summary="Sau khi công bố, khung kế hoạch trở thành bất biến và sẽ tự động áp dụng lộ trình Chặng đánh giá và Bảng kiểm cho mọi đồ án kích hoạt trong đường chạy này."
-        confirmLabel="Xác nhận công bố Blueprint"
+        title="Xác nhận công bố Khung kế hoạch học vụ?"
+        summary="Sau khi công bố, khung kế hoạch trở thành bất biến và sẽ tự động áp dụng lộ trình Chặng đánh giá và Bảng kiểm cho mọi đồ án kích hoạt trong lộ trình này."
+        confirmLabel="Xác nhận công bố Khung kế hoạch"
         busy={publishConfirmTarget !== null && busyId === publishConfirmTarget.id}
         rows={publishConfirmTarget ? [
           { label: 'Khung kế hoạch', before: `v${publishConfirmTarget.version}`, after: publishConfirmTarget.name, highlight: 'neutral' },
           { label: 'Trạng thái', before: STATUS_META[publishConfirmTarget.status]?.label ?? publishConfirmTarget.status, after: 'Đang hiệu lực (Bất biến)', highlight: 'warning' },
-          { label: 'Đường chạy áp dụng', before: 'Nháp nội bộ', after: TRACK_LABELS[publishConfirmTarget.trackCode] ?? publishConfirmTarget.trackCode, highlight: 'neutral' },
+          { label: 'Lộ trình áp dụng', before: 'Nháp nội bộ', after: TRACK_LABELS[publishConfirmTarget.trackCode] ?? publishConfirmTarget.trackCode, highlight: 'neutral' },
           { label: 'Tác động học vụ', before: 'Chưa mở khóa Đăng ký', after: 'Mở điều kiện sẵn sàng & phát thông báo', highlight: 'warning' },
         ] : []}
         onClose={() => setPublishConfirmTarget(null)}

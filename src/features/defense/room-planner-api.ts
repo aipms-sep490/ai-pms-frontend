@@ -132,13 +132,13 @@ export const changeGate3Schedule = (periodId: number, gateInstanceId: number, in
 export function formatScheduleConflictReason(reason: string): string {
   switch (reason) {
     case 'REVIEW_GATE_2_NOT_PASSED':
-      return 'Chưa đạt Gate 2 (Đề cương & Kiến trúc sơ bộ)'
+      return 'Chưa đạt Chặng 2 (Sản phẩm thử nghiệm & Kiểm thử giữa kỳ)'
     case 'REVIEW_GATE_3_NOT_PASSED':
-      return 'Chưa đạt Gate 3 (Thiết kế chi tiết & Đánh giá chuyên môn)'
+      return 'Chưa đạt Chặng 3 (Tiền bảo vệ & Kiểm định chất lượng)'
     case 'REVIEW_GATE_3_WINDOW_REQUIRED':
-      return 'Chưa cấu hình cửa sổ thời gian Gate 3'
+      return 'Chưa cấu hình khung thời gian Chặng 3'
     case 'DEFENSE_GATE_WINDOW_REQUIRED':
-      return 'Chưa cấu hình cửa sổ thời gian Gate 4'
+      return 'Chưa cấu hình khung thời gian Bảo vệ Hội đồng'
     case 'REVIEW_GATE_3_REVIEWERS_REQUIRED':
       return 'Chưa phân công đủ 2 người đánh giá (Chủ tọa & Thư ký)'
     case 'DEFENSE_COMMITTEE_REQUIRED':

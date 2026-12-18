@@ -197,7 +197,7 @@ it('preserves and submits 5-axis taxonomy, labels, storyPoints, supporting major
   await waitFor(() => expect((screen.getByLabelText('Nhóm hạng mục công việc') as HTMLSelectElement).value).toBe('Market Research'))
   expect((screen.getByLabelText('Trạng thái chuyên môn công việc') as HTMLSelectElement).value).toBe('DRAFTING')
   expect((screen.getByLabelText('Cờ chuyển giao công việc') as HTMLSelectElement).value).toBe('WAITING_FOR_MKT')
-  expect((screen.getByLabelText('Story points công việc') as HTMLSelectElement).value).toBe('5')
+  expect((screen.getByLabelText('Điểm khối lượng công việc') as HTMLSelectElement).value).toBe('5')
 
   fireEvent.click(screen.getByRole('button', { name: 'Xác nhận tạo công việc' }))
   await waitFor(() => expect(quickMocks.createTask).toHaveBeenCalledWith({

@@ -157,7 +157,7 @@ describe('AcademicBlueprintPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cách hoạt động?' }))
     expect(screen.getByText(/Quy trình 3 bước dễ hiểu/)).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Xem trước Dry-Run Diff' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Xem trước thay đổi' }))
     await waitFor(() => expect(screen.getByTestId('blueprint-dry-run-diff')).toBeTruthy())
     expect(screen.getByText(/Bảo toàn mục đã tùy chỉnh \(1\)/)).toBeTruthy()
   })
@@ -214,17 +214,17 @@ describe('AcademicBlueprintPanel', () => {
 
     // Negative test: Publish opens ImpactDiffSheet confirmation -> confirming triggers BE 422 -> humanized Vietnamese alert
     fireEvent.click(screen.getByRole('button', { name: 'Công bố' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận công bố Blueprint' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận công bố Khung kế hoạch' }))
     await waitFor(() => expect(screen.getByText(/bắt buộc phải có cả Khoa chủ trì và Khoa phối hợp/)).toBeTruthy())
 
-    // Positive test: Create modal loads named dropdowns for Gate Template & Rubric and supports adding Sprints
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo Blueprint' }))
+    // Positive test: Create modal loads named dropdowns for Gate Template & Rubric and supports adding cycles
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo Khung kế hoạch' }))
     await waitFor(() => expect(screen.getByLabelText('Chọn Mẫu Chặng đánh giá')).toBeTruthy())
     expect(screen.getByText(/Review Gate chuẩn IT_MKT/)).toBeTruthy()
     expect(screen.getByText(/Rubric chuẩn IT_MKT/)).toBeTruthy()
     expect(screen.queryByText(/Công việc lõi bắt buộc \(khóa xóa\)/)).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: '+ Thêm Sprint mẫu' }))
-    expect(screen.getByDisplayValue('Sprint 3')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '+ Thêm đợt mẫu' }))
+    expect(screen.getByDisplayValue('Đợt 3')).toBeTruthy()
   })
 
   it('displays linked milestone template name and submits blueprint drafts with zero pre-created tasks', async () => {
@@ -305,10 +305,10 @@ describe('AcademicBlueprintPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết' }))
     expect(await screen.findByText('Chi tiết Khung kế hoạch BP-ITMKT-60004 v1')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Lưu thay đổi' })).toBeNull()
-    expect(screen.queryByRole('button', { name: '+ Thêm Sprint mẫu' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '+ Thêm đợt mẫu' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Đóng' }))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo Blueprint' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo Khung kế hoạch' }))
     await waitFor(() => expect(screen.getByLabelText('Chọn mẫu mốc tiến độ')).toBeTruthy())
     fireEvent.change(screen.getByPlaceholderText(/VD: Khung kế hoạch/), { target: { value: 'Khung IT không task sẵn' } })
     fireEvent.change(screen.getByLabelText('Chọn mẫu mốc tiến độ'), { target: { value: '2' } })
@@ -352,7 +352,7 @@ describe('AcademicBlueprintPanel', () => {
 
     expect(await screen.findByText('Chưa cấu hình Lịch làm việc')).toBeTruthy()
     expect(screen.queryByText('Chưa đủ Blueprint PUBLISHED')).toBeNull()
-    expect(screen.getByText(/Chưa cấu hình Lịch làm việc & Ngày nghỉ lễ \(PeriodCalendar\) cho giai đoạn Thực hiện/)).toBeTruthy()
+    expect(screen.getByText(/Chưa cấu hình Lịch làm việc & Ngày nghỉ lễ cho giai đoạn Thực hiện/)).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: /Cấu hình Lịch làm việc & Nạp ngày nghỉ lễ VN/ }))
     expect(onOpenCalendar).toHaveBeenCalledWith('EXECUTION')
@@ -376,9 +376,9 @@ describe('AcademicBlueprintPanel', () => {
 
     render(<AcademicBlueprintPanel semesterId={1} actorDepartmentId={1} />)
 
-    expect(await screen.findByText('Thiếu Blueprint & Lịch làm việc')).toBeTruthy()
+    expect(await screen.findByText('Thiếu Khung kế hoạch & Lịch làm việc')).toBeTruthy()
     expect(screen.getByText(/Liên ngành CNTT × Marketing/)).toBeTruthy()
-    expect(screen.getByText(/giai đoạn Đăng ký \(REGISTRATION\)/)).toBeTruthy()
+    expect(screen.getByText(/giai đoạn Đăng ký/)).toBeTruthy()
   })
 
   it('shows loading skeleton while initial fetch is pending instead of flashing empty state', async () => {

@@ -380,7 +380,7 @@ describe('AI Copilot Suite — All 8 Modules', () => {
     })
 
     render(<SprintRetroAiButton projectId={20} sprintId={60} sprintName="Sprint 3" />)
-    fireEvent.click(screen.getByRole('button', { name: /AI Sprint Retrospective/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Tổng kết AI/i }))
     expect(await screen.findByText(/Sprint 3 đạt 80% mục tiêu/i)).toBeTruthy()
   })
 

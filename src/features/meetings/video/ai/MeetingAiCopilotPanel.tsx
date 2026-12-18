@@ -93,15 +93,15 @@ const COACH_ACTIONS: Array<{
   },
   {
     mode: 'AGENDA_CHECK',
-    label: 'Soi Agenda',
+    label: 'Rà soát nội dung họp',
     icon: 'fact_check',
     hint: 'Rà mục chưa bàn & gợi ý câu hỏi dẫn dắt',
   },
   {
     mode: 'TASK_AUDIT',
-    label: 'Đối chiếu Task',
+    label: 'Đối chiếu công việc',
     icon: 'checklist',
-    hint: 'So sánh lời nói với Task quá hạn & Mốc đồ án',
+    hint: 'So sánh lời nói với công việc quá hạn & Mốc đồ án',
   },
   {
     mode: 'SUPERVISOR_FEEDBACK_DRAFT',
@@ -954,7 +954,7 @@ export function MeetingAiCopilotPanel({
                 >
                   {insights.map((ins) => (
                     <option key={ins.id} value={ins.id}>
-                      {ins.insightType === 'LIVE_PULSE' ? '⚡ Bắt kịp nhanh' : '✨ Biên bản đầy đủ'} ·{' '}
+                      {ins.insightType === 'LIVE_PULSE' ? '[Nhanh] Bắt kịp nhanh' : '[Đầy đủ] Biên bản đầy đủ'} ·{' '}
                       {formatVietnamDateTime(ins.createdAt)} ({ins.transcriptSegmentCount} lượt)
                     </option>
                   ))}
@@ -1076,10 +1076,10 @@ export function MeetingAiCopilotPanel({
                           value={selectedMilestoneId}
                           onChange={(event) => setMilestoneChoice(event.target.value)}
                         >
-                          <option value="">Chỉ lưu Action Item</option>
+                          <option value="">Chỉ lưu đầu việc</option>
                           {milestones.map((m) => (
                             <option key={m.id} value={m.id}>
-                              + Tạo Task ở mốc: {m.title}
+                              + Tạo công việc ở mốc: {m.title}
                             </option>
                           ))}
                         </select>

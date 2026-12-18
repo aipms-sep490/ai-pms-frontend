@@ -133,6 +133,7 @@ export function AssignedGateReviewPage() {
           onSubmitDecision={handleSubmitDecision}
           onReload={loadAssignments}
           loading={loading || error !== null}
+          externalPagination
         />
         {totalPages > 1 && <Pagination page={page} pages={totalPages} total={totalCount} pageSize={pageSize} busy={loading || error !== null}
           onPage={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1) }} />}

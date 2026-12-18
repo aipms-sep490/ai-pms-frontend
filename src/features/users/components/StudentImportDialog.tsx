@@ -171,12 +171,12 @@ export function StudentImportDialog({
         />
         {isDepartmentStaff && lockedDeptStr && (
           <p className="text-xs text-ink-muted">
-            Phạm vi Bộ môn được cố định theo đơn vị bạn phụ trách (V5-POL-03).
+            Phạm vi Bộ môn được cố định theo đơn vị bạn phụ trách.
           </p>
         )}
         {staffScopeMissing && (
           <p role="alert" className="rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs text-status-warning-text">
-            Chưa xác định được phạm vi Khoa/Bộ môn được phân quyền cho tài khoản này nên chưa thể nhập danh sách sinh viên (V5-POL-03). Vui lòng liên hệ quản trị viên.
+            Chưa xác định được phạm vi Khoa/Bộ môn được phân quyền cho tài khoản này nên chưa thể nhập danh sách sinh viên. Vui lòng liên hệ quản trị viên.
           </p>
         )}
         <div className="rounded-xl border border-hairline bg-canvas p-3 space-y-2.5 text-sm">

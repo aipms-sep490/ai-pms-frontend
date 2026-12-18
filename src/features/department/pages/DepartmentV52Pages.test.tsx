@@ -239,25 +239,25 @@ describe('V5.2 Department Business Core Pages', () => {
     // Rooms dropdown populated from GET /rooms (present in both Create form and Edit modal)
     expect((await screen.findAllByText(/AL-401 · Alpha \(Sức chứa 30\)/i)).length).toBeGreaterThanOrEqual(1)
 
-    fireEvent.change(screen.getByPlaceholderText(/VD: 60004/i), { target: { value: '60004' } })
+    fireEvent.change(screen.getByPlaceholderText(/Nhập mã số học kỳ/i), { target: { value: '60004' } })
     fireEvent.click(screen.getByRole('button', { name: 'Chạy Bộ giải chống trùng lịch' }))
 
     expect(await screen.findByText(/Đổi giảng viên sang hội đồng HD-02/i)).toBeTruthy()
 
-    // Lecturer EntitySearchSelect shows inline red COI D17 conflict badge for project supervisor (userId 77)
+    // Lecturer EntitySearchSelect shows inline red conflict badge for project supervisor (userId 77)
     const lecturerInput = await screen.findByPlaceholderText(/Tìm giảng viên theo tên hoặc bộ môn/i)
     fireEvent.focus(lecturerInput)
-    expect(await screen.findByText(/Xung đột COI D17/i)).toBeTruthy()
+    expect(await screen.findByText(/Xung đột lợi ích/i)).toBeTruthy()
 
     // Tab 2: Archive project via EntitySearchSelect + archiveProject
     fireEvent.click(screen.getByRole('button', { name: /Hoàn tất Bảo vệ & Lưu trữ/i }))
     const archiveInput = screen.getByPlaceholderText(/Tìm đồ án đã Hoàn thành để đóng lưu trữ/i)
     fireEvent.focus(archiveInput)
     fireEvent.click(await screen.findByText(/CP-20 — Đồ án AI-PMS/i))
-    fireEvent.click(screen.getByRole('button', { name: 'Đóng lưu trữ (ARCHIVED)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng lưu trữ đồ án' }))
 
     await waitFor(() => expect(archiveProjectMock).toHaveBeenCalledWith(110020, null))
-    expect(await screen.findByText(/Đã Đóng Lưu trữ \(ARCHIVED\) thành công/i)).toBeTruthy()
+    expect(await screen.findByText(/Đã Đóng lưu trữ thành công/i)).toBeTruthy()
   })
 
   it('DepartmentStudentsUnifiedPage replaces raw integer IDs with EntitySearchSelect and wires withdraw-member (T23)', async () => {

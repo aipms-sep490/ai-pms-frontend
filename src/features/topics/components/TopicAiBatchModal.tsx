@@ -408,7 +408,7 @@ export function TopicAiBatchPreview({
                     />
                   </label>
                   <label className="text-xs font-semibold text-ink-soft">
-                    Track học vụ
+                    Lộ trình học vụ
                     <select
                       className="mt-1 min-h-9 w-full rounded-lg border border-hairline bg-canvas px-2 text-xs font-normal text-ink"
                       value={topic.trackCode ?? ''}
@@ -416,13 +416,13 @@ export function TopicAiBatchPreview({
                       onChange={e => updateTopic(topic.tempKey, { trackCode: e.target.value || null })}
                     >
                       <option value="">Tự động theo chế độ</option>
-                      <option value="IT_ONLY">IT_ONLY</option>
-                      <option value="MKT_ONLY">MKT_ONLY</option>
-                      <option value="IT_MKT">IT_MKT (Liên ngành)</option>
+                      <option value="IT_ONLY">Đơn ngành CNTT</option>
+                      <option value="MKT_ONLY">Đơn ngành Marketing</option>
+                      <option value="IT_MKT">Liên ngành CNTT × Marketing</option>
                     </select>
                   </label>
                   <label className="text-xs font-semibold text-ink-soft">
-                    Số nhóm tối đa (maxTeams)
+                    Số nhóm tối đa
                     <input
                       type="number"
                       min={1}

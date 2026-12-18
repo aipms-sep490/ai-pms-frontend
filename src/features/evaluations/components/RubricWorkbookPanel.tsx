@@ -206,7 +206,7 @@ export function RubricWorkbookPanel({ rubric, dirty, onCommitted }: {
               concurrencyToken: rubric.concurrencyToken,
             },
             issues: [],
-            changes: [`Đã chỉnh sửa trực tiếp ${stagedRows.length} dòng trên Staging Grid.`],
+            changes: [`Đã chỉnh sửa trực tiếp ${stagedRows.length} dòng trên bảng xem trước.`],
             stagedRows,
           }
         : preview
@@ -220,9 +220,9 @@ export function RubricWorkbookPanel({ rubric, dirty, onCommitted }: {
   return <section className="rounded-xl border border-hairline bg-card p-4" aria-label="Nhập xuất tiêu chí bằng Excel">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h2 className="text-sm font-bold text-ink">Nhập xuất tiêu chí bằng Excel</h2>
-        <p className="text-xs text-ink-muted">Workbook có sẵn Data Validation và hỗ trợ Staging Preview Grid để sửa lỗi trực tiếp trước khi lưu.</p></div>
+        <p className="text-xs text-ink-muted">Tệp mẫu có sẵn kiểm tra hợp lệ dữ liệu và hỗ trợ bảng xem trước chỉnh sửa trực tiếp trước khi lưu.</p></div>
       <button type="button" className="min-h-11 rounded-lg border border-primary px-3 text-sm font-semibold text-primary disabled:opacity-50"
-        disabled={busy} onClick={() => void download()}>Tải workbook .xlsx</button>
+        disabled={busy} onClick={() => void download()}>Tải tệp mẫu .xlsx</button>
     </div>
     {rubric.canEdit && <div className="mt-3 flex flex-wrap items-end gap-2">
       <div className="min-w-[240px] flex-1">
@@ -244,12 +244,12 @@ export function RubricWorkbookPanel({ rubric, dirty, onCommitted }: {
       {effectiveIssues.length > 0 ? <><strong>Chưa thể nhập</strong><ul className="mt-2 list-inside list-disc space-y-1 text-status-error-text">
         {effectiveIssues.map((issue, index) => <li key={index}>{issue.cell}: {issue.message}</li>)}
       </ul></> : <><strong>Thay đổi sẽ lưu vào bản nháp</strong><ul className="mt-2 list-inside list-disc space-y-1">
-        {(editedLocally ? [`Sẵn sàng lưu ${stagedRows.length} tiêu chí đã chuẩn hóa từ Staging Grid (±0.001).`] : preview.changes).map((change, index) => <li key={index}>{change}</li>)}
+        {(editedLocally ? [`Sẵn sàng lưu ${stagedRows.length} tiêu chí đã chuẩn hóa từ bảng xem trước (±0.001).`] : preview.changes).map((change, index) => <li key={index}>{change}</li>)}
       </ul></>}
 
       {stagedRows.length > 0 && <div className="overflow-x-auto rounded-lg border border-hairline bg-card p-2">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-ink">Staging Preview Grid ({stagedRows.length} dòng)</span>
+          <span className="text-xs font-semibold text-ink">Bảng xem trước chỉnh sửa trực tiếp ({stagedRows.length} dòng)</span>
           <button type="button" className="rounded border border-hairline px-2 py-1 text-xs font-semibold text-ink" onClick={addStagedRow}>+ Thêm dòng</button>
         </div>
         <Table className="text-xs">
@@ -273,7 +273,7 @@ export function RubricWorkbookPanel({ rubric, dirty, onCommitted }: {
                 <TableCell className="p-1"><input aria-label={`Trọng số dòng ${index + 1}`} type="number" step="0.001" className="w-24 rounded border border-hairline bg-card px-1.5 py-1 text-xs" value={row.weightPercent} onChange={e => updateStagedRow(index, { weightPercent: Number(e.target.value) })} /></TableCell>
                 <TableCell className="p-1"><input aria-label={`Điểm tối đa dòng ${index + 1}`} type="number" step="0.01" className="w-20 rounded border border-hairline bg-card px-1.5 py-1 text-xs" value={row.maxScore ?? ''} onChange={e => updateStagedRow(index, { maxScore: e.target.value ? Number(e.target.value) : null })} /></TableCell>
                 <TableCell className="p-1"><select aria-label={`Phạm vi dòng ${index + 1}`} className="rounded border border-hairline bg-card px-1.5 py-1 text-xs" value={row.targetScope ?? ''} onChange={e => updateStagedRow(index, { targetScope: (e.target.value || null) as RubricWorkbookStagedRow['targetScope'] })}>
-                  <option value="">Mặc định</option><option value="PROJECT">PROJECT</option><option value="MAJOR">MAJOR</option><option value="STUDENT">STUDENT</option>
+                  <option value="">Mặc định</option><option value="PROJECT">Chung toàn nhóm</option><option value="MAJOR">Theo chuyên ngành</option><option value="STUDENT">Cá nhân</option>
                 </select></TableCell>
                 <TableCell className="p-1"><input aria-label={`Tích hợp INT dòng ${index + 1}`} type="checkbox" checked={row.isIntegration} onChange={e => updateStagedRow(index, { isIntegration: e.target.checked })} /></TableCell>
                 <TableCell className="p-1"><button type="button" className="rounded border border-danger px-2 py-1 text-xs text-danger-text" onClick={() => removeStagedRow(index)}>Bỏ</button></TableCell>

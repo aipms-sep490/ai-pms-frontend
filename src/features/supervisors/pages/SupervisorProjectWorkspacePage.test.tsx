@@ -43,8 +43,8 @@ describe('SupervisorProjectWorkspacePage', () => {
     operational.useSupervisorOperationalSummary.mockReturnValue(state())
     review.useSupervisorProgressReview.mockReturnValue({ attention: ready({ overdueTasks: [], blockedTasks: [] }), reload: vi.fn() })
     render(<MemoryRouter><SupervisorProjectWorkspacePage /></MemoryRouter>)
-    expect(screen.getByRole('heading', { name: /Đánh giá chéo nội bộ \(Box Voting — Mốc 4\)/ })).toBeTruthy()
-    expect(screen.getByRole('link', { name: /Mở Đánh giá chéo \(Box Voting\)/ }).getAttribute('href')).toBe('/supervisor/projects/9/peer-contribution')
+    expect(screen.getByRole('heading', { name: 'Đánh giá chéo nội bộ' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Mở Đánh giá chéo nội bộ/ }).getAttribute('href')).toBe('/supervisor/projects/9/peer-contribution')
     expect(screen.getByText(allowed ? 'Có quyền điều phối' : 'Chế độ theo dõi')).toBeTruthy()
   })
   it('renders a clean read-oriented supervision overview without duplicate 12-button shortcut grid or student-leader controls', () => {

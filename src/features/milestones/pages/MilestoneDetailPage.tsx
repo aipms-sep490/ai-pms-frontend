@@ -322,7 +322,7 @@ export function MilestoneDetailPage() {
                   {isBoxVotingMilestone(selected) && (
                     <span className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary-subtle px-2.5 py-0.5 text-xs font-semibold text-primary">
                       <span className="material-symbols-outlined text-[14px]" aria-hidden="true">how_to_vote</span>
-                      Box Voting
+                      Đánh giá chéo
                     </span>
                   )}
                 </div>
@@ -572,7 +572,7 @@ export function MilestoneDetailPage() {
                           {isBoxVotingMilestone(item) && (
                             <span className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary-subtle px-2 py-0.5 text-xs font-semibold text-primary">
                               <span className="material-symbols-outlined text-[13px]" aria-hidden="true">how_to_vote</span>
-                              Box Voting
+                              Đánh giá chéo
                             </span>
                           )}
                         </div>

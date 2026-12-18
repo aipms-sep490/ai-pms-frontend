@@ -23,14 +23,14 @@ it('shows Kết quả FAP sub-tab for supervisor on final-submission and hides i
   page('supervisor', '/final-submission')
   expect(screen.getByRole('link', { name: 'Bàn giao cuối' }).getAttribute('aria-current')).toBe('page')
   expect(screen.getByRole('link', { name: 'Đóng góp' }).getAttribute('href')).toBe('/supervisor/projects/2/contributions')
-  expect(screen.getByRole('link', { name: 'Box Voting' }).getAttribute('href')).toBe('/supervisor/projects/2/peer-contribution')
+  expect(screen.getByRole('link', { name: 'Đánh giá chéo' }).getAttribute('href')).toBe('/supervisor/projects/2/peer-contribution')
   expect(screen.getByRole('link', { name: 'Kết quả FAP' }).getAttribute('href')).toBe('/supervisor/projects/2/result')
   cleanup()
 
   page('mentor', '/final-submission')
   expect(screen.getByRole('link', { name: 'Bàn giao cuối' }).getAttribute('href')).toBe('/mentor/projects/2/majors/3/final-submission')
   expect(screen.getByRole('link', { name: 'Đóng góp' }).getAttribute('href')).toBe('/mentor/projects/2/majors/3/contributions')
-  expect(screen.getByRole('link', { name: 'Box Voting' }).getAttribute('href')).toBe('/mentor/projects/2/majors/3/peer-contribution')
+  expect(screen.getByRole('link', { name: 'Đánh giá chéo' }).getAttribute('href')).toBe('/mentor/projects/2/majors/3/peer-contribution')
   expect(screen.queryByRole('link', { name: 'Kết quả FAP' })).toBeNull()
 })
 

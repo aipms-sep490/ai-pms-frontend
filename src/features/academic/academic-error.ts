@@ -42,9 +42,9 @@ function localizeBlocker(blocker: ApiProblemBlocker): string {
   if (code === 'PERIOD_CALENDAR_NOT_CONFIGURED') {
     const hasReg = /\bREGISTRATION\b/i.test(combined)
     const hasExec = /\bEXECUTION\b/i.test(combined)
-    if (hasReg && hasExec) return 'Chưa cấu hình Lịch làm việc & Ngày nghỉ lễ (PeriodCalendar) cho giai đoạn Đăng ký và Thực hiện.'
-    if (hasReg) return 'Chưa cấu hình Lịch làm việc & Ngày nghỉ lễ (PeriodCalendar) cho giai đoạn Đăng ký (REGISTRATION).'
-    if (hasExec) return 'Chưa cấu hình Lịch làm việc & Ngày nghỉ lễ (PeriodCalendar) cho giai đoạn Thực hiện (EXECUTION).'
+    if (hasReg && hasExec) return 'Chưa cấu hình Lịch làm việc & Ngày nghỉ lễ cho giai đoạn Đăng ký và Thực hiện.'
+    if (hasReg) return 'Chưa cấu hình Lịch làm việc & Ngày nghỉ lễ cho giai đoạn Đăng ký.'
+    if (hasExec) return 'Chưa cấu hình Lịch làm việc & Ngày nghỉ lễ cho giai đoạn Thực hiện.'
     return ERROR_CODE_MAP.PERIOD_CALENDAR_NOT_CONFIGURED
   }
 
@@ -52,7 +52,7 @@ function localizeBlocker(blocker: ApiProblemBlocker): string {
     const tracks = combined.match(/\b(IT_ONLY|MKT_ONLY|IT_MKT)\b/g)
     if (tracks?.length) {
       const translated = Array.from(new Set(tracks)).map(t => TRACK_LABELS[t] ?? t).join(', ')
-      return `Chưa công bố Khung kế hoạch học vụ (Blueprint) cho: ${translated}.`
+      return `Chưa công bố Khung kế hoạch học vụ cho: ${translated}.`
     }
     return ERROR_CODE_MAP.BLUEPRINT_NOT_PUBLISHED
   }
@@ -96,7 +96,7 @@ function resolveSetupAction(code: string, blockers: ApiProblemBlocker[]): Academ
   }
   if (codes.has('BLUEPRINT_NOT_PUBLISHED') || codes.has('TRACK_BLUEPRINT_MISSING')) {
     return {
-      label: 'Mở cấu hình AcademicBlueprint',
+      label: 'Mở Khung kế hoạch học vụ',
       to: '/department/blueprints',
     }
   }

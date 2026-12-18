@@ -81,11 +81,11 @@ describe('ProjectBlueprintSummaryCard', () => {
 
     render(<ProjectBlueprintSummaryCard projectId={7} audience="staff" canApplyManually projectStatus="ACTIVE" />)
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Xem trước lộ trình (Dry-Run)' })).toBeTruthy())
-    fireEvent.click(screen.getByRole('button', { name: 'Xem trước lộ trình (Dry-Run)' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Xem trước lộ trình' })).toBeTruthy())
+    fireEvent.click(screen.getByRole('button', { name: 'Xem trước lộ trình' }))
     await waitFor(() => expect(screen.getByTestId('governance-blueprint-dry-run')).toBeTruthy())
 
-    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng Blueprint ngay' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Áp dụng Khung kế hoạch ngay' }))
     await waitFor(() => expect(screen.getByText(/Đồ án chưa chuyển sang trạng thái Đang thực hiện/)).toBeTruthy())
   })
 })

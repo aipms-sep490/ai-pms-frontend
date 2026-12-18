@@ -61,7 +61,7 @@ describe('StudentFinalSubmissionPage (V5.2 EduNext Receipt & Clean Final Handove
     expect(screen.queryByText(/SQL internal path/)).toBeNull()
   })
 
-  it('keeps draft and confirm controls disabled outside the backend-derived ACTIVE state', async () => {
+  it('renders clean read-only draft summary without disabled controls outside the backend-derived ACTIVE state', async () => {
     finalApi.getFinalPeriods.mockResolvedValue({ items: [{ id: 3, name: 'Final', status: 'ACTIVE', startAt: '', endAt: '', canPrepareDraft: true, blockers: [] }], page: 1, pageSize: 100, totalCount: 1 })
     finalApi.getFinalDraft.mockResolvedValue(null)
     finalApi.getFinalChecklist.mockResolvedValue({ projectId: 9, projectPeriodId: 3, deadline: null, draftConcurrencyToken: 'draft', requirementsConcurrencyToken: 'requirements', canSubmit: false, blockers: ['WINDOW_CLOSED'], items: [] })
@@ -70,8 +70,9 @@ describe('StudentFinalSubmissionPage (V5.2 EduNext Receipt & Clean Final Handove
     render(<MemoryRouter><StudentFinalSubmissionPage /></MemoryRouter>)
 
     expect(await screen.findByText('Bản nháp bàn giao')).toBeTruthy()
-    expect((screen.getByRole('button', { name: 'Tạo bản nháp' }) as HTMLButtonElement).disabled).toBe(true)
-    expect((screen.getByRole('button', { name: 'Gửi xác nhận phiên bản cuối' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText('Chỉ xem')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Tạo bản nháp' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Gửi xác nhận phiên bản cuối' })).toBeNull()
     expect(screen.getByText('Chưa đủ điều kiện gửi xác nhận')).toBeTruthy()
     expect(screen.getByText('Đã hết thời gian bàn giao cuối')).toBeTruthy()
   })

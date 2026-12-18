@@ -63,8 +63,8 @@ function formatScopeLabel(scope?: string | null): string {
   const cleaned = (scope ?? '').trim()
   if (!cleaned) return displayLabel(scope)
   const normalized = cleaned.toUpperCase()
-  if (normalized === 'ALL' || normalized === 'PROJECT_WIDE' || normalized === 'FULL_PROJECT' || normalized === 'ENTIRE_PROJECT') {
-    return 'Cả đồ án'
+  if (normalized === 'ALL' || normalized === 'PROJECT_WIDE' || normalized === 'FULL_PROJECT' || normalized === 'ENTIRE_PROJECT' || normalized === 'COMMON') {
+    return 'Chung toàn nhóm'
   }
   const humanized = humanizeDisciplineTag(cleaned)
   if (humanized && humanized !== cleaned) return humanized
@@ -95,6 +95,8 @@ interface AssignedReviewQueueProps {
   ) => Promise<void>
   onReload?: () => Promise<void> | void
   loading?: boolean
+  /** Suppresses redundant internal pagination when parent page renders authoritative server pagination. */
+  externalPagination?: boolean
 }
 
 export function AssignedReviewQueue({
@@ -103,6 +105,7 @@ export function AssignedReviewQueue({
   onSubmitDecision,
   onReload,
   loading = false,
+  externalPagination = false,
 }: AssignedReviewQueueProps) {
   const reviewNotesId = useId()
   const [selectedId, setSelectedId] = useState(assignments[0]?.id || '')
@@ -399,7 +402,7 @@ export function AssignedReviewQueue({
               <span className="sr-only">Lọc theo Chặng đánh giá</span>
               <select aria-label="Chặng đánh giá" value={gateFilter} onChange={(e) => setGateFilter(e.target.value)} className="ft-select">
                 <option value="ALL">Tất cả Chặng</option>
-                {gateCodes.map((code) => <option key={code} value={code}>Chặng {code}</option>)}
+                {gateCodes.map((code) => <option key={code} value={code}>{code.replace(/^G(\d+)$/i, 'Chặng $1')}</option>)}
               </select>
             </label>
           ) : undefined
@@ -422,7 +425,6 @@ export function AssignedReviewQueue({
         onClearAll={clearFilters}
         hasActiveFilters={activeChips.length > 0}
         resultSummary={activeChips.length > 0 ? `Hiển thị ${filteredAssignments.length} / ${assignments.length} đợt thẩm định` : undefined}
-        pagination={queuePager.showPagination ? { page: queuePager.page, pages: queuePager.pages, total: queuePager.total, pageSize: queuePager.pageSize, onPage: queuePager.setPage } : undefined}
       />
 
       {!selectedItem ? (
@@ -630,7 +632,7 @@ export function AssignedReviewQueue({
                   )
                 })}
               </div>
-              {queuePager.showPagination && (
+              {!externalPagination && queuePager.showPagination && (
                 <div className="mt-3 border-t border-hairline pt-3">
                   <Pagination
                     page={queuePager.page}
@@ -667,10 +669,10 @@ export function AssignedReviewQueue({
                       </div>
                       <span
                         className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-status-success-border bg-status-success-bg px-2.5 py-0.5 text-xs font-semibold text-status-success-text"
-                        title="Hệ thống đã xác minh không trùng Giảng viên hướng dẫn / Cố vấn chuyên ngành theo quy tắc chống xung đột lợi ích D17"
+                        title="Hệ thống đã xác minh không trùng Giảng viên hướng dẫn hoặc Cố vấn chuyên ngành nhằm đảm bảo độc lập thẩm định"
                       >
                         <span className="material-symbols-outlined text-[15px]" aria-hidden="true">verified_user</span>
-                        <span>Đã kiểm tra COI D17</span>
+                        <span>Đã kiểm tra xung đột lợi ích</span>
                       </span>
                     </div>
                     <EntityIdentityStrip chips={[
@@ -749,14 +751,14 @@ export function AssignedReviewQueue({
                       </span>
                       <span>
                         {selectedItem.scheduledSession.mode === 'ONLINE'
-                          ? `Lịch họp thẩm định trực tuyến (LiveKit) · ${selectedItem.gateCode}`
+                          ? `Lịch họp thẩm định trực tuyến · ${selectedItem.gateCode}`
                           : `Lịch thẩm định trực tiếp · ${selectedItem.gateCode}${selectedItem.scheduledSession.roomCode ? ` (Phòng ${selectedItem.scheduledSession.roomCode})` : ''}`}
                       </span>
                     </div>
                     <StatusBadge
                       tone={selectedItem.scheduledSession.meetingStatus === 'COMPLETED' ? 'success' : 'info'}
                       label={selectedItem.scheduledSession.mode === 'ONLINE'
-                        ? (selectedItem.scheduledSession.meetingStatus === 'COMPLETED' ? 'Đã hoàn tất' : 'Phòng LiveKit sẵn sàng')
+                        ? (selectedItem.scheduledSession.meetingStatus === 'COMPLETED' ? 'Đã hoàn tất' : 'Phòng họp trực tuyến sẵn sàng')
                         : 'Trực tiếp tại trường'}
                     />
                   </div>
@@ -931,22 +933,24 @@ export function AssignedReviewQueue({
                             : 'border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/55'
                         }`}
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
                             <strong className="text-sm font-bold text-ink">{req.title}</strong>
-                            {studentIdentityLabel && (
-                              <span
-                                data-testid={`req-student-${req.id}`}
-                                className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary-subtle px-2.5 py-0.5 text-xs font-semibold text-primary"
-                              >
-                                <span className="material-symbols-outlined text-[14px]" aria-hidden="true">person</span>
-                                <span>{studentIdentityLabel}</span>
-                              </span>
-                            )}
-                            <span className="ui-code-pill">{humanizeDisciplineTag(requirementTypeLabel(req.type))}</span>
-                            {req.isMandatory && (
-                              <span className="rounded-md border border-status-error-border bg-status-error-bg px-2 py-0.5 text-xs font-bold text-status-error-text">Bắt buộc</span>
-                            )}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {studentIdentityLabel && (
+                                <span
+                                  data-testid={`req-student-${req.id}`}
+                                  className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary-subtle px-2.5 py-0.5 text-xs font-semibold text-primary"
+                                >
+                                  <span className="material-symbols-outlined text-[14px]" aria-hidden="true">person</span>
+                                  <span>{studentIdentityLabel}</span>
+                                </span>
+                              )}
+                              <span className="ui-code-pill">{humanizeDisciplineTag(requirementTypeLabel(req.type))}</span>
+                              {req.isMandatory && (
+                                <span className="rounded-md border border-status-error-border bg-status-error-bg px-2 py-0.5 text-xs font-bold text-status-error-text">Bắt buộc</span>
+                              )}
+                            </div>
                           </div>
                           <StatusBadge tone={badgeTone} label={badgeLabel} />
                         </div>
@@ -1030,7 +1034,7 @@ export function AssignedReviewQueue({
                                   setActionError(humanizeHttpError(err, 'Không thể tải tài liệu tham khảo của Khoa.'))
                                 }
                               }}
-                              title="Biểu mẫu chuẩn chính thức tải trên cổng FLM (V5-POL-02); đây là tài liệu hướng dẫn tham khảo do Khoa đính kèm."
+                              title="Biểu mẫu chuẩn chính thức tải trên cổng FLM; đây là tài liệu hướng dẫn tham khảo do Khoa đính kèm."
                               className="mt-2 inline-flex min-h-9 items-center gap-1 rounded-lg border border-hairline bg-canvas px-2.5 py-1 text-xs font-semibold text-ink-soft hover:border-primary hover:text-primary"
                             >
                               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">description</span>
@@ -1064,44 +1068,58 @@ export function AssignedReviewQueue({
                           </ul>
                         )}
 
-                        {/* Reviewer Feedback & Actions */}
-                        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-hairline/70 pt-2.5">
-                          <input
-                            type="text"
-                            aria-label={`Nhận xét minh chứng ${req.title}`}
-                            disabled={busy || loading || isActionBlocked || isQuarantined || isWaived}
-                            placeholder={
-                              isDecided || isGateClosed
-                                ? 'Đợt thẩm định đã khóa chỉnh sửa.'
-                                : isAwaitingStudentPackage
-                                ? 'Đang chờ nhóm sinh viên nộp hồ sơ Chặng.'
-                                : isQuarantined
-                                ? 'Tệp bị cách ly bảo mật, không thể xác minh.'
-                                : 'Nhận xét cụ thể của bạn cho minh chứng này (tùy chọn)...'
-                            }
-                            value={feedbackInput[`${selectedItem.id}:${req.id}`] ?? myVerification?.feedback ?? (verifications.length === 0 ? (req.reviewerFeedback ?? '') : '')}
-                            onChange={(e) =>
-                              setFeedbackInput((prev) => ({ ...prev, [`${selectedItem.id}:${req.id}`]: e.target.value }))
-                            }
-                            className="min-h-9 flex-1 rounded-md border border-hairline bg-card px-2.5 py-1 text-xs text-ink focus:border-primary focus:outline-hidden disabled:bg-canvas disabled:text-ink-muted"
-                          />
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            disabled={busy || loading || isActionBlocked || !req.latestArtifact || isMyAccepted || isQuarantined || isWaived}
-                            onClick={() => handleVerify(req.id, 'ACCEPTED')}
-                          >
-                            ✓ Duyệt đạt
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            disabled={busy || loading || isActionBlocked || !req.latestArtifact || isQuarantined || isWaived}
-                            onClick={() => handleVerify(req.id, 'REJECTED')}
-                          >
-                            ✕ Yêu cầu sửa
-                          </Button>
-                        </div>
+                        {/* Reviewer Feedback & Actions (clean read-only strip when locked/decided) */}
+                        {isActionBlocked || isQuarantined || isWaived ? (
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-hairline/70 pt-2.5 text-xs text-ink-muted">
+                            <span className="inline-flex items-center gap-1.5 font-medium">
+                              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">lock</span>
+                              <span>
+                                {isDecided || isGateClosed
+                                  ? 'Đợt thẩm định đã khóa chỉnh sửa.'
+                                  : isAwaitingStudentPackage
+                                    ? 'Đang chờ nhóm sinh viên nộp hồ sơ Chặng.'
+                                    : isQuarantined
+                                      ? 'Tệp đang cách ly bảo mật, chưa thể xác minh.'
+                                      : 'Hạng mục được miễn nộp.'}
+                              </span>
+                            </span>
+                            {(myVerification?.feedback || (verifications.length === 0 && req.reviewerFeedback)) && (
+                              <span className="text-ink-soft">
+                                Ghi chú: {myVerification?.feedback ?? req.reviewerFeedback}
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-hairline/70 pt-2.5">
+                            <input
+                              type="text"
+                              aria-label={`Nhận xét minh chứng ${req.title}`}
+                              disabled={busy || loading}
+                              placeholder="Nhận xét cụ thể của bạn cho minh chứng này (tùy chọn)..."
+                              value={feedbackInput[`${selectedItem.id}:${req.id}`] ?? myVerification?.feedback ?? (verifications.length === 0 ? (req.reviewerFeedback ?? '') : '')}
+                              onChange={(e) =>
+                                setFeedbackInput((prev) => ({ ...prev, [`${selectedItem.id}:${req.id}`]: e.target.value }))
+                              }
+                              className="min-h-9 flex-1 rounded-md border border-hairline bg-card px-2.5 py-1 text-xs text-ink focus:border-primary focus:outline-hidden disabled:bg-canvas disabled:text-ink-muted"
+                            />
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              disabled={busy || loading || !req.latestArtifact || isMyAccepted}
+                              onClick={() => handleVerify(req.id, 'ACCEPTED')}
+                            >
+                              ✓ Duyệt đạt
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="danger"
+                              disabled={busy || loading || !req.latestArtifact}
+                              onClick={() => handleVerify(req.id, 'REJECTED')}
+                            >
+                              ✕ Yêu cầu sửa
+                            </Button>
+                          </div>
+                        )}
                       </div>
                     )
                   })}
@@ -1130,82 +1148,83 @@ export function AssignedReviewQueue({
                   </p>
                 )}
 
-                <div className="mt-3">
-                  <label htmlFor={reviewNotesId} className="block text-xs font-bold text-ink-soft">
-                    Biên bản nhận xét &amp; Đánh giá chung của Hội đồng / Giảng viên thẩm định *
-                  </label>
-                  <textarea
-                    id={reviewNotesId}
-                    rows={3}
-                    value={reviewNotes}
-                    disabled={isDecided || isAwaitingStudentPackage}
-                    onChange={(e) => setReviewNotes(e.target.value)}
-                    placeholder={
-                      isDecided
-                        ? 'Đợt thẩm định đã hoàn tất quyết định.'
-                        : isAwaitingStudentPackage
-                        ? 'Nhóm sinh viên chưa bấm Gửi hồ sơ thẩm định nên chưa thể nhập kết luận.'
-                        : 'Nhập chi tiết đánh giá, căn cứ quyết định, các điểm cần nhóm lưu ý...'
-                    }
-                    className="mt-1 w-full rounded-lg border border-hairline bg-card p-2.5 text-xs text-ink focus:border-primary focus:outline-hidden disabled:bg-canvas disabled:text-ink-muted"
-                  />
-                </div>
-
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                  <div className="text-xs text-ink-muted">
-                    {isDecided ? (
-                      <span className={`font-semibold ${selectedItem.status === 'REVOKED' ? 'text-status-error-text' : 'text-status-success-text'}`}>
-                        {selectedItem.status === 'REVOKED' ? 'Phân công đã thu hồi.' : 'Đã hoàn tất phiên thẩm định.'}
-                      </span>
-                    ) : isAwaitingStudentPackage ? (
-                      <span id="pass-eligibility-reason" className="inline-flex items-center gap-1.5 font-semibold text-status-warning-text">
-                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">hourglass_top</span>
-                        Đang chờ nhóm sinh viên bấm Gửi hồ sơ thẩm định.
-                      </span>
-                    ) : isGateClosed ? (
-                      <span id="pass-eligibility-reason" className="inline-flex items-center gap-1.5 font-semibold text-ink-muted">
-                        Phiên đánh giá Chặng đã kết thúc và chốt chỉnh sửa.
-                      </span>
-                    ) : !allMandatoryAccepted ? (
-                      <span id="pass-eligibility-reason" className="inline-flex items-center gap-1.5 font-semibold text-status-error-text">
-                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">error_outline</span>
-                        Chưa đủ điều kiện đạt Chặng: Còn {mandatoryReqs.length - acceptedMandatoryCount} minh chứng bắt buộc chưa duyệt đạt.
-                      </span>
-                    ) : (
-                      <span id="pass-eligibility-reason" className="inline-flex items-center gap-1.5 font-semibold text-status-success-text">
-                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
-                        Đủ điều kiện phê duyệt đạt Chặng cho đợt thẩm định này.
-                      </span>
-                    )}
+                {isDecided || isGateClosed || isAwaitingStudentPackage ? (
+                  <div className="mt-3 space-y-2.5">
+                    {reviewNotes.trim() ? (
+                      <div className="rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)] px-3.5 py-3 text-xs">
+                        <p className="font-bold text-ink-soft">Biên bản nhận xét đã lưu</p>
+                        <p className="mt-1 whitespace-pre-wrap leading-relaxed text-ink">{reviewNotes}</p>
+                      </div>
+                    ) : null}
+                    <div className="text-xs text-ink-muted">
+                      {isDecided ? (
+                        <span className={`font-semibold ${selectedItem.status === 'REVOKED' ? 'text-status-error-text' : 'text-status-success-text'}`}>
+                          {selectedItem.status === 'REVOKED' ? 'Phân công đã thu hồi.' : 'Đã hoàn tất phiên thẩm định.'}
+                        </span>
+                      ) : isAwaitingStudentPackage ? (
+                        <span id="pass-eligibility-reason" className="inline-flex items-center gap-1.5 font-semibold text-status-warning-text">
+                          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">hourglass_top</span>
+                          Đang chờ nhóm sinh viên bấm Gửi hồ sơ thẩm định.
+                        </span>
+                      ) : (
+                        <span id="pass-eligibility-reason" className="inline-flex items-center gap-1.5 font-semibold text-ink-muted">
+                          Phiên đánh giá Chặng đã kết thúc và chốt chỉnh sửa.
+                        </span>
+                      )}
+                    </div>
                   </div>
+                ) : (
+                  <>
+                    <div className="mt-3">
+                      <label htmlFor={reviewNotesId} className="block text-xs font-bold text-ink-soft">
+                        Biên bản nhận xét &amp; Đánh giá chung của Hội đồng / Giảng viên thẩm định *
+                      </label>
+                      <textarea
+                        id={reviewNotesId}
+                        rows={3}
+                        value={reviewNotes}
+                        onChange={(e) => setReviewNotes(e.target.value)}
+                        placeholder="Nhập chi tiết đánh giá, căn cứ quyết định, các điểm cần nhóm lưu ý..."
+                        className="mt-1 w-full rounded-lg border border-hairline bg-card p-2.5 text-xs text-ink focus:border-primary focus:outline-hidden"
+                      />
+                    </div>
 
-                  <div className="review-gate-decisions flex min-w-0 max-w-full flex-wrap items-center gap-2.5">
-                    <Button
-                      variant="danger"
-                      disabled={busy || loading || isActionBlocked}
-                      onClick={() => handleDecision('REVISION_REQUIRED')}
-                    >
-                      Yêu cầu nhóm chỉnh sửa
-                    </Button>
-                    <Button
-                      variant="primary"
-                      disabled={!allMandatoryAccepted || busy || loading || isActionBlocked}
-                      aria-describedby="pass-eligibility-reason"
-                      onClick={() => handleDecision('PASSED')}
-                      title={
-                        isDecided || isGateClosed
-                          ? 'Đợt thẩm định đã hoàn tất'
-                          : isAwaitingStudentPackage
-                          ? 'Chờ nhóm sinh viên bấm Gửi hồ sơ thẩm định'
-                          : !allMandatoryAccepted
-                          ? 'Cần duyệt đạt toàn bộ minh chứng bắt buộc trước'
-                          : undefined
-                      }
-                    >
-                      {busy ? 'Đang lưu...' : 'Xác nhận Đạt Chặng'}
-                    </Button>
-                  </div>
-                </div>
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                      <div className="text-xs text-ink-muted">
+                        {!allMandatoryAccepted ? (
+                          <span id="pass-eligibility-reason" className="inline-flex items-center gap-1.5 font-semibold text-status-error-text">
+                            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">error_outline</span>
+                            Chưa đủ điều kiện đạt Chặng: Còn {mandatoryReqs.length - acceptedMandatoryCount} minh chứng bắt buộc chưa duyệt đạt.
+                          </span>
+                        ) : (
+                          <span id="pass-eligibility-reason" className="inline-flex items-center gap-1.5 font-semibold text-status-success-text">
+                            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
+                            Đủ điều kiện phê duyệt đạt Chặng cho đợt thẩm định này.
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="review-gate-decisions flex min-w-0 max-w-full flex-wrap items-center gap-2.5">
+                        <Button
+                          variant="danger"
+                          disabled={busy || loading}
+                          onClick={() => handleDecision('REVISION_REQUIRED')}
+                        >
+                          Yêu cầu nhóm chỉnh sửa
+                        </Button>
+                        <Button
+                          variant="primary"
+                          disabled={!allMandatoryAccepted || busy || loading}
+                          aria-describedby="pass-eligibility-reason"
+                          onClick={() => handleDecision('PASSED')}
+                          title={!allMandatoryAccepted ? 'Cần duyệt đạt toàn bộ minh chứng bắt buộc trước' : undefined}
+                        >
+                          {busy ? 'Đang lưu...' : 'Xác nhận Đạt Chặng'}
+                        </Button>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
               {Number.isInteger(Number(selectedItem.projectId)) && Number(selectedItem.projectId) > 0 && (
                 <div className="mt-4 space-y-4">

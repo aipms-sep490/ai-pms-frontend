@@ -1,5 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { displayLabel } from '../../../components/ui/display-label'
+import { Pagination } from '../../../components/ui/Pagination'
+import { useClientPagination } from '../../../components/ui/useClientPagination'
 import { AuthSessionContext } from '../../auth/context/auth-session-context'
 import { HttpError } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
@@ -28,7 +30,7 @@ const RECOMMENDATION_LABELS: Record<string, string> = {
 }
 
 const TRACK_SCOPE_LABELS: Record<string, string> = {
-  COMMON: 'Chung cả đồ án',
+  COMMON: 'Chung toàn nhóm',
   IT: 'Chuyên ngành CNTT',
   MKT: 'Chuyên ngành Marketing',
   INTEGRATION: 'Tích hợp liên ngành',
@@ -85,6 +87,13 @@ export function ProjectChecklistPanel({
   const [availableTemplates, setAvailableTemplates] = useState<api.MasterChecklistTemplateDto[]>([])
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('')
   const requestSeq = useRef(0)
+  const itemsPagination = useClientPagination(checklist?.items ?? [], 10)
+  const formatStageTitle = (code?: string | null) => {
+    const cleaned = (code ?? '').trim()
+    if (!cleaned) return 'Chặng đánh giá'
+    const m = cleaned.match(/^G(\d+)$/i)
+    return m ? `Chặng ${m[1]}` : `Chặng ${cleaned}`
+  }
 
   const hydrateDrafts = useCallback((data: api.ProjectGateChecklistDto) => {
     setAdvisorRec(data.advisorRecommendation)
@@ -162,9 +171,9 @@ export function ProjectChecklistPanel({
       setChecklist(created)
       hydrateDrafts(created)
       setNotFound(false)
-      setNotice(`Đã khởi tạo Bảng kiểm Chặng ${created.gateCode} (v${created.version}) từ mẫu chuẩn.`)
+      setNotice(`Đã khởi tạo Bảng kiểm ${formatStageTitle(created.gateCode)} (v${created.version}) từ mẫu chuẩn.`)
     } catch (reason) {
-      setError(humanizeHttpError(reason, 'Không thể khởi tạo Bảng kiểm từ mẫu Master.'))
+      setError(humanizeHttpError(reason, 'Không thể khởi tạo Bảng kiểm từ mẫu chuẩn.'))
     } finally {
       setBusy(false)
     }
@@ -175,7 +184,7 @@ export function ProjectChecklistPanel({
     for (const item of checklist.items) {
       const draft = tailorDraft[item.itemCode]
       if (draft && !draft.isApplicable && !draft.naReason.trim()) {
-        setError(`Tiêu chí ${item.itemCode} đánh dấu N/A bắt buộc phải nhập lý do.`)
+        setError(`Tiêu chí ${item.itemCode} đánh dấu Không áp dụng bắt buộc phải nhập lý do.`)
         return
       }
     }
@@ -199,7 +208,7 @@ export function ProjectChecklistPanel({
       setChecklist(next)
       hydrateDrafts(next)
       setTailorEditing(false)
-      setNotice('Đã lưu tùy chỉnh Bảng kiểm (Lớp 2). Bấm "Xem Diff" hoặc "Phát hành Checklist" để công bố.')
+      setNotice('Đã lưu tùy chỉnh Bảng kiểm. Bấm "Xem thay đổi" hoặc "Phát hành Bảng kiểm" để công bố.')
     } catch (reason) {
       setError(humanizeHttpError(reason, 'Không thể lưu tùy chỉnh Bảng kiểm.'))
     } finally {
@@ -275,12 +284,12 @@ export function ProjectChecklistPanel({
   if (notFound) {
     if (canTailor && availableTemplates.length > 0) {
       return (
-        <section className="rounded-xl border border-hairline bg-card p-4 space-y-3" aria-label="Khởi tạo Bảng kiểm Chặng">
-          <h3 className="text-sm font-semibold text-ink">Bảng kiểm Chặng {gateCode} chưa được khởi tạo</h3>
+        <section className="ui-tactile-card p-5 space-y-3" aria-label="Khởi tạo Bảng kiểm Chặng">
+          <h3 className="text-sm font-semibold text-ink">Bảng kiểm {formatStageTitle(gateCode)} chưa được khởi tạo</h3>
           <p className="text-xs text-ink-muted">Chọn mẫu Bảng kiểm chuẩn đã phát hành để khởi tạo phiên bản áp dụng cho đồ án này.</p>
           <div className="flex flex-wrap items-center gap-2">
             <select
-              aria-label="Chọn mẫu Bảng kiểm Master"
+              aria-label="Chọn mẫu Bảng kiểm chuẩn"
               value={selectedTemplateId}
               onChange={e => setSelectedTemplateId(e.target.value)}
               className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
@@ -295,7 +304,7 @@ export function ProjectChecklistPanel({
               onClick={() => void initFromTemplate()}
               className="min-h-11 rounded-lg bg-primary px-3.5 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
             >
-              Khởi tạo Bảng kiểm từ Master
+              Khởi tạo Bảng kiểm từ mẫu chuẩn
             </button>
           </div>
           {error && <div role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg px-3 py-2 text-xs text-status-error-text">{error}</div>}
@@ -304,8 +313,8 @@ export function ProjectChecklistPanel({
     }
     if (hideOnNotFound) return null
     return (
-      <section className="rounded-xl border border-hairline bg-card p-4 text-xs text-ink-muted" aria-label={`Bảng kiểm Chặng ${gateCode}`}>
-        <p className="font-semibold text-ink">Chưa có Bảng kiểm cho Chặng {gateCode}</p>
+      <section className="ui-tactile-card p-5 text-xs text-ink-muted" aria-label={`Bảng kiểm ${formatStageTitle(gateCode)}`}>
+        <p className="font-semibold text-ink">Chưa có Bảng kiểm cho {formatStageTitle(gateCode)}</p>
         <p className="mt-1">
           {canTailor
             ? 'Chưa có Bảng kiểm cho đồ án này hoặc chưa có mẫu Bảng kiểm chuẩn đã phát hành để khởi tạo.'
@@ -320,18 +329,18 @@ export function ProjectChecklistPanel({
   if (!checklist) {
     if (hideOnNotFound) return null
     return (
-      <section className="rounded-xl border border-hairline bg-card p-4 text-xs text-ink-muted" aria-label={`Bảng kiểm Chặng ${gateCode}`}>
-        <p className="font-semibold text-ink">Chưa có Bảng kiểm cho Chặng {gateCode}</p>
+      <section className="ui-tactile-card p-5 text-xs text-ink-muted" aria-label={`Bảng kiểm ${formatStageTitle(gateCode)}`}>
+        <p className="font-semibold text-ink">Chưa có Bảng kiểm cho {formatStageTitle(gateCode)}</p>
       </section>
     )
   }
 
   return (
-    <section className="rounded-xl border border-hairline bg-card p-5 space-y-4" aria-label="Bảng kiểm Chặng đánh giá đồ án">
+    <section className="ui-tactile-card p-5 space-y-4" aria-label="Bảng kiểm Chặng đánh giá đồ án">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-ink">
-            Bảng kiểm Chặng {checklist.gateCode} · v{checklist.version} ({checklist.status === 'PUBLISHED' ? 'Đã phát hành' : 'Bản nháp'})
+            Bảng kiểm {formatStageTitle(checklist.gateCode)} · v{checklist.version} ({checklist.status === 'PUBLISHED' ? 'Đã phát hành' : 'Bản nháp'})
           </h3>
           {isG3 && !isStudentViewer && (
             <p className="text-xs text-ink-muted">
@@ -354,7 +363,7 @@ export function ProjectChecklistPanel({
                 onClick={() => setTailorEditing(prev => !prev)}
                 className="min-h-11 rounded-md border border-hairline bg-card px-3 py-2 text-xs font-medium text-ink-soft hover:bg-canvas"
               >
-                {tailorEditing ? 'Đóng chỉnh sửa Tailor' : 'Tùy chỉnh (Tailor)'}
+                {tailorEditing ? 'Đóng tùy chỉnh' : 'Tùy chỉnh tiêu chí'}
               </button>
               <button
                 type="button"
@@ -362,7 +371,7 @@ export function ProjectChecklistPanel({
                 onClick={() => void previewDiff()}
                 className="min-h-11 rounded-md border border-hairline bg-card px-3 py-2 text-xs font-medium text-ink-soft hover:bg-canvas"
               >
-                Xem Diff Master vs Nhóm
+                Xem thay đổi so với mẫu chuẩn
               </button>
               <button
                 type="button"
@@ -370,7 +379,7 @@ export function ProjectChecklistPanel({
                 onClick={() => void publish()}
                 className="min-h-11 rounded-md bg-primary px-3 py-2 text-xs font-medium text-white hover:bg-primary-hover"
               >
-                Phát hành Checklist
+                Phát hành Bảng kiểm
               </button>
             </>
           )}
@@ -382,18 +391,18 @@ export function ProjectChecklistPanel({
 
       {diff && (
         <div className="rounded-lg border border-primary/25 bg-primary-subtle p-3 text-xs text-ink" data-testid="checklist-diff-preview">
-          Tổng {diff.totalItems} mục · Áp dụng: {diff.applicableItems} · N/A (Conditional): {diff.naItems} · Đã cá nhân hóa: {diff.tailoredItems}
+          Tổng {diff.totalItems} mục · Áp dụng: {diff.applicableItems} · Không áp dụng: {diff.naItems} · Đã cá nhân hóa: {diff.tailoredItems}
         </div>
       )}
 
       <div className="divide-y divide-hairline text-xs">
-        {checklist.items.map(item => (
+        {itemsPagination.paginatedItems.map(item => (
           <div key={item.id} className="py-2.5 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono font-semibold text-ink">{item.itemCode}</span>
               <span className="rounded bg-canvas px-1.5 py-0.5 text-ink-soft">{TRACK_SCOPE_LABELS[item.trackScope] ?? displayLabel(item.trackScope)}</span>
               <span className="rounded bg-canvas px-1.5 py-0.5 text-ink-soft">{PRIORITY_LABELS[item.priority] ?? displayLabel(item.priority)}</span>
-              {!item.isApplicable && <span className="rounded border border-status-warning-border bg-status-warning-bg px-1.5 py-0.5 font-medium text-status-warning-text">N/A: {item.naReason}</span>}
+              {!item.isApplicable && <span className="rounded border border-status-warning-border bg-status-warning-bg px-1.5 py-0.5 font-medium text-status-warning-text">Không áp dụng: {item.naReason}</span>}
               {item.advisoryStatus && <span className="rounded border border-hairline bg-canvas px-1.5 py-0.5 font-medium text-ink-soft">GVHD: {ADVISORY_STATUS_LABELS[item.advisoryStatus] ?? displayLabel(item.advisoryStatus)}</span>}
             </div>
             <div className="text-ink">{item.coreQuestion}</div>
@@ -416,13 +425,13 @@ export function ProjectChecklistPanel({
                           [item.itemCode]: { ...(prev[item.itemCode] ?? { isApplicable: true, naReason: '', tailoredCheckpoints: '', tailoredEvidence: '', reviewerFocusPrompt: '' }), isApplicable: e.target.checked },
                         }))}
                       />
-                      <span>Áp dụng cho đồ án này (bỏ chọn = N/A)</span>
+                      <span>Áp dụng cho đồ án này (bỏ chọn nếu không áp dụng)</span>
                     </label>
                   )}
                   {item.priority === 'Conditional' && !(tailorDraft[item.itemCode]?.isApplicable ?? item.isApplicable) && (
                     <input
-                      aria-label={`Lý do N/A ${item.itemCode}`}
-                      placeholder="Lý do đánh dấu N/A (bắt buộc)…"
+                      aria-label={`Lý do không áp dụng ${item.itemCode}`}
+                      placeholder="Lý do không áp dụng tiêu chí (bắt buộc)…"
                       value={tailorDraft[item.itemCode]?.naReason ?? ''}
                       onChange={e => setTailorDraft(prev => ({
                         ...prev,
@@ -435,7 +444,7 @@ export function ProjectChecklistPanel({
                 <div className="grid gap-2 sm:grid-cols-2">
                   <input
                     aria-label={`Gợi ý kiểm tra ${item.itemCode}`}
-                    placeholder="Gợi ý kiểm tra theo đề tài (tailored checkpoints)…"
+                    placeholder="Gợi ý kiểm tra cụ thể theo đề tài…"
                     value={tailorDraft[item.itemCode]?.tailoredCheckpoints ?? ''}
                     onChange={e => setTailorDraft(prev => ({
                       ...prev,
@@ -445,7 +454,7 @@ export function ProjectChecklistPanel({
                   />
                   <input
                     aria-label={`Minh chứng mong đợi ${item.itemCode}`}
-                    placeholder="Minh chứng mong đợi cụ thể (tailored evidence)…"
+                    placeholder="Minh chứng mong đợi cụ thể…"
                     value={tailorDraft[item.itemCode]?.tailoredEvidence ?? ''}
                     onChange={e => setTailorDraft(prev => ({
                       ...prev,
@@ -455,7 +464,7 @@ export function ProjectChecklistPanel({
                   />
                   <input
                     aria-label={`Trọng tâm phản biện ${item.itemCode}`}
-                    placeholder="Trọng tâm phản biện cần soi (reviewer focus prompt)…"
+                    placeholder="Trọng tâm phản biện cần lưu ý…"
                     value={tailorDraft[item.itemCode]?.reviewerFocusPrompt ?? ''}
                     onChange={e => setTailorDraft(prev => ({
                       ...prev,
@@ -492,6 +501,17 @@ export function ProjectChecklistPanel({
         ))}
       </div>
 
+      {itemsPagination.showPagination && (
+        <Pagination
+          page={itemsPagination.page}
+          pages={itemsPagination.pages}
+          total={itemsPagination.total}
+          pageSize={itemsPagination.pageSize}
+          onPage={itemsPagination.setPage}
+          onPageSizeChange={itemsPagination.setPageSize}
+        />
+      )}
+
       {canTailor && tailorEditing && checklist.status === 'DRAFT' && (
         <div className="flex justify-end gap-2 border-t border-hairline pt-3">
           <button
@@ -508,7 +528,7 @@ export function ProjectChecklistPanel({
             onClick={() => void saveTailoring()}
             className="min-h-11 rounded-lg bg-primary px-4 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
           >
-            Lưu tùy chỉnh (Tailor)
+            Lưu tùy chỉnh
           </button>
         </div>
       )}

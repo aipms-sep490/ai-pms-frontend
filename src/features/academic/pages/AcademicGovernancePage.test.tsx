@@ -78,7 +78,7 @@ it('renders structured Vietnamese blockers and 1-click calendar setup link when 
 
   const alert = await screen.findByRole('alert')
   expect(alert.textContent).toContain('PeriodCalendar')
-  expect(alert.textContent).toContain('Đăng ký (REGISTRATION)')
+  expect(alert.textContent).toContain('giai đoạn Đăng ký')
   const setupLink = within(alert).getByRole('link', { name: /Cấu hình Lịch làm việc & Ngày nghỉ lễ/ })
   expect(setupLink.getAttribute('href')).toBe('/department/blueprints?tab=calendar&periodType=REGISTRATION')
 })

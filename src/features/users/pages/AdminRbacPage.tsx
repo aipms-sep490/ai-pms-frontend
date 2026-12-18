@@ -114,6 +114,18 @@ export function AdminRbacPage() {
   const rolesPagination = useClientPagination(roles, 10)
   const permissionsPagination = useClientPagination(permissions, 10)
 
+  const allGroupCounts = useMemo(() => {
+    const map = new Map<string, { total: number; granted: number }>()
+    for (const perm of permissions) {
+      const group = moduleGroupFor(perm.code)
+      const current = map.get(group) ?? { total: 0, granted: 0 }
+      current.total += 1
+      if (selectedPermissionIds.has(perm.id)) current.granted += 1
+      map.set(group, current)
+    }
+    return map
+  }, [permissions, selectedPermissionIds])
+
   const groupedPermissions = useMemo(() => {
     const map = new Map<string, Permission[]>()
     for (const perm of permissionsPagination.paginatedItems) {
@@ -251,7 +263,6 @@ export function AdminRbacPage() {
                         <span>{displayLabel(role.code)}</span>
                         <span className="font-mono text-xs text-ink-muted">{role.permissions.length}</span>
                       </strong>
-                      <span>{role.code}</span>
                       {role.isSystemRole ? <small>Vai trò hệ thống</small> : null}
                     </button>
                   </li>
@@ -330,8 +341,11 @@ export function AdminRbacPage() {
                     hasActiveFilters={permissionChips.length > 0}
                   />
 
-                  <fieldset disabled={busy || !canEdit}>
-                    <legend>Quyền truy cập ({permissions.length})</legend>
+                  <div className="space-y-3" aria-label={`Quyền truy cập (${permissions.length})`}>
+                    <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wide text-ink-muted">
+                      <span>Quyền truy cập ({permissions.length})</span>
+                      {!canEdit && <span>Chế độ chỉ đọc</span>}
+                    </div>
                     {groupedPermissions.length === 0 ? (
                       <p className="rounded-lg border border-hairline bg-canvas p-4 text-sm text-ink-muted">
                         Không tìm thấy quyền truy cập phù hợp với bộ lọc hiện tại.
@@ -339,15 +353,18 @@ export function AdminRbacPage() {
                     ) : (
                       <div className="admin-permission-groups">
                         {groupedPermissions.map(([groupName, groupItems]) => {
-                          const grantedCount = groupItems.filter(item => selectedPermissionIds.has(item.id)).length
-                          const allChecked = groupItems.length > 0 && grantedCount === groupItems.length
+                          const groupTotals = allGroupCounts.get(groupName) ?? {
+                            total: groupItems.length,
+                            granted: groupItems.filter(item => selectedPermissionIds.has(item.id)).length,
+                          }
+                          const allChecked = groupItems.length > 0 && groupItems.every(item => selectedPermissionIds.has(item.id))
                           return (
                             <details key={groupName} className="admin-permission-group" open>
                               <summary>
                                 <span className="flex items-center gap-2">
                                   <span>{groupName}</span>
                                   <span className="rounded-full bg-card px-2 py-0.5 font-mono text-xs text-ink-muted border border-hairline">
-                                    {grantedCount}/{groupItems.length}
+                                    {groupTotals.granted}/{groupTotals.total}
                                   </span>
                                 </span>
                                 {canEdit && (
@@ -367,33 +384,60 @@ export function AdminRbacPage() {
                                 )}
                               </summary>
                               <div className="admin-permission-group__list">
-                                {groupItems.map((permission) => (
-                                  <label key={permission.id} className="admin-choice">
-                                    <input
-                                      name="permissionIds"
-                                      type="checkbox"
-                                      value={permission.id}
-                                      checked={selectedPermissionIds.has(permission.id)}
-                                      onChange={event => setSelectedPermissionIds(current => {
-                                        const next = new Set(current)
-                                        if (event.target.checked) next.add(permission.id)
-                                        else next.delete(permission.id)
-                                        return next
-                                      })}
-                                    />
-                                    <span>
-                                      <strong>{permission.name}</strong>
-                                      <small className="font-mono">{permission.code}</small>
-                                    </span>
-                                  </label>
-                                ))}
+                                {groupItems.map((permission) => {
+                                  const isGranted = selectedPermissionIds.has(permission.id)
+                                  if (!canEdit) {
+                                    return (
+                                      <div
+                                        key={permission.id}
+                                        className="flex items-center justify-between gap-3 rounded-lg border border-hairline bg-card px-3 py-2.5"
+                                        title={permission.code}
+                                      >
+                                        <div className="min-w-0">
+                                          <strong className="block truncate text-sm font-semibold text-ink">
+                                            {permission.name}
+                                          </strong>
+                                          {permission.description && (
+                                            <span className="mt-0.5 block truncate text-xs text-ink-muted">
+                                              {permission.description}
+                                            </span>
+                                          )}
+                                        </div>
+                                        <StatusBadge
+                                          tone={isGranted ? 'success' : 'neutral'}
+                                          label={isGranted ? 'Đã cấp' : 'Chưa cấp'}
+                                        />
+                                      </div>
+                                    )
+                                  }
+                                  return (
+                                    <label key={permission.id} className="admin-choice" title={permission.code}>
+                                      <input
+                                        name="permissionIds"
+                                        type="checkbox"
+                                        value={permission.id}
+                                        checked={isGranted}
+                                        disabled={busy}
+                                        onChange={event => setSelectedPermissionIds(current => {
+                                          const next = new Set(current)
+                                          if (event.target.checked) next.add(permission.id)
+                                          else next.delete(permission.id)
+                                          return next
+                                        })}
+                                      />
+                                      <span>
+                                        <strong>{permission.name}</strong>
+                                      </span>
+                                    </label>
+                                  )
+                                })}
                               </div>
                             </details>
                           )
                         })}
                       </div>
                     )}
-                  </fieldset>
+                  </div>
                   {permissionsPagination.showPagination && (
                     <Pagination
                       page={permissionsPagination.page}
@@ -421,7 +465,7 @@ export function AdminRbacPage() {
                     </div>
                   ) : (
                     <p className="admin-gap" role="note">
-                      Ma trận quyền hiện đang ở chế độ chỉ đọc (tham khảo). Để cấp hoặc thu hồi 4 vai trò hệ thống (ADMIN, DEPARTMENT_STAFF, LECTURER, STUDENT), vui lòng thao tác tại{' '}
+                      Ma trận quyền hiện đang ở chế độ chỉ đọc (tham khảo). Để cấp hoặc thu hồi 4 vai trò hệ thống (Quản trị hệ thống, Cán bộ Khoa, Giảng viên, Sinh viên), vui lòng thao tác tại{' '}
                       <Link to="/admin/access" className="font-semibold text-primary underline">Quản lý tài khoản</Link>. Quyền thực tế trong từng đồ án được kiểm tra theo phân công và trạng thái hồ sơ.
                     </p>
                   )}

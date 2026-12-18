@@ -94,7 +94,7 @@ describe('Team workspace cleanup', () => {
     expect(await screen.findByText('Bạn chưa tham gia nhóm đồ án nào')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Bắt đầu tạo nhóm ngay/i })).toBeNull()
     expect(screen.queryByRole('button', { name: /Thành lập Nhóm Mới/i })).toBeNull()
-    expect(screen.getByText(/Đợt đăng ký nhóm \(N1\) hiện chưa mở hoặc đã khóa/i)).toBeTruthy()
+    expect(screen.getByText(/Đợt đăng ký nhóm hiện chưa mở hoặc đã khóa/i)).toBeTruthy()
     unmount()
 
     mocks.useTeamManagement.mockReturnValue({
@@ -104,7 +104,7 @@ describe('Team workspace cleanup', () => {
     })
     const { unmount: unmountQual } = render(<MemoryRouter><TeamManagementPage /></MemoryRouter>)
     expect(await screen.findByText(/đủ điều kiện làm đồ án của bạn chưa được xác minh/i)).toBeTruthy()
-    expect(screen.queryByText(/Đợt đăng ký nhóm \(N1\)/i)).toBeNull()
+    expect(screen.queryByText(/Đợt đăng ký nhóm hiện chưa mở/i)).toBeNull()
     unmountQual()
 
     mocks.useTeamManagement.mockReturnValue({

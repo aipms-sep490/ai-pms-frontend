@@ -360,7 +360,7 @@ export function MentorProjectWorkspacePage() {
           tone="warning"
           action={<Link to={`${access.routeBase}/final-submission`} className="inline-flex min-h-9 items-center rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover">Kiểm tra &amp; Xác nhận ngay</Link>}
         >
-          <strong>Cần Cố vấn chuyên ngành kiểm tra bàn giao cuối (PENDING_MENTOR_CHECK):</strong> Nhóm đã nộp hồ sơ cuối kỳ. Hãy rà soát phần {mentorMajorName} và xác nhận đạt hoặc trả về chỉnh sửa.
+          <strong>Cần Cố vấn chuyên ngành kiểm tra bàn giao cuối kỳ:</strong> Nhóm đã nộp hồ sơ cuối kỳ. Hãy rà soát phần {mentorMajorName} và xác nhận đạt hoặc trả về chỉnh sửa.
         </InlineAlert>
       )}
       <StatTileRow
@@ -455,7 +455,7 @@ export function MentorProjectWorkspacePage() {
               Theo dõi và gửi góp ý tư vấn chuyên ngành cho từng tiêu chí ở Chặng 1, Chặng 2, Chặng 3.
             </p>
           </div>
-          <div className="inline-flex rounded-lg border border-hairline bg-canvas p-0.5 text-xs" role="group" aria-label="Chọn cổng Bảng kiểm chuyên ngành">
+          <div className="inline-flex rounded-lg border border-hairline bg-canvas p-0.5 text-xs" role="group" aria-label="Chọn Chặng Bảng kiểm chuyên ngành">
             {(['G1', 'G2', 'G3'] as const).map(code => (
               <button
                 key={code}

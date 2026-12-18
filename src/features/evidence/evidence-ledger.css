@@ -58,56 +58,6 @@
   color: var(--color-ink-muted);
 }
 
-.ev-help-wrap {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-
-.ev-help-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 9999px;
-  border: 1px solid var(--studio-border-strong);
-  background-color: var(--color-card);
-  color: var(--color-ink-muted);
-  font-size: var(--ws-micro-size);
-  font-weight: 700;
-  cursor: pointer;
-  transition: border-color var(--ws-transition-fast), color var(--ws-transition-fast), background-color var(--ws-transition-fast);
-}
-
-.ev-help-btn:hover,
-.ev-help-btn[aria-expanded="true"] {
-  border-color: var(--color-primary);
-  background-color: var(--color-primary-subtle);
-  color: var(--color-primary);
-}
-
-.ev-help-btn:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
-.ev-help-popover {
-  position: absolute;
-  left: 0;
-  top: calc(100% + 8px);
-  z-index: var(--z-index-drawer);
-  width: min(340px, calc(100vw - 32px));
-  padding: 12px 14px;
-  border-radius: 16px;
-  border: 1px solid var(--studio-border-strong);
-  background-color: var(--color-card);
-  color: var(--color-ink-soft);
-  font-size: var(--ws-meta-size);
-  line-height: 1.5;
-  box-shadow: 0 14px 32px -12px color-mix(in oklab, var(--color-brand-navy) 20%, transparent);
-}
-
 /* Integrated sheet toolbar */
 .ev-search {
   position: relative;

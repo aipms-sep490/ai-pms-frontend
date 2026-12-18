@@ -327,7 +327,7 @@ export function DepartmentDocumentsPage({ manager = false }: { manager?: boolean
 
     <section
       aria-label="Cổng FLM tải biểu mẫu chuẩn"
-      className="ui-command-hero flex flex-wrap items-center justify-between gap-4 px-5 py-4"
+      className="ui-tactile-card flex flex-wrap items-center justify-between gap-4 px-5 py-4"
     >
       <div className="flex min-w-0 flex-1 items-start gap-3">
         <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-card text-primary border border-primary/20">

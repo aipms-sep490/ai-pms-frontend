@@ -320,7 +320,7 @@ export function DepartmentStudentDetailPage() {
                   Xác minh hồ sơ học vụ
                 </Button>
               )}
-              <span title={summary.projectStatus === 'ACTIVE' || summary.projectStatus === 'FINAL_SUBMISSION' ? 'Không thể yêu cầu bổ sung (Reject) hồ sơ sinh viên đang tham gia đồ án ACTIVE / FINAL_SUBMISSION.' : undefined}>
+              <span title={summary.projectStatus === 'ACTIVE' || summary.projectStatus === 'FINAL_SUBMISSION' ? 'Không thể yêu cầu bổ sung hồ sơ khi sinh viên đang tham gia đồ án đang thực hiện hoặc bàn giao cuối kỳ.' : undefined}>
                 <Button
                   variant="outline"
                   disabled={saving || summary.projectStatus === 'ACTIVE' || summary.projectStatus === 'FINAL_SUBMISSION'}

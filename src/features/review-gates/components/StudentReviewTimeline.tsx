@@ -203,9 +203,28 @@ function formatSubmitter(submittedBy?: string | null, submittedByName?: string |
   return submittedBy.trim()
 }
 
+function formatCouncilTimestamp(value?: string | null): string {
+  if (!value) return ''
+  const parsed = new Date(value)
+  if (Number.isNaN(parsed.getTime())) return dateTimeLabel(value)
+  const timePart = new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(parsed)
+  const datePart = new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(parsed)
+  return `${timePart} · ${datePart}`
+}
+
 function humanizeScopeLabel(scope: string): string {
   const normalized = scope.trim().toUpperCase()
-  if (normalized === 'COMMON') return 'Cả đồ án'
+  if (normalized === 'COMMON') return 'Chung toàn nhóm'
   if (normalized === 'INTEGRATION') return 'Liên ngành'
   if (normalized === 'MAJOR_SPECIFIC') return 'Chuyên ngành'
   if (normalized === 'INDIVIDUAL') return 'Cá nhân'
@@ -941,11 +960,6 @@ export function StudentReviewTimeline({
                 <div className="srt-studio-card__title-group">
                   <h2 className="srt-studio-card__title">
                     Hồ sơ &amp; Minh chứng · {formatStageCodeHeading(selectedGate.code)}
-                    {(() => {
-                      const cleanGateTitle = displayGateTitle(selectedGate.code, selectedGate.title)
-                      const stageHeading = formatStageCodeHeading(selectedGate.code)
-                      return cleanGateTitle && cleanGateTitle !== stageHeading ? ` — ${cleanGateTitle}` : ''
-                    })()}
                   </h2>
                   {mandatoryReqs.length > 0 && (
                     <span className={`srt-pill ${acceptedMandatoryCount >= mandatoryReqs.length ? 'srt-pill--success' : ''}`}>
@@ -953,9 +967,15 @@ export function StudentReviewTimeline({
                     </span>
                   )}
                 </div>
-                {selectedGate.objective && (
-                  <p className="srt-studio-card__objective">{selectedGate.objective}</p>
-                )}
+                {(() => {
+                  const stageHeading = formatStageCodeHeading(selectedGate.code)
+                  const cleanGateTitle = displayGateTitle(selectedGate.code, selectedGate.title)
+                  const subtitleText = selectedGate.objective?.trim()
+                    || (cleanGateTitle && cleanGateTitle !== stageHeading ? cleanGateTitle : '')
+                  return subtitleText ? (
+                    <p className="srt-studio-card__objective">{subtitleText}</p>
+                  ) : null
+                })()}
               </div>
 
               {/* Contextual Session & Status Banners (only when active) */}
@@ -1004,7 +1024,7 @@ export function StudentReviewTimeline({
                               <div className="srt-session-banner__meta">
                                 <span>{dateTimeLabel(session.scheduledStartAt)} → {dateTimeLabel(session.scheduledEndAt)}</span>
                                 <span>·</span>
-                                <span>{isOnline ? 'Trực tuyến (Online)' : 'Trực tiếp (Offline)'}</span>
+                                <span>{isOnline ? 'Trực tuyến' : 'Trực tiếp'}</span>
                                 {session.roomCode && (
                                   <>
                                     <span>·</span>
@@ -1074,7 +1094,7 @@ export function StudentReviewTimeline({
                               className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-semibold text-white hover:bg-primary-hover"
                             >
                               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">videocam</span>
-                              <span>Vào phòng họp Online</span>
+                              <span>Vào phòng họp trực tuyến</span>
                             </Link>
                             <IconActionButton
                               bordered
@@ -1440,14 +1460,12 @@ export function StudentReviewTimeline({
                                         {accepted ? 'check' : rejected ? 'close' : 'info'}
                                       </span>
                                       <span className="srt-verdict-line__copy">
-                                        <strong className="srt-verdict-line__name">{ver.reviewerName}</strong>
-                                        <span className="srt-verdict-line__sep" aria-hidden="true"> · </span>
-                                        <span className="srt-verdict-line__decision">{decisionText}</span>
+                                        <span className="srt-verdict-line__row">
+                                          <strong className="srt-verdict-line__name" title={ver.reviewerName}>{ver.reviewerName}</strong>
+                                          <span className="srt-verdict-line__decision">{decisionText}</span>
+                                        </span>
                                         {substantiveFeedback && (
-                                          <>
-                                            <span className="srt-verdict-line__sep" aria-hidden="true"> — </span>
-                                            <span className="srt-verdict-line__note">{substantiveFeedback}</span>
-                                          </>
+                                          <span className="srt-verdict-line__note">{substantiveFeedback}</span>
                                         )}
                                       </span>
                                     </li>
@@ -1607,7 +1625,7 @@ export function StudentReviewTimeline({
                 className="srt-studio-card p-5 text-sm text-ink-muted"
                 aria-label={`Bảng kiểm Chặng ${selectedGate.code}`}
               >
-                <p className="m-0 font-semibold text-ink">Bảng kiểm Chặng {selectedGate.code} chưa được phát hành</p>
+                <p className="m-0 font-semibold text-ink">Bảng kiểm {formatStageCodeHeading(selectedGate.code)} chưa được phát hành</p>
                 <p className="mt-1 m-0">Khi giảng viên phát hành, các tiêu chí sẽ hiển thị tại đây.</p>
               </section>
             ) : (
@@ -1669,70 +1687,146 @@ export function StudentReviewTimeline({
                     </div>
                   )}
 
-                  {reviewerFeedbacks.length > 0 && (
-                    <div className="srt-stream-group">
-                      <span className="srt-stream-group__label">Kết luận Hội đồng</span>
-                      <ul className="srt-stream-list">
-                        {reviewerFeedbacks.map((item, index) => (
-                          <li key={`rev-${item.reviewerId}-${item.decidedAt ?? index}-${index}`} className="srt-stream-entry">
-                            <div className="srt-stream-entry__head">
-                              <div className="srt-stream-entry__author">
-                                <span className="ui-avatar-dot ui-avatar-dot--emerald" aria-hidden="true">
-                                  {getInitials(item.reviewerName)}
-                                </span>
-                                <div className="min-w-0">
-                                  <span className="srt-stream-entry__name">{item.reviewerName}</span>
-                                  <div className="srt-stream-entry__sub">
-                                    {item.roundNumber != null && <span>Vòng {item.roundNumber}</span>}
-                                    {item.decision && (
-                                      <span>· {gateStatusLabels[item.decision as GateStatus] ?? displayLabel(item.decision)}</span>
-                                    )}
-                                    {item.decidedAt && <time dateTime={item.decidedAt}>· {dateTimeLabel(item.decidedAt)}</time>}
+                  {reviewerFeedbacks.length > 0 && (() => {
+                    const passedCount = reviewerFeedbacks.filter((item) => {
+                      const d = (item.decision ?? '').trim().toUpperCase()
+                      return d === 'PASSED' || d === 'ACCEPTED'
+                    }).length
+                    const revisionCount = reviewerFeedbacks.filter((item) => {
+                      const d = (item.decision ?? '').trim().toUpperCase()
+                      return d === 'REVISION_REQUIRED' || d === 'REJECTED' || d === 'FAILED'
+                    }).length
+                    const totalCount = reviewerFeedbacks.length
+                    const allPassed = passedCount === totalCount && totalCount > 0
+                    const consensusTone = allPassed ? 'success' : revisionCount > 0 ? 'warning' : 'neutral'
+                    const consensusIcon = allPassed ? 'verified' : revisionCount > 0 ? 'edit_note' : 'schedule'
+                    const consensusText = allPassed
+                      ? `${passedCount}/${totalCount} phản biện đã đạt`
+                      : revisionCount > 0
+                        ? `${revisionCount}/${totalCount} phản biện yêu cầu chỉnh sửa`
+                        : `${passedCount}/${totalCount} phản biện đã thẩm định`
+
+                    return (
+                      <div className="srt-stream-group">
+                        <div className="srt-stream-group__head">
+                          <span className="srt-stream-group__label">Hội đồng thẩm định</span>
+                        </div>
+                        <div className={`srt-consensus-banner srt-consensus-banner--${consensusTone}`} role="status">
+                          <span className="material-symbols-outlined srt-consensus-banner__icon" aria-hidden="true">
+                            {consensusIcon}
+                          </span>
+                          <span>{consensusText}</span>
+                        </div>
+                        <ul className="srt-stream-list">
+                          {reviewerFeedbacks.map((item, index) => {
+                            const rawNotes = item.notes?.trim() ?? ''
+                            const normalizedDecision = (item.decision ?? '').trim().toUpperCase()
+                            const isPositiveDecision = normalizedDecision === 'PASSED' || normalizedDecision === 'ACCEPTED'
+                            const isRevisionDecision = normalizedDecision === 'REVISION_REQUIRED' || normalizedDecision === 'REJECTED' || normalizedDecision === 'FAILED'
+                            const cardTone = isPositiveDecision ? 'success' : isRevisionDecision ? 'warning' : 'neutral'
+                            const verdictPillLabel = isPositiveDecision
+                              ? 'Đạt'
+                              : isRevisionDecision
+                                ? 'Cần sửa'
+                                : item.decision
+                                  ? (gateStatusLabels[item.decision as GateStatus] ?? displayLabel(item.decision))
+                                  : null
+                            const hasDisplayableNote = Boolean(
+                              rawNotes && (!isPositiveDecision || !isTrivialPositiveFeedback(rawNotes)),
+                            )
+                            const metaParts: string[] = []
+                            if (item.roundNumber != null) metaParts.push(`Vòng ${item.roundNumber}`)
+                            if (item.decidedAt) metaParts.push(formatCouncilTimestamp(item.decidedAt))
+
+                            return (
+                              <li
+                                key={`rev-${item.reviewerId}-${item.decidedAt ?? index}-${index}`}
+                                className={`srt-council-card srt-council-card--${cardTone}`}
+                              >
+                                <div className="srt-council-card__head">
+                                  <div className="srt-council-card__identity">
+                                    <span className={`srt-council-avatar srt-council-avatar--${cardTone}`} aria-hidden="true">
+                                      {getInitials(item.reviewerName)}
+                                    </span>
+                                    <div className="srt-council-card__who">
+                                      <span className="srt-council-card__name" title={item.reviewerName}>
+                                        {item.reviewerName}
+                                      </span>
+                                      {metaParts.length > 0 && (
+                                        <div className="srt-council-card__meta">
+                                          {item.roundNumber != null && <span>Vòng {item.roundNumber}</span>}
+                                          {item.roundNumber != null && item.decidedAt && <span aria-hidden="true">·</span>}
+                                          {item.decidedAt && (
+                                            <time dateTime={item.decidedAt}>{formatCouncilTimestamp(item.decidedAt)}</time>
+                                          )}
+                                        </div>
+                                      )}
+                                    </div>
                                   </div>
+                                  {verdictPillLabel && (
+                                    <span className={`srt-verdict-badge srt-verdict-badge--${cardTone}`}>
+                                      {verdictPillLabel}
+                                    </span>
+                                  )}
                                 </div>
-                              </div>
-                            </div>
-                            <p className="srt-stream-entry__body">
-                              {(() => {
-                                const rawNotes = item.notes?.trim() ?? ''
-                                const normalizedDecision = (item.decision ?? '').trim().toUpperCase()
-                                const isPositiveDecision = normalizedDecision === 'PASSED' || normalizedDecision === 'ACCEPTED'
-                                const hasDisplayableNote = Boolean(
-                                  rawNotes && (!isPositiveDecision || !isTrivialPositiveFeedback(rawNotes)),
-                                )
-                                return hasDisplayableNote
-                                  ? (isPositiveDecision ? rawNotes : normalizeStandaloneFeedback(rawNotes))
-                                  : 'Không có nhận xét bổ sung.'
-                              })()}
-                            </p>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
+
+                                {hasDisplayableNote ? (
+                                  <div className="srt-council-quote">
+                                    <p className="srt-stream-entry__body">
+                                      {isPositiveDecision ? rawNotes : normalizeStandaloneFeedback(rawNotes)}
+                                    </p>
+                                  </div>
+                                ) : isPositiveDecision ? (
+                                  <p className="srt-council-confirm srt-council-confirm--success">
+                                    <span className="material-symbols-outlined" aria-hidden="true">check_circle</span>
+                                    <span>Xác nhận đạt tiêu chí Chặng</span>
+                                  </p>
+                                ) : isRevisionDecision ? (
+                                  <p className="srt-council-confirm srt-council-confirm--warning">
+                                    <span className="material-symbols-outlined" aria-hidden="true">edit_note</span>
+                                    <span>Đề nghị bổ sung theo tiêu chí Chặng</span>
+                                  </p>
+                                ) : (
+                                  <p className="srt-council-confirm">
+                                    <span className="material-symbols-outlined" aria-hidden="true">schedule</span>
+                                    <span>Chờ ghi nhận kết luận thẩm định</span>
+                                  </p>
+                                )}
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      </div>
+                    )
+                  })()}
 
                   {gateFeedbacks.length > 0 && (
                     <div className="srt-stream-group">
-                      <span className="srt-stream-group__label">Nhận xét hướng dẫn</span>
+                      <div className="srt-stream-group__head">
+                        <span className="srt-stream-group__label">Nhận xét hướng dẫn</span>
+                        <span className="srt-stream-group__count">{gateFeedbacks.length}</span>
+                      </div>
                       <ul className="srt-stream-list">
                         {gateFeedbacks.map((item, index) => (
-                          <li key={`sup-${item.submittedAt}-${index}`} className="srt-stream-entry">
-                            <div className="srt-stream-entry__head">
-                              <div className="srt-stream-entry__author">
-                                <span className="ui-avatar-dot" aria-hidden="true">
+                          <li key={`sup-${item.submittedAt}-${index}`} className="srt-council-card srt-council-card--primary">
+                            <div className="srt-council-card__head">
+                              <div className="srt-council-card__identity">
+                                <span className="srt-council-avatar srt-council-avatar--primary" aria-hidden="true">
                                   {getInitials(item.supervisorName ?? 'GVHD')}
                                 </span>
-                                <div className="min-w-0">
-                                  <span className="srt-stream-entry__name text-primary">
+                                <div className="srt-council-card__who">
+                                  <span className="srt-council-card__name">
                                     {item.supervisorName ?? 'Giảng viên hướng dẫn'}
                                   </span>
-                                  <div className="srt-stream-entry__sub">
-                                    <time dateTime={item.submittedAt}>{dateTimeLabel(item.submittedAt)}</time>
+                                  <div className="srt-council-card__meta">
+                                    <time dateTime={item.submittedAt}>{formatCouncilTimestamp(item.submittedAt)}</time>
                                   </div>
                                 </div>
                               </div>
                             </div>
-                            <p className="srt-stream-entry__body">{item.feedback}</p>
+                            <div className="srt-council-quote">
+                              <p className="srt-stream-entry__body">{item.feedback}</p>
+                            </div>
                           </li>
                         ))}
                       </ul>
@@ -1741,7 +1835,10 @@ export function StudentReviewTimeline({
 
                   {canLoadAnchoredComments && (
                     <div className="srt-stream-group">
-                      <span className="srt-stream-group__label">Nhận xét ghim theo tiêu chí</span>
+                      <div className="srt-stream-group__head">
+                        <span className="srt-stream-group__label">Nhận xét ghim theo tiêu chí</span>
+                        <span className="srt-stream-group__count">{anchoredComments.length}</span>
+                      </div>
                       {commentsLoading && anchoredComments.length === 0 ? (
                         <p className="srt-stream-muted">Đang tải nhận xét ghim…</p>
                       ) : anchoredComments.length > 0 ? (
@@ -1756,18 +1853,21 @@ export function StudentReviewTimeline({
                                 ? 'danger'
                                 : comment.severity === 'WARNING'
                                   ? 'warning'
-                                  : 'neutral'
+                                  : 'primary'
                             return (
-                              <li key={comment.id} className="srt-stream-entry srt-stream-entry--anchored">
+                              <li key={comment.id} className={`srt-council-card srt-council-card--${sevTone} srt-stream-entry--anchored`}>
                                 <div className="srt-stream-entry__head">
-                                  <span className={`srt-pill srt-pill--${sevTone}`}>
+                                  <span className={`srt-pill srt-pill--${sevTone === 'primary' ? 'neutral' : sevTone}`}>
                                     {SEVERITY_LABELS[comment.severity] ?? comment.severity}
                                   </span>
                                   <span className="srt-anchor-ref" title={comment.anchorRef}>
-                                    {comment.anchorRef}
+                                    <span className="material-symbols-outlined srt-anchor-ref__icon" aria-hidden="true">push_pin</span>
+                                    <span className="truncate">{comment.anchorRef}</span>
                                   </span>
                                 </div>
-                                <p className="srt-stream-entry__body">{comment.content}</p>
+                                <div className="srt-council-quote">
+                                  <p className="srt-stream-entry__body">{comment.content}</p>
+                                </div>
                                 <div className="srt-stream-entry__foot">
                                   {comment.status === 'OPEN' && canResolveComments && !studentBlockedFromCritical ? (
                                     <button
@@ -1783,8 +1883,9 @@ export function StudentReviewTimeline({
                                       Chờ GVHD / Phản biện xác nhận
                                     </span>
                                   ) : (
-                                    <span className="text-xs font-semibold text-status-success-text">
-                                      {comment.status === 'RESOLVED' ? 'Đã xử lý' : displayLabel(comment.status)}
+                                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-status-success-text">
+                                      <span className="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>
+                                      <span>{comment.status === 'RESOLVED' ? 'Đã xử lý' : displayLabel(comment.status)}</span>
                                     </span>
                                   )}
                                 </div>
@@ -1793,7 +1894,10 @@ export function StudentReviewTimeline({
                           })}
                         </ul>
                       ) : reviewerFeedbacks.length === 0 && gateFeedbacks.length === 0 ? null : (
-                        <p className="srt-stream-muted">Chưa có nhận xét ghim cho Chặng {selectedGate.code}.</p>
+                        <div className="srt-pinned-empty">
+                          <span className="material-symbols-outlined" aria-hidden="true">push_pin</span>
+                          <span>Chưa có nhận xét ghim cho {formatStageCodeHeading(selectedGate.code)}.</span>
+                        </div>
                       )}
                     </div>
                   )}
@@ -1801,7 +1905,7 @@ export function StudentReviewTimeline({
                   {!commentsLoading && totalFeedbackCount === 0 && !commentsError && (
                     <div className="srt-stream-empty">
                       <span className="material-symbols-outlined" aria-hidden="true">forum</span>
-                      <p className="m-0">Chưa có phản hồi hoặc nhận xét cho Chặng {selectedGate.code}.</p>
+                      <p className="m-0">Chưa có phản hồi hoặc nhận xét cho {formatStageCodeHeading(selectedGate.code)}.</p>
                     </div>
                   )}
                 </div>

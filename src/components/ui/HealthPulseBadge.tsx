@@ -27,21 +27,21 @@ function resolveStatus(healthPulseStatus?: string | null, riskLevel?: string | n
 export function HealthPulseBadge({ healthPulseStatus, riskLevel, signals }: HealthPulseBadgeProps) {
   const status = resolveStatus(healthPulseStatus, riskLevel)
   const meta = status === 'GREEN'
-    ? { tone: 'success' as const, label: 'Sức khỏe: Ổn định (Thấp)' }
+    ? { tone: 'success' as const, label: 'Sức khỏe: Ổn định' }
     : status === 'YELLOW'
-    ? { tone: 'warning' as const, label: 'Sức khỏe: Cần theo dõi (Trung bình)' }
+    ? { tone: 'warning' as const, label: 'Sức khỏe: Cần theo dõi' }
     : status === 'RED'
-    ? { tone: 'danger' as const, label: 'Sức khỏe: Nguy cơ cao (Cao)' }
+    ? { tone: 'danger' as const, label: 'Sức khỏe: Nguy cơ cao' }
     : { tone: 'neutral' as const, label: 'Sức khỏe: Chưa đủ dữ liệu' }
 
   const tooltip = signals
     ? [
-        `Minh chứng Gate READY: ${signals.evidenceReadyPercent != null ? `${signals.evidenceReadyPercent}%` : 'Chưa có'} (${signals.totalMandatoryGateRequirements ?? 0} bắt buộc)`,
-        `Task BLOCKED > 48h: ${signals.blockedOver48hCount ?? 0}`,
+        `Minh chứng Chặng sẵn sàng: ${signals.evidenceReadyPercent != null ? `${signals.evidenceReadyPercent}%` : 'Chưa có'} (${signals.totalMandatoryGateRequirements ?? 0} bắt buộc)`,
+        `Công việc vướng mắc > 48 giờ: ${signals.blockedOver48hCount ?? 0}`,
         `Báo cáo tuần (14 ngày): ${signals.weeklyReportsLast14Days ?? 0}`,
-        signals.interdisciplinaryBalanceRatio != null ? `Cân bằng IT/MKT: ${signals.interdisciplinaryBalanceRatio}` : null,
+        signals.interdisciplinaryBalanceRatio != null ? `Cân bằng CNTT/Marketing: ${signals.interdisciplinaryBalanceRatio}` : null,
       ].filter(Boolean).join(' · ')
-    : 'Đánh giá theo Health Pulse 4 tín hiệu (Gate READY, Task BLOCKED > 48h, Báo cáo 14 ngày, Cân bằng IT/MKT).'
+    : 'Chỉ số sức khỏe đồ án (4 tín hiệu: Minh chứng Chặng sẵn sàng, Công việc vướng mắc > 48 giờ, Báo cáo 14 ngày, Cân bằng CNTT/Marketing).'
 
   return (
     <span title={tooltip} className="inline-flex items-center">

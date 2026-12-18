@@ -138,4 +138,12 @@ it('renders a 5-member team as a full-width 4-week activity matrix without orpha
   expect(screen.getByText('Tổng hoạt động')).toBeTruthy()
   expect(screen.getAllByText('Tuần 1:').length).toBe(5)
   expect(screen.getAllByText('—').length).toBe(2)
+
+  // Every member disclosure uses flex-col so short names (e.g. "Võ Văn") keep warning pills aligned on line 2
+  const disclosures = container.querySelectorAll('[data-member-name-disclosure]')
+  expect(disclosures).toHaveLength(5)
+  disclosures.forEach((node) => {
+    expect(node.className).toContain('flex-col')
+    expect(node.className).not.toContain('flex-wrap')
+  })
 })

@@ -34,8 +34,8 @@ const DEFAULT_GATES: api.BlueprintGateRule[] = [
 ]
 
 const DEFAULT_SPRINTS: api.BlueprintSprintRule[] = [
-  { originId: 'SP-1', name: 'Sprint 1 — Khởi tạo & Thiết kế', startOffsetWorkingDays: 0, durationWorkingDays: 10 },
-  { originId: 'SP-2', name: 'Sprint 2 — Triển khai cốt lõi', startOffsetWorkingDays: 10, durationWorkingDays: 10 },
+  { originId: 'SP-1', name: 'Đợt 1 — Khởi tạo & Thiết kế', startOffsetWorkingDays: 0, durationWorkingDays: 10 },
+  { originId: 'SP-2', name: 'Đợt 2 — Triển khai cốt lõi', startOffsetWorkingDays: 10, durationWorkingDays: 10 },
 ]
 
 const STATUS_VI: Record<string, string> = {
@@ -154,7 +154,7 @@ export function BlueprintDraftModal({
       ...prev,
       {
         originId: `SP-${nextNum}`,
-        name: `Sprint ${nextNum}`,
+        name: `Đợt ${nextNum}`,
         startOffsetWorkingDays: nextStart,
         durationWorkingDays: 10,
       },
@@ -309,7 +309,7 @@ export function BlueprintDraftModal({
     ? editing?.status === 'PUBLISHED'
       ? 'Bản đã công bố (bất biến — chế độ chỉ xem). Nếu cần điều chỉnh, hãy đóng cửa sổ này và bấm "Nhân bản" để tạo phiên bản mới.'
       : 'Chế độ chỉ xem chi tiết cấu hình khung kế hoạch học vụ.'
-    : 'Thiết lập khung lộ trình chuẩn hóa cho từng loại đồ án. Sau khi công bố, hệ thống sẽ gửi thông báo cho sinh viên và tự động sinh lịch kiểm tra, mốc tiến độ và đợt Sprint ngay khi đồ án bắt đầu chạy.'
+    : 'Thiết lập khung lộ trình chuẩn hóa cho từng loại đồ án. Sau khi công bố, hệ thống sẽ gửi thông báo cho sinh viên và tự động sinh lịch kiểm tra, mốc tiến độ và các đợt thực hiện ngay khi đồ án bắt đầu chạy.'
 
   return (
     <Modal
@@ -330,7 +330,7 @@ export function BlueprintDraftModal({
         <fieldset disabled={locked} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1">
-            <span className="font-medium text-ink">Đường chạy học vụ</span>
+            <span className="font-medium text-ink">Lộ trình học vụ</span>
             <select
               value={trackCode}
               disabled={isEdit || busy}
@@ -350,7 +350,7 @@ export function BlueprintDraftModal({
             </span>
           </label>
           <label className="space-y-1">
-            <span className="font-medium text-ink">Mã Blueprint</span>
+            <span className="font-medium text-ink">Mã khung kế hoạch</span>
             <input
               value={code}
               disabled={isEdit || busy}
@@ -439,7 +439,7 @@ export function BlueprintDraftModal({
               />
             )}
             <span className="block text-xs text-ink-muted">
-              Liên kết mẫu đã soạn sẵn để tự động tách ô nộp bài riêng cho từng sinh viên (<code>EACH_STUDENT</code>) và phân loại tài liệu chi tiết.
+              Liên kết mẫu đã soạn sẵn để tự động tách ô nộp bài riêng cho từng sinh viên và phân loại tài liệu chi tiết.
             </span>
           </label>
 
@@ -607,7 +607,7 @@ export function BlueprintDraftModal({
                 />
               </label>
               <label className="sm:col-span-6">
-                <span className="text-ink-muted">Danh mục tài liệu bắt buộc (phân tách bằng dấu phẩy — dùng khi không liên kết Mẫu Gate)</span>
+                <span className="text-ink-muted">Danh mục tài liệu bắt buộc (phân tách bằng dấu phẩy — dùng khi không liên kết Mẫu Chặng)</span>
                 <input
                   value={gateDeliverablesRaw[idx] ?? (g.requiredDeliverables ?? []).join(', ')}
                   disabled={busy}
@@ -639,9 +639,9 @@ export function BlueprintDraftModal({
         <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="text-xs font-semibold text-ink">2. Đợt làm việc mẫu (Sprint) &amp; Mốc tiến độ khởi tạo</div>
+              <div className="text-xs font-semibold text-ink">2. Đợt thực hiện mẫu &amp; Mốc tiến độ khởi tạo</div>
               <p className="mt-0.5 text-xs text-ink-muted">
-                Ngay khi đồ án kích hoạt, hệ thống sẽ tạo sẵn các đợt Sprint và bộ mốc từ <strong>Mẫu mốc tiến độ</strong> đã chọn (hoặc mẫu gắn trên kỳ Thực hiện). Hệ thống <strong>không tạo sẵn công việc (task)</strong> — Trưởng nhóm sẽ tự tạo và phân công task trong từng mốc.
+                Ngay khi đồ án kích hoạt, hệ thống sẽ tạo sẵn các đợt thực hiện và bộ mốc từ <strong>Mẫu mốc tiến độ</strong> đã chọn (hoặc mẫu gắn trên kỳ Thực hiện). Hệ thống <strong>không tạo sẵn công việc</strong> — Trưởng nhóm sẽ tự tạo và phân công công việc trong từng mốc.
               </p>
             </div>
             {!readOnly && (
@@ -651,7 +651,7 @@ export function BlueprintDraftModal({
                 onClick={addSprint}
                 className="rounded-md border border-hairline bg-card px-2.5 py-1 text-xs font-medium text-ink hover:bg-canvas"
               >
-                + Thêm Sprint mẫu
+                + Thêm đợt mẫu
               </button>
             )}
           </div>
@@ -660,7 +660,7 @@ export function BlueprintDraftModal({
             {sprints.map((sp, idx) => (
               <div key={`${sp.originId}-${idx}`} className="grid items-end gap-2 rounded border border-hairline bg-card p-2 sm:grid-cols-12 text-xs">
                 <label className="sm:col-span-6">
-                  <span className="text-ink-muted">Tên Sprint mẫu #{idx + 1}</span>
+                  <span className="text-ink-muted">Tên đợt mẫu #{idx + 1}</span>
                   <input
                     value={sp.name}
                     disabled={busy}
@@ -696,7 +696,7 @@ export function BlueprintDraftModal({
                       type="button"
                       disabled={busy || sprints.length <= 1}
                       onClick={() => removeSprint(idx)}
-                      aria-label={`Xóa Sprint mẫu ${idx + 1}`}
+                      aria-label={`Xóa đợt mẫu ${idx + 1}`}
                       className="min-h-10 rounded border border-status-error-border px-2.5 py-1 text-xs text-status-error-text hover:bg-status-error-bg disabled:opacity-40"
                     >
                       Xóa
@@ -709,7 +709,7 @@ export function BlueprintDraftModal({
 
           {milestoneTemplateId ? (
             <div className="rounded border border-status-success-border bg-status-success-bg px-3 py-2 text-xs text-status-success-text">
-              Các mốc tiến độ sẽ tự sinh từ <strong>{selectedMilestoneTemplate?.name ?? `Mẫu mốc #${milestoneTemplateId}`}</strong>. Hệ thống không tạo sẵn công việc (task) — Trưởng nhóm sẽ chủ động tạo task cho nhóm.
+              Các mốc tiến độ sẽ tự sinh từ <strong>{selectedMilestoneTemplate?.name ?? `Mẫu mốc #${milestoneTemplateId}`}</strong>. Hệ thống không tạo sẵn công việc — Trưởng nhóm sẽ chủ động tạo và phân công cho nhóm.
             </div>
           ) : (
             <div className="space-y-1.5 rounded border border-hairline bg-card p-2.5 text-xs">
@@ -724,7 +724,7 @@ export function BlueprintDraftModal({
                 />
               </label>
               <p className="text-xs text-ink-muted">
-                Không tạo sẵn công việc (task) — Trưởng nhóm sẽ tự tạo và phân công task sau khi kích hoạt đồ án.
+                Không tạo sẵn công việc — Trưởng nhóm sẽ tự tạo và phân công sau khi kích hoạt đồ án.
               </p>
             </div>
           )}
@@ -736,7 +736,7 @@ export function BlueprintDraftModal({
               <div className="space-y-0.5">
                 <span className="font-semibold text-ink">3. Đầu ra tích hợp liên ngành bắt buộc</span>
                 <p className="text-xs text-ink-muted">
-                  Bắt buộc có tối thiểu 1 sản phẩm chứng minh 2 ngành IT và Marketing thật sự phối hợp với nhau, phủ từ Chặng G1–G3 đến bàn giao cuối kỳ.
+                  Bắt buộc có tối thiểu 1 sản phẩm chứng minh 2 ngành IT và Marketing thật sự phối hợp với nhau, phủ từ Chặng 1–3 đến bàn giao cuối kỳ.
                 </p>
               </div>
               {!readOnly && (

@@ -268,7 +268,7 @@ export function GateCoordinationDrawer({
           : (effectiveApplyAll ? openGateCodes.join(', ') : selectedGateCode)
         const firstLabel = selectedCandidate?.fullName ?? 'Phản biện 1'
         const secondLabel = secondCandidate?.fullName ?? 'Phản biện 2'
-        setNotice(`Đã phân công 2 phản biện (${firstLabel} và ${secondLabel}) cho các cổng ${appliedLabel} thành công.`)
+        setNotice(`Đã phân công 2 phản biện (${firstLabel} và ${secondLabel}) cho các Chặng ${appliedLabel} thành công.`)
       } else {
         await assignGateReviewer({
           projectId: project.projectId,
@@ -285,14 +285,14 @@ export function GateCoordinationDrawer({
         if (effectiveApplyAll) {
           setNotice(
             wasAlreadyAssigned
-              ? `Đã đồng bộ phân công của ${reviewerLabel} cho các cổng ${openGateCodes.join(', ')}.`
-              : `Đã phân công ${reviewerLabel} vào Hội đồng Phản biện cho các cổng ${openGateCodes.join(', ')} thành công.`,
+              ? `Đã đồng bộ phân công của ${reviewerLabel} cho các Chặng ${openGateCodes.join(', ')}.`
+              : `Đã phân công ${reviewerLabel} vào Hội đồng Phản biện cho các Chặng ${openGateCodes.join(', ')} thành công.`,
           )
         } else {
           setNotice(
             wasAlreadyAssigned
-              ? `Đã cập nhật phân công của ${reviewerLabel} cho cổng ${selectedGateCode}.`
-              : `Đã phân công ${reviewerLabel} vào Hội đồng Phản biện cổng ${selectedGateCode} thành công.`,
+              ? `Đã cập nhật phân công của ${reviewerLabel} cho Chặng ${selectedGateCode}.`
+              : `Đã phân công ${reviewerLabel} vào Hội đồng Phản biện Chặng ${selectedGateCode} thành công.`,
           )
         }
       }
@@ -335,11 +335,11 @@ export function GateCoordinationDrawer({
         applyToAllOpenGates: true,
       })
       const appliedLabel = result?.appliedGateCodes?.length ? result.appliedGateCodes.join(', ') : openGateCodes.join(', ')
-      setNotice(`Đã đồng bộ Hội đồng Phản biện sang toàn bộ các cổng ${appliedLabel} thành công.`)
+      setNotice(`Đã đồng bộ Hội đồng Phản biện sang toàn bộ các Chặng ${appliedLabel} thành công.`)
       await loadGateData()
       await onChanged?.()
     } catch (err) {
-      setError(humanizeHttpError(err, 'Không thể đồng bộ Hội đồng Phản biện sang các cổng còn lại.'))
+      setError(humanizeHttpError(err, 'Không thể đồng bộ Hội đồng Phản biện sang các Chặng còn lại.'))
     } finally {
       setBusy(false)
     }
@@ -369,7 +369,7 @@ export function GateCoordinationDrawer({
       setRevokeReason('')
       setNotice(
         shouldRevokeAll
-          ? `Đã thu hồi phân công của ${item.reviewerName} trên các cổng ${reviewerOpenGates.join(', ')}.`
+          ? `Đã thu hồi phân công của ${item.reviewerName} trên các Chặng ${reviewerOpenGates.join(', ')}.`
           : `Đã thu hồi phân công của ${item.reviewerName}.`,
       )
       await loadGateData()
@@ -387,13 +387,13 @@ export function GateCoordinationDrawer({
       return
     }
     if (!gateInstance?.concurrencyToken) {
-      setError('Dữ liệu phiên bản cổng chưa sẵn sàng. Vui lòng bấm Tải lại trước khi gửi.')
+      setError('Dữ liệu phiên bản Chặng chưa sẵn sàng. Vui lòng bấm Tải lại trước khi gửi.')
       return
     }
     const confirmed = await requestConfirmation({
-      title: `Xác nhận Lead Override (${selectedGateCode} → ${gateStatusLabels[overrideDecision]})?`,
-      description: `Thao tác này ghi đè trạng thái cổng ${selectedGateCode} thành "${gateStatusLabels[overrideDecision]}" và được lưu vào nhật ký kiểm toán.`,
-      confirmLabel: 'Xác nhận Override',
+      title: `Xác nhận quyết định Khoa chủ trì (${selectedGateCode} → ${gateStatusLabels[overrideDecision]})?`,
+      description: `Thao tác này cập nhật trạng thái Chặng ${selectedGateCode} thành "${gateStatusLabels[overrideDecision]}" và được lưu vào nhật ký kiểm toán.`,
+      confirmLabel: 'Xác nhận quyết định',
       danger: overrideDecision === 'FAILED',
     })
     if (confirmed === null) return
@@ -408,14 +408,14 @@ export function GateCoordinationDrawer({
         concurrencyToken: gateInstance.concurrencyToken,
       })
       setOverrideReason('')
-      setNotice(`Đã thực hiện Lead Override cho cổng ${selectedGateCode} (${gateStatusLabels[overrideDecision]}).`)
+      setNotice(`Đã áp dụng quyết định của Khoa chủ trì cho Chặng ${selectedGateCode} (${gateStatusLabels[overrideDecision]}).`)
       await loadGateData()
       await onChanged?.()
     } catch (err) {
       if (err instanceof HttpError && err.status === 409) {
-        setError('Dữ liệu cổng vừa được người khác cập nhật (409). Lý do của bạn vẫn được giữ nguyên — hãy bấm Tải lại trước khi gửi.')
+        setError('Dữ liệu Chặng vừa được người khác cập nhật (409). Lý do của bạn vẫn được giữ nguyên — hãy bấm Tải lại trước khi gửi.')
       } else {
-        setError(humanizeHttpError(err, 'Không thể thực hiện Lead Override.'))
+        setError(humanizeHttpError(err, 'Không thể áp dụng quyết định của Khoa chủ trì.'))
       }
     } finally {
       setBusy(false)
@@ -424,17 +424,17 @@ export function GateCoordinationDrawer({
 
   async function handleReopen() {
     if (reopenReason.trim().length < 20) {
-      setError('Lý do mở lại cổng đã khóa bắt buộc từ 20 ký tự trở lên.')
+      setError('Lý do mở lại Chặng đã khóa bắt buộc từ 20 ký tự trở lên.')
       return
     }
     if (!gateInstance?.concurrencyToken) {
-      setError('Dữ liệu phiên bản cổng chưa sẵn sàng. Vui lòng bấm Tải lại trước khi gửi.')
+      setError('Dữ liệu phiên bản Chặng chưa sẵn sàng. Vui lòng bấm Tải lại trước khi gửi.')
       return
     }
     const confirmed = await requestConfirmation({
-      title: `Mở lại cổng ${selectedGateCode} đã khóa?`,
-      description: 'Cổng sẽ chuyển về trạng thái Cần chỉnh sửa để nhóm nộp vòng mới; thao tác được lưu vào nhật ký kiểm toán.',
-      confirmLabel: 'Xác nhận mở lại cổng',
+      title: `Mở lại Chặng ${selectedGateCode} đã khóa?`,
+      description: 'Chặng sẽ chuyển về trạng thái Cần chỉnh sửa để nhóm nộp vòng mới; thao tác được lưu vào nhật ký kiểm toán.',
+      confirmLabel: 'Xác nhận mở lại Chặng',
       danger: true,
     })
     if (confirmed === null) return
@@ -448,7 +448,7 @@ export function GateCoordinationDrawer({
         concurrencyToken: gateInstance.concurrencyToken,
       })
       setReopenReason('')
-      setNotice(`Đã mở lại cổng ${selectedGateCode} về trạng thái Cần chỉnh sửa.`)
+      setNotice(`Đã mở lại Chặng ${selectedGateCode} về trạng thái Cần chỉnh sửa.`)
       await loadGateData()
       await onChanged?.()
     } catch (err) {
@@ -513,7 +513,7 @@ export function GateCoordinationDrawer({
           {!isControlled ? (
             <>
               <label htmlFor="coord-gate-select" className="text-xs font-bold text-ink">
-                Điều phối cổng:
+                Điều phối Chặng:
               </label>
               <select
                 id="coord-gate-select"
@@ -531,7 +531,7 @@ export function GateCoordinationDrawer({
           ) : (
             <div className="flex flex-wrap items-center gap-2">
               <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">tune</span>
-              <span className="text-xs font-bold text-ink">Điều phối cổng {selectedGateCode}</span>
+              <span className="text-xs font-bold text-ink">Điều phối Chặng {selectedGateCode}</span>
               <span className="text-xs text-ink-muted">·</span>
               <span className="text-xs font-semibold text-ink-soft">
                 {gateStatusLabels[gateStatus] ?? gateStatus}
@@ -594,12 +594,12 @@ export function GateCoordinationDrawer({
 
         {gateStatus === 'LOCKED' && (
           <div className="rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs font-medium text-status-warning-text">
-            Cổng {selectedGateCode} chưa mở do cổng trước chưa đạt. Bạn vẫn có thể phân công trước Hội đồng Phản biện cố định cho cả 3 cổng ({openGateCodes.join(', ')}); Phản biện chỉ được chấm sau khi cổng mở và nhóm gửi hồ sơ.
+            Chặng {selectedGateCode} chưa mở do Chặng trước chưa đạt. Bạn vẫn có thể phân công trước Hội đồng Phản biện cố định cho cả 3 Chặng ({openGateCodes.join(', ')}); Phản biện chỉ được chấm sau khi Chặng mở và nhóm gửi hồ sơ.
           </div>
         )}
         {gateStatus === 'PLANNED' && (
           <div className="rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs text-status-warning-text">
-            Nhóm sinh viên chưa bấm <strong>Gửi hồ sơ thẩm định</strong> (chưa đóng băng gói hồ sơ). Bạn có thể phân công trước hội đồng cố định cho cả 3 cổng, nhưng Phản biện chỉ được chấm sau khi nhóm nộp hồ sơ cổng.
+            Nhóm sinh viên chưa bấm <strong>Gửi hồ sơ thẩm định</strong> (chưa đóng băng gói hồ sơ). Bạn có thể phân công trước hội đồng cố định cho cả 3 Chặng, nhưng Phản biện chỉ được chấm sau khi nhóm nộp hồ sơ Chặng.
           </div>
         )}
 
@@ -627,7 +627,7 @@ export function GateCoordinationDrawer({
                           {scopeLabel} · {roleLabel}
                         </span>
                         {gateCodes.length > 1 && (
-                          <div className="mt-1 flex flex-wrap items-center gap-1" aria-label={`Phủ cổng của ${item.reviewerName}`}>
+                          <div className="mt-1 flex flex-wrap items-center gap-1" aria-label={`Phủ Chặng của ${item.reviewerName}`}>
                             {gateCodes.map(code => {
                               const assignedOnCode = (assignmentsByGate[code] ?? []).some(
                                 a => a.reviewerId === item.reviewerId && a.status !== 'REVOKED',
@@ -683,7 +683,7 @@ export function GateCoordinationDrawer({
                             className="h-3.5 w-3.5 rounded border-line-strong text-primary"
                           />
                           <span>
-                            Thu hồi đồng thời trên các cổng chưa chấm (<strong>{reviewerOpenGates.join(', ')}</strong>)
+                            Thu hồi đồng thời trên các Chặng chưa chấm (<strong>{reviewerOpenGates.join(', ')}</strong>)
                           </span>
                         </label>
                       )}
@@ -708,14 +708,14 @@ export function GateCoordinationDrawer({
           </ul>
         ) : (
           <div className="rounded-xl border border-dashed border-line-strong bg-canvas px-3.5 py-3 text-xs text-ink-muted">
-            Chưa có phản biện nào được phân công cho cổng {selectedGateCode}. Chọn ứng viên bên dưới để phân công 1 lần cho cả {openGateCodes.length > 1 ? `${openGateCodes.length} cổng (${openGateCodes.join(', ')})` : `cổng ${selectedGateCode}`}.
+            Chưa có phản biện nào được phân công cho Chặng {selectedGateCode}. Chọn ứng viên bên dưới để phân công 1 lần cho cả {openGateCodes.length > 1 ? `${openGateCodes.length} Chặng (${openGateCodes.join(', ')})` : `Chặng ${selectedGateCode}`}.
           </div>
         )}
 
         {hasUnsyncedOpenGates && !isGateLocked && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary-subtle/50 px-3 py-2 text-xs text-ink">
             <span>
-              Hội đồng hiện tại chưa được đồng bộ hết sang các cổng <strong>{openGateCodes.join(', ')}</strong>.
+              Hội đồng hiện tại chưa được đồng bộ hết sang các Chặng <strong>{openGateCodes.join(', ')}</strong>.
             </span>
             <Button size="sm" variant="secondary" disabled={busy} onClick={() => void handleSyncCurrentPanelToAllGates()}>
               Đồng bộ cho cả {openGateRangeLabel}
@@ -725,19 +725,19 @@ export function GateCoordinationDrawer({
 
         {isGateLocked ? (
           <div className="rounded-lg border border-hairline bg-canvas px-3 py-2 text-xs text-ink-muted">
-            Cổng {selectedGateCode} đã kết thúc ({gateStatusLabels[gateStatus] ?? gateStatus}). Không thể phân công thêm hoặc thu hồi phản biện trừ khi Khoa chủ trì mở lại cổng.
+            Chặng {selectedGateCode} đã kết thúc ({gateStatusLabels[gateStatus] ?? gateStatus}). Không thể phân công thêm hoặc thu hồi phản biện trừ khi Khoa chủ trì mở lại Chặng.
           </div>
         ) : isPanelFull && !showAssignFormWhenFull ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-status-success-border bg-status-success-bg px-3 py-2 text-xs text-status-success-text">
             <span className="font-medium">
-              Đã đủ 2/2 phản biện cho cổng {selectedGateCode}. Thu hồi một phản biện ở trên nếu cần thay đổi.
+              Đã đủ 2/2 phản biện cho Chặng {selectedGateCode}. Thu hồi một phản biện ở trên nếu cần thay đổi.
             </span>
             <button
               type="button"
               onClick={() => setShowAssignFormWhenFull(true)}
               className="font-bold underline hover:opacity-80"
             >
-              Mở form gán bổ sung
+              Mở biểu mẫu gán bổ sung
             </button>
           </div>
         ) : (
@@ -745,7 +745,7 @@ export function GateCoordinationDrawer({
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-ink">
                 {canAssignTwoAtOnce
-                  ? 'Phân công Hội đồng Phản biện (1 lần cho cả 3 cổng)'
+                  ? 'Phân công Hội đồng Phản biện (1 lần cho cả 3 Chặng)'
                   : 'Phân công thêm phản biện'}
               </span>
               {isPanelFull && (
@@ -762,15 +762,15 @@ export function GateCoordinationDrawer({
               <label className="flex items-start gap-2 rounded-lg border border-primary/20 bg-primary-subtle/40 px-3 py-2 text-xs text-ink cursor-pointer">
                 <input
                   type="checkbox"
-                  aria-label="Áp dụng đồng thời cho tất cả các cổng G1–G3 chưa kết thúc"
+                  aria-label="Áp dụng đồng thời cho tất cả các Chặng 1–3 chưa kết thúc"
                   checked={applyToAllGates}
                   onChange={e => setApplyToAllGates(e.target.checked)}
                   className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded border-line-strong text-primary"
                 />
                 <span>
-                  <strong>Áp dụng 1 lần cho cả {openGateCodes.length} cổng ({openGateCodes.join(', ')})</strong>
+                  <strong>Áp dụng 1 lần cho cả {openGateCodes.length} Chặng ({openGateCodes.join(', ')})</strong>
                   <span className="block text-ink-muted">
-                    Gán cố định Hội đồng Phản biện cho các cổng chưa kết thúc (kể cả cổng chưa mở); bỏ chọn nếu chỉ muốn gán riêng cổng {selectedGateCode}.
+                    Gán cố định Hội đồng Phản biện cho các Chặng chưa kết thúc (kể cả Chặng chưa mở); bỏ chọn nếu chỉ muốn gán riêng Chặng {selectedGateCode}.
                   </span>
                 </span>
               </label>
@@ -903,7 +903,7 @@ export function GateCoordinationDrawer({
                 </div>
                 {isSelectedCandidateAlreadyAssigned && selectedCandidate && (
                   <div className="rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs text-status-warning-text">
-                    <strong>{selectedCandidate.fullName}</strong> đã có trong Hội đồng Phản biện cổng {selectedGateCode}. Nếu muốn phân công phản biện thứ hai, hãy chọn chuyên ngành khác hoặc giảng viên khác.
+                    <strong>{selectedCandidate.fullName}</strong> đã có trong Hội đồng Phản biện Chặng {selectedGateCode}. Nếu muốn phân công phản biện thứ hai, hãy chọn chuyên ngành khác hoặc giảng viên khác.
                   </div>
                 )}
                 <div className="flex flex-wrap items-center gap-2">
@@ -918,7 +918,7 @@ export function GateCoordinationDrawer({
                     ) : (
                       candidates.map(c => (
                         <option key={c.userId} value={String(c.userId)}>
-                          {c.fullName} ({c.email}){c.isOnFixedProjectPanel ? ' ★ Hội đồng cố định' : ''}{assignedReviewerIds.has(c.userId) ? ' · Đã gán cổng này' : ''}
+                          {c.fullName} ({c.email}){c.isOnFixedProjectPanel ? ' ★ Hội đồng cố định' : ''}{assignedReviewerIds.has(c.userId) ? ' · Đã gán Chặng này' : ''}
                         </option>
                       ))
                     )}
@@ -935,13 +935,13 @@ export function GateCoordinationDrawer({
 
       {/* Block 2: Lead Override / FAILED / Reopen (Lead Department ONLY) */}
       {canOverrideGate && (
-        <section className="rounded-xl border border-primary/30 bg-card p-4 shadow-2xs space-y-3.5" aria-label="Hòa giải và mở lại cổng dành cho Khoa chủ trì">
+        <section className="rounded-xl border border-primary/30 bg-card p-4 shadow-2xs space-y-3.5" aria-label="Hòa giải và mở lại Chặng dành cho Khoa chủ trì">
           <div className="flex items-start gap-2.5">
             <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary">
               <span className="material-symbols-outlined text-[17px]" aria-hidden="true">gavel</span>
             </span>
             <div>
-              <h4 className="text-sm font-bold text-primary">2. Hòa giải / Duyệt vượt / Mở lại cổng (Khoa Chủ trì)</h4>
+              <h4 className="text-sm font-bold text-primary">2. Hòa giải / Duyệt vượt / Mở lại Chặng (Khoa Chủ trì)</h4>
               <p className="mt-0.5 text-xs text-ink-soft">
                 Chỉ hiển thị cho Khoa Chủ trì. Bắt buộc nhập lý do tối thiểu 20 ký tự và tự động lưu nhật ký kiểm toán.
               </p>
@@ -953,14 +953,14 @@ export function GateCoordinationDrawer({
               <label className="block space-y-1">
                 <span className="text-xs font-semibold text-ink-soft">Kết luận của Khoa Chủ trì</span>
                 <select
-                  aria-label="Kết luận Lead Override"
+                  aria-label="Kết luận của Khoa Chủ trì"
                   value={overrideDecision}
                   onChange={e => setOverrideDecision(e.target.value as 'PASSED' | 'REVISION_REQUIRED' | 'FAILED')}
                   className="min-h-9 w-full rounded-lg border border-line-strong bg-card px-2.5 py-1 text-xs text-ink"
                 >
-                  <option value="PASSED">Thông qua cổng (Đạt)</option>
+                  <option value="PASSED">Thông qua Chặng (Đạt)</option>
                   <option value="REVISION_REQUIRED">Yêu cầu chỉnh sửa và nộp lại</option>
-                  <option value="FAILED">Đánh không đạt cổng</option>
+                  <option value="FAILED">Đánh không đạt Chặng</option>
                 </select>
               </label>
               <label className="block space-y-1">
@@ -972,7 +972,7 @@ export function GateCoordinationDrawer({
                 </div>
                 <textarea
                   rows={2}
-                  aria-label="Lý do Override"
+                  aria-label="Lý do hòa giải / duyệt vượt"
                   value={overrideReason}
                   onChange={e => setOverrideReason(e.target.value)}
                   placeholder="Nêu rõ căn cứ biên bản hòa giải hoặc lý do học vụ..."
@@ -986,28 +986,28 @@ export function GateCoordinationDrawer({
                   disabled={busy || overrideReason.trim().length < 20}
                   onClick={() => void handleOverride()}
                 >
-                  Thực hiện Lead Override
+                  Áp dụng quyết định Khoa chủ trì
                 </Button>
               </div>
             </div>
           ) : (
             <div className="space-y-3 rounded-xl border border-hairline bg-canvas p-3">
               <p className="text-xs font-semibold text-ink">
-                Cổng {selectedGateCode} đang bị khóa ({gateStatusLabels[gateStatus]}). Để cho nhóm nộp lại vòng sửa, Khoa Chủ trì có thể mở lại cổng có kiểm toán:
+                Chặng {selectedGateCode} đang bị khóa ({gateStatusLabels[gateStatus]}). Để cho nhóm nộp lại vòng sửa, Khoa Chủ trì có thể mở lại Chặng có kiểm toán:
               </p>
               <label className="block space-y-1">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-ink-soft">Lý do mở lại cổng (tối thiểu 20 ký tự)</span>
+                  <span className="text-xs font-semibold text-ink-soft">Lý do mở lại Chặng (tối thiểu 20 ký tự)</span>
                   <span className={`text-xs font-semibold tabular-nums ${reopenReason.trim().length >= 20 ? 'text-status-success-text' : 'text-ink-muted'}`}>
                     {reopenReason.trim().length}/20 ký tự
                   </span>
                 </div>
                 <textarea
                   rows={2}
-                  aria-label="Lý do mở lại cổng"
+                  aria-label="Lý do mở lại Chặng"
                   value={reopenReason}
                   onChange={e => setReopenReason(e.target.value)}
-                  placeholder="Nêu rõ lý do học vụ cần mở lại cổng đã khóa..."
+                  placeholder="Nêu rõ lý do học vụ cần mở lại Chặng đã khóa..."
                   className="w-full rounded-lg border border-line-strong bg-card px-2.5 py-2 text-xs text-ink"
                 />
               </label>
@@ -1018,7 +1018,7 @@ export function GateCoordinationDrawer({
                   disabled={busy || reopenReason.trim().length < 20}
                   onClick={() => void handleReopen()}
                 >
-                  Mở lại cổng (Reopen)
+                  Mở lại Chặng
                 </Button>
               </div>
             </div>

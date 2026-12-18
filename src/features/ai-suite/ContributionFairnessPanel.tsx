@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { env } from '../../app/config/env'
+import { displayLabel } from '../../components/ui/display-label'
 import {
   analyzeContributionFairness,
   formatAiSuiteError,
@@ -11,8 +12,8 @@ import { AiSuiteCardShell } from './AiSuiteCardShell'
 
 const SIGNAL_META: Record<string, { label: string; cls: string }> = {
   BALANCED: { label: 'Cân bằng tốt', cls: 'ais-pill ais-pill--success' },
-  OVERLOADED_BURNOUT: { label: 'Nguy cơ quá tải / Burnout', cls: 'ais-pill ais-pill--warning' },
-  LOW_ENGAGEMENT_RISK: { label: 'Tương tác thấp / Free-rider risk', cls: 'ais-pill ais-pill--danger' },
+  OVERLOADED_BURNOUT: { label: 'Nguy cơ quá tải', cls: 'ais-pill ais-pill--warning' },
+  LOW_ENGAGEMENT_RISK: { label: 'Tương tác thấp', cls: 'ais-pill ais-pill--danger' },
 }
 
 export function ContributionFairnessPanel({ projectId, enabled = env.highRiskAiEnabled }: { projectId: number; enabled?: boolean }) {
@@ -70,9 +71,9 @@ export function ContributionFairnessPanel({ projectId, enabled = env.highRiskAiE
     <AiSuiteCardShell
       enabled={enabled}
       icon="balance"
-      title="AI Phân tích Công bằng Đóng góp Đa chiều (Free-rider & Burnout)"
+      title="AI Phân tích Công bằng Đóng góp Đa chiều"
       badge="AI Phân tích đóng góp"
-      subtitle="Kết hợp Task, Tiêu chí nghiệm thu, Bình luận, Điểm danh họp, Thời lượng phát biểu Video Call AI và đánh giá định kỳ. Chỉ số hỗ trợ điều phối, không thay thế điểm học phần."
+      subtitle="Kết hợp Công việc, Tiêu chí nghiệm thu, Bình luận, Điểm danh họp, Thời lượng phát biểu họp trực tuyến và đánh giá định kỳ. Chỉ số hỗ trợ điều phối, không thay thế điểm học phần."
       meta={data?.meta}
       markdownText={markdown}
       error={error}
@@ -111,14 +112,14 @@ export function ContributionFairnessPanel({ projectId, enabled = env.highRiskAiE
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <p className="text-sm font-bold text-ink">{m.fullName}</p>
-                      <p className="text-xs text-ink-muted">{m.role}</p>
+                      <p className="text-xs text-ink-muted">{displayLabel(m.role)}</p>
                     </div>
                     <span className={sig.cls}>{sig.label}</span>
                   </div>
 
                   <div className="grid grid-cols-3 gap-2 rounded-lg bg-canvas p-2 text-center text-xs">
                     <div>
-                      <span className="block text-xs text-ink-muted">Task xong</span>
+                      <span className="block text-xs text-ink-muted">Việc hoàn thành</span>
                       <strong className="font-mono text-ink">{m.tasksCompleted}/{m.tasksAssigned}</strong>
                     </div>
                     <div>

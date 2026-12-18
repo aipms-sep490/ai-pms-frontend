@@ -353,10 +353,10 @@ export function ProjectGovernancePage() {
       const result = await expandEachStudentRequirements(projectId, expandGateCode)
       await load()
       setNotice(
-        `Đã đồng bộ mục nộp từng sinh viên (EACH_STUDENT) cho cổng ${result.gateCode}: tạo mới ${result.createdRequirementCount} mục trên tổng ${result.activeStudentCount} sinh viên đang hoạt động.`,
+        `Đã đồng bộ mục nộp từng sinh viên cho ${result.gateCode.replace(/^G(\d+)$/i, 'Chặng $1')}: tạo mới ${result.createdRequirementCount} mục trên tổng ${result.activeStudentCount} sinh viên đang hoạt động.`,
       )
     } catch (reason) {
-      setError(humanizeHttpError(reason, 'Không thể đồng bộ mục nộp từng sinh viên (EACH_STUDENT).'))
+      setError(humanizeHttpError(reason, 'Không thể đồng bộ mục nộp từng sinh viên.'))
     } finally {
       setExpandBusy(false)
     }
@@ -537,13 +537,13 @@ export function ProjectGovernancePage() {
           {canManage && data.governance.projectStatus === 'SUPERVISOR_PENDING' && (
             <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-status-warning-border bg-status-warning-bg p-4 text-sm text-status-warning-text">
               <div className="space-y-1">
-                <p className="font-bold">Đồ án đang chờ kích hoạt (SUPERVISOR_PENDING)</p>
+                <p className="font-bold">Đồ án đang chờ xác nhận GVHD</p>
                 <p className="text-xs">
-                  Nếu nhóm đã chốt đủ GVHD chính và Mentor theo ngành nhưng còn thành viên chưa ký Cam kết nhóm, Khoa chủ trì có thể thực hiện kích hoạt ngoại lệ (Force-Activate) kèm lý do kiểm toán.
+                  Nếu nhóm đã chốt đủ GVHD chính và Cố vấn theo ngành nhưng còn thành viên chưa ký Cam kết nhóm, Khoa chủ trì có thể thực hiện kích hoạt ngoại lệ kèm lý do kiểm toán.
                 </p>
               </div>
               <Button variant="secondary" disabled={busy} onClick={() => setForceActivateOpen(true)}>
-                Kích hoạt ngoại lệ (Force-Activate)
+                Kích hoạt ngoại lệ
               </Button>
             </section>
           )}
@@ -950,7 +950,7 @@ export function ProjectGovernancePage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="space-y-1">
                   <h2 className="text-base font-semibold text-ink">
-                    Đồng bộ mục nộp từng sinh viên (EACH_STUDENT)
+                    Đồng bộ mục nộp từng sinh viên
                   </h2>
                   <p className="text-xs text-ink-muted">
                     Khởi tạo bổ sung các yêu cầu minh chứng cá nhân theo danh sách thành viên đang hoạt động tại Chặng 1, Chặng 2 hoặc Chặng 3.
@@ -958,17 +958,17 @@ export function ProjectGovernancePage() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <label className="text-xs font-medium text-ink-soft">
-                    <span className="sr-only">Chọn cổng đồng bộ EACH_STUDENT</span>
+                    <span className="sr-only">Chọn Chặng đồng bộ mục nộp từng sinh viên</span>
                     <select
-                      aria-label="Chọn cổng đồng bộ EACH_STUDENT"
+                      aria-label="Chọn Chặng đồng bộ mục nộp từng sinh viên"
                       value={expandGateCode}
                       disabled={busy || expandBusy}
                       onChange={event => setExpandGateCode(event.target.value as 'G1' | 'G2' | 'G3')}
                       className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-xs font-semibold text-ink"
                     >
-                      <option value="G1">Cổng G1</option>
-                      <option value="G2">Cổng G2</option>
-                      <option value="G3">Cổng G3</option>
+                      <option value="G1">Chặng 1</option>
+                      <option value="G2">Chặng 2</option>
+                      <option value="G3">Chặng 3</option>
                     </select>
                   </label>
                   <Button
@@ -978,7 +978,7 @@ export function ProjectGovernancePage() {
                     disabled={busy || expandBusy}
                     onClick={() => void handleExpandStudentRequirements()}
                   >
-                    {expandBusy ? 'Đang đồng bộ…' : 'Đồng bộ mục nộp từng sinh viên (EACH_STUDENT)'}
+                    {expandBusy ? 'Đang đồng bộ…' : 'Đồng bộ mục nộp từng sinh viên'}
                   </Button>
                 </div>
               </div>
@@ -1100,7 +1100,7 @@ export function ProjectGovernancePage() {
       {forceActivateOpen && (
         <Modal
           open
-          title="Kích hoạt ngoại lệ đồ án (Force-Activate)"
+          title="Kích hoạt ngoại lệ đồ án"
           description="Kích hoạt đồ án sang giai đoạn triển khai khi đã đủ giảng viên hướng dẫn mà không cần chờ đủ chữ ký Cam kết nhóm; hệ thống sẽ lưu lịch sử và thông báo tới các bên."
           busy={busy}
           onClose={() => setForceActivateOpen(false)}

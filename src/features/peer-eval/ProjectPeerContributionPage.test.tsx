@@ -240,7 +240,7 @@ describe('ProjectPeerContributionPage (V5.2 Champion Box Voting)', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText(/Chặng 3 \(G3\) chưa đạt điều kiện/)).toBeTruthy()
+    expect(await screen.findByText(/Chặng 3 chưa đạt điều kiện/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Mở đợt Đánh giá chéo thành viên' })).toBeNull()
     unmount()
 
@@ -354,8 +354,8 @@ describe('ProjectPeerContributionPage (V5.2 Champion Box Voting)', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText(/Chưa thể xác minh điều kiện Chặng 3 \(G3\)/)).toBeTruthy()
-    expect(screen.queryByText(/Chặng 3 \(G3\) chưa đạt điều kiện/)).toBeNull()
+    expect(await screen.findByText(/Chưa thể xác minh điều kiện Chặng 3/)).toBeTruthy()
+    expect(screen.queryByText(/Chặng 3 chưa đạt điều kiện/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Mở đợt Đánh giá chéo thành viên' })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Thử tải lại' }))

@@ -8,9 +8,11 @@ import { getVietnamNowParts } from '../../../components/ui/date-picker-utils'
 import { EmbeddedWorkspaceProvider } from '../../../components/ui/EmbeddedWorkspaceContext'
 import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { InlineAlert } from '../../../components/ui/InlineAlert'
+import { Pagination } from '../../../components/ui/Pagination'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { SubnavButtonTabs } from '../../../components/ui/SubnavTabs'
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../../components/ui/Table'
+import { useClientPagination } from '../../../components/ui/useClientPagination'
 import { WorkspaceEmptyState, WorkspaceLoadingState } from '../../../components/ui/WorkspaceState'
 import { AcademicWorkflowContext } from '../../../app/context'
 import { CalendarAttentionPage } from '../../calendar/CalendarAttentionPage'
@@ -386,6 +388,8 @@ export function LecturerAvailabilityPage() {
     }
   }
 
+  const blocksPager = useClientPagination(blocks, 10)
+
   return (
     <WorkspacePage
       size="wide"
@@ -619,7 +623,7 @@ export function LecturerAvailabilityPage() {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {blocks.map((block) => {
+                  {blocksPager.paginatedItems.map((block) => {
                     const overlaps = blockOverlapsById.get(block.id) ?? []
                     return (
                       <TableRow key={block.id}>
@@ -652,6 +656,16 @@ export function LecturerAvailabilityPage() {
                   })}
                 </TableBody>
               </Table>
+            )}
+            {!loading && blocksPager.showPagination && (
+              <Pagination
+                page={blocksPager.page}
+                pages={blocksPager.pages}
+                total={blocksPager.total}
+                pageSize={blocksPager.pageSize}
+                onPage={blocksPager.setPage}
+                onPageSizeChange={blocksPager.setPageSize}
+              />
             )}
           </section>
         </div>

@@ -635,7 +635,7 @@ function EvidenceReviewDrawer({
         </ul>
       )}
       {!loading && history && history.length === 0 && readOnly && !error && (
-        <p className="m-0 text-sm text-ink-muted">Chưa có nhận xét thẩm định từ GVHD hoặc Mentor.</p>
+        <p className="m-0 text-sm text-ink-muted">Chưa có nhận xét thẩm định từ GVHD hoặc Cố vấn chuyên ngành.</p>
       )}
       {!readOnly && !loading && target && !target.canReview && (
         <p className="m-0 text-sm text-ink-muted">{target.denialReason ?? 'Chưa thể duyệt minh chứng này.'}</p>

@@ -197,9 +197,9 @@ export function TopicContentForm({ initial = emptyTopicContent, catalog, busy, o
             </div>
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Chọn nhanh hướng đề tài">
               {([
-                { code: 'IT_ONLY' as const, label: 'CNTT đơn ngành (IT_ONLY)' },
-                { code: 'MKT_ONLY' as const, label: 'Marketing đơn ngành (MKT_ONLY)' },
-                { code: 'IT_MKT' as const, label: 'Liên ngành CNTT × MKT (IT_MKT)' },
+                { code: 'IT_ONLY' as const, label: 'CNTT đơn ngành' },
+                { code: 'MKT_ONLY' as const, label: 'Marketing đơn ngành' },
+                { code: 'IT_MKT' as const, label: 'Liên ngành CNTT × Marketing' },
               ]).map((track) => {
                 const selected = activeTrack === track.code
                 return (
@@ -342,10 +342,10 @@ export function TopicContentForm({ initial = emptyTopicContent, catalog, busy, o
               )}
               {involvesMarketing && (
                 <label className="topic__wide">
-                  Giới hạn ghi nhận dữ liệu Marketing (Attribution Limits)
+                  Giới hạn ghi nhận dữ liệu Marketing
                   <textarea
                     rows={2}
-                    aria-label="Giới hạn ghi nhận dữ liệu Marketing (Attribution Limits)"
+                    aria-label="Giới hạn ghi nhận dữ liệu Marketing"
                     placeholder="VD: Chỉ đo lường trên môi trường sandbox & khảo sát nội bộ, không chạy quảng cáo trả phí thật."
                     value={content.mktAttributionLimits ?? ''}
                     onChange={event => patch('mktAttributionLimits', event.target.value || null)}

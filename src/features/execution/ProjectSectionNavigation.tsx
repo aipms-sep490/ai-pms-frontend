@@ -97,7 +97,7 @@ export function ProjectSectionNavigation() {
       subTabs: [
         { segment: 'final-submission', label: 'Bàn giao cuối', icon: 'inventory_2' },
         { segment: 'contributions', label: 'Đóng góp', icon: 'diversity_3' },
-        { segment: 'peer-contribution', label: 'Box Voting', icon: 'how_to_vote' },
+        { segment: 'peer-contribution', label: 'Đánh giá chéo', icon: 'how_to_vote' },
         ...(!isMentor ? [{ segment: 'result', label: 'Kết quả FAP', icon: 'workspace_premium' }] : []),
       ],
     },
