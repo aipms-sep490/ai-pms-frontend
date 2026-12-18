@@ -83,7 +83,7 @@ export function ProposalComplianceSummaryCard({
           }`}
         >
           <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">
-            POL-04 · Giải trình giới hạn đo lường Marketing (Attribution Limits)
+            Giải trình giới hạn đo lường chiến dịch Marketing
           </p>
           {attributionText ? (
             <p className="mt-1 whitespace-pre-line text-ink">{attributionText}</p>

@@ -72,7 +72,7 @@ export function PeerRoundWorkspace({ projectId, canCreate = false, majorNames = 
     {notice && <p role="status" className="collab-note">{notice}</p>}
     {canCreate && <div><Button icon="add" disabled={busy || !rounds} onClick={() => setFormOpen(value => !value)} aria-expanded={formOpen}>Tạo đợt đánh giá</Button></div>}
     {formOpen && canCreate && <form className="collab-card collab-form" onSubmit={create}><h2>Một đợt phản hồi mới</h2>
-      <label>Tên đợt<input required maxLength={200} value={form.title} disabled={busy} onChange={event => setForm({ ...form, title: event.target.value })} placeholder="Ví dụ: Nhìn lại sprint tháng 10" /></label>
+      <label>Tên đợt<input required maxLength={200} value={form.title} disabled={busy} onChange={event => setForm({ ...form, title: event.target.value })} placeholder="Ví dụ: Đánh giá chéo đợt tháng 10" /></label>
       <div className="collab-score-grid"><label>Mở lúc<DateTimePicker required disablePast value={form.opensAt} max={form.closesAt || undefined} disabled={busy} onChange={opensAt => setForm({ ...form, opensAt })} /></label><label>Đóng lúc<DateTimePicker required disablePast value={form.closesAt} min={form.opensAt || undefined} disabled={busy} onChange={closesAt => setForm({ ...form, closesAt })} /></label></div>
       <p className="collab-muted">Thời gian theo múi giờ thiết bị ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Cần đóng đợt trước, kể cả đã hết hạn, trước khi tạo đợt mới.</p>
       <div className="collab-actions"><Button type="submit" disabled={busy}>Lưu đợt đánh giá</Button><Button variant="ghost" disabled={busy} onClick={() => setFormOpen(false)}>Hủy</Button></div>

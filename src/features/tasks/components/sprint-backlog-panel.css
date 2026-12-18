@@ -442,6 +442,7 @@
 .sp-progress-track {
   flex: 1 1 200px;
   height: 8px;
+  max-height: 8px;
   border-radius: 9999px;
   background-color: var(--studio-surface-hover);
   overflow: hidden;
@@ -954,6 +955,12 @@
   flex-direction: column;
   gap: 5px;
   min-width: 0;
+}
+
+.sp-history-progress .sp-progress-track {
+  flex: 0 0 8px;
+  width: 100%;
+  height: 8px;
 }
 
 .sp-history-progress__meta {

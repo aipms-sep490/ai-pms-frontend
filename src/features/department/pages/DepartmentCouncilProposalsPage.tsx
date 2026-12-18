@@ -78,7 +78,7 @@ function classifyProjectEligibility(project: ProjectWithOptionalEligibility): Ex
 }
 
 const eligibilityBadgeLabel: Record<Exclude<DefenseEligibilityFilter, 'ALL'>, string> = {
-  ELIGIBLE: 'Đủ điều kiện (ELIGIBLE)',
+  ELIGIBLE: 'Đủ điều kiện bảo vệ',
   CONDITIONAL: 'Có điều kiện / Đợt 2',
   EARLY_DRAFT: 'Dự thảo sớm',
 }

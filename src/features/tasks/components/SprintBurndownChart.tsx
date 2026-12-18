@@ -18,6 +18,9 @@ const PAD_BOTTOM = 32
 const PLOT_W = CHART_W - PAD_LEFT - PAD_RIGHT
 const PLOT_H = CHART_H - PAD_TOP - PAD_BOTTOM
 
+const safeNum = (value: unknown, fallback = 0): number =>
+  typeof value === 'number' && Number.isFinite(value) ? value : fallback
+
 export function SprintBurndownChart({
   burndown,
   points,
@@ -28,14 +31,20 @@ export function SprintBurndownChart({
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
 
   const dailyPoints = useMemo<SprintBurndownPointDto[]>(
-    () => burndown?.points ?? [],
-    [burndown],
+    () =>
+      (burndown?.points ?? []).map(pt => ({
+        ...pt,
+        scopePoints: safeNum(pt.scopePoints, points.total),
+        remainingPoints: safeNum(pt.remainingPoints, 0),
+        unestimatedTasks: safeNum(pt.unestimatedTasks, 0),
+      })),
+    [burndown, points.total],
   )
   const latest = dailyPoints.length > 0 ? dailyPoints[dailyPoints.length - 1] : null
 
-  const scopePoints = latest ? Math.max(latest.scopePoints, points.total) : points.total
+  const scopePoints = latest ? Math.max(safeNum(latest.scopePoints, points.total), points.total) : points.total
   const remainingPoints = latest
-    ? latest.remainingPoints
+    ? safeNum(latest.remainingPoints, Math.max(0, points.total - points.done))
     : Math.max(0, points.total - points.done)
   const completedPoints = Math.max(0, scopePoints - remainingPoints)
   const progressPct = scopePoints > 0

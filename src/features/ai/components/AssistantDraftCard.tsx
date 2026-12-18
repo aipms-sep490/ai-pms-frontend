@@ -601,7 +601,7 @@ export function AssistantDraftCard({
                 </label>
               </div>
               <label>
-                Cờ chuyển giao (Handoff)
+                Cờ chuyển giao liên ngành
                 <select
                   aria-label="Cờ chuyển giao công việc"
                   value={handoffFlag}

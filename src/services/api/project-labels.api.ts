@@ -158,7 +158,7 @@ export const TASK_SUB_STATUS_GROUPS: Array<{ group: string; options: Array<{ val
   {
     group: 'Trạng thái chuyên môn Marketing',
     options: [
-      { value: 'DRAFTING', label: 'Đang soạn thảo (DRAFTING)' },
+      { value: 'DRAFTING', label: 'Đang soạn thảo' },
       { value: 'INTERNAL_REVIEW', label: 'Rà soát nội bộ' },
       { value: 'MENTOR_BRAND_REVIEW', label: 'Chờ Cố vấn duyệt' },
       { value: 'REVISION_NEEDED', label: 'Cần chỉnh sửa' },

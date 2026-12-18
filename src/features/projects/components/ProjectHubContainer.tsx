@@ -199,7 +199,7 @@ export function ProjectHubContainer({
     } catch (reason) {
       if (signal?.aborted) return
       setHealthPulse(null)
-      setPulseError(humanizeHttpError(reason, 'Chưa tải được tín hiệu sức khỏe đồ án (Health Pulse).'))
+      setPulseError(humanizeHttpError(reason, 'Chưa tải được tín hiệu sức khỏe đồ án.'))
       setPulseStatus('error')
     }
   }, [projectId, isStudent])
