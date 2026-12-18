@@ -471,16 +471,17 @@ export function StudentDashboardSummary({
 
   return (
     <section className="sh-summary-root" aria-label="Tổng quan tiến độ đồ án sinh viên">
-      {/* Middle Asymmetric 60% / 40% Workbench (20px gap) */}
+      {/* Balanced Asymmetric 60% / 40% Workbench (Left: Priority Actions + Recent Files · Right: Schedule/Readiness + 4-Week Chart) */}
       <div className="sh-workbench-6040">
-        {/* Left 60%: Việc cần xử lý ưu tiên */}
-        <motion.section
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.24, delay: 0.02, ease: [0.22, 1, 0.36, 1] }}
-          className="ui-tactile-card sh-card"
-          aria-labelledby="priority-queue-heading"
-        >
+        {/* Left 60%: Việc cần xử lý ưu tiên + Hồ sơ & Tệp mới cập nhật */}
+        <div className="sh-workbench-left">
+          <motion.section
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, delay: 0.02, ease: [0.22, 1, 0.36, 1] }}
+            className="ui-tactile-card sh-card"
+            aria-labelledby="priority-queue-heading"
+          >
           <div className="sh-card__head">
             <div className="sh-card__head-group">
               <h2 id="priority-queue-heading" className="sh-card__title">
@@ -695,6 +696,14 @@ export function StudentDashboardSummary({
           </div>
         </motion.section>
 
+          {/* Craft-style Recent Project Files Card stacked directly beneath Priority Queue */}
+          <RecentProjectFilesStrip
+            projectId={dashboardProjectId}
+            refreshNonce={combinedRefreshNonce}
+            layout="stacked"
+          />
+        </div>
+
         {/* Right 40%: 2 Stacked Tactile Cards (Schedule & Readiness + 4-Week Contribution Chart) */}
         <div className="sh-workbench-right">
           <TodayScheduleReadinessCard
@@ -721,9 +730,6 @@ export function StudentDashboardSummary({
           />
         </div>
       </div>
-
-      {/* Bottom Row: Craft-style Recent Project Files Strip */}
-      <RecentProjectFilesStrip projectId={dashboardProjectId} refreshNonce={combinedRefreshNonce} />
 
       {/* Lightweight Task Quick-Preview Modal */}
       {previewTaskStub && (

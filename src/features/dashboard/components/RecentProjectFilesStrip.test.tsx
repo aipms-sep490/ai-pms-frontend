@@ -117,6 +117,39 @@ describe('RecentProjectFilesStrip', () => {
     expect(await screen.findByText('Bạn không có quyền truy cập danh sách tệp của đồ án.')).toBeTruthy()
   })
 
+  it('renders stacked tactile rows inside a card when layout="stacked"', async () => {
+    mockFilesApi.getProjectFiles.mockResolvedValue({
+      page: 1,
+      pageSize: 3,
+      totalCount: 1,
+      totalPages: 1,
+      items: [
+        {
+          id: 10,
+          parentType: 'REPORT',
+          parentId: 1,
+          fileName: 'BaoCao_Tuan12.pdf',
+          contentType: 'application/pdf',
+          sizeBytes: 512_000,
+          uploadedBy: 1,
+          createdAt: '2026-12-16T00:00:00Z',
+          scanStatus: 'READY',
+        },
+      ],
+    })
+
+    const { container } = render(
+      <MemoryRouter>
+        <RecentProjectFilesStrip projectId={10} layout="stacked" />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('BaoCao_Tuan12.pdf')).toBeTruthy()
+    expect(container.querySelector('.sh-files-card')).not.toBeNull()
+    expect(container.querySelector('.sh-files-stack')).not.toBeNull()
+    expect(container.querySelector('.sh-file-row')).not.toBeNull()
+  })
+
   it('renders nothing and avoids network fetches when projectId is 0', () => {
     const { container } = render(
       <MemoryRouter>

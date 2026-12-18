@@ -9,6 +9,7 @@ import type { Meeting } from '../../meetings/meeting-types'
 import { useProjectExecutionCapabilities } from '../../execution/hooks/useProjectExecutionCapabilities'
 import type { FinalHandoverLockStatusDto } from '../../final-submission/final-submission-api'
 import type { GateStatus, StudentReviewTimelineDto } from '../../review-gates/types/review-gates.types'
+import { formatGateDisplayTitle } from '../../../utils/projectDisplayTitle'
 
 export interface UpcomingMilestoneItem {
   id: number
@@ -243,7 +244,11 @@ export function TodayScheduleReadinessCard({
     ? gates.map((gate) => ({
         key: `gate-${gate.gateInstanceId || gate.code}`,
         status: gateReadinessTone(gate.status),
-        title: `${gate.title || formatGateShortLabel(gate.code)} — ${
+        title: `${(() => {
+          const cleaned = (gate.title ?? '').replace(/\s+/g, ' ').trim()
+          const isSystemGateTitle = !cleaned || /^(?:(?:review\s*gate|gate)\s*\d*\s*$|(?:review\s*gate|gate)\s*\d*\s*[:—–·-]\s*\S|review\s+gate\s+\d+\b)/i.test(cleaned)
+          return isSystemGateTitle ? formatGateDisplayTitle(gate.code, cleaned) : cleaned
+        })()} — ${
           gate.status === 'PASSED'
             ? 'Đã đạt'
             : gate.status === 'IN_REVIEW'

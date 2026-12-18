@@ -15,7 +15,7 @@ const journey15WeekSteps: readonly Journey15WeekStep[] = [
   { label: 'Lập nhóm & Đề cương', weeks: 'T1–2', detail: 'Thành lập nhóm & duyệt đề cương', route: '/team' },
   { label: 'Chặng 1 & 2', weeks: 'T4–9', detail: 'Thực thi & góp ý Chặng', route: '/project/stages' },
   { label: 'Chặng 3', weeks: 'T11', detail: 'Xét điều kiện bảo vệ', route: '/project/stages' },
-  { label: 'Mốc 4 & Đánh giá chéo', weeks: 'T12', detail: 'Phân bổ đóng góp nội bộ', route: '/project/peer-contribution' },
+  { label: 'Đánh giá chéo & Chốt', weeks: 'T12', detail: 'Phân bổ đóng góp nội bộ', route: '/project/peer-contribution' },
   { label: 'Xác nhận cuối', weeks: 'T13', detail: 'Cố vấn chuyên ngành → GVHD chính', route: '/project/final-handover' },
   { label: 'Nộp EduNext & FAP', weeks: 'T14–15', detail: 'Nộp EduNext & xem kết quả FAP', route: '/project/result' },
 ] as const

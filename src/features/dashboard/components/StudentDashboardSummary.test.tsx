@@ -282,4 +282,41 @@ describe('StudentDashboardSummary (V5.2)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Xem thêm 1 mục còn lại/ }))
     expect(screen.getByText('Mốc quá hạn 4')).toBeTruthy()
   })
+
+  it('places RecentProjectFilesStrip inside the left workbench column directly beneath Việc cần xử lý ưu tiên', async () => {
+    mockDashboardApi.getStudentDashboard.mockResolvedValue(baseDashboard)
+    mockReviewGatesApi.getStudentReviewTimeline.mockResolvedValue(null)
+    mockFilesApi.getProjectFiles.mockResolvedValue({
+      page: 1,
+      pageSize: 3,
+      totalCount: 1,
+      totalPages: 1,
+      items: [
+        {
+          id: 1,
+          parentType: 'REPORT',
+          parentId: 1,
+          fileName: 'GreenBite_SRS_Final_v3.pdf',
+          contentType: 'application/pdf',
+          sizeBytes: 1_048_576,
+          uploadedBy: 1,
+          createdAt: '2026-12-16T00:00:00Z',
+          scanStatus: 'READY',
+        },
+      ],
+    })
+
+    const { container } = render(
+      <MemoryRouter>
+        <StudentDashboardSummary />
+      </MemoryRouter>,
+    )
+
+    await screen.findByText('GreenBite_SRS_Final_v3.pdf')
+    const leftCol = container.querySelector('.sh-workbench-6040 > .sh-workbench-left')
+    expect(leftCol).not.toBeNull()
+    expect(leftCol?.querySelector('#priority-queue-heading')).not.toBeNull()
+    expect(leftCol?.querySelector('#recent-files-heading')).not.toBeNull()
+    expect(leftCol?.querySelector('.sh-files-stack')).not.toBeNull()
+  })
 })

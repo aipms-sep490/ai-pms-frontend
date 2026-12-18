@@ -15,7 +15,12 @@ import {
 } from '../../projects/api/project-hub-api'
 import { downloadDepartmentDocument } from '../../department-documents/department-documents-api'
 import { dateTimeLabel } from '../../execution/execution-utils'
-import { humanizeDisciplineTag, splitProjectDisplayTitle } from '../../../utils/projectDisplayTitle'
+import {
+  formatGateDisplayTitle,
+  humanizeDisciplineTag,
+  normalizeSubstantiveNote,
+  splitProjectDisplayTitle,
+} from '../../../utils/projectDisplayTitle'
 import { formatSessionRoleShort } from '../api/online-gate-schedule-api'
 import type { DefenseReadinessSummary, GateStatus, StudentGateRequirement, StudentReviewTimelineDto } from '../types/review-gates.types'
 import { ReviewSubmissionModal, type ReviewSubmissionPayload } from './ReviewSubmissionModal'
@@ -58,6 +63,93 @@ function formatStageCodeHeading(code: string): string {
   const match = code.trim().match(/^G(\d+)$/i)
   if (match) return `Chặng ${match[1]}`
   return code.trim() || 'Chặng'
+}
+
+const SYSTEM_GATE_TITLE_RE = /^(?:(?:review\s*gate|gate)\s*\d*\s*$|(?:review\s*gate|gate)\s*\d*\s*[:—–·-]\s*\S|review\s+gate\s+\d+\b)/i
+
+export function displayGateTitle(code: string | null | undefined, rawTitle: string | null | undefined): string {
+  const cleaned = (rawTitle ?? '').replace(/\s+/g, ' ').trim()
+  if (!cleaned || SYSTEM_GATE_TITLE_RE.test(cleaned)) {
+    return formatGateDisplayTitle(code, cleaned)
+  }
+  return cleaned
+}
+
+const REVIEWER_PREFIXED_RE = /^\[([^\]]+)\]\s+(.+)$/
+
+function extractSubstantiveRequirementFeedback(
+  rawFeedback: string | null | undefined,
+  verificationStatus: StudentGateRequirement['verificationStatus'],
+  verifications: NonNullable<StudentGateRequirement['verifications']>,
+): string | null {
+  const trimmed = rawFeedback?.trim() ?? ''
+  if (!trimmed) return null
+
+  const isAlreadyInVerifications = (candidate: string) =>
+    verifications.some((v) => {
+      const vf = v.feedback?.trim()
+      if (!vf) return false
+      return vf === candidate || candidate.includes(vf)
+    })
+
+  const hasAcceptedReviewer = (reviewerName: string) => {
+    const target = reviewerName.trim().toLowerCase()
+    return verifications.some(
+      (v) => v.decision === 'ACCEPTED' && v.reviewerName.trim().toLowerCase() === target,
+    )
+  }
+
+  // Only split pipe/newline-joined entries when corroborated by rendered verifications
+  // and matching the backend's "[Reviewer Name] note" aggregate pattern; never alter
+  // unverified bracketed feedback like "[API] GET /items | [UI] Hiển thị danh sách".
+  const candidateParts = trimmed
+    .split(/(?:\s+\|\s+|\r?\n+)/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+  const isStructuredAggregate =
+    verifications.length > 0
+    && candidateParts.length > 0
+    && candidateParts.every((part) => REVIEWER_PREFIXED_RE.test(part))
+
+  if (isStructuredAggregate) {
+    const kept = candidateParts.filter((part) => {
+      const match = part.match(REVIEWER_PREFIXED_RE)
+      if (!match) return true
+      const reviewerName = match[1].trim()
+      const body = match[2].trim()
+      // Suppress trivial positive echoes ONLY when a matching ACCEPTED verdict chip is already rendered
+      if (!normalizeSubstantiveNote(body) && hasAcceptedReviewer(reviewerName)) {
+        return false
+      }
+      return !isAlreadyInVerifications(part) && !isAlreadyInVerifications(body)
+    })
+    if (kept.length === 0) return null
+    if (kept.length === candidateParts.length) return trimmed
+    return kept.join(' · ')
+  }
+
+  // Suppress trivial free-text echoes ONLY when the requirement already displays an ACCEPTED verdict
+  const hasRenderedPositiveVerdict =
+    verificationStatus === 'ACCEPTED' || verifications.some((v) => v.decision === 'ACCEPTED')
+  if (!normalizeSubstantiveNote(trimmed) && hasRenderedPositiveVerdict) return null
+  if (isAlreadyInVerifications(trimmed)) return null
+  return trimmed
+}
+
+function hasActionableRevision(req: StudentGateRequirement): boolean {
+  if (req.verificationStatus === 'REJECTED' || req.verificationStatus === 'QUARANTINED') {
+    return true
+  }
+  if (req.verificationStatus === 'ACCEPTED') {
+    return false
+  }
+  const verifications = req.verifications ?? []
+  if (verifications.some((v) => v.decision === 'REJECTED' || Boolean(normalizeSubstantiveNote(v.feedback)))) {
+    return true
+  }
+  return Boolean(
+    extractSubstantiveRequirementFeedback(req.reviewerFeedback, req.verificationStatus, verifications),
+  )
 }
 
 function formatSubmitter(submittedBy?: string | null, submittedByName?: string | null): string {
@@ -487,12 +579,7 @@ export function StudentReviewTimeline({
   }, [stageReviewSessions, selectedGate])
 
   const revisionItems = useMemo(
-    () =>
-      (selectedGate?.requirements ?? []).filter(
-        (req) => req.verificationStatus === 'REJECTED'
-          || req.verificationStatus === 'QUARANTINED'
-          || (req.verificationStatus !== 'ACCEPTED' && Boolean(req.reviewerFeedback)),
-      ),
+    () => (selectedGate?.requirements ?? []).filter(hasActionableRevision),
     [selectedGate],
   )
 
@@ -505,14 +592,7 @@ export function StudentReviewTimeline({
       if (effectiveReqFilter === 'MANDATORY' && !req.isMandatory) return false
       if (effectiveReqFilter === 'ACTION_NEEDED' && !['PENDING', 'REJECTED', 'QUARANTINED'].includes(req.verificationStatus)) return false
       if (effectiveReqFilter === 'ACCEPTED' && req.verificationStatus !== 'ACCEPTED') return false
-      if (
-        effectiveReqFilter === 'REVISIONS'
-        && !(
-          req.verificationStatus === 'REJECTED'
-          || req.verificationStatus === 'QUARANTINED'
-          || (req.verificationStatus !== 'ACCEPTED' && Boolean(req.reviewerFeedback))
-        )
-      ) {
+      if (effectiveReqFilter === 'REVISIONS' && !hasActionableRevision(req)) {
         return false
       }
       if (!needle) return true
@@ -704,6 +784,7 @@ export function StudentReviewTimeline({
             const isCurrent = gate.code === timeline.currentGateCode
             const meta = getStageSegmentStatusMeta(gate.status, isCurrent)
             const stageLabel = formatStageCodeHeading(gate.code)
+            const displayTitle = displayGateTitle(gate.code, gate.title)
             return (
               <button
                 key={gate.gateInstanceId}
@@ -734,8 +815,8 @@ export function StudentReviewTimeline({
                   </span>
                 </div>
 
-                <span className="srt-stepper-seg__title" title={gate.title}>
-                  {gate.title}
+                <span className="srt-stepper-seg__title" title={displayTitle}>
+                  {displayTitle}
                 </span>
               </button>
             )
@@ -815,7 +896,12 @@ export function StudentReviewTimeline({
               <div className="srt-studio-card__head">
                 <div className="srt-studio-card__title-group">
                   <h2 className="srt-studio-card__title">
-                    Hồ sơ &amp; Minh chứng · {selectedGate.code}
+                    Hồ sơ &amp; Minh chứng · {formatStageCodeHeading(selectedGate.code)}
+                    {(() => {
+                      const cleanGateTitle = displayGateTitle(selectedGate.code, selectedGate.title)
+                      const stageHeading = formatStageCodeHeading(selectedGate.code)
+                      return cleanGateTitle && cleanGateTitle !== stageHeading ? ` — ${cleanGateTitle}` : ''
+                    })()}
                   </h2>
                   {mandatoryReqs.length > 0 && (
                     <span className={`srt-pill ${acceptedMandatoryCount >= mandatoryReqs.length ? 'srt-pill--success' : ''}`}>
@@ -1185,9 +1271,12 @@ export function StudentReviewTimeline({
                                 </span>
                               </div>
 
-                              {artifact.notes && (
-                                <p className="srt-artifact-notes">&ldquo;{artifact.notes}&rdquo;</p>
-                              )}
+                              {(() => {
+                                const rawArtifactNote = artifact.notes?.trim() ?? ''
+                                return rawArtifactNote && normalizeSubstantiveNote(rawArtifactNote) ? (
+                                  <p className="srt-artifact-notes">&ldquo;{rawArtifactNote}&rdquo;</p>
+                                ) : null
+                              })()}
 
                               {artifact.scanStatus && artifact.scanStatus !== 'READY' && (
                                 <p
@@ -1225,14 +1314,10 @@ export function StudentReviewTimeline({
 
                           {/* Row 3: Compact Inline Reviewer Verdict Chips + Distinct Requirement-Level Revision Feedback */}
                           {(() => {
-                            const rawReqFeedback = req.reviewerFeedback?.trim() ?? ''
-                            const hasDistinctReqFeedback = Boolean(
-                              rawReqFeedback
-                              && !verifications.some((v) => {
-                                const vf = v.feedback?.trim()
-                                if (!vf) return false
-                                return vf === rawReqFeedback || rawReqFeedback.includes(vf)
-                              }),
+                            const distinctReqFeedback = extractSubstantiveRequirementFeedback(
+                              req.reviewerFeedback,
+                              req.verificationStatus,
+                              verifications,
                             )
 
                             return (
@@ -1243,10 +1328,14 @@ export function StudentReviewTimeline({
                                       const accepted = ver.decision === 'ACCEPTED'
                                       const rejected = ver.decision === 'REJECTED'
                                       const decisionText = accepted
-                                        ? 'Chấp thuận'
+                                        ? 'Đã duyệt'
                                         : rejected
                                           ? 'Yêu cầu sửa'
                                           : displayLabel(ver.decision)
+                                      const rawVerFeedback = ver.feedback?.trim() ?? ''
+                                      const substantiveFeedback = rawVerFeedback && (!accepted || normalizeSubstantiveNote(rawVerFeedback))
+                                        ? rawVerFeedback
+                                        : null
                                       return (
                                         <li
                                           key={`${ver.assignmentId}-${ver.reviewerId}`}
@@ -1262,12 +1351,12 @@ export function StudentReviewTimeline({
                                             {accepted ? 'check' : rejected ? 'close' : 'info'}
                                           </span>
                                           <strong className="srt-verdict-chip__name">{ver.reviewerName}</strong>
-                                          <span aria-hidden="true">·</span>
+                                          <span className="srt-verdict-chip__sep" aria-hidden="true">·</span>
                                           <span className="srt-verdict-chip__decision">{decisionText}</span>
-                                          {ver.feedback && (
+                                          {substantiveFeedback && (
                                             <>
-                                              <span aria-hidden="true">·</span>
-                                              <span className="srt-verdict-chip__note">{ver.feedback}</span>
+                                              <span className="srt-verdict-chip__sep" aria-hidden="true">·</span>
+                                              <span className="srt-verdict-chip__note">{substantiveFeedback}</span>
                                             </>
                                           )}
                                         </li>
@@ -1276,7 +1365,7 @@ export function StudentReviewTimeline({
                                   </ul>
                                 )}
 
-                                {hasDistinctReqFeedback && (
+                                {distinctReqFeedback && (
                                   <div
                                     className={`srt-verdict-chip ${
                                       req.verificationStatus === 'ACCEPTED'
@@ -1290,7 +1379,7 @@ export function StudentReviewTimeline({
                                       {req.verificationStatus === 'ACCEPTED' ? 'check' : req.verificationStatus === 'REJECTED' ? 'priority_high' : 'chat_bubble_outline'}
                                     </span>
                                     <strong className="srt-verdict-chip__name">Nhận xét:</strong>
-                                    <span className="srt-verdict-chip__note">{rawReqFeedback}</span>
+                                    <span className="srt-verdict-chip__note">{distinctReqFeedback}</span>
                                   </div>
                                 )}
                               </>
@@ -1536,7 +1625,17 @@ export function StudentReviewTimeline({
                                 </div>
                               </div>
                             </div>
-                            <p className="srt-stream-entry__body">{item.notes || 'Không có nhận xét bổ sung.'}</p>
+                            <p className="srt-stream-entry__body">
+                              {(() => {
+                                const rawNotes = item.notes?.trim() ?? ''
+                                const normalizedDecision = (item.decision ?? '').trim().toUpperCase()
+                                const isPositiveDecision = normalizedDecision === 'PASSED' || normalizedDecision === 'ACCEPTED'
+                                const hasDisplayableNote = Boolean(
+                                  rawNotes && (!isPositiveDecision || normalizeSubstantiveNote(rawNotes)),
+                                )
+                                return hasDisplayableNote ? rawNotes : 'Không có nhận xét bổ sung.'
+                              })()}
+                            </p>
                           </li>
                         ))}
                       </ul>

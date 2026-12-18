@@ -54,6 +54,7 @@ describe('StudentReviewTimelinePage (Cross-Role ST-01 & ST-02)', () => {
     )
 
     expect(await screen.findByText('Campus Support Platform')).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Thẩm định Chặng 1–3' })).toBeTruthy()
     expect(screen.getByText('v1.0')).toBeTruthy()
     expect(screen.getAllByText(/Requirement & Analysis/)[0]).toBeTruthy()
     expect(screen.getAllByText(/System Design & Prototype/)[0]).toBeTruthy()
