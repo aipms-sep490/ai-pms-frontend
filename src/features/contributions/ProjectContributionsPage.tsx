@@ -404,7 +404,7 @@ export function ProjectContributionsPage() {
               </span>
             )}
           </div>
-          <h1 className="ui-canvas-header__title">Đóng góp của thành viên</h1>
+          <h1 className="ui-canvas-header__title">Thống kê đóng góp nhóm</h1>
           <p className="text-sm text-ink-muted">
             Theo dõi hoạt động và đối chiếu từng chứng cứ do hệ thống ghi nhận. Chỉ số hoạt động chỉ hỗ trợ tham khảo, không thay thế điểm học phần.
           </p>

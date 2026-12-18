@@ -364,7 +364,7 @@ describe('TaskBoardPage', () => {
     expect(screen.getByRole('button', { name: 'Việc của tôi' })).toBeTruthy()
   })
 
-  it('strips bracketed task codes cleanly and humanizes raw discipline tags on Kanban cards (V6)', async () => {
+  it('strips bracketed task codes cleanly, humanizes discipline tags, and keeps Kanban cards free of milestone & point clutter (V7)', async () => {
     api.getProjectTasks.mockResolvedValue({
       ...empty,
       pageSize: 100,
@@ -373,21 +373,36 @@ describe('TaskBoardPage', () => {
           ...item,
           id: 30,
           title: '[GB-M3-30] Nghiệm thu chiến dịch đa kênh',
+          priority: 'HIGH',
           taskCategory: 'INTEGRATION',
           labels: ['SE', 'MKT'],
           storyPoints: 5,
         },
+        {
+          ...item,
+          id: 32,
+          title: 'Rà soát tài liệu định kỳ',
+          priority: 'MEDIUM',
+          storyPoints: 3,
+        },
       ],
-      totalCount: 1,
+      totalCount: 2,
       totalPages: 1,
     })
     renderBoard(false)
     await screen.findByText('Nghiệm thu chiến dịch đa kênh')
+    expect(screen.getByRole('heading', { level: 1, name: 'Bảng công việc' })).toBeTruthy()
     expect(screen.getByText('GB-M3-30')).toBeTruthy()
     expect(screen.queryByText(/\[GB-M3-30\]/)).toBeNull()
     expect(screen.getByText('Liên ngành')).toBeTruthy()
     expect(screen.getByText('CNTT')).toBeTruthy()
     expect(screen.queryByText('INTEGRATION')).toBeNull()
+    // High-signal priority shows on Kanban, while low-signal MEDIUM, story points & milestone line stay off Kanban cards
+    expect(screen.getByText('Cao')).toBeTruthy()
+    expect(screen.queryByText('Bình thường')).toBeNull()
+    expect(screen.queryByText('5đ')).toBeNull()
+    expect(screen.queryByText('3đ')).toBeNull()
+    expect(screen.queryByText('Khởi động')).toBeNull()
   })
 
   it('handles custom labels matching Object.prototype names safely without crashing', async () => {

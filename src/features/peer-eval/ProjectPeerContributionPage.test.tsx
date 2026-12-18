@@ -197,7 +197,7 @@ describe('ProjectPeerContributionPage (V5.2 Champion Box Voting)', () => {
     )
   })
 
-  it('hides "Mở đợt Đánh giá chéo Mốc 4" completely from regular student members (non-leader) even when G3 is PASSED (T05)', async () => {
+  it('hides "Mở đợt Đánh giá chéo thành viên" completely from regular student members (non-leader) even when G3 is PASSED (T05)', async () => {
     apiMocks.getPeerRounds.mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 })
     apiMocks.getMyPeerEvaluation.mockResolvedValue({ roundId: null, status: 'NOT_STARTED', submission: null })
     reviewGatesMocks.getStudentReviewTimeline.mockResolvedValue({
@@ -216,11 +216,12 @@ describe('ProjectPeerContributionPage (V5.2 Champion Box Voting)', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText(/Chưa mở đợt Đánh giá chéo Mốc 4/)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Mở đợt Đánh giá chéo Mốc 4' })).toBeNull()
+    expect(await screen.findByText(/Chưa mở đợt Đánh giá chéo thành viên/)).toBeTruthy()
+    expect(screen.queryByText(/Mốc 4/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Mở đợt Đánh giá chéo thành viên' })).toBeNull()
   })
 
-  it('shows "Mở đợt Đánh giá chéo Mốc 4" to Team Leader ONLY when G3 is PASSED (T05)', async () => {
+  it('shows "Mở đợt Đánh giá chéo thành viên" to Team Leader ONLY when G3 is PASSED (T05)', async () => {
     apiMocks.getPeerRounds.mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 })
     apiMocks.getMyPeerEvaluation.mockResolvedValue({ roundId: null, status: 'NOT_STARTED', submission: null })
     reviewGatesMocks.getStudentReviewTimeline.mockResolvedValueOnce({
@@ -240,7 +241,7 @@ describe('ProjectPeerContributionPage (V5.2 Champion Box Voting)', () => {
     )
 
     expect(await screen.findByText(/Chặng 3 \(G3\) chưa đạt điều kiện/)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Mở đợt Đánh giá chéo Mốc 4' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Mở đợt Đánh giá chéo thành viên' })).toBeNull()
     unmount()
 
     reviewGatesMocks.getStudentReviewTimeline.mockResolvedValueOnce({
@@ -260,7 +261,7 @@ describe('ProjectPeerContributionPage (V5.2 Champion Box Voting)', () => {
       </MemoryRouter>,
     )
 
-    const openBtn = await screen.findByRole('button', { name: 'Mở đợt Đánh giá chéo Mốc 4' })
+    const openBtn = await screen.findByRole('button', { name: 'Mở đợt Đánh giá chéo thành viên' })
     fireEvent.click(openBtn)
     await waitFor(() => expect(apiMocks.openMilestone4BoxVotingRound).toHaveBeenCalledWith(77))
   })
@@ -305,8 +306,8 @@ describe('ProjectPeerContributionPage (V5.2 Champion Box Voting)', () => {
     )
 
     fireEvent.click(await screen.findByRole('button', { name: /Trạng thái đợt bình chọn/i }))
-    expect(await screen.findByText(/Chưa mở đợt Đánh giá chéo Mốc 4/)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Mở đợt Đánh giá chéo Mốc 4' })).toBeNull()
+    expect(await screen.findByText(/Chưa mở đợt Đánh giá chéo thành viên/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Mở đợt Đánh giá chéo thành viên' })).toBeNull()
     unmount()
 
     const primaryAccess: ExecutionAccess = {
@@ -329,7 +330,7 @@ describe('ProjectPeerContributionPage (V5.2 Champion Box Voting)', () => {
     )
 
     fireEvent.click(await screen.findByRole('button', { name: /Trạng thái đợt bình chọn/i }))
-    expect(await screen.findByRole('button', { name: 'Mở đợt Đánh giá chéo Mốc 4' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Mở đợt Đánh giá chéo thành viên' })).toBeTruthy()
   })
 
   it('shows warning with retry instead of claiming G3 failed when review timeline lookup errors (T05)', async () => {
@@ -355,10 +356,10 @@ describe('ProjectPeerContributionPage (V5.2 Champion Box Voting)', () => {
 
     expect(await screen.findByText(/Chưa thể xác minh điều kiện Chặng 3 \(G3\)/)).toBeTruthy()
     expect(screen.queryByText(/Chặng 3 \(G3\) chưa đạt điều kiện/)).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Mở đợt Đánh giá chéo Mốc 4' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Mở đợt Đánh giá chéo thành viên' })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Thử tải lại' }))
-    expect(await screen.findByRole('button', { name: 'Mở đợt Đánh giá chéo Mốc 4' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Mở đợt Đánh giá chéo thành viên' })).toBeTruthy()
   })
 
   it('honors explicit timeline capabilities.isTeamLeader === false over a stale cached journey leader flag', async () => {
@@ -380,8 +381,8 @@ describe('ProjectPeerContributionPage (V5.2 Champion Box Voting)', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText(/Chưa mở đợt Đánh giá chéo Mốc 4/)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Mở đợt Đánh giá chéo Mốc 4' })).toBeNull()
+    expect(await screen.findByText(/Chưa mở đợt Đánh giá chéo thành viên/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Mở đợt Đánh giá chéo thành viên' })).toBeNull()
   })
 
   it('renders Anonymous Champion Result Card after round closes with affectsOfficialResult transparency and never exposes 2-column matrix to students (T21)', async () => {
@@ -439,6 +440,74 @@ describe('ProjectPeerContributionPage (V5.2 Champion Box Voting)', () => {
     expect(screen.queryByText(/Bảng đối chiếu 2 cột/i)).toBeNull()
   })
 
+  it('honors affectsOfficialResult=true in the page header without contradicting backend grading policy', async () => {
+    apiMocks.getPeerRounds.mockResolvedValue({
+      items: [{ ...fiveMemberRound, status: 'CLOSED' }],
+      page: 1,
+      pageSize: 20,
+      totalCount: 1,
+      totalPages: 1,
+    })
+    apiMocks.getMyPeerEvaluation.mockResolvedValue({
+      roundId: 50,
+      status: 'SUBMITTED',
+      submission: {
+        id: 9,
+        roundId: 50,
+        authorId: 10,
+        status: 'SUBMITTED',
+        affectsOfficialResult: true,
+        concurrencyToken: 'sub-2',
+        updatedAt: '2026-12-11T00:00:00Z',
+        items: [],
+      },
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/project/peer-contribution']}>
+        <AuthSessionContext.Provider value={makeAuth(['STUDENT'], 10)}>
+          <StudentJourneyContext.Provider value={makeJourney(77, 10)}>
+            <ProjectPeerContributionPage />
+          </StudentJourneyContext.Provider>
+        </AuthSessionContext.Provider>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText(/Kết quả Đánh giá chéo \(Bảo mật ẩn danh\)/i)).toBeTruthy()
+    expect(screen.queryByText(/không ảnh hưởng điểm học phần/i)).toBeNull()
+    expect(screen.queryByText(/KHÔNG ảnh hưởng đến điểm số tốt nghiệp/i)).toBeNull()
+    expect(screen.getAllByText(/theo quy chế học kỳ hiện tại\./i)).toHaveLength(2)
+  })
+
+  it('keeps header and result card consistent when affectsOfficialResult is omitted after override close', async () => {
+    apiMocks.getPeerRounds.mockResolvedValue({
+      items: [{ ...fiveMemberRound, status: 'CLOSED_BY_OVERRIDE' }],
+      page: 1,
+      pageSize: 20,
+      totalCount: 1,
+      totalPages: 1,
+    })
+    apiMocks.getMyPeerEvaluation.mockResolvedValue({
+      roundId: 50,
+      status: 'NOT_STARTED',
+      submission: null,
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/project/peer-contribution']}>
+        <AuthSessionContext.Provider value={makeAuth(['STUDENT'], 10)}>
+          <StudentJourneyContext.Provider value={makeJourney(77, 10)}>
+            <ProjectPeerContributionPage />
+          </StudentJourneyContext.Provider>
+        </AuthSessionContext.Provider>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText(/Kết quả Đánh giá chéo \(Bảo mật ẩn danh\)/i)).toBeTruthy()
+    expect(screen.queryByText(/không ảnh hưởng/i)).toBeNull()
+    expect(screen.getAllByText(/theo quy chế học kỳ hiện tại\./i)).toHaveLength(2)
+  })
+
   it('asks confirmation before discarding unsaved peer edits when clicking refresh', async () => {
     apiMocks.getPeerRounds.mockResolvedValue({
       items: [fiveMemberRound],
@@ -463,7 +532,8 @@ describe('ProjectPeerContributionPage (V5.2 Champion Box Voting)', () => {
       </MemoryRouter>,
     )
 
-    await screen.findByText('Đánh giá chéo Mốc 4')
+    await screen.findByRole('heading', { level: 2, name: 'Đánh giá chéo thành viên' })
+    expect(screen.queryByText(/Mốc 4/)).toBeNull()
     expect(apiMocks.getPeerRounds).toHaveBeenCalledTimes(1)
 
     // Modify draft locally without saving

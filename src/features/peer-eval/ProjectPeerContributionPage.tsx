@@ -58,6 +58,17 @@ function formatAnomalyFlag(flag: string): string {
   return anomalyFlagLabel[flag] ?? flag
 }
 
+function formatPeerRoundTitle(rawTitle: string | null | undefined): string {
+  const cleaned = (rawTitle ?? '').replace(/\s+/g, ' ').trim()
+  if (!cleaned) return 'Đánh giá chéo thành viên'
+  const normalized = cleaned
+    .replace(/Đánh giá chéo(?:\s+nội bộ)?\s+Mốc\s*4/gi, 'Đánh giá chéo thành viên')
+    .replace(/\bMốc\s*4\b/gi, 'cuối kỳ')
+    .replace(/\s*\(Champion Box Voting\)\s*/gi, '')
+    .trim()
+  return normalized || 'Đánh giá chéo thành viên'
+}
+
 export function ProjectPeerContributionPage() {
   const { projectId: rawProjectId } = useParams<{ projectId: string }>()
   const auth = useContext(AuthSessionContext)
@@ -321,7 +332,7 @@ export function ProjectPeerContributionPage() {
       )
       if (submitNow) {
         await submitPeerEvaluation(projectId, currentRound.id, saved.concurrencyToken)
-        setFeedback({ tone: 'success', text: 'Đã gửi phiếu Đánh giá chéo (Champion Box Voting) thành công!' })
+        setFeedback({ tone: 'success', text: 'Đã gửi phiếu Đánh giá chéo thành viên thành công!' })
       } else {
         setFeedback({ tone: 'info', text: 'Đã lưu nháp phiếu Đánh giá chéo.' })
       }
@@ -342,7 +353,7 @@ export function ProjectPeerContributionPage() {
     setFeedback(null)
     try {
       await openMilestone4BoxVotingRound(projectId)
-      setFeedback({ tone: 'success', text: 'Đã mở đợt Đánh giá chéo Mốc 4 (Champion Box Voting).' })
+      setFeedback({ tone: 'success', text: 'Đã mở đợt Đánh giá chéo thành viên.' })
       await loadAll()
     } catch (err) {
       setFeedback({
@@ -403,14 +414,14 @@ export function ProjectPeerContributionPage() {
       <header className="ui-canvas-header">
         <div className="ui-canvas-header__left">
           <div className="ui-canvas-header__meta">
-            <span>AI-PMS V5.2</span>
-            <span aria-hidden="true">·</span>
-            <span className="ui-code-pill">Mốc 4</span>
+            <span>Đánh giá mức độ đóng góp giữa các thành viên trong nhóm</span>
             {currentRound && <StatusBadge tone={currentRound.status === 'CLOSED' || currentRound.status === 'CLOSED_BY_OVERRIDE' || currentRound.status === 'EXEMPT' ? 'success' : currentRound.status === 'OPEN' ? 'info' : 'neutral'} label={currentStatusLabel} />}
           </div>
-          <h1 className="ui-canvas-header__title">Đánh giá chéo Mốc 4 &amp; Đóng góp</h1>
+          <h1 className="ui-canvas-header__title">Đánh giá chéo thành viên</h1>
           <p className="text-sm text-ink-muted">
-            Phân bổ quỹ 100 điểm đóng góp cho đồng đội, bình chọn 1 Champion tiêu biểu và đối chiếu minh chứng hệ thống (chỉ tham khảo, không chấm điểm chính thức).
+            {mine?.submission?.affectsOfficialResult === false
+              ? 'Đánh giá mức độ đóng góp giữa các thành viên trong nhóm bằng quỹ 100 điểm, bình chọn 1 thành viên tiêu biểu (Champion) và đối chiếu minh chứng hệ thống (chỉ tham khảo nội bộ, không ảnh hưởng điểm học phần).'
+              : 'Đánh giá mức độ đóng góp giữa các thành viên trong nhóm bằng quỹ 100 điểm, bình chọn 1 thành viên tiêu biểu (Champion) và đối chiếu minh chứng hệ thống theo quy chế học kỳ hiện tại.'}
           </p>
         </div>
         {projectId > 0 && (
@@ -454,7 +465,7 @@ export function ProjectPeerContributionPage() {
 
       {!loading && !projectId && (
         <InlineAlert tone="info">
-          Không tìm thấy đồ án đang hoạt động để thực hiện Đánh giá chéo Mốc 4.
+          Không tìm thấy đồ án đang hoạt động để thực hiện Đánh giá chéo thành viên.
         </InlineAlert>
       )}
 
@@ -481,13 +492,13 @@ export function ProjectPeerContributionPage() {
                 </InlineAlert>
               ) : (
                 <InlineAlert tone="info">
-                  <p className="font-semibold">Chưa mở đợt Đánh giá chéo Mốc 4</p>
+                  <p className="font-semibold">Chưa mở đợt Đánh giá chéo thành viên</p>
                   <p className="mt-1">
                     {canOpenMilestone4
-                      ? 'Chặng 3 đã đạt yêu cầu. Bạn có thể kích hoạt đợt Đánh giá chéo (Champion Box Voting) cho nhóm.'
+                      ? 'Chặng 3 đã đạt yêu cầu. Bạn có thể kích hoạt đợt Đánh giá chéo thành viên cho nhóm.'
                       : (isTeamLeader || isPrimarySupervisor)
-                        ? 'Chặng 3 (G3) chưa đạt điều kiện. Đợt Đánh giá chéo Mốc 4 chỉ có thể mở sau khi Chặng 3 đạt yêu cầu.'
-                        : 'Sau khi Chặng 3 đạt yêu cầu, Trưởng nhóm hoặc Giảng viên hướng dẫn chính sẽ kích hoạt đợt Đánh giá chéo (Champion Box Voting).'}
+                        ? 'Chặng 3 (G3) chưa đạt điều kiện. Đợt Đánh giá chéo thành viên chỉ có thể mở sau khi Chặng 3 đạt yêu cầu.'
+                        : 'Sau khi Chặng 3 đạt yêu cầu, Trưởng nhóm hoặc Giảng viên hướng dẫn chính sẽ kích hoạt đợt Đánh giá chéo thành viên.'}
                   </p>
                 </InlineAlert>
               )}
@@ -498,7 +509,7 @@ export function ProjectPeerContributionPage() {
                   onClick={() => void handleOpenMilestone4()}
                   className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50"
                 >
-                  Mở đợt Đánh giá chéo Mốc 4
+                  Mở đợt Đánh giá chéo thành viên
                 </button>
               )}
             </div>
@@ -515,9 +526,9 @@ export function ProjectPeerContributionPage() {
 
           {currentRound && !isStudent && currentRound.status !== 'EXEMPT' && (
             <InlineAlert tone="info">
-              <p className="font-semibold">Đợt hiện tại: {currentRound.title} — {currentStatusLabel}</p>
+              <p className="font-semibold">Đợt hiện tại: {formatPeerRoundTitle(currentRound.title)} — {currentStatusLabel}</p>
               <p className="mt-1">
-                Phiếu đánh giá chéo do sinh viên trong nhóm tự điền ẩn danh. Chuyển sang <strong>Tab 2 · Đối chiếu Đóng góp 2 cột</strong> để xem tổng hợp minh chứng hệ thống và kết quả Champion Box Voting.
+                Phiếu đánh giá chéo do sinh viên trong nhóm tự điền ẩn danh. Chuyển sang <strong>Đối chiếu Đóng góp 2 cột</strong> để xem tổng hợp minh chứng hệ thống và kết quả đánh giá chéo thành viên.
               </p>
             </InlineAlert>
           )}
@@ -527,7 +538,7 @@ export function ProjectPeerContributionPage() {
               <div className="ui-command-hero rounded-t-[inherit] rounded-b-none border-x-0 border-t-0 px-6 py-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="font-heading text-base font-bold text-ink">{currentRound.title}</h2>
+                    <h2 className="font-heading text-base font-bold text-ink">{formatPeerRoundTitle(currentRound.title)}</h2>
                     <p className="mt-0.5 text-sm text-ink-soft">
                       Quỹ điểm hiện tại:{' '}
                       <strong className={totalPoints === 100 ? 'text-status-success-text' : 'text-status-error-text'}>
@@ -728,7 +739,7 @@ export function ProjectPeerContributionPage() {
           )}
 
           {currentRound && isStudent && (currentRound.status === 'CLOSED' || currentRound.status === 'CLOSED_BY_OVERRIDE') && (() => {
-            const affectsOfficial = mine?.submission?.affectsOfficialResult === true
+            const isExplicitlyNonOfficial = mine?.submission?.affectsOfficialResult === false
             const myChampionTargetId = mine?.submission?.items?.find((it) => it.isChampionVote)?.targetUserId ?? null
             const myChampionName = myChampionTargetId != null
               ? currentRound.roster.find((r) => r.userId === myChampionTargetId)?.fullName ?? null
@@ -749,7 +760,7 @@ export function ProjectPeerContributionPage() {
                   />
                 </div>
                 <p className="text-sm text-ink-soft">
-                  Đợt <strong>{currentRound.title}</strong> đã khép lại và mở khóa điều kiện chuyển sang bước <strong>Bàn giao cuối kỳ</strong>.
+                  Đợt <strong>{formatPeerRoundTitle(currentRound.title)}</strong> đã khép lại và mở khóa điều kiện chuyển sang bước <strong>Nộp hồ sơ cuối kỳ</strong>.
                 </p>
                 {myChampionName && (
                   <div className="rounded-lg border border-hairline bg-canvas px-3.5 py-2.5 text-xs text-ink-soft">
@@ -759,9 +770,9 @@ export function ProjectPeerContributionPage() {
                 <div className="rounded-lg border border-primary/25 bg-primary-subtle px-3.5 py-2.5 text-xs text-primary flex items-start gap-2">
                   <span className="material-symbols-outlined text-[16px] shrink-0 mt-0.5" aria-hidden="true">info</span>
                   <span>
-                    {affectsOfficial
-                      ? 'Kết quả đánh giá chéo được ghi nhận theo quy chế học kỳ hiện tại.'
-                      : 'Minh bạch chính sách V5.2: Kết quả Champion Box Voting chỉ mang tính ghi nhận tinh thần và tham khảo nội bộ — KHÔNG ảnh hưởng đến điểm số tốt nghiệp chính thức trên cổng FAP.'}
+                    {isExplicitlyNonOfficial
+                      ? 'Minh bạch chính sách: Kết quả đánh giá chéo thành viên chỉ mang tính ghi nhận tinh thần và tham khảo nội bộ — KHÔNG ảnh hưởng đến điểm số tốt nghiệp chính thức trên cổng FAP.'
+                      : 'Kết quả đánh giá chéo được ghi nhận theo quy chế học kỳ hiện tại.'}
                   </span>
                 </div>
               </section>
@@ -782,7 +793,7 @@ export function ProjectPeerContributionPage() {
           <section className="ui-tactile-card overflow-hidden">
             <div className="ui-sheet__bar">
               <div>
-                <h2 className="ui-sheet__title">Bảng đối chiếu 2 cột: Số liệu Hệ thống vs Champion Box Voting</h2>
+                <h2 className="ui-sheet__title">Bảng đối chiếu 2 cột: Số liệu hệ thống và Đánh giá chéo thành viên</h2>
                 <p className="mt-0.5 text-xs text-ink-muted">
                   Đã nộp: {summary.submittedCount}/{summary.activeMemberCount}
                   {summary.pendingVoterNames.length > 0 ? ` · Chưa nộp: ${summary.pendingVoterNames.join(', ')}` : ' · Đủ 100%'}
@@ -866,7 +877,7 @@ export function ProjectPeerContributionPage() {
           </section>
         ) : (
           <InlineAlert tone="info">
-            Chưa có dữ liệu tổng hợp Đánh giá chéo Mốc 4 cho đồ án này.
+            Chưa có dữ liệu tổng hợp Đánh giá chéo thành viên cho đồ án này.
           </InlineAlert>
         )
       )}

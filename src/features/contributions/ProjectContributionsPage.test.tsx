@@ -195,6 +195,7 @@ describe('ProjectContributionsPage', () => {
     )
 
     expect(await screen.findByText('Tổng hợp đóng góp & Minh chứng')).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Thống kê đóng góp nhóm' })).toBeTruthy()
     expect(screen.queryByText(/4 tuần/i)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Tỷ trọng nhóm (%)' }))
     expect(screen.getByText(/Đang ẩn 1 thành viên chưa có dữ liệu tỷ trọng nhóm\./)).toBeTruthy()

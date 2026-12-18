@@ -2,7 +2,7 @@
 .meetings { max-width: 100%; margin: 0; padding-bottom: 40px; color: var(--color-ink); font-size: 14px; line-height: 1.6; }
 .meetings * { box-sizing: border-box; }
 .meetings h1, .meetings h2, .meetings h3, .meetings p { margin: 0; }
-.meetings h1 { font-size: 24px; font-weight: 700; letter-spacing: -.025em; line-height: 1.25; overflow-wrap: anywhere; font-family: var(--font-heading); color: var(--color-ink); }
+.meetings h1:not(.ui-canvas-header__title) { font-size: 24px; font-weight: 700; letter-spacing: -.025em; line-height: 1.25; overflow-wrap: anywhere; font-family: var(--font-heading); color: var(--color-ink); }
 .meetings h2 { font-size: 16px; font-weight: 700; color: var(--color-ink); }
 .meetings h3 { font-size: 16px; font-weight: 650; overflow-wrap: anywhere; color: var(--color-ink); }
 .meetings button, .meetings input, .meetings select, .meetings textarea { font: inherit; }

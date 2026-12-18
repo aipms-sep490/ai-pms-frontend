@@ -52,7 +52,7 @@ describe('ProjectHubContainer (CL-02 Fault Isolation, Retry & Decoupled Chat)', 
 
     expect(await screen.findByText(/UI Kit v2/)).toBeTruthy()
     expect(screen.getByText(/Tiến độ ổn định/)).toBeTruthy()
-    expect(screen.getByText(/500 Heatmap failed|Chưa tải được bản đồ hoạt động nội bộ/)).toBeTruthy()
+    expect(screen.getByText(/500 Heatmap failed|Chưa tải được dữ liệu hoạt động nhóm gần đây/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Thử lại toàn bộ' })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
@@ -171,5 +171,25 @@ describe('ProjectHubContainer (CL-02 Fault Isolation, Retry & Decoupled Chat)', 
 
     expect(await screen.findByText('Nguyễn SE Student')).toBeTruthy()
     expect(screen.queryByText('Trần Marketing Student')).toBeNull()
+  })
+
+  it('keeps the standalone activity panel visible with busy progress while retrying a failed request', async () => {
+    let resolveRetry!: (value: hubApi.InternalContributionHeatmap) => void
+    vi.mocked(hubApi.getInternalHeatmap)
+      .mockRejectedValueOnce(new Error('Network timeout'))
+      .mockImplementationOnce(() => new Promise(resolve => { resolveRetry = resolve }))
+
+    render(<ProjectHubContainer projectId={1} sections={['heatmap']} />)
+
+    expect(await screen.findByText(/Network timeout|Chưa tải được dữ liệu hoạt động nhóm gần đây/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
+
+    // Standalone activity panel stays mounted with explicit busy status during slow retry
+    expect(screen.getByRole('region', { name: 'Hoạt động nhóm theo tuần' })).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toContain('Đang tải hoạt động nhóm gần đây')
+
+    resolveRetry(sampleHeatmap)
+    expect(await screen.findByText('Hoạt động nhóm 4 tuần gần nhất')).toBeTruthy()
+    expect(screen.getByText('Nguyễn Minh An')).toBeTruthy()
   })
 })

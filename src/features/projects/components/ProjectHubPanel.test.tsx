@@ -35,7 +35,20 @@ it('renders Health Pulse, Spec Vault pinned resources, CRITICAL anchored comment
 
   expect(screen.getByText(/Chưa đủ dữ liệu/)).toBeTruthy()
   expect(screen.getByText(/1 góp ý nghiêm trọng chưa giải quyết/)).toBeTruthy()
+  expect(screen.getByText('Hoạt động nhóm 4 tuần gần nhất')).toBeTruthy()
+  expect(screen.queryByText(/Bản đồ hoạt động|Bản đồ 4 tuần/i)).toBeNull()
+  expect(screen.getByText('14 hoạt động')).toBeTruthy()
+  expect(screen.getAllByText('T1').length).toBe(2)
+  expect(screen.getAllByText('T4').length).toBe(2)
   expect(screen.getByText(/Cần hỗ trợ — chưa có hoạt động > 10 ngày/)).toBeTruthy()
+
+  // Member name button discloses full name on tap/keyboard and dismisses on Escape
+  const memberBtn = screen.getByRole('button', { name: 'Nguyễn Minh An' })
+  expect(memberBtn.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(memberBtn)
+  expect(memberBtn.getAttribute('aria-expanded')).toBe('true')
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(memberBtn.getAttribute('aria-expanded')).toBe('false')
 
   fireEvent.click(screen.getByRole('button', { name: 'Đánh dấu đã xử lý' }))
   await waitFor(() => expect(onResolve).toHaveBeenCalledWith(9))

@@ -549,7 +549,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                     )}
                     <p className="text-sm text-ink whitespace-pre-wrap">{ann.commentBody}</p>
                     <p className="text-xs text-ink-muted">
-                      {ann.authorName} · {ann.authorRole === 'PRIMARY' ? 'GVHD Chính' : ann.authorRole === 'DISCIPLINE_MENTOR' ? 'Cố vấn chuyên ngành' : 'Phản biện Chặng'}
+                      {ann.authorName} · {ann.authorRole === 'PRIMARY' ? 'GVHD Chính' : ann.authorRole === 'DISCIPLINE_MENTOR' ? 'Cố vấn chuyên ngành' : 'Thẩm định Chặng'}
                     </p>
                   </li>
                 )

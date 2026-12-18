@@ -13,7 +13,7 @@ import { PageLoading } from '../../../components/ui/PageLoading'
 import { Pagination } from '../../../components/ui/Pagination'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { classifyMajorDiscipline, isInterdisciplinaryMajors } from '../../../shared/discipline-filter'
-import { humanizeDisciplineTag, splitProjectDisplayTitle } from '../../../utils/projectDisplayTitle'
+import { formatGateDisplayTitle, humanizeDisciplineTag, splitProjectDisplayTitle } from '../../../utils/projectDisplayTitle'
 
 const statuses = ['DRAFT', 'UNDER_REVIEW', 'APPROVED', 'ACTIVE', 'FINAL_SUBMISSION', 'COMPLETED', 'ARCHIVED']
 type SortKey = 'default' | 'risk' | 'pending' | 'progress-asc'
@@ -175,7 +175,7 @@ export function SupervisorDashboardPage() {
   }, [activeTriageItems, data?.projects.items, onlyAttention, quickChip, riskFilter, sortBy, triageAvailable])
 
   const activeChips = [
-    ...(quickChip !== 'ALL' ? [{ id: 'quickChip', label: 'Hàng đợi', value: ({ MENTOR_CHECK: 'Check Mentor', FINAL_LOCK: 'Xác nhận cuối', WEEKLY_REPORT: 'Báo cáo tuần', STAGE_REVIEW: 'Phản biện Chặng', AI_RISK: 'Rủi ro AI' })[quickChip] }] : []),
+    ...(quickChip !== 'ALL' ? [{ id: 'quickChip', label: 'Hàng đợi', value: ({ MENTOR_CHECK: 'Kiểm tra chuyên ngành', FINAL_LOCK: 'Xác nhận cuối', WEEKLY_REPORT: 'Báo cáo tuần', STAGE_REVIEW: 'Thẩm định Chặng', AI_RISK: 'Rủi ro AI' })[quickChip] }] : []),
     ...(filter.search ? [{ id: 'search', label: 'Từ khóa', value: filter.search }] : []),
     ...(filter.status ? [{ id: 'status', label: 'Trạng thái', value: projectStatusLabel(filter.status) }] : []),
     ...(riskFilter !== 'ALL' ? [{ id: 'risk', label: 'Rủi ro', value: displayLabel(riskFilter) }] : []),
@@ -224,7 +224,7 @@ export function SupervisorDashboardPage() {
             </div>
             <h1 className="font-heading text-2xl font-bold tracking-tight text-ink">Hộp thư hành động</h1>
             <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
-              Tập trung việc cần xử lý, phản biện Chặng, báo cáo tuần và theo dõi rủi ro các đồ án phụ trách.
+              Tập trung việc cần xử lý, thẩm định Chặng, báo cáo tuần và theo dõi rủi ro các đồ án phụ trách.
             </p>
           </div>
 
@@ -233,7 +233,7 @@ export function SupervisorDashboardPage() {
               to="/lecturer/stage-reviews"
               className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              <span>Phản biện Chặng</span>
+              <span>Thẩm định Chặng</span>
               <span className="material-symbols-outlined text-[17px]" aria-hidden="true">arrow_forward</span>
             </Link>
             <IconActionButton
@@ -277,7 +277,7 @@ export function SupervisorDashboardPage() {
               <span className="block font-heading text-2xl font-bold tabular-nums text-primary">
                 {triageAvailable ? `${stageReviewCount}${triageQueue?.hasMore ? '+' : ''}` : '—'}
               </span>
-              <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Phản biện Chặng</span>
+              <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Thẩm định Chặng</span>
               <span className="mt-0.5 block text-xs text-ink-muted">
                 {!triageAvailable
                   ? 'Chưa đồng bộ hàng đợi'
@@ -339,16 +339,16 @@ export function SupervisorDashboardPage() {
 
       {!loading && !error && data && (
         <>
-          {/* Unified Priority Queue Tactile Card with 6 V5.2 Quick Filter Chips */}
+          {/* Unified Priority Queue Tactile Card with 6 Quick Filter Chips */}
           <section aria-label="Bộ lọc nhanh việc cần xử lý" className="ui-tactile-card overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-3.5">
-              <div className="ws-toolbar__segments" role="group" aria-label="Phân loại nhanh theo nghiệp vụ V5.2">
+              <div className="ws-toolbar__segments" role="group" aria-label="Phân loại nhanh theo nghiệp vụ">
                 {([
                   ['ALL', 'Tất cả'],
-                  ['MENTOR_CHECK', 'Check Mentor'],
+                  ['MENTOR_CHECK', 'Kiểm tra chuyên ngành'],
                   ['FINAL_LOCK', 'Xác nhận cuối'],
                   ['WEEKLY_REPORT', 'Báo cáo tuần'],
-                  ['STAGE_REVIEW', 'Phản biện Chặng'],
+                  ['STAGE_REVIEW', 'Thẩm định Chặng'],
                   ['AI_RISK', 'Rủi ro AI'],
                 ] as const).map(([key, label]) => (
                   <button
@@ -371,7 +371,7 @@ export function SupervisorDashboardPage() {
                 </span>
                 {quickChip === 'STAGE_REVIEW' && (
                   <Link to="/lecturer/stage-reviews" className="inline-flex h-8 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover">
-                    <span>Mở Phản biện Chặng</span>
+                    <span>Mở Thẩm định Chặng</span>
                     <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
                   </Link>
                 )}
@@ -382,7 +382,7 @@ export function SupervisorDashboardPage() {
               <div role="region" aria-label="Hàng đợi phân loại theo nghiệp vụ">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-canvas/60 px-5 py-2.5">
                   <h2 className="font-heading text-sm font-bold text-ink">
-                    Hàng đợi: {({ ALL: 'Tất cả việc cần xử lý', MENTOR_CHECK: 'Check Mentor', FINAL_LOCK: 'Xác nhận cuối', WEEKLY_REPORT: 'Báo cáo tuần', STAGE_REVIEW: 'Phản biện Chặng', AI_RISK: 'Rủi ro AI' })[quickChip]}
+                    Hàng đợi: {({ ALL: 'Tất cả việc cần xử lý', MENTOR_CHECK: 'Kiểm tra chuyên ngành', FINAL_LOCK: 'Xác nhận cuối', WEEKLY_REPORT: 'Báo cáo tuần', STAGE_REVIEW: 'Thẩm định Chặng', AI_RISK: 'Rủi ro AI' })[quickChip]}
                   </h2>
                 </div>
                 {!triageAvailable ? (
@@ -415,7 +415,7 @@ export function SupervisorDashboardPage() {
                               aria-hidden="true"
                             />
                             <span className="ui-code-pill">{triageKindLabel(item)}</span>
-                            <strong className="truncate text-sm font-semibold text-ink">{item.title}</strong>
+                            <strong className="truncate text-sm font-semibold text-ink">{formatTriageTitle(item)}</strong>
                             <StatusBadge
                               tone={item.severity === 'HIGH' ? 'warning' : 'info'}
                               label={displayLabel(item.status)}
@@ -667,12 +667,23 @@ export function SupervisorDashboardPage() {
   )
 }
 
+function formatTriageTitle(item: ActionAggregatorItem): string {
+  if (!matchTriageKind(item.kind, 'STAGE_REVIEW')) return item.title
+  const normalized = item.title.replace(/Phản biện Chặng/gi, 'Thẩm định Chặng')
+  const trimmed = normalized.trim()
+  if (/^(?:review\s*gate|gate)\s*\d*$/i.test(trimmed)) {
+    const num = trimmed.match(/(\d+)$/)?.[1]
+    return formatGateDisplayTitle(num ? `G${num}` : undefined, trimmed)
+  }
+  return normalized.replace(/\bReview\s+Gate\b/gi, 'Thẩm định Chặng')
+}
+
 function triageKindLabel(item: ActionAggregatorItem): string {
   const k = item.kind.toUpperCase()
-  if (k === 'FINAL_MENTOR_CHECK') return 'Mentor'
+  if (k === 'FINAL_MENTOR_CHECK') return 'Kiểm tra chuyên ngành'
   if (k === 'FINAL_LOCK_APPROVAL') return 'Chốt bản cuối'
   if (k === 'PROGRESS_REPORT' || k === 'PROGRESS_REVIEW') return 'Báo cáo tuần'
-  if (k === 'GATE_REVIEW_ASSIGNMENT' || k === 'REVIEWER_ASSIGNMENT' || k === 'REVIEW_GATE') return 'Phản biện Chặng'
+  if (k === 'GATE_REVIEW_ASSIGNMENT' || k === 'REVIEWER_ASSIGNMENT' || k === 'REVIEW_GATE') return 'Thẩm định Chặng'
   if (k === 'TASK_BLOCKED_48H') return 'Rủi ro'
   if (k === 'SUPERVISOR_REQUEST') return 'Lời mời GVHD'
   return aggregatorAttention(item).description
