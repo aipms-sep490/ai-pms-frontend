@@ -103,13 +103,13 @@ describe('Sidebar Option A balanced role navigation', () => {
       'Đánh giá & Bàn giao',
     ])
     expect(nav.querySelectorAll('a[href]')).toHaveLength(14)
-    expect(screen.getByRole('link', { name: 'Tổng quan lộ trình' })).toBeDefined()
-    expect(screen.getByRole('link', { name: 'Nhóm, Hồ sơ & Cam kết' })).toBeDefined()
-    expect(screen.getByRole('link', { name: 'Tiến trình Chặng 1–3' }).getAttribute('aria-current')).toBe('page')
-    expect(screen.getByRole('link', { name: 'Công việc' })).toBeDefined()
-    expect(screen.getByRole('link', { name: 'Cột mốc & Gantt' })).toBeDefined()
-    expect(screen.getByRole('link', { name: 'Đánh giá chéo Mốc 4' })).toBeDefined()
-    expect(screen.getByRole('link', { name: 'Bàn giao cuối & FAP' })).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Tổng quan đồ án' })).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Hồ sơ & Thành viên' })).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Thẩm định Chặng 1–3' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: 'Bảng công việc' })).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Mốc tiến độ & Lịch trình' })).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Đánh giá chéo thành viên' })).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Nộp hồ sơ cuối kỳ' })).toBeDefined()
     // Retired duplicate /project/workspace, pre-ACTIVE topics/periods, and TopHeader utilities are not in ACTIVE sidebar
     expect(screen.queryByRole('link', { name: 'Phối hợp nhóm' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Danh mục đề tài' })).toBeNull()
@@ -122,10 +122,10 @@ describe('Sidebar Option A balanced role navigation', () => {
     expect(nav.querySelectorAll('a[href]')).toHaveLength(6)
     expect(screen.getByRole('link', { name: 'Việc cần xử lý' }).getAttribute('aria-current')).toBe('page')
     expect(screen.getByRole('link', { name: 'Đồ án phụ trách' })).toBeDefined()
-    expect(screen.getByRole('link', { name: 'Phản biện Chặng' })).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Thẩm định Chặng' })).toBeDefined()
     expect(screen.getByRole('link', { name: 'Đề xuất đề tài' })).toBeDefined()
-    expect(screen.getByRole('link', { name: 'Lịch bận & Lịch .ics' })).toBeDefined()
-    expect(screen.getByRole('link', { name: 'Hồ sơ & Hạn mức' }).getAttribute('href')).toBe('/profile?tab=lecturer')
+    expect(screen.getByRole('link', { name: 'Lịch làm việc & Lịch bận' })).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Hồ sơ & Định mức' }).getAttribute('href')).toBe('/profile?tab=lecturer')
   })
 
   it('renders 10 balanced department links in 3 open groups including 6-tab Academic Setup', () => {
@@ -139,11 +139,11 @@ describe('Sidebar Option A balanced role navigation', () => {
       'Đề tài & Phân công',
       'Chặng, Hội đồng & Cấu hình',
     ])
-    expect(screen.getByRole('link', { name: 'Tổng quan & Danh mục' })).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Tổng quan bộ môn' })).toBeDefined()
     expect(screen.getByRole('link', { name: 'Sinh viên & Nhóm' })).toBeDefined()
-    expect(screen.getByRole('link', { name: 'Cấu hình Học vụ (6 Tab)' })).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Thiết lập quy chế học vụ' })).toBeDefined()
     expect(screen.getByRole('link', { name: 'Điều phối Chặng 1–3' }).getAttribute('aria-current')).toBe('page')
-    expect(screen.getByRole('link', { name: 'Đề xuất Hội đồng (.xlsx)' })).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Danh sách Hội đồng bảo vệ' })).toBeDefined()
   })
 
   it('renders 5 clean platform admin links isolated from academic governance menus', () => {
@@ -154,7 +154,7 @@ describe('Sidebar Option A balanced role navigation', () => {
     expect(screen.getByRole('link', { name: 'Tổ chức & Bộ môn' })).toBeDefined()
     expect(screen.getByRole('link', { name: 'Học kỳ & Cổng FPTU' })).toBeDefined()
     expect(screen.getByRole('link', { name: 'Kiểm toán & Quyền' })).toBeDefined()
-    expect(screen.getByRole('link', { name: 'Giám sát & Cờ AI' })).toBeDefined()
+    expect(screen.getByRole('link', { name: 'Giám sát tính năng AI' })).toBeDefined()
     expect(screen.queryByRole('link', { name: 'Duyệt đề cương' })).toBeNull()
   })
 
@@ -169,19 +169,19 @@ describe('Sidebar Option A balanced role navigation', () => {
     cleanup()
 
     mount('/profile?tab=lecturer', false, ['LECTURER'])
-    expect(screen.getByRole('link', { name: 'Hồ sơ & Hạn mức' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: 'Hồ sơ & Định mức' }).getAttribute('aria-current')).toBe('page')
     cleanup()
 
     mount('/team', false, ['STUDENT'], 'ACTIVE')
-    expect(screen.getByRole('link', { name: 'Nhóm, Hồ sơ & Cam kết' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: 'Hồ sơ & Thành viên' }).getAttribute('aria-current')).toBe('page')
     cleanup()
 
     mount('/project/gantt', false, ['STUDENT'], 'ACTIVE')
-    expect(screen.getByRole('link', { name: 'Cột mốc & Gantt' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: 'Mốc tiến độ & Lịch trình' }).getAttribute('aria-current')).toBe('page')
     cleanup()
 
     mount('/project/result', false, ['STUDENT'], 'ACTIVE')
-    expect(screen.getByRole('link', { name: 'Bàn giao cuối & FAP' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: 'Nộp hồ sơ cuối kỳ' }).getAttribute('aria-current')).toBe('page')
   })
 
   it('surfaces /topics and /project/periods prominently in Group 1 for pre-ACTIVE students', () => {

@@ -16,6 +16,7 @@ import {
 } from '../../features/calendar/action-aggregators-api'
 import { useNotificationLive } from '../../features/notifications/NotificationLiveContext'
 import '../../components/ui/page-loading.css'
+import { BrandLogo } from '../../components/ui/BrandLogo'
 import { getInitials } from '../../components/ui/initials'
 import { SelfAvatarImage } from '../../features/auth/components/SelfAvatarImage'
 import { InstantTooltip } from '../../components/ui/InstantTooltip'
@@ -256,15 +257,6 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
         : role === 'admin'
           ? 'Quản trị Nền tảng'
           : 'AI-PMS Studio'
-  const workspaceMonogram = role === 'student'
-    ? (project?.title ? getInitials(projectSplit.shortTitle, 'AI') : 'AI')
-    : role === 'lecturer'
-      ? 'GV'
-      : role === 'department'
-        ? 'KH'
-        : role === 'admin'
-          ? 'AD'
-          : 'AI'
   const studioMembers = role === 'student' && !pendingStudent ? (team?.members ?? []) : []
   const studioAvatarTones = ['', 'ui-avatar-dot--emerald', 'ui-avatar-dot--mkt', 'ui-avatar-dot--amber', ''] as const
 
@@ -462,49 +454,50 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
         } ${isCollapsed ? 'is-collapsed' : ''}`}
       >
         <div className="flex flex-col flex-1 min-h-0 overflow-y-auto">
-          {/* V6 Warm Daylight Workspace Switcher Card */}
-          <div className="sidebar-header-box px-3 pt-3 pb-2 flex flex-col gap-2">
+          {/* Original BrandLogo + Sleek Compact Workspace Context Card */}
+          <div className="sidebar-header-box px-3.5 pt-3 pb-2.5 border-b border-hairline/80 flex flex-col gap-2.5">
+            <div className="sidebar-brand-row">
+              <Link
+                to={role === 'lecturer' ? '/lecturer/inbox' : role === 'department' ? '/department/control-tower' : role === 'admin' ? '/admin/users' : '/project/home'}
+                className="inline-flex items-center min-w-0"
+                title="AI-PMS · Hệ thống quản trị đồ án tốt nghiệp"
+              >
+                <BrandLogo />
+              </Link>
+              <button
+                type="button"
+                onClick={handleClose}
+                aria-label="Đóng thanh điều hướng"
+                className="lg:hidden min-w-[36px] min-h-[36px] rounded-lg text-ink-muted hover:text-ink hover:bg-canvas flex items-center justify-center transition-colors"
+              >
+                <span className="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+              </button>
+            </div>
+
             <div className="studio-workspace-card">
               <div className="flex items-center justify-between gap-2 min-w-0">
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <span
-                    role="img"
-                    aria-label="AIPMS"
-                    className="studio-workspace-monogram"
-                  >
-                    {workspaceMonogram}
-                  </span>
-                  <div className="flex min-w-0 flex-col">
+                <div className="flex min-w-0 flex-col flex-1">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    {!pendingStudent && hasReadyContext && (
+                      <span
+                        className="w-2 h-2 rounded-full bg-academic-emerald shrink-0"
+                        title="Đã đồng bộ ngữ cảnh học kỳ"
+                      />
+                    )}
                     <span
-                      className="font-heading text-[14px] font-bold tracking-tight text-ink leading-tight truncate"
+                      className="font-heading text-[13.5px] font-bold tracking-tight text-ink leading-tight truncate"
                       title={projectSplit.fullTitle}
                     >
                       {pendingStudent ? <span className="app-context-skeleton" aria-hidden="true" /> : workspacePrimaryName}
                     </span>
-                    <div className="mt-0.5 flex items-center gap-1.5 min-w-0">
-                      {!pendingStudent && hasReadyContext && (
-                        <span
-                          className="w-1.5 h-1.5 rounded-full bg-academic-emerald shrink-0"
-                          title="Đã đồng bộ ngữ cảnh học kỳ"
-                        />
-                      )}
-                      <span
-                        className="font-mono text-xs text-ink-muted leading-tight truncate"
-                        title={pendingStudent ? undefined : `${workspaceCode} · ${badgeScopeLabel} · ${brandSubtitle}`}
-                      >
-                        {pendingStudent ? <span className="app-context-skeleton" aria-hidden="true" /> : `${badgeScopeLabel} · ${academic?.selectedSemester?.code || semester?.code || brandSubtitle}`}
-                      </span>
-                    </div>
                   </div>
+                  <span
+                    className="mt-0.5 font-mono text-xs text-ink-muted leading-tight truncate"
+                    title={pendingStudent ? undefined : `${workspaceCode} · ${badgeScopeLabel} · ${brandSubtitle}`}
+                  >
+                    {pendingStudent ? <span className="app-context-skeleton" aria-hidden="true" /> : `${badgeScopeLabel} · ${academic?.selectedSemester?.code || semester?.code || brandSubtitle}`}
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleClose}
-                  aria-label="Đóng thanh điều hướng"
-                  className="lg:hidden min-w-[36px] min-h-[36px] rounded-lg text-ink-muted hover:text-ink hover:bg-canvas flex items-center justify-center transition-colors"
-                >
-                  <span className="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
-                </button>
               </div>
 
               {studioMembers.length > 0 && (
@@ -530,7 +523,7 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
             </div>
 
             {isCollapsed && (
-              <InstantTooltip content={`${workspacePrimaryName} · Mở rộng (Ctrl+B)`} side="right">
+              <InstantTooltip content={`AIPMS · ${workspacePrimaryName} · Mở rộng (Ctrl+B)`} side="right">
                 <button
                   type="button"
                   onClick={onToggleCollapse}
@@ -538,7 +531,7 @@ export function Sidebar({ isOpen, onClose, isCollapsed = false, onToggleCollapse
                   aria-label="Mở rộng thanh điều hướng AIPMS"
                   className="sidebar-brand-mini studio-workspace-monogram min-h-10 min-w-10 h-10 w-10 transition-transform hover:scale-105"
                 >
-                  {workspaceMonogram}
+                  AI
                 </button>
               </InstantTooltip>
             )}

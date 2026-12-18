@@ -88,3 +88,72 @@ export function humanizeDisciplineTag(raw: string | null | undefined): string {
   if (DISCIPLINE_LABELS[upper]) return DISCIPLINE_LABELS[upper]
   return cleaned
 }
+
+const DEFAULT_GATE_TITLES: Record<string, string> = {
+  G1: 'Khởi tạo & Đề cương',
+  G2: 'Hiện thực & Thử nghiệm',
+  G3: 'Tiền bảo vệ & Kiểm định',
+}
+
+/**
+ * Replaces raw English database titles like "Review Gate 1" / "Gate 3" with natural
+ * Vietnamese academic stage titles suitable for capstone defense presentations.
+ */
+export function formatGateDisplayTitle(code: string | null | undefined, rawTitle: string | null | undefined): string {
+  const normalizedCode = (code ?? '').trim().toUpperCase()
+  const cleaned = (rawTitle ?? '').replace(/\s+/g, ' ').trim()
+  const fallback = DEFAULT_GATE_TITLES[normalizedCode] || (normalizedCode ? `Thẩm định ${normalizedCode.replace(/^G/i, 'Chặng ')}` : 'Thẩm định Chặng')
+
+  if (!cleaned) return fallback
+
+  // Pure "Review Gate 1" / "Gate 2" / "Review Gate 3" with no extra Vietnamese description
+  if (/^(?:review\s*gate|gate)\s*\d*$/i.test(cleaned)) {
+    return fallback
+  }
+
+  // Strip leading English prefix "Review Gate 1:" / "Review Gate 2 —" while keeping the Vietnamese subtitle
+  const stripped = cleaned.replace(/^(?:review\s*gate|gate)\s*\d*\s*(?:[:—–·-]\s*)?/i, '').trim()
+  if (stripped && stripped !== cleaned) {
+    return stripped
+  }
+
+  return cleaned.replace(/\bReview\s+Gate\b/gi, 'Thẩm định Chặng')
+}
+
+const TRIVIAL_DECISION_NOTES = new Set([
+  'dat',
+  'đạt',
+  'ok',
+  'oke',
+  'okay',
+  'good',
+  'pass',
+  'passed',
+  'accept',
+  'accepted',
+  'approved',
+  'chap thuan',
+  'chấp thuận',
+  'da duyet',
+  'đã duyệt',
+  'dong y',
+  'đồng ý',
+])
+
+/**
+ * Suppresses redundant 1-word decision echoes ("đạt", "Đạt", "ok") or single-char placeholder
+ * notes ("1", ".") so reviewer verdict chips never display awkward duplicates like
+ * "Chấp thuận · đạt" or "Chấp thuận · Đạt".
+ */
+export function normalizeSubstantiveNote(rawNote: string | null | undefined): string | null {
+  const cleaned = (rawNote ?? '').replace(/\s+/g, ' ').trim()
+  if (!cleaned) return null
+  // Ignore trivial 1–2 char placeholder strings like "1", ".", "-"
+  if (cleaned.length <= 2 && /^[\d.,\-_!?]+$/.test(cleaned)) return null
+  const normalized = cleaned
+    .toLowerCase()
+    .replace(/[.!?,;]+$/g, '')
+    .trim()
+  if (TRIVIAL_DECISION_NOTES.has(normalized)) return null
+  return cleaned
+}
