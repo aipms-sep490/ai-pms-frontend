@@ -275,7 +275,7 @@ describe('PreDefenseLockPanel (V5.2 Mentor + GVHD + Department)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận phiên bản cuối' }))
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Xác nhận phiên bản cuối' }))
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Đánh giá chéo nội bộ Mốc 4'))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Đánh giá chéo thành viên'))
 
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận phiên bản cuối' }))
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Xác nhận phiên bản cuối' }))

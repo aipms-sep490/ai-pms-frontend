@@ -594,7 +594,6 @@ export function TaskBoardPage() {
   }, [project.id, milestoneRevision])
 
   const members = useMemo(() => team?.members ?? [], [team])
-  const milestoneTitleById = useMemo(() => new Map(milestones.map(m => [m.id, m.title])), [milestones])
   const eligibleMilestones = milestones.filter(item => !['COMPLETED', 'CANCELLED'].includes(item.status))
   const refresh = () => setRevision(value => value + 1)
   const refreshAll = () => { setRevision(v => v + 1); setMilestoneRevision(v => v + 1) }
@@ -835,7 +834,7 @@ export function TaskBoardPage() {
       {/* Row 1: Single Sleek Frameless Command Header */}
       <header className="tb-cmd-bar" aria-label="Thanh tiêu đề công việc">
         <div className="tb-cmd-left">
-          <h1 className="tb-cmd-title">Công việc</h1>
+          <h1 className="ui-canvas-header__title tb-cmd-title">Bảng công việc</h1>
 
           {view !== 'sprint' && (
             <span
@@ -1414,7 +1413,6 @@ export function TaskBoardPage() {
                                 const taskSaving = savingTaskIds.has(task.id)
                                 const canDrag = !taskSaving && !access.readOnly
                                 const taskOverdue = task.status !== 'DONE' && task.status !== 'CANCELLED' && isOverdue({ ...task, assignees: [] }, observedAt)
-                                const milestoneTitle = milestoneTitleById.get(task.milestoneId)
                                 const rawNextTransitions = taskTransitions[task.status] ?? []
                                 const nextTransitions = canApproveDone
                                   ? rawNextTransitions
@@ -1422,10 +1420,14 @@ export function TaskBoardPage() {
                                 const isMenuOpen = openQuickMenuTaskId === task.id
                                 const parsedTitle = resolveTaskDisplayIdentity(task.title, task.taskCode, 'board')
                                 const priorityInfo = compactPriorityDisplay(task.priority)
+                                const highPriorityPill = priorityInfo && (priorityInfo.code === 'CRITICAL' || priorityInfo.code === 'HIGH')
+                                  ? priorityInfo
+                                  : null
                                 const chips = collectTaskChips(task)
                                 const handoffShort = handoffFlagShortLabel(task.handoffFlag)
                                 const visibleChips = chips.slice(0, 2)
                                 const extraChipCount = chips.length - visibleChips.length
+                                const hasFieldRow = Boolean(highPriorityPill || visibleChips.length > 0 || extraChipCount > 0 || handoffShort || task.dueAt)
 
                                 return (
                                   <li
@@ -1595,46 +1597,36 @@ export function TaskBoardPage() {
                                         </Link>
                                       </div>
 
-                                      {/* GitHub Projects Row 3: Compact Field Pills (Priority + Label + Points + Due) */}
-                                      <div className="tb-gh-field-row">
-                                        {priorityInfo && (
-                                          <span className={`tb-gh-priority-pill tb-gh-priority-pill--${priorityInfo.code}`}>
-                                            {priorityInfo.label}
-                                          </span>
-                                        )}
-                                        {visibleChips.map(chip => (
-                                          <span key={chip.key} className={`tb-chip tb-chip--${chip.tone}`} title={chip.label}>
-                                            {chip.label}
-                                          </span>
-                                        ))}
-                                        {extraChipCount > 0 && (
-                                          <span className="tb-chip tb-chip--neutral" title={chips.slice(2).map(c => c.label).join(', ')}>
-                                            +{extraChipCount}
-                                          </span>
-                                        )}
-                                        {handoffShort && (
-                                          <span className="tb-chip tb-chip--warning" title={handoffShort}>
-                                            {handoffShort}
-                                          </span>
-                                        )}
-                                        {task.storyPoints != null && (
-                                          <span className="tb-point-chip" aria-label={`${task.storyPoints} điểm`}>
-                                            {task.storyPoints}đ
-                                          </span>
-                                        )}
-                                        {task.dueAt && (
-                                          <span className={`task-board-card-due ${taskOverdue ? 'is-overdue' : ''}`}>
-                                            <span className="material-symbols-outlined" aria-hidden="true">schedule</span>
-                                            <span>{dateLabel(task.dueAt)}</span>
-                                          </span>
-                                        )}
-                                      </div>
-
-                                      {milestoneTitle && (
-                                        <p className="task-board-card-milestone" title={milestoneTitle}>
-                                          <span className="material-symbols-outlined" aria-hidden="true">flag</span>
-                                          <span className="truncate">{milestoneTitle}</span>
-                                        </p>
+                                      {/* GitHub Projects Row 3: Clean Compact Pill Row (Priority + Labels + Due Date) */}
+                                      {hasFieldRow && (
+                                        <div className="tb-gh-field-row">
+                                          {highPriorityPill && (
+                                            <span className={`tb-gh-priority-pill tb-gh-priority-pill--${highPriorityPill.code}`}>
+                                              {highPriorityPill.label}
+                                            </span>
+                                          )}
+                                          {visibleChips.map(chip => (
+                                            <span key={chip.key} className={`tb-chip tb-chip--${chip.tone}`} title={chip.label}>
+                                              {chip.label}
+                                            </span>
+                                          ))}
+                                          {extraChipCount > 0 && (
+                                            <span className="tb-chip tb-chip--neutral" title={chips.slice(2).map(c => c.label).join(', ')}>
+                                              +{extraChipCount}
+                                            </span>
+                                          )}
+                                          {handoffShort && (
+                                            <span className="tb-chip tb-chip--warning" title={handoffShort}>
+                                              {handoffShort}
+                                            </span>
+                                          )}
+                                          {task.dueAt && (
+                                            <span className={`task-board-card-due ${taskOverdue ? 'is-overdue' : ''}`}>
+                                              <span className="material-symbols-outlined" aria-hidden="true">schedule</span>
+                                              <span>{dateLabel(task.dueAt)}</span>
+                                            </span>
+                                          )}
+                                        </div>
                                       )}
 
                                       <span className="sr-only">{task.assignees.map(person => person.userFullName).join(', ') || 'Chưa phân công'}</span>
@@ -1888,7 +1880,10 @@ function TaskRow({ task, observedAt, routeBase, milestones, listSearch, onSelect
                 <span key={chip.key} className={`tb-chip tb-chip--${chip.tone}`}>{chip.label}</span>
               ))}
             </div>
-            <small>{milestones.find(item => item.id === task.milestoneId)?.title || 'Công việc của đồ án'} · Ưu tiên {priorityLabels[task.priority ?? '']?.toLowerCase() ?? 'chưa chọn'}</small>
+            <small>
+              {milestones.find(item => item.id === task.milestoneId)?.title || 'Công việc của đồ án'} · Ưu tiên {priorityLabels[task.priority ?? '']?.toLowerCase() ?? 'chưa chọn'}
+              {task.storyPoints != null ? ` · ${task.storyPoints}đ` : ''}
+            </small>
           </div>
         </span>
         <span className="ex-task-assignee flex items-center gap-2">

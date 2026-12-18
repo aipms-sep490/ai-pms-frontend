@@ -41,7 +41,7 @@ const verificationTone = (status: string): 'success' | 'danger' | 'warning' | 'n
   return 'neutral'
 }
 const pageSize = 20
-const LEDGER_HELP_TEXT = 'Sổ minh chứng tự động ghi nhận sản phẩm bàn giao, báo cáo tuần, biên bản họp đã khóa và lịch sử thẩm định (bất biến, chỉ đọc).'
+const LEDGER_HELP_TEXT = 'Minh chứng thực hiện tự động ghi nhận sản phẩm bàn giao, báo cáo tuần, biên bản họp đã khóa và lịch sử thẩm định (bất biến, chỉ đọc).'
 
 type Filters = Pick<ProjectEvidenceQuery, 'sourceType' | 'majorId' | 'verificationStatus'>
 type EvidenceSort = 'newest' | 'oldest'
@@ -190,7 +190,7 @@ function EvidenceLedger({ projectId, projectLabel, routeBase, majors = [], locke
               </BackLink>
             )}
             <div className="ev-header-title-row">
-              <h1 className="ui-canvas-header__title">Sổ minh chứng</h1>
+              <h1 className="ui-canvas-header__title">Minh chứng thực hiện</h1>
               <span className="ev-readonly-badge">
                 <span className="material-symbols-outlined" aria-hidden="true">lock</span>
                 <span>Chỉ đọc</span>
@@ -205,7 +205,7 @@ function EvidenceLedger({ projectId, projectLabel, routeBase, majors = [], locke
                 <button
                   type="button"
                   className="ev-help-btn"
-                  aria-label="Giải thích sổ minh chứng"
+                  aria-label="Giải thích minh chứng thực hiện"
                   aria-expanded={helpOpen}
                   aria-controls={helpId}
                   title={LEDGER_HELP_TEXT}
@@ -222,6 +222,9 @@ function EvidenceLedger({ projectId, projectLabel, routeBase, majors = [], locke
                 )}
               </div>
             </div>
+            <p className="m-0 text-sm text-ink-muted">
+              Tổng hợp minh chứng tự động từ công việc, sản phẩm bàn giao, báo cáo tuần và biên bản họp đã khóa.
+            </p>
           </div>
           <div className="ui-canvas-header__actions">
             <IconActionButton

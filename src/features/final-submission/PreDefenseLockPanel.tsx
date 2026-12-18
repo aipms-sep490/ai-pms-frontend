@@ -85,7 +85,7 @@ function formatLockError(reason: unknown, fallback: string, majorLabel?: string 
     const disciplinePhrase = majorLabel ? `Cố vấn ${majorLabel}` : 'Cố vấn chuyên ngành'
     if (code === 'GATE_3_NOT_PASSED') return 'Chưa thể xác nhận hồ sơ: Chặng 3 chưa đạt điều kiện bảo vệ.'
     if (code === 'PEER_VOTING_REQUIRED' || code === 'BOX_VOTING_INCOMPLETE') {
-      return 'Chưa thể gửi xác nhận: Nhóm chưa hoàn tất Đánh giá chéo nội bộ Mốc 4.'
+      return 'Chưa thể gửi xác nhận: Nhóm chưa hoàn tất Đánh giá chéo thành viên.'
     }
     if (code === 'MENTOR_MKT_REVIEW_REQUIRED' || code === 'MENTOR_REVIEW_PENDING') {
       return `Đang chờ ${disciplinePhrase} kiểm tra trước khi GVHD chính xác nhận.`

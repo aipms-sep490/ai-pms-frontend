@@ -499,7 +499,7 @@ function DeliverablesView() {
               </BackLink>
             )}
             <div className="deliv-header-title-row">
-              <h1 className="ui-canvas-header__title">Hạng mục bàn giao</h1>
+              <h1 className="ui-canvas-header__title">Sản phẩm bàn giao</h1>
               {data && (
                 <span className="ws-page-header__pill">{data.totalCount} hạng mục</span>
               )}
@@ -518,6 +518,9 @@ function DeliverablesView() {
                 )
               )}
             </div>
+            <p className="m-0 text-sm text-ink-muted">
+              Quản lý danh mục sản phẩm cần nộp, lịch sử phiên bản và nhận xét kiểm duyệt của giảng viên.
+            </p>
           </div>
           <div className="ui-canvas-header__actions">
             <IconActionButton

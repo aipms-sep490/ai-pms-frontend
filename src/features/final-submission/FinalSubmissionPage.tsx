@@ -132,8 +132,8 @@ const blockerLabels: Record<string, string> = {
   EMPTY_PACKAGE: 'Gói bàn giao chưa chọn phiên bản sản phẩm',
   DUPLICATE_DELIVERABLE_VERSION: 'Một hạng mục đang có nhiều phiên bản trong gói',
   GATE_3_NOT_PASSED: 'Chặng 3 chưa đạt điều kiện bảo vệ',
-  PEER_VOTING_REQUIRED: 'Nhóm chưa hoàn tất Đánh giá chéo nội bộ Mốc 4',
-  BOX_VOTING_INCOMPLETE: 'Nhóm chưa hoàn tất Đánh giá chéo nội bộ Mốc 4',
+  PEER_VOTING_REQUIRED: 'Nhóm chưa hoàn tất Đánh giá chéo thành viên',
+  BOX_VOTING_INCOMPLETE: 'Nhóm chưa hoàn tất Đánh giá chéo thành viên',
   MENTOR_MKT_REVIEW_REQUIRED: 'Đang chờ Cố vấn chuyên ngành kiểm tra trước khi GVHD chính xác nhận',
   MENTOR_REVIEW_PENDING: 'Đang chờ Cố vấn chuyên ngành kiểm tra trước khi GVHD chính xác nhận',
   FINAL_LOCK_PENDING: 'Hồ sơ đang chờ xác nhận — tạm dừng chỉnh sửa bản nháp',
@@ -158,7 +158,7 @@ export function StudentFinalSubmissionPage() {
       <header className="ui-canvas-header">
         <div className="ui-canvas-header__left">
           <div className="ui-canvas-header__meta"><span>Hoàn tất đồ án</span></div>
-          <h1 className="ui-canvas-header__title">Bàn giao cuối kỳ &amp; EduNext</h1>
+          <h1 className="ui-canvas-header__title">Nộp hồ sơ cuối kỳ</h1>
         </div>
       </header>
       <p role="alert" className="ui-tactile-card border-status-warning-border bg-status-warning-bg p-5 text-sm text-status-warning-text">Không tìm thấy đồ án thuộc nhóm hiện tại.</p>
@@ -428,7 +428,7 @@ function FinalSubmissionWorkspace({
   const handoverSteps = [
     {
       step: 'Bước 1',
-      title: 'Đánh giá chéo Mốc 4',
+      title: 'Đánh giá chéo thành viên',
       desc: boxVotingStatus ? v5Label(boxVotingStatus, 'Chưa mở') : 'Hoàn tất trước khi gửi xác nhận',
       state: boxVotingStatus && isBoxVotingDone ? 'done' : !isBoxVotingDone ? 'current' : 'upcoming',
     },
@@ -468,7 +468,7 @@ function FinalSubmissionWorkspace({
           <span aria-hidden="true">·</span>
           <span className="ui-code-pill">{submissionCycleLabel}</span>
         </div>
-        <h1 className="ui-canvas-header__title">Bàn giao cuối kỳ &amp; EduNext</h1>
+        <h1 className="ui-canvas-header__title">Nộp hồ sơ cuối kỳ</h1>
         <p className="text-sm text-ink-muted">Hoàn thiện hồ sơ cuối kỳ, gửi xác nhận phiên bản cuối và cập nhật biên nhận nộp trên cổng EduNext.</p>
       </div>
       <div className="ui-canvas-header__actions">
@@ -535,7 +535,7 @@ function FinalSubmissionWorkspace({
                 <p className="mt-0.5 font-mono text-sm font-bold text-primary tabular-nums">{requiredProgressValue}</p>
               </div>
               <div className="min-w-0 border-l border-hairline pl-4">
-                <p className="text-xs font-medium text-ink-muted">Đánh giá chéo Mốc 4</p>
+                <p className="text-xs font-medium text-ink-muted">Đánh giá chéo thành viên</p>
                 <p className={`mt-0.5 text-sm font-bold ${isBoxVotingDone ? 'text-status-success-text' : 'text-status-warning-text'}`}>
                   {boxVotingStatus ? v5Label(boxVotingStatus, 'Chưa mở') : '—'}
                 </p>
@@ -597,7 +597,7 @@ function FinalSubmissionWorkspace({
             </Link>
           }
         >
-          <strong>Chưa hoàn tất Đánh giá chéo nội bộ Mốc 4:</strong> Nhóm cần chốt đủ phiếu đánh giá chéo trước khi gửi xác nhận phiên bản cuối.
+          <strong>Chưa hoàn tất Đánh giá chéo thành viên:</strong> Nhóm cần chốt đủ phiếu đánh giá chéo trước khi gửi xác nhận phiên bản cuối.
         </InlineAlert>
       )}
       {isPendingMentorCheck && (
