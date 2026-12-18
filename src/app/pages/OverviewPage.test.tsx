@@ -198,6 +198,8 @@ describe('OverviewPage (V5 Light-Mode Studio Fusion Home)', () => {
     )
     expect(dashboardApi.getStudentDashboard).toHaveBeenCalledWith(3)
     expect(screen.getByText('Hành trình đồ án 15 tuần')).toBeTruthy()
+    expect(screen.getByText('Đánh giá chéo & Chốt')).toBeTruthy()
+    expect(screen.queryByText(/Mốc 4/)).toBeNull()
     // V6 Hero shows compact major tag instead of crowded multi-pill header dump
     const majorTag = screen.getByText('CNTT · Marketing')
     expect(majorTag.getAttribute('title')).toContain('Kỹ thuật phần mềm & Digital Marketing')

@@ -13,6 +13,7 @@ import type { DefenseReadinessSummary, StudentReviewTimelineDto } from '../types
 import {
   canUploadGateRequirement,
   defenseReadinessLabel,
+  displayGateTitle,
   StudentReviewTimeline,
   toSafeExternalUrl,
 } from '../components/StudentReviewTimeline'
@@ -244,7 +245,7 @@ export function StudentReviewTimelinePage() {
       {/* Minimal Single-Row Editorial Header (ZERO 9-pill dump, ZERO yellow top banner) */}
       <header className="srt-page-header">
         <div className="srt-page-header__left">
-          <h1 className="srt-page-header__title">Tiến trình Chặng 1–3</h1>
+          <h1 className="srt-page-header__title">Thẩm định Chặng 1–3</h1>
 
           {visibleTimeline && (
             <div className="srt-page-header__badges">
@@ -352,7 +353,7 @@ export function StudentReviewTimelinePage() {
               projectName={timeline.projectName}
               projectCode={timeline.projectCode}
               currentGateCode={activeGate.code}
-              gateTitle={activeGate.title}
+              gateTitle={displayGateTitle(activeGate.code, activeGate.title)}
               gateStatus={activeGate.status}
               blockerMessage={activeGate.blockingReasons[0]?.message}
               isMentor={isMentor}
@@ -408,7 +409,7 @@ export function StudentReviewTimelinePage() {
               projectId={numericProjectId}
               gates={timeline.gates.map((g) => ({
                 code: g.code,
-                title: g.title,
+                title: displayGateTitle(g.code, g.title),
                 status: g.status,
                 submissionDueAt: g.submissionDueAt ?? g.windowEnd,
                 reviewWindowEndAt: g.reviewWindowEndAt ?? g.windowEnd,

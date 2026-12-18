@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAcademicWorkflow } from '../../../app/context/useAcademicWorkflow'
 import { useStudentJourney } from '../../../app/context/useStudentJourney'
+import { useEmbeddedWorkspace } from '../../../components/ui/EmbeddedWorkspaceContext'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
 import { Pagination } from '../../../components/ui/Pagination'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
@@ -12,11 +13,13 @@ import { isActionAllowed, type ProjectDto } from '../../../types/backend'
 import { TopicDetailDrawer } from '../../registration/components/TopicDetailDrawer'
 import { useTopicDiscovery } from '../../registration/hooks/useTopicDiscovery'
 import { getTopic, type ProjectMode, type Topic } from '../../topics/api/topic-api'
+import './student-profile-team.css'
 
 const pageSize = 12
 type TopicSort = 'default' | 'title_asc' | 'code_asc'
 
 export function TopicCataloguePage() {
+  const isEmbedded = useEmbeddedWorkspace()
   const navigate = useNavigate()
   const { session } = useAuthSession()
   const accessToken = session?.accessToken
@@ -122,30 +125,27 @@ export function TopicCataloguePage() {
 
   return <WorkspacePage
     size="wide"
-    className="space-y-5"
+    className="space-y-4"
     title="Danh mục đề tài đã công bố"
     eyebrow="Danh mục học vụ"
     description={`Chuyên ngành của bạn: ${verifiedMajor ? `${verifiedMajor.code} · ${verifiedMajor.name}` : 'chưa có'}.`}
     action={
-      <button type="button" onClick={() => navigate('/project/source')} className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-card px-4 py-2.5 text-xs font-bold text-primary transition-colors hover:bg-primary-subtle">
-        Đề xuất đề tài riêng
-      </button>
+      isEmbedded ? undefined : (
+        <button type="button" onClick={() => navigate('/project/source')} className="spt-propose-btn">
+          <span className="material-symbols-outlined" aria-hidden="true">add_circle</span>
+          <span>Đề xuất đề tài riêng</span>
+        </button>
+      )
     }
   >
-    <section className="rounded-xl border border-hairline border-l-4 border-l-status-success-text bg-card p-4 text-sm text-ink shadow-xs">
-      <div className="flex items-start gap-2.5">
-        <span className="material-symbols-outlined mt-0.5 shrink-0 text-[18px] text-status-success-text" aria-hidden="true">menu_book</span>
-        <div>
-          <p className="text-xs leading-relaxed text-ink-soft">Tham khảo các đề tài đã công bố. Trưởng nhóm có thể chọn đề tài khi hồ sơ còn ở dạng bản nháp.</p>
-          {project?.proposalSource === 'PUBLISHED_TOPIC' && project.selectedTopic ? (
-            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-status-success-border bg-status-success-bg px-2.5 py-0.5 text-xs font-semibold text-status-success-text">
-              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>
-              Đề tài đã chọn: {project.selectedTopic.code} · {project.selectedTopic.title}
-            </p>
-          ) : null}
-        </div>
+    {project?.proposalSource === 'PUBLISHED_TOPIC' && project.selectedTopic ? (
+      <div className="topic-selected-banner">
+        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">check_circle</span>
+        <span className="font-semibold">
+          Đề tài đã chọn: {project.selectedTopic.code} · {project.selectedTopic.title}
+        </span>
       </div>
-    </section>
+    ) : null}
     <FilterToolbar
       tabs={[
         { value: '', label: 'Mọi chế độ' },
@@ -216,8 +216,8 @@ function TopicCard({ topic, onDetail }: { topic: Topic; onDetail: (id: number) =
   const selectedCount = topic.selectedTeamCount ?? 0
   const remaining = Math.max(0, maxTeams - selectedCount)
   return (
-    <article className="flex h-full flex-col justify-between gap-4 rounded-xl border border-hairline bg-card p-5 shadow-xs transition-all hover:border-primary/40 hover:shadow-md">
-      <div>
+    <article className="topic-card">
+      <div className="topic-card__body">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="rounded-md border border-primary/20 bg-primary-subtle px-2 py-0.5 font-mono text-xs font-bold text-primary">{topic.code}</span>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -229,27 +229,30 @@ function TopicCard({ topic, onDetail }: { topic: Topic; onDetail: (id: number) =
             </span>
           </div>
         </div>
-        <h3 className="mt-3 text-base font-bold leading-snug text-ink">{topic.title}</h3>
-        <p className="mt-1 flex items-center gap-1.5 text-xs text-ink-muted">
-          <span className="material-symbols-outlined text-[15px] text-ink-muted" aria-hidden="true">apartment</span>
-          Bộ môn chủ trì: <span className="font-medium text-ink-soft">{topic.leadDepartmentName}</span>
-        </p>
-        <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-ink-soft">{topic.description ?? 'Chưa có mô tả.'}</p>
+        <h3 className="topic-card__title">{topic.title}</h3>
+        <p className="topic-card__desc">{topic.description ?? 'Chưa có mô tả.'}</p>
         {topic.matchesMyMajor === false ? (
-          <div className="mt-3 flex items-center gap-1.5 rounded-lg border border-status-warning-border bg-status-warning-bg p-2 text-xs font-medium text-status-warning-text">
-            <span className="material-symbols-outlined text-sm" aria-hidden="true">warning</span>
-            Đề tài này chưa phù hợp với chuyên ngành hoặc điều kiện đăng ký của bạn.
+          <div className="topic-card__warn">
+            <span className="material-symbols-outlined" aria-hidden="true">warning</span>
+            <span>Đề tài này chưa phù hợp với chuyên ngành hoặc điều kiện đăng ký của bạn.</span>
           </div>
         ) : null}
       </div>
-      <div className="flex items-center justify-end border-t border-hairline pt-3">
+
+      <div className="topic-card__footer">
+        <p className="topic-card__dept" title={`Bộ môn chủ trì: ${topic.leadDepartmentName}`}>
+          <span className="material-symbols-outlined" aria-hidden="true">apartment</span>
+          <span className="topic-card__dept-name">{topic.leadDepartmentName}</span>
+        </p>
         <button
           type="button"
           onClick={() => void onDetail(topic.id)}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white shadow-primary transition-colors hover:bg-primary-hover"
+          aria-label="Xem chi tiết"
+          title={`Xem chi tiết ${topic.title}`}
+          className="topic-card__detail-btn"
         >
-          <span aria-hidden="true" className="material-symbols-outlined text-[16px]">visibility</span>
-          Xem chi tiết
+          <span>Chi tiết</span>
+          <span aria-hidden="true" className="material-symbols-outlined">arrow_forward</span>
         </button>
       </div>
     </article>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { HttpError } from '../../../services/http/http-client'
 import * as stageReviewsApi from '../../../services/api/stage-reviews.api'
@@ -386,8 +386,9 @@ describe('StudentReviewTimeline (T08 Stage Review Sessions, Leader INDIVIDUAL & 
     // Distinct requirement-level feedback AND accessible reviewer decision labels are both rendered
     expect(await screen.findByText('Góp ý riêng của G1')).toBeTruthy()
     expect(screen.getByText('Bổ sung sơ đồ triển khai tổng thể')).toBeTruthy()
-    expect(screen.getByText('Chấp thuận')).toBeTruthy()
-    expect(screen.getByText('Yêu cầu sửa')).toBeTruthy()
+    const verdictList = screen.getByRole('list', { name: 'Nhận xét của từng phản biện' })
+    expect(within(verdictList).getByText('Đã duyệt')).toBeTruthy()
+    expect(within(verdictList).getByText('Yêu cầu sửa')).toBeTruthy()
 
     // Disabled upload button exposes accessible aria-describedby pointing to visible reason text
     const disabledUpload = screen.getByRole('button', { name: 'Nộp tài liệu' }) as HTMLButtonElement
@@ -420,5 +421,349 @@ describe('StudentReviewTimeline (T08 Stage Review Sessions, Leader INDIVIDUAL & 
 
     expect(await screen.findByText('Góp ý mới của G2')).toBeTruthy()
     expect(onReload).toHaveBeenCalledTimes(1)
+  })
+
+  it('replaces raw English Review Gate 1/2/3 titles with Vietnamese stage names and suppresses trivial verdict/artifact notes (V7)', async () => {
+    vi.mocked(stageReviewsApi.listStageReviewSessions).mockResolvedValue([])
+    vi.mocked(checklistsApi.getProjectGateChecklist).mockRejectedValue(new HttpError('Not published', 403))
+
+    const stagingTimeline: StudentReviewTimelineDto = {
+      ...baseTimeline,
+      currentGateCode: 'G1',
+      gates: [
+        {
+          gateInstanceId: '201',
+          code: 'G1',
+          title: 'Review Gate 1',
+          objective: 'Hoàn thiện phạm vi và đề cương chi tiết.',
+          status: 'PASSED',
+          reviewEligibility: 'READY',
+          isRequired: true,
+          windowStart: null,
+          windowEnd: null,
+          blockingReasons: [],
+          requirements: [
+            {
+              id: 'req-v7-1',
+              code: 'DOC_SRS',
+              title: 'Báo cáo Đặc tả Yêu cầu (SRS)',
+              type: 'FILE',
+              scope: 'COMMON',
+              isMandatory: true,
+              verificationStatus: 'ACCEPTED',
+              requiredReviewerCount: 2,
+              latestArtifact: {
+                version: 1,
+                filename: 'SRS_v1.pdf',
+                submittedAt: '2026-10-10T01:00:00Z',
+                submittedBy: '101',
+                submittedByName: 'Nguyễn Minh Quân',
+                notes: '1',
+              },
+              reviewerFeedback: '[TS. Nguyễn Thu Trang] Đạt | [TS. Vũ Đức Minh] đạt',
+              verifications: [
+                {
+                  assignmentId: 1,
+                  reviewerId: 301,
+                  reviewerName: 'TS. Nguyễn Thu Trang',
+                  decision: 'ACCEPTED',
+                  feedback: 'đạt',
+                  verifiedAt: '2026-10-10T02:00:00Z',
+                },
+                {
+                  assignmentId: 2,
+                  reviewerId: 302,
+                  reviewerName: 'TS. Vũ Đức Minh',
+                  decision: 'ACCEPTED',
+                  feedback: 'Đạt',
+                  verifiedAt: '2026-10-10T03:00:00Z',
+                },
+              ],
+            },
+          ],
+          reviewerFeedbacks: [
+            {
+              reviewerId: 301,
+              reviewerName: 'TS. Nguyễn Thu Trang',
+              scope: 'COMMON',
+              decision: 'PASSED',
+              notes: 'Đạt',
+              roundNumber: 1,
+              decidedAt: '2026-10-10T04:00:00Z',
+            },
+          ],
+        },
+        {
+          gateInstanceId: '202',
+          code: 'G2',
+          title: 'Review Gate 2',
+          objective: '',
+          status: 'IN_REVIEW',
+          reviewEligibility: 'READY',
+          isRequired: true,
+          windowStart: null,
+          windowEnd: null,
+          blockingReasons: [],
+          requirements: [],
+        },
+        {
+          gateInstanceId: '203',
+          code: 'G3',
+          title: 'Review Gate 3',
+          objective: '',
+          status: 'LOCKED',
+          reviewEligibility: 'NOT_READY',
+          isRequired: true,
+          windowStart: null,
+          windowEnd: null,
+          blockingReasons: [],
+          requirements: [],
+        },
+      ],
+    }
+
+    const { container } = render(
+      <MemoryRouter>
+        <StudentReviewTimeline
+          timeline={stagingTimeline}
+          isLeader={false}
+          isAuthenticated
+          viewerRole="student"
+          currentUserId={101}
+          onSubmitRevision={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
+
+    // ZERO "Review Gate" English anywhere in rendered UI
+    expect(container.textContent).not.toMatch(/Review\s+Gate/i)
+    expect(screen.getAllByText(/Khởi tạo & Đề cương/).length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText('Hiện thực & Thử nghiệm')).toBeTruthy()
+    expect(screen.getByText('Tiền bảo vệ & Kiểm định')).toBeTruthy()
+
+    // Verification chips show uniform "Đã duyệt" with ZERO trivial "đạt"/"Đạt" echo
+    const verdictList = screen.getByRole('list', { name: 'Nhận xét của từng phản biện' })
+    expect(within(verdictList).getAllByText('Đã duyệt')).toHaveLength(2)
+    expect(verdictList.textContent).not.toMatch(/đạt/i)
+
+    // Trivial 1-char submission note "1" is suppressed under the file pill
+    expect(container.querySelector('.srt-artifact-notes')).toBeNull()
+    // Redundant trivial requirement-level feedback is suppressed
+    expect(screen.queryByText('Nhận xét:')).toBeNull()
+  })
+
+  it('preserves free-text reviewerFeedback with pipes/brackets and keeps verdict notes when decision is omitted', () => {
+    vi.mocked(stageReviewsApi.listStageReviewSessions).mockResolvedValue([])
+    vi.mocked(checklistsApi.getProjectGateChecklist).mockRejectedValue(new HttpError('Not published', 403))
+
+    const edgeTimeline: StudentReviewTimelineDto = {
+      ...baseTimeline,
+      currentGateCode: 'G1',
+      gates: [
+        {
+          ...baseTimeline.gates[0],
+          requirements: [
+            {
+              id: 'req-pipe',
+              code: 'REQ_PIPE',
+              title: 'Kiểm thử logic',
+              type: 'FILE',
+              scope: 'COMMON',
+              isMandatory: true,
+              verificationStatus: 'REJECTED',
+              reviewerFeedback: 'Sửa điều kiện A || B',
+            },
+            {
+              id: 'req-bracket',
+              code: 'REQ_BRACKET',
+              title: 'Kiến trúc triển khai',
+              type: 'FILE',
+              scope: 'COMMON',
+              isMandatory: true,
+              verificationStatus: 'REJECTED',
+              reviewerFeedback: '[Bổ sung sơ đồ triển khai]',
+            },
+          ],
+          reviewerFeedbacks: [
+            {
+              reviewerId: 401,
+              reviewerName: 'TS. Phạm Minh',
+              scope: 'COMMON',
+              decision: null,
+              notes: 'Đạt',
+              roundNumber: 1,
+              decidedAt: '2026-10-10T04:00:00Z',
+            },
+          ],
+        },
+      ],
+    }
+
+    render(
+      <MemoryRouter>
+        <StudentReviewTimeline
+          timeline={edgeTimeline}
+          isLeader={false}
+          isAuthenticated
+          viewerRole="student"
+          currentUserId={101}
+          onSubmitRevision={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('Sửa điều kiện A || B')).toBeTruthy()
+    expect(screen.getByText('[Bổ sung sơ đồ triển khai]')).toBeTruthy()
+    const feedbackRegion = screen.getByRole('region', { name: /Phản hồi và nhận xét Chặng G1/ })
+    expect(within(feedbackRegion).getByText('Đạt')).toBeTruthy()
+    expect(within(feedbackRegion).queryByText('Không có nhận xét bổ sung.')).toBeNull()
+  })
+
+  it('preserves unmatched requirement feedback, authored objective filenames, multiline PASSED notes, and custom Review Gateway gate titles', () => {
+    vi.mocked(stageReviewsApi.listStageReviewSessions).mockResolvedValue([])
+    vi.mocked(checklistsApi.getProjectGateChecklist).mockRejectedValue(new HttpError('Not published', 403))
+
+    const fidelityTimeline: StudentReviewTimelineDto = {
+      ...baseTimeline,
+      currentGateCode: 'G2',
+      gates: [
+        {
+          ...baseTimeline.gates[0],
+          code: 'G2',
+          title: 'Review Gateway Integration',
+          objective: 'Nộp tệp Review Gate 1.pdf kèm sơ đồ kết nối.',
+          requirements: [
+            {
+              id: 'req-unmatched',
+              code: 'REQ_UNMATCHED',
+              title: 'Bản nháp kiến trúc',
+              type: 'FILE',
+              scope: 'COMMON',
+              isMandatory: true,
+              verificationStatus: 'SUBMITTED',
+              reviewerFeedback: '[TS. Minh] Đạt',
+              verifications: [],
+            },
+            {
+              id: 'req-filename',
+              code: 'REQ_FILENAME',
+              title: 'Biên bản nộp bài',
+              type: 'FILE',
+              scope: 'COMMON',
+              isMandatory: true,
+              verificationStatus: 'REJECTED',
+              reviewerFeedback: 'Đổi tên tệp Review Gate 1.pdf',
+              verifications: [],
+            },
+          ],
+          reviewerFeedbacks: [
+            {
+              reviewerId: 402,
+              reviewerName: 'TS. Lan',
+              scope: 'COMMON',
+              decision: 'PASSED',
+              notes: '1. Kiến trúc rõ ràng\n2. Giữ tên tệp Review Gate 1.pdf',
+              roundNumber: 1,
+              decidedAt: '2026-10-10T04:00:00Z',
+            },
+          ],
+        },
+      ],
+    }
+
+    const { container } = render(
+      <MemoryRouter>
+        <StudentReviewTimeline
+          timeline={fidelityTimeline}
+          isLeader={false}
+          isAuthenticated
+          viewerRole="student"
+          currentUserId={101}
+          onSubmitRevision={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
+
+    // Custom gate title starting with "Review Gateway..." stays intact
+    expect(screen.getAllByText(/Review Gateway Integration/).length).toBeGreaterThanOrEqual(1)
+    expect(screen.queryByText(/^way Integration$/)).toBeNull()
+    // Authored gate objective filename stays intact
+    expect(screen.getByText('Nộp tệp Review Gate 1.pdf kèm sơ đồ kết nối.')).toBeTruthy()
+    // Unmatched reviewer feedback without a rendered ACCEPTED verdict stays intact
+    expect(screen.getByText('[TS. Minh] Đạt')).toBeTruthy()
+    // Reviewer-authored literal text referencing "Review Gate 1.pdf" is never rewritten
+    expect(screen.getByText('Đổi tên tệp Review Gate 1.pdf')).toBeTruthy()
+    // Multiline PASSED reviewer notes preserve newlines intact
+    const noteBody = container.querySelector('.srt-stream-entry__body')
+    expect(noteBody?.textContent).toBe('1. Kiến trúc rõ ràng\n2. Giữ tên tệp Review Gate 1.pdf')
+  })
+
+  it('keeps revision counts consistent when one of two reviewers approved trivially and preserves unverified bracketed pipe feedback', () => {
+    vi.mocked(stageReviewsApi.listStageReviewSessions).mockResolvedValue([])
+    vi.mocked(checklistsApi.getProjectGateChecklist).mockRejectedValue(new HttpError('Not published', 403))
+
+    const mixedTimeline: StudentReviewTimelineDto = {
+      ...baseTimeline,
+      currentGateCode: 'G3',
+      gates: [
+        {
+          ...baseTimeline.gates[0],
+          code: 'G3',
+          title: 'Review Gate 3',
+          requirements: [
+            {
+              id: 'req-two-reviewer-submitted',
+              code: 'REQ_TWO_REV',
+              title: 'Báo cáo thử nghiệm liên ngành',
+              type: 'FILE',
+              scope: 'COMMON',
+              isMandatory: true,
+              verificationStatus: 'SUBMITTED',
+              reviewerFeedback: '[TS. Trang] Đạt',
+              verifications: [
+                {
+                  reviewerId: 301,
+                  reviewerName: 'TS. Trang',
+                  decision: 'ACCEPTED',
+                  feedback: 'Đạt',
+                  decidedAt: '2026-10-10T04:00:00Z',
+                },
+              ],
+            },
+            {
+              id: 'req-bracket-pipe',
+              code: 'REQ_BRACKET_PIPE',
+              title: 'Đặc tả giao diện & API',
+              type: 'FILE',
+              scope: 'COMMON',
+              isMandatory: true,
+              verificationStatus: 'SUBMITTED',
+              reviewerFeedback: '[API] GET /items | [UI] Hiển thị danh sách',
+              verifications: [],
+            },
+          ],
+          reviewerFeedbacks: [],
+        },
+      ],
+    }
+
+    render(
+      <MemoryRouter>
+        <StudentReviewTimeline
+          timeline={mixedTimeline}
+          isLeader={false}
+          isAuthenticated
+          viewerRole="student"
+          currentUserId={101}
+          onSubmitRevision={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
+
+    // Unverified bracketed pipe-separated feedback keeps its original pipe delimiter
+    expect(screen.getByText('[API] GET /items | [UI] Hiển thị danh sách')).toBeTruthy()
+    // Only the requirement with substantive feedback counts under "Cần chỉnh sửa (1)", not the trivially accepted one
+    const revisionTab = screen.getByRole('button', { name: /Cần chỉnh sửa/i })
+    expect(revisionTab.textContent).toContain('1')
   })
 })

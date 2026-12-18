@@ -16,6 +16,8 @@ import {
 export interface RecentProjectFilesStripProps {
   projectId: number
   refreshNonce?: number
+  /** 'grid' renders the standalone 3-col strip; 'stacked' embeds a Craft tactile list card inside the Home left column. */
+  layout?: 'grid' | 'stacked'
 }
 
 interface FileCardVisual {
@@ -89,7 +91,12 @@ type FilesFetchState = {
   errorMessage: string | null
 }
 
-export function RecentProjectFilesStrip({ projectId, refreshNonce = 0 }: RecentProjectFilesStripProps) {
+export function RecentProjectFilesStrip({
+  projectId,
+  refreshNonce = 0,
+  layout = 'grid',
+}: RecentProjectFilesStripProps) {
+  const isStacked = layout === 'stacked'
   const prefersReducedMotion = useReducedMotion()
   const [localRetrySeq, setLocalRetrySeq] = useState(0)
   const [filesState, setFilesState] = useState<FilesFetchState | null>(null)
@@ -152,12 +159,12 @@ export function RecentProjectFilesStrip({ projectId, refreshNonce = 0 }: RecentP
     <motion.section
       initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.24, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
-      className="sh-files-section"
+      transition={{ duration: 0.24, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
+      className={isStacked ? 'ui-tactile-card sh-card sh-files-card' : 'sh-files-section'}
       aria-labelledby="recent-files-heading"
     >
-      <div className="sh-files-section__head">
-        <h2 id="recent-files-heading" className="sh-section-heading">
+      <div className={isStacked ? 'sh-card__head sh-files-card__head' : 'sh-files-section__head'}>
+        <h2 id="recent-files-heading" className={isStacked ? 'sh-card__title' : 'sh-section-heading'}>
           Hồ sơ &amp; Tệp mới cập nhật
         </h2>
         <Link to="/project/files" className="sh-inline-link">
@@ -166,107 +173,123 @@ export function RecentProjectFilesStrip({ projectId, refreshNonce = 0 }: RecentP
         </Link>
       </div>
 
-      {downloadError && (
-        <div role="alert" className="sh-notice-bar border border-status-error-border bg-status-error-bg text-status-error-text">
-          <span>{downloadError}</span>
-          <IconActionButton
-            icon="close"
-            label="Đóng thông báo lỗi"
-            tone="danger"
-            size="sm"
-            onClick={() => setDownloadError(null)}
-          />
-        </div>
-      )}
-
-      {isLoading ? (
-        <div className="sh-files-grid" aria-busy="true" aria-label="Đang tải tệp mới cập nhật">
-          {[0, 1, 2].map((index) => (
-            <div key={index} className="ui-file-card sh-file-card--skeleton">
-              <div className="sh-skeleton-line sh-skeleton-line--wide" />
-              <div className="sh-skeleton-line sh-skeleton-line--narrow" />
-            </div>
-          ))}
-        </div>
-      ) : currentFetch && (currentFetch.status === 'error' || currentFetch.status === 'denied') ? (
-        <div role="alert" className="sh-notice-bar border border-status-error-border bg-status-error-bg text-status-error-text">
-          <div className="sh-files-empty__copy">
-            <span className="material-symbols-outlined" aria-hidden="true">
-              {currentFetch.status === 'denied' ? 'lock' : 'error_outline'}
-            </span>
-            <span>{currentFetch.errorMessage}</span>
-          </div>
-          {currentFetch.status === 'error' && (
+      <div className={isStacked ? 'sh-files-card__body' : 'sh-files-section__body'}>
+        {downloadError && (
+          <div role="alert" className="sh-notice-bar border border-status-error-border bg-status-error-bg text-status-error-text">
+            <span>{downloadError}</span>
             <IconActionButton
-              icon="refresh"
-              label="Thử tải lại tệp mới cập nhật"
+              icon="close"
+              label="Đóng thông báo lỗi"
               tone="danger"
               size="sm"
-              bordered
-              onClick={() => setLocalRetrySeq((seq) => seq + 1)}
+              onClick={() => setDownloadError(null)}
             />
-          )}
-        </div>
-      ) : items.length === 0 ? (
-        <div className="sh-files-empty">
-          <div className="sh-files-empty__copy">
-            <span className="material-symbols-outlined" aria-hidden="true">folder_open</span>
-            <span>Chưa có tệp nào được cập nhật trong đồ án.</span>
           </div>
-          <Link to="/project/files" className="sh-inline-link">
-            <span>Tải tệp lên</span>
-            <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
-          </Link>
-        </div>
-      ) : (
-        <div className="sh-files-grid">
-          {items.map((file) => {
-            const visual = resolveFileVisual(file.contentType, file.fileName)
-            const statusMeta = resolveFileStatusMeta(file)
-            const isDownloading = downloadingId === file.id
-            return (
-              <article key={file.id} className={`ui-file-card ${visual.cardVariant} sh-file-tile`}>
-                <div className="sh-file-tile__main">
-                  <span className="ui-file-tile" data-kind={visual.tileKind} aria-hidden="true">
-                    <span className="material-symbols-outlined">{visual.icon}</span>
-                  </span>
-                  <div className="sh-file-tile__copy">
-                    <p className="sh-file-tile__name" title={file.fileName}>
-                      {file.fileName}
-                    </p>
-                    <p className="sh-file-tile__meta">
-                      <span className="tabular-nums">{formatFileSize(file.sizeBytes)}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className={`sh-file-status sh-file-status--${statusMeta.tone}`}>
-                        {statusMeta.label}
-                      </span>
-                    </p>
-                  </div>
-                </div>
+        )}
 
-                <div className="ui-icon-group">
-                  <IconActionButton
-                    icon="visibility"
-                    label={`Xem trước ${file.fileName}`}
-                    size="sm"
-                    disabled={statusMeta.blocked}
-                    onClick={() => setPreviewTarget(file)}
-                  />
-                  <IconActionButton
-                    icon="download"
-                    label={`Tải xuống ${file.fileName}`}
-                    size="sm"
-                    tone="primary"
-                    loading={isDownloading}
-                    disabled={statusMeta.blocked || isDownloading}
-                    onClick={() => void handleDownload(file)}
-                  />
-                </div>
-              </article>
-            )
-          })}
-        </div>
-      )}
+        {isLoading ? (
+          <div
+            className={isStacked ? 'sh-files-stack' : 'sh-files-grid'}
+            aria-busy="true"
+            aria-label="Đang tải tệp mới cập nhật"
+          >
+            {[0, 1, 2].map((index) => (
+              <div
+                key={index}
+                className={
+                  isStacked
+                    ? 'ui-file-card sh-file-row sh-file-card--skeleton'
+                    : 'ui-file-card sh-file-card--skeleton'
+                }
+              >
+                <div className="sh-skeleton-line sh-skeleton-line--wide" />
+                <div className="sh-skeleton-line sh-skeleton-line--narrow" />
+              </div>
+            ))}
+          </div>
+        ) : currentFetch && (currentFetch.status === 'error' || currentFetch.status === 'denied') ? (
+          <div role="alert" className="sh-notice-bar border border-status-error-border bg-status-error-bg text-status-error-text">
+            <div className="sh-files-empty__copy">
+              <span className="material-symbols-outlined" aria-hidden="true">
+                {currentFetch.status === 'denied' ? 'lock' : 'error_outline'}
+              </span>
+              <span>{currentFetch.errorMessage}</span>
+            </div>
+            {currentFetch.status === 'error' && (
+              <IconActionButton
+                icon="refresh"
+                label="Thử tải lại tệp mới cập nhật"
+                tone="danger"
+                size="sm"
+                bordered
+                onClick={() => setLocalRetrySeq((seq) => seq + 1)}
+              />
+            )}
+          </div>
+        ) : items.length === 0 ? (
+          <div className={isStacked ? 'sh-files-empty sh-files-empty--embedded' : 'sh-files-empty'}>
+            <div className="sh-files-empty__copy">
+              <span className="material-symbols-outlined" aria-hidden="true">folder_open</span>
+              <span>Chưa có tệp nào được cập nhật trong đồ án.</span>
+            </div>
+            <Link to="/project/files" className="sh-inline-link">
+              <span>Tải tệp lên</span>
+              <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+            </Link>
+          </div>
+        ) : (
+          <div className={isStacked ? 'sh-files-stack' : 'sh-files-grid'}>
+            {items.map((file) => {
+              const visual = resolveFileVisual(file.contentType, file.fileName)
+              const statusMeta = resolveFileStatusMeta(file)
+              const isDownloading = downloadingId === file.id
+              return (
+                <article
+                  key={file.id}
+                  className={`ui-file-card ${visual.cardVariant} ${isStacked ? 'sh-file-row' : 'sh-file-tile'}`}
+                >
+                  <div className="sh-file-tile__main">
+                    <span className="ui-file-tile" data-kind={visual.tileKind} aria-hidden="true">
+                      <span className="material-symbols-outlined">{visual.icon}</span>
+                    </span>
+                    <div className="sh-file-tile__copy">
+                      <p className="sh-file-tile__name" title={file.fileName}>
+                        {file.fileName}
+                      </p>
+                      <p className="sh-file-tile__meta">
+                        <span className="tabular-nums">{formatFileSize(file.sizeBytes)}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className={`sh-file-status sh-file-status--${statusMeta.tone}`}>
+                          {statusMeta.label}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="ui-icon-group">
+                    <IconActionButton
+                      icon="visibility"
+                      label={`Xem trước ${file.fileName}`}
+                      size="sm"
+                      disabled={statusMeta.blocked}
+                      onClick={() => setPreviewTarget(file)}
+                    />
+                    <IconActionButton
+                      icon="download"
+                      label={`Tải xuống ${file.fileName}`}
+                      size="sm"
+                      tone="primary"
+                      loading={isDownloading}
+                      disabled={statusMeta.blocked || isDownloading}
+                      onClick={() => void handleDownload(file)}
+                    />
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        )}
+      </div>
 
       {previewTarget && (
         <DocumentPreviewModal

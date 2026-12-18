@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { EmbeddedWorkspaceProvider } from '../../../components/ui/EmbeddedWorkspaceContext'
 import { ProjectLifecyclePage } from './ProjectLifecyclePage'
 
 const mocks = vi.hoisted(() => ({
@@ -97,5 +98,29 @@ describe('ProjectLifecyclePage', () => {
     expect(screen.getByText(/Chỉ Trưởng nhóm mới có quyền chỉnh sửa và nộp lại đề cương/)).toBeDefined()
     expect(screen.queryByRole('link', { name: /Chỉnh sửa & Nộp lại đề cương/ })).toBeNull()
     expect(screen.getByRole('link', { name: 'Xem tiến trình thẩm định' }).getAttribute('href')).toBe('/project/status')
+  })
+
+  it('renders compact summary strip, structured objectives/output prose, and hides duplicate Refresh button when embedded', () => {
+    mocks.useStudentJourney.mockReturnValue({
+      ...journey,
+      project: {
+        ...journey.project,
+        objectives: 'Xây dựng hệ thống quản lý đồ án.\n- Hỗ trợ phân quyền đa ngành\n- Theo dõi thẩm định Chặng 1–3',
+        expectedOutput: 'Ứng dụng web React + API .NET.\n- Báo cáo SRS/SDD hoàn chỉnh',
+      },
+    })
+
+    const { container } = render(
+      <MemoryRouter>
+        <EmbeddedWorkspaceProvider>
+          <ProjectLifecyclePage />
+        </EmbeddedWorkspaceProvider>
+      </MemoryRouter>,
+    )
+
+    expect(container.querySelector('.lifecycle-summary-strip')).not.toBeNull()
+    expect(screen.queryByRole('button', { name: 'Làm mới' })).toBeNull()
+    expect(screen.getByText('Hỗ trợ phân quyền đa ngành')).toBeTruthy()
+    expect(screen.getByText('Báo cáo SRS/SDD hoàn chỉnh')).toBeTruthy()
   })
 })
