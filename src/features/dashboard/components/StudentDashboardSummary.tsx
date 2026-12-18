@@ -479,7 +479,7 @@ export function StudentDashboardSummary({
             initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.24, delay: 0.02, ease: [0.22, 1, 0.36, 1] }}
-            className="ui-tactile-card sh-card"
+            className="ui-tactile-card sh-card sh-priority-card"
             aria-labelledby="priority-queue-heading"
           >
           <div className="sh-card__head">
@@ -499,6 +499,7 @@ export function StudentDashboardSummary({
 
             <div className="ui-icon-group">
               <IconActionButton
+                bordered
                 icon="refresh"
                 label="Tải lại"
                 size="sm"

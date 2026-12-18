@@ -379,7 +379,7 @@ export function ContributionFourWeekChart({
       initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.24, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-      className="ui-tactile-card sh-card"
+      className="ui-tactile-card sh-card sh-contribution-card"
       aria-labelledby="contribution-4w-heading"
     >
       <div className="sh-card__head">
@@ -432,7 +432,8 @@ export function ContributionFourWeekChart({
         ) : chartOption ? (
           <EChart
             option={chartOption}
-            height={148}
+            height={172}
+            className="sh-chart-canvas"
             ariaLabel="Biểu đồ đóng góp 4 tuần gần nhất theo chuyên ngành"
             notMerge
           />

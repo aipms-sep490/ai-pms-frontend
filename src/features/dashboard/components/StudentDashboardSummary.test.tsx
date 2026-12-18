@@ -314,9 +314,16 @@ describe('StudentDashboardSummary (V5.2)', () => {
 
     await screen.findByText('GreenBite_SRS_Final_v3.pdf')
     const leftCol = container.querySelector('.sh-workbench-6040 > .sh-workbench-left')
+    const rightCol = container.querySelector('.sh-workbench-6040 > .sh-workbench-right')
     expect(leftCol).not.toBeNull()
+    expect(rightCol).not.toBeNull()
+    expect(leftCol?.querySelector('.sh-priority-card')).not.toBeNull()
     expect(leftCol?.querySelector('#priority-queue-heading')).not.toBeNull()
     expect(leftCol?.querySelector('#recent-files-heading')).not.toBeNull()
     expect(leftCol?.querySelector('.sh-files-stack')).not.toBeNull()
+    expect(rightCol?.querySelector('.sh-contribution-card')).not.toBeNull()
+    // Priority refresh button uses uniform bordered IconActionButton styling
+    const refreshBtn = screen.getByRole('button', { name: 'Tải lại' })
+    expect(refreshBtn.className).toContain('ui-icon-action--bordered')
   })
 })

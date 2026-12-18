@@ -316,7 +316,7 @@ export function StudentReviewTimelinePage() {
           <IconActionButton
             bordered
             icon="refresh"
-            label="Tải lại"
+            label="Làm mới"
             loading={loading}
             disabled={loading}
             onClick={() => void loadTimeline()}

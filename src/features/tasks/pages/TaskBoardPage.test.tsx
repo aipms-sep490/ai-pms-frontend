@@ -214,14 +214,25 @@ describe('TaskBoardPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Bộ lọc/ }))
     expect(screen.queryByRole('combobox', { name: 'Người phụ trách' })).toBeNull()
   })
-  it('keeps Kanban cards readable but not draggable in read-only mode', async () => {
+  it('keeps task cards draggable for local within-column reorder in read-only mode while blocking cross-column status changes with a clear toast', async () => {
     api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: [item], totalCount: 1, totalPages: 1 })
-    renderBoard(true, '/project/tasks', true, true, vi.fn(), true)
+    renderBoard(true, '/project/tasks', true, true, vi.fn(), true, 'FINAL_SUBMISSION')
     await screen.findByText('Phân tích yêu cầu')
     expect(screen.getByText('Chỉ xem')).toBeTruthy()
-    expect(screen.getByRole('link', { name: /Phân tích yêu cầu/ }).closest('li')?.draggable).toBe(false)
+    expect(screen.getByRole('link', { name: /Phân tích yêu cầu/ }).closest('li')?.draggable).toBe(true)
     expect(screen.queryByRole('button', { name: `Chuyển trạng thái ${item.title}` })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Tạo công việc' })).toBeNull()
+    // Dropping a card onto another column in FINAL_SUBMISSION explains the lock via toast and never calls backend
+    const cardLi = screen.getByRole('link', { name: /Phân tích yêu cầu/ }).closest('li')!
+    fireEvent.dragStart(cardLi, { dataTransfer: { setData: vi.fn() } })
+    fireEvent.drop(screen.getByRole('region', { name: 'Đang làm' }), {
+      dataTransfer: {
+        types: ['application/x-aipms-task', 'text/plain'],
+        getData: (mime: string) => (mime === 'application/x-aipms-task' ? String(item.id) : ''),
+      },
+    })
+    expect(api.updateTaskStatus).not.toHaveBeenCalled()
+    expect(await screen.findByText(/Đồ án đang ở giai đoạn Bàn giao cuối kỳ \(Chỉ xem\) nên khóa chuyển trạng thái sang cột khác/)).toBeTruthy()
   })
   it('hides creation for ordinary members', async () => {
     renderBoard(false); await screen.findByText('Không có công việc phù hợp')
@@ -541,105 +552,96 @@ describe('TaskBoardPage', () => {
     expect(await screen.findByRole('dialog')).toBeTruthy()
   })
 
-  it('reorders Kanban columns via drag-and-drop even in read-only FINAL_SUBMISSION, persists to localStorage, and resets cleanly', async () => {
-    api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: [item], totalCount: 1, totalPages: 1 })
+  it('removes column header drag-and-drop, locks 5 workflow columns, and supports within-column card reordering with localStorage persistence even in read-only FINAL_SUBMISSION', async () => {
+    const tasks = [
+      { ...item, id: 10, title: 'Việc A' },
+      { ...item, id: 11, title: 'Việc B' },
+      { ...item, id: 12, title: 'Việc C' },
+    ]
+    api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: tasks, totalCount: 3, totalPages: 1 })
     const { unmount } = renderBoard(true, '/project/tasks', true, true, vi.fn(), true, 'FINAL_SUBMISSION')
-    await screen.findByText(item.title)
+    await screen.findByText('Việc A')
 
+    const board = screen.getByRole('region', { name: 'Bảng Kanban công việc' })
     const getColumnStatuses = () =>
-      Array.from(screen.getByRole('region', { name: 'Bảng Kanban công việc' }).querySelectorAll(':scope > section[data-status]'))
-        .map(el => el.getAttribute('data-status'))
+      Array.from(board.querySelectorAll(':scope > section[data-status]')).map(el => el.getAttribute('data-status'))
 
+    // Fixed natural workflow order and ZERO column drag grips or draggable column headers
     expect(getColumnStatuses()).toEqual(['TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW', 'DONE'])
-
-    // Column headers remain draggable in read-only FINAL_SUBMISSION mode while cards stay locked
-    const doneCol = screen.getByRole('region', { name: 'Hoàn thành' })
-    const todoCol = screen.getByRole('region', { name: 'Chưa bắt đầu' })
-    const doneHeader = doneCol.querySelector('header.task-board-column-head') as HTMLElement
-    expect(doneHeader.getAttribute('draggable')).toBe('true')
-    expect(screen.getByRole('link', { name: new RegExp(item.title) }).closest('li')?.draggable).toBe(false)
-
-    // Drag DONE column header onto TODO column using COLUMN_DND_MIME
-    const setData = vi.fn()
-    fireEvent.dragStart(doneHeader, { dataTransfer: { setData } })
-    expect(setData).toHaveBeenCalledWith('application/x-aipms-board-column', 'DONE')
-    fireEvent.dragOver(todoCol, { dataTransfer: { types: ['application/x-aipms-board-column'] } })
-    expect(todoCol.className).toContain('is-col-drop-target')
-    fireEvent.drop(todoCol, {
-      dataTransfer: {
-        types: ['application/x-aipms-board-column'],
-        getData: (mime: string) => (mime === 'application/x-aipms-board-column' ? 'DONE' : ''),
-      },
+    expect(board.querySelectorAll('.tb-col-drag-grip')).toHaveLength(0)
+    board.querySelectorAll('header.task-board-column-head').forEach(head => {
+      expect(head.getAttribute('draggable')).toBeNull()
     })
 
-    // Column reordered, persisted to localStorage, and task status API was NEVER called
-    expect(api.updateTaskStatus).not.toHaveBeenCalled()
-    expect(getColumnStatuses()).toEqual(['DONE', 'TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW'])
-    const stored = JSON.parse(window.localStorage.getItem('aipms.taskboard.colOrder.9') ?? '[]')
-    expect(stored.slice(0, 5)).toEqual(['DONE', 'TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW'])
+    const getTodoCardIds = () =>
+      Array.from(screen.getByRole('region', { name: 'Chưa bắt đầu' }).querySelectorAll('li[data-task-id]'))
+        .map(el => Number(el.getAttribute('data-task-id')))
 
-    // Read-only indicator explains FINAL_SUBMISSION locks task mutations while keeping column customization available
-    fireEvent.click(screen.getByRole('button', { name: 'Chỉ xem' }))
-    expect(await screen.findByText(/Bàn giao cuối kỳ.*thứ tự cột/i)).toBeTruthy()
+    expect(getTodoCardIds()).toEqual([10, 11, 12])
 
-    // Remount restores persisted column order from localStorage
-    unmount()
-    renderBoard(true, '/project/tasks', true, true, vi.fn(), true, 'FINAL_SUBMISSION')
-    await screen.findByText(item.title)
-    expect(getColumnStatuses()).toEqual(['DONE', 'TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW'])
-
-    // Reset column order via Filter Popover restores default and clears storage
-    fireEvent.click(screen.getByRole('button', { name: /Bộ lọc/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Đặt lại thứ tự cột' }))
-    expect(getColumnStatuses()).toEqual(['TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW', 'DONE'])
-    expect(window.localStorage.getItem('aipms.taskboard.colOrder.9')).toBeNull()
-  })
-
-  it('keeps card drag MIME isolated from column reorder, supports keyboard column moves, and recovers from corrupted storage', async () => {
-    window.localStorage.setItem('aipms.taskboard.colOrder.9', '{not-valid-json')
-    api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: [item], totalCount: 1, totalPages: 1 })
-    api.updateTaskStatus.mockResolvedValue({ ...item, status: 'IN_PROGRESS', concurrencyToken: 'next-token' })
-    renderBoard(true)
-    await screen.findByText(item.title)
-
-    const getColumnStatuses = () =>
-      Array.from(screen.getByRole('region', { name: 'Bảng Kanban công việc' }).querySelectorAll(':scope > section[data-status]'))
-        .map(el => el.getAttribute('data-status'))
-
-    // Corrupted localStorage falls back cleanly to default order
-    expect(getColumnStatuses()).toEqual(['TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW', 'DONE'])
-
-    // Card drag with TASK_DND_MIME moves the card and NEVER alters column order
-    const cardLi = screen.getByRole('link', { name: new RegExp(item.title) }).closest('li')!
-    const inProgressCol = screen.getByRole('region', { name: 'Đang làm' })
-    fireEvent.dragStart(cardLi, { dataTransfer: { setData: vi.fn() } })
-    fireEvent.drop(inProgressCol, {
+    // Drag Việc C above Việc A inside the SAME column -> shows 2px insertion cue and reorders locally
+    const cardA = screen.getByRole('link', { name: /Việc A/ }).closest('li')!
+    const cardC = screen.getByRole('link', { name: /Việc C/ }).closest('li')!
+    const setData = vi.fn()
+    fireEvent.dragStart(cardC, { dataTransfer: { setData } })
+    expect(setData).toHaveBeenCalledWith('application/x-aipms-task', '12')
+    fireEvent.dragOver(cardA, { dataTransfer: { types: ['application/x-aipms-task'] }, clientY: 0 })
+    expect(cardA.className).toContain('is-drop-before')
+    fireEvent.drop(cardA, {
       dataTransfer: {
         types: ['application/x-aipms-task', 'text/plain'],
-        getData: (mime: string) => (mime === 'application/x-aipms-task' ? String(item.id) : ''),
+        getData: (mime: string) => (mime === 'application/x-aipms-task' ? '12' : ''),
       },
+      clientY: 0,
     })
-    await waitFor(() => expect(api.updateTaskStatus).toHaveBeenCalledTimes(1))
-    expect(getColumnStatuses()).toEqual(['TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW', 'DONE'])
 
-    // Column drag with COLUMN_DND_MIME reorders columns and NEVER triggers updateTaskStatus again
-    const blockedHeader = screen.getByRole('region', { name: 'Đang vướng mắc' }).querySelector('header.task-board-column-head') as HTMLElement
-    fireEvent.dragStart(blockedHeader, { dataTransfer: { setData: vi.fn() } })
-    fireEvent.drop(screen.getByRole('region', { name: 'Chưa bắt đầu' }), {
+    expect(api.updateTaskStatus).not.toHaveBeenCalled()
+    expect(getTodoCardIds()).toEqual([12, 10, 11])
+    expect(JSON.parse(window.localStorage.getItem('aipms.taskboard.cardOrder.9') ?? '{}')).toEqual({ TODO: [12, 10, 11] })
+
+    // Remount restores persisted per-project card order
+    unmount()
+    renderBoard(true, '/project/tasks', true, true, vi.fn(), true, 'FINAL_SUBMISSION')
+    await screen.findByText('Việc A')
+    const restoredIds = Array.from(screen.getByRole('region', { name: 'Chưa bắt đầu' }).querySelectorAll('li[data-task-id]'))
+      .map(el => Number(el.getAttribute('data-task-id')))
+    expect(restoredIds).toEqual([12, 10, 11])
+  })
+
+  it('recovers cleanly from corrupted cardOrder storage and supports cross-column targeted card drops in active projects', async () => {
+    window.localStorage.setItem('aipms.taskboard.cardOrder.9', '{not-valid-json')
+    const tasks = [
+      { ...item, id: 1, title: 'Việc cần bắt đầu', status: 'TODO', concurrencyToken: 'tok-1' },
+      { ...item, id: 2, title: 'Đang triển khai A', status: 'IN_PROGRESS', concurrencyToken: 'tok-2' },
+      { ...item, id: 3, title: 'Đang triển khai B', status: 'IN_PROGRESS', concurrencyToken: 'tok-3' },
+    ]
+    api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: tasks, totalCount: 3, totalPages: 1 })
+    api.updateTaskStatus.mockResolvedValue({ ...tasks[0], status: 'IN_PROGRESS', concurrencyToken: 'tok-1-next' })
+    renderBoard(true)
+    await screen.findByText('Việc cần bắt đầu')
+
+    const todoCard = screen.getByRole('link', { name: /Việc cần bắt đầu/ }).closest('li')!
+    const targetCardA = screen.getByRole('link', { name: /Đang triển khai A/ }).closest('li')!
+
+    // Drag TODO task #1 directly before IN_PROGRESS task #2
+    fireEvent.dragStart(todoCard, { dataTransfer: { setData: vi.fn() } })
+    fireEvent.dragOver(targetCardA, { dataTransfer: { types: ['application/x-aipms-task'] }, clientY: 0 })
+    expect(targetCardA.className).toContain('is-drop-before')
+    fireEvent.drop(targetCardA, {
       dataTransfer: {
-        types: ['application/x-aipms-board-column'],
-        getData: (mime: string) => (mime === 'application/x-aipms-board-column' ? 'BLOCKED' : ''),
+        types: ['application/x-aipms-task', 'text/plain'],
+        getData: (mime: string) => (mime === 'application/x-aipms-task' ? '1' : ''),
       },
+      clientY: 0,
     })
-    expect(api.updateTaskStatus).toHaveBeenCalledTimes(1)
-    expect(getColumnStatuses()).toEqual(['BLOCKED', 'TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE'])
 
-    // Keyboard ArrowRight on column grip button moves BLOCKED one slot right and persists
-    const blockedGrip = screen.getByRole('button', { name: /Sắp xếp cột Đang vướng mắc/ })
-    fireEvent.keyDown(blockedGrip, { key: 'ArrowRight' })
-    expect(getColumnStatuses()).toEqual(['TODO', 'BLOCKED', 'IN_PROGRESS', 'IN_REVIEW', 'DONE'])
-    expect(JSON.parse(window.localStorage.getItem('aipms.taskboard.colOrder.9') ?? '[]').slice(0, 5))
-      .toEqual(['TODO', 'BLOCKED', 'IN_PROGRESS', 'IN_REVIEW', 'DONE'])
+    await waitFor(() => expect(api.updateTaskStatus).toHaveBeenCalledWith(1, expect.objectContaining({
+      newStatus: 'IN_PROGRESS',
+      concurrencyToken: 'tok-1',
+    })))
+    const inProgressIds = Array.from(screen.getByRole('region', { name: 'Đang làm' }).querySelectorAll('li[data-task-id]'))
+      .map(el => Number(el.getAttribute('data-task-id')))
+    expect(inProgressIds).toEqual([1, 2, 3])
   })
 
   it('renders fixed-slot Kanban card footer prioritizing handoff warning, keyboard-accessible +N overflow, points (3đ), and due date cleanly', async () => {
@@ -714,7 +716,7 @@ describe('TaskBoardPage', () => {
     expect(card28.querySelector('.tb-card-footer-fixed')).toBeNull()
   })
 
-  it('clears column drag state when an interrupted search unmounts the board so cards stay clickable', async () => {
+  it('clears task card drag state when an interrupted search unmounts the board so cards stay clickable', async () => {
     const full = { ...empty, pageSize: 100, items: [item], totalCount: 1, totalPages: 1 }
     let resolveEmpty!: (value: typeof empty) => void
     const pendingEmpty = new Promise<typeof empty>(resolve => { resolveEmpty = resolve })
@@ -730,10 +732,10 @@ describe('TaskBoardPage', () => {
     fireEvent.change(searchInput, { target: { value: 'khong-ton-tai' } })
     await waitFor(() => expect(api.getProjectTasks).toHaveBeenCalledTimes(2))
 
-    // Start dragging a column right before search resolves empty and unmounts the board
-    const todoHeader = screen.getByRole('region', { name: 'Chưa bắt đầu' }).querySelector('header.task-board-column-head') as HTMLElement
-    fireEvent.dragStart(todoHeader, { dataTransfer: { setData: vi.fn() } })
-    expect(screen.getByRole('region', { name: 'Bảng Kanban công việc' }).className).toContain('is-board-col-dragging')
+    // Start dragging a task card right before search resolves empty and unmounts the board
+    const cardLi = screen.getByRole('link', { name: new RegExp(item.title) }).closest('li')!
+    fireEvent.dragStart(cardLi, { dataTransfer: { setData: vi.fn() } })
+    expect(screen.getByRole('region', { name: 'Bảng Kanban công việc' }).className).toContain('is-board-dragging')
 
     await act(async () => {
       resolveEmpty(empty)
@@ -744,72 +746,31 @@ describe('TaskBoardPage', () => {
     // Clear search to remount the board — drag state must be cleanly cleared and cards clickable
     fireEvent.change(searchInput, { target: { value: '' } })
     await screen.findByText(item.title)
-    expect(screen.getByRole('region', { name: 'Bảng Kanban công việc' }).className).not.toContain('is-board-col-dragging')
+    expect(screen.getByRole('region', { name: 'Bảng Kanban công việc' }).className).not.toContain('is-board-dragging')
 
     fireEvent.click(screen.getByRole('link', { name: new RegExp(item.title) }))
     expect(await screen.findByRole('dialog')).toBeTruthy()
   })
 
-  it('rejects foreign or hidden column drops without mutating order or announcing invalid positions', async () => {
+  it('portals the quick-move status menu into document.body so bottom cards are never clipped and pins Reload flush-right', async () => {
     api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: [item], totalCount: 1, totalPages: 1 })
     renderBoard(true)
     await screen.findByText(item.title)
 
-    const getColumnStatuses = () =>
-      Array.from(screen.getByRole('region', { name: 'Bảng Kanban công việc' }).querySelectorAll(':scope > section[data-status]'))
-        .map(el => el.getAttribute('data-status'))
+    // Reload button is the rightmost action in the command bar
+    const leaderBar = screen.getByRole('region', { name: 'Điều phối công việc' })
+    const buttons = Array.from(leaderBar.querySelectorAll('a, button'))
+    const lastAction = buttons[buttons.length - 1]
+    expect(lastAction.getAttribute('aria-label')).toBe('Làm mới')
 
-    const todoCol = screen.getByRole('region', { name: 'Chưa bắt đầu' })
-    fireEvent.drop(todoCol, {
-      dataTransfer: {
-        types: ['application/x-aipms-board-column'],
-        getData: (mime: string) => (mime === 'application/x-aipms-board-column' ? 'CANCELLED' : ''),
-      },
-    })
+    // Quick-move menu portals directly under document.body (outside overflow-hidden column)
+    fireEvent.click(screen.getByRole('button', { name: `Chuyển trạng thái ${item.title}` }))
+    const menu = screen.getByRole('menu', { name: `Chuyển trạng thái cho ${item.title}` })
+    expect(menu.parentElement).toBe(document.body)
+    expect(menu.className).toContain('task-quick-move-menu--portal')
 
-    expect(getColumnStatuses()).toEqual(['TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW', 'DONE'])
-    expect(window.localStorage.getItem('aipms.taskboard.colOrder.9')).toBeNull()
-    expect(screen.queryByText(/0\/5/)).toBeNull()
-    expect(api.updateTaskStatus).not.toHaveBeenCalled()
-  })
-
-  it('supports touch/click column reorder menu and preserves keyboard focus when resetting column order', async () => {
-    api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: [item], totalCount: 1, totalPages: 1 })
-    renderBoard(true)
-    await screen.findByText(item.title)
-
-    const getColumnStatuses = () =>
-      Array.from(screen.getByRole('region', { name: 'Bảng Kanban công việc' }).querySelectorAll(':scope > section[data-status]'))
-        .map(el => el.getAttribute('data-status'))
-
-    // Click column grip button to open accessible reorder menu and move IN_PROGRESS left
-    const inProgressGrip = screen.getByRole('button', { name: /Sắp xếp cột Đang làm/ })
-    fireEvent.click(inProgressGrip)
-    const menu = screen.getByRole('menu', { name: 'Di chuyển cột Đang làm' })
-    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Chuyển sang trái' }))
-    expect(getColumnStatuses()).toEqual(['IN_PROGRESS', 'TODO', 'BLOCKED', 'IN_REVIEW', 'DONE'])
-
-    // Toolbar reset removes itself and restores focus cleanly to Filter trigger (never document.body)
-    const toolbarReset = screen.getByRole('button', { name: 'Khôi phục thứ tự cột mặc định' })
-    toolbarReset.focus()
-    fireEvent.click(toolbarReset)
-    expect(getColumnStatuses()).toEqual(['TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW', 'DONE'])
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: /Bộ lọc/ })))
-
-    // Reorder again and reset inside Filter Popover — focus stays inside the open dialog (never document.body)
-    fireEvent.click(screen.getByRole('button', { name: /Sắp xếp cột Đang làm/ }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Chuyển sang trái' }))
-    expect(getColumnStatuses()[0]).toBe('IN_PROGRESS')
-
-    fireEvent.click(screen.getByRole('button', { name: /Bộ lọc/ }))
-    const dialog = screen.getByRole('dialog', { name: 'Bộ lọc công việc' })
-    const popReset = within(dialog).getByRole('button', { name: 'Đặt lại thứ tự cột' })
-    popReset.focus()
-    fireEvent.click(popReset)
-    expect(getColumnStatuses()).toEqual(['TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW', 'DONE'])
-    await waitFor(() => {
-      expect(document.activeElement).not.toBe(document.body)
-      expect(dialog.contains(document.activeElement)).toBe(true)
-    })
+    // Escape closes the portaled menu cleanly
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('menu', { name: `Chuyển trạng thái cho ${item.title}` })).toBeNull()
   })
 })

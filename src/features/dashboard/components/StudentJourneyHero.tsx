@@ -366,8 +366,9 @@ export function StudentJourneyHero({
   const academicKpiLabel = isGatePassed && currentGate
     ? `Đạt Chặng ${currentGate}`
     : currentGate
-      ? `Tiến độ học vụ (${currentGate})`
-      : 'Tiến độ học vụ'
+      ? `Tiến độ (${currentGate})`
+      : 'Học vụ'
+  const showHeroSubtitle = Boolean(config.subtitle && (!isExecutionStage || error || !hasRealProjectTitle))
 
   const hasJourneySteps = Boolean(showJourneyTrack && !error && journeySteps && journeySteps.length > 0)
   const activeStep = hasJourneySteps
@@ -384,6 +385,10 @@ export function StudentJourneyHero({
     >
       <div className="sh-command-hero__top">
         <div className="sh-command-hero__identity">
+          <h1 className="sh-command-hero__title" title={config.titleTooltip ?? config.title}>
+            {config.title}
+          </h1>
+
           <div className="sh-command-hero__meta">
             <span className={`sh-meta-chip ${chipToneClass}`}>
               <span className={`sh-status-dot ${dotToneClass}`} aria-hidden="true" />
@@ -396,11 +401,7 @@ export function StudentJourneyHero({
             )}
           </div>
 
-          <h1 className="sh-command-hero__title" title={config.titleTooltip ?? config.title}>
-            {config.title}
-          </h1>
-
-          {config.subtitle && (
+          {showHeroSubtitle && (
             <p className="sh-command-hero__subtitle" title={config.subtitle}>
               {config.subtitle}
             </p>
@@ -414,7 +415,7 @@ export function StudentJourneyHero({
                 <span className="sh-command-kpi__value">
                   {kpiMetrics.taskProgress != null ? `${Math.round(kpiMetrics.taskProgress)}%` : '—'}
                 </span>
-                <span className="sh-command-kpi__label">Tiến độ công việc</span>
+                <span className="sh-command-kpi__label">Tiến độ</span>
               </div>
 
               <div className="sh-command-kpi" role="listitem">
@@ -436,7 +437,7 @@ export function StudentJourneyHero({
                     ? `${kpiMetrics.acceptedRequirements}/${kpiMetrics.totalRequirements}`
                     : '—'}
                 </span>
-                <span className="sh-command-kpi__label">Minh chứng duyệt</span>
+                <span className="sh-command-kpi__label">Minh chứng</span>
               </div>
             </div>
           )}
@@ -486,18 +487,20 @@ export function StudentJourneyHero({
                     className="sh-journey-step__link"
                   >
                     <span className="sh-journey-step__bar" aria-hidden="true" />
-                    <span className="sh-journey-step__row">
-                      {done ? (
-                        <span className="material-symbols-outlined sh-journey-step__check" aria-hidden="true">
-                          check_circle
+                    <span className="sh-journey-step__body">
+                      <span className="sh-journey-step__row">
+                        <span className="sh-journey-step__indicator" aria-hidden="true">
+                          {done ? (
+                            <span className="material-symbols-outlined sh-journey-step__check">
+                              check_circle
+                            </span>
+                          ) : (
+                            <span className="sh-journey-step__dot" />
+                          )}
                         </span>
-                      ) : (
-                        <span className="sh-journey-step__dot" aria-hidden="true" />
-                      )}
-                      <span className="sh-journey-step__text">
-                        <span className="sh-journey-step__weeks">{step.weeks}</span>{' '}
-                        <span>{step.label}</span>
+                        <span className="sh-journey-step__label">{step.label}</span>
                       </span>
+                      <span className="sh-journey-step__weeks">{step.weeks}</span>
                     </span>
                   </Link>
                 </li>
