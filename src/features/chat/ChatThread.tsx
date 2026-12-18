@@ -572,6 +572,17 @@ export function ChatThread({ id, userId, active = true }: { id: string; userId: 
             )}
           </div>
           {!message.recalledAt && canSend && <div className="chat-message-inline-menu">
+            {room?.kind === 'PROJECT' && room.projectId && (
+              <button
+                type="button"
+                className="chat-inline-quick-task"
+                aria-label="Tạo nhanh Công việc từ tin nhắn"
+                title="Tạo Công việc từ tin nhắn"
+                onClick={() => setPromoteTaskFor(message)}
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">add_task</span>
+              </button>
+            )}
             <ChatMessageMenu
               onReply={() => { setReply(message); setEdit(null); composer.current?.focus() }}
               onReact={canAttach ? emoji => reactTo(message, emoji) : undefined}
@@ -627,6 +638,7 @@ export function ChatThread({ id, userId, active = true }: { id: string; userId: 
         projectId={Number(room.projectId)}
         message={promoteTaskFor}
         members={members}
+        currentUserId={userId ? Number(userId) : undefined}
         onClose={() => setPromoteTaskFor(null)}
         onPromoted={link => {
           const msgId = promoteTaskFor.id
