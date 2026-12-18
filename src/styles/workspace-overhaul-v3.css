@@ -325,6 +325,7 @@
   border-radius: 10px;
   background-color: transparent;
   color: var(--color-ink-muted);
+  overflow: visible;
   cursor: pointer;
   flex-shrink: 0;
   transition: background-color var(--ws-transition-fast), border-color var(--ws-transition-fast), color var(--ws-transition-fast);
@@ -366,11 +367,11 @@
   font-size: 19px;
 }
 
-/* Unread badge offset cleanly to top-right corner so underlying icon remains 100% readable */
+/* Unread badge offset cleanly outside top-right corner so underlying icon remains 100% readable */
 .ws-icon-btn__badge {
   position: absolute;
-  top: -1px;
-  right: -3px;
+  top: -4px;
+  right: -7px;
   display: inline-flex;
   align-items: center;
   justify-content: center;

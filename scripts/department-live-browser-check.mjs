@@ -46,8 +46,8 @@ const routes = [
   [`/department/projects/${projectId}/evaluators`, 'Phân công người chấm'],
   [`/department/projects/${projectId}/final-requirements`, 'Yêu cầu bàn giao'],
   [`/department/projects/${projectId}/final-submission`, 'Gói bàn giao cuối'],
-  [`/department/projects/${projectId}/files`, 'Kho tệp đồ án'],
-  [`/department/projects/${projectId}/contributions`, 'Đóng góp của thành viên'],
+  [`/department/projects/${projectId}/files`, 'Tài liệu đồ án'],
+  [`/department/projects/${projectId}/contributions`, 'Thống kê đóng góp nhóm'],
   [`/department/projects/${projectId}/result`, 'Công bố kết quả đồ án'],
 ]
 async function ready(heading) {

@@ -722,11 +722,12 @@ describe('StudentReviewTimeline (T08 Stage Review Sessions, Leader INDIVIDUAL & 
               reviewerFeedback: '[TS. Trang] Đạt',
               verifications: [
                 {
+                  assignmentId: 901,
                   reviewerId: 301,
                   reviewerName: 'TS. Trang',
                   decision: 'ACCEPTED',
                   feedback: 'Đạt',
-                  decidedAt: '2026-10-10T04:00:00Z',
+                  verifiedAt: '2026-10-10T04:00:00Z',
                 },
               ],
             },
@@ -763,7 +764,7 @@ describe('StudentReviewTimeline (T08 Stage Review Sessions, Leader INDIVIDUAL & 
     // Unverified bracketed pipe-separated feedback keeps its original pipe delimiter
     expect(screen.getByText('[API] GET /items | [UI] Hiển thị danh sách')).toBeTruthy()
     // Only the requirement with substantive feedback counts under "Cần chỉnh sửa (1)", not the trivially accepted one
-    const revisionTab = screen.getByRole('button', { name: /Cần chỉnh sửa/i })
+    const revisionTab = screen.getByRole('tab', { name: /Cần chỉnh sửa/i })
     expect(revisionTab.textContent).toContain('1')
   })
 })

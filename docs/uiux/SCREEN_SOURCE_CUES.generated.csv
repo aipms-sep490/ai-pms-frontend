@@ -10,7 +10,7 @@
 "/messages/:conversationId?","Public / Authenticated","ChatPage","src/features/chat/ChatPage.tsx","NO","YES","NO","YES","NO","NO","NO"
 "/academic/assistant","student,lecturer,department,admin","AcademicAssistantPage","src/features/ai/AcademicAssistantPage.tsx","NO","NO","NO","YES","NO","NO","NO"
 "/project/home","student","OverviewPage","src/app/pages/OverviewPage.tsx","NO","YES","NO","NO","NO","NO","NO"
-"/project/profile-team","student","StudentProfileTeamPage","src/features/projects/pages/StudentProfileTeamPage.tsx","YES","NO","NO","YES","NO","NO","NO"
+"/project/profile-team","student","StudentProfileTeamPage","src/features/projects/pages/StudentProfileTeamPage.tsx","NO","NO","NO","NO","NO","NO","NO"
 "/project/stages","student","StudentReviewTimelinePage","src/features/review-gates/pages/StudentReviewTimelinePage.tsx","NO","YES","YES","YES","NO","NO","NO"
 "/project/rubrics","student","StudentReferenceRubricsPage","src/features/student-collaboration/StudentReferenceRubricsPage.tsx","YES","YES","YES","YES","NO","NO","NO"
 "/project/peer-contribution","student","ProjectPeerContributionPage","src/features/peer-eval/ProjectPeerContributionPage.tsx","NO","YES","NO","YES","NO","NO","NO"
