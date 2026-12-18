@@ -776,7 +776,7 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
                       to="/department/blueprints"
                       className="inline-flex items-center gap-1 rounded-md border border-status-success-border bg-card px-3 py-1.5 text-xs font-semibold text-status-success-text transition-colors hover:bg-status-success-bg"
                     >
-                      <span>Đổi mẫu tại Khung kế hoạch (Blueprint)</span>
+                      <span>Đổi mẫu tại Khung kế hoạch học vụ</span>
                       <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
                     </Link>
                   </div>
@@ -808,7 +808,7 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
 
                             {usage && usage.activeTracks.length > 0 && (
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="text-xs font-medium text-ink-muted">Đường chạy đang dùng:</span>
+                                <span className="text-xs font-medium text-ink-muted">Lộ trình đang dùng:</span>
                                 {usage.activeTracks.map(track => (
                                   <span
                                     key={track}
@@ -854,14 +854,14 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
                     <span className="material-symbols-outlined mt-0.5 text-[18px]" aria-hidden="true">info</span>
                     <div>
                       <strong className="block text-sm text-ink">Học kỳ {resolvedPeriodLabel} chưa gắn Mẫu Chặng nào đang hiệu lực</strong>
-                      <span>Hãy công bố một mẫu bên dưới rồi chọn gắn vào Khung kế hoạch học vụ (Blueprint) để áp dụng cho các nhóm.</span>
+                      <span>Hãy công bố một mẫu bên dưới rồi chọn gắn vào Khung kế hoạch học vụ để áp dụng cho các nhóm.</span>
                     </div>
                   </div>
                   <Link
                     to="/department/blueprints"
                     className="inline-flex min-h-9 items-center gap-1 rounded-md border border-status-warning-border bg-card px-3 py-1.5 text-xs font-semibold text-ink hover:bg-canvas"
                   >
-                    Mở Khung kế hoạch (Blueprint) →
+                    Mở Khung kế hoạch học vụ →
                   </Link>
                 </div>
               )}
@@ -872,7 +872,7 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
                   <div>
                     <h3 className="text-sm font-bold text-ink">Danh mục Mẫu Tiến trình Thẩm định</h3>
                     <p className="mt-0.5 text-xs text-ink-muted">
-                      Mẫu đang áp dụng cho kỳ hiện tại được ghim lên đầu; mẫu cũ hoặc chưa gắn Blueprint nằm phía dưới để dễ phân biệt.
+                      Mẫu đang áp dụng cho kỳ hiện tại được ghim lên đầu; mẫu cũ hoặc chưa gắn Khung kế hoạch nằm phía dưới để dễ phân biệt.
                     </p>
                   </div>
                   <button
@@ -922,7 +922,7 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
                     search={templateSearch}
                     onSearchChange={setTemplateSearch}
                     searchLabel="Tìm mẫu tiến trình"
-                    searchPlaceholder="Tìm theo tên mẫu, mã mẫu hoặc đường chạy..."
+                    searchPlaceholder="Tìm theo tên mẫu, mã mẫu hoặc lộ trình..."
                     debounceMs={0}
                     tabs={[
                       { value: 'ALL', label: 'Tất cả', count: templates.length },
@@ -1059,11 +1059,11 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
                                   </span>
                                   <div className="text-xs text-ink-muted">
                                     {!blueprintsLoaded
-                                      ? 'Chưa kiểm tra liên kết Blueprint'
+                                      ? 'Chưa kiểm tra liên kết Khung kế hoạch'
                                       : usage && usage.pendingBlueprints.length > 0
-                                        ? 'Chỉ mới gắn ở Blueprint đang chờ duyệt'
+                                        ? 'Chỉ mới gắn ở Khung kế hoạch đang chờ duyệt'
                                         : usage && usage.retiredBlueprints.length > 0
-                                          ? 'Bản cũ (Blueprint đã bị thay thế)'
+                                          ? 'Bản cũ (Khung kế hoạch đã bị thay thế)'
                                           : 'Chưa gắn vào Khung kế hoạch kỳ này'}
                                   </div>
                                 </div>
@@ -1213,7 +1213,7 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
                           to="/department/blueprints"
                           className="text-xs font-semibold text-primary hover:underline"
                         >
-                          Gắn vào Blueprint →
+                          Gắn vào Khung kế hoạch →
                         </Link>
                       </div>
                     )
@@ -1226,7 +1226,7 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
                 <GateWorkbookPanel template={currentTemplate} dirty={dirtyTemplateIds.has(currentTemplate.id)}
                   onSaved={updated => {
                     setTemplates(previous => previous.map(item => item.id === updated.id ? updated : item))
-                    setNotice('Đã lưu mẫu Gate từ workbook. Tải lại workbook sẽ có dữ liệu mới nhất.')
+                    setNotice('Đã lưu mẫu Chặng từ bảng tính. Tải lại bảng tính sẽ có dữ liệu mới nhất.')
                   }} />}
               <ReviewGateBuilder
                 key={currentTemplate.id}
@@ -1488,11 +1488,11 @@ export function ReviewGateGovernancePage({ embeddedTab }: { embeddedTab?: Govern
         placeholder="VD: Thiết kế 3 Chặng đánh giá (Chặng 1 khởi tạo & SRS, Chặng 2 thử nghiệm giữa kỳ, Chặng 3 điều kiện bảo vệ) cho đồ án tốt nghiệp chuyên ngành Kỹ thuật phần mềm..."
         starters={[
           {
-            label: 'Khung 3 Chặng đơn ngành chuẩn (G1–G3)',
+            label: 'Khung 3 Chặng đơn ngành chuẩn (Chặng 1–3)',
             prompt: 'Đề xuất khung 3 Chặng đánh giá: Chặng 1 (khởi tạo & SRS), Chặng 2 (thiết kế & sản phẩm giữa kỳ), Chặng 3 (nghiệm thu & điều kiện bảo vệ) với đầy đủ yêu cầu minh chứng.',
           },
           {
-            label: 'Khung liên ngành (COMMON + MAJOR_SPECIFIC)',
+            label: 'Khung liên ngành (Chung & Theo chuyên ngành)',
             prompt: 'Đề xuất khung 3 Chặng đánh giá cho đồ án liên ngành, có cả yêu cầu minh chứng chung và theo chuyên ngành.',
           },
           {

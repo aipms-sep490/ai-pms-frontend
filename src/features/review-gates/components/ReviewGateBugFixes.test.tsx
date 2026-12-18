@@ -213,15 +213,14 @@ describe('Review Gate fixes regression (Bugs 1-5)', () => {
       />,
     )
 
-    // On PLANNED gate: awaiting package freeze warning + disabled verify & decision buttons
+    // On PLANNED gate: awaiting package freeze warning + clean read-only state (no disabled grading buttons)
     expect(screen.getByText(/chưa bấm/)).toBeTruthy()
-    expect((screen.getByRole('button', { name: '✓ Duyệt đạt' }) as HTMLButtonElement).disabled).toBe(true)
-    expect((screen.getByRole('button', { name: 'Xác nhận Đạt Chặng' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByRole('button', { name: '✓ Duyệt đạt' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Xác nhận Đạt Chặng' })).toBeNull()
 
-    // Switch to DECIDED history item -> displays saved reviewerNotes
+    // Switch to DECIDED history item -> displays saved reviewerNotes cleanly as read-only text
     fireEvent.click(screen.getByText('Đồ án đã chấm G1'))
-    const notesBox = screen.getByDisplayValue('Biên bản chấm G1 đã thông qua đầy đủ tiêu chí.')
-    expect(notesBox).toBeTruthy()
+    expect(screen.getByText('Biên bản chấm G1 đã thông qua đầy đủ tiêu chí.')).toBeTruthy()
   })
 
   it('Bug 6 & 7: StudentReviewTimeline locks submit button with green submitted banner in IN_REVIEW, hides misleading EVIDENCE_REQUIRED blockers, and unlocks on REVISION_REQUIRED', () => {

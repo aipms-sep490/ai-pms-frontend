@@ -106,7 +106,7 @@ export function PeriodCalendarPanel({
   return <section aria-label="Lịch làm việc kỳ đồ án" className="rounded-2xl border border-hairline bg-card p-4 shadow-xs">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h2 className="text-lg font-bold">Lịch làm việc của kỳ</h2>
-        <p className="text-sm text-ink-muted">Ngày nghỉ và ngày làm việc quyết định ca có thể xếp cho Gate 3/4.</p></div>
+        <p className="text-sm text-ink-muted">Ngày nghỉ và ngày làm việc quyết định ca có thể xếp cho Chặng 3 và Bảo vệ Hội đồng.</p></div>
       <button type="button" onClick={() => setOpen(value => !value)} className="min-h-11 rounded-lg border border-hairline px-3 text-sm font-semibold text-primary">{open ? 'Thu gọn' : 'Xem & cấu hình'}</button>
     </div>
     {loading && <p role="status" className="mt-3 text-sm">Đang tải lịch kỳ…</p>}

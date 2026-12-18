@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 
 vi.mock('../../auth/context/useAuthSession', () => ({ useAuthSession: () => ({ session: null }) }))
@@ -78,7 +78,7 @@ describe('Admin workspace Phase 6', () => {
     workspace.useAdminWorkspace.mockReturnValue(ready())
     render(<MemoryRouter><AdminRbacPage /></MemoryRouter>)
     expect(screen.getByText(/Phân công trong đồ án được quản lý/)).toBeTruthy()
-    expect(screen.getByText('ADMIN')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Quản trị hệ thống/ })).toBeTruthy()
   })
 })
 
@@ -88,19 +88,22 @@ describe('Admin form state', () => {
     const replacePermissions = vi.fn().mockResolvedValue(undefined)
     workspace.useAdminWorkspace.mockReturnValue(ready({ replacePermissions, rbac: { state: 'ready', error: null, value: { roles: [{ ...role, permissions: [permission] }], permissions: [permission, { ...permission, id: 10, code: 'ACCOUNT_WRITE', name: 'Write accounts' }], matrix: { roles: [], permissions: [] } } } }))
     render(<MemoryRouter><AdminRbacPage /></MemoryRouter>)
-    fireEvent.click(screen.getByRole('button', { name: /ADMIN/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Quản trị hệ thống/ }))
     fireEvent.change(screen.getByLabelText('Tìm quyền truy cập'), { target: { value: 'WRITE' } })
     expect(screen.queryByRole('button', { name: 'Lưu phân quyền' })).toBeNull()
-    expect((screen.getByRole('checkbox', { name: /ACCOUNT_WRITE/ }) as HTMLInputElement).closest('fieldset')?.disabled).toBe(true)
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    const writeRow = screen.getByTitle('ACCOUNT_WRITE')
+    expect(within(writeRow).getByText('Write accounts')).toBeTruthy()
+    expect(within(writeRow).getByText('Chưa cấp')).toBeTruthy()
     expect(replacePermissions).not.toHaveBeenCalled()
   })
-  it('replaces the checkbox selection when switching roles', () => {
+  it('updates granted permission badges when switching roles', () => {
     workspace.useAdminWorkspace.mockReturnValue(ready({ rbac: { state: 'ready', error: null, value: { roles: [{ ...role, permissions: [permission] }, { ...role, id: 2, code: 'LECTURER', permissions: [] }], permissions: [permission], matrix: { roles: [], permissions: [] } } } }))
     render(<MemoryRouter><AdminRbacPage /></MemoryRouter>)
-    fireEvent.click(screen.getByRole('button', { name: /ADMIN/ }))
-    expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: /LECTURER/ }))
-    expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: /Quản trị hệ thống/ }))
+    expect(within(screen.getByTitle('ACCOUNT_READ')).getByText('Đã cấp')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Giảng viên/ }))
+    expect(within(screen.getByTitle('ACCOUNT_READ')).getByText('Chưa cấp')).toBeTruthy()
   })
   it('keeps entered account details when creation fails', async () => {
     const createUser = vi.fn().mockRejectedValue(new Error('Failed'))

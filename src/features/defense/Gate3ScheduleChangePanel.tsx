@@ -53,9 +53,9 @@ export function Gate3ScheduleChangePanel({ periodId, schedule, rooms, onChanged,
         setUnverified(true)
         setError('Đã gửi thay đổi nhưng chưa xác minh được lịch. Tải lại lịch trước khi thao tác tiếp.')
       } else if (failure instanceof HttpError) {
-        if (failure.status === 403) setError('Bạn không có quyền đổi lịch Gate 3 của nhóm này.')
+        if (failure.status === 403) setError('Bạn không có quyền đổi lịch Chặng 3 của nhóm này.')
         else if (failure.status === 409) setError('Lịch hoặc điều kiện đã thay đổi. Tải lại lịch trước khi thử lại.')
-        else if (failure.status === 400 || failure.status === 422) setError('Phòng, ca, cửa sổ Gate hoặc lý do chưa hợp lệ.')
+        else if (failure.status === 400 || failure.status === 422) setError('Phòng, ca, khung thời gian Chặng hoặc lý do chưa hợp lệ.')
         else setError('Chưa đổi được lịch. Hãy kiểm tra kết nối và thử lại.')
       } else setError('Chưa đổi được lịch. Hãy kiểm tra kết nối và thử lại.')
     } finally { setBusy(false) }
@@ -65,9 +65,9 @@ export function Gate3ScheduleChangePanel({ periodId, schedule, rooms, onChanged,
     ? `${schedule.projectCode}${schedule.projectTitle ? ` · ${schedule.projectTitle}` : ''}`
     : schedule.projectTitle || 'Đồ án cần đổi lịch'
 
-  return <section aria-label={`Đổi lịch Gate 3 ${projectLabel}`} className="rounded-xl border border-hairline bg-canvas p-4">
-    <h3 className="font-semibold">Đổi lịch Gate 3 · {projectLabel}</h3>
-    <p className="mt-1 text-sm text-ink-muted">Chỉ đổi trước khi phiên bắt đầu. Hệ thống kiểm tra phòng, giảng viên đánh giá, khung thời gian Gate 3 và ngày làm việc.</p>
+  return <section aria-label={`Đổi lịch Chặng 3 ${projectLabel}`} className="rounded-xl border border-hairline bg-canvas p-4">
+    <h3 className="font-semibold">Đổi lịch Chặng 3 · {projectLabel}</h3>
+    <p className="mt-1 text-sm text-ink-muted">Chỉ đổi trước khi phiên bắt đầu. Hệ thống kiểm tra phòng, giảng viên đánh giá, khung thời gian Chặng 3 và ngày làm việc.</p>
     <div className="mt-3 grid gap-3 sm:grid-cols-2">
       <label className="text-sm font-semibold">Phòng mới
         <select value={roomId} onChange={event => setRoomId(event.target.value)} disabled={busy} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink">

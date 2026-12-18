@@ -190,7 +190,7 @@ export function GateDeadlineChangePanel({
 
     const trimmedReason = reason.trim()
     const reasonError = !trimmedReason
-      ? 'Vui lòng nhập lý do đề nghị dời hạn cổng.'
+      ? 'Vui lòng nhập lý do đề nghị dời hạn Chặng.'
       : trimmedReason.length > 2000
         ? 'Lý do đề nghị không được vượt quá 2000 ký tự.'
         : null
@@ -213,11 +213,11 @@ export function GateDeadlineChangePanel({
     setNotice(null)
 
     if (!selectedGate) {
-      setError('Không còn cổng hợp lệ để gửi đề nghị dời hạn.')
+      setError('Không còn Chặng hợp lệ để gửi đề nghị dời hạn.')
       return
     }
     if (validation.gateHasPending) {
-      setError(`Cổng ${selectedGate.code} đang có 1 đề nghị chờ Khoa duyệt. Vui lòng hủy đề nghị cũ hoặc chờ Khoa xử lý.`)
+      setError(`Chặng ${selectedGate.code} đang có 1 đề nghị chờ Khoa duyệt. Vui lòng hủy đề nghị cũ hoặc chờ Khoa xử lý.`)
       return
     }
     if (validation.datesError) {
@@ -243,11 +243,11 @@ export function GateDeadlineChangePanel({
       setRevisionDue('')
       setTouched(false)
       setFormOpen(false)
-      setNotice(`Đã gửi đề nghị dời hạn cổng ${selectedGate.code} tới Khoa chủ trì.`)
+      setNotice(`Đã gửi đề nghị dời hạn Chặng ${selectedGate.code} tới Khoa chủ trì.`)
       await load()
       onChanged?.()
     } catch (err) {
-      setError(humanizeHttpError(err, 'Không thể gửi đề nghị dời hạn cổng.'))
+      setError(humanizeHttpError(err, 'Không thể gửi đề nghị dời hạn Chặng.'))
     } finally {
       setBusy(false)
     }
@@ -255,7 +255,7 @@ export function GateDeadlineChangePanel({
 
   const handleCancel = async (req: api.GateDeadlineChangeRequestDto) => {
     const confirmed = await requestConfirmation({
-      title: `Hủy đề nghị dời hạn cổng ${req.gateCode}?`,
+      title: `Hủy đề nghị dời hạn Chặng ${req.gateCode}?`,
       description: 'Đề nghị đang chờ Khoa duyệt sẽ bị xóa khỏi danh sách và bạn có thể tạo đề nghị mới nếu cần.',
       confirmLabel: 'Xác nhận hủy',
       danger: true,
@@ -267,11 +267,11 @@ export function GateDeadlineChangePanel({
     setNotice(null)
     try {
       await api.cancelGateDeadlineChangeRequest(projectId, req.id)
-      setNotice(`Đã hủy đề nghị dời hạn cổng ${req.gateCode}.`)
+      setNotice(`Đã hủy đề nghị dời hạn Chặng ${req.gateCode}.`)
       await load()
       onChanged?.()
     } catch (err) {
-      setError(humanizeHttpError(err, 'Không thể hủy đề nghị dời hạn cổng.'))
+      setError(humanizeHttpError(err, 'Không thể hủy đề nghị dời hạn Chặng.'))
       await load({ preserveError: true })
     } finally {
       setBusy(false)
@@ -286,11 +286,11 @@ export function GateDeadlineChangePanel({
     }
     const confirmed = await requestConfirmation({
       title: decision === 'APPROVED'
-        ? `Phê duyệt dời hạn cổng ${req.gateCode}?`
-        : `Từ chối đề nghị dời hạn cổng ${req.gateCode}?`,
+        ? `Phê duyệt dời hạn Chặng ${req.gateCode}?`
+        : `Từ chối đề nghị dời hạn Chặng ${req.gateCode}?`,
       description: decision === 'APPROVED'
         ? 'Các mốc hạn mới sẽ được áp dụng ngay cho Chặng đánh giá của đồ án này và thông báo tới nhóm.'
-        : 'Đề nghị sẽ được đánh dấu từ chối và giữ nguyên mốc hạn hiện tại của cổng.',
+        : 'Đề nghị sẽ được đánh dấu từ chối và giữ nguyên mốc hạn hiện tại của Chặng.',
       confirmLabel: decision === 'APPROVED' ? 'Xác nhận phê duyệt' : 'Xác nhận từ chối',
       danger: decision === 'REJECTED',
     })
@@ -305,7 +305,7 @@ export function GateDeadlineChangePanel({
         reviewNotes: noteText || undefined,
         concurrencyToken: req.concurrencyToken,
       })
-      setNotice(decision === 'APPROVED' ? `Đã chấp thuận dời hạn cổng ${req.gateCode}.` : `Đã từ chối đề nghị dời hạn cổng ${req.gateCode}.`)
+      setNotice(decision === 'APPROVED' ? `Đã chấp thuận dời hạn Chặng ${req.gateCode}.` : `Đã từ chối đề nghị dời hạn Chặng ${req.gateCode}.`)
       await load()
       onChanged?.()
     } catch (err) {
@@ -340,7 +340,7 @@ export function GateDeadlineChangePanel({
             )}
           </div>
           <p className="text-xs text-ink-muted">
-            Blueprint đã công bố là bất biến; điều chỉnh 3 mốc hạn của từng đồ án thực hiện qua quy trình đề nghị và Khoa chủ trì phê duyệt.
+            Khung kế hoạch học vụ đã công bố là bất biến; điều chỉnh 3 mốc hạn của từng đồ án thực hiện qua quy trình đề nghị và Khoa chủ trì phê duyệt.
           </p>
         </div>
         {canRequest && eligibleGates.length > 0 && (
@@ -350,7 +350,7 @@ export function GateDeadlineChangePanel({
             disabled={busy || (!formOpen && selectableGates.length === 0)}
             onClick={handleToggleForm}
           >
-            {formOpen ? 'Đóng biểu mẫu' : 'Đề nghị dời hạn Gate'}
+            {formOpen ? 'Đóng biểu mẫu' : 'Đề nghị dời hạn Chặng'}
           </Button>
         )}
       </div>
@@ -363,7 +363,7 @@ export function GateDeadlineChangePanel({
 
       {canRequest && eligibleGates.length > 0 && selectableGates.length === 0 && !formOpen && (
         <p className="rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs text-status-warning-text">
-          Tất cả các cổng chưa đạt hiện đều đã có đề nghị đang chờ Khoa duyệt. Bạn có thể hủy đề nghị cũ bên dưới nếu muốn điều chỉnh lại thời gian.
+          Tất cả các Chặng chưa đạt hiện đều đã có đề nghị đang chờ Khoa duyệt. Bạn có thể hủy đề nghị cũ bên dưới nếu muốn điều chỉnh lại thời gian.
         </p>
       )}
 
@@ -398,7 +398,7 @@ export function GateDeadlineChangePanel({
           {selectedGate && (
             <div className="rounded-lg border border-hairline bg-card p-3 space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-bold text-ink">Hạn hiện tại của cổng {selectedGate.code} (giờ VN · UTC+7)</span>
+                <span className="font-bold text-ink">Hạn hiện tại của Chặng {selectedGate.code} (giờ VN · UTC+7)</span>
                 <span className="text-xs text-ink-muted">Đối chiếu trước khi nhập hạn mới</span>
               </div>
               <div className="grid gap-2 sm:grid-cols-3 text-xs">
@@ -420,7 +420,7 @@ export function GateDeadlineChangePanel({
 
           {validation.gateHasPending && selectedGate && (
             <p role="alert" className="rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs font-semibold text-status-warning-text">
-              Cổng {selectedGate.code} đã có một đề nghị đang chờ Khoa duyệt. Hãy hủy đề nghị cũ nếu cần gửi lại.
+              Chặng {selectedGate.code} đã có một đề nghị đang chờ Khoa duyệt. Hãy hủy đề nghị cũ nếu cần gửi lại.
             </p>
           )}
 
@@ -490,7 +490,7 @@ export function GateDeadlineChangePanel({
               value={reason}
               disabled={busy || validation.gateHasPending}
               onChange={e => setReason(e.target.value)}
-              placeholder="Nêu rõ lý do bất khả kháng cần dời mốc cổng..."
+              placeholder="Nêu rõ lý do bất khả kháng cần dời mốc Chặng..."
               className={`mt-1 block w-full rounded-lg border bg-card p-2.5 text-sm ${showReasonInlineError ? 'border-status-error-border' : 'border-hairline'}`}
             />
             {showReasonInlineError && (
@@ -510,7 +510,7 @@ export function GateDeadlineChangePanel({
       {loading ? (
         <p className="text-xs text-ink-muted">Đang tải danh sách đề nghị dời hạn…</p>
       ) : requests.length === 0 ? (
-        <p className="text-xs text-ink-muted">Chưa có đề nghị dời hạn cổng nào cho đồ án này.</p>
+        <p className="text-xs text-ink-muted">Chưa có đề nghị dời hạn Chặng nào cho đồ án này.</p>
       ) : (
         <ul className="space-y-3 text-xs">
           {requests.map(req => {
@@ -527,7 +527,7 @@ export function GateDeadlineChangePanel({
               <li key={req.id} className="rounded-xl border border-hairline bg-canvas/60 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <strong className="text-sm text-ink">Cổng {req.gateCode}</strong>
+                    <strong className="text-sm text-ink">Chặng {req.gateCode}</strong>
                     <StatusBadge
                       tone={isApproved ? 'success' : req.status === 'REJECTED' ? 'danger' : 'warning'}
                       label={isApproved ? 'Đã chấp thuận' : req.status === 'REJECTED' ? 'Từ chối' : 'Chờ Khoa duyệt'}

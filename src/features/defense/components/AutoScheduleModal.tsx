@@ -150,7 +150,7 @@ export const AutoScheduleModal: React.FC<AutoScheduleModalProps> = ({
           <div className="rounded-xl border border-primary/20 bg-primary-subtle/30 p-3 text-xs leading-relaxed text-primary">
             <span className="inline-flex items-center gap-1.5 font-bold">
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">schedule</span>
-              <span>Khung ca bảo vệ (POL-06):</span>
+              <span>Khung ca bảo vệ tiêu chuẩn:</span>
             </span>
             <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-ink-soft">
               <li><strong>Đơn ngành (45 phút / ca):</strong> 8 ca/ngày (nghỉ 15 phút giữa mỗi cặp ca Sáng/Chiều).</li>

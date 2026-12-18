@@ -158,11 +158,11 @@ export const cancelOnlineGateSchedule = (periodId: number, gateInstanceId: numbe
 export function formatOnlineConflictReason(reason: string): string {
   switch (reason) {
     case 'PROJECT_NOT_ACTIVE':
-      return 'Đồ án không ở trạng thái Đang thực hiện (ACTIVE)'
+      return 'Đồ án không ở trạng thái Đang thực hiện'
     case 'REVIEW_GATE_1_NOT_PASSED':
-      return 'Chưa đạt Gate 1 — chưa đủ điều kiện mở lịch Gate 2'
+      return 'Chưa đạt Chặng 1 — chưa đủ điều kiện mở lịch Chặng 2'
     case 'REVIEW_GATE_2_NOT_PASSED':
-      return 'Chưa đạt Gate 2 — chưa đủ điều kiện mở lịch Gate 3'
+      return 'Chưa đạt Chặng 2 — chưa đủ điều kiện mở lịch Chặng 3'
     case 'REVIEW_GATE_1_CLOSED':
     case 'REVIEW_GATE_2_CLOSED':
     case 'REVIEW_GATE_3_CLOSED':
@@ -172,21 +172,21 @@ export function formatOnlineConflictReason(reason: string): string {
     case 'REVIEW_GATE_3_NOT_FOUND':
       return 'Đồ án chưa được khởi tạo Chặng đánh giá này'
     case 'REVIEW_GATE_PACKAGE_NOT_SUBMITTED':
-      return 'Nhóm sinh viên chưa bấm Gửi hồ sơ thẩm định (IN_REVIEW)'
+      return 'Nhóm sinh viên chưa bấm Gửi hồ sơ thẩm định'
     case 'REVIEW_GATE_1_WINDOW_REQUIRED':
     case 'REVIEW_GATE_2_WINDOW_REQUIRED':
     case 'REVIEW_GATE_3_WINDOW_REQUIRED':
-      return 'Cổng chưa cấu hình cửa sổ thời gian hợp lệ (bỏ chọn "Ràng buộc cửa sổ cổng" nếu muốn xếp linh hoạt)'
+      return 'Chặng chưa cấu hình khung thời gian hợp lệ (bỏ chọn "Ràng buộc trong khung thời gian Chặng" nếu muốn xếp linh hoạt)'
     case 'REVIEW_GATE_1_OUTSIDE_WINDOW':
     case 'REVIEW_GATE_2_OUTSIDE_WINDOW':
     case 'REVIEW_GATE_3_OUTSIDE_WINDOW':
-      return 'Khoảng ngày đã chọn nằm ngoài cửa sổ thời gian của cổng (hãy mở rộng ngày hoặc bỏ chọn "Ràng buộc cửa sổ cổng")'
+      return 'Khoảng ngày đã chọn nằm ngoài khung thời gian của Chặng (hãy mở rộng ngày hoặc bỏ chọn "Ràng buộc trong khung thời gian Chặng")'
     case 'REVIEW_GATE_REVIEWERS_REQUIRED':
       return 'Chưa phân công đủ 2 giảng viên phản biện đang hoạt động'
     case 'SUPERVISOR_CONFLICT_OF_INTEREST':
-      return 'Xung đột lợi ích (D17): Giảng viên hướng dẫn không được phản biện nhóm mình'
+      return 'Xung đột lợi ích: Giảng viên hướng dẫn không được phản biện nhóm mình'
     case 'INTERDISCIPLINARY_REVIEWERS_REQUIRED':
-      return 'Đồ án liên ngành cần 2 giảng viên phản biện thuộc 2 chuyên ngành/khoa khác nhau (QD-09)'
+      return 'Đồ án liên ngành cần 2 giảng viên phản biện thuộc 2 chuyên ngành/khoa khác nhau'
     case 'NO_CONFLICT_FREE_SLOT':
       return 'Không còn khung giờ trống không trùng lịch giảng viên/nhóm trong khoảng ngày đã chọn'
     default:

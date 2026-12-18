@@ -283,7 +283,7 @@ export function ProjectHubContainer({
   if (isInitialLoading) {
     return (
       <section
-        aria-label="Đang tải All-in-One Project Hub"
+        aria-label="Đang tải Trung tâm đồ án"
         aria-busy="true"
         className="space-y-3 rounded-xl border border-hairline bg-card p-4"
       >
@@ -389,7 +389,7 @@ export function GateAnchoredCommentsCard({
         setComments([])
         return
       }
-      setError(humanizeHttpError(reason, 'Không thể tải góp ý neo minh chứng của cổng.'))
+      setError(humanizeHttpError(reason, 'Không thể tải góp ý neo minh chứng của Chặng.'))
     }
   }, [projectId, gateCode])
 
@@ -449,21 +449,25 @@ export function GateAnchoredCommentsCard({
         <p className="text-xs text-ink-muted">Chưa có góp ý neo nào cho Chặng {gateCode}.</p>
       ) : (
         <ul className="space-y-1.5 text-xs">
-          {comments.map(c => (
-            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-canvas p-2.5">
-              <div>
-                <span className="font-semibold text-ink">[{c.severity}] {c.anchorRef}</span>
-                <p className="text-ink-soft">{c.content}</p>
-              </div>
-              {c.status === 'OPEN' && canResolve ? (
-                <button type="button" disabled={busy} onClick={() => void handleResolve(c.id)} className="min-h-9 rounded border border-primary px-2.5 text-xs font-semibold text-primary">
-                  Xác nhận đã sửa
-                </button>
-              ) : (
-                <span className="font-semibold text-status-success-text">{c.status}</span>
-              )}
-            </li>
-          ))}
+          {comments.map(c => {
+            const sevLabel = c.severity === 'CRITICAL' ? 'Nghiêm trọng' : c.severity === 'WARNING' ? 'Cần lưu ý' : 'Ghi chú'
+            const statusLabel = c.status === 'RESOLVED' ? 'Đã xử lý' : c.status === 'OPEN' ? 'Đang mở' : c.status
+            return (
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-canvas p-2.5">
+                <div>
+                  <span className="font-semibold text-ink">[{sevLabel}] {c.anchorRef}</span>
+                  <p className="text-ink-soft">{c.content}</p>
+                </div>
+                {c.status === 'OPEN' && canResolve ? (
+                  <button type="button" disabled={busy} onClick={() => void handleResolve(c.id)} className="min-h-9 rounded border border-primary px-2.5 text-xs font-semibold text-primary">
+                    Xác nhận đã sửa
+                  </button>
+                ) : (
+                  <span className="font-semibold text-status-success-text">{statusLabel}</span>
+                )}
+              </li>
+            )
+          })}
         </ul>
       )}
       {canCreate && (

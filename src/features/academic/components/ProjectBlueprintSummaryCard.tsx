@@ -143,7 +143,7 @@ export function ProjectBlueprintSummaryCard({
             </p>
             <div className="flex flex-wrap gap-3 text-ink-soft">
               <span>Chặng đánh giá: <strong className="text-ink">{gateRules.length}</strong></span>
-              <span>Sprint mẫu: <strong className="text-ink">{sprintCount}</strong></span>
+              <span>Đợt thực hiện mẫu: <strong className="text-ink">{sprintCount}</strong></span>
               {coreTaskCount > 0 ? (
                 <span>Công việc lõi: <strong className="text-ink">{coreTaskCount}</strong></span>
               ) : (
@@ -176,7 +176,7 @@ export function ProjectBlueprintSummaryCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold text-ink">Khung kế hoạch học vụ (Blueprint)</h2>
+            <h2 className="text-base font-semibold text-ink">Khung kế hoạch học vụ</h2>
             {snapshot.isApplied ? (
               <span className="rounded-full border border-status-success-border bg-status-success-bg px-2.5 py-0.5 text-xs font-medium text-status-success-text">
                 Đã áp dụng · v{snapshot.blueprintVersion}
@@ -200,8 +200,8 @@ export function ProjectBlueprintSummaryCard({
             <p className="text-xs text-ink-muted">
               Đồ án này chưa được khởi tạo lộ trình từ Khung kế hoạch học vụ đã công bố.
               {projectStatus === 'ACTIVE'
-                ? ' Bạn có thể xem trước các mốc sẽ sinh ra (Dry-Run) rồi bấm Áp dụng ngay mà không làm mất các công việc nhóm đã tự chỉnh sửa.'
-                : ' Khung kế hoạch sẽ tự động áp dụng ngay khi đồ án chuyển sang trạng thái Đang thực hiện (ACTIVE).'}
+                ? ' Bạn có thể xem trước các mốc sẽ sinh ra rồi bấm Áp dụng ngay mà không làm mất các công việc nhóm đã tự chỉnh sửa.'
+                : ' Khung kế hoạch sẽ tự động áp dụng ngay khi đồ án chuyển sang trạng thái Đang thực hiện.'}
             </p>
           )}
         </div>
@@ -214,7 +214,7 @@ export function ProjectBlueprintSummaryCard({
               onClick={() => void handleDryRun()}
               className="min-h-11 rounded-lg border border-status-success-border bg-card px-3.5 py-1.5 text-xs font-semibold text-status-success-text hover:bg-status-success-bg disabled:opacity-50"
             >
-              Xem trước lộ trình (Dry-Run)
+              Xem trước lộ trình
             </button>
             <button
               type="button"
@@ -222,7 +222,7 @@ export function ProjectBlueprintSummaryCard({
               onClick={() => void handleApply()}
               className="min-h-11 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
             >
-              Áp dụng Blueprint ngay
+              Áp dụng Khung kế hoạch ngay
             </button>
           </div>
         )}
@@ -243,11 +243,11 @@ export function ProjectBlueprintSummaryCard({
         <div className="space-y-2.5 text-xs">
           <div className="flex flex-wrap gap-3 text-ink-soft">
             <span>Chặng đánh giá: <strong className="text-ink">{gateRules.length}</strong></span>
-            <span>Sprint mẫu: <strong className="text-ink">{sprintCount}</strong></span>
+            <span>Đợt thực hiện mẫu: <strong className="text-ink">{sprintCount}</strong></span>
             {coreTaskCount > 0 ? (
               <span>Công việc lõi: <strong className="text-ink">{coreTaskCount}</strong></span>
             ) : (
-              <span>Công việc (task): <strong className="text-ink">Trưởng nhóm tự tạo</strong></span>
+              <span>Công việc: <strong className="text-ink">Trưởng nhóm tự tạo</strong></span>
             )}
           </div>
 
@@ -264,7 +264,7 @@ export function ProjectBlueprintSummaryCard({
               {coreTaskCount > 0 ? (
                 <li>Các <strong>công việc lõi</strong> sinh ra từ khung này gắn liền với Chặng đánh giá nên được bảo vệ, sinh viên không thể xóa.</li>
               ) : (
-                <li>Các <strong>mốc tiến độ và Sprint</strong> được khởi tạo tự động theo khung học vụ; Trưởng nhóm chủ động tạo và phân công công việc (task) cho từng mốc.</li>
+                <li>Các <strong>mốc tiến độ và đợt thực hiện</strong> được khởi tạo tự động theo khung học vụ; Trưởng nhóm chủ động tạo và phân công công việc cho từng mốc.</li>
               )}
               <li>Nếu nhóm có lý do chính đáng cần lùi hạn nộp Chặng, Trưởng nhóm hoặc GVHD hãy gửi <strong>Đề nghị dời hạn</strong> ở mục bên dưới để Khoa chủ trì phê duyệt.</li>
             </ul>
@@ -276,7 +276,7 @@ export function ProjectBlueprintSummaryCard({
         <div className="rounded-lg border border-hairline bg-canvas p-3 space-y-2 text-xs" data-testid="governance-blueprint-dry-run">
           <div className="font-semibold text-ink">
             Mô phỏng áp dụng (chưa ghi dữ liệu) — Khung v{dryRun.blueprintVersion}: {dryRun.gates.length} Chặng đánh giá, {dryRun.milestones.length} mốc tiến độ, {dryRun.sprints.length} đợt thực hiện
-            {dryRun.coreTasks.length > 0 ? `, ${dryRun.coreTasks.length} công việc lõi` : ', không tạo sẵn task'}
+            {dryRun.coreTasks.length > 0 ? `, ${dryRun.coreTasks.length} công việc lõi` : ', không tạo sẵn công việc'}
           </div>
           {dryRun.preservedCustomizedItems.length > 0 && (
             <p className="text-status-success-text">

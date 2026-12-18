@@ -71,7 +71,7 @@ export const RescheduleRequestModal: React.FC<RescheduleRequestModalProps> = ({
 
         {/* Notice Banner (FAMS style) */}
         <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-status-warning-border bg-status-warning-bg p-3 text-xs text-status-warning-text">
-          <span className="text-base">ℹ️</span>
+          <span className="material-symbols-outlined shrink-0 text-[18px]" aria-hidden="true">info</span>
           <p className="text-xs leading-relaxed">
             Vui lòng kiểm tra kỹ thông tin trước khi gửi. Yêu cầu của bạn sẽ được xem xét và xử lý trong vòng <strong>24h làm việc</strong>.
           </p>
@@ -86,7 +86,7 @@ export const RescheduleRequestModal: React.FC<RescheduleRequestModalProps> = ({
             </div>
             <div className="mt-1 flex flex-wrap gap-3 text-xs text-ink-muted">
               <span>Phòng: <strong className="text-ink">{session.room}</strong></span>
-              <span>Ca hiện tại: <strong className="text-ink">Slot {session.slotNumber || 1}</strong></span>
+              <span>Ca hiện tại: <strong className="text-ink">Ca {session.slotNumber || 1}</strong></span>
             </div>
           </div>
 

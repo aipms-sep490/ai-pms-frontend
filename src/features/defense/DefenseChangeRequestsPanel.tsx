@@ -67,7 +67,7 @@ export function DefenseChangeRequestsPanel({ periodId, rooms, onScheduleChanged 
 
   return <section aria-label="Yêu cầu đổi lịch bảo vệ" className="rounded-2xl border border-hairline bg-card p-4 shadow-xs">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 className="text-lg font-bold">Yêu cầu đổi lịch bảo vệ · Gate 4</h2>
+      <h2 className="text-lg font-bold">Yêu cầu đổi lịch bảo vệ Hội đồng</h2>
       <button type="button" onClick={reload} disabled={busyId !== null}
         className="min-h-11 rounded-lg border border-hairline px-3 text-sm font-semibold text-primary disabled:opacity-50">Tải lại yêu cầu</button>
     </div>

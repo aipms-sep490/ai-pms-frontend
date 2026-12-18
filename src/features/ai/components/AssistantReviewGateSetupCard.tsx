@@ -1,5 +1,6 @@
 import { useContext, useMemo, useRef, useState } from 'react'
 import { DatePicker } from '../../../components/ui/DatePicker'
+import { displayLabel } from '../../../components/ui/display-label'
 import { AcademicWorkflowContext } from '../../../app/context/academic-workflow-context'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import {
@@ -484,9 +485,9 @@ export function AssistantReviewGateSetupCard({
                           disabled={busy || Boolean(applied)}
                           onChange={e => updateRequirement(gIdx, rIdx, { targetCardinality: e.target.value })}
                         >
-                          <option value="TEAM">Cả nhóm (TEAM)</option>
-                          <option value="EACH_STUDENT">Từng SV (EACH_STUDENT)</option>
-                          <option value="PROJECT">Đồ án (PROJECT)</option>
+                          <option value="TEAM">Cả nhóm</option>
+                          <option value="EACH_STUDENT">Từng sinh viên</option>
+                          <option value="PROJECT">Chung toàn nhóm</option>
                         </select>
                         {!applied && gate.requirements.length > 1 && (
                           <button
@@ -546,7 +547,7 @@ export function AssistantReviewGateSetupCard({
           <span className="material-symbols-outlined mt-0.5 shrink-0 text-[16px] text-status-success-text" aria-hidden="true">check_circle</span>
           <div className="space-y-1.5">
             <p className="font-semibold text-ink">
-              Đã tạo bản nháp khung Chặng "{applied.name}" ({applied.code}) gồm {applied.gatesCount} Chặng ở trạng thái {applied.status}.
+              Đã tạo bản nháp khung Chặng "{applied.name}" ({applied.code}) gồm {applied.gatesCount} Chặng ở trạng thái {displayLabel(applied.status)}.
             </p>
             {applied.warnings?.map((w, i) => (
               <p key={i} className="text-ink-soft">• {w}</p>
@@ -557,7 +558,7 @@ export function AssistantReviewGateSetupCard({
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3">
           <p className="text-xs text-ink-muted">
             {canApply
-              ? 'Hệ thống chỉ lưu ở trạng thái DRAFT; bạn vẫn kiểm tra & công bố thủ công tại trình cấu hình.'
+              ? 'Hệ thống chỉ lưu ở trạng thái bản nháp; bạn vẫn kiểm tra & công bố thủ công tại trình cấu hình.'
               : 'Chỉ Cán bộ Khoa mới có quyền lưu bản nháp khung Chặng đánh giá.'}
           </p>
           <button

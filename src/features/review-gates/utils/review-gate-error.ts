@@ -4,10 +4,10 @@ import { hasMappedHttpErrorCode, humanizeHttpError } from '../../../services/htt
 export function reviewGateError(error: unknown): string {
   if (error instanceof HttpError) {
     const code = error.problem?.code ?? error.problem?.errorCode
-    if (code === 'FILE_QUARANTINED') return 'Tệp không vượt qua kiểm tra bảo mật (QUARANTINED — giả định dạng, chứa macro hoặc nén bất thường) và đã bị chặn.'
-    if (code === 'STALE_EVIDENCE_VERSION') return 'Phiên bản minh chứng hoặc gói Gate snapshot đã thay đổi (STALE_EVIDENCE_VERSION). Vui lòng tải lại trước khi thẩm định.'
-    if (code === 'IDEMPOTENCY_CONFLICT') return 'Yêu cầu nộp Gate trùng khóa Idempotency-Key với nội dung khác (IDEMPOTENCY_CONFLICT). Hãy tải lại trạng thái mới nhất.'
-    if (code === 'RESTRICTED_DELETE') return 'Không thể xóa tệp đã được tham chiếu trong hồ sơ minh chứng hoặc gói Gate đã khóa (RESTRICTED_DELETE).'
+    if (code === 'FILE_QUARANTINED') return 'Tệp không vượt qua kiểm tra bảo mật (giả định dạng, chứa macro hoặc nén bất thường) và đã bị chặn.'
+    if (code === 'STALE_EVIDENCE_VERSION') return 'Phiên bản minh chứng hoặc gói hồ sơ Chặng đã thay đổi. Vui lòng tải lại trước khi thẩm định.'
+    if (code === 'IDEMPOTENCY_CONFLICT') return 'Yêu cầu nộp hồ sơ Chặng bị trùng khóa xử lý với nội dung khác. Hãy tải lại trạng thái mới nhất.'
+    if (code === 'RESTRICTED_DELETE') return 'Không thể xóa tệp đã được tham chiếu trong hồ sơ minh chứng hoặc gói Chặng đã khóa.'
     if (hasMappedHttpErrorCode(code)) return `${humanizeHttpError(error)} Nội dung đang nhập được giữ lại.`
     switch (error.status) {
       case 401: return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại; nội dung đang nhập được giữ lại.'

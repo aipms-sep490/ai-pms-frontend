@@ -16,7 +16,7 @@ interface SlashCommandItem {
 const SLASH_COMMANDS: SlashCommandItem[] = [
   { command: '/tiendo', value: 'PROGRESS', label: 'Tiến độ & hạn nộp', description: 'Tổng hợp tài liệu, Chặng đánh giá & công việc quá hạn', icon: 'monitoring', requiresProject: true },
   { command: '/setup', value: 'PROJECT_SETUP', label: 'Tự động setup đồ án', description: 'Đề xuất mốc, tiêu chí nghiệm thu & danh sách task áp dụng 1 chạm', icon: 'auto_fix_high', requiresProject: true },
-  { command: '/rubric', value: 'RUBRIC_SETUP', label: 'Tự động setup Rubric', description: 'Tạo khung bộ tiêu chí chấm điểm tổng 100% (DRAFT)', icon: 'grading', requiresRubricPerm: true },
+  { command: '/rubric', value: 'RUBRIC_SETUP', label: 'Thiết lập bộ tiêu chí', description: 'Tạo bản nháp khung bộ tiêu chí chấm điểm tổng 100%', icon: 'grading', requiresRubricPerm: true },
   { command: '/soatbaocao', value: 'REPORT_REVIEW', label: 'Nhận xét báo cáo theo Rubric', description: 'Đính kèm báo cáo để AI đối chiếu từng tiêu chí', icon: 'fact_check', requiresProject: true },
   { command: '/baocao', value: 'WEEKLY_REPORT', label: 'Soạn báo cáo tuần', description: 'Tổng hợp việc đã làm, đang làm, vướng mắc & kế hoạch', icon: 'assignment' },
   { command: '/bienban', value: 'MEETING_MINUTES', label: 'Soạn biên bản họp', description: 'Chuyển ghi chú cuộc họp thành biên bản chuẩn', icon: 'summarize' },
@@ -26,9 +26,9 @@ const SLASH_COMMANDS: SlashCommandItem[] = [
 ]
 
 const modeBadgeLabels: Record<string, string> = {
-  PROGRESS: 'Tiến độ & deadline',
-  PROJECT_SETUP: 'Setup đồ án',
-  RUBRIC_SETUP: 'Setup Rubric',
+  PROGRESS: 'Tiến độ & hạn nộp',
+  PROJECT_SETUP: 'Thiết lập đồ án',
+  RUBRIC_SETUP: 'Thiết lập bộ tiêu chí',
   REPORT_REVIEW: 'Rà soát báo cáo',
   WEEKLY_REPORT: 'Báo cáo tuần',
   MEETING_MINUTES: 'Biên bản họp',
@@ -291,7 +291,7 @@ export function AssistantComposer({
               : toolMode === 'PROJECT_SETUP'
               ? 'AI đọc ngữ cảnh đồ án để đề xuất mốc, tài liệu, tiêu chí và task. Bạn xem trước, chỉnh nhanh rồi bấm Áp dụng 1 chạm.'
               : toolMode === 'RUBRIC_SETUP'
-              ? 'AI tạo bản nháp bộ tiêu chí Rubric (tổng 100%, lưu trạng thái DRAFT để Khoa rà soát và phê duyệt).'
+              ? 'AI tạo bản nháp bộ tiêu chí (tổng 100%, lưu ở trạng thái bản nháp để Khoa rà soát và phê duyệt).'
               : 'Soạn bản nháp để bạn kiểm tra, sau đó tải Word, Excel hoặc PDF từ câu trả lời.'}
           </p>
           {toolMode === 'REPORT_REVIEW' && (

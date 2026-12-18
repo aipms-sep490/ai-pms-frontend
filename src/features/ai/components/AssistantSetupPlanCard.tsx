@@ -256,14 +256,14 @@ const normalizeAndAutoAssignTasks = <T extends AssistantSetupTask & { selected: 
 }
 
 const FALLBACK_SETUP_LABELS: Array<{ slug: string; name: string }> = [
-  { slug: 'documentation', name: 'Documentation' },
-  { slug: 'enhancement', name: 'Enhancement' },
-  { slug: 'bug', name: 'Bug' },
-  { slug: 'integration', name: 'Integration' },
-  { slug: 'pilot-data', name: 'Pilot Data' },
-  { slug: 'priority-review', name: 'Priority Review' },
-  { slug: 'help-wanted', name: 'Help Wanted' },
-  { slug: 'question', name: 'Question' },
+  { slug: 'documentation', name: 'Tài liệu' },
+  { slug: 'enhancement', name: 'Cải tiến' },
+  { slug: 'bug', name: 'Lỗi cần sửa' },
+  { slug: 'integration', name: 'Tích hợp liên ngành' },
+  { slug: 'pilot-data', name: 'Dữ liệu thử nghiệm' },
+  { slug: 'priority-review', name: 'Ưu tiên rà soát' },
+  { slug: 'help-wanted', name: 'Cần hỗ trợ' },
+  { slug: 'question', name: 'Cần làm rõ' },
 ]
 
 const makeUuid = () =>
@@ -684,9 +684,9 @@ export function AssistantProjectSetupCard({
                   </select>
                 </label>
                 <label className="assistant-setup-sublabel">
-                  Story Points
+                  Điểm khối lượng
                   <select
-                    aria-label={`Story points công việc ${idx + 1}`}
+                    aria-label={`Điểm khối lượng công việc ${idx + 1}`}
                     value={task.storyPoints ?? ''}
                     disabled={busy || !task.selected}
                     onChange={e => { resetIdempotency(); setTasks(list => list.map((x, i) => i === idx ? { ...x, storyPoints: e.target.value ? Number(e.target.value) : null } : x)) }}
@@ -1080,7 +1080,7 @@ export function AssistantRubricSetupCard({
               if (e.target.value === 'COMMON') setMajorId(null)
             }}
           >
-            <option value="COMMON">Chung (Cả đồ án)</option>
+            <option value="COMMON">Chung toàn nhóm</option>
             <option value="MAJOR_SPECIFIC">Theo ngành</option>
             <option value="INDIVIDUAL">Cá nhân</option>
           </select>
@@ -1217,9 +1217,9 @@ export function AssistantRubricSetupCard({
                     className="mt-1 w-full rounded border border-hairline bg-card px-2 py-1.5 text-xs text-ink"
                   >
                     <option value="">Mặc định theo Rubric</option>
-                    <option value="PROJECT">Cả đồ án (PROJECT)</option>
-                    <option value="MAJOR">Theo ngành (MAJOR)</option>
-                    <option value="STUDENT">Cá nhân (STUDENT)</option>
+                    <option value="PROJECT">Chung toàn nhóm</option>
+                    <option value="MAJOR">Theo chuyên ngành</option>
+                    <option value="STUDENT">Cá nhân sinh viên</option>
                   </select>
                 </label>
                 <label className="flex items-center gap-2 text-xs text-ink-soft">

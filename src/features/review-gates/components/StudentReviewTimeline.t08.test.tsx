@@ -216,7 +216,7 @@ describe('StudentReviewTimeline (T08 Stage Review Sessions, Leader INDIVIDUAL & 
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText(/Chưa có Bảng kiểm cho Chặng G1/)).toBeTruthy()
+    expect(await screen.findByText(/Chưa có Bảng kiểm cho Chặng 1/)).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -863,7 +863,7 @@ describe('StudentReviewTimeline (T08 Stage Review Sessions, Leader INDIVIDUAL & 
 
     // Fixed columns exist inside the row
     const row = screen.getByRole('listitem', { name: /Báo cáo kết quả chiến dịch/ })
-    expect(row.querySelector('.srt-ev-col--scope')?.textContent).toBe('Cả đồ án')
+    expect(row.querySelector('.srt-ev-col--scope')?.textContent).toBe('Chung toàn nhóm')
     expect(row.querySelector('.srt-ev-col--artifact')?.textContent).toContain('DELIVERY_MKT_SE_MKT_07.docx')
     expect(row.querySelector('.srt-ev-col--artifact')?.textContent).toContain('Võ Văn Đông')
 
@@ -875,5 +875,7 @@ describe('StudentReviewTimeline (T08 Stage Review Sessions, Leader INDIVIDUAL & 
     // Standalone note "dạt" (when decision is omitted) normalizes cleanly to "Đạt"
     const feedbackRegion = screen.getByRole('region', { name: /Phản hồi và nhận xét Chặng G3/ })
     expect(within(feedbackRegion).getByText('Đạt')).toBeTruthy()
+    expect(within(feedbackRegion).getByText('Hội đồng thẩm định')).toBeTruthy()
+    expect(within(feedbackRegion).queryByText('Không có nhận xét bổ sung.')).toBeNull()
   })
 })

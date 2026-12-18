@@ -67,7 +67,7 @@ export function DepartmentExecutiveBriefPanel({
   return (
     <AiSuiteCardShell
       icon="summarize"
-      title="AI Bản tin Điều hành Tuần cho Ban Chủ nhiệm Khoa (Executive Brief)"
+      title="AI Bản tin Điều hành Tuần cho Ban Chủ nhiệm Khoa"
       badge="AI Điều hành Khoa"
       subtitle="Tổng hợp tự động toàn bộ đồ án đang chạy, nhóm nguy cơ trễ/im lặng ≥10 ngày, tải hướng dẫn giảng viên và đơn phúc khảo chờ xử lý."
       meta={data?.meta}

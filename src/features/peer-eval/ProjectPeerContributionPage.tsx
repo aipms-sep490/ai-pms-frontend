@@ -149,7 +149,7 @@ export function ProjectPeerContributionPage() {
           setTimelineLookupError(
             humanizeHttpError(
               timelineErr,
-              'Không thể kiểm tra điều kiện Chặng 3 (G3) lúc này. Vui lòng thử tải lại để mở đợt Đánh giá chéo.',
+              'Không thể kiểm tra điều kiện Chặng 3 lúc này. Vui lòng thử tải lại để mở đợt Đánh giá chéo.',
             ),
           )
         }
@@ -486,7 +486,7 @@ export function ProjectPeerContributionPage() {
                     </button>
                   }
                 >
-                  <p className="font-semibold">Chưa thể xác minh điều kiện Chặng 3 (G3)</p>
+                  <p className="font-semibold">Chưa thể xác minh điều kiện Chặng 3</p>
                   <p className="mt-1">{timelineLookupError}</p>
                 </InlineAlert>
               ) : (
@@ -496,7 +496,7 @@ export function ProjectPeerContributionPage() {
                     {canOpenMilestone4
                       ? 'Chặng 3 đã đạt yêu cầu. Bạn có thể kích hoạt đợt Đánh giá chéo thành viên cho nhóm.'
                       : (isTeamLeader || isPrimarySupervisor)
-                        ? 'Chặng 3 (G3) chưa đạt điều kiện. Đợt Đánh giá chéo thành viên chỉ có thể mở sau khi Chặng 3 đạt yêu cầu.'
+                        ? 'Chặng 3 chưa đạt điều kiện. Đợt Đánh giá chéo thành viên chỉ có thể mở sau khi Chặng 3 đạt yêu cầu.'
                         : 'Sau khi Chặng 3 đạt yêu cầu, Trưởng nhóm hoặc Giảng viên hướng dẫn chính sẽ kích hoạt đợt Đánh giá chéo thành viên.'}
                   </p>
                 </InlineAlert>
@@ -534,7 +534,7 @@ export function ProjectPeerContributionPage() {
 
           {currentRound && currentRound.status === 'OPEN' && isStudent && mine?.status !== 'SUBMITTED' && (
             <div className="ui-tactile-card overflow-clip">
-              <div className="ui-command-hero rounded-t-[inherit] rounded-b-none border-x-0 border-t-0 px-6 py-5 space-y-3">
+              <div className="border-b border-hairline bg-canvas/40 px-6 py-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="font-heading text-base font-bold text-ink">{formatPeerRoundTitle(currentRound.title)}</h2>
@@ -746,7 +746,7 @@ export function ProjectPeerContributionPage() {
             return (
               <section
                 aria-label="Kết quả ẩn danh đợt Đánh giá chéo"
-                className="ui-command-hero p-6 space-y-3"
+                className="ui-tactile-card p-6 space-y-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">

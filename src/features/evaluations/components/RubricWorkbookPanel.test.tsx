@@ -67,7 +67,7 @@ it('allows inline repair of invalid weight rows in Staging Preview Grid before c
   render(<RubricWorkbookPanel rubric={rubric} dirty={false} onCommitted={onCommitted} />)
   fireEvent.change(screen.getByLabelText('Tệp Excel đã điền'), { target: { files: [new File(['xlsx'], 'rubric.xlsx')] } })
   fireEvent.click(screen.getByRole('button', { name: 'Xem lỗi và thay đổi' }))
-  expect(await screen.findByText(/Staging Preview Grid/)).toBeTruthy()
+  expect(await screen.findByText(/Bảng xem trước chỉnh sửa trực tiếp/)).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Xác nhận lưu tiêu chí' })).toBeNull()
 
   // Repair weight from 90 -> 100 inline

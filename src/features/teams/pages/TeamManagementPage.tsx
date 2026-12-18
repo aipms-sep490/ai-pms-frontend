@@ -26,7 +26,7 @@ import { TeamSkillGapPanel } from '../../ai-suite/TeamAgreementAiPanels'
 function describeCreateTeamBlockedReason(reasons: readonly string[]): string {
   const normalized = reasons.map((r) => r.trim().toUpperCase())
   if (normalized.some((r) => r === 'REGISTRATION_WINDOW_CLOSED' || r === 'REGISTRATION_WINDOW_UNAVAILABLE' || r === 'NO_ACTIVE_PERIOD')) {
-    return 'Đợt đăng ký nhóm (N1) hiện chưa mở hoặc đã khóa. Liên hệ Khoa / Bộ môn nếu cần hỗ trợ ghép nhóm ngoại lệ.'
+    return 'Đợt đăng ký nhóm hiện chưa mở hoặc đã khóa. Liên hệ Khoa / Bộ môn nếu cần hỗ trợ ghép nhóm ngoại lệ.'
   }
   if (normalized.some((r) => r === 'QUALIFICATION_REQUIRED' || r === 'QUALIFICATION_NOT_VERIFIED' || r === 'QUALIFICATION_EXPIRED')) {
     return 'Hồ sơ đủ điều kiện làm đồ án của bạn chưa được xác minh hoặc đã hết hạn.'
@@ -406,7 +406,7 @@ export function TeamManagementPage() {
                 {rosterLocked && <p className="text-sm text-ink-muted">Danh sách thành viên đã được chốt theo hồ sơ đồ án.</p>}
                 {isN1ClosedReadOnly && (
                   <p role="status" className="text-xs font-medium text-status-warning-text">
-                    Hết hạn đăng ký (N1) — Nhóm đang ở chế độ chỉ đọc; liên hệ Khoa nếu cần hỗ trợ ngoại lệ.
+                    Hết hạn đăng ký nhóm — Nhóm đang ở chế độ chỉ đọc; liên hệ Khoa nếu cần hỗ trợ ngoại lệ.
                   </p>
                 )}
               </div>
@@ -625,7 +625,7 @@ export function TeamManagementPage() {
         <Modal
           open
           title="Giải tán nhóm đồ án?"
-          description={`Nhóm ${team?.name ?? ''} chỉ còn 1 thành viên. Sau khi giải tán, toàn bộ lời mời đang chờ sẽ tự hủy và bạn có thể tạo nhóm mới hoặc gia nhập nhóm khác trong kỳ đăng ký (N1).`}
+          description={`Nhóm ${team?.name ?? ''} chỉ còn 1 thành viên. Sau khi giải tán, toàn bộ lời mời đang chờ sẽ tự hủy và bạn có thể tạo nhóm mới hoặc gia nhập nhóm khác trong đợt đăng ký nhóm.`}
           busy={isMutationPending('disband', team?.id)}
           onClose={() => setIsDisbandConfirmOpen(false)}
         >

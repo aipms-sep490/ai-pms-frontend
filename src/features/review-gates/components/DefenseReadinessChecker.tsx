@@ -152,7 +152,7 @@ export function DefenseReadinessChecker({
                 <p className="font-semibold text-ink-soft">Xét duyệt điều kiện cá nhân từng sinh viên</p>
                 <p>
                   Dữ liệu được đồng bộ từ Phòng Đào tạo (tích lũy tín chỉ, học phí, kỷ luật học vụ).
-                  Hệ thống không suy luận sinh viên bị trượt chỉ dựa vào số file nộp hoặc phân tích đóng góp Task.
+                  Hệ thống không suy luận sinh viên bị trượt chỉ dựa vào số tệp nộp hoặc phân tích đóng góp công việc.
                 </p>
               </div>
             )}
@@ -190,7 +190,7 @@ export function DefenseReadinessChecker({
             </h4>
             <div className="space-y-2 border-t border-hairline pt-2">
               <div className="flex items-baseline justify-between gap-3">
-                <span>Được quyền nộp Final Submission?</span>
+                <span>Đủ điều kiện bàn giao cuối kỳ?</span>
                 <span className="shrink-0 whitespace-nowrap font-bold text-ink">
                   {summary.conditions[0]?.satisfied ? 'CÓ' : 'KHÓA'}
                 </span>
@@ -203,7 +203,7 @@ export function DefenseReadinessChecker({
               </div>
             </div>
             <p className="text-xs text-ink-muted">
-              Điều kiện bảo vệ (Defense Readiness) tách biệt hoàn toàn với điểm bảo vệ (Defense Score) và xếp loại tốt nghiệp cuối cùng.
+              Điều kiện bảo vệ tách biệt hoàn toàn với điểm bảo vệ và xếp loại tốt nghiệp cuối cùng.
             </p>
           </div>
         </div>

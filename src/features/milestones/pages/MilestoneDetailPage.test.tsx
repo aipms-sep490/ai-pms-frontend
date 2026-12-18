@@ -128,7 +128,7 @@ describe('MilestoneDetailPage', () => {
     expect(screen.getByRole('tab', { name: /Tất cả.*4/ })).toBeTruthy()
     expect(screen.getByRole('tab', { name: /Đã xong 100% việc.*1/ })).toBeTruthy()
     expect(screen.getByRole('tab', { name: /Đang thực hiện.*3/ })).toBeTruthy()
-    expect(screen.getByText('Box Voting')).toBeTruthy()
+    expect(screen.getByText('Đánh giá chéo')).toBeTruthy()
   })
 
   it('uses unified StatTileRow, removes redundant panel heading when not reordering, and hosts reorder in FilterToolbar', async () => {

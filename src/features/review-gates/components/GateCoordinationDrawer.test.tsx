@@ -108,22 +108,22 @@ describe('GateCoordinationDrawer (TK-W2-08)', () => {
     })
 
     // 2. Lead Override: disabled when < 20 chars, opens confirm dialog when >= 20 chars
-    expect(screen.getByText(/2\. Hòa giải \/ Duyệt vượt \/ Mở lại cổng/)).toBeTruthy()
-    const overrideBtn = screen.getByRole('button', { name: 'Thực hiện Lead Override' })
+    expect(screen.getByText(/2\. Hòa giải \/ Duyệt vượt \/ Mở lại Chặng/)).toBeTruthy()
+    const overrideBtn = screen.getByRole('button', { name: 'Áp dụng quyết định Khoa chủ trì' })
     expect((overrideBtn as HTMLButtonElement).disabled).toBe(true)
 
-    fireEvent.change(screen.getByLabelText('Lý do Override'), {
-      target: { value: 'Biên bản hòa giải hai Khoa xác nhận nhóm đạt yêu cầu cổng 1.' },
+    fireEvent.change(screen.getByLabelText('Lý do hòa giải / duyệt vượt'), {
+      target: { value: 'Biên bản hòa giải hai Khoa xác nhận nhóm đạt yêu cầu Chặng 1.' },
     })
     expect((overrideBtn as HTMLButtonElement).disabled).toBe(false)
     fireEvent.click(overrideBtn)
 
-    const confirmBtn = await screen.findByRole('button', { name: 'Xác nhận Override' })
+    const confirmBtn = await screen.findByRole('button', { name: 'Xác nhận quyết định' })
     fireEvent.click(confirmBtn)
     await waitFor(() => {
       expect(reviewGatesApi.overrideReviewGate).toHaveBeenCalledWith('42', 'G1', {
         decision: 'PASSED',
-        reason: 'Biên bản hòa giải hai Khoa xác nhận nhóm đạt yêu cầu cổng 1.',
+        reason: 'Biên bản hòa giải hai Khoa xác nhận nhóm đạt yêu cầu Chặng 1.',
         concurrencyToken: 'gate-tok-1',
       })
     })
@@ -156,19 +156,19 @@ describe('GateCoordinationDrawer (TK-W2-08)', () => {
       />,
     )
 
-    const reopenArea = await screen.findByLabelText('Lý do mở lại cổng')
-    expect(screen.queryByRole('button', { name: 'Thực hiện Lead Override' })).toBeNull()
+    const reopenArea = await screen.findByLabelText('Lý do mở lại Chặng')
+    expect(screen.queryByRole('button', { name: 'Áp dụng quyết định Khoa chủ trì' })).toBeNull()
 
     fireEvent.change(reopenArea, {
-      target: { value: 'Phát hiện thiếu phụ lục kiểm thử sau khi chốt cổng, mở lại có kiểm toán.' },
+      target: { value: 'Phát hiện thiếu phụ lục kiểm thử sau khi chốt Chặng, mở lại có kiểm toán.' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Mở lại cổng (Reopen)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Mở lại Chặng' }))
 
-    const confirmBtn = await screen.findByRole('button', { name: 'Xác nhận mở lại cổng' })
+    const confirmBtn = await screen.findByRole('button', { name: 'Xác nhận mở lại Chặng' })
     fireEvent.click(confirmBtn)
     await waitFor(() => {
       expect(reviewGatesApi.reopenReviewGate).toHaveBeenCalledWith('42', 'G1', {
-        reason: 'Phát hiện thiếu phụ lục kiểm thử sau khi chốt cổng, mở lại có kiểm toán.',
+        reason: 'Phát hiện thiếu phụ lục kiểm thử sau khi chốt Chặng, mở lại có kiểm toán.',
         concurrencyToken: 'gate-tok-locked',
       })
     })
@@ -223,6 +223,6 @@ describe('GateCoordinationDrawer (TK-W2-08)', () => {
         applyToAllOpenGates: true,
       })
     })
-    expect(await screen.findByText(/Đã phân công 2 phản biện \(TS\. Phản biện A và ThS\. Phản biện B\) cho các cổng G1, G2, G3 thành công\./)).toBeTruthy()
+    expect(await screen.findByText(/Đã phân công 2 phản biện \(TS\. Phản biện A và ThS\. Phản biện B\) cho các Chặng G1, G2, G3 thành công\./)).toBeTruthy()
   })
 })

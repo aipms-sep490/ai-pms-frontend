@@ -1,4 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui/Card'
+import { displayLabel } from '../../../components/ui/display-label'
 import { MultidisciplinaryTag } from '../../../components/ui/MultidisciplinaryTag'
 import { Table, TableHead, TableBody, TableRow, TableHeaderCell, TableCell } from '../../../components/ui/Table'
 import type { ProjectMember, ProjectDossier } from '../types/project-dossier.types'
@@ -56,7 +57,7 @@ export function TeamCompositionCard({ members, breakdown }: TeamCompositionCardP
                       {member.name}
                     </span>
                     <span className="font-mono text-xs text-ink-muted">
-                      {member.studentId} • {member.role}
+                      {member.studentId} • {displayLabel(member.role)}
                     </span>
                   </div>
                 </TableCell>
@@ -68,7 +69,7 @@ export function TeamCompositionCard({ members, breakdown }: TeamCompositionCardP
                 </TableCell>
                 <TableCell label="Đóng góp" numeric>
                   <div className="inline-flex flex-col items-end">
-                    <span className="font-bold">{member.storyPoints} SP</span>
+                    <span className="font-bold">{member.storyPoints} điểm</span>
                     <span className="text-ink-muted">({member.contributionPercent}%)</span>
                   </div>
                 </TableCell>

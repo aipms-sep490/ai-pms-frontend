@@ -73,7 +73,7 @@ export function ReviewGateBuilder({
       blockNextGate: true,
       start: null,
       end: null,
-      reviewerPolicy: 'Assigned Reviewer',
+      reviewerPolicy: 'Phản biện được phân công',
       reviewScope: 'COMMON',
       requirements: [],
     }
@@ -312,7 +312,7 @@ export function ReviewGateBuilder({
           <div className="rounded-xl border border-status-warning-border bg-status-warning-bg/70 p-4 text-xs text-status-warning-text">
             <strong>Nguyên tắc ràng buộc học thuật:</strong>
             <p className="mt-1 leading-relaxed text-status-warning-text">
-              Mỗi Chặng có thể chặn các Chặng kế tiếp nếu nhóm sinh viên nhận kết luận Cần chỉnh sửa (<code>REVISION_REQUIRED</code>).
+              Mỗi Chặng có thể chặn các Chặng kế tiếp nếu nhóm sinh viên nhận kết luận Cần chỉnh sửa.
               Sinh viên vẫn được quyền xem không gian làm việc và nộp minh chứng mới; chỉ bị chặn các hành động chuyển Chặng hoặc bảo vệ.
             </p>
           </div>
@@ -433,7 +433,7 @@ export function ReviewGateBuilder({
                       Danh mục minh chứng đầu ra ({currentGate.requirements.length})
                     </h4>
                     <p className="text-xs text-ink-muted">
-                      Sinh viên nộp đủ các yêu cầu bắt buộc mới được phân công Reviewer thẩm định.
+                      Sinh viên nộp đủ các yêu cầu bắt buộc mới được phân công Phản biện thẩm định.
                     </p>
                   </div>
                   <button

@@ -128,7 +128,7 @@ const teamLeaderTransferred: Rule = {
 const peerVoting: Rule = {
   entities: ['PROJECT', 'PEER_EVALUATION_ROUND', 'PEER_VOTING_ROUND', 'PEER_EVALUATION'],
   targets: {
-    student: { url: '/project/peer-contribution', label: 'Mở Đánh giá chéo (Box Voting)' },
+    student: { url: '/project/peer-contribution', label: 'Mở Đánh giá chéo nội bộ' },
     lecturer: (id, entity) => entity === 'PROJECT'
       ? { url: `/supervisor/projects/${id}/peer-contribution`, label: 'Xem kết quả Đánh giá chéo' }
       : ownProjects,

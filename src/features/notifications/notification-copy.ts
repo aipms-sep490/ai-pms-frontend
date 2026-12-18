@@ -556,8 +556,8 @@ const copyByType: Record<string, { title: string; content: string; label: string
     icon: 'fact_check',
   },
   PROJECT_PROPOSAL_LEAD_OVERRIDE: {
-    title: 'Khoa chủ trì đã thực hiện quyết định vượt cấp (Lead Override)',
-    content: 'Sau khi hết hạn SLA phối hợp liên khoa, Khoa chủ trì đã ghi nhận quyết định cuối cùng cho đề cương đồ án.',
+    title: 'Khoa chủ trì đã thực hiện quyết định vượt cấp',
+    content: 'Sau khi hết thời hạn phản hồi phối hợp liên khoa, Khoa chủ trì đã ghi nhận quyết định cuối cùng cho đề cương đồ án.',
     label: 'Thẩm định liên khoa',
     icon: 'gavel',
   },
@@ -724,13 +724,13 @@ const copyByType: Record<string, { title: string; content: string; label: string
     icon: 'manage_accounts',
   },
   PEER_VOTING_OPENED: {
-    title: 'Đợt Đánh giá chéo (Box Voting) đã mở',
+    title: 'Đợt Đánh giá chéo nội bộ đã mở',
     content: 'Đợt Đánh giá chéo đóng góp thành viên đã mở. Hãy vào phân bổ mức độ đóng góp trước khi hết hạn.',
     label: 'Đánh giá chéo',
     icon: 'how_to_vote',
   },
   PEER_VOTING_COMPLETED: {
-    title: 'Đợt Đánh giá chéo (Box Voting) đã hoàn tất',
+    title: 'Đợt Đánh giá chéo nội bộ đã hoàn tất',
     content: 'Tất cả thành viên đã hoàn tất Đánh giá chéo và tỷ lệ đóng góp đã được tổng hợp.',
     label: 'Đánh giá chéo',
     icon: 'fact_check',

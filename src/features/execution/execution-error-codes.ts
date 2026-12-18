@@ -19,11 +19,11 @@ const verifiedErrors: Record<string, WorkflowErrorFeedback> = {
     retryable: false,
   },
   TASK_APPROVAL_MANAGER_REQUIRED: {
-    message: 'Chỉ Trưởng nhóm hoặc Giảng viên hướng dẫn chính mới có quyền xác nhận hoàn thành (DONE). Vui lòng chuyển sang Chờ nghiệm thu (IN_REVIEW).',
+    message: 'Chỉ Trưởng nhóm hoặc Giảng viên hướng dẫn chính mới có quyền xác nhận hoàn thành. Vui lòng chuyển sang Chờ nghiệm thu.',
     retryable: false,
   },
   TASK_CRITERIA_INCOMPLETE: {
-    message: 'Cần hoàn thành toàn bộ tiêu chí nghiệm thu của công việc trước khi xác nhận hoàn thành (DONE).',
+    message: 'Cần hoàn thành toàn bộ tiêu chí nghiệm thu của công việc trước khi xác nhận hoàn thành.',
     retryable: false,
   },
   LEADER_REPLACEMENT_REQUIRED: {

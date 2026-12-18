@@ -178,7 +178,7 @@ describe('AssignedReviewQueue (T04 & T08 Stage Review Sessions)', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText('Đã kiểm tra COI D17')).toBeTruthy()
+    expect(await screen.findByText('Đã kiểm tra xung đột lợi ích')).toBeTruthy()
     expect(screen.getByTestId('req-student-req-1').textContent).toContain('Nguyễn Minh Khôi · SE180123')
     expect(screen.getByTestId('req-student-req-2').textContent).toContain('Trần Thu Hà · DM180456')
     expect(screen.getByRole('button', { name: /Tài liệu tham khảo Khoa/i })).toBeTruthy()

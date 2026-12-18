@@ -80,7 +80,7 @@ const WORKFLOW_REASON_LABELS: Record<string, string> = {
   COLD_DEADLINE_PASSED: 'Đã quá hạn nộp hồ sơ bàn giao cuối kỳ.',
   GATE_3_NOT_PASSED: 'Đồ án chưa hoàn tất Chặng 3 (Đạt điều kiện bảo vệ).',
   COLD_TEMPLATE_NOT_PUBLISHED: 'Khoa chưa công bố danh mục tài liệu bàn giao cho học kỳ này.',
-  BOX_VOTING_INCOMPLETE: 'Nhóm chưa hoàn tất Đánh giá chéo nội bộ Mốc 4.',
+  BOX_VOTING_INCOMPLETE: 'Nhóm chưa hoàn tất Đánh giá chéo nội bộ.',
   MENTOR_REVIEW_PENDING: 'Đang chờ Cố vấn Marketing kiểm tra phần Marketing trước khi GVHD chính xác nhận.',
 }
 

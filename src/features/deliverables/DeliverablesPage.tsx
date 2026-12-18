@@ -61,7 +61,7 @@ const typeLabelMap: Record<string, string> = {
   OTHER: 'Hạng mục khác',
 }
 const scopeLabelMap: Record<DeliverableEvidenceScope, string> = {
-  COMMON: 'Cả đồ án (Chung)',
+  COMMON: 'Chung toàn nhóm',
   MAJOR_SPECIFIC: 'Theo chuyên ngành',
   INDIVIDUAL: 'Cá nhân thành viên',
 }
@@ -401,7 +401,7 @@ function DeliverablesView() {
     const nextVersionNumber = (selected.latestVersion ?? 0) + 1
     const trimmedChangelog = specChangelog.trim()
     if (nextVersionNumber >= 2 && trimmedChangelog.length < 10) {
-      setSpecError('Phiên bản từ V2 trở đi bắt buộc nhập nhật ký thay đổi (changelog) tối thiểu 10 ký tự.')
+      setSpecError('Phiên bản từ V2 trở đi bắt buộc nhập nhật ký thay đổi tối thiểu 10 ký tự.')
       return
     }
     setSpecBusy(true)
@@ -414,12 +414,12 @@ function DeliverablesView() {
       })
       setSpecChangelog('')
       setSpecNote('')
-      setSpecNotice(`Đã ghi nhận phiên bản Spec Vault V${created.versionNumber}.`)
+      setSpecNotice(`Đã ghi nhận mốc phiên bản V${created.versionNumber}.`)
       const refreshed = await load()
       const current = refreshed?.items.find((item) => item.id === selected.id) ?? selected
       await loadVersions(current)
     } catch (reason) {
-      setSpecError(humanizeHttpError(reason, 'Không thể tạo phiên bản Spec Vault.'))
+      setSpecError(humanizeHttpError(reason, 'Không thể ghi nhận mốc phiên bản tài liệu.'))
     } finally {
       setSpecBusy(false)
     }
@@ -734,7 +734,7 @@ function DeliverablesView() {
                   : item.evidenceScope === 'INDIVIDUAL'
                     ? `Cá nhân${targetMember ? `: ${targetMember.fullName}` : ''}`
                     : item.evidenceScope === 'COMMON'
-                      ? 'Cả đồ án'
+                      ? 'Chung toàn nhóm'
                       : null
                 const typeText = formatDeliverableTypeLabel(item.deliverableType)
                 const isExpanded = selected?.id === item.id
@@ -1021,7 +1021,7 @@ function DeliverablesView() {
                         <details className="deliv-spec-vault">
                           <summary>
                             <span className="material-symbols-outlined" aria-hidden="true">verified_user</span>
-                            <span>Spec Vault · Ghi nhận &amp; So sánh SHA-256</span>
+                            <span>Lưu vết phiên bản &amp; Đối chiếu toàn vẹn (SHA-256)</span>
                           </summary>
                           <div className="deliv-spec-vault__body">
                             {specError && (
@@ -1038,16 +1038,16 @@ function DeliverablesView() {
                             {!readOnly && actor === 'student' && !['ACCEPTED', 'CLOSED'].includes(selected.status) && (
                               <form onSubmit={(e) => void handleCreateSpecVersion(e)} className="space-y-2 rounded-lg border border-hairline bg-card p-3">
                                 <div className="flex items-center justify-between text-xs">
-                                  <strong className="text-ink">Tạo mốc Spec V{(selected.latestVersion ?? 0) + 1}</strong>
+                                  <strong className="text-ink">Tạo mốc phiên bản V{(selected.latestVersion ?? 0) + 1}</strong>
                                   {(selected.latestVersion ?? 0) >= 1 && (
                                     <span className={specChangelog.trim().length >= 10 ? 'font-medium text-status-success-text' : 'font-medium text-status-warning-text'}>
-                                      Changelog: {specChangelog.trim().length} / 10 ký tự
+                                      Nhật ký thay đổi: {specChangelog.trim().length} / 10 ký tự
                                     </span>
                                   )}
                                 </div>
                                 <input
                                   type="text"
-                                  aria-label="Ghi chú ngắn phiên bản Spec"
+                                  aria-label="Ghi chú ngắn phiên bản tài liệu"
                                   value={specNote}
                                   onChange={(e) => setSpecNote(e.target.value)}
                                   placeholder="Ghi chú nộp (tùy chọn)…"
@@ -1055,7 +1055,7 @@ function DeliverablesView() {
                                 />
                                 <textarea
                                   rows={2}
-                                  aria-label="Nhật ký thay đổi (Changelog)"
+                                  aria-label="Nhật ký thay đổi"
                                   value={specChangelog}
                                   onChange={(e) => setSpecChangelog(e.target.value)}
                                   placeholder={(selected.latestVersion ?? 0) >= 1 ? 'Bắt buộc mô tả thay đổi so với phiên bản trước (tối thiểu 10 ký tự)…' : 'Mô tả nội dung bản đặc tả đầu tiên…'}
@@ -1063,7 +1063,7 @@ function DeliverablesView() {
                                 />
                                 <div className="flex justify-end">
                                   <button type="submit" className="ex-button ex-button-primary" disabled={specBusy}>
-                                    {specBusy ? 'Đang ghi nhận…' : `Ghi nhận Spec V${(selected.latestVersion ?? 0) + 1}`}
+                                    {specBusy ? 'Đang ghi nhận…' : `Ghi nhận phiên bản V${(selected.latestVersion ?? 0) + 1}`}
                                   </button>
                                 </div>
                               </form>

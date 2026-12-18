@@ -104,7 +104,7 @@ function ChatWorkspace({ id, userId, homePath }: { id?: string; userId: string; 
       )}
       <div className="chat-shell" hidden={viewMode === 'channels' && Boolean(studentProjectId)}>
         <ChatConversations id={id} backTo={homePath} onOpen={room => navigate(`/messages/${room.id}`)} />
-        {id ? <ChatThread key={id} id={id} userId={userId} active={viewMode === 'direct'} /> : <section className="chat-empty"><span className="material-symbols-outlined" aria-hidden="true">forum</span><h2>Cùng nhau trao đổi</h2><p>Chat riêng và nhóm chính thức của team, đồ án.</p></section>}
+        {id ? <ChatThread key={id} id={id} userId={userId} active={viewMode === 'direct'} /> : <section className="chat-empty"><span className="material-symbols-outlined" aria-hidden="true">forum</span><h2>Cùng nhau trao đổi</h2><p>Trao đổi riêng và nhóm chính thức của nhóm đồ án.</p></section>}
       </div>
     </div>
   )

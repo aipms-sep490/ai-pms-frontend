@@ -54,7 +54,7 @@ describe('Q-X-18 GateDeadlineChangePanel & DepartmentDeadlineRequestsPanel', () 
     await screen.findByText('Cần thêm thời gian khảo sát')
 
     // Open form: G1 (PASSED) must be absent; G2 is disabled because it already has a PENDING request; G3 is auto-selected
-    fireEvent.click(screen.getByRole('button', { name: 'Đề nghị dời hạn Gate' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Đề nghị dời hạn Chặng' }))
     const select = screen.getByLabelText('Chọn Chặng đánh giá') as HTMLSelectElement
     const optionTexts = Array.from(select.options).map(o => o.text)
     expect(optionTexts.some(t => t.includes('G1'))).toBe(false)
@@ -113,7 +113,7 @@ describe('Q-X-18 GateDeadlineChangePanel & DepartmentDeadlineRequestsPanel', () 
     )
 
     expect(screen.getByText('PRJ-IT01')).toBeTruthy()
-    expect(screen.getByText('Cổng G2')).toBeTruthy()
+    expect(screen.getByText('Chặng G2')).toBeTruthy()
     expect(screen.getAllByText(/Hạn cũ:/).length).toBe(3)
     expect(screen.getAllByText(/Hạn mới →/).length).toBe(3)
 
@@ -165,7 +165,7 @@ describe('Q-X-18 GateDeadlineChangePanel & DepartmentDeadlineRequestsPanel', () 
     await screen.findByText('Lý do test')
 
     // Opening form on G3 with single windowEnd auto-staggers so no immediate red error appears
-    fireEvent.click(screen.getByRole('button', { name: 'Đề nghị dời hạn Gate' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Đề nghị dời hạn Chặng' }))
     expect(screen.queryByText(/Thứ tự mốc hạn chưa hợp lệ/i)).toBeNull()
 
     // Failing cancel keeps the error visible even after reload

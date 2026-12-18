@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '../../components/ui/Button'
 import { IconActionButton } from '../../components/ui/IconActionButton'
+import { ListLoading } from '../../components/ui/ListLoading'
+import { Pagination } from '../../components/ui/Pagination'
 import { StatTileRow } from '../../components/ui/StatTileRow'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { displayLabel } from '../../components/ui/display-label'
 import { useActionConfirmation } from '../../components/ui/useActionConfirmation'
+import { useClientPagination } from '../../components/ui/useClientPagination'
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../components/ui/Table'
 import { humanizeHttpError } from '../../services/http/humanize-http-error'
 import { getAiTelemetrySummary, reindexKnowledgeEmbeddings } from './ai-telemetry-api'
@@ -14,13 +17,13 @@ import './ai-telemetry.css'
 const WINDOWS = [7, 30, 90, 365] as const
 
 const EVAL_KIND_LABELS: Record<string, string> = {
-  ML_PROGRESS_RISK: 'Mô hình ML Dự báo Rủi ro Tiến độ (ONNX Ensemble)',
-  HYBRID_RAG_RETRIEVAL: 'Truy hồi Hybrid RAG (BM25 + Multilingual-E5 + RRF)',
-  TOPIC_SIMILARITY_RETRIEVAL: 'Đối chiếu Đề tài Song ngữ (ABTT E5 + RRF)',
-  LIVE_LLM_E2E: 'Kiểm thử End-to-End LLM (Groundedness & Refusal)',
+  ML_PROGRESS_RISK: 'Mô hình dự báo rủi ro tiến độ',
+  HYBRID_RAG_RETRIEVAL: 'Truy hồi tri thức học vụ kết hợp',
+  TOPIC_SIMILARITY_RETRIEVAL: 'Đối chiếu tương đồng đề tài song ngữ',
+  LIVE_LLM_E2E: 'Kiểm thử toàn trình chất lượng phản hồi AI',
 }
 
-const EXPECTED_V52_SAFETY_FLAGS: ReadonlyArray<{
+const EXPECTED_SAFETY_FLAGS: ReadonlyArray<{
   key: keyof Omit<AiSafetyFlagsSnapshot, 'verifiedAtUtc' | 'flags'>
   labelVi: string
   expectedEnabled: boolean
@@ -28,27 +31,27 @@ const EXPECTED_V52_SAFETY_FLAGS: ReadonlyArray<{
 }> = [
   {
     key: 'scoringAiEnabled',
-    labelVi: 'AI Chấm điểm tự động (Scoring AI)',
+    labelVi: 'AI chấm điểm tự động',
     expectedEnabled: false,
-    description: 'Bắt buộc tắt theo V5.2 — hệ thống không chấm điểm đồ án.',
+    description: 'Bắt buộc tắt theo quy chế — hệ thống không tự chấm điểm đồ án.',
   },
   {
     key: 'autoGradingEnabled',
-    labelVi: 'Tự động chấm điểm bài nộp (Auto Grading)',
+    labelVi: 'Tự động chấm điểm bài nộp',
     expectedEnabled: false,
     description: 'Bắt buộc tắt — chỉ hỗ trợ rà soát chất lượng định tính.',
   },
   {
     key: 'rubricScoreSuggestionEnabled',
-    labelVi: 'Gợi ý điểm số theo Rubric (Anti-Anchoring)',
+    labelVi: 'Gợi ý điểm số theo bộ tiêu chí',
     expectedEnabled: false,
     description: 'Bắt buộc tắt để chống neo điểm và đảm bảo đánh giá độc lập.',
   },
   {
     key: 'peerScoreWeightingEnabled',
-    labelVi: 'Quy đổi Đánh giá chéo thành điểm chính thức',
+    labelVi: 'Quy đổi đánh giá chéo thành điểm chính thức',
     expectedEnabled: false,
-    description: 'Bắt buộc tắt — Champion Box Voting chỉ mang tính tham khảo.',
+    description: 'Bắt buộc tắt — Đánh giá chéo nội bộ chỉ mang tính tham khảo.',
   },
   {
     key: 'defenseScorePredictionEnabled',
@@ -58,7 +61,7 @@ const EXPECTED_V52_SAFETY_FLAGS: ReadonlyArray<{
   },
   {
     key: 'riskAlertEnabled',
-    labelVi: 'Cảnh báo Rủi ro Tiến độ (RiskAlert)',
+    labelVi: 'Cảnh báo rủi ro tiến độ',
     expectedEnabled: true,
     description: 'Bật để cảnh báo sớm nguy cơ trễ mốc và tắc nghẽn tiến độ.',
   },
@@ -70,7 +73,7 @@ function resolveLiveSafetyFlags(snapshot: AiSafetyFlagsSnapshot | null | undefin
     return snapshot.flags
   }
   const flatItems: AiSafetyFlagItem[] = []
-  for (const spec of EXPECTED_V52_SAFETY_FLAGS) {
+  for (const spec of EXPECTED_SAFETY_FLAGS) {
     const val = snapshot[spec.key]
     if (typeof val === 'boolean') {
       flatItems.push({
@@ -179,12 +182,14 @@ export function AiTelemetryDashboardPage() {
   }
 
   const { requestConfirmation, confirmationDialog } = useActionConfirmation()
+  const evalRunsPagination = useClientPagination(data?.recentEvalRuns ?? [], 10)
+  const modelVersionPagination = useClientPagination(data?.byModelVersion ?? [], 10)
 
   const handleReindex = async () => {
     const confirmed = await requestConfirmation({
-      title: 'Tái lập chỉ mục Vector RAG?',
-      description: 'Hệ thống sẽ tính lại vector embedding cho các tài liệu học vụ đã công bố trong phạm vi quyền của bạn. Quá trình có thể mất vài giây.',
-      confirmLabel: 'Xác nhận Re-index',
+      title: 'Cập nhật lại chỉ mục tri thức AI?',
+      description: 'Hệ thống sẽ tính lại chỉ mục tìm kiếm ngữ nghĩa cho các tài liệu học vụ đã công bố trong phạm vi quyền của bạn. Quá trình có thể mất vài giây.',
+      confirmLabel: 'Xác nhận cập nhật',
     })
     if (confirmed === null) return
     setReindexing(true)
@@ -192,13 +197,13 @@ export function AiTelemetryDashboardPage() {
     try {
       const res = await reindexKnowledgeEmbeddings()
       setReindexNotice({
-        text: `Đã cập nhật vector embedding cho ${res.reindexedChunks} đoạn kiến thức (${res.processedDocuments} tài liệu PUBLISHED) bằng ${res.embeddingModel} (${res.embeddingDim} chiều).`,
+        text: `Đã cập nhật chỉ mục ngữ nghĩa cho ${res.reindexedChunks} đoạn kiến thức (${res.processedDocuments} tài liệu đã công bố) bằng mô hình ${res.embeddingModel} (${res.embeddingDim} chiều).`,
         isError: false,
       })
       triggerReload()
     } catch (reason) {
       setReindexNotice({
-        text: humanizeHttpError(reason, 'Không thể tái đánh chỉ mục embedding lúc này.'),
+        text: humanizeHttpError(reason, 'Không thể cập nhật lại chỉ mục tri thức lúc này.'),
         isError: true,
       })
     } finally {
@@ -213,10 +218,10 @@ export function AiTelemetryDashboardPage() {
         <div className="ui-canvas-header__left">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="ui-canvas-header__title">Giám sát Chất lượng Mô hình AI</h1>
-            <span className="ui-code-pill">Hybrid RAG · ONNX Ensemble</span>
+            <span className="ui-code-pill">Tra cứu tri thức · Dự báo rủi ro</span>
           </div>
           <p className="max-w-3xl text-sm leading-relaxed text-ink-muted">
-            Theo dõi hiệu năng vận hành thực tế của Hybrid RAG, mô hình dự báo rủi ro tiến độ (ONNX Ensemble), độ phủ vector embedding và kết quả các cổng kiểm định chất lượng.
+            Theo dõi hiệu năng vận hành của hệ thống tra cứu tri thức, mô hình dự báo rủi ro tiến độ, độ phủ chỉ mục tài liệu và kết quả kiểm định chất lượng.
           </p>
         </div>
         <div className="ui-canvas-header__actions">
@@ -234,7 +239,7 @@ export function AiTelemetryDashboardPage() {
             ))}
           </div>
           <Button variant="primary" onClick={() => void handleReindex()} disabled={reindexing}>
-            {reindexing ? 'Đang re-index…' : 'Re-index Vector RAG'}
+            {reindexing ? 'Đang cập nhật chỉ mục…' : 'Cập nhật chỉ mục tri thức'}
           </Button>
           <IconActionButton icon="refresh" label="Làm mới" loading={loading} bordered onClick={triggerReload} />
         </div>
@@ -263,9 +268,7 @@ export function AiTelemetryDashboardPage() {
       )}
 
       {loading && !data && (
-        <section role="status" className="ui-tactile-card p-6 text-sm text-ink-muted">
-          Đang tổng hợp telemetry từ AI Runs, Hybrid RAG và Model Registry…
-        </section>
+        <ListLoading label="Đang tổng hợp dữ liệu giám sát chất lượng trợ lý AI…" />
       )}
 
       {data && (
@@ -276,118 +279,123 @@ export function AiTelemetryDashboardPage() {
                 icon: 'analytics',
                 label: 'Tổng lượt chạy AI',
                 value: data.kpi.totalRuns.toLocaleString('vi-VN'),
-                caption: `${data.kpi.completedRuns} hoàn tất · ${data.kpi.insufficientEvidenceRuns} thiếu căn cứ · 👍 ${data.kpi.positiveFeedbackCount}/👎 ${data.kpi.negativeFeedbackCount}`,
+                caption: `${data.kpi.completedRuns} hoàn tất · ${data.kpi.insufficientEvidenceRuns} thiếu căn cứ · Hữu ích ${data.kpi.positiveFeedbackCount}/${data.kpi.negativeFeedbackCount} chưa hài lòng`,
                 tone: 'info',
               },
               {
                 icon: 'check_circle',
-                label: 'Tỉ lệ hoàn tất (Completed)',
+                label: 'Tỉ lệ hoàn tất',
                 value: formatPct(data.kpi.completionRate),
-                caption: `Fallback: ${formatPct(data.kpi.fallbackRate)} (${data.kpi.fallbackRuns} lượt)`,
+                caption: `Chế độ dự phòng: ${formatPct(data.kpi.fallbackRate)} (${data.kpi.fallbackRuns} lượt)`,
                 tone: data.kpi.completionRate >= 0.8 ? 'success' : 'warning',
               },
               {
                 icon: 'speed',
-                label: 'Độ trễ Latency P50 / P95',
+                label: 'Độ trễ phản hồi P50 / P95',
                 value: `${formatMs(data.kpi.latencyP50Ms)} / ${formatMs(data.kpi.latencyP95Ms)}`,
                 caption: data.kpi.satisfactionRate === null
-                  ? 'Đo trực tiếp từ started_at → completed_at'
+                  ? 'Đo trực tiếp thời gian xử lý mỗi lượt chạy'
                   : `Hài lòng phản hồi: ${formatPct(data.kpi.satisfactionRate)}`,
                 tone: 'neutral',
               },
               {
                 icon: 'hub',
-                label: 'Độ phủ Vector Index RAG',
+                label: 'Độ phủ chỉ mục tài liệu',
                 value: formatPct(data.vectorIndexHealth.coverageRate),
-                caption: `${data.vectorIndexHealth.embeddedChunks}/${data.vectorIndexHealth.publishedChunks} chunks (${data.vectorIndexHealth.publishedDocuments} tài liệu)`,
+                caption: `${data.vectorIndexHealth.embeddedChunks}/${data.vectorIndexHealth.publishedChunks} đoạn nội dung (${data.vectorIndexHealth.publishedDocuments} tài liệu)`,
                 tone: data.vectorIndexHealth.coverageRate >= 0.99 ? 'success' : 'warning',
               },
             ]}
           />
 
-          {/* V5.2 Read-only AI Safety Flags Card */}
+          {/* Read-only AI Safety Flags Card */}
           <AiSafetyFlagsCard snapshot={data.safetyFlags} />
 
-          {/* Model Registry: ONNX Risk Ensemble + Multilingual E5 Embedding */}
-          <div className="grid gap-5 lg:grid-cols-2">
-            <section className="ui-tactile-card p-5">
+          {/* Model Registry: Equal-height 2-col grid */}
+          <div className="grid items-stretch gap-5 lg:grid-cols-2">
+            <section className="ui-tactile-card flex h-full flex-col p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-primary">Gói B · Supervised ML Registry</p>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-primary">Mô hình học máy dự báo</p>
                   <h2 className="mt-1 font-heading text-lg font-semibold text-ink">
                     Dự báo Rủi ro Tiến độ ({data.riskModelInfo.modelVersion})
                   </h2>
                 </div>
                 <StatusBadge
                   tone={data.riskModelInfo.isLoaded ? 'success' : 'warning'}
-                  label={data.riskModelInfo.isLoaded ? 'ONNX Runtime Active' : 'Rule Fallback'}
+                  label={data.riskModelInfo.isLoaded ? 'Mô hình đang hoạt động' : 'Chạy quy tắc dự phòng'}
                 />
               </div>
 
               <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <MetricBox label="Accuracy (Tập mô phỏng)" value={formatPct(data.riskModelInfo.accuracy)} />
-                <MetricBox label="Macro-F1 (Tập mô phỏng)" value={data.riskModelInfo.macroF1?.toFixed(4) ?? '—'} />
+                <MetricBox label="Độ chính xác (Mô phỏng)" value={formatPct(data.riskModelInfo.accuracy)} />
+                <MetricBox label="Macro-F1 (Mô phỏng)" value={data.riskModelInfo.macroF1?.toFixed(4) ?? '—'} />
                 <MetricBox label="ROC-AUC (OvR)" value={data.riskModelInfo.rocAucOvr?.toFixed(4) ?? '—'} />
                 <MetricBox
-                  label="Vượt Rule Baseline"
+                  label="Vượt mức cơ sở"
                   value={data.riskModelInfo.macroF1GainOverRule != null ? `${data.riskModelInfo.macroF1GainOverRule >= 0 ? '+' : ''}${(data.riskModelInfo.macroF1GainOverRule * 100).toFixed(1)}% F1` : '—'}
                 />
               </dl>
               <p className="mt-2 rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-1.5 text-xs text-status-warning-text">
-                Lưu ý kiểm chuẩn: Các chỉ số đánh giá mô hình ML dự báo rủi ro hiện đo trên tập kiểm thử mô phỏng (synthetic dataset); mặc định vận hành chỉ dùng bộ quy tắc Health Pulse tất định cho tới khi đủ dữ liệu gán nhãn thực tế.
+                Lưu ý kiểm chuẩn: Các chỉ số đánh giá mô hình dự báo rủi ro hiện đo trên tập kiểm thử mô phỏng; mặc định vận hành chỉ dùng bộ quy tắc chỉ số sức khỏe đồ án tất định cho tới khi đủ dữ liệu gán nhãn thực tế.
               </p>
 
               <div className="mt-4 space-y-1 text-xs text-ink-muted">
                 <p><span className="font-semibold text-ink-soft">Kiến trúc:</span> {data.riskModelInfo.architecture}</p>
-                <p><span className="font-semibold text-ink-soft">Augmentation:</span> {data.riskModelInfo.augmentation}</p>
+                <p><span className="font-semibold text-ink-soft">Tăng cường dữ liệu:</span> {data.riskModelInfo.augmentation}</p>
                 <p>
-                  <span className="font-semibold text-ink-soft">Feature Set:</span>{' '}
+                  <span className="font-semibold text-ink-soft">Bộ đặc trưng:</span>{' '}
                   <span className="ai-telemetry-code">{data.riskModelInfo.featureVersion}</span>
-                  {data.riskModelInfo.onnxSizeKb ? ` · Artifact ${data.riskModelInfo.onnxSizeKb} KB` : ''}
+                  {data.riskModelInfo.onnxSizeKb ? ` · Dung lượng ${data.riskModelInfo.onnxSizeKb} KB` : ''}
                   {data.riskModelInfo.brierScore != null ? ` · Brier ${data.riskModelInfo.brierScore.toFixed(4)}` : ''}
                 </p>
               </div>
 
-              {data.riskModelInfo.topShapFeatures.length > 0 && (
-                <div className="mt-5">
-                  <h3 className="text-sm font-semibold text-ink">Top đặc trưng ảnh hưởng (Mức đóng góp toàn cục · Tập kiểm thử mô phỏng)</h3>
-                  <ul className="mt-2 space-y-2">
-                    {data.riskModelInfo.topShapFeatures.slice(0, 6).map(f => {
-                      const pct = Math.min(100, Math.round(f.normalizedWeight * 100))
-                      return (
-                        <li key={f.feature} className="space-y-1">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-medium text-ink-soft">{f.labelVi} <span className="ai-telemetry-code text-ink-muted">({f.feature})</span></span>
-                            <span className="font-semibold tabular-nums text-ink">{pct}%</span>
-                          </div>
-                          <div className="ai-telemetry-bar-track">
-                            <div className="ai-telemetry-bar-fill" style={{ width: `${Math.min(100, Math.max(4, pct * 4))}%` }} />
-                          </div>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </div>
-              )}
+              {data.riskModelInfo.topShapFeatures.length > 0 && (() => {
+                const topFeatures = data.riskModelInfo.topShapFeatures.slice(0, 6)
+                const maxWeight = Math.max(0.01, ...topFeatures.map(x => x.normalizedWeight))
+                return (
+                  <div className="mt-5">
+                    <h3 className="text-sm font-semibold text-ink">Đặc trưng ảnh hưởng chính (Tập kiểm thử mô phỏng)</h3>
+                    <ul className="mt-2 space-y-2">
+                      {topFeatures.map(f => {
+                        const pct = Math.min(100, Math.round(f.normalizedWeight * 100))
+                        const barPct = Math.min(100, Math.max(6, Math.round((f.normalizedWeight / maxWeight) * 100)))
+                        return (
+                          <li key={f.feature} className="space-y-1">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="font-medium text-ink-soft">{f.labelVi}</span>
+                              <span className="font-semibold tabular-nums text-ink">{pct}%</span>
+                            </div>
+                            <div className="ai-telemetry-bar-track">
+                              <div className="ai-telemetry-bar-fill" style={{ width: `${barPct}%` }} />
+                            </div>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </div>
+                )
+              })()}
             </section>
 
-            <section className="ui-tactile-card p-5">
+            <section className="ui-tactile-card flex h-full flex-col p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-primary">Gói A · Hybrid RAG &amp; Transfer Learning</p>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-primary">Hệ thống tra cứu tri thức</p>
                   <h2 className="mt-1 font-heading text-lg font-semibold text-ink">
-                    Multilingual Embedding &amp; ABTT RRF
+                    Tìm kiếm ngữ nghĩa đa ngôn ngữ
                   </h2>
                 </div>
                 <StatusBadge
                   tone={data.embeddingRuntime.isSemanticActive ? 'success' : 'warning'}
-                  label={data.embeddingRuntime.isSemanticActive ? 'Semantic ONNX Active' : 'Hashed Fallback'}
+                  label={data.embeddingRuntime.isSemanticActive ? 'Tìm kiếm ngữ nghĩa bật' : 'Tìm kiếm từ khóa dự phòng'}
                 />
               </div>
 
               <dl className="mt-4 grid grid-cols-2 gap-3">
-                <MetricBox label="Model Embedding" value={data.embeddingRuntime.modelId} compact />
-                <MetricBox label="Số chiều Vector" value={`${data.embeddingRuntime.dimension}-dim`} />
+                <MetricBox label="Mô hình trích xuất ngữ nghĩa" value={data.embeddingRuntime.modelId} compact />
+                <MetricBox label="Số chiều đặc trưng" value={`${data.embeddingRuntime.dimension} chiều`} />
                 <MetricBox label="Chế độ triển khai" value={data.embeddingRuntime.providerMode} />
                 <MetricBox
                   label="Tài liệu đã đánh chỉ mục"
@@ -395,7 +403,7 @@ export function AiTelemetryDashboardPage() {
                 />
               </dl>
 
-              <div className="mt-5">
+              <div className="mt-5 flex-1">
                 <h3 className="text-sm font-semibold text-ink">Phân bố theo Tính năng AI ({windowDays} ngày)</h3>
                 <div className="mt-2 space-y-2.5">
                   {data.byFeatureKind.length === 0 ? (
@@ -427,31 +435,31 @@ export function AiTelemetryDashboardPage() {
           <section className="ui-tactile-card p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="font-heading text-lg font-semibold text-ink">Lịch sử Benchmark &amp; Cổng Kiểm định Chất lượng (Eval Runs)</h2>
+                <h2 className="font-heading text-lg font-semibold text-ink">Lịch sử kiểm định chất lượng mô hình</h2>
                 <p className="mt-0.5 text-sm text-ink-muted">
-                  Kết quả định lượng so sánh mô hình mới với Baseline cũ trên tập Golden Dataset và Held-Out Test.
+                  Kết quả định lượng so sánh mô hình mới với mức cơ sở trên tập dữ liệu kiểm thử chuẩn.
                 </p>
               </div>
               <StatusBadge tone="info" label={`${data.recentEvalRuns.length} đợt đánh giá`} />
             </div>
             {data.recentEvalRuns.length === 0 ? (
-              <p className="mt-4 text-sm text-ink-muted">Chưa có bản ghi kiểm định chất lượng (benchmark) nào được lưu.</p>
+              <p className="mt-4 text-sm text-ink-muted">Chưa có bản ghi kiểm định chất lượng nào được lưu.</p>
             ) : (
               <div className="mt-4 overflow-x-auto">
                 <Table>
                   <TableHead>
                     <TableRow>
                       <TableHeaderCell>Hạng mục kiểm định</TableHeaderCell>
-                      <TableHeaderCell>Model Version</TableHeaderCell>
+                      <TableHeaderCell>Phiên bản mô hình</TableHeaderCell>
                       <TableHeaderCell>Chỉ số chính</TableHeaderCell>
-                      <TableHeaderCell>Baseline</TableHeaderCell>
+                      <TableHeaderCell>Mức cơ sở</TableHeaderCell>
                       <TableHeaderCell>Cải thiện</TableHeaderCell>
                       <TableHeaderCell>Chi tiết đa tiêu chí</TableHeaderCell>
                       <TableHeaderCell>Trạng thái</TableHeaderCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {data.recentEvalRuns.map(run => (
+                    {evalRunsPagination.paginatedItems.map(run => (
                       <TableRow key={run.id}>
                         <TableCell>
                           <div className="font-medium text-ink">{EVAL_KIND_LABELS[run.evalKind] ?? run.evalKind}</div>
@@ -475,6 +483,18 @@ export function AiTelemetryDashboardPage() {
                     ))}
                   </TableBody>
                 </Table>
+                {evalRunsPagination.showPagination && (
+                  <div className="mt-3">
+                    <Pagination
+                      page={evalRunsPagination.page}
+                      pages={evalRunsPagination.pages}
+                      total={evalRunsPagination.total}
+                      pageSize={evalRunsPagination.pageSize}
+                      onPage={evalRunsPagination.setPage}
+                      onPageSizeChange={evalRunsPagination.setPageSize}
+                    />
+                  </div>
+                )}
               </div>
             )}
           </section>
@@ -489,17 +509,17 @@ export function AiTelemetryDashboardPage() {
               <Table>
                 <TableHead>
                   <TableRow>
-                    <TableHeaderCell>Model Version</TableHeaderCell>
+                    <TableHeaderCell>Phiên bản mô hình</TableHeaderCell>
                     <TableHeaderCell>Tổng lượt</TableHeaderCell>
-                    <TableHeaderCell>Completed</TableHeaderCell>
-                    <TableHeaderCell>Fallback</TableHeaderCell>
+                    <TableHeaderCell>Hoàn tất</TableHeaderCell>
+                    <TableHeaderCell>Dự phòng</TableHeaderCell>
                     <TableHeaderCell>Tỉ lệ thành công</TableHeaderCell>
-                    <TableHeaderCell>Latency P50 / P95</TableHeaderCell>
-                    <TableHeaderCell>👍 / 👎</TableHeaderCell>
+                    <TableHeaderCell>Độ trễ P50 / P95</TableHeaderCell>
+                    <TableHeaderCell>Hài lòng / Chưa hài lòng</TableHeaderCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {data.byModelVersion.map(row => (
+                  {modelVersionPagination.paginatedItems.map(row => (
                     <TableRow key={row.modelVersion}>
                       <TableCell><span className="ai-telemetry-code font-semibold text-ink">{row.modelVersion}</span></TableCell>
                       <TableCell className="tabular-nums">{row.totalRuns}</TableCell>
@@ -514,6 +534,18 @@ export function AiTelemetryDashboardPage() {
                   ))}
                 </TableBody>
               </Table>
+              {modelVersionPagination.showPagination && (
+                <div className="mt-3">
+                  <Pagination
+                    page={modelVersionPagination.page}
+                    pages={modelVersionPagination.pages}
+                    total={modelVersionPagination.total}
+                    pageSize={modelVersionPagination.pageSize}
+                    onPage={modelVersionPagination.setPage}
+                    onPageSizeChange={modelVersionPagination.setPageSize}
+                  />
+                </div>
+              )}
             </div>
           </section>
         </>
@@ -536,22 +568,22 @@ function AiSafetyFlagsCard({ snapshot }: { snapshot?: AiSafetyFlagsSnapshot | nu
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-            AI-PMS V5.2 · Chính sách An toàn Học thuật (Chỉ đọc)
+            Chính sách An toàn Học thuật (Chỉ đọc)
           </p>
           <h2 id="ai-safety-flags-heading" className="mt-1 font-heading text-lg font-semibold text-ink">
-            Cờ An toàn AI V5.2
+            Cấu hình An toàn Học thuật AI
           </h2>
           <p className="mt-0.5 text-xs text-ink-muted">
-            Giám sát cấu hình bảo vệ chống chấm điểm tự động (5 cờ AI chấm điểm = OFF) và giữ cảnh báo rủi ro tiến độ (RiskAlert = ON).
+            Giám sát cấu hình bảo vệ chống chấm điểm tự động (5 cờ chấm điểm luôn tắt) và duy trì cảnh báo rủi ro tiến độ luôn bật.
           </p>
         </div>
         {liveFlags ? (
           <StatusBadge
             tone={allCompliant ? 'success' : 'danger'}
-            label={allCompliant ? 'Khớp chuẩn an toàn V5.2' : 'Phát hiện lệch cấu hình an toàn'}
+            label={allCompliant ? 'Đạt chuẩn an toàn học thuật' : 'Phát hiện lệch cấu hình an toàn'}
           />
         ) : (
-          <StatusBadge tone="warning" label="Chờ dữ liệu Backend" />
+          <StatusBadge tone="warning" label="Chờ dữ liệu máy chủ" />
         )}
       </div>
 
@@ -561,17 +593,17 @@ function AiSafetyFlagsCard({ snapshot }: { snapshot?: AiSafetyFlagsSnapshot | nu
           className="rounded-lg border border-status-warning-border bg-status-warning-bg px-4 py-3 text-xs text-status-warning-text space-y-1.5"
         >
           <p className="font-semibold">
-            Chờ Backend bổ sung trường safetyFlags để xác minh trực tiếp 5 cờ AI chấm điểm = OFF &amp; RiskAlert = ON
+            Chưa nhận được cấu hình cờ an toàn trực tiếp từ máy chủ để xác minh trạng thái bật/tắt.
           </p>
           <p className="text-ink-soft">
-            Trang giám sát chỉ hiển thị trạng thái ON/OFF trực tiếp khi nhận được telemetry thực từ API. Hiện chưa có dữ liệu xác minh trực tiếp từ máy chủ.
+            Trang giám sát chỉ hiển thị trạng thái thực tế khi nhận được dữ liệu xác minh từ hệ thống.
           </p>
         </div>
       ) : (
         <div className="space-y-3">
           {snapshot?.verifiedAtUtc && (
             <p className="text-xs text-ink-muted">
-              Xác minh trực tiếp từ Backend lúc: <strong>{formatDateTime(snapshot.verifiedAtUtc)}</strong>
+              Xác minh trực tiếp từ máy chủ lúc: <strong>{formatDateTime(snapshot.verifiedAtUtc)}</strong>
             </p>
           )}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -587,17 +619,18 @@ function AiSafetyFlagsCard({ snapshot }: { snapshot?: AiSafetyFlagsSnapshot | nu
                       <span className="text-xs font-semibold text-ink">{flag.labelVi || flag.key}</span>
                       <StatusBadge
                         tone={matchesExpected ? 'success' : 'danger'}
-                        label={flag.enabled ? 'ON' : 'OFF'}
+                        label={flag.enabled ? 'Đang bật' : 'Đang tắt'}
                       />
                     </div>
                     {flag.description && (
                       <p className="text-xs text-ink-muted">{flag.description}</p>
                     )}
                   </div>
-                  <p className="font-mono text-xs text-ink-muted">
-                    {flag.key}
-                    {flag.expectedEnabled != null ? ` · Chuẩn V5.2: ${flag.expectedEnabled ? 'ON' : 'OFF'}` : ''}
-                  </p>
+                  {flag.expectedEnabled != null && (
+                    <p className="text-xs text-ink-muted">
+                      Mức quy chuẩn: <strong className="text-ink-soft">{flag.expectedEnabled ? 'Bật' : 'Tắt'}</strong>
+                    </p>
+                  )}
                 </div>
               )
             })}

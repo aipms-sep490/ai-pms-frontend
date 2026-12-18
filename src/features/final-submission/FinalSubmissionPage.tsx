@@ -514,7 +514,7 @@ function FinalSubmissionWorkspace({
       </div>
     )}
     {!loading && loaded && !locked && <>
-      <section aria-label="Quy trình xác nhận bàn giao cuối kỳ" className="ui-command-hero">
+      <section aria-label="Quy trình xác nhận bàn giao cuối kỳ" className="ui-tactile-card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-5 px-6 pt-5 pb-4">
           <div className="min-w-0 flex-1 space-y-1">
             <h2 className="font-heading text-base font-bold text-ink">Lộ trình bàn giao EduNext &amp; Xác nhận phiên bản cuối</h2>
@@ -667,12 +667,14 @@ function FinalSubmissionWorkspace({
           const canUploadHere = projectStatus === 'ACTIVE' && !isPendingAnyApproval && item.status !== 'ACCEPTED' && item.status !== 'CLOSED'
           return (
             <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/55 px-4 py-3 transition-colors hover:border-[var(--studio-border-strong)]">
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className={`material-symbols-outlined text-[18px] ${selectedVerId ? 'text-status-success-text' : 'text-ink-muted'}`} aria-hidden="true">
-                    {selectedVerId ? 'check_circle' : 'radio_button_unchecked'}
-                  </span>
-                  <strong className="text-ink">{item.title}</strong>
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-col items-start gap-1">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className={`material-symbols-outlined shrink-0 text-[18px] ${selectedVerId ? 'text-status-success-text' : 'text-ink-muted'}`} aria-hidden="true">
+                      {selectedVerId ? 'check_circle' : 'radio_button_unchecked'}
+                    </span>
+                    <strong className="truncate text-ink">{item.title}</strong>
+                  </div>
                   <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${
                     isRequired
                       ? 'border-status-warning-border bg-status-warning-bg text-status-warning-text'
@@ -768,19 +770,102 @@ function FinalSubmissionWorkspace({
         )
       })()}
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(340px,0.8fr)] lg:items-stretch">
-        <section className="ui-tactile-card flex h-full flex-col p-5"><h2 className="font-heading text-base font-semibold text-ink">Bản nháp bàn giao</h2><p className="mt-1 text-sm text-ink-muted">Chọn rõ phiên bản của từng hạng mục hoặc bổ sung ghi chú gửi GVHD Chính.</p>
-          <form className="mt-4 flex flex-1 flex-col space-y-4" onSubmit={saveDraft}>
-            <label className="block text-sm font-medium text-ink-soft">Đợt bàn giao<select className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:bg-canvas disabled:text-ink-muted" value={periodId ?? ''} disabled={busy || !canPrepareDraft} onChange={event => setPeriodId(Number(event.target.value) || null)}><option value="">Chọn đợt</option>{periods.map(period => <option key={period.id} value={period.id} disabled={!period.canPrepareDraft && period.id !== draft?.projectPeriodId}>{period.name} · {displayLabel(period.status)}</option>)}</select></label>
-            <label className="block text-sm font-medium text-ink-soft">Ghi chú<textarea className="mt-1 w-full rounded-lg border border-hairline bg-card p-3 font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:bg-canvas disabled:text-ink-muted" rows={3} maxLength={10000} value={notes} disabled={busy || !canPrepareDraft} onChange={event => setNotes(event.target.value)} /></label>
-            <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm font-medium text-ink-soft">Hạng mục<select className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:bg-canvas disabled:text-ink-muted" value={selectedDeliverableId ?? ''} disabled={busy || !canPrepareDraft} onChange={event => void chooseDeliverable(Number(event.target.value))}><option value="">Chọn hạng mục</option>{deliverables.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label><label className="text-sm font-medium text-ink-soft">Phiên bản<select className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:bg-canvas disabled:text-ink-muted" value={selectedDeliverableId ? selectedVersionIds[selectedDeliverableId] ?? '' : ''} disabled={!selectedDeliverableId || loadingVersions || busy || !canPrepareDraft} onChange={event => { if (selectedDeliverableId) setSelectedVersionIds(current => ({ ...current, [selectedDeliverableId]: Number(event.target.value) })) }}><option value="">{loadingVersions ? 'Đang tải phiên bản hợp lệ…' : 'Chọn phiên bản hợp lệ'}</option>{versions.map(item => <option key={item.id} value={item.id}>v{item.versionNumber} · {item.status === 'ACCEPTED' ? 'Đã chấp nhận' : displayLabel(item.status)}</option>)}</select></label></div>
-            {Object.keys(selectedVersionIds).length > 0 && (
-              <ul className="divide-y divide-hairline rounded-xl border border-hairline text-sm">{Object.entries(selectedVersionIds).map(([deliverableId, versionId]) => <li key={deliverableId} className="flex min-h-12 flex-wrap items-center justify-between gap-3 px-3.5 py-2.5"><span className="font-medium text-ink">{deliverables.find(item => item.id === Number(deliverableId))?.title ?? 'Hạng mục sản phẩm'} · <span className="text-primary">{formatVersionBadge(versionId)}</span></span><IconActionButton icon="close" label="Bỏ khỏi bản nháp" tone="danger" size="sm" disabled={busy || !canPrepareDraft} onClick={() => setSelectedVersionIds(current => { const next = { ...current }; delete next[Number(deliverableId)]; return next })} /></li>)}</ul>
-            )}
-            {draft?.editBlockers.length ? <p className="text-sm text-status-warning-text">Không thể sửa: {draft.editBlockers.map(code => describeBlocker(code, deliverables)).join(', ')}</p> : null}
-            <div className="mt-auto pt-2"><Button type="submit" variant="secondary" disabled={busy || !periodId || !canPrepareDraft}>{draft ? 'Lưu bản nháp' : 'Tạo bản nháp'}</Button></div>
-          </form>
+        <section className="ui-tactile-card flex h-full flex-col p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-heading text-base font-semibold text-ink">Bản nháp bàn giao</h2>
+              <p className="mt-1 text-sm text-ink-muted">Chọn rõ phiên bản của từng hạng mục hoặc bổ sung ghi chú gửi GVHD Chính.</p>
+            </div>
+            {!canPrepareDraft && <StatusBadge tone="neutral" label="Chỉ xem" />}
+          </div>
+          {canPrepareDraft ? (
+            <form className="mt-4 flex flex-1 flex-col space-y-4" onSubmit={saveDraft}>
+              <label className="block text-sm font-medium text-ink-soft">Đợt bàn giao<select className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" value={periodId ?? ''} disabled={busy} onChange={event => setPeriodId(Number(event.target.value) || null)}><option value="">Chọn đợt</option>{periods.map(period => <option key={period.id} value={period.id} disabled={!period.canPrepareDraft && period.id !== draft?.projectPeriodId}>{period.name} · {displayLabel(period.status)}</option>)}</select></label>
+              <label className="block text-sm font-medium text-ink-soft">Ghi chú<textarea className="mt-1 w-full rounded-lg border border-hairline bg-card p-3 font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" rows={3} maxLength={10000} value={notes} disabled={busy} onChange={event => setNotes(event.target.value)} /></label>
+              <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm font-medium text-ink-soft">Hạng mục<select className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" value={selectedDeliverableId ?? ''} disabled={busy} onChange={event => void chooseDeliverable(Number(event.target.value))}><option value="">Chọn hạng mục</option>{deliverables.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label><label className="text-sm font-medium text-ink-soft">Phiên bản<select className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" value={selectedDeliverableId ? selectedVersionIds[selectedDeliverableId] ?? '' : ''} disabled={!selectedDeliverableId || loadingVersions || busy} onChange={event => { if (selectedDeliverableId) setSelectedVersionIds(current => ({ ...current, [selectedDeliverableId]: Number(event.target.value) })) }}><option value="">{loadingVersions ? 'Đang tải phiên bản hợp lệ…' : 'Chọn phiên bản hợp lệ'}</option>{versions.map(item => <option key={item.id} value={item.id}>v{item.versionNumber} · {item.status === 'ACCEPTED' ? 'Đã chấp nhận' : displayLabel(item.status)}</option>)}</select></label></div>
+              {Object.keys(selectedVersionIds).length > 0 && (
+                <ul className="divide-y divide-hairline rounded-xl border border-hairline text-sm">{Object.entries(selectedVersionIds).map(([deliverableId, versionId]) => <li key={deliverableId} className="flex min-h-12 flex-wrap items-center justify-between gap-3 px-3.5 py-2.5"><span className="font-medium text-ink">{deliverables.find(item => item.id === Number(deliverableId))?.title ?? 'Hạng mục sản phẩm'} · <span className="text-primary">{formatVersionBadge(versionId)}</span></span><IconActionButton icon="close" label="Bỏ khỏi bản nháp" tone="danger" size="sm" disabled={busy} onClick={() => setSelectedVersionIds(current => { const next = { ...current }; delete next[Number(deliverableId)]; return next })} /></li>)}</ul>
+              )}
+              {draft?.editBlockers.length ? <p className="text-sm text-status-warning-text">Không thể sửa: {draft.editBlockers.map(code => describeBlocker(code, deliverables)).join(', ')}</p> : null}
+              <div className="mt-auto pt-2"><Button type="submit" variant="secondary" disabled={busy || !periodId}>{draft ? 'Lưu bản nháp' : 'Tạo bản nháp'}</Button></div>
+            </form>
+          ) : (
+            <div className="mt-4 flex flex-1 flex-col space-y-3 text-sm">
+              <dl className="grid gap-2.5 rounded-xl border border-hairline bg-canvas p-3.5 text-xs sm:grid-cols-2">
+                <div>
+                  <dt className="font-medium text-ink-muted">Đợt bàn giao</dt>
+                  <dd className="mt-0.5 font-semibold text-ink">{periods.find(p => p.id === periodId)?.name ?? 'Chưa chọn đợt'}</dd>
+                </div>
+                <div>
+                  <dt className="font-medium text-ink-muted">Hạng mục đã gắn</dt>
+                  <dd className="mt-0.5 font-semibold text-ink">{Object.keys(selectedVersionIds).length} hạng mục</dd>
+                </div>
+                {notes.trim() && (
+                  <div className="sm:col-span-2">
+                    <dt className="font-medium text-ink-muted">Ghi chú</dt>
+                    <dd className="mt-0.5 whitespace-pre-wrap text-ink-soft">{notes}</dd>
+                  </div>
+                )}
+              </dl>
+              {Object.keys(selectedVersionIds).length > 0 && (
+                <ul className="divide-y divide-hairline rounded-xl border border-hairline text-sm">
+                  {Object.entries(selectedVersionIds).map(([deliverableId, versionId]) => (
+                    <li key={deliverableId} className="flex min-h-11 flex-wrap items-center justify-between gap-2 px-3.5 py-2">
+                      <span className="font-medium text-ink">{deliverables.find(item => item.id === Number(deliverableId))?.title ?? 'Hạng mục sản phẩm'}</span>
+                      <span className="ui-code-pill">{formatVersionBadge(versionId)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {draft?.editBlockers.length ? (
+                <p className="text-xs text-status-warning-text">Chưa thể chỉnh sửa bản nháp: {draft.editBlockers.map(code => describeBlocker(code, deliverables)).join(', ')}</p>
+              ) : (
+                <p className="mt-auto text-xs text-ink-muted">Bản nháp đang ở chế độ chỉ đọc do trạng thái đồ án hoặc phân quyền hiện tại.</p>
+              )}
+            </div>
+          )}
         </section>
-        {(checklist || lockStatus) && <section className="ui-tactile-card flex h-full flex-col p-5"><h2 className="font-heading text-base font-semibold text-ink">Kiểm tra trước khi gửi xác nhận</h2><p className="mt-1 text-sm text-ink-muted">Hạn: {checklist?.deadline ? formatDate(checklist.deadline) : 'Chưa có'}</p>{checklist && checklist.items.length > 0 && <ul className="mt-3 divide-y divide-hairline rounded-xl border border-hairline text-sm">{checklist.items.map(item => <li key={item.deliverableId} className="flex min-h-12 items-center justify-between gap-2 px-3.5 py-2.5"><span className="flex items-center gap-2"><span className={`material-symbols-outlined text-[18px] ${item.isComplete ? 'text-status-success-text' : 'text-ink-muted'}`} aria-hidden="true">{item.isComplete ? 'check_circle' : 'radio_button_unchecked'}</span><span>{item.title}</span></span><span className="ui-code-pill">{formatVersionBadge(item.selectedVersionId, item.selectedVersionNumber)}</span></li>)}</ul>}<div id="final-submission-blockers" className="mt-4"><ActionVerdict actions={[{ code: 'SUBMIT_FINAL_PACKAGE', allowed: canSubmit, reasons: submissionReasons }]} actionCode="SUBMIT_FINAL_PACKAGE" status="ready" okLabel="Đủ điều kiện gửi xác nhận phiên bản cuối" blockedLabel="Chưa đủ điều kiện gửi xác nhận" /></div><label className="mt-4 flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} disabled={!canSubmit || busy} onChange={event => setConfirmed(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-line-strong text-primary focus:ring-primary" /><span>Tôi xác nhận đã hoàn tất hạng mục bàn giao cuối kỳ và gửi xác nhận phiên bản cuối để nộp lên EduNext.</span></label><div className="mt-auto pt-4"><Button type="button" aria-describedby={!canSubmit && mergedBlockerCodes.length > 0 ? "final-submission-blockers" : undefined} disabled={!canSubmit || !confirmed || busy || !effectiveDraftToken} onClick={() => void handleRequestTwoStepLock()}>{busy ? 'Đang gửi xác nhận…' : 'Gửi xác nhận phiên bản cuối'}</Button></div></section>}
+        {(checklist || lockStatus) && (
+          <section className="ui-tactile-card flex h-full flex-col p-5">
+            <h2 className="font-heading text-base font-semibold text-ink">Kiểm tra trước khi gửi xác nhận</h2>
+            <p className="mt-1 text-sm text-ink-muted">Hạn: {checklist?.deadline ? formatDate(checklist.deadline) : 'Chưa có'}</p>
+            {checklist && checklist.items.length > 0 && (
+              <ul className="mt-3 divide-y divide-hairline rounded-xl border border-hairline text-sm">
+                {checklist.items.map(item => (
+                  <li key={item.deliverableId} className="flex min-h-12 items-center justify-between gap-2 px-3.5 py-2.5">
+                    <span className="flex items-center gap-2">
+                      <span className={`material-symbols-outlined text-[18px] ${item.isComplete ? 'text-status-success-text' : 'text-ink-muted'}`} aria-hidden="true">
+                        {item.isComplete ? 'check_circle' : 'radio_button_unchecked'}
+                      </span>
+                      <span>{item.title}</span>
+                    </span>
+                    <span className="ui-code-pill">{formatVersionBadge(item.selectedVersionId, item.selectedVersionNumber)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div id="final-submission-blockers" className="mt-4">
+              <ActionVerdict actions={[{ code: 'SUBMIT_FINAL_PACKAGE', allowed: canSubmit, reasons: submissionReasons }]} actionCode="SUBMIT_FINAL_PACKAGE" status="ready" okLabel="Đủ điều kiện gửi xác nhận phiên bản cuối" blockedLabel="Chưa đủ điều kiện gửi xác nhận" />
+            </div>
+            {canSubmit ? (
+              <>
+                <label className="mt-4 flex items-start gap-2 text-sm">
+                  <input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-line-strong text-primary focus:ring-primary" />
+                  <span>Tôi xác nhận đã hoàn tất hạng mục bàn giao cuối kỳ và gửi xác nhận phiên bản cuối để nộp lên EduNext.</span>
+                </label>
+                <div className="mt-auto pt-4">
+                  <Button type="button" disabled={!confirmed || busy || !effectiveDraftToken} onClick={() => void handleRequestTwoStepLock()}>
+                    {busy ? 'Đang gửi xác nhận…' : 'Gửi xác nhận phiên bản cuối'}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <p className="mt-auto pt-4 text-xs text-ink-muted">
+                Nút gửi xác nhận phiên bản cuối sẽ mở tự động ngay khi đáp ứng đủ các điều kiện ở trên.
+              </p>
+            )}
+          </section>
+        )}
       </div>
       <SubmissionPreflightPanel projectId={projectId} target="FINAL_SUBMISSION" />
     </>}

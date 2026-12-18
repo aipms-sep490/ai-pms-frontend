@@ -345,33 +345,32 @@ export function AdminUserDetailPage() {
 
       {state === 'ready' && user && (
         <>
-          <header className="ui-command-hero px-5 py-5 sm:px-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="admin-user-identity">
+          <header className="ui-canvas-header">
+            <div className="ui-canvas-header__left">
+              <BackLink className="workspace-back-inline w-fit" fallback={returnTo}>
+                <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                <span>Danh sách tài khoản</span>
+              </BackLink>
+              <div className="admin-user-identity mt-1">
                 <Avatar name={user.fullName} size="lg" />
-                <div className="space-y-1">
-                  <div className="workspace-context">
-                    <BackLink className="workspace-back-inline" fallback={returnTo}>
-                      <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                      <span>Danh sách tài khoản</span>
-                    </BackLink>
-                    <span className="workspace-context-sep" aria-hidden="true" />
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h1 id="admin-user-title" className="ui-canvas-header__title">{user.fullName}</h1>
                     <span className="ui-code-pill">{user.studentCode || user.employeeCode || 'Hồ sơ tài khoản'}</span>
                   </div>
-                  <h1 id="admin-user-title" className="font-heading text-2xl font-bold tracking-tight text-ink">{user.fullName}</h1>
-                  <p className="text-sm text-ink-soft">{user.email}</p>
+                  <p className="m-0 text-sm text-ink-muted">{user.email}</p>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {user.roles.map(role => (
-                  <StatusBadge
-                    key={role}
-                    tone="neutral"
-                    label={role === 'LECTURER' ? 'Giảng viên' : role === 'EVALUATOR' ? 'Người chấm' : displayLabel(role)}
-                  />
-                ))}
-                <StatusBadge tone={userStatusTone[user.status]} label={displayLabel(user.status)} />
-              </div>
+            </div>
+            <div className="ui-canvas-header__actions">
+              {user.roles.map(role => (
+                <StatusBadge
+                  key={role}
+                  tone="neutral"
+                  label={displayLabel(role)}
+                />
+              ))}
+              <StatusBadge tone={userStatusTone[user.status]} label={displayLabel(user.status)} />
             </div>
           </header>
 
@@ -426,7 +425,7 @@ export function AdminUserDetailPage() {
               />
             </div>
 
-            <section className="admin-panel admin-academic-profile" aria-labelledby="admin-academic-title">
+            <section className="admin-panel admin-academic-profile lg:col-span-2" aria-labelledby="admin-academic-title">
               <div className="admin-panel-heading">
                 <div>
                   <h2 id="admin-academic-title">Phạm vi học thuật</h2>
@@ -493,11 +492,14 @@ export function AdminUserDetailPage() {
       {confirmationDialog}
 
       {lockModal && user && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="lock-obligations-title">
-          <div className="w-full max-w-2xl rounded-[20px] border border-[var(--studio-border)] bg-card p-6 shadow-xl space-y-4">
-            <h2 id="lock-obligations-title" className="text-lg font-bold text-ink">
-              {lockModal.action === 'block' ? 'Khóa tài khoản' : 'Vô hiệu hóa tài khoản'}: {user.fullName}
-            </h2>
+        <Modal
+          open
+          className="max-w-2xl"
+          title={`${lockModal.action === 'block' ? 'Khóa tài khoản' : 'Vô hiệu hóa tài khoản'}: ${user.fullName}`}
+          busy={lockModal.submitting}
+          onClose={() => setLockModal(null)}
+        >
+          <div className="space-y-4">
             {lockModal.loading ? (
               <p className="text-sm text-ink-muted">Đang quét các vai trò và phân công đang hoạt động…</p>
             ) : (
@@ -522,7 +524,7 @@ export function AdminUserDetailPage() {
                         ...lockModal.obligations.evaluationsAndAppeals,
                       ].map((item, idx) => (
                         <p key={`${item.category}-${item.entityId}-${idx}`} className="py-0.5 text-ink-soft">
-                          <strong>{item.projectCode ?? `#${item.entityId}`}</strong> · {item.roleOrScope} ({item.status}){item.departmentName ? ` — ${item.departmentName}` : ''}
+                          <strong>{item.projectCode ?? `#${item.entityId}`}</strong> · {displayLabel(item.roleOrScope)} ({displayLabel(item.status)}){item.departmentName ? ` — ${item.departmentName}` : ''}
                         </p>
                       ))}
                     </div>
@@ -565,7 +567,7 @@ export function AdminUserDetailPage() {
               </Button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {editUserModal && user && (
@@ -647,13 +649,18 @@ export function AdminUserDetailPage() {
       )}
 
       {tempPasswordModal && user && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="temp-password-title">
-          <div className="w-full max-w-lg rounded-[20px] border border-[var(--studio-border)] bg-card p-6 shadow-xl space-y-4">
-            <h2 id="temp-password-title" className="text-lg font-bold text-ink">Cấp mật khẩu tạm cho {user.fullName}</h2>
+        <Modal
+          open
+          className="max-w-lg"
+          title={`Cấp mật khẩu tạm cho ${user.fullName}`}
+          busy={tempPasswordModal.submitting}
+          onClose={() => setTempPasswordModal(null)}
+        >
+          <div className="space-y-4">
             {!tempPasswordModal.result ? (
               <form className="space-y-4" onSubmit={e => void submitTemporaryPassword(e)}>
                 <p className="text-sm text-ink-soft">
-                  Hệ thống sẽ sinh mật khẩu tạm mạnh (12 ký tự), đặt cờ bắt buộc đổi mật khẩu ở lần đăng nhập kế tiếp, mở khóa lockout 15 phút và thu hồi toàn bộ phiên đăng nhập cũ.
+                  Hệ thống sẽ sinh mật khẩu tạm mạnh (12 ký tự), đặt yêu cầu đổi mật khẩu ở lần đăng nhập kế tiếp, mở khóa tạm thời 15 phút và thu hồi toàn bộ phiên đăng nhập cũ.
                 </p>
                 <label className="block text-sm font-medium text-ink-soft">
                   Lý do cấp mật khẩu tạm (tùy chọn)
@@ -696,7 +703,7 @@ export function AdminUserDetailPage() {
               </div>
             )}
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

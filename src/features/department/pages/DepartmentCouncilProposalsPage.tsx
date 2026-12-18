@@ -1,11 +1,14 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
+import { displayLabel } from '../../../components/ui/display-label'
 import { EntitySearchSelect, type EntitySearchOption } from '../../../components/ui/EntitySearchSelect'
 import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { InlineAlert } from '../../../components/ui/InlineAlert'
+import { Pagination } from '../../../components/ui/Pagination'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { Modal } from '../../../components/ui/Modal'
 import { DateTimePicker } from '../../../components/ui/DateTimePicker'
+import { useClientPagination } from '../../../components/ui/useClientPagination'
 import { AcademicWorkflowContext } from '../../../app/context'
 import { httpGet } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
@@ -207,7 +210,7 @@ export function DepartmentCouncilProposalsPage() {
           primaryLabel: `${p.code} — ${displayTitle.shortTitle}`,
           secondaryLabel: [
             p.teamName ? `Nhóm: ${p.teamName}` : null,
-            `Trạng thái: ${p.status}`,
+            `Trạng thái: ${displayLabel(p.status)}`,
             displayTitle.subtitle ? p.title : null,
           ].filter(Boolean).join(' · '),
           badgeLabel: eligibilityBadgeLabel[bucket],
@@ -225,10 +228,12 @@ export function DepartmentCouncilProposalsPage() {
           p.teamName ? `Nhóm: ${p.teamName}` : null,
           displayTitle.subtitle ? p.title : (!p.teamName ? `Đồ án #${p.id}` : null),
         ].filter(Boolean).join(' · '),
-        badgeLabel: p.status,
+        badgeLabel: displayLabel(p.status),
       }
     })
   }, [projects])
+
+  const proposalsPager = useClientPagination(proposals, 10)
 
   const buildLecturerLoader = useCallback((proposal: CouncilProposalDto) => {
     const existingMemberIds = new Set(proposal.members.map((m) => m.lecturerUserId))
@@ -252,7 +257,7 @@ export function DepartmentCouncilProposalsPage() {
           primaryLabel: sup.fullName,
           secondaryLabel: [sup.departmentName, expertiseText].filter(Boolean).join(' · ') || `GV #${sup.userId}`,
           conflictReason: isCoi
-            ? 'Xung đột COI D17: GVHD/Cố vấn của đồ án trong hội đồng'
+            ? 'Xung đột lợi ích: GVHD/Cố vấn của đồ án trong hội đồng'
             : isAlreadyMember
               ? 'Đã là thành viên của hội đồng này'
               : null,
@@ -507,7 +512,7 @@ export function DepartmentCouncilProposalsPage() {
     e.preventDefault()
     const targetId = Number(archiveProjectId || 0)
     if (!targetId) {
-      setFeedback({ tone: 'error', text: 'Vui lòng chọn đồ án cần Đóng Lưu trữ (ARCHIVED).' })
+      setFeedback({ tone: 'error', text: 'Vui lòng chọn đồ án cần Đóng lưu trữ.' })
       return
     }
     setBusy(true)
@@ -516,7 +521,7 @@ export function DepartmentCouncilProposalsPage() {
       const archived = await archiveProject(targetId, archiveReason.trim() || null)
       setFeedback({
         tone: 'success',
-        text: `Đã Đóng Lưu trữ (ARCHIVED) thành công cho đồ án ${archived.code || archiveProjectOption?.primaryLabel || `#${targetId}`}.`,
+        text: `Đã Đóng lưu trữ thành công cho đồ án ${archived.code || archiveProjectOption?.primaryLabel || `#${targetId}`}.`,
       })
       setArchiveProjectId(null)
       setArchiveProjectOption(null)
@@ -602,7 +607,7 @@ export function DepartmentCouncilProposalsPage() {
                     value={semesterId}
                     onChange={(e) => setSemesterId(e.target.value)}
                     className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
-                    placeholder="VD: 60004"
+                    placeholder="Nhập mã số học kỳ"
                   />
                 )}
               </label>
@@ -628,9 +633,9 @@ export function DepartmentCouncilProposalsPage() {
                   className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
                 >
                   <option value="ALL">Tất cả đồ án ({projects.length})</option>
-                  <option value="ELIGIBLE">Đủ điều kiện (ELIGIBLE)</option>
-                  <option value="CONDITIONAL">Có điều kiện / Đợt 2 (CONDITIONAL)</option>
-                  <option value="EARLY_DRAFT">Dự thảo sớm (EARLY_DRAFT)</option>
+                  <option value="ELIGIBLE">Đủ điều kiện bảo vệ</option>
+                  <option value="CONDITIONAL">Có điều kiện / Đợt 2</option>
+                  <option value="EARLY_DRAFT">Dự thảo sớm</option>
                 </select>
               </label>
 
@@ -678,7 +683,7 @@ export function DepartmentCouncilProposalsPage() {
 
             {proposals.length > 0 ? (
               <div className="space-y-4">
-                {proposals.map((p) => {
+                {proposalsPager.paginatedItems.map((p) => {
                   const memberInput = memberInputByProposal[p.id] ?? { lecturerUserId: null, option: null, roleCode: 'MEMBER' }
                   const projectInput = projectInputByProposal[p.id] ?? { projectId: null, option: null, slotOrder: '' }
                   const assignedProjectIdSet = new Set(p.projects.map((pr) => pr.projectId))
@@ -754,7 +759,7 @@ export function DepartmentCouncilProposalsPage() {
                                   [p.id]: { ...memberInput, lecturerUserId: val, option: opt },
                                 }))
                               }
-                              placeholder="Tìm giảng viên theo tên hoặc bộ môn (tự kiểm tra COI D17)…"
+                              placeholder="Tìm giảng viên theo tên hoặc bộ môn (tự kiểm tra xung đột lợi ích)…"
                               emptyText="Không tìm thấy giảng viên phù hợp."
                             />
                           </div>
@@ -850,6 +855,16 @@ export function DepartmentCouncilProposalsPage() {
                     </div>
                   )
                 })}
+                {proposalsPager.showPagination && (
+                  <Pagination
+                    page={proposalsPager.page}
+                    pages={proposalsPager.pages}
+                    total={proposalsPager.total}
+                    pageSize={proposalsPager.pageSize}
+                    onPage={proposalsPager.setPage}
+                    onPageSizeChange={proposalsPager.setPageSize}
+                  />
+                )}
               </div>
             ) : (
               <p className="text-sm text-ink-muted">Chưa có đề xuất Hội đồng nào cho học kỳ này.</p>
@@ -987,7 +1002,7 @@ export function DepartmentCouncilProposalsPage() {
           </section>
 
           <section className="ui-tactile-card p-6 space-y-4">
-            <h2 className="font-heading text-base font-bold text-ink">Đóng Lưu trữ Đồ án (ARCHIVED)</h2>
+            <h2 className="font-heading text-base font-bold text-ink">Đóng lưu trữ Đồ án</h2>
             <p className="text-sm text-ink-muted">
               Khóa lưu trữ vĩnh viễn hồ sơ đồ án sau khi hoàn tất bảo vệ và bàn giao cuối kỳ. Mọi thao tác đóng lưu trữ được ghi nhật ký kiểm toán.
             </p>
@@ -1021,7 +1036,7 @@ export function DepartmentCouncilProposalsPage() {
                   disabled={busy || !archiveProjectId}
                   className="min-h-11 rounded-lg border border-primary bg-primary-subtle px-5 text-sm font-semibold text-primary hover:bg-primary/15 disabled:opacity-50"
                 >
-                  Đóng lưu trữ (ARCHIVED)
+                  Đóng lưu trữ đồ án
                 </button>
               </div>
             </form>

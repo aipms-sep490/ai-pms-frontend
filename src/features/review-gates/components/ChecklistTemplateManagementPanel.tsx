@@ -18,7 +18,7 @@ import {
 } from '../api/project-checklists-api'
 
 const TRACK_SCOPE_LABELS: Record<string, string> = {
-  COMMON: 'Chung cả đồ án',
+  COMMON: 'Chung toàn nhóm',
   IT: 'Chuyên ngành CNTT',
   MKT: 'Chuyên ngành Marketing',
   INTEGRATION: 'Tích hợp liên ngành',
@@ -242,10 +242,10 @@ export function ChecklistTemplateManagementPanel({
           items: validItems,
         })
         cancelEdit()
-        setNotice(`Đã cập nhật mẫu Bảng kiểm Master "${updated.name}" (${updated.code}).`)
+        setNotice(`Đã cập nhật mẫu Bảng kiểm chuẩn "${updated.name}" (${updated.code}).`)
         await load()
       } catch (reason) {
-        setError(humanizeHttpError(reason, 'Không thể cập nhật mẫu Bảng kiểm Master.'))
+        setError(humanizeHttpError(reason, 'Không thể cập nhật mẫu Bảng kiểm chuẩn.'))
       } finally {
         setBusy(false)
       }
@@ -253,7 +253,7 @@ export function ChecklistTemplateManagementPanel({
     }
 
     if (!semesterId || !leadDepartmentId) {
-      setError('Cần chọn học kỳ và phạm vi Bộ môn chủ trì hợp lệ để tạo mẫu Bảng kiểm Master.')
+      setError('Cần chọn học kỳ và phạm vi Bộ môn chủ trì hợp lệ để tạo mẫu Bảng kiểm chuẩn.')
       return
     }
     setBusy(true)
@@ -265,14 +265,14 @@ export function ChecklistTemplateManagementPanel({
         academicSemesterId: semesterId,
         trackCode,
         code,
-        name: name.trim() || `Bảng kiểm Master ${gatePrefix} (${displayLabel(trackCode)})`,
+        name: name.trim() || `Bảng kiểm chuẩn ${gatePrefix} (${displayLabel(trackCode)})`,
         leadDepartmentId,
         items: validItems,
       })
-      setNotice(`Đã tạo mẫu Bảng kiểm Master "${created.name}" (${created.code}) ở trạng thái Bản nháp.`)
+      setNotice(`Đã tạo mẫu Bảng kiểm chuẩn "${created.name}" (${created.code}) ở trạng thái Bản nháp.`)
       await load()
     } catch (reason) {
-      setError(humanizeHttpError(reason, 'Không thể tạo mẫu Bảng kiểm Master.'))
+      setError(humanizeHttpError(reason, 'Không thể tạo mẫu Bảng kiểm chuẩn.'))
     } finally {
       setBusy(false)
     }
@@ -292,7 +292,7 @@ export function ChecklistTemplateManagementPanel({
       await load()
     } catch (reason) {
       setDeleteTarget(null)
-      setError(humanizeHttpError(reason, 'Không thể xóa mẫu Bảng kiểm Master.'))
+      setError(humanizeHttpError(reason, 'Không thể xóa mẫu Bảng kiểm chuẩn.'))
     } finally {
       setBusy(false)
     }
@@ -553,7 +553,7 @@ export function ChecklistTemplateManagementPanel({
                       }))
                     }}
                   >
-                    <option value="COMMON">Chung cả đồ án</option>
+                    <option value="COMMON">Chung toàn nhóm</option>
                     <option value="IT">Chuyên ngành CNTT</option>
                     <option value="MKT">Chuyên ngành Marketing</option>
                     <option value="INTEGRATION">Tích hợp liên ngành</option>

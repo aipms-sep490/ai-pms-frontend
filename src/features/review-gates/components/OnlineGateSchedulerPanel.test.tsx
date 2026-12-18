@@ -97,14 +97,14 @@ describe('OnlineGateSchedulerPanel', () => {
       </MemoryRouter>,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /Tự động xếp lịch Online G1/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Tự động xếp lịch Chặng 1/i }))
 
-    await waitFor(() => expect(screen.getByText(/Kết quả xem trước lịch họp Online/i)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/Kết quả xem trước lịch họp trực tuyến/i)).toBeTruthy())
     expect(screen.getByText(/Chưa phân công đủ 2 giảng viên phản biện đang hoạt động/i)).toBeTruthy()
     expect(screen.getAllByText(/TS\. Nguyễn A/).length).toBeGreaterThanOrEqual(1)
 
     // Must confirm partial before applying when unscheduledCount > 0
-    const applyBtn = screen.getByRole('button', { name: /Duyệt & Công bố 1 phiên họp Online/i }) as HTMLButtonElement
+    const applyBtn = screen.getByRole('button', { name: /Duyệt & Công bố 1 phiên họp trực tuyến/i }) as HTMLButtonElement
     expect(applyBtn.disabled).toBe(true)
     fireEvent.click(screen.getByRole('checkbox', { name: /Tôi xác nhận công bố 1 nhóm đã xếp/i }))
     expect(applyBtn.disabled).toBe(false)
@@ -114,6 +114,6 @@ describe('OnlineGateSchedulerPanel', () => {
       gateSequence: 1,
       concurrencyToken: 'tok-123',
     })))
-    await waitFor(() => expect(screen.getByText(/Đã công bố thành công 1 phiên họp Online LiveKit/i)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/Đã công bố thành công 1 phiên họp trực tuyến cho Chặng 1/i)).toBeTruthy())
   })
 })

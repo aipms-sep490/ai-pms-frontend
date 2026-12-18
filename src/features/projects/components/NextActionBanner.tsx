@@ -193,7 +193,7 @@ export function NextActionBanner({
 
           <div className="text-right text-xs text-ink-muted sm:shrink-0">
             <div>
-              Hạn cổng:{' '}
+              Hạn Chặng:{' '}
               <strong className="text-ink">
                 {activeGate.windowEnd ? dateLabel(activeGate.windowEnd) : 'Theo tiến độ kỳ'}
               </strong>
@@ -273,7 +273,7 @@ export function NextActionBanner({
                     check_circle
                   </span>
                   <p>
-                    Nhóm đã hoàn thành toàn bộ yêu cầu chất lượng của cổng <strong className="text-ink">{activeGate.code}</strong>. Điểm số và nhận xét đã được lưu vào hồ sơ đồ án.
+                    Nhóm đã hoàn thành toàn bộ yêu cầu chất lượng của Chặng <strong className="text-ink">{activeGate.code}</strong>. Điểm số và nhận xét đã được lưu vào hồ sơ đồ án.
                   </p>
                 </div>
               ) : (
@@ -357,7 +357,7 @@ export function NextActionBanner({
               to="/project/timeline"
               className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-hairline bg-card px-3 py-1.5 text-xs font-semibold text-ink-soft shadow-2xs transition-colors hover:border-primary hover:bg-primary-subtle hover:text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1"
             >
-              <span>Xem Dòng thời gian Cổng</span>
+              <span>Xem Dòng thời gian Chặng</span>
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                 open_in_new
               </span>

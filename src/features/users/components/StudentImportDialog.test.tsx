@@ -191,7 +191,7 @@ it('allows DEPARTMENT_STAFF and locks departmentId to the Staff actor department
   const deptSelect = screen.getByLabelText('Bộ môn') as HTMLSelectElement
   expect(deptSelect.value).toBe('5')
   expect(deptSelect.disabled).toBe(true)
-  expect(screen.getByText(/V5-POL-03/)).toBeTruthy()
+  expect(screen.getByText(/Phạm vi Bộ môn được cố định theo đơn vị bạn phụ trách/)).toBeTruthy()
 
   await preview()
   expect(mocks.previewStudentImport).toHaveBeenCalledWith(file, 7, 'staff-token', expect.any(AbortSignal))

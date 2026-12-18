@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useInRouterContext, useSearchParams } from 'react-router-dom'
 import { AcademicWorkflowContext } from '../../../app/context/academic-workflow-context'
+import { displayLabel } from '../../../components/ui/display-label'
 import { formatVnDate } from '../../../components/ui/format'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { WorkspaceTabs } from '../../../components/ui/WorkspaceTabs'
@@ -115,7 +116,7 @@ function AcademicBlueprintManagementInner({
     <WorkspacePage
       size="wide"
       eyebrow="Cấu hình học vụ"
-      title="Khung kế hoạch học vụ (AcademicBlueprint)"
+      title="Khung kế hoạch học vụ"
       description="Thiết lập khung kế hoạch mẫu 4 tháng cho từng loại đồ án, đồng duyệt liên khoa và tự khởi tạo lịch Chặng, cột mốc khi đồ án bắt đầu."
     >
       <div className="space-y-5">
@@ -123,7 +124,7 @@ function AcademicBlueprintManagementInner({
           <label className="space-y-1">
             <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">Học kỳ cấu hình</span>
             <select
-              aria-label="Chọn học kỳ cấu hình Blueprint"
+              aria-label="Chọn học kỳ cấu hình khung kế hoạch"
               className="block min-h-11 min-w-64 rounded-lg border border-hairline bg-canvas px-3 text-sm font-semibold text-ink"
               value={selectedSemesterId || ''}
               onChange={e => setSelectedSemesterId(Number(e.target.value))}
@@ -131,7 +132,7 @@ function AcademicBlueprintManagementInner({
               {semesters.length === 0 && <option value="">Đang tải học kỳ…</option>}
               {semesters.map(s => (
                 <option key={s.id} value={s.id}>
-                  {s.name} ({s.code}) · {s.status}
+                  {s.name} ({s.code}) · {displayLabel(s.status)}
                 </option>
               ))}
             </select>
@@ -144,11 +145,11 @@ function AcademicBlueprintManagementInner({
         </section>
 
         <WorkspaceTabs
-          ariaLabel="Chế độ cấu hình Blueprint và Lịch làm việc"
+          ariaLabel="Chế độ cấu hình Khung kế hoạch và Lịch làm việc"
           activeId={activeTab}
           onChange={id => setActiveTab(id)}
           tabs={[
-            { id: 'blueprints' as const, label: 'AcademicBlueprint theo Track', icon: 'architecture' },
+            { id: 'blueprints' as const, label: 'Khung kế hoạch theo lộ trình', icon: 'architecture' },
             { id: 'calendar' as const, label: 'Lịch làm việc & Ngày lễ', icon: 'calendar_month' },
           ]}
         />
@@ -177,13 +178,13 @@ function AcademicBlueprintManagementInner({
                   {periods.length === 0 && <option value="">Chưa có kỳ đồ án nào trong học kỳ này</option>}
                   {periods.map(p => (
                     <option key={p.id} value={p.id}>
-                      {p.name} ({p.periodType} · {p.status})
+                      {p.name} ({displayLabel(p.periodType)} · {displayLabel(p.status)})
                     </option>
                   ))}
                 </select>
               </label>
               <p className="text-xs text-ink-muted">
-                Lưu ý: Cả giai đoạn <strong>Đăng ký (REGISTRATION)</strong> và <strong>Thực hiện (EXECUTION)</strong> đều cần được cấu hình Lịch làm việc &amp; Ngày nghỉ lễ Việt Nam trước khi kích hoạt đợt Đăng ký.
+                Lưu ý: Cả giai đoạn <strong>Đăng ký</strong> và <strong>Thực hiện đồ án</strong> đều cần được cấu hình Lịch làm việc &amp; Ngày nghỉ lễ Việt Nam trước khi kích hoạt đợt Đăng ký.
               </p>
             </div>
             {selectedPeriodId > 0 ? (
@@ -195,7 +196,7 @@ function AcademicBlueprintManagementInner({
               />
             ) : (
               <p className="rounded-xl border border-hairline bg-card p-4 text-sm text-ink-muted">
-                Hãy tạo cả giai đoạn <strong>Đăng ký (REGISTRATION)</strong> và <strong>Thực hiện (EXECUTION)</strong> trong học kỳ, sau đó cấu hình Lịch làm việc &amp; nạp ngày nghỉ lễ Việt Nam 2025–2030 cho từng giai đoạn.
+                Hãy tạo cả giai đoạn <strong>Đăng ký</strong> và <strong>Thực hiện đồ án</strong> trong học kỳ, sau đó cấu hình Lịch làm việc &amp; nạp ngày nghỉ lễ Việt Nam 2025–2030 cho từng giai đoạn.
               </p>
             )}
           </div>

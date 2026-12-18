@@ -123,7 +123,7 @@ export function ExternalPortalsConfigSection({
       if (adminOrgDefaultMode && err instanceof HttpError && err.status === 403) {
         setFeedback({
           tone: 'warning',
-          text: 'Máy chủ hiện tại chưa mở quyền ADMIN cấu hình Cổng mặc định toàn trường (HTTP 403). Biểu mẫu đã gửi đúng phạm vi mặc định toàn trường (departmentId = null) và sẽ tự động hoạt động khi BE-W4-01 được triển khai.',
+          text: 'Tài khoản hiện tại chưa được cấp quyền cấu hình cổng mặc định toàn trường. Vui lòng liên hệ quản trị hệ thống.',
         })
       } else {
         setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể lưu cấu hình cổng trường.') })
@@ -178,7 +178,7 @@ export function ExternalPortalsConfigSection({
                 value={semesterId}
                 onChange={(e) => setSemesterId(e.target.value)}
                 className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
-                placeholder="Nhập mã số học kỳ (VD: 60004)"
+                placeholder="Nhập mã số học kỳ"
                 required
               />
             )}
@@ -342,8 +342,8 @@ export function DepartmentAcademicSetupPage({ adminPortalOnly = false }: { admin
     ? [{ id: 'portals', label: 'Cổng FLM/EduNext/FAP (Toàn trường)', icon: 'school' }]
     : [
         { id: 'portals', label: 'Cổng FLM/EduNext/FAP', icon: 'school' },
-        { id: 'periods', label: 'Kỳ & Cửa sổ N1', icon: 'date_range' },
-        { id: 'stages', label: '3 Chặng & Mốc 4', icon: 'flag_circle' },
+        { id: 'periods', label: 'Học kỳ & Mốc thời gian', icon: 'date_range' },
+        { id: 'stages', label: 'Tiến trình 3 Chặng & Bảng kiểm', icon: 'flag_circle' },
         { id: 'templates', label: 'Chu kỳ báo cáo & Mẫu cột mốc', icon: 'flag' },
         { id: 'structure', label: 'Cấu trúc đào tạo & Phòng', icon: 'account_balance' },
         { id: 'resources', label: 'Tiêu chí, Tài liệu gợi ý & Tri thức AI', icon: 'grading' },
@@ -386,7 +386,7 @@ export function DepartmentAcademicSetupPage({ adminPortalOnly = false }: { admin
                 aria-pressed={periodsView === 'governance'}
                 onClick={() => handleSubChange('governance')}
               >
-                Học kỳ &amp; Cửa sổ giai đoạn (N1)
+                Học kỳ &amp; Khung thời gian giai đoạn
               </button>
               <button
                 type="button"
@@ -406,9 +406,9 @@ export function DepartmentAcademicSetupPage({ adminPortalOnly = false }: { admin
         </div>
       )}
 
-      {/* Tab 3: 3 Chặng & Mốc 4 */}
+      {/* Tab 3: Tiến trình 3 Chặng & Bảng kiểm */}
       {activeTab === 'stages' && (
-        <Suspense fallback={<ListLoading label="Đang tải cấu hình 3 Chặng & Mốc 4…" />}>
+        <Suspense fallback={<ListLoading label="Đang tải cấu hình 3 Chặng & Bảng kiểm…" />}>
           <EmbeddedWorkspaceProvider>
             <ReviewGateGovernancePage />
           </EmbeddedWorkspaceProvider>

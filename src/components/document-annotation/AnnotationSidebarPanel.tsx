@@ -219,7 +219,7 @@ export function AnnotationSidebarPanel({
                 checked={autoCreateActionItems}
                 onChange={e => setAutoCreateActionItems(e.target.checked)}
               />
-              <span>Tự sinh đầu việc cần làm (Action Items)</span>
+              <span>Tự sinh đầu việc cần làm</span>
             </label>
             <Button
               size="sm"

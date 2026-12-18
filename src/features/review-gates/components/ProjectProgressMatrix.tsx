@@ -77,7 +77,7 @@ export function ProjectProgressMatrix({
           const text = r.trim()
           if (!text) return false
           // Future locked/planned gates waiting for the previous active gate are not reviewer errors.
-          if (isFutureWaitingGate && text === 'Cổng trước chưa đạt.') return false
+          if (isFutureWaitingGate && (text === 'Cổng trước chưa đạt.' || text === 'Chặng trước chưa đạt.')) return false
           return true
         })
         return [code, filtered] as [string, string[]]
@@ -124,7 +124,7 @@ export function ProjectProgressMatrix({
     const statusChipLabel: Record<Exclude<MatrixStatusFilter, 'ALL'>, string> = {
       REVISION_REQUIRED: 'Cần chỉnh sửa',
       IN_REVIEW: 'Đang thẩm định',
-      ALL_PASSED: 'Đạt toàn bộ cổng',
+      ALL_PASSED: 'Đạt toàn bộ Chặng',
     }
     activeChips.push({ id: 'status', label: 'Trạng thái', value: statusChipLabel[statusFilter] })
   }
@@ -181,11 +181,11 @@ export function ProjectProgressMatrix({
               { value: 'ALL', label: 'Tất cả', count: projects.length },
               { value: 'REVISION_REQUIRED', label: 'Cần chỉnh sửa', count: revisionCount },
               { value: 'IN_REVIEW', label: 'Đang thẩm định', count: inReviewCount },
-              { value: 'ALL_PASSED', label: 'Đạt tất cả cổng', count: allPassedCount },
+              { value: 'ALL_PASSED', label: 'Đạt tất cả Chặng', count: allPassedCount },
             ]}
             activeTab={statusFilter}
             onTabChange={v => setStatusFilter(v as MatrixStatusFilter)}
-            tabsLabel="Lọc ma trận theo trạng thái cổng"
+            tabsLabel="Lọc ma trận theo trạng thái Chặng"
             controls={
               <label htmlFor="matrix-mode-select" className="ft-select-wrap">
                 <span className="sr-only">Chế độ đồ án</span>
@@ -271,7 +271,7 @@ export function ProjectProgressMatrix({
                               {statusLabels[st] ?? 'Chưa xác định'}
                             </span>
                           ) : (
-                            <span className="text-ink-muted" title="Không có cổng trong bản ghi ma trận">—</span>
+                            <span className="text-ink-muted" title="Không có Chặng trong bản ghi ma trận">—</span>
                           )}
                         </td>
                       )
@@ -365,7 +365,7 @@ export function ProjectProgressMatrix({
             <div>
               <div className="flex items-center justify-between gap-2">
                 <h4 className="text-xs font-bold text-ink">Trạng thái các Chặng đánh giá</h4>
-                <span className="text-xs text-ink-muted">Nhấp vào từng cổng để điều phối</span>
+                <span className="text-xs text-ink-muted">Nhấp vào từng Chặng để điều phối</span>
               </div>
               <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {Object.entries(inspectingProject.gateStatuses).map(([code, st]) => {
@@ -401,13 +401,13 @@ export function ProjectProgressMatrix({
               <div className="rounded-xl border border-status-warning-border bg-status-warning-bg p-3.5 text-status-warning-text space-y-2">
                 <div className="flex items-center gap-1.5">
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">warning</span>
-                  <strong className="block font-bold">Lý do chưa đạt / Kiến nghị của Reviewer:</strong>
+                  <strong className="block font-bold">Lý do chưa đạt / Kiến nghị của Phản biện:</strong>
                 </div>
                 <div className="space-y-2">
                   {visibleBlockingEntries.map(([code, reasons]) => (
                     <div key={code} className="space-y-1">
                       <span className="inline-block rounded bg-card/80 px-1.5 py-0.5 font-mono text-xs font-bold text-status-warning-text border border-status-warning-border">
-                        Cổng {code}
+                        Chặng {code}
                       </span>
                       <ul className="list-disc pl-5 space-y-1 text-xs text-status-warning-text">
                         {reasons.map((r, i) => (

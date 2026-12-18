@@ -15,6 +15,7 @@ import { getProgressReports } from '../../services/api/progress-reports.api'
 import { getProjects } from '../../services/api/projects.api'
 import { getProjectTasks } from '../../services/api/tasks.api'
 import { Modal } from './Modal'
+import { displayLabel } from './display-label'
 import { contextualNavigation, normalizeNavigationQuery } from './workspace-experience'
 import './quick-navigation.css'
 
@@ -243,7 +244,7 @@ export function QuickNavigation({
             title: `${code} · ${project.title}`,
             icon: 'folder_special',
             group: 'Đồ án',
-            meta: project.teamName || project.status,
+            meta: project.teamName || displayLabel(project.status),
             keywords: `${code} PRJ-${project.id} ${project.title} ${project.teamName ?? ''} ${project.status}`,
           })
         }

@@ -402,8 +402,8 @@ export function BulkReportingCycleGeneratorModal({
                 clearResultState()
               }}
             >
-              <option value="FLAG">Đánh dấu nộp muộn (FLAG)</option>
-              <option value="BLOCK">Chặn nộp sau hạn (BLOCK)</option>
+              <option value="FLAG">Đánh dấu nộp muộn</option>
+              <option value="BLOCK">Chặn nộp sau hạn</option>
             </select>
           </label>
 
@@ -439,7 +439,7 @@ export function BulkReportingCycleGeneratorModal({
               }}
             />
             <span>
-              <strong>Tự động áp dụng cho nhóm mới kích hoạt (ACTIVE)</strong>
+              <strong>Tự động áp dụng cho nhóm mới kích hoạt</strong>
               <span className="block text-xs text-ink-muted">
                 Nhóm mới hoàn tất Cam kết nhóm / được kích hoạt sau này sẽ tự động nhận đủ lịch báo cáo theo mẫu ({ruleSummary}).
               </span>
@@ -482,7 +482,7 @@ export function BulkReportingCycleGeneratorModal({
           <div className="space-y-3 rounded-xl border border-hairline bg-canvas p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <strong className="text-ink">
-                {preview.dryRun ? 'Xem trước lịch dự kiến (Chưa ghi DB)' : 'Kết quả đã áp dụng toàn Khoa'}
+                {preview.dryRun ? 'Xem trước lịch dự kiến (Chưa lưu dữ liệu)' : 'Kết quả đã áp dụng toàn Khoa'}
               </strong>
               <span className="text-xs text-ink-muted">
                 {preview.projectsProcessed} đồ án · {preview.slots.length} khung kỳ · +{preview.cyclesCreated} mới · {preview.cyclesSkipped} trùng lịch bỏ qua
@@ -517,7 +517,7 @@ export function BulkReportingCycleGeneratorModal({
             Đóng
           </Button>
           <Button type="submit" variant="secondary" disabled={busy}>
-            {busy ? 'Đang tính toán…' : 'Xem trước lịch (Dry-run)'}
+            {busy ? 'Đang tính toán…' : 'Xem trước lịch'}
           </Button>
           <Button
             type="button"

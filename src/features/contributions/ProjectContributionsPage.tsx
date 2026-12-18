@@ -575,34 +575,34 @@ export function ProjectContributionsPage() {
                 {filteredMembers.map(member => {
                   const pct = member.assignedTasks > 0 ? Math.round((member.completedTasks / member.assignedTasks) * 100) : null
                   return (
-                    <li key={member.userId} className={`grid gap-4 px-5 py-4 transition-colors lg:grid-cols-[minmax(210px,1.05fr)_minmax(0,1.95fr)_auto] lg:items-center ${selectedUserId === member.userId ? 'bg-primary-subtle/60' : 'hover:bg-[var(--studio-surface-soft)]/70'}`}>
+                    <li key={member.userId} className={`grid gap-4 px-5 py-4 transition-colors lg:grid-cols-[minmax(236px,1.15fr)_minmax(0,1.85fr)_auto] lg:items-center ${selectedUserId === member.userId ? 'bg-primary-subtle/60' : 'hover:bg-[var(--studio-surface-soft)]/70'}`}>
                       <div className="flex min-w-0 items-center gap-3">
                         <Avatar name={member.displayName} size="md" shape="circle" />
-                        <div className="min-w-0 flex-1">
-                          <strong className="block truncate text-sm font-bold text-ink">{member.displayName}</strong>
-                          <div className="mt-1 flex flex-wrap items-center gap-2">
-                            <span className="text-xs text-ink-muted">Thành viên nhóm</span>
+                        <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                          <strong className="block w-full truncate text-sm font-bold text-ink">{member.displayName}</strong>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="whitespace-nowrap text-xs text-ink-muted">Thành viên nhóm</span>
                             {pct !== null && (
-                              <span className="font-mono text-xs font-semibold text-status-success-text">{pct}% việc</span>
+                              <span className="whitespace-nowrap font-mono text-xs font-semibold text-status-success-text">{pct}% việc</span>
                             )}
                             {member.teamSharePercent != null && member.teamSharePercent > 0 && (
-                              <span className="rounded-full border border-primary/25 bg-primary-subtle px-2 py-0.5 font-mono text-xs font-semibold text-primary">
+                              <span className="whitespace-nowrap rounded-full border border-primary/25 bg-primary-subtle px-2 py-0.5 font-mono text-xs font-semibold text-primary">
                                 {member.teamSharePercent.toFixed(1)}% nhóm
                               </span>
                             )}
                           </div>
                           {pct !== null && (
-                            <div className="mt-1.5 h-1.5 w-full max-w-[170px] overflow-hidden rounded-full bg-hairline" aria-hidden="true">
+                            <div className="mt-0.5 h-1.5 w-full max-w-[170px] overflow-hidden rounded-full bg-hairline" aria-hidden="true">
                               <span className="block h-full rounded-full bg-academic-emerald transition-all" style={{ width: `${Math.min(100, pct)}%` }} />
                             </div>
                           )}
                           {(member.onTimeRate != null || member.reworkRate != null) && (
-                            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
                               {member.onTimeRate != null && (
-                                <span className="font-medium text-status-success-text">Đúng hạn: {member.onTimeRate.toFixed(0)}%</span>
+                                <span className="whitespace-nowrap font-medium text-status-success-text">Đúng hạn: {member.onTimeRate.toFixed(0)}%</span>
                               )}
                               {member.reworkRate != null && member.reworkRate > 0 && (
-                                <span className="font-medium text-status-warning-text">Làm lại: {member.reworkRate.toFixed(0)}%</span>
+                                <span className="whitespace-nowrap font-medium text-status-warning-text">Làm lại: {member.reworkRate.toFixed(0)}%</span>
                               )}
                             </div>
                           )}

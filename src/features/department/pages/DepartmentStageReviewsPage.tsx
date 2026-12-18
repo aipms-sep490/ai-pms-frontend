@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
+import { displayLabel } from '../../../components/ui/display-label'
 import { EmbeddedWorkspaceProvider } from '../../../components/ui/EmbeddedWorkspaceContext'
 import { EntitySearchSelect, type EntitySearchOption } from '../../../components/ui/EntitySearchSelect'
 import { DateTimePicker } from '../../../components/ui/DateTimePicker'
@@ -134,7 +135,7 @@ export function DepartmentStageReviewsPage() {
           p.teamName ? `Nhóm: ${p.teamName}` : null,
           displayTitle.subtitle ? p.title : (!p.teamName ? `Đồ án #${p.id}` : null),
         ].filter(Boolean).join(' · '),
-        badgeLabel: p.status,
+        badgeLabel: displayLabel(p.status),
       }
     })
   }, [projects])
@@ -148,9 +149,9 @@ export function DepartmentStageReviewsPage() {
       byId.set(key, {
         id: Number.isFinite(idNum) && idNum > 0 ? idNum : key,
         primaryLabel: `${gate.code} — ${gate.title}`,
-        secondaryLabel: gate.objective || `Trạng thái: ${gate.status}`,
+        secondaryLabel: gate.objective || `Trạng thái: ${displayLabel(gate.status)}`,
         metaLabel: gate.code,
-        badgeLabel: gate.status,
+        badgeLabel: displayLabel(gate.status),
       })
     }
     for (const s of sessions) {
@@ -189,7 +190,7 @@ export function DepartmentStageReviewsPage() {
         setSessions(Array.isArray(sessionResult.value) ? sessionResult.value : [])
       } else {
         setSessions([])
-        setFeedback({ tone: 'error', text: humanizeHttpError(sessionResult.reason, 'Không thể tải lịch Review Chặng 1–3.') })
+        setFeedback({ tone: 'error', text: humanizeHttpError(sessionResult.reason, 'Không thể tải lịch đánh giá Chặng 1–3.') })
       }
       if (timelineResult.status === 'fulfilled' && Array.isArray(timelineResult.value?.gates)) {
         setProjectGates(timelineResult.value.gates)
@@ -221,10 +222,10 @@ export function DepartmentStageReviewsPage() {
         meetingUrl: mode === 'ONLINE' ? meetingUrl.trim() || null : null,
         concurrencyToken: existing?.concurrencyToken ?? null,
       })
-      setFeedback({ tone: 'success', text: 'Đã lưu lịch phiên Review Chặng thành công (0 trùng giờ).' })
+      setFeedback({ tone: 'success', text: 'Đã lưu lịch phiên đánh giá Chặng thành công (không trùng giờ).' })
       await loadProjectGatesAndSessions(Number(projectId), true)
     } catch (err) {
-      setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể lưu lịch phiên Review Chặng.') })
+      setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể lưu lịch phiên đánh giá Chặng.') })
     } finally {
       setBusy(false)
     }
@@ -241,7 +242,7 @@ export function DepartmentStageReviewsPage() {
       const result = await expandEachStudentRequirements(Number(projectId), selectedGateCode)
       setFeedback({
         tone: 'success',
-        text: `Đã mở rộng hạng mục cá nhân (EACH_STUDENT) cho Chặng ${result.gateCode}: tạo mới ${result.createdRequirementCount} hạng mục (${result.activeStudentCount} sinh viên hoạt động).`,
+        text: `Đã mở rộng hạng mục cá nhân theo từng sinh viên cho Chặng ${result.gateCode}: tạo mới ${result.createdRequirementCount} hạng mục (${result.activeStudentCount} sinh viên hoạt động).`,
       })
       await loadProjectGatesAndSessions(Number(projectId), true)
     } catch (err) {
@@ -256,10 +257,10 @@ export function DepartmentStageReviewsPage() {
     setFeedback(null)
     try {
       await publishStageReviewSession(session.id, session.concurrencyToken)
-      setFeedback({ tone: 'success', text: `Đã công bố lịch phiên Review Chặng ${session.sequence} và đồng bộ lên Lịch.` })
+      setFeedback({ tone: 'success', text: `Đã công bố lịch phiên đánh giá Chặng ${session.sequence} và đồng bộ lên Lịch.` })
       await loadProjectGatesAndSessions(Number(projectId), true)
     } catch (err) {
-      setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể công bố phiên Review.') })
+      setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể công bố phiên đánh giá Chặng.') })
     } finally {
       setBusy(false)
     }
@@ -316,15 +317,15 @@ export function DepartmentStageReviewsPage() {
     <WorkspacePage
       className="space-y-5"
       title="Điều phối Chặng 1–3"
-      eyebrow="AI-PMS V5.2 · Thẩm định Chặng"
-      description="Phân công Phản biện Chặng (kiểm soát xung đột lợi ích COI D17), xếp lịch Phiên Review 0 trùng giờ và quản trị chính sách / gia hạn Chặng."
+      eyebrow="Quản trị học vụ · Thẩm định Chặng"
+      description="Phân công Phản biện Chặng (kiểm soát xung đột lợi ích), xếp lịch Phiên đánh giá Chặng không trùng giờ và quản trị chính sách / gia hạn Chặng."
     >
       <SubnavButtonTabs
         ariaLabel="Khu vực điều phối Chặng 1–3"
         activeId={activeTab}
         onChange={handleTabChange}
         items={[
-          { id: 'coi', label: 'Phân công COI D17', icon: 'verified_user' },
+          { id: 'coi', label: 'Phân công phản biện', icon: 'verified_user' },
           { id: 'sessions', label: 'Xếp lịch Phiên', icon: 'calendar_month' },
           { id: 'policy', label: 'Chính sách & Gia hạn', icon: 'rule_settings' },
         ]}
@@ -333,7 +334,7 @@ export function DepartmentStageReviewsPage() {
       {activeTab === 'coi' && (
         <div className="space-y-4">
           <InlineAlert tone="info">
-            <strong>Quy tắc COI D17:</strong> Giảng viên hướng dẫn chính và Cố vấn chuyên ngành của đồ án không được phân công làm Phản biện Chặng cho chính đồ án đó. Hệ thống tự động kiểm tra xung đột khi phân công.
+            <strong>Kiểm tra xung đột lợi ích:</strong> Giảng viên hướng dẫn chính và Cố vấn chuyên ngành của đồ án không được phân công làm Phản biện Chặng cho chính đồ án đó. Hệ thống tự động kiểm tra xung đột khi phân công.
           </InlineAlert>
           <Suspense fallback={<ListLoading label="Đang tải bảng phân công Phản biện Chặng…" />}>
             <EmbeddedWorkspaceProvider>
@@ -356,7 +357,7 @@ export function DepartmentStageReviewsPage() {
           {feedback && <InlineAlert tone={feedback.tone}>{feedback.text}</InlineAlert>}
 
           <section className="ui-tactile-card p-6 space-y-4">
-            <h2 className="font-heading text-base font-bold text-ink">1. Danh sách &amp; Công bố lịch Review Chặng theo Đồ án</h2>
+            <h2 className="font-heading text-base font-bold text-ink">1. Danh sách &amp; Công bố lịch đánh giá Chặng theo Đồ án</h2>
             <div className="flex flex-wrap items-end gap-3">
               <div className="min-w-72 flex-1 max-w-lg">
                 <EntitySearchSelect
@@ -422,17 +423,17 @@ export function DepartmentStageReviewsPage() {
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-ink-muted">Chưa có phiên Review Chặng 1–3 nào được tải.</p>
+              <p className="text-sm text-ink-muted">Chưa có phiên đánh giá Chặng 1–3 nào được tải.</p>
             )}
 
             <form onSubmit={handleSaveSession} className="pt-4 border-t border-hairline grid gap-4 max-w-2xl">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-ink">Lên lịch hoặc điều chỉnh phiên Review Chặng</h3>
+                <h3 className="text-sm font-semibold text-ink">Lên lịch hoặc điều chỉnh phiên đánh giá Chặng</h3>
                 <button
                   type="button"
                   disabled={busy || !projectId.trim() || !selectedGateCode}
                   onClick={() => void handleExpandStudentRequirements()}
-                  title="Tự động nhân bản các hạng mục EACH_STUDENT (ví dụ G3) cho từng sinh viên đang hoạt động trong nhóm"
+                  title="Tự động nhân bản các hạng mục cá nhân (ví dụ Chặng 3) cho từng sinh viên đang hoạt động trong nhóm"
                   className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-primary/30 bg-primary-subtle px-3 text-xs font-semibold text-primary hover:bg-primary/15 disabled:opacity-50"
                 >
                   <span className="material-symbols-outlined text-[15px]" aria-hidden="true">group_add</span>
@@ -461,8 +462,8 @@ export function DepartmentStageReviewsPage() {
                     onChange={(e) => setMode(e.target.value as 'ONLINE' | 'OFFLINE')}
                     className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
                   >
-                    <option value="ONLINE">Trực tuyến (Online)</option>
-                    <option value="OFFLINE">Trực tiếp tại phòng (Offline)</option>
+                    <option value="ONLINE">Trực tuyến</option>
+                    <option value="OFFLINE">Trực tiếp tại phòng</option>
                   </select>
                 </label>
                 <label className="grid gap-1 text-xs font-medium text-ink">
@@ -530,14 +531,14 @@ export function DepartmentStageReviewsPage() {
                   disabled={busy || !projectId.trim() || !selectedGateInstanceId}
                   className="min-h-10 rounded-lg border border-primary px-4 text-sm font-semibold text-primary disabled:opacity-50"
                 >
-                  Lưu lịch phiên Review
+                  Lưu lịch phiên đánh giá
                 </button>
               </div>
             </form>
           </section>
 
           <section className="ui-tactile-card p-6 space-y-4">
-            <h2 className="font-heading text-base font-bold text-ink">2. Xếp lịch tự động toàn đợt (Auto-Slot 0 trùng giờ)</h2>
+            <h2 className="font-heading text-base font-bold text-ink">2. Xếp lịch tự động toàn đợt (không trùng giờ)</h2>
             <form onSubmit={handleAutoSlot} className="grid gap-4 max-w-2xl">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label className="grid gap-1 text-xs font-medium text-ink">

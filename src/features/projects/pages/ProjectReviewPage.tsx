@@ -12,6 +12,7 @@ import { HistoryTimeline } from '../../../components/ui/HistoryTimeline'
 import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { Pagination } from '../../../components/ui/Pagination'
 import { Modal } from '../../../components/ui/Modal'
+import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { useAcademicStructure } from '../../academic/hooks/useAcademicStructure'
 import { createAcademicNameResolver, type AcademicNameResolver } from '../components/academic-name-resolver'
@@ -192,36 +193,29 @@ export function ProjectReviewPage() {
     }
 
     return (
-      <div className="workspace-page workspace-page--wide review-page mk-page-enter">
-        <header className="ui-command-hero overflow-hidden">
-          <div className="flex flex-col gap-5 px-6 py-6 lg:flex-row lg:items-center lg:justify-between">
-            <div className="min-w-0 flex-1 space-y-2">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-                <span className="ui-code-pill">Thẩm định đề cương</span>
-                <span>Phạm vi bộ môn</span>
-              </div>
-              <h1 className="font-heading text-2xl font-bold tracking-tight text-ink">Danh sách đề cương chờ xử lý</h1>
-              <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">Tìm và mở hồ sơ đề cương thuộc phạm vi bộ môn để xem xét và ra quyết định.</p>
+      <div className="workspace-page workspace-page--wide review-page mk-page-enter space-y-5">
+        <header className="ui-canvas-header">
+          <div className="ui-canvas-header__left">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="ui-canvas-header__title">Danh sách đề cương chờ xử lý</h1>
+              <span className="ui-code-pill">Phạm vi bộ môn</span>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <IconActionButton icon="refresh" label="Tải lại" bordered onClick={() => void review.refresh()} />
-            </div>
+            <p className="m-0 max-w-2xl text-sm text-ink-muted">
+              Tìm và mở hồ sơ đề cương thuộc phạm vi bộ môn để xem xét và ra quyết định.
+            </p>
           </div>
-          <ul className="grid grid-cols-3 border-t border-[var(--studio-border)] bg-card/85 px-6 py-4 divide-x divide-hairline" role="list" aria-label="Thống kê hàng đợi đề cương">
-            <li className="pr-4 sm:pr-5">
-              <span className="block font-heading text-2xl font-bold tabular-nums text-primary">{queue?.totalCount ?? 0}</span>
-              <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Tổng hồ sơ</span>
-            </li>
-            <li className="px-4 sm:px-5">
-              <span className={`block font-heading text-2xl font-bold tabular-nums ${queueCounts.SUBMITTED > 0 ? 'text-status-warning-text' : 'text-ink'}`}>{queueCounts.SUBMITTED}</span>
-              <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Đã nộp mới</span>
-            </li>
-            <li className="pl-4 sm:pl-5">
-              <span className="block font-heading text-2xl font-bold tabular-nums text-ink">{queueCounts.UNDER_REVIEW}</span>
-              <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Đang thẩm định</span>
-            </li>
-          </ul>
+          <div className="ui-canvas-header__actions">
+            <IconActionButton icon="refresh" label="Tải lại" bordered onClick={() => void review.refresh()} />
+          </div>
         </header>
+
+        <StatTileRow
+          tiles={[
+            { icon: 'folder_open', label: 'Tổng hồ sơ', value: queue?.totalCount ?? 0, hero: true },
+            { icon: 'upload_file', label: 'Đã nộp mới', value: queueCounts.SUBMITTED, tone: queueCounts.SUBMITTED > 0 ? 'warning' : 'neutral' },
+            { icon: 'rate_review', label: 'Đang thẩm định', value: queueCounts.UNDER_REVIEW, tone: 'info' },
+          ]}
+        />
 
         <FilterToolbar
           search={search}
@@ -394,22 +388,25 @@ export function ProjectReviewPage() {
     && (review.workflow?.actions?.some(action => action.code === 'approve_project') ?? false)
 
   return (
-    <div className="workspace-page workspace-page--wide review-page mk-page-enter">
-      <header className="workspace-heading review-page__header">
-        <div className="workspace-heading-copy">
-          <div className="workspace-context">
+    <div className="workspace-page workspace-page--wide review-page mk-page-enter space-y-5">
+      <header className="ui-canvas-header">
+        <div className="ui-canvas-header__left">
+          <div className="workspace-heading-title-row">
             <BackLink className="workspace-back-inline" fallback="/department/projects/review">
               <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
               <span>Danh sách thẩm định</span>
             </BackLink>
-            <span className="workspace-context-sep" aria-hidden="true" />
-            <span className="workspace-kicker">Hội đồng bộ môn</span>
+            <h1 className="ui-canvas-header__title">Thẩm định đề cương</h1>
           </div>
-          <h1>Thẩm định đề cương</h1>
+          <p className="m-0 text-sm text-ink-muted">
+            Xem xét nội dung đề cương, phạm vi học thuật và ghi nhận quyết định của Hội đồng bộ môn.
+          </p>
         </div>
-        <Link className="review-page__open-link !mt-0" to={`/department/projects/${id}/result`}>
-          Theo dõi đánh giá và công bố kết quả →
-        </Link>
+        <div className="ui-canvas-header__actions">
+          <Link className="review-page__open-link !mt-0" to={`/department/projects/${id}/result`}>
+            Theo dõi đánh giá và công bố kết quả →
+          </Link>
+        </div>
       </header>
 
       {(() => {
@@ -418,7 +415,7 @@ export function ProjectReviewPage() {
           review.project?.code ? `${review.project.code} — Chưa có tên đề cương` : 'Hồ sơ đề cương',
         )
         return (
-          <section className="ui-command-hero space-y-4 !p-6">
+          <section className="ui-tactile-card space-y-4 p-6">
             <div className="space-y-1.5">
               <h2 className="!mb-0 break-words font-heading text-2xl font-bold leading-snug text-ink">
                 {detailTitle.shortTitle}

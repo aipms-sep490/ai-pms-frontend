@@ -97,7 +97,7 @@ describe('BulkReportingCycleGeneratorModal', () => {
     expect((screen.getByLabelText('Thứ chốt kỳ và nộp báo cáo') as HTMLSelectElement).value).toBe('6')
     expect((screen.getByLabelText('Giờ hạn nộp theo giờ Việt Nam') as HTMLInputElement).value).toBe('23:59')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Xem trước lịch (Dry-run)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Xem trước lịch' }))
     await waitFor(() =>
       expect(reportMocks.generateReportingCycles).toHaveBeenCalledWith(50, {
         cadence: 'WEEKLY',

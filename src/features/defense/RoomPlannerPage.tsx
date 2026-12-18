@@ -338,7 +338,7 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
             className="inline-flex items-center gap-1.5 min-h-11 rounded-lg border border-hairline bg-card px-3.5 text-sm font-semibold text-ink-soft hover:border-primary/40 hover:bg-primary-subtle hover:text-primary transition-colors"
           >
             <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">gavel</span>
-            <span>Đề xuất Hội đồng bảo vệ (V5.2) →</span>
+            <span>Đề xuất Hội đồng bảo vệ →</span>
           </Link>
         </div>
 

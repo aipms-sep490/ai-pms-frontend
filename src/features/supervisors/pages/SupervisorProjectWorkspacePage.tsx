@@ -107,7 +107,7 @@ export function SupervisorProjectWorkspacePage() {
             <strong>Phân công Phản biện Chặng:</strong> Bạn có nhiệm vụ phản biện Chặng (Chặng 1–3) liên quan trong kỳ hiện tại.
           </InlineAlert>
         )}
-        <section className="ui-command-hero overflow-hidden" aria-labelledby="supervision-project-summary">
+        <section className="ui-tactile-card overflow-hidden" aria-labelledby="supervision-project-summary">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--studio-border)] px-6 py-5">
             <div className="min-w-0 flex-1 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
@@ -231,7 +231,7 @@ export function SupervisorProjectWorkspacePage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary">
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">groups</span>
-                  <span>Mốc 4 · Box Voting</span>
+                  <span>Đánh giá nội bộ</span>
                 </span>
                 <StatusBadge
                   tone={canManageBoxVoting ? 'info' : 'neutral'}
@@ -239,7 +239,7 @@ export function SupervisorProjectWorkspacePage() {
                 />
               </div>
               <h2 id="box-voting-card-heading" className="font-heading text-base font-bold text-ink">
-                Đánh giá chéo nội bộ (Box Voting — Mốc 4)
+                Đánh giá chéo nội bộ
               </h2>
               <p className="text-sm leading-relaxed text-ink-soft">
                 Sinh viên phân bổ điểm đóng góp nội bộ và đề cử Thành viên nổi bật sau khi đạt Chặng 3.{' '}
@@ -249,12 +249,12 @@ export function SupervisorProjectWorkspacePage() {
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3">
-              <span className="text-xs text-ink-muted">Thay thế hoàn toàn bảng đánh giá sao cũ.</span>
+              <span className="text-xs text-ink-muted">Ghi nhận đóng góp định tính giữa các thành viên nhóm.</span>
               <Link
                 to={`${access.routeBase}/peer-contribution`}
                 className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                <span>Mở Đánh giá chéo (Box Voting)</span>
+                <span>Mở Đánh giá chéo nội bộ</span>
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
               </Link>
             </div>
@@ -280,7 +280,7 @@ export function SupervisorProjectWorkspacePage() {
                   onClick={() => setChecklistGateCode(code)}
                   className={`min-h-9 rounded-md px-3 font-semibold ${checklistGateCode === code ? 'bg-primary text-white' : 'text-ink-soft hover:text-ink'}`}
                 >
-                  {code}
+                  {code.replace(/^G/, 'Chặng ')}
                 </button>
               ))}
             </div>

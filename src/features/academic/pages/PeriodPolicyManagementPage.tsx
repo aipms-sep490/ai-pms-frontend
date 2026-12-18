@@ -298,7 +298,7 @@ function PolicyEditor({ draft, error, disabled, onChange }: { draft: Draft; erro
       <AcademicField label="Bắt đầu hiệu lực (giờ Việt Nam)" field="effectiveFrom" error={error}><DateTimePicker disablePast delegatePastValidation value={draft.effectiveFrom} max={draft.effectiveTo || undefined} disabled={disabled} onChange={effectiveFrom => onChange({ ...draft, effectiveFrom })} className="mt-1" /></AcademicField>
       <AcademicField label="Kết thúc hiệu lực (giờ Việt Nam)" field="effectiveTo" error={error}><DateTimePicker disablePast delegatePastValidation value={draft.effectiveTo} min={draft.effectiveFrom || undefined} disabled={disabled} onChange={effectiveTo => onChange({ ...draft, effectiveTo })} className="mt-1" /></AcademicField>
     </div>
-    <ToggleField label="Bắt buộc có Thỏa thuận làm việc nhóm (Working Agreement) trước khi kích hoạt đồ án" checked={draft.requireWorkingAgreement ?? false} disabled={disabled} onChange={requireWorkingAgreement => onChange({ ...draft, requireWorkingAgreement })} />
+    <ToggleField label="Bắt buộc có Thỏa thuận làm việc nhóm trước khi kích hoạt đồ án" checked={draft.requireWorkingAgreement ?? false} disabled={disabled} onChange={requireWorkingAgreement => onChange({ ...draft, requireWorkingAgreement })} />
   </>
 }
 
