@@ -1,8 +1,9 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { WorkspacePage } from '../../components/ui/WorkspacePage'
-import { Button } from '../../components/ui/Button'
+import { DatePicker } from '../../components/ui/DatePicker'
 import { FilterToolbar, type ActiveFilterChip } from '../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import { Pagination } from '../../components/ui/Pagination'
 import { StatTileRow } from '../../components/ui/StatTileRow'
 import { useClientPagination } from '../../components/ui/useClientPagination'
@@ -394,33 +395,34 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
               <div className="flex flex-wrap items-end gap-4">
                 <label className="flex flex-col gap-1 text-sm font-semibold">
                   Từ ngày
-                  <input
-                    type="date"
+                  <DatePicker
+                    disablePast
+                    delegatePastValidation
                     min={earliestDate}
+                    max={endDate || undefined}
                     value={startDate}
-                    onChange={(event) => changeRange(event.target.value, endDate)}
-                    className="min-h-11 rounded-lg border border-hairline bg-card px-3 font-normal text-ink"
+                    onChange={(val) => changeRange(val, endDate)}
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm font-semibold">
                   Đến ngày
-                  <input
-                    type="date"
+                  <DatePicker
+                    disablePast
+                    delegatePastValidation
                     min={startDate >= earliestDate ? startDate : earliestDate}
                     value={endDate}
-                    onChange={(event) => changeRange(startDate, event.target.value)}
-                    className="min-h-11 rounded-lg border border-hairline bg-card px-3 font-normal text-ink"
+                    onChange={(val) => changeRange(startDate, val)}
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm font-semibold">
                   Ngày chỉnh ca
-                  <input
-                    type="date"
+                  <DatePicker
+                    disablePast
+                    delegatePastValidation
                     min={startDate}
                     max={endDate}
                     value={selectedDate}
-                    onChange={(event) => { setSelectedDate(event.target.value); setPreview(null); setConfirmPartial(false) }}
-                    className="min-h-11 rounded-lg border border-hairline bg-card px-3 font-normal text-ink"
+                    onChange={(val) => { setSelectedDate(val); setPreview(null); setConfirmPartial(false) }}
                   />
                 </label>
                 <button
@@ -523,7 +525,7 @@ function RoomPlannerWorkspace({ periodId }: { periodId: number }) {
             <section aria-label="Lịch đã công bố Chặng 3" className="rounded-2xl border border-hairline bg-card p-4 shadow-xs space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-lg font-bold">Lịch đã công bố · Chặng 3</h2>
-                <Button variant="secondary" size="sm" icon="refresh" className="min-h-11 min-w-11" aria-label="Tải lại lịch" onClick={refreshPublished} />
+                <IconActionButton bordered icon="refresh" label="Tải lại lịch" onClick={refreshPublished} />
               </div>
               {published.length > 0 && (
                 <FilterToolbar

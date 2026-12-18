@@ -169,7 +169,7 @@ export function StudentProfileTeamPage() {
               )}
             </div>
 
-            {catalogMode === 'topics' && (
+            {catalogMode === 'topics' && !isActiveProject && (
               <div className="ws-toolbar__end">
                 <button
                   type="button"

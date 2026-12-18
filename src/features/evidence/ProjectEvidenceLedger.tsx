@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BackLink } from '../../components/ui/BackLink'
 import { displayLabel } from '../../components/ui/display-label'
@@ -41,7 +41,6 @@ const verificationTone = (status: string): 'success' | 'danger' | 'warning' | 'n
   return 'neutral'
 }
 const pageSize = 20
-const LEDGER_HELP_TEXT = 'Minh chứng thực hiện tự động ghi nhận sản phẩm bàn giao, báo cáo tuần, biên bản họp đã khóa và lịch sử thẩm định (bất biến, chỉ đọc).'
 
 type Filters = Pick<ProjectEvidenceQuery, 'sourceType' | 'majorId' | 'verificationStatus'>
 type EvidenceSort = 'newest' | 'oldest'
@@ -100,26 +99,7 @@ function EvidenceLedger({ projectId, projectLabel, routeBase, majors = [], locke
   const [result, setResult] = useState<{ items: ProjectEvidence[]; totalCount: number; totalPages: number } | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [helpOpen, setHelpOpen] = useState(false)
-  const helpRef = useRef<HTMLDivElement | null>(null)
-  const helpId = useId()
   const sequence = useRef(0)
-
-  useEffect(() => {
-    if (!helpOpen) return
-    const onDown = (event: MouseEvent) => {
-      if (!helpRef.current?.contains(event.target as Node)) setHelpOpen(false)
-    }
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setHelpOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [helpOpen])
 
   const query = useMemo(() => ({ ...filters, page, pageSize }), [filters, page])
   const load = useCallback(async () => {
@@ -201,26 +181,6 @@ function EvidenceLedger({ projectId, projectLabel, routeBase, majors = [], locke
               {projectLabel && (
                 <span className="ws-page-header__pill" title={projectLabel}>{projectLabel}</span>
               )}
-              <div className="ev-help-wrap" ref={helpRef}>
-                <button
-                  type="button"
-                  className="ev-help-btn"
-                  aria-label="Giải thích minh chứng thực hiện"
-                  aria-expanded={helpOpen}
-                  aria-controls={helpId}
-                  title={LEDGER_HELP_TEXT}
-                  onClick={() => setHelpOpen(open => !open)}
-                >
-                  ?
-                </button>
-                {helpOpen ? (
-                  <div id={helpId} role="tooltip" className="ev-help-popover">
-                    {LEDGER_HELP_TEXT}
-                  </div>
-                ) : (
-                  <span id={helpId} className="sr-only">{LEDGER_HELP_TEXT}</span>
-                )}
-              </div>
             </div>
             <p className="m-0 text-sm text-ink-muted">
               Tổng hợp minh chứng tự động từ công việc, sản phẩm bàn giao, báo cáo tuần và biên bản họp đã khóa.

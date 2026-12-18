@@ -24,32 +24,41 @@
 
 .notification-tabs {
   display: inline-flex;
+  align-items: center;
   gap: 2px;
   padding: 3px;
-  background: var(--color-canvas);
+  background: var(--color-card);
   border: 1px solid var(--color-hairline);
-  border-radius: 9px;
+  border-radius: 10px;
 }
 
 .notification-tabs button {
-  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  min-height: 32px;
   padding: 0 12px;
-  border-radius: 6px;
-  color: var(--color-ink-muted);
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-ink-soft);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 
 .notification-tabs button:hover:not([aria-pressed="true"]) {
   color: var(--color-ink);
+  background: color-mix(in oklab, var(--color-primary) 6%, transparent);
 }
 
 .notification-tabs button[aria-pressed="true"] {
-  background: var(--color-card);
+  background: var(--color-primary-subtle);
   color: var(--color-primary);
-  box-shadow: 0 1px 2px color-mix(in oklab, var(--color-brand-navy) 10%, transparent);
+  font-weight: 600;
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--color-brand-navy) 6%, transparent);
 }
 
 /* Live sync pill */

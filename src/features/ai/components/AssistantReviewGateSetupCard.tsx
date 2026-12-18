@@ -1,4 +1,5 @@
 import { useContext, useMemo, useRef, useState } from 'react'
+import { DatePicker } from '../../../components/ui/DatePicker'
 import { AcademicWorkflowContext } from '../../../app/context/academic-workflow-context'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import {
@@ -375,22 +376,24 @@ export function AssistantReviewGateSetupCard({
                     </label>
                     <label className="text-xs font-semibold text-ink-soft">
                       Từ ngày
-                      <input
-                        type="date"
-                        className="mt-1 min-h-9 w-full rounded-lg border border-hairline bg-canvas px-2.5 text-sm font-normal text-ink"
+                      <DatePicker
+                        disablePast
+                        className="mt-1"
                         value={gate.startDate ?? ''}
+                        max={gate.endDate ?? undefined}
                         disabled={busy || Boolean(applied)}
-                        onChange={e => updateGate(gIdx, { startDate: e.target.value || null })}
+                        onChange={val => updateGate(gIdx, { startDate: val || null })}
                       />
                     </label>
                     <label className="text-xs font-semibold text-ink-soft">
                       Đến ngày
-                      <input
-                        type="date"
-                        className="mt-1 min-h-9 w-full rounded-lg border border-hairline bg-canvas px-2.5 text-sm font-normal text-ink"
+                      <DatePicker
+                        disablePast
+                        className="mt-1"
                         value={gate.endDate ?? ''}
+                        min={gate.startDate ?? undefined}
                         disabled={busy || Boolean(applied)}
-                        onChange={e => updateGate(gIdx, { endDate: e.target.value || null })}
+                        onChange={val => updateGate(gIdx, { endDate: val || null })}
                       />
                     </label>
                     <label className="text-xs font-semibold text-ink-soft sm:col-span-2">

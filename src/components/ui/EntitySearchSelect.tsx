@@ -1,4 +1,13 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { createPortal } from 'react-dom'
+import { InstantTooltip } from './InstantTooltip'
+import {
+  resolvePortalContainer,
+  supportsPopoverApi,
+  usePopoverDismiss,
+  usePopoverPosition,
+  useTopLayerPopover,
+} from './date-picker-utils'
 import './entity-search-select.css'
 
 export interface EntitySearchOption {
@@ -72,7 +81,10 @@ export function EntitySearchSelect({
   const listboxId = `${autoId}-listbox`
 
   const rootRef = useRef<HTMLDivElement>(null)
+  const controlRef = useRef<HTMLDivElement>(null)
+  const popoverRef = useRef<HTMLDivElement>(null)
   const requestGen = useRef(0)
+  const [triggerWidth, setTriggerWidth] = useState<number | undefined>(undefined)
 
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -139,18 +151,25 @@ export function EntitySearchSelect({
     }
   }, [loadOptions, open, query, debounceMs, disabled])
 
-  // Close popover on outside click
-  useEffect(() => {
+  const closeDropdown = useCallback(() => {
+    setOpen(false)
+    setQuery('')
+  }, [])
+
+  useLayoutEffect(() => {
     if (!open) return
-    const onPointerDown = (event: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
-        setOpen(false)
-        setQuery('')
-      }
+    const syncWidth = () => {
+      const w = controlRef.current?.getBoundingClientRect().width
+      if (w && w > 0) setTriggerWidth(Math.round(w))
     }
-    document.addEventListener('mousedown', onPointerDown)
-    return () => document.removeEventListener('mousedown', onPointerDown)
+    syncWidth()
+    window.addEventListener('resize', syncWidth)
+    return () => window.removeEventListener('resize', syncWidth)
   }, [open])
+
+  const coords = usePopoverPosition(open, controlRef, popoverRef, triggerWidth ?? 320, 280)
+  useTopLayerPopover(open, popoverRef)
+  usePopoverDismiss(open, rootRef, popoverRef, closeDropdown)
 
   // Reset highlighted index whenever items change
   useEffect(() => {
@@ -241,7 +260,7 @@ export function EntitySearchSelect({
         </label>
       )}
 
-      <div className={`ess-control${disabled ? ' is-disabled' : ''}${errorText ? ' has-error' : ''}`}>
+      <div ref={controlRef} className={`ess-control${disabled ? ' is-disabled' : ''}${errorText ? ' has-error' : ''}`}>
         <span className="material-symbols-outlined ess-leading-icon" aria-hidden="true">
           search
         </span>
@@ -271,15 +290,16 @@ export function EntitySearchSelect({
           className="ess-input"
         />
         {allowClear && !disabled && (value !== null && value !== '' || query.length > 0) && (
-          <button
-            type="button"
-            className="ess-clear-btn"
-            aria-label="Xóa lựa chọn"
-            title="Xóa lựa chọn"
-            onClick={clearSelection}
-          >
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
-          </button>
+          <InstantTooltip content="Xóa lựa chọn">
+            <button
+              type="button"
+              className="ess-clear-btn"
+              aria-label="Xóa lựa chọn"
+              onClick={clearSelection}
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+            </button>
+          </InstantTooltip>
         )}
       </div>
 
@@ -294,8 +314,18 @@ export function EntitySearchSelect({
         <p role="alert" className="ess-error">{errorText}</p>
       )}
 
-      {open && !disabled && (
-        <div className="ess-popover">
+      {open && !disabled && createPortal(
+        <div
+          ref={popoverRef}
+          popover={supportsPopoverApi() ? 'manual' : undefined}
+          data-placement={coords.placement}
+          className="ess-popover ess-popover--portal"
+          style={{
+            top: `${coords.top}px`,
+            left: `${coords.left}px`,
+            width: triggerWidth ? `${triggerWidth}px` : undefined,
+          }}
+        >
           {loading ? (
             <div role="status" className="ess-status-row">{loadingText}</div>
           ) : loadError ? (
@@ -351,7 +381,8 @@ export function EntitySearchSelect({
               })}
             </ul>
           )}
-        </div>
+        </div>,
+        resolvePortalContainer(controlRef.current),
       )}
     </div>
   )

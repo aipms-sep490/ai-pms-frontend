@@ -116,15 +116,6 @@
   min-width: 0;
 }
 
-.deliv-toolbar .ws-toolbar__segment {
-  min-height: 36px;
-  padding: 5px 10px;
-}
-
-.deliv-discipline-segments .ws-toolbar__segment {
-  font-size: var(--ws-micro-size);
-}
-
 .deliv-search {
   position: relative;
   display: inline-flex;

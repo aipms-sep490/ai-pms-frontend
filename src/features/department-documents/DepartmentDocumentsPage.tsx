@@ -305,13 +305,13 @@ export function DepartmentDocumentsPage({ manager = false }: { manager?: boolean
       : 'Xem tài liệu gợi ý tham khảo do Khoa công bố cho ngành hoặc kỳ đồ án của bạn. Biểu mẫu chuẩn nộp bài được tải trực tiếp từ cổng FLM.'}
     action={
       <div className="flex flex-wrap items-center gap-2">
-        <IconActionButton icon="refresh" label="Tải lại" bordered onClick={() => void retryList()} disabled={loading || !majorId} />
         {manager && !unsupported && (
           <button type="button" className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50" disabled={!majorId} onClick={() => { if (!uploadedNeedsReload) setActionError(''); setUploadOpen(true) }}>
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">upload_file</span>
             Tải lên phiên bản mới
           </button>
         )}
+        <IconActionButton icon="refresh" label="Tải lại" bordered onClick={() => void retryList()} disabled={loading || !majorId} />
       </div>
     }
   >

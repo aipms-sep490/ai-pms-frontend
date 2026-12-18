@@ -259,15 +259,13 @@ export function TeamManagementPage() {
         <>
           <header className="ui-canvas-header">
             <div className="ui-canvas-header__left">
-              <div className="ui-canvas-header__meta">
-                <span>Khởi tạo và quản trị nhóm</span>
-                <span aria-hidden="true">·</span>
-                <span>Học kỳ: {semester?.name ?? 'Chưa xác định'}</span>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="ui-canvas-header__title">Thành viên nhóm</h1>
                 {profile?.studentCode && <span className="ui-code-pill">{profile.studentCode}</span>}
               </div>
-              <h1 className="ui-canvas-header__title">Thành viên nhóm</h1>
               <p className="text-sm text-ink-muted">
                 Sinh viên: {profile?.fullName ?? 'Sinh viên'}{profile?.studentCode ? ` (${profile.studentCode})` : ''}
+                {semester?.name ? ` · Học kỳ: ${semester.name}` : ''}
               </p>
             </div>
             <div className="ui-canvas-header__actions">{headerActions}</div>

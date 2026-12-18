@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
+import { DatePicker } from '../../../components/ui/DatePicker'
 import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { Modal } from '../../../components/ui/Modal'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
@@ -224,7 +225,6 @@ export function MilestoneDetailPage() {
       description={milestoneId ? 'Theo dõi thời gian, tiến độ và công việc thuộc mốc này.' : 'Chia đồ án thành các mốc rõ ràng để cả nhóm cùng theo dõi tiến độ.'}
       action={
         <>
-          <IconActionButton bordered icon="refresh" label="Cập nhật" onClick={reload} disabled={loading || mutation.busy} />
           {canCreate && !milestoneId && (
             <button
               className="ex-button ex-button-primary"
@@ -252,6 +252,7 @@ export function MilestoneDetailPage() {
               <ExIcon name="edit" />Chỉnh sửa
             </button>
           )}
+          <IconActionButton bordered icon="refresh" label="Cập nhật" onClick={reload} disabled={loading || mutation.busy} />
         </>
       }
     >
@@ -635,6 +636,8 @@ function MilestoneForm({ milestone, executionWindow, busy, onCancel, onSubmit }:
   onSubmit: (payload: Omit<import('../../../services/api/milestones.api').UpdateMilestonePayload, 'sortOrder' | 'concurrencyToken'>) => Promise<boolean>
 }) {
   const [validation, setValidation] = useState('')
+  const [startDateVal, setStartDateVal] = useState(() => milestone?.startDate ?? '')
+  const [dueDateVal, setDueDateVal] = useState(() => milestone?.dueDate ?? '')
   const winStart = executionWindow?.startDate?.slice(0, 10)
   const winEnd = executionWindow?.endDate?.slice(0, 10)
   const winRangeLabel = winStart && winEnd ? `${formatIsoDateVn(winStart)} – ${formatIsoDateVn(winEnd)}` : null
@@ -688,11 +691,27 @@ function MilestoneForm({ milestone, executionWindow, busy, onCancel, onSubmit }:
           </label>
           <label>
             Bắt đầu dự kiến
-            <input name="startDate" type="date" min={winStart} max={winEnd} defaultValue={milestone?.startDate ?? ''} />
+            <DatePicker
+              name="startDate"
+              disablePast={!milestone}
+              delegatePastValidation
+              min={winStart}
+              max={dueDateVal && winEnd ? (dueDateVal < winEnd ? dueDateVal : winEnd) : (dueDateVal || winEnd)}
+              value={startDateVal}
+              onChange={setStartDateVal}
+            />
           </label>
           <label>
             Hạn hoàn thành
-            <input name="dueDate" type="date" min={winStart} max={winEnd} defaultValue={milestone?.dueDate ?? ''} />
+            <DatePicker
+              name="dueDate"
+              disablePast={!milestone}
+              delegatePastValidation
+              min={startDateVal && winStart ? (startDateVal > winStart ? startDateVal : winStart) : (startDateVal || winStart)}
+              max={winEnd}
+              value={dueDateVal}
+              onChange={setDueDateVal}
+            />
           </label>
           {milestone && (
             <label className="ex-full">

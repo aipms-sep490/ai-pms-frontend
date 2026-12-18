@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Button } from '../../../components/ui/Button'
+import { DateTimePicker } from '../../../components/ui/DateTimePicker'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { useActionConfirmation } from '../../../components/ui/useActionConfirmation'
 import { HttpError } from '../../../services/http/http-client'
@@ -426,38 +427,48 @@ export function GateDeadlineChangePanel({
           <div className="grid gap-3 sm:grid-cols-3">
             <label>
               <span className="font-semibold text-ink">Hạn nộp mới (giờ VN) *</span>
-              <input
-                type="datetime-local"
+              <DateTimePicker
                 aria-label="Hạn nộp mới (giờ VN)"
                 required
+                disablePast
+                delegatePastValidation
                 value={submissionDue}
+                max={reviewEnd || undefined}
                 disabled={busy || validation.gateHasPending}
-                onChange={e => setSubmissionDue(e.target.value)}
-                className={`mt-1 block w-full min-h-10 rounded-lg border bg-card px-2.5 text-sm ${showDatesInlineError ? 'border-status-error-border' : 'border-hairline'}`}
+                aria-invalid={showDatesInlineError || undefined}
+                onChange={setSubmissionDue}
+                className="mt-1"
               />
             </label>
             <label>
               <span className="font-semibold text-ink">Hạn chấm mới (giờ VN) *</span>
-              <input
-                type="datetime-local"
+              <DateTimePicker
                 aria-label="Hạn chấm mới (giờ VN)"
                 required
+                disablePast
+                delegatePastValidation
                 value={reviewEnd}
+                min={submissionDue || undefined}
+                max={revisionDue || undefined}
                 disabled={busy || validation.gateHasPending}
-                onChange={e => setReviewEnd(e.target.value)}
-                className={`mt-1 block w-full min-h-10 rounded-lg border bg-card px-2.5 text-sm ${showDatesInlineError ? 'border-status-error-border' : 'border-hairline'}`}
+                aria-invalid={showDatesInlineError || undefined}
+                onChange={setReviewEnd}
+                className="mt-1"
               />
             </label>
             <label>
               <span className="font-semibold text-ink">Hạn sửa mới (giờ VN) *</span>
-              <input
-                type="datetime-local"
+              <DateTimePicker
                 aria-label="Hạn sửa mới (giờ VN)"
                 required
+                disablePast
+                delegatePastValidation
                 value={revisionDue}
+                min={reviewEnd || undefined}
                 disabled={busy || validation.gateHasPending}
-                onChange={e => setRevisionDue(e.target.value)}
-                className={`mt-1 block w-full min-h-10 rounded-lg border bg-card px-2.5 text-sm ${showDatesInlineError ? 'border-status-error-border' : 'border-hairline'}`}
+                aria-invalid={showDatesInlineError || undefined}
+                onChange={setRevisionDue}
+                className="mt-1"
               />
             </label>
             <div className="sm:col-span-3">

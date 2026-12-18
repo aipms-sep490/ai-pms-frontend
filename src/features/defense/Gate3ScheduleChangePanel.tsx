@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { HttpError } from '../../services/http/http-client'
 import { changeGate3Schedule, getGate3Schedules } from './room-planner-api'
 import type { ReviewGate3ScheduleDto, RoomDto } from './room-planner-api'
-import { isFutureOfficeSlot, todayVietnam } from './future-office-slot'
+import { isFutureOfficeSlot } from './future-office-slot'
+import { DatePicker } from '../../components/ui/DatePicker'
 import { InlineAlert } from '../../components/ui/InlineAlert'
 
 const slots = [
@@ -75,7 +76,7 @@ export function Gate3ScheduleChangePanel({ periodId, schedule, rooms, onChanged,
         </select>
       </label>
       <label className="text-sm font-semibold">Ngày mới
-        <input type="date" min={todayVietnam()} value={date} onChange={event => setDate(event.target.value)} disabled={busy} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink" />
+        <DatePicker disablePast value={date} onChange={setDate} disabled={busy} className="mt-1" />
       </label>
       <label className="text-sm font-semibold">Ca mới
         <select value={slot} onChange={event => setSlot(event.target.value)} disabled={busy} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink">

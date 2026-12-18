@@ -9,6 +9,7 @@ import { deleteDeliverable, downloadDeliverableFile, getDeliverables, getDeliver
 import { HttpError } from '../../services/http/http-client'
 import { hasMappedHttpErrorCode, humanizeHttpError } from '../../services/http/humanize-http-error'
 import { Button } from '../../components/ui/Button'
+import { DateTimePicker } from '../../components/ui/DateTimePicker'
 import { ButtonLink } from '../../components/ui/ButtonLink'
 import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal'
 import { IconActionButton } from '../../components/ui/IconActionButton'
@@ -157,7 +158,6 @@ export function StudentFinalSubmissionPage() {
     <div className="workspace-page workspace-flat workspace-page--wide space-y-5">
       <header className="ui-canvas-header">
         <div className="ui-canvas-header__left">
-          <div className="ui-canvas-header__meta"><span>Hoàn tất đồ án</span></div>
           <h1 className="ui-canvas-header__title">Nộp hồ sơ cuối kỳ</h1>
         </div>
       </header>
@@ -463,12 +463,10 @@ function FinalSubmissionWorkspace({
   return <div className="workspace-page workspace-flat workspace-page--wide space-y-5">
     <header className="ui-canvas-header">
       <div className="ui-canvas-header__left">
-        <div className="ui-canvas-header__meta">
-          <span>Hoàn tất đồ án</span>
-          <span aria-hidden="true">·</span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="ui-canvas-header__title">Nộp hồ sơ cuối kỳ</h1>
           <span className="ui-code-pill">{submissionCycleLabel}</span>
         </div>
-        <h1 className="ui-canvas-header__title">Nộp hồ sơ cuối kỳ</h1>
         <p className="text-sm text-ink-muted">Hoàn thiện hồ sơ cuối kỳ, gửi xác nhận phiên bản cuối và cập nhật biên nhận nộp trên cổng EduNext.</p>
       </div>
       <div className="ui-canvas-header__actions">
@@ -1294,17 +1292,17 @@ export function FinalSubmissionViewerPage({
               <span>{backLabel}</span>
             </BackLink>
           )}
-          <div className="ui-canvas-header__meta">
-            <span className="ui-code-pill">{projectMeta?.code ?? 'Bàn giao cuối kỳ'}</span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="ui-canvas-header__title">Gói bàn giao cuối</h1>
+            {projectMeta?.code && <span className="ui-code-pill">{projectMeta.code}</span>}
           </div>
-          <h1 className="ui-canvas-header__title">Gói bàn giao cuối</h1>
           <p className="text-sm text-ink-muted" title={projectMeta ? splitProjectDisplayTitle(projectMeta.title).fullTitle : undefined}>
             {projectMeta ? `${splitProjectDisplayTitle(projectMeta.title).shortTitle} · Nội dung và tệp trong bản bàn giao đã chốt.` : 'Nội dung và tệp trong bản bàn giao đã chốt.'}
           </p>
         </div>
-        {isDepartmentRoute && Number.isInteger(projectId) && projectId > 0 && (
+        {Number.isInteger(projectId) && projectId > 0 && (
           <div className="ui-canvas-header__actions">
-            {isProjectFinalized ? (
+            {isDepartmentRoute && isProjectFinalized && (
               <>
                 <ButtonLink to={`/department/projects/${projectId}/archive-view`} variant="secondary" icon="inventory">
                   Hồ sơ lưu trữ
@@ -1313,15 +1311,14 @@ export function FinalSubmissionViewerPage({
                   Xem hồ sơ kết quả
                 </ButtonLink>
               </>
-            ) : (
-              <IconActionButton
-                icon="refresh"
-                label="Làm mới"
-                bordered
-                disabled={loading}
-                onClick={() => void load()}
-              />
             )}
+            <IconActionButton
+              icon="refresh"
+              label="Làm mới"
+              bordered
+              disabled={loading}
+              onClick={() => void load()}
+            />
           </div>
         )}
       </header>
@@ -1651,12 +1648,12 @@ export function FinalRequirementsPage() {
                   </label>
                   <label className="block text-xs font-semibold text-ink-soft">
                     Hạn nộp (tùy chọn)
-                    <input
-                      type="datetime-local"
+                    <DateTimePicker
+                      disablePast
                       value={newDueAt}
                       disabled={creating || busy}
-                      onChange={e => setNewDueAt(e.target.value)}
-                      className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                      onChange={setNewDueAt}
+                      className="mt-1"
                     />
                   </label>
                 </div>

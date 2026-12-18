@@ -5,6 +5,7 @@ import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { InlineAlert } from '../../../components/ui/InlineAlert'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { Modal } from '../../../components/ui/Modal'
+import { DateTimePicker } from '../../../components/ui/DateTimePicker'
 import { AcademicWorkflowContext } from '../../../app/context'
 import { httpGet } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
@@ -912,20 +913,20 @@ export function DepartmentCouncilProposalsPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="grid gap-1 text-xs font-medium text-ink">
                   Bắt đầu dự kiến (tùy chọn)
-                  <input
-                    type="datetime-local"
+                  <DateTimePicker
+                    disablePast
                     value={scheduledStartAt}
-                    onChange={(e) => setScheduledStartAt(e.target.value)}
-                    className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                    max={scheduledEndAt || undefined}
+                    onChange={setScheduledStartAt}
                   />
                 </label>
                 <label className="grid gap-1 text-xs font-medium text-ink">
                   Kết thúc dự kiến (tùy chọn)
-                  <input
-                    type="datetime-local"
+                  <DateTimePicker
+                    disablePast
                     value={scheduledEndAt}
-                    onChange={(e) => setScheduledEndAt(e.target.value)}
-                    className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                    min={scheduledStartAt || undefined}
+                    onChange={setScheduledEndAt}
                   />
                 </label>
               </div>
@@ -1131,20 +1132,20 @@ export function DepartmentCouncilProposalsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="grid gap-1 text-xs font-semibold text-ink">
               Bắt đầu dự kiến
-              <input
-                type="datetime-local"
+              <DateTimePicker
+                disablePast
                 value={editStartAt}
-                onChange={(e) => setEditStartAt(e.target.value)}
-                className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm font-normal"
+                max={editEndAt || undefined}
+                onChange={setEditStartAt}
               />
             </label>
             <label className="grid gap-1 text-xs font-semibold text-ink">
               Kết thúc dự kiến
-              <input
-                type="datetime-local"
+              <DateTimePicker
+                disablePast
                 value={editEndAt}
-                onChange={(e) => setEditEndAt(e.target.value)}
-                className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm font-normal"
+                min={editStartAt || undefined}
+                onChange={setEditEndAt}
               />
             </label>
           </div>

@@ -2,6 +2,7 @@ import { DepartmentGovernanceOverview } from '../components/DepartmentGovernance
 import { ProposalComplianceSummaryCard } from '../components/ProposalComplianceSummaryCard'
 import { displayLabel } from '../../../components/ui/display-label'
 import { FilterToolbar, type ActiveFilterChip } from '../../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { ListLoading } from '../../../components/ui/ListLoading'
 import { Modal } from '../../../components/ui/Modal'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
@@ -16,6 +17,7 @@ import { forceActivateProject } from '../../working-agreement/working-agreement-
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '../../../components/ui/Button'
+import { DateTimePicker } from '../../../components/ui/DateTimePicker'
 import { ButtonLink } from '../../../components/ui/ButtonLink'
 import { useParams } from 'react-router-dom'
 import { AcademicWorkflowContext } from '../../../app/context/academic-workflow-context'
@@ -461,7 +463,6 @@ export function ProjectGovernancePage() {
       className="execution-page space-y-6"
       action={
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" disabled={loading || busy} onClick={() => void load()} />
           {isProjectFinalized && Number.isInteger(projectId) && projectId > 0 && (
             <>
               <ButtonLink to={`/department/projects/${projectId}/archive-view`} variant="secondary" icon="inventory">
@@ -482,6 +483,7 @@ export function ProjectGovernancePage() {
               </Button>
             </>
           )}
+          <IconActionButton bordered icon="refresh" label="Tải lại" disabled={loading || busy} onClick={() => void load()} />
         </div>
       }
     >
@@ -1025,7 +1027,7 @@ export function ProjectGovernancePage() {
               const endIso = toUtcDateTime(String(f.get('end')))
               const deadlineIso = toUtcDateTime(String(f.get('deadline')))
               if (!startIso || !endIso || !deadlineIso || startIso >= endIso) {
-                event.currentTarget.querySelector<HTMLInputElement>('[name=end]')?.setCustomValidity('Ngày kết thúc phải sau ngày bắt đầu.')
+                event.currentTarget.querySelector<HTMLInputElement>('[data-field-name="end"]')?.setCustomValidity('Ngày kết thúc phải sau ngày bắt đầu.')
                 event.currentTarget.reportValidity()
                 return
               }
@@ -1040,9 +1042,9 @@ export function ProjectGovernancePage() {
           >
             <label>Loại báo cáo<select name="type" defaultValue={editingCycle?.reportType ?? 'WEEKLY'} disabled={Boolean(editingCycle)}><option value="WEEKLY">Hàng tuần</option><option value="MONTHLY">Hàng tháng</option></select></label>
             <label>Khi quá hạn<select name="late" defaultValue={editingCycle?.latePolicy ?? 'FLAG'}><option value="FLAG">Cho nộp và đánh dấu trễ</option><option value="BLOCK">Không cho nộp</option></select></label>
-            <label>Từ ngày (giờ VN)<input name="start" type="datetime-local" required defaultValue={editingCycle ? localDateTime(editingCycle.periodStart) : ''} /></label>
-            <label>Đến ngày (giờ VN)<input name="end" type="datetime-local" required defaultValue={editingCycle ? localDateTime(editingCycle.periodEnd) : ''} onChange={event => event.target.setCustomValidity('')} /></label>
-            <label className="sm:col-span-2">Hạn nộp (giờ VN)<input name="deadline" type="datetime-local" required defaultValue={editingCycle ? localDateTime(editingCycle.deadline) : ''} /></label>
+            <label>Từ ngày (giờ VN)<DateTimePicker name="start" required disablePast={!editingCycle} delegatePastValidation defaultValue={editingCycle ? localDateTime(editingCycle.periodStart) : ''} /></label>
+            <label>Đến ngày (giờ VN)<DateTimePicker name="end" required disablePast={!editingCycle} delegatePastValidation defaultValue={editingCycle ? localDateTime(editingCycle.periodEnd) : ''} /></label>
+            <label className="sm:col-span-2">Hạn nộp (giờ VN)<DateTimePicker name="deadline" required disablePast={!editingCycle} delegatePastValidation defaultValue={editingCycle ? localDateTime(editingCycle.deadline) : ''} /></label>
             <div className="sm:col-span-2 flex flex-wrap justify-end gap-2 border-t border-hairline pt-3">
               <Button type="button" variant="secondary" disabled={busy} onClick={() => { setCycleModalOpen(false); setEditingCycle(null) }}>Hủy</Button>
               <Button disabled={busy} type="submit">{editingCycle ? 'Lưu thay đổi' : 'Tạo lịch nộp'}</Button>
@@ -1087,7 +1089,7 @@ export function ProjectGovernancePage() {
             )}
             <label>Công việc<input name="title" required maxLength={300} defaultValue={editingAction?.title ?? ''} /></label>
             <label>Mô tả<textarea name="description" rows={3} defaultValue={editingAction?.description ?? ''} /></label>
-            <label>Hạn hoàn thành (giờ VN)<input name="due" type="datetime-local" defaultValue={editingAction?.dueAt ? localDateTime(editingAction.dueAt) : ''} /></label>
+            <label>Hạn hoàn thành (giờ VN)<DateTimePicker name="due" disablePast={!editingAction} delegatePastValidation defaultValue={editingAction?.dueAt ? localDateTime(editingAction.dueAt) : ''} /></label>
             <div className="flex flex-wrap justify-end gap-2 border-t border-hairline pt-3">
               <Button type="button" variant="secondary" disabled={busy} onClick={() => { setActionModalOpen(false); setEditingAction(null) }}>Hủy</Button>
               <Button type="submit" disabled={busy || (!editingAction && !sources.length)}>{editingAction ? 'Lưu thay đổi' : 'Thêm công việc'}</Button>

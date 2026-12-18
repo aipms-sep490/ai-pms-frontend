@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { DatePicker } from '../../../components/ui/DatePicker'
 import { displayLabel } from '../../../components/ui/display-label'
 import type {
   GateRequirement,
@@ -368,20 +369,26 @@ export function ReviewGateBuilder({
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="gate-start" className="block text-xs font-semibold text-ink-soft">Bắt đầu nhận hồ sơ</label>
-                  <input id="gate-start"
-                    type="date"
+                  <DatePicker
+                    id="gate-start"
+                    disablePast
+                    delegatePastValidation
                     value={currentGate.start?.slice(0, 10) ?? ''}
-                    onChange={e => updateCurrentGate('start', e.target.value)}
-                    className="mt-1.5 min-h-10 w-full rounded-lg border border-hairline bg-card p-2 text-xs text-ink"
+                    max={currentGate.end?.slice(0, 10) || undefined}
+                    onChange={val => updateCurrentGate('start', val)}
+                    className="mt-1.5"
                   />
                 </div>
                 <div>
                   <label htmlFor="gate-end" className="block text-xs font-semibold text-ink-soft">Kết thúc nhận hồ sơ</label>
-                  <input id="gate-end"
-                    type="date"
+                  <DatePicker
+                    id="gate-end"
+                    disablePast
+                    delegatePastValidation
                     value={currentGate.end?.slice(0, 10) ?? ''}
-                    onChange={e => updateCurrentGate('end', e.target.value)}
-                    className="mt-1.5 min-h-10 w-full rounded-lg border border-hairline bg-card p-2 text-xs text-ink"
+                    min={currentGate.start?.slice(0, 10) || undefined}
+                    onChange={val => updateCurrentGate('end', val)}
+                    className="mt-1.5"
                   />
                 </div>
               </div>

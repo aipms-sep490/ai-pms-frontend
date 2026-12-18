@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { InstantTooltip } from './InstantTooltip'
 import { AnnotatableDocumentViewer, type DocumentAnnotationContext } from '../document-annotation/AnnotatableDocumentViewer'
 import { fetchFileStreamPdf } from '../../services/api/document-annotations.api'
 import { OFFICE_PDF_PREVIEW_EXTENSIONS, previewOfficeAsPdf, previewOfficeFile, type OfficePreview } from '../../services/api/office-preview.api'
@@ -429,38 +430,46 @@ export function EmbeddedDocumentViewer({
         <div className="doc-preview-actions">
           {category === 'image' && !loading && !error && !annotationContext && (
             <>
-              <button
-                type="button"
-                className={btnClass}
-                title="Thu nhỏ"
-                onClick={() => setScale(s => Math.max(0.5, s - 0.25))}
-              >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">zoom_out</span>
-              </button>
-              <button
-                type="button"
-                className={btnClass}
-                title="Khôi phục kích thước"
-                onClick={() => { setScale(1); setRotation(0) }}
-              >
-                <span className="font-mono text-xs">{Math.round(scale * 100)}%</span>
-              </button>
-              <button
-                type="button"
-                className={btnClass}
-                title="Phóng to"
-                onClick={() => setScale(s => Math.min(3, s + 0.25))}
-              >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">zoom_in</span>
-              </button>
-              <button
-                type="button"
-                className={btnClass}
-                title="Xoay 90°"
-                onClick={() => setRotation(r => (r + 90) % 360)}
-              >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">rotate_right</span>
-              </button>
+              <InstantTooltip content="Thu nhỏ">
+                <button
+                  type="button"
+                  className={btnClass}
+                  aria-label="Thu nhỏ"
+                  onClick={() => setScale(s => Math.max(0.5, s - 0.25))}
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">zoom_out</span>
+                </button>
+              </InstantTooltip>
+              <InstantTooltip content="Khôi phục kích thước">
+                <button
+                  type="button"
+                  className={btnClass}
+                  aria-label="Khôi phục kích thước"
+                  onClick={() => { setScale(1); setRotation(0) }}
+                >
+                  <span className="font-mono text-xs">{Math.round(scale * 100)}%</span>
+                </button>
+              </InstantTooltip>
+              <InstantTooltip content="Phóng to">
+                <button
+                  type="button"
+                  className={btnClass}
+                  aria-label="Phóng to"
+                  onClick={() => setScale(s => Math.min(3, s + 0.25))}
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">zoom_in</span>
+                </button>
+              </InstantTooltip>
+              <InstantTooltip content="Xoay 90°">
+                <button
+                  type="button"
+                  className={btnClass}
+                  aria-label="Xoay 90°"
+                  onClick={() => setRotation(r => (r + 90) % 360)}
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">rotate_right</span>
+                </button>
+              </InstantTooltip>
             </>
           )}
 
@@ -477,37 +486,42 @@ export function EmbeddedDocumentViewer({
           )}
 
           {(((category === 'pdf' || category === 'image') && url) || (category === 'office' && officePdfUrl)) && (
-            <button
-              type="button"
-              className={btnClass}
-              title="Mở trong tab mới"
-              onClick={handleOpenExternal}
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">open_in_new</span>
-              {!isPane && <span className="hidden sm:inline">Mở tab mới</span>}
-            </button>
+            <InstantTooltip content="Mở trong tab mới">
+              <button
+                type="button"
+                className={btnClass}
+                aria-label="Mở trong tab mới"
+                onClick={handleOpenExternal}
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">open_in_new</span>
+                {!isPane && <span className="hidden sm:inline">Mở tab mới</span>}
+              </button>
+            </InstantTooltip>
           )}
 
-          <button
-            type="button"
-            className={`${btnClass} ${isPane ? '' : 'doc-preview-btn--primary'}`}
-            disabled={downloading}
-            onClick={() => void handleDownload()}
-            title="Tải tệp về máy"
-          >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
-            <span>{downloading ? 'Đang tải…' : resolvedDownloadLabel}</span>
-          </button>
-
-          {onClose && (
+          <InstantTooltip content="Tải tệp về máy">
             <button
               type="button"
-              className={`${btnClass} doc-preview-btn--close ${isPane ? 'doc-preview-btn--close-compact' : ''}`}
-              onClick={onClose}
-              aria-label={resolvedCloseLabel}
+              className={`${btnClass} ${isPane ? '' : 'doc-preview-btn--primary'}`}
+              disabled={downloading}
+              onClick={() => void handleDownload()}
             >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
+              <span>{downloading ? 'Đang tải…' : resolvedDownloadLabel}</span>
             </button>
+          </InstantTooltip>
+
+          {onClose && (
+            <InstantTooltip content={resolvedCloseLabel}>
+              <button
+                type="button"
+                className={`${btnClass} doc-preview-btn--close ${isPane ? 'doc-preview-btn--close-compact' : ''}`}
+                onClick={onClose}
+                aria-label={resolvedCloseLabel}
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+              </button>
+            </InstantTooltip>
           )}
         </div>
       </header>

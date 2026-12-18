@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { DatePicker } from '../../components/ui/DatePicker'
 import { HttpError } from '../../services/http/http-client'
 import { getPeriodCalendar, loadVietnamHolidays, savePeriodCalendar } from '../academic/api/period-policy-api'
 import type { HolidayItem, PeriodCalendar } from '../academic/api/period-policy-api'
@@ -127,7 +128,7 @@ export function PeriodCalendarPanel({
           <button type="button" disabled={busy || uncertain} onClick={() => setHolidays(rows => rows.filter(item => item.date !== row.date))} className="min-h-11 font-semibold text-status-error-text underline">Xóa</button>
         </li>)}</ul>
         <div className="mt-3 flex flex-wrap items-end gap-2">
-          <label className="text-sm font-semibold">Ngày<input type="date" value={newDate} disabled={busy || uncertain} onChange={event => setNewDate(event.target.value)} className="mt-1 min-h-11 rounded-lg border border-hairline bg-card px-3 font-normal text-ink" /></label>
+          <label className="text-sm font-semibold">Ngày<DatePicker disablePast value={newDate} disabled={busy || uncertain} onChange={setNewDate} className="mt-1" /></label>
           <label className="text-sm font-semibold">Tên ngày nghỉ<input value={newName} maxLength={200} disabled={busy || uncertain} onChange={event => setNewName(event.target.value)} className="mt-1 min-h-11 rounded-lg border border-hairline bg-card px-3 font-normal text-ink" /></label>
           <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={newRecurring} disabled={busy || uncertain} onChange={event => setNewRecurring(event.target.checked)} />Hằng năm</label>
           <button type="button" disabled={busy || uncertain || !newDate || !newName.trim() || holidays.some(row => row.date === newDate)} onClick={addHoliday} className="min-h-11 rounded-lg border border-hairline bg-card px-3 text-sm font-semibold disabled:opacity-50">Thêm ngày nghỉ</button>

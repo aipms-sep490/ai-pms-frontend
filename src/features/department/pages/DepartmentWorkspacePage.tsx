@@ -206,6 +206,18 @@ export function DepartmentWorkspacePage() {
             tone="primary"
             bordered
           />
+          <IconActionButton
+            icon="refresh"
+            label="Làm mới"
+            bordered
+            onClick={() => {
+              void reviews.refresh()
+              void urgent.refresh()
+              void attentionPortfolio.refresh()
+              void portfolio.refresh()
+              void supervisors.refresh()
+            }}
+          />
         </div>
       </header>
 

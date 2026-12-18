@@ -3,6 +3,7 @@ import { ListLoading } from '../../../components/ui/ListLoading'
 import { Modal } from '../../../components/ui/Modal'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { FilterToolbar, type ActiveFilterChip } from '../../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { useActionConfirmation } from '../../../components/ui/useActionConfirmation'
 import { useContext, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -156,8 +157,8 @@ export function AcademicStructurePage({ platformAdminOnly = false }: { platformA
         : 'Sắp xếp tổ chức, bộ môn và chuyên ngành; quản lý thông tin và trạng thái hoạt động.'}
       action={!hasStateBlock && !academic.isLoading ? (
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" onClick={academic.retry} />
           {academic.canManageOrganizations && <Button icon="add" onClick={() => openEditor('organization')}>Thêm tổ chức</Button>}
+          <IconActionButton bordered icon="refresh" label="Tải lại" onClick={academic.retry} />
         </div>
       ) : null}
     >

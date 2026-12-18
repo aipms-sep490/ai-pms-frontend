@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
+import { DatePicker } from '../../../components/ui/DatePicker'
 import { Modal } from '../../../components/ui/Modal'
 import * as tasksApi from '../../../services/api/tasks.api'
 import { executionError } from '../../execution/execution-utils'
@@ -101,8 +102,8 @@ export function SprintBacklogPanel({ projectId, routeBase, canManage = false }: 
         <form className="ex-form !p-0" onSubmit={createSprint}>
           <div className="ex-fields">
             <label className="ex-full">Tên sprint<input autoFocus value={form.name} maxLength={120} required onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Ví dụ: Sprint 1 — Khung hệ thống" /></label>
-            <label>Bắt đầu<input type="date" value={form.startAt} required onChange={e => setForm({ ...form, startAt: e.target.value })} /></label>
-            <label>Kết thúc<input type="date" value={form.endAt} required onChange={e => setForm({ ...form, endAt: e.target.value })} /></label>
+            <label>Bắt đầu<DatePicker disablePast delegatePastValidation value={form.startAt} max={form.endAt || undefined} required onChange={startAt => setForm({ ...form, startAt })} /></label>
+            <label>Kết thúc<DatePicker disablePast delegatePastValidation value={form.endAt} min={form.startAt || undefined} required onChange={endAt => setForm({ ...form, endAt })} /></label>
           </div>
           <div className="ex-form-footer">
             <button type="button" className="ex-button" disabled={busy} onClick={() => setCreatingSprint(false)}>Hủy</button>

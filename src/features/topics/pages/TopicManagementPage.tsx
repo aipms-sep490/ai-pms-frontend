@@ -2,6 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AcademicWorkflowContext } from '../../../app/context/academic-workflow-context'
 import { Button } from '../../../components/ui/Button'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { Modal } from '../../../components/ui/Modal'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
@@ -474,13 +475,13 @@ export function TopicManagementPage({ mode = 'department' }: { mode?: 'departmen
               </span>
             </span>
           )}
-          <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" disabled={topics.loading} onClick={() => void topics.refresh()} />
           {!isLecturerMode && env.academicAiAssistantEnabled && (
             <Button variant="secondary" icon="auto_awesome" onClick={() => setAiBatchOpen(true)}>
               Nhập / Soạn hàng loạt bằng AI
             </Button>
           )}
           <Button icon="add" onClick={() => setCreateOpen(true)}>{isLecturerMode ? 'Đề xuất đề tài mới' : 'Tạo đề tài mới'}</Button>
+          <IconActionButton icon="refresh" label="Tải lại" bordered disabled={topics.loading} onClick={() => void topics.refresh()} />
         </div>
       }
     >

@@ -293,7 +293,11 @@ select:disabled {
   text-decoration: none;
 }
 
-/* Micro scrollbar */
+/* Micro scrollbar (Chromium + Firefox standard) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--color-line-strong); border-radius: 3px; }
@@ -362,8 +366,6 @@ select:disabled {
 .app-modal:has(.review-submission-form) { max-height: min(calc(100% - 32px), calc(100dvh - 32px)); }
 .review-gate-decisions button { height: auto; min-height: 40px; max-width: 100%; white-space: normal; padding-block: 0.5rem; }
 .attention-list__content { display: grid; gap: 0.5rem; padding: 1rem; overflow-wrap: anywhere; }
-.calendar-segmented { border-color: var(--color-line-strong); }
-.calendar-segmented button[aria-pressed='true'] { outline: 1px solid var(--color-primary); }
 .calendar-page :is(button, input):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .attention-list .material-symbols-outlined { color: var(--color-primary); font-size: 1.2rem; }
 

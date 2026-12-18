@@ -23,7 +23,6 @@ import * as api from './contributions-api'
 import type { ContributionEvidence, ContributionSummary } from './contributions-api'
 import { ContributionFairnessPanel } from '../ai-suite/ContributionFairnessPanel'
 import { ProjectHubContainer } from '../projects/components/ProjectHubContainer'
-import { splitProjectDisplayTitle } from '../../utils/projectDisplayTitle'
 
 type MemberSort = 'score_desc' | 'tasks_desc' | 'evidence_desc' | 'name_asc'
 type ContributionChartMetric = 'activityScore' | 'completedTasks' | 'teamSharePercent'
@@ -377,7 +376,6 @@ export function ProjectContributionsPage() {
   const isSupervisorRoute = location.pathname.startsWith('/supervisor/')
   const isMentorRoute = location.pathname.startsWith('/mentor/')
   const projectCodePill = journey.project?.code && !isDepartmentRoute && !isSupervisorRoute && !isMentorRoute ? journey.project.code : null
-  const projectDisplayTitle = projectCodePill && journey.project?.title ? splitProjectDisplayTitle(journey.project.title) : null
   const backTo = Number.isInteger(routeId) && routeId > 0
     ? (isDepartmentRoute ? '/department/portfolio' : isSupervisorRoute ? `/supervisor/projects/${routeId}/workspace` : isMentorRoute ? `/mentor/workspace` : role === 'department' || role === 'admin' ? '/department/portfolio' : `/supervisor/projects/${routeId}/workspace`)
     : undefined
@@ -396,29 +394,16 @@ export function ProjectContributionsPage() {
               <span>{backLabel}</span>
             </BackLink>
           )}
-          <div className="ui-canvas-header__meta">
-            <span>Tổng hợp đóng góp &amp; Minh chứng</span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="ui-canvas-header__title">Thống kê đóng góp nhóm</h1>
             {projectCodePill && <span className="ui-code-pill">{projectCodePill}</span>}
-            {projectDisplayTitle && (
-              <span className="max-w-md truncate text-ink-soft" title={projectDisplayTitle.fullTitle}>
-                {projectDisplayTitle.shortTitle}
-              </span>
-            )}
           </div>
-          <h1 className="ui-canvas-header__title">Thống kê đóng góp nhóm</h1>
           <p className="text-sm text-ink-muted">
             Theo dõi hoạt động và đối chiếu từng chứng cứ do hệ thống ghi nhận. Chỉ số hoạt động chỉ hỗ trợ tham khảo, không thay thế điểm học phần.
           </p>
         </div>
         {summary && (
           <div className="ui-canvas-header__actions">
-            <IconActionButton
-              icon="refresh"
-              label="Làm mới"
-              bordered
-              disabled={loading}
-              onClick={() => void load()}
-            />
             <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>
               Xuất báo cáo (CSV)
             </Button>
@@ -427,6 +412,13 @@ export function ProjectContributionsPage() {
                 {busy ? 'Đang tạo…' : 'Lưu bản tổng hợp'}
               </Button>
             )}
+            <IconActionButton
+              icon="refresh"
+              label="Làm mới"
+              bordered
+              disabled={loading}
+              onClick={() => void load()}
+            />
           </div>
         )}
       </header>

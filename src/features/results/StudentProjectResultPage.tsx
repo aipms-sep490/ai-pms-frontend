@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import { InlineAlert } from '../../components/ui/InlineAlert'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { SubnavLinkTabs } from '../../components/ui/SubnavTabs'
@@ -15,11 +16,6 @@ export function StudentProjectResultPage() {
     <div className="workspace-page workspace-flat workspace-page--wide space-y-5">
       <header className="ui-canvas-header">
         <div className="ui-canvas-header__left">
-          <div className="ui-canvas-header__meta">
-            <span>AI-PMS V5.2</span>
-            <span aria-hidden="true">·</span>
-            <span>Đại học FPT</span>
-          </div>
           <h1 className="ui-canvas-header__title">Kết quả đồ án (Cổng FAP)</h1>
           <p className="text-sm text-ink-muted">
             Điểm số chính thức và kết luận bảo vệ tốt nghiệp được Nhà trường công bố trên hệ thống FAP.
@@ -33,6 +29,13 @@ export function StudentProjectResultPage() {
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
             <span>Về hồ sơ đồ án</span>
           </Link>
+          <IconActionButton
+            icon="refresh"
+            label="Làm mới"
+            bordered
+            disabled={journey.isLoading}
+            onClick={() => void journey.refreshAll()}
+          />
         </div>
       </header>
 

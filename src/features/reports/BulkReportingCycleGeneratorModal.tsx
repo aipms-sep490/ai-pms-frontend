@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
+import { TimePicker } from '../../components/ui/TimePicker'
 import { Modal } from '../../components/ui/Modal'
 import { HttpError } from '../../services/http/http-client'
 import {
@@ -376,16 +377,16 @@ export function BulkReportingCycleGeneratorModal({
 
           <label className="block text-sm font-medium text-ink">
             Giờ hạn nộp (giờ VN)
-            <input
+            <TimePicker
               aria-label="Giờ hạn nộp theo giờ Việt Nam"
-              type="time"
               value={deadlineTimeVn}
               disabled={busy}
-              onChange={(event) => {
-                setDeadlineTimeVn(event.target.value || '23:59')
+              allowClear={false}
+              onChange={(val) => {
+                setDeadlineTimeVn(val || '23:59')
                 clearResultState()
               }}
-              className="mt-1 block min-h-10 w-full rounded-lg border border-hairline bg-card px-3 py-2 text-sm text-ink"
+              className="mt-1"
             />
           </label>
 

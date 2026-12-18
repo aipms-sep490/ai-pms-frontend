@@ -5,7 +5,9 @@ import { BackLink } from '../../components/ui/BackLink'
 import { Button } from '../../components/ui/Button'
 import { DataSourceStatus } from '../../components/ui/DataSourceStatus'
 import { displayLabel } from '../../components/ui/display-label'
+import { useEmbeddedWorkspace } from '../../components/ui/EmbeddedWorkspaceContext'
 import { FilterToolbar, type ActiveFilterChip } from '../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import { PageLoading } from '../../components/ui/PageLoading'
 import { Pagination } from '../../components/ui/Pagination'
 import { StatTileRow } from '../../components/ui/StatTileRow'
@@ -230,6 +232,7 @@ function matchesAttentionHat(item: AttentionItem, hat: AttentionHatFilter): bool
 }
 
 export function CalendarAttentionPage() {
+  const isEmbedded = useEmbeddedWorkspace()
   const access = useWorkspaceAccess()
   const { session } = useAuthSession()
   const isDualDeptLecturer = access.identityRoles.includes('DEPARTMENT_STAFF') && access.identityRoles.includes('LECTURER')
@@ -445,21 +448,63 @@ export function CalendarAttentionPage() {
   }
 
   return (
-    <section className="calendar-page workspace-page" aria-labelledby="calendar-heading" aria-busy={loading}>
-      <header className="calendar-page__header">
-        <div>
-          <div className="workspace-context">
-            <BackLink className="workspace-back-inline" fallback={getHomePath(session?.user)}>
-              <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-              <span>Quay lại</span>
-            </BackLink>
-            <span className="workspace-context-sep" aria-hidden="true" />
-            <p className="calendar-page__eyebrow">Không gian chung · chỉ đọc</p>
+    <section
+      className={isEmbedded ? 'calendar-page' : 'calendar-page workspace-page workspace-flat workspace-page--wide'}
+      aria-labelledby={isEmbedded ? undefined : 'calendar-heading'}
+      aria-label={isEmbedded ? 'Lịch tổng hợp và điểm cần chú ý' : undefined}
+      aria-busy={loading}
+    >
+      {!isEmbedded ? (
+        <header className="ui-canvas-header">
+          <div className="ui-canvas-header__left">
+            <div className="workspace-heading-title-row">
+              <BackLink className="workspace-back-inline" fallback={getHomePath(session?.user)}>
+                <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                <span>Quay lại</span>
+              </BackLink>
+              <h1 id="calendar-heading" className="ui-canvas-header__title">Lịch tổng hợp &amp; điểm cần chú ý</h1>
+            </div>
+            <p className="text-sm text-ink-muted">Tổng hợp các mốc thời gian trong phạm vi bạn được xem. Lịch giúp theo dõi công việc nhưng không thay thế thông báo.</p>
           </div>
-          <h1 id="calendar-heading">Lịch tổng hợp &amp; điểm cần chú ý</h1>
-          <p>Tổng hợp các mốc thời gian trong phạm vi bạn được xem. Lịch giúp theo dõi công việc nhưng không thay thế thông báo.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+          <div className="ui-canvas-header__actions">
+            {isDualDeptLecturer && (
+              <div className="calendar-segmented" role="group" aria-label="Chuyển ngữ cảnh kiêm nhiệm Bộ môn và Giảng viên">
+                <button
+                  type="button"
+                  aria-pressed={effectiveRole === 'department'}
+                  onClick={() => { setRoleContextOverride('department'); setHatFilter('ALL') }}
+                >
+                  Chế độ Bộ môn
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={effectiveRole === 'lecturer'}
+                  onClick={() => { setRoleContextOverride('lecturer'); setHatFilter('ALL') }}
+                >
+                  Chế độ Giảng viên
+                </button>
+              </div>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="download"
+              onClick={() => void handleExportIcs()}
+              disabled={loading || exportingIcs}
+            >
+              {exportingIcs ? 'Đang xuất…' : 'Xuất lịch (.ics)'}
+            </Button>
+            <IconActionButton
+              icon="refresh"
+              label="Tải lại lịch và điểm cần chú ý"
+              bordered
+              onClick={() => void refresh()}
+              disabled={loading}
+            />
+          </div>
+        </header>
+      ) : (
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {isDualDeptLecturer && (
             <div className="calendar-segmented" role="group" aria-label="Chuyển ngữ cảnh kiêm nhiệm Bộ môn và Giảng viên">
               <button
@@ -478,25 +523,15 @@ export function CalendarAttentionPage() {
               </button>
             </div>
           )}
-          <Button
-            variant="secondary"
-            size="sm"
-            icon="download"
-            onClick={() => void handleExportIcs()}
-            disabled={loading || exportingIcs}
-          >
-            {exportingIcs ? 'Đang xuất…' : 'Xuất lịch (.ics)'}
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
+          <IconActionButton
             icon="refresh"
+            label="Tải lại lịch và điểm cần chú ý"
+            bordered
             onClick={() => void refresh()}
             disabled={loading}
-            aria-label="Tải lại lịch và điểm cần chú ý"
           />
         </div>
-      </header>
+      )}
       {exportError && (
         <div className="mb-3 rounded-lg border border-status-error-border bg-status-error-bg px-3.5 py-2.5 text-sm text-status-error-text" role="alert">
           {exportError}

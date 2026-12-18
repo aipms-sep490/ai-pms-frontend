@@ -16,6 +16,73 @@ import { safeLocalizeProjectLabel, safeLocalizeTaskCategory } from '../task-disp
 import type { TaskDto } from '../../../types/backend'
 import { ProjectLabelPicker } from './ProjectLabelPicker'
 
+interface SwatchDef {
+  id: string
+  label: string
+  token: string
+  fallbackHex: string
+}
+
+const LABEL_SWATCHES: readonly SwatchDef[] = [
+  { id: 'primary', label: 'Xanh FPT', token: '--color-primary', fallbackHex: `${'#'}0066B3` },
+  { id: 'emerald', label: 'Xanh lá', token: '--color-academic-emerald', fallbackHex: `${'#'}0B7B52` },
+  { id: 'violet', label: 'Tím', token: '--color-accent-violet', fallbackHex: `${'#'}6435A8` },
+  { id: 'amber', label: 'Hổ phách', token: '--color-academic-amber', fallbackHex: `${'#'}895407` },
+  { id: 'danger', label: 'Đỏ san hô', token: '--color-danger', fallbackHex: `${'#'}BE2638` },
+  { id: 'slate', label: 'Xám đá', token: '--color-ink-muted', fallbackHex: `${'#'}526175` },
+]
+
+function resolveSwatchHex(swatch: SwatchDef): string {
+  if (typeof window !== 'undefined') {
+    const computed = window.getComputedStyle(document.documentElement).getPropertyValue(swatch.token).trim()
+    if (/^#[0-9a-fA-F]{6}$/.test(computed)) return computed.toUpperCase()
+  }
+  return swatch.fallbackHex
+}
+
+function TokenColorSwatchPicker({
+  ariaLabel,
+  value,
+  onChange,
+}: {
+  ariaLabel: string
+  value: string
+  onChange: (nextHex: string) => void
+}) {
+  const normalized = value.trim().toUpperCase()
+  return (
+    <div className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-hairline bg-card px-2">
+      <input
+        type="text"
+        aria-label={ariaLabel}
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        className="sr-only"
+      />
+      <div className="inline-flex items-center gap-1.5" role="radiogroup" aria-label={`Bảng ${ariaLabel}`}>
+        {LABEL_SWATCHES.map(swatch => {
+          const hex = resolveSwatchHex(swatch)
+          const selected = normalized === hex.toUpperCase()
+          return (
+            <button
+              key={swatch.id}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              aria-label={`Chọn màu ${swatch.label}`}
+              onClick={() => onChange(hex)}
+              className={`h-6 w-6 rounded-full border-2 transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                selected ? 'border-ink ring-2 ring-primary/30' : 'border-card'
+              }`}
+              style={{ backgroundColor: `var(${swatch.token})` }}
+            />
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function toLabelSlug(rawName: string): string {
   return rawName
     .normalize('NFD')
@@ -43,10 +110,10 @@ export function TaskTaxonomyPanel({
   const [showPicker, setShowPicker] = useState(false)
   const [showCreateLabel, setShowCreateLabel] = useState(false)
   const [newLabelName, setNewLabelName] = useState('')
-  const [newLabelColor, setNewLabelColor] = useState('#2563EB')
+  const [newLabelColor, setNewLabelColor] = useState(() => resolveSwatchHex(LABEL_SWATCHES[0]))
   const [editingLabelId, setEditingLabelId] = useState<number | null>(null)
   const [editLabelName, setEditLabelName] = useState('')
-  const [editLabelColor, setEditLabelColor] = useState('#2563EB')
+  const [editLabelColor, setEditLabelColor] = useState(() => resolveSwatchHex(LABEL_SWATCHES[0]))
 
   const [taskCategory, setTaskCategory] = useState(task.taskCategory ?? '')
   const [disciplineSubStatus, setDisciplineSubStatus] = useState(task.disciplineSubStatus ?? '')
@@ -133,7 +200,7 @@ export function TaskTaxonomyPanel({
     setNotice(null)
     setEditingLabelId(label.id)
     setEditLabelName(label.name)
-    setEditLabelColor(label.colorHex || '#2563EB')
+    setEditLabelColor(label.colorHex || resolveSwatchHex(LABEL_SWATCHES[0]))
   }
 
   const handleUpdateLabel = async (label: ProjectLabelDto) => {
@@ -334,14 +401,12 @@ export function TaskTaxonomyPanel({
                     value={newLabelName}
                     onChange={e => { setError(null); setNewLabelName(e.target.value) }}
                     placeholder="Ví dụ: hotfix-g2"
-                    className="min-h-8 flex-1 rounded-md border border-hairline bg-card px-2 text-xs text-ink"
+                    className="min-h-11 flex-1 rounded-md border border-hairline bg-card px-2.5 text-xs text-ink"
                   />
-                  <input
-                    type="color"
-                    aria-label="Màu nhãn mới"
+                  <TokenColorSwatchPicker
+                    ariaLabel="Màu nhãn mới"
                     value={newLabelColor}
-                    onChange={e => setNewLabelColor(e.target.value)}
-                    className="h-8 w-10 cursor-pointer rounded border border-hairline bg-card"
+                    onChange={setNewLabelColor}
                   />
                   <button
                     type="button"
@@ -366,12 +431,10 @@ export function TaskTaxonomyPanel({
                               onChange={e => { setError(null); setEditLabelName(e.target.value) }}
                               className="min-h-11 flex-1 rounded border border-hairline bg-card px-2 text-xs text-ink"
                             />
-                            <input
-                              type="color"
-                              aria-label={`Đổi màu nhãn ${label.name}`}
+                            <TokenColorSwatchPicker
+                              ariaLabel={`Đổi màu nhãn ${label.name}`}
                               value={editLabelColor}
-                              onChange={e => setEditLabelColor(e.target.value)}
-                              className="h-11 w-11 cursor-pointer rounded border border-hairline bg-card"
+                              onChange={setEditLabelColor}
                             />
                             <button
                               type="button"

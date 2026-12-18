@@ -8,6 +8,7 @@ import { PageLoading } from '../../../components/ui/PageLoading'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Pagination, useClientPagination } from '../../../components/ui'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { useEmbeddedWorkspace } from '../../../components/ui/EmbeddedWorkspaceContext'
 import { ExecutionPage, ExState } from '../../execution/execution-ui'
 import { dateTimeLabel } from '../../execution/execution-utils'
@@ -59,15 +60,12 @@ export function ProjectLifecyclePage({ refreshNonce = 0 }: { refreshNonce?: numb
               Theo dõi thẩm định
             </Link>
           )}
-          <button
-            type="button"
-            className="ex-button ex-button-icon"
-            aria-label="Làm mới"
-            title="Làm mới"
+          <IconActionButton
+            bordered
+            icon="refresh"
+            label="Làm mới"
             onClick={() => { void journey.refreshAll(); setRevision(value => value + 1) }}
-          >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">refresh</span>
-          </button>
+          />
         </div>
       )
     }

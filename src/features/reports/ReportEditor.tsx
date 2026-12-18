@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { DatePicker } from '../../components/ui/DatePicker'
 import { getProgressReportPrefill } from '../../services/api/progress-reports.api'
 import type { ReportingCycle } from '../../services/api/progress-reports.api'
 import type { WeeklyFocusComparisonDto } from '../../services/api/weekly-focus.api'
@@ -439,28 +440,27 @@ export function ReportEditor({
               </label>
               <label className="report-field-normal">
                 <span>Từ ngày</span>
-                <input
-                  type="date"
+                <DatePicker
                   required
                   value={values.periodStart}
+                  max={values.periodEnd || undefined}
                   aria-invalid={fieldErrors?.periodStart ? true : undefined}
                   aria-describedby={fieldErrors?.periodStart ? 'report-period-start-error' : undefined}
                   disabled={Boolean(report)}
-                  onChange={(event) => update('periodStart', event.target.value)}
+                  onChange={(val) => update('periodStart', val)}
                 />
                 {fieldErrors?.periodStart && <small id="report-period-start-error" role="alert" className="report-validation">{fieldErrors.periodStart}</small>}
               </label>
               <label className="report-field-normal">
                 <span>Đến ngày</span>
-                <input
-                  type="date"
+                <DatePicker
                   required
                   min={values.periodStart || undefined}
                   value={values.periodEnd}
                   aria-invalid={fieldErrors?.periodEnd ? true : undefined}
                   aria-describedby={fieldErrors?.periodEnd ? 'report-period-end-error' : undefined}
                   disabled={Boolean(report)}
-                  onChange={(event) => update('periodEnd', event.target.value)}
+                  onChange={(val) => update('periodEnd', val)}
                 />
                 {fieldErrors?.periodEnd && <small id="report-period-end-error" role="alert" className="report-validation">{fieldErrors.periodEnd}</small>}
               </label>

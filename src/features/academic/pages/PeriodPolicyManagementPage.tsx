@@ -1,7 +1,8 @@
 import { useActionConfirmation } from '../../../components/ui/useActionConfirmation'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
-import { Button } from '../../../components/ui/Button'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { ConfigModeFrame } from '../../../components/ui/ConfigModeFrame'
+import { DateTimePicker } from '../../../components/ui/DateTimePicker'
 import { NumberField } from '../../../components/ui/NumberField'
 import { Pagination } from '../../../components/ui/Pagination'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
@@ -237,7 +238,7 @@ export function PeriodPolicyManagementPage() {
     : 'Phiên bản chính sách'
   const historyPager = useClientPagination(history, 10)
 
-  return <WorkspacePage size="wide" className="space-y-6 period-policy-page" title={pageTitle} eyebrow={pageEyebrow} description="Xem lịch sử và điều chỉnh các điều kiện áp dụng cho giai đoạn này." backTo="/academic/governance" backLabel="Học kỳ & kỳ đồ án" action={<Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" disabled={loading || busy} onClick={() => void load()} />}>
+  return <WorkspacePage size="wide" className="space-y-6 period-policy-page" title={pageTitle} eyebrow={pageEyebrow} description="Xem lịch sử và điều chỉnh các điều kiện áp dụng cho giai đoạn này." backTo="/academic/governance" backLabel="Học kỳ & kỳ đồ án" action={<IconActionButton bordered icon="refresh" label="Tải lại" disabled={loading || busy} onClick={() => void load()} />}>
     {confirmationDialog}
     {history[0]?.status === 'DRAFT' && <p className="workspace-note p-4 text-sm">Đang có bản nháp chính sách. Chọn bản nháp trong lịch sử để sửa hoặc công bố trước khi tạo bản kế tiếp.</p>}{conflicted && <p role="status" className="workspace-note p-4 text-sm">Bản nhập được giữ để đối chiếu và đã khóa lưu/công bố. Tải lại dữ liệu rồi chọn bản nháp mới trong lịch sử hoặc tạo bản kế tiếp từ chính sách hiện hành; hệ thống không tự gửi lại thao tác.</p>}
     {error && <div ref={errorSummary} tabIndex={-1} role="alert" aria-labelledby="policy-error-title" className="rounded-lg border border-status-error-border bg-status-error-bg p-4 text-sm text-status-error-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"><p id="policy-error-title" className="font-semibold">Chưa thể hoàn tất thao tác</p><p className="mt-1">{error.message}</p>{error.action && <button type="button" onClick={() => void load()} className="mt-2 min-h-11 font-semibold underline underline-offset-4">{error.action === 'reload' ? 'Tải lại dữ liệu' : 'Thử lại'}</button>}</div>}
@@ -294,8 +295,8 @@ function PolicyEditor({ draft, error, disabled, onChange }: { draft: Draft; erro
       <NumberField label="Lời mời đang chờ tối đa mỗi vị trí" unit="LỜI MỜI" min={1} max={5} value={numericValue(draft.maxPendingSupervisorRequestsPerSlot ?? 2)} disabled={disabled} error={error?.fields?.maxPendingSupervisorRequestsPerSlot} onChange={number('maxPendingSupervisorRequestsPerSlot')} />
     </div>
     <div className="grid gap-3 sm:grid-cols-2">
-      <AcademicField label="Bắt đầu hiệu lực (giờ Việt Nam)" field="effectiveFrom" error={error}><input type="datetime-local" value={draft.effectiveFrom} disabled={disabled} onChange={event => onChange({ ...draft, effectiveFrom: event.target.value })} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 text-sm font-normal text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:bg-canvas disabled:text-ink-muted" /></AcademicField>
-      <AcademicField label="Kết thúc hiệu lực (giờ Việt Nam)" field="effectiveTo" error={error}><input type="datetime-local" value={draft.effectiveTo} disabled={disabled} onChange={event => onChange({ ...draft, effectiveTo: event.target.value })} className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 text-sm font-normal text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:bg-canvas disabled:text-ink-muted" /></AcademicField>
+      <AcademicField label="Bắt đầu hiệu lực (giờ Việt Nam)" field="effectiveFrom" error={error}><DateTimePicker disablePast delegatePastValidation value={draft.effectiveFrom} max={draft.effectiveTo || undefined} disabled={disabled} onChange={effectiveFrom => onChange({ ...draft, effectiveFrom })} className="mt-1" /></AcademicField>
+      <AcademicField label="Kết thúc hiệu lực (giờ Việt Nam)" field="effectiveTo" error={error}><DateTimePicker disablePast delegatePastValidation value={draft.effectiveTo} min={draft.effectiveFrom || undefined} disabled={disabled} onChange={effectiveTo => onChange({ ...draft, effectiveTo })} className="mt-1" /></AcademicField>
     </div>
     <ToggleField label="Bắt buộc có Thỏa thuận làm việc nhóm (Working Agreement) trước khi kích hoạt đồ án" checked={draft.requireWorkingAgreement ?? false} disabled={disabled} onChange={requireWorkingAgreement => onChange({ ...draft, requireWorkingAgreement })} />
   </>

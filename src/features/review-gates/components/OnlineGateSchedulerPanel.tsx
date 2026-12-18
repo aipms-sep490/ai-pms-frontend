@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../../components/ui/Button'
+import { DatePicker } from '../../../components/ui/DatePicker'
+import { DateTimePicker } from '../../../components/ui/DateTimePicker'
 import { Modal } from '../../../components/ui/Modal'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
@@ -394,29 +396,29 @@ export function OnlineGateSchedulerPanel({
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1 text-xs font-semibold text-ink">
             <span>Từ ngày</span>
-            <input
-              type="date"
+            <DatePicker
               aria-label="Từ ngày xếp lịch Online"
+              disablePast
+              delegatePastValidation
               min={earliestDate}
+              max={endDate || undefined}
               value={startDate}
-              onChange={e => {
-                const next = e.target.value
+              onChange={next => {
                 setStartDate(next)
-                if (endDate < next) setEndDate(next)
+                if (endDate && next && endDate < next) setEndDate(next)
                 setPreview(null)
               }}
-              className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-xs font-normal text-ink"
             />
           </label>
           <label className="flex flex-col gap-1 text-xs font-semibold text-ink">
             <span>Đến ngày</span>
-            <input
-              type="date"
+            <DatePicker
               aria-label="Đến ngày xếp lịch Online"
+              disablePast
+              delegatePastValidation
               min={startDate >= earliestDate ? startDate : earliestDate}
               value={endDate}
-              onChange={e => { setEndDate(e.target.value); setPreview(null) }}
-              className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-xs font-normal text-ink"
+              onChange={val => { setEndDate(val); setPreview(null) }}
             />
           </label>
 
@@ -593,12 +595,12 @@ export function OnlineGateSchedulerPanel({
                           <div className="text-xs text-ink-muted">{formatSessionPeriodLabel(item.sessionPeriod)} · Ca {item.slotNumber}</div>
                         </TableCell>
                         <TableCell>
-                          <input
-                            type="datetime-local"
+                          <DateTimePicker
                             aria-label={`Điều chỉnh giờ bắt đầu ${item.projectCode}`}
+                            disablePast
+                            delegatePastValidation
                             value={toMeetingInput(item.startAt)}
-                            onChange={e => handleUpdatePreviewRowTime(item.gateInstanceId, e.target.value)}
-                            className="min-h-9 rounded-md border border-hairline bg-canvas px-2 text-xs text-ink"
+                            onChange={val => handleUpdatePreviewRowTime(item.gateInstanceId, val)}
                           />
                           <div className="mt-1 text-xs text-ink-muted">
                             → Kết thúc: <strong>{formatVnTime(item.endAt)}</strong>
@@ -808,20 +810,22 @@ export function OnlineGateSchedulerPanel({
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1 font-semibold text-ink">
               <span>Giờ bắt đầu mới</span>
-              <input
-                type="datetime-local"
+              <DateTimePicker
+                disablePast
+                delegatePastValidation
                 value={editStartInput}
-                onChange={e => setEditStartInput(e.target.value)}
-                className="min-h-10 rounded-lg border border-hairline bg-canvas px-2.5 text-xs text-ink"
+                max={editEndInput || undefined}
+                onChange={setEditStartInput}
               />
             </label>
             <label className="flex flex-col gap-1 font-semibold text-ink">
               <span>Giờ kết thúc mới</span>
-              <input
-                type="datetime-local"
+              <DateTimePicker
+                disablePast
+                delegatePastValidation
                 value={editEndInput}
-                onChange={e => setEditEndInput(e.target.value)}
-                className="min-h-10 rounded-lg border border-hairline bg-canvas px-2.5 text-xs text-ink"
+                min={editStartInput || undefined}
+                onChange={setEditEndInput}
               />
             </label>
           </div>

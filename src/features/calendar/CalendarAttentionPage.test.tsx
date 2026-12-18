@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { EmbeddedWorkspaceProvider } from '../../components/ui/EmbeddedWorkspaceContext'
 import { CalendarAttentionPage } from './CalendarAttentionPage'
 import { loadCalendarAttention } from './calendar-data'
 
@@ -240,5 +241,19 @@ describe('CalendarAttentionPage', () => {
     expect(screen.queryByText('IN_REVIEW')).toBeNull()
     expect(screen.queryByText('DRAFT')).toBeNull()
     expect(screen.queryByText('PENDING')).toBeNull()
+  })
+
+  it('suppresses duplicate page header, H1, and ICS export button when embedded inside another workspace', async () => {
+    render(
+      <MemoryRouter>
+        <EmbeddedWorkspaceProvider>
+          <CalendarAttentionPage />
+        </EmbeddedWorkspaceProvider>
+      </MemoryRouter>,
+    )
+    await screen.findAllByText('Task có hạn')
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Xuất lịch \(\.ics\)/ })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Tải lại lịch và điểm cần chú ý' })).toBeTruthy()
   })
 })

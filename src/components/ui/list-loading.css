@@ -1,4 +1,4 @@
-.list-loading { width:100%; background:#fff; border-radius:12px; overflow:hidden; }
+.list-loading { width:100%; background:var(--color-card); border-radius:12px; overflow:hidden; }
 .list-loading-row { display:flex; align-items:center; gap:18px; padding:24px; border-bottom:1px solid var(--color-line); }
 .list-loading-row:last-child { border-bottom:0; }
 .list-loading-row span { display:block; background:var(--color-skeleton); border-radius:6px; }

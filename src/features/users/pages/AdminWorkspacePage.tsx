@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Button } from '../../../components/ui/Button'
+import { DatePicker } from '../../../components/ui/DatePicker'
 import { displayLabel } from '../../../components/ui/display-label'
 import { AUDIT_ACTION_LABELS, auditActionLabel } from '../../../components/ui/audit-labels'
 import { FilterToolbar, type ActiveFilterChip } from '../../../components/ui/FilterToolbar'
@@ -734,18 +735,20 @@ export function AdminWorkspacePage() {
                 </label>
                 <label className="ft-select-wrap">
                   <span className="text-xs font-semibold text-ink-soft whitespace-nowrap">Từ ngày (giờ Việt Nam)</span>
-                  <input
-                    type="date"
+                  <DatePicker
+                    aria-label="Từ ngày (giờ Việt Nam)"
                     value={auditFrom}
-                    onChange={(event) => setFilter({ auditFrom: event.target.value })}
+                    max={auditTo || undefined}
+                    onChange={(val) => setFilter({ auditFrom: val })}
                   />
                 </label>
                 <label className="ft-select-wrap">
                   <span className="text-xs font-semibold text-ink-soft whitespace-nowrap">Đến ngày (giờ Việt Nam)</span>
-                  <input
-                    type="date"
+                  <DatePicker
+                    aria-label="Đến ngày (giờ Việt Nam)"
                     value={auditTo}
-                    onChange={(event) => setFilter({ auditTo: event.target.value })}
+                    min={auditFrom || undefined}
+                    onChange={(val) => setFilter({ auditTo: val })}
                   />
                 </label>
               </>

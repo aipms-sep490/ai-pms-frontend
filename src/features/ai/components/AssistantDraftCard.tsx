@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { DateTimePicker } from '../../../components/ui/DateTimePicker'
 import type { AssistantDraft } from '../academic-ai-api'
 import { uniqueNameMatch } from '../assistant-action-draft'
 import { formatMeetingTime, toMeetingInput } from '../../meetings/meeting-utils'
@@ -538,26 +539,26 @@ export function AssistantDraftCard({
               <div className="assistant-quick-task-row">
                 <label>
                   Ngày bắt đầu (tùy chọn)
-                  <input
+                  <DateTimePicker
                     aria-label="Ngày bắt đầu công việc"
-                    type="datetime-local"
+                    disablePast
                     min={quickMinDate ? `${quickMinDate}T00:00` : undefined}
-                    max={quickMaxDate ? `${quickMaxDate}T23:59` : undefined}
+                    max={dueAtInput || (quickMaxDate ? `${quickMaxDate}T23:59` : undefined)}
                     value={startAtInput}
                     disabled={loadingMs || creatingTask}
-                    onChange={e => setStartAtInput(e.target.value)}
+                    onChange={setStartAtInput}
                   />
                 </label>
                 <label>
                   Hạn hoàn thành (tùy chọn)
-                  <input
+                  <DateTimePicker
                     aria-label="Hạn hoàn thành công việc"
-                    type="datetime-local"
-                    min={quickMinDate ? `${quickMinDate}T00:00` : undefined}
+                    disablePast
+                    min={startAtInput || (quickMinDate ? `${quickMinDate}T00:00` : undefined)}
                     max={quickMaxDate ? `${quickMaxDate}T23:59` : undefined}
                     value={dueAtInput}
                     disabled={loadingMs || creatingTask}
-                    onChange={e => setDueAtInput(e.target.value)}
+                    onChange={setDueAtInput}
                   />
                 </label>
               </div>

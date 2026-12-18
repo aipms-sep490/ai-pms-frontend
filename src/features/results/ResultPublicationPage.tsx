@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { WorkspacePage } from '../../components/ui/WorkspacePage'
 import { Button } from '../../components/ui/Button'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import { InlineAlert } from '../../components/ui/InlineAlert'
 import { ListLoading } from '../../components/ui/ListLoading'
 import { StatTileRow } from '../../components/ui/StatTileRow'
@@ -136,7 +137,7 @@ export function ResultPublicationPage() {
             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">gavel</span>
             <span>Đề xuất Hội đồng</span>
           </Link>
-          <Button variant="secondary" size="sm" icon="refresh" aria-label="Làm mới" disabled={loading || busy} onClick={() => void load()} />
+          <IconActionButton bordered icon="refresh" label="Làm mới" disabled={loading || busy} onClick={() => void load()} />
         </div>
       }
     >

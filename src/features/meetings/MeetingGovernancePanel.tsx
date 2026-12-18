@@ -1,6 +1,7 @@
 import { useContext, useEffect, useState, type FormEvent } from 'react'
 import { displayLabel } from '../../components/ui/display-label'
 import { IconActionButton } from '../../components/ui/IconActionButton'
+import { DateTimePicker } from '../../components/ui/DateTimePicker'
 import * as api from '../../services/api/meetings.api'
 import * as governanceApi from '../projects/api/project-governance-api'
 import * as tasksApi from '../../services/api/tasks.api'
@@ -690,12 +691,13 @@ export function MeetingGovernancePanel({ meeting, concurrencyToken, candidates, 
                   </label>
                   <label>
                     Hạn hoàn thành (giờ Việt Nam)
-                    <input
-                      type="datetime-local"
+                    <DateTimePicker
+                      disablePast
+                      delegatePastValidation
                       min={currentMinDueAt}
                       value={dueAt}
                       disabled={controlsDisabled}
-                      onChange={event => handleDueAtChange(event.target.value)}
+                      onChange={handleDueAtChange}
                     />
                     {dueAtError && (
                       <span className="mtg-validation" role="alert">

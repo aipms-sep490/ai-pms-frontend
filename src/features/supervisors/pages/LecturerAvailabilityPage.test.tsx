@@ -59,6 +59,8 @@ describe('LecturerAvailabilityPage (T22 V5.2)', () => {
   })
 
   it('supports Weekly Repeat across weekdays and warns when a slot overlaps a published Stage Review Session', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-01T00:00:00Z') })
+    try {
     councilApiMocks.listMyAvailabilityBlocks.mockResolvedValue([
       {
         id: 1,
@@ -118,5 +120,37 @@ describe('LecturerAvailabilityPage (T22 V5.2)', () => {
 
     await waitFor(() => expect(councilApiMocks.addMyAvailabilityBlock).toHaveBeenCalledTimes(2))
     expect(await screen.findByText(/Đã thêm 2 khung giờ bận lặp hàng tuần/i)).toBeTruthy()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('rejects adding an availability block in the past (VN time)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-19T07:30:00Z') })
+    try {
+      councilApiMocks.listMyAvailabilityBlocks.mockResolvedValue([])
+      calendarApiMocks.getScopedCalendar.mockResolvedValue({
+        scope: 'USER',
+        items: [],
+        hasMore: false,
+        complete: true,
+      })
+      render(
+        <MemoryRouter>
+          <AcademicWorkflowContext.Provider value={workflowValue}>
+            <LecturerAvailabilityPage />
+          </AcademicWorkflowContext.Provider>
+        </MemoryRouter>,
+      )
+
+      fireEvent.change(screen.getByLabelText(/Thời gian bắt đầu/), { target: { value: '2026-12-18T08:00' } })
+      fireEvent.change(screen.getByLabelText(/Thời gian kết thúc/), { target: { value: '2026-12-18T10:00' } })
+      fireEvent.click(screen.getByRole('button', { name: /Thêm lịch bận/ }))
+
+      expect(await screen.findByText(/Không thể đăng ký khung lịch bận trong quá khứ/i)).toBeTruthy()
+      expect(councilApiMocks.addMyAvailabilityBlock).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

@@ -20,6 +20,7 @@ import { HttpError } from '../../services/http/http-client'
 import * as api from './rubrics-api'
 import type { CriterionInput, Rubric, RubricCriterion, RubricScopeFields } from './rubrics-api'
 import { Button } from '../../components/ui/Button'
+import { DatePicker } from '../../components/ui/DatePicker'
 import { formatPercent, formatScore } from '../../components/ui/format'
 import { RubricSheetPreview } from './components/RubricSheetPreview'
 import { RubricVersionDiff } from './components/RubricVersionDiff'
@@ -583,8 +584,8 @@ function RubricScopeEditor({ value, majors, departments, leadDepartmentId, disab
           </select>
         </label>
       )}
-      <label className="text-sm">Hiệu lực từ<input className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink" type="date" value={value.effectiveFrom ?? ''} onChange={event => onChange({ effectiveFrom: event.target.value || null })} /></label>
-      <label className="text-sm">Hiệu lực đến<input className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink" type="date" min={value.effectiveFrom ?? undefined} value={value.effectiveTo ?? ''} onChange={event => onChange({ effectiveTo: event.target.value || null })} /></label>
+      <label className="text-sm">Hiệu lực từ<DatePicker disablePast delegatePastValidation className="mt-1" value={value.effectiveFrom ?? ''} max={value.effectiveTo ?? undefined} onChange={val => onChange({ effectiveFrom: val || null })} /></label>
+      <label className="text-sm">Hiệu lực đến<DatePicker disablePast delegatePastValidation className="mt-1" min={value.effectiveFrom ?? undefined} value={value.effectiveTo ?? ''} onChange={val => onChange({ effectiveTo: val || null })} /></label>
     </div>
   </fieldset>
 }

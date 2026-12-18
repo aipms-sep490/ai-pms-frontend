@@ -4,6 +4,7 @@ import { projectStatusLabel } from '../../projects/utils/project-status'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Button } from '../../../components/ui/Button'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { Pagination } from '../../../components/ui/Pagination'
 import { useClientPagination } from '../../../components/ui/useClientPagination'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
@@ -143,7 +144,7 @@ export function MentorWorkspacePage() {
       title="Hướng dẫn chuyên ngành"
       eyebrow="Phân công chuyên ngành"
       description="Theo dõi công việc, báo cáo và tiến độ của các chuyên ngành bạn được phân công hướng dẫn."
-      action={<Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" disabled={loading} onClick={() => void load()} />}
+      action={<IconActionButton bordered icon="refresh" label="Tải lại" disabled={loading} onClick={() => void load()} />}
     >
       {error && <section role="alert" className="rounded-xl border border-status-error-border bg-status-error-bg p-4 text-sm text-status-error-text">{error} <button type="button" onClick={() => void load()} className="ml-2 min-h-11 font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Thử lại</button></section>}
       {loading && <ListLoading label="Đang tải phân công hướng dẫn…" />}
@@ -352,7 +353,7 @@ export function MentorProjectWorkspacePage() {
       title={access.project.title}
       eyebrow={`Cố vấn chuyên ngành · ${mentorMajorName}`}
       description="Theo dõi tiến độ, công việc, báo cáo và minh chứng trong phạm vi chuyên ngành được phân công."
-      action={<Button variant="secondary" size="sm" icon="refresh" aria-label="Làm mới dữ liệu" onClick={progress.reload} />}
+      action={<IconActionButton bordered icon="refresh" label="Làm mới dữ liệu" onClick={progress.reload} />}
     >
       {pendingMentorCheck && (
         <InlineAlert

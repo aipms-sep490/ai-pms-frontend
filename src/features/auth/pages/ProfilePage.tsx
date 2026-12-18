@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '../../../components/ui/Button'
 import { displayLabel } from '../../../components/ui/display-label'
 import { EmbeddedWorkspaceProvider } from '../../../components/ui/EmbeddedWorkspaceContext'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { SubnavButtonTabs } from '../../../components/ui/SubnavTabs'
 import { HttpError } from '../../../services/http/http-client'
@@ -182,7 +183,7 @@ function AuthenticatedProfile({ session, status, error, refreshProfile, updatePr
         ? 'Cập nhật tiểu sử chuyên môn, trạng thái sẵn sàng hướng dẫn và theo dõi hạn mức đồ án.'
         : 'Quản lý thông tin cá nhân và thiết lập bảo mật của bạn.'}
       action={activeTab === 'account' ? (
-        <Button variant="secondary" size="sm" onClick={() => { void refreshProfile(); retryProfile() }} disabled={isRefreshing || profileLoading} icon="refresh" aria-label="Làm mới hồ sơ" title="Làm mới hồ sơ" />
+        <IconActionButton bordered icon="refresh" label="Làm mới hồ sơ" loading={isRefreshing || profileLoading} disabled={isRefreshing || profileLoading} onClick={() => { void refreshProfile(); retryProfile() }} />
       ) : undefined}
     >
       {isLecturer && (

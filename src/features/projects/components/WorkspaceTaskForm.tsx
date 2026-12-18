@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { DateTimePicker } from '../../../components/ui/DateTimePicker'
 import { services } from '../../../services/service-gateway'
 import {
   HANDOFF_FLAG_OPTIONS,
@@ -206,13 +207,14 @@ export function WorkspaceTaskForm({ project, milestones, members, lockedMajorId 
             <div className="flex flex-col gap-1">
               <label>
                 <span>Hạn hoàn thành <span className="cw-optional">(không bắt buộc)</span></span>
-                <input
+                <DateTimePicker
                   name="dueAt"
-                  type="datetime-local"
-                  min={milestoneMinDate ? `${milestoneMinDate}T00:00` : undefined}
+                  disablePast
+                  delegatePastValidation
+                  min={startAtInput || (milestoneMinDate ? `${milestoneMinDate}T00:00` : undefined)}
                   max={milestoneMaxDate ? `${milestoneMaxDate}T23:59` : undefined}
                   value={dueAtInput}
-                  onChange={event => setDueAtInput(event.target.value)}
+                  onChange={setDueAtInput}
                 />
               </label>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -289,13 +291,14 @@ export function WorkspaceTaskForm({ project, milestones, members, lockedMajorId 
             </label>
             <label>
               <span>Ngày bắt đầu <span className="cw-optional">(không bắt buộc)</span></span>
-              <input
+              <DateTimePicker
                 name="startAt"
-                type="datetime-local"
+                disablePast
+                delegatePastValidation
                 min={milestoneMinDate ? `${milestoneMinDate}T00:00` : undefined}
-                max={milestoneMaxDate ? `${milestoneMaxDate}T23:59` : undefined}
+                max={dueAtInput || (milestoneMaxDate ? `${milestoneMaxDate}T23:59` : undefined)}
                 value={startAtInput}
-                onChange={event => setStartAtInput(event.target.value)}
+                onChange={setStartAtInput}
               />
             </label>
             <label>

@@ -2,6 +2,7 @@ import { Button } from '../../../components/ui/Button'
 import { displayLabel } from '../../../components/ui/display-label'
 import { todayVnIso } from '../../../components/ui/format'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { Pagination } from '../../../components/ui/Pagination'
 import { humanizeWorkflowReason } from '../../../components/ui/workflow-action-gate'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
@@ -230,14 +231,6 @@ export function PortfolioDashboardPage() {
       description="Theo dõi trạng thái, mức rủi ro và tiến độ các đồ án trong phạm vi được cấp."
       action={
         <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            variant="secondary"
-            size="sm"
-            icon="refresh"
-            aria-label="Tải lại"
-            disabled={loading}
-            onClick={() => void load()}
-          />
           <label className="inline-flex items-center gap-2 text-xs font-semibold text-ink-soft">
             Định dạng xuất
             <select aria-label="Định dạng xuất" className="min-h-9 rounded-lg border border-hairline bg-card px-2.5 font-normal text-ink" value={exportFormat} disabled={exporting} onChange={event => setExportFormat(event.target.value as PortfolioExportFormat)}>
@@ -249,6 +242,13 @@ export function PortfolioDashboardPage() {
           <Button size="sm" icon="download" disabled={exporting || loading || !data} onClick={() => void download()}>
             {exporting ? 'Đang xuất…' : `Xuất ${exportFormat.toUpperCase()}`}
           </Button>
+          <IconActionButton
+            bordered
+            icon="refresh"
+            label="Tải lại"
+            disabled={loading}
+            onClick={() => void load()}
+          />
         </div>
       }
     >

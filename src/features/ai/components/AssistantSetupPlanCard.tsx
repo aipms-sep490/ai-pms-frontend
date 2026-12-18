@@ -14,6 +14,7 @@ import {
   type AssistantSetupTask,
 } from '../academic-ai-api'
 import { displayLabel } from '../../../components/ui/display-label'
+import { DatePicker } from '../../../components/ui/DatePicker'
 import { HttpError } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import {
@@ -1105,23 +1106,24 @@ export function AssistantRubricSetupCard({
         )}
         <label>
           Hiệu lực từ
-          <input
-            type="date"
+          <DatePicker
+            disablePast
             aria-label="Hiệu lực từ"
             value={effectiveFrom}
+            max={effectiveTo || undefined}
             disabled={busy}
-            onChange={e => { idempotencyKey.current = makeUuid(); setEffectiveFrom(e.target.value) }}
+            onChange={val => { idempotencyKey.current = makeUuid(); setEffectiveFrom(val) }}
           />
         </label>
         <label>
           Hiệu lực đến
-          <input
-            type="date"
+          <DatePicker
+            disablePast
             aria-label="Hiệu lực đến"
             min={effectiveFrom || undefined}
             value={effectiveTo}
             disabled={busy}
-            onChange={e => { idempotencyKey.current = makeUuid(); setEffectiveTo(e.target.value) }}
+            onChange={val => { idempotencyKey.current = makeUuid(); setEffectiveTo(val) }}
           />
         </label>
       </div>
