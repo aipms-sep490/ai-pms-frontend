@@ -31,8 +31,8 @@ import { humanizeDisciplineTag } from '../../../utils/projectDisplayTitle'
 import { humanizeTaskChip, resolveTaskDisplayIdentity, safeOwnString } from '../task-display-utils'
 import './task-board.css'
 
-const statuses: BackendTaskStatus[] = ['TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW', 'DONE', 'CANCELLED']
 const primaryBoardStatuses: BackendTaskStatus[] = ['TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW', 'DONE']
+const statuses: BackendTaskStatus[] = [...primaryBoardStatuses, 'CANCELLED']
 const disciplineRoles = ['PRIMARY', 'SUPPORTING'] as const
 const disciplineRoleLabels: Record<string, string> = { PRIMARY: 'Ngành chính', SUPPORTING: 'Ngành phối hợp' }
 const priorityWeight: Record<string, number> = { CRITICAL: 4, URGENT: 4, HIGH: 3, MEDIUM: 2, LOW: 1 }
@@ -46,6 +46,73 @@ const BLOCKER_REASON_PRESETS = [
 ]
 
 const TASK_DND_MIME = 'application/x-aipms-task'
+const COLUMN_DND_MIME = 'application/x-aipms-board-column'
+
+function columnOrderStorageKey(projectId: number): string {
+  return `aipms.taskboard.colOrder.${projectId}`
+}
+
+function normalizeColumnOrder(raw: unknown): BackendTaskStatus[] {
+  if (!Array.isArray(raw)) return [...statuses]
+  const seen = new Set<BackendTaskStatus>()
+  const valid: BackendTaskStatus[] = []
+  for (const entry of raw) {
+    if (typeof entry === 'string' && statuses.includes(entry as BackendTaskStatus)) {
+      const col = entry as BackendTaskStatus
+      if (!seen.has(col)) {
+        seen.add(col)
+        valid.push(col)
+      }
+    }
+  }
+  for (const fallback of statuses) {
+    if (!seen.has(fallback)) valid.push(fallback)
+  }
+  return valid
+}
+
+function readStoredColumnOrder(projectId: number): BackendTaskStatus[] {
+  try {
+    const stored = window.localStorage.getItem(columnOrderStorageKey(projectId))
+    if (!stored) return [...statuses]
+    return normalizeColumnOrder(JSON.parse(stored))
+  } catch {
+    return [...statuses]
+  }
+}
+
+function writeStoredColumnOrder(projectId: number, order: BackendTaskStatus[]): void {
+  try {
+    const isDefault = order.length === statuses.length && order.every((col, idx) => col === statuses[idx])
+    if (isDefault) {
+      window.localStorage.removeItem(columnOrderStorageKey(projectId))
+    } else {
+      window.localStorage.setItem(columnOrderStorageKey(projectId), JSON.stringify(order))
+    }
+  } catch {
+    // Ignore storage quota or private browsing errors
+  }
+}
+
+function moveColumnInOrder(
+  order: BackendTaskStatus[],
+  source: BackendTaskStatus,
+  target: BackendTaskStatus,
+): BackendTaskStatus[] {
+  if (source === target) return order
+  const fromIndex = order.indexOf(source)
+  const toIndex = order.indexOf(target)
+  if (fromIndex === -1 || toIndex === -1) return order
+  const next = [...order]
+  const [moved] = next.splice(fromIndex, 1)
+  next.splice(toIndex, 0, moved)
+  return next
+}
+
+function hasDataTransferMime(event: React.DragEvent | undefined, mime: string): boolean {
+  const types = event?.dataTransfer?.types
+  return Boolean(types && Array.from(types).includes(mime))
+}
 
 type TaskViewMode = 'board' | 'list' | 'status' | 'sprint'
 type TaskSortMode = 'default' | 'due_asc' | 'priority_desc' | 'updated_desc'
@@ -63,14 +130,15 @@ const SORT_LABELS: Record<TaskSortMode, string> = {
   updated_desc: 'Mới cập nhật',
 }
 
-function compactPriorityDisplay(priority?: string | null): { code: string; label: string } | null {
+function compactPriorityDisplay(priority?: string | null): { code: string; label: string; shortLabel: string } | null {
   const normalized = (priority ?? '').trim().toUpperCase()
   if (!normalized) return null
-  if (normalized === 'CRITICAL' || normalized === 'URGENT') return { code: 'CRITICAL', label: 'Khẩn cấp' }
-  if (normalized === 'HIGH') return { code: 'HIGH', label: 'Cao' }
-  if (normalized === 'MEDIUM') return { code: 'MEDIUM', label: 'Bình thường' }
-  if (normalized === 'LOW') return { code: 'LOW', label: 'Thấp' }
-  return { code: 'NONE', label: safeOwnString(priorityLabels, normalized) ?? normalized }
+  if (normalized === 'CRITICAL' || normalized === 'URGENT') return { code: 'CRITICAL', label: 'Khẩn cấp', shortLabel: 'Khẩn' }
+  if (normalized === 'HIGH') return { code: 'HIGH', label: 'Cao', shortLabel: 'Cao' }
+  if (normalized === 'MEDIUM') return { code: 'MEDIUM', label: 'Bình thường', shortLabel: 'Bình thường' }
+  if (normalized === 'LOW') return { code: 'LOW', label: 'Thấp', shortLabel: 'Thấp' }
+  const fallback = safeOwnString(priorityLabels, normalized) ?? normalized
+  return { code: 'NONE', label: fallback, shortLabel: fallback }
 }
 
 function collectTaskChips(task: TaskDto): Array<{ key: string; label: string; tone: 'se' | 'mkt' | 'integration' | 'neutral' }> {
@@ -105,15 +173,15 @@ function githubStatusIcon(status: string): string {
 function readOnlyLockReason(projectStatus: string | null | undefined, actor: string): string {
   const normalized = (projectStatus ?? '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase()
   if (normalized === 'FINALSUBMISSION') {
-    return 'Đồ án đang ở giai đoạn Bàn giao cuối kỳ nên khóa kéo thả để bảo toàn dữ liệu đánh giá. Chỉ kéo thả được khi đồ án ở trạng thái Đang thực hiện (ACTIVE).'
+    return 'Đồ án đang ở giai đoạn Bàn giao cuối kỳ nên hệ thống khóa thay đổi trạng thái công việc để bảo toàn dữ liệu đánh giá. Bạn vẫn có thể kéo thả sắp xếp lại thứ tự cột trên bảng.'
   }
   if (normalized === 'COMPLETED' || normalized === 'ARCHIVED') {
-    return 'Đồ án đã hoàn tất hoặc lưu trữ — bảng công việc ở chế độ chỉ xem.'
+    return 'Đồ án đã hoàn tất hoặc lưu trữ — trạng thái công việc ở chế độ chỉ xem; bạn vẫn có thể sắp xếp lại thứ tự cột.'
   }
   if (actor !== 'student') {
-    return 'Tài khoản hiện tại chỉ có quyền xem bảng công việc của đồ án này.'
+    return 'Tài khoản hiện tại chỉ có quyền xem trạng thái công việc của đồ án này; bạn vẫn có thể sắp xếp lại thứ tự cột.'
   }
-  return 'Bảng công việc đang ở chế độ chỉ xem — không thể kéo thả thay đổi trạng thái.'
+  return 'Bảng công việc đang ở chế độ chỉ xem — không thể kéo thả thay đổi trạng thái công việc, nhưng vẫn có thể sắp xếp lại thứ tự cột.'
 }
 
 function blockedDropHint(source: BackendTaskStatus, target: BackendTaskStatus, canApproveDone = true): string {
@@ -165,21 +233,50 @@ export function TaskBoardPage() {
   const effectivePageSize = view === 'board' ? 100 : 12
   const [sortBy, setSortBy] = useState<TaskSortMode>('default')
   const [showCancelledColumn, setShowCancelledColumn] = useState(false)
+  const [columnOrder, setColumnOrder] = useState<BackendTaskStatus[]>(() => readStoredColumnOrder(project.id))
+  const [draggingColumn, setDraggingColumn] = useState<BackendTaskStatus | null>(null)
+  const [dragOverColumnOrder, setDragOverColumnOrder] = useState<BackendTaskStatus | null>(null)
+  const [columnAnnouncement, setColumnAnnouncement] = useState('')
   const [filterPopoverOpen, setFilterPopoverOpen] = useState(false)
   const [expandedColumns, setExpandedColumns] = useState<Partial<Record<BackendTaskStatus, boolean>>>({})
   const [searchDraft, setSearchDraft] = useState(search)
   const [openQuickMenuTaskId, setOpenQuickMenuTaskId] = useState<number | null>(null)
+  const [openColReorderMenu, setOpenColReorderMenu] = useState<BackendTaskStatus | null>(null)
   const filterAnchorRef = useRef<HTMLDivElement | null>(null)
   const filterTriggerRef = useRef<HTMLButtonElement | null>(null)
   const filterPopoverRef = useRef<HTMLDivElement | null>(null)
+  const colGripRefs = useRef<Partial<Record<BackendTaskStatus, HTMLButtonElement | null>>>({})
+  const columnOrderProjectRef = useRef<number>(project.id)
+  const draggingColumnRef = useRef<BackendTaskStatus | null>(null)
   const dragActive = useRef(false)
   const dragResetTimerRef = useRef<number | null>(null)
   const draggingTaskIdRef = useRef<number | null>(null)
   const toastTimerRef = useRef<number | null>(null)
   const searchDebounceRef = useRef<number | null>(null)
 
+  const resetAllDragState = () => {
+    draggingTaskIdRef.current = null
+    draggingColumnRef.current = null
+    setDraggingTaskId(null)
+    setDraggingColumn(null)
+    setDragOverColumn(null)
+    setDragOverColumnOrder(null)
+    clearDragActiveSoon()
+  }
+
   useEffect(() => {
     setExpandedColumns({})
+    setOpenColReorderMenu(null)
+    if (columnOrderProjectRef.current !== project.id) {
+      columnOrderProjectRef.current = project.id
+      setColumnOrder(readStoredColumnOrder(project.id))
+    }
+    draggingTaskIdRef.current = null
+    draggingColumnRef.current = null
+    setDraggingTaskId(null)
+    setDraggingColumn(null)
+    setDragOverColumn(null)
+    setDragOverColumnOrder(null)
   }, [project.id])
 
   useEffect(() => {
@@ -275,6 +372,9 @@ export function TaskBoardPage() {
   const setView = (nextView: TaskViewMode) => {
     cancelPendingSearch()
     setFilterPopoverOpen(false)
+    setOpenColReorderMenu(null)
+    setOpenQuickMenuTaskId(null)
+    resetAllDragState()
     setParams((prev) => {
       const next = new URLSearchParams(prev)
       next.delete('page')
@@ -287,6 +387,7 @@ export function TaskBoardPage() {
   const openTaskDetail = (id: number) => {
     cancelPendingSearch()
     setOpenQuickMenuTaskId(null)
+    setOpenColReorderMenu(null)
     setParams((prev) => {
       const next = new URLSearchParams(prev)
       next.set('taskDetail', String(id))
@@ -373,19 +474,48 @@ export function TaskBoardPage() {
   }
 
   useEffect(() => {
-    const handleWindowDragEnd = () => {
+    const handleGlobalDragCleanup = () => {
       draggingTaskIdRef.current = null
+      draggingColumnRef.current = null
       setDraggingTaskId(null)
+      setDraggingColumn(null)
       setDragOverColumn(null)
+      setDragOverColumnOrder(null)
       clearDragActiveSoon()
     }
-    window.addEventListener('dragend', handleWindowDragEnd)
+    window.addEventListener('dragend', handleGlobalDragCleanup)
+    window.addEventListener('drop', handleGlobalDragCleanup)
+    window.addEventListener('blur', handleGlobalDragCleanup)
     return () => {
-      window.removeEventListener('dragend', handleWindowDragEnd)
+      window.removeEventListener('dragend', handleGlobalDragCleanup)
+      window.removeEventListener('drop', handleGlobalDragCleanup)
+      window.removeEventListener('blur', handleGlobalDragCleanup)
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current)
       if (dragResetTimerRef.current !== null) window.clearTimeout(dragResetTimerRef.current)
     }
   }, [])
+
+  useEffect(() => {
+    if (openColReorderMenu === null) return
+    const handleOutside = (event: MouseEvent) => {
+      if (!(event.target as HTMLElement | null)?.closest('[data-col-reorder-root]')) {
+        setOpenColReorderMenu(null)
+      }
+    }
+    const handleEsc = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        const colToFocus = openColReorderMenu
+        setOpenColReorderMenu(null)
+        window.requestAnimationFrame(() => colGripRefs.current[colToFocus]?.focus())
+      }
+    }
+    document.addEventListener('mousedown', handleOutside)
+    document.addEventListener('keydown', handleEsc)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('keydown', handleEsc)
+    }
+  }, [openColReorderMenu])
 
   useEffect(() => {
     if (openQuickMenuTaskId === null) return
@@ -529,8 +659,61 @@ export function TaskBoardPage() {
     void performTaskStatusTransition(currentTask, targetStatus, null)
   }
 
+  const resolveDraggedColumn = (event?: React.DragEvent): BackendTaskStatus | null => {
+    const localCol = draggingColumnRef.current
+    if (!localCol || !visibleBoardStatuses.includes(localCol)) return null
+    const types = event?.dataTransfer?.types
+    if (types && !Array.from(types).includes(COLUMN_DND_MIME)) return null
+    return localCol
+  }
+
+  const reorderColumns = (sourceCol: BackendTaskStatus, targetCol: BackendTaskStatus) => {
+    if (!visibleBoardStatuses.includes(sourceCol) || !visibleBoardStatuses.includes(targetCol)) return
+    const next = moveColumnInOrder(columnOrder, sourceCol, targetCol)
+    if (next === columnOrder) return
+    setColumnOrder(next)
+    writeStoredColumnOrder(project.id, next)
+    const nextVisible = showCancelledColumn || status === 'CANCELLED'
+      ? next
+      : next.filter(col => col !== 'CANCELLED')
+    const pos = nextVisible.indexOf(sourceCol) + 1
+    if (pos > 0) {
+      setColumnAnnouncement(`Đã chuyển cột ${taskStatusLabel(sourceCol)} sang vị trí ${pos}/${nextVisible.length}.`)
+    }
+  }
+
+  const resetColumnOrder = (focusTarget: 'toolbar' | 'popover' | BackendTaskStatus = 'toolbar') => {
+    const defaultOrder = [...statuses]
+    setColumnOrder(defaultOrder)
+    writeStoredColumnOrder(project.id, defaultOrder)
+    setColumnAnnouncement('Đã đặt lại thứ tự cột mặc định.')
+    showToast({ message: 'Đã đặt lại thứ tự cột mặc định.', tone: 'info' }, 2600)
+    window.requestAnimationFrame(() => {
+      if (focusTarget === 'toolbar') {
+        filterTriggerRef.current?.focus()
+      } else if (focusTarget === 'popover') {
+        const popover = filterPopoverRef.current
+        const firstEnabled = popover?.querySelector<HTMLElement>('button:not([disabled])')
+        ;(firstEnabled ?? popover)?.focus()
+      } else {
+        colGripRefs.current[focusTarget]?.focus()
+      }
+    })
+  }
+
+  const handleColumnDrop = (sourceCol: BackendTaskStatus, targetCol: BackendTaskStatus) => {
+    draggingColumnRef.current = null
+    setDraggingColumn(null)
+    setDragOverColumnOrder(null)
+    if (sourceCol === targetCol) return
+    reorderColumns(sourceCol, targetCol)
+  }
+
   const handleDropOnColumn = (targetStatus: BackendTaskStatus, event?: React.DragEvent) => {
     setDragOverColumn(null)
+    if (hasDataTransferMime(event, COLUMN_DND_MIME) && !hasDataTransferMime(event, TASK_DND_MIME)) {
+      return
+    }
     const transferredRaw = event?.dataTransfer?.getData?.(TASK_DND_MIME) || event?.dataTransfer?.getData?.('text/plain')
     const transferredId = transferredRaw ? Number(transferredRaw) : NaN
     const resolvedTaskId = draggingTaskIdRef.current ?? (Number.isSafeInteger(transferredId) && transferredId > 0 ? transferredId : null)
@@ -793,8 +976,26 @@ export function TaskBoardPage() {
     : activeScopedItems.filter(item => item.status === 'CANCELLED').length
 
   const visibleBoardStatuses = useMemo<BackendTaskStatus[]>(() => (
-    showCancelledColumn || status === 'CANCELLED' ? statuses : primaryBoardStatuses
-  ), [showCancelledColumn, status])
+    showCancelledColumn || status === 'CANCELLED'
+      ? columnOrder
+      : columnOrder.filter(col => col !== 'CANCELLED')
+  ), [columnOrder, showCancelledColumn, status])
+
+  const isCustomColumnOrder = useMemo(
+    () => columnOrder.some((col, idx) => col !== statuses[idx]),
+    [columnOrder],
+  )
+
+  const moveColumnByStep = (col: BackendTaskStatus, delta: -1 | 1) => {
+    const currentVisibleIndex = visibleBoardStatuses.indexOf(col)
+    const targetVisibleIndex = currentVisibleIndex + delta
+    if (currentVisibleIndex === -1 || targetVisibleIndex < 0 || targetVisibleIndex >= visibleBoardStatuses.length) return
+    const targetCol = visibleBoardStatuses[targetVisibleIndex]
+    reorderColumns(col, targetCol)
+    window.requestAnimationFrame(() => {
+      colGripRefs.current[col]?.focus()
+    })
+  }
 
   const draggingTask = useMemo(
     () => (draggingTaskId && data ? data.items.find(t => t.id === draggingTaskId) ?? null : null),
@@ -807,6 +1008,31 @@ export function TaskBoardPage() {
   }, [draggingTask, canApproveDone])
 
   const initialLoading = loading && !data
+  const isBoardRendered = view === 'board' && !initialLoading && !(error && !data) && Boolean(data) && sortedItems.length > 0
+
+  useEffect(() => {
+    if (!isBoardRendered) {
+      draggingTaskIdRef.current = null
+      draggingColumnRef.current = null
+      setDraggingTaskId(null)
+      setDraggingColumn(null)
+      setDragOverColumn(null)
+      setDragOverColumnOrder(null)
+      setOpenColReorderMenu(null)
+      clearDragActiveSoon()
+    }
+  }, [isBoardRendered])
+
+  useEffect(() => {
+    if (draggingColumn && !visibleBoardStatuses.includes(draggingColumn)) {
+      draggingColumnRef.current = null
+      setDraggingColumn(null)
+      setDragOverColumnOrder(null)
+    }
+    if (openColReorderMenu && !visibleBoardStatuses.includes(openColReorderMenu)) {
+      setOpenColReorderMenu(null)
+    }
+  }, [draggingColumn, openColReorderMenu, visibleBoardStatuses])
   const trimmedTransitionReason = transitionReason.trim()
   const blockerReasonRemaining = pendingTransition?.targetStatus === 'BLOCKED'
     ? Math.max(0, 15 - trimmedTransitionReason.length)
@@ -1138,23 +1364,44 @@ export function TaskBoardPage() {
                       </button>
 
                       {view === 'board' && (
-                        <button
-                          type="button"
-                          className="tb-pop-toggle"
-                          aria-label={showCancelledColumn || status === 'CANCELLED' ? 'Ẩn việc đã hủy' : `Hiện việc đã hủy (${cancelledCount})`}
-                          aria-pressed={showCancelledColumn || status === 'CANCELLED'}
-                          onClick={() => setShowCancelledColumn(prev => !prev)}
-                        >
-                          <span className="material-symbols-outlined" aria-hidden="true">
-                            {showCancelledColumn || status === 'CANCELLED' ? 'visibility_off' : 'visibility'}
-                          </span>
-                          <span>Hiện cột Đã hủy ({cancelledCount})</span>
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            className="tb-pop-toggle"
+                            aria-label={showCancelledColumn || status === 'CANCELLED' ? 'Ẩn việc đã hủy' : `Hiện việc đã hủy (${cancelledCount})`}
+                            aria-pressed={showCancelledColumn || status === 'CANCELLED'}
+                            onClick={() => setShowCancelledColumn(prev => !prev)}
+                          >
+                            <span className="material-symbols-outlined" aria-hidden="true">
+                              {showCancelledColumn || status === 'CANCELLED' ? 'visibility_off' : 'visibility'}
+                            </span>
+                            <span>Hiện cột Đã hủy ({cancelledCount})</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            className="tb-pop-toggle"
+                            disabled={!isCustomColumnOrder}
+                            onClick={() => resetColumnOrder('popover')}
+                          >
+                            <span className="material-symbols-outlined" aria-hidden="true">restart_alt</span>
+                            <span>Đặt lại thứ tự cột</span>
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>
                 )}
               </div>
+
+              {view === 'board' && isCustomColumnOrder && (
+                <IconActionButton
+                  bordered
+                  icon="restart_alt"
+                  label="Khôi phục thứ tự cột mặc định"
+                  onClick={() => resetColumnOrder('toolbar')}
+                />
+              )}
             </>
           )}
 
@@ -1330,358 +1577,608 @@ export function TaskBoardPage() {
             ) : (
               <>
                 {view === 'board' ? (
-                  <section
-                    className={`task-board-scroll ${visibleBoardStatuses.length === 6 ? 'task-board-scroll--6' : 'task-board-scroll--5'} ${draggingTask ? 'is-board-dragging' : ''}`}
-                    aria-label="Bảng Kanban công việc"
-                    tabIndex={0}
-                  >
-                    {visibleBoardStatuses.map(value => {
-                      const colTasks = sortedItems.filter(task => task.status === value)
-                      const isExpanded = Boolean(expandedColumns[value])
-                      const visibleTasks = isExpanded || colTasks.length <= COLUMN_DEFAULT_LIMIT
-                        ? colTasks
-                        : colTasks.slice(0, COLUMN_DEFAULT_LIMIT)
-                      const hiddenCount = colTasks.length - visibleTasks.length
+                  <>
+                    <span className="sr-only" role="status" aria-live="polite">{columnAnnouncement}</span>
+                    <section
+                      className={`task-board-scroll ${visibleBoardStatuses.length === 6 ? 'task-board-scroll--6' : 'task-board-scroll--5'} ${draggingTask ? 'is-board-dragging' : ''} ${draggingColumn ? 'is-board-col-dragging' : ''}`}
+                      aria-label="Bảng Kanban công việc"
+                      tabIndex={0}
+                    >
+                      {visibleBoardStatuses.map((value, colIndex) => {
+                        const colTasks = sortedItems.filter(task => task.status === value)
+                        const isExpanded = Boolean(expandedColumns[value])
+                        const visibleTasks = isExpanded || colTasks.length <= COLUMN_DEFAULT_LIMIT
+                          ? colTasks
+                          : colTasks.slice(0, COLUMN_DEFAULT_LIMIT)
+                        const hiddenCount = colTasks.length - visibleTasks.length
 
-                      const isSourceCol = Boolean(draggingTask && draggingTask.status === value)
-                      const isAllowedTarget = Boolean(draggingTask && !isSourceCol && allowedDropTargets.has(value))
-                      const isBlockedTarget = Boolean(draggingTask && !isSourceCol && !allowedDropTargets.has(value))
-                      const isOver = dragOverColumn === value && !isSourceCol
-                      const columnClasses = [
-                        'task-board-column',
-                        value === 'IN_PROGRESS' ? 'task-board-column--in-progress' : '',
-                        isAllowedTarget ? 'is-drop-allowed' : '',
-                        isBlockedTarget ? 'is-drop-blocked' : '',
-                        isOver && isAllowedTarget ? 'is-drag-over' : '',
-                        isOver && isBlockedTarget ? 'is-drag-over-blocked' : '',
-                      ].filter(Boolean).join(' ')
+                        const isSourceCol = Boolean(draggingTask && draggingTask.status === value)
+                        const isAllowedTarget = Boolean(draggingTask && !isSourceCol && allowedDropTargets.has(value))
+                        const isBlockedTarget = Boolean(draggingTask && !isSourceCol && !allowedDropTargets.has(value))
+                        const isOver = dragOverColumn === value && !isSourceCol
+                        const isDraggingThisCol = draggingColumn === value
+                        const isColDropTarget = dragOverColumnOrder === value && draggingColumn !== value
+                        const draggingColIndex = draggingColumn ? visibleBoardStatuses.indexOf(draggingColumn) : -1
+                        const isColDropBefore = isColDropTarget && draggingColIndex !== -1 && draggingColIndex > colIndex
+                        const isColDropAfter = isColDropTarget && draggingColIndex !== -1 && draggingColIndex < colIndex
+                        const columnClasses = [
+                          'task-board-column',
+                          value === 'IN_PROGRESS' ? 'task-board-column--in-progress' : '',
+                          isAllowedTarget ? 'is-drop-allowed' : '',
+                          isBlockedTarget ? 'is-drop-blocked' : '',
+                          isOver && isAllowedTarget ? 'is-drag-over' : '',
+                          isOver && isBlockedTarget ? 'is-drag-over-blocked' : '',
+                          isDraggingThisCol ? 'is-col-dragging' : '',
+                          isColDropTarget ? 'is-col-drop-target' : '',
+                          isColDropBefore ? 'is-col-drop-before' : '',
+                          isColDropAfter ? 'is-col-drop-after' : '',
+                        ].filter(Boolean).join(' ')
 
-                      return (
-                        <section
-                          data-status={value}
-                          className={columnClasses}
-                          key={value}
-                          aria-label={taskStatusLabel(value)}
-                          onDragOver={e => {
-                            e.preventDefault()
-                            if (e.dataTransfer) e.dataTransfer.dropEffect = isBlockedTarget ? 'none' : 'move'
-                            if (dragOverColumn !== value) setDragOverColumn(value)
-                          }}
-                          onDragLeave={e => {
-                            if (e.currentTarget.contains(e.relatedTarget as Node)) return
-                            if (dragOverColumn === value) setDragOverColumn(null)
-                          }}
-                          onDrop={e => {
-                            e.preventDefault()
-                            handleDropOnColumn(value, e)
-                          }}
-                        >
-                          <header className="task-board-column-head">
-                            <div className="task-board-column-head__left">
-                              <h2>
-                                <span
-                                  className={`material-symbols-outlined tb-gh-status-icon tb-gh-status-icon--${value}`}
-                                  aria-hidden="true"
-                                >
-                                  {githubStatusIcon(value)}
-                                </span>
-                                <span className="task-board-column-title">{taskStatusLabel(value)}</span>
-                              </h2>
+                        return (
+                          <section
+                            data-status={value}
+                            className={columnClasses}
+                            key={value}
+                            aria-label={taskStatusLabel(value)}
+                            onDragOver={e => {
+                              const activeLocalCol = draggingColumnRef.current
+                              if (activeLocalCol && visibleBoardStatuses.includes(activeLocalCol)) {
+                                e.preventDefault()
+                                const sameCol = activeLocalCol === value
+                                if (e.dataTransfer) e.dataTransfer.dropEffect = sameCol ? 'none' : 'move'
+                                if (dragOverColumn !== null) setDragOverColumn(null)
+                                const nextTarget = sameCol ? null : value
+                                if (dragOverColumnOrder !== nextTarget) setDragOverColumnOrder(nextTarget)
+                                return
+                              }
+                              if (hasDataTransferMime(e, COLUMN_DND_MIME)) {
+                                return
+                              }
+                              const isTaskDrag = Boolean(
+                                draggingTaskIdRef.current !== null ||
+                                hasDataTransferMime(e, TASK_DND_MIME) ||
+                                !e.dataTransfer?.types,
+                              )
+                              if (!isTaskDrag) return
+                              e.preventDefault()
+                              if (e.dataTransfer) e.dataTransfer.dropEffect = isBlockedTarget ? 'none' : 'move'
+                              if (dragOverColumnOrder !== null) setDragOverColumnOrder(null)
+                              if (dragOverColumn !== value) setDragOverColumn(value)
+                            }}
+                            onDragLeave={e => {
+                              if (e.currentTarget.contains(e.relatedTarget as Node)) return
+                              if (dragOverColumn === value) setDragOverColumn(null)
+                              if (dragOverColumnOrder === value) setDragOverColumnOrder(null)
+                            }}
+                            onDrop={e => {
+                              e.preventDefault()
+                              const draggedCol = resolveDraggedColumn(e)
+                              if (draggedCol) {
+                                handleColumnDrop(draggedCol, value)
+                                return
+                              }
+                              if (hasDataTransferMime(e, COLUMN_DND_MIME)) {
+                                draggingColumnRef.current = null
+                                setDraggingColumn(null)
+                                setDragOverColumnOrder(null)
+                                return
+                              }
+                              handleDropOnColumn(value, e)
+                            }}
+                          >
+                            <header
+                              className="task-board-column-head"
+                              draggable={true}
+                              title="Kéo thả để sắp xếp lại thứ tự cột"
+                              onDragStart={e => {
+                                setOpenColReorderMenu(null)
+                                setOpenQuickMenuTaskId(null)
+                                draggingTaskIdRef.current = null
+                                setDraggingTaskId(null)
+                                setDragOverColumn(null)
+                                draggingColumnRef.current = value
+                                setDraggingColumn(value)
+                                e.dataTransfer?.setData?.(COLUMN_DND_MIME, value)
+                                if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
+                              }}
+                              onDragEnd={() => {
+                                draggingColumnRef.current = null
+                                setDraggingColumn(null)
+                                setDragOverColumnOrder(null)
+                              }}
+                            >
+                              <div className="task-board-column-head__left">
+                                <div className="tb-col-reorder-wrap" data-col-reorder-root>
+                                  <button
+                                    ref={el => { colGripRefs.current[value] = el }}
+                                    type="button"
+                                    className="tb-col-drag-grip"
+                                    aria-label={`Sắp xếp cột ${taskStatusLabel(value)} (nhấn để mở tùy chọn hoặc dùng phím mũi tên trái/phải)`}
+                                    aria-expanded={openColReorderMenu === value}
+                                    aria-haspopup="menu"
+                                    title="Kéo thả, nhấn để mở tùy chọn di chuyển hoặc dùng phím mũi tên Trái/Phải"
+                                    onClick={e => {
+                                      e.stopPropagation()
+                                      setOpenQuickMenuTaskId(null)
+                                      setOpenColReorderMenu(prev => (prev === value ? null : value))
+                                    }}
+                                    onKeyDown={e => {
+                                      if (e.key === 'ArrowLeft') {
+                                        e.preventDefault()
+                                        setOpenColReorderMenu(null)
+                                        moveColumnByStep(value, -1)
+                                      } else if (e.key === 'ArrowRight') {
+                                        e.preventDefault()
+                                        setOpenColReorderMenu(null)
+                                        moveColumnByStep(value, 1)
+                                      } else if (e.key === 'Home') {
+                                        e.preventDefault()
+                                        setOpenColReorderMenu(null)
+                                        const first = visibleBoardStatuses[0]
+                                        if (first && first !== value) {
+                                          reorderColumns(value, first)
+                                          window.requestAnimationFrame(() => colGripRefs.current[value]?.focus())
+                                        }
+                                      } else if (e.key === 'End') {
+                                        e.preventDefault()
+                                        setOpenColReorderMenu(null)
+                                        const last = visibleBoardStatuses[visibleBoardStatuses.length - 1]
+                                        if (last && last !== value) {
+                                          reorderColumns(value, last)
+                                          window.requestAnimationFrame(() => colGripRefs.current[value]?.focus())
+                                        }
+                                      }
+                                    }}
+                                  >
+                                    <span className="material-symbols-outlined" aria-hidden="true">drag_indicator</span>
+                                  </button>
+                                  {openColReorderMenu === value && (
+                                    <div
+                                      className="tb-col-reorder-menu"
+                                      role="menu"
+                                      aria-label={`Di chuyển cột ${taskStatusLabel(value)}`}
+                                      draggable={false}
+                                      onDragStart={e => {
+                                        e.preventDefault()
+                                        e.stopPropagation()
+                                      }}
+                                    >
+                                      <p className="task-quick-move-heading">Vị trí cột</p>
+                                      <button
+                                        type="button"
+                                        role="menuitem"
+                                        className="task-quick-move-item"
+                                        disabled={colIndex === 0}
+                                        onClick={e => {
+                                          e.stopPropagation()
+                                          setOpenColReorderMenu(null)
+                                          moveColumnByStep(value, -1)
+                                        }}
+                                      >
+                                        <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                                        <span>Chuyển sang trái</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        role="menuitem"
+                                        className="task-quick-move-item"
+                                        disabled={colIndex === visibleBoardStatuses.length - 1}
+                                        onClick={e => {
+                                          e.stopPropagation()
+                                          setOpenColReorderMenu(null)
+                                          moveColumnByStep(value, 1)
+                                        }}
+                                      >
+                                        <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                                        <span>Chuyển sang phải</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        role="menuitem"
+                                        className="task-quick-move-item"
+                                        disabled={colIndex === 0}
+                                        onClick={e => {
+                                          e.stopPropagation()
+                                          setOpenColReorderMenu(null)
+                                          const first = visibleBoardStatuses[0]
+                                          if (first && first !== value) {
+                                            reorderColumns(value, first)
+                                            window.requestAnimationFrame(() => colGripRefs.current[value]?.focus())
+                                          }
+                                        }}
+                                      >
+                                        <span className="material-symbols-outlined" aria-hidden="true">first_page</span>
+                                        <span>Đưa lên đầu</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        role="menuitem"
+                                        className="task-quick-move-item"
+                                        disabled={colIndex === visibleBoardStatuses.length - 1}
+                                        onClick={e => {
+                                          e.stopPropagation()
+                                          setOpenColReorderMenu(null)
+                                          const last = visibleBoardStatuses[visibleBoardStatuses.length - 1]
+                                          if (last && last !== value) {
+                                            reorderColumns(value, last)
+                                            window.requestAnimationFrame(() => colGripRefs.current[value]?.focus())
+                                          }
+                                        }}
+                                      >
+                                        <span className="material-symbols-outlined" aria-hidden="true">last_page</span>
+                                        <span>Đưa xuống cuối</span>
+                                      </button>
+                                      {isCustomColumnOrder && (
+                                        <button
+                                          type="button"
+                                          role="menuitem"
+                                          className="task-quick-move-item"
+                                          onClick={e => {
+                                            e.stopPropagation()
+                                            setOpenColReorderMenu(null)
+                                            resetColumnOrder(value)
+                                          }}
+                                        >
+                                          <span className="material-symbols-outlined" aria-hidden="true">restart_alt</span>
+                                          <span>Đặt lại mặc định</span>
+                                        </button>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                                <h2>
+                                  <span
+                                    className={`material-symbols-outlined tb-gh-status-icon tb-gh-status-icon--${value}`}
+                                    aria-hidden="true"
+                                  >
+                                    {githubStatusIcon(value)}
+                                  </span>
+                                  <span className="task-board-column-title" title={taskStatusLabel(value)}>
+                                    {taskStatusLabel(value)}
+                                  </span>
+                                </h2>
+                              </div>
                               <span className="task-board-column-count" aria-label={`${colTasks.length} công việc`}>
                                 {colTasks.length}
                               </span>
-                            </div>
-                          </header>
+                            </header>
 
-                          <div className="tb-gh-column-body">
-                            {isBlockedTarget && draggingTask && (
-                              <p className="task-board-drop-hint task-board-drop-hint--blocked">
-                                {blockedDropHint(draggingTask.status as BackendTaskStatus, value, canApproveDone)}
-                              </p>
-                            )}
+                            <div className="tb-gh-column-body">
+                              {isBlockedTarget && draggingTask && (
+                                <p className="task-board-drop-hint task-board-drop-hint--blocked">
+                                  {blockedDropHint(draggingTask.status as BackendTaskStatus, value, canApproveDone)}
+                                </p>
+                              )}
 
-                            {isOver && isAllowedTarget && (
-                              <div className="task-board-dropzone-cue" aria-hidden="true">
-                                {value === 'BLOCKED'
-                                  ? 'Thả vào đây để ghi nhận vướng mắc…'
-                                  : `Thả để chuyển sang "${taskStatusLabel(value)}"`}
-                              </div>
-                            )}
+                              {isOver && isAllowedTarget && (
+                                <div className="task-board-dropzone-cue" aria-hidden="true">
+                                  {value === 'BLOCKED'
+                                    ? 'Thả vào đây để ghi nhận vướng mắc…'
+                                    : `Thả để chuyển sang "${taskStatusLabel(value)}"`}
+                                </div>
+                              )}
 
-                            <ul className="task-board-list">
-                              {visibleTasks.map(task => {
-                                const taskSaving = savingTaskIds.has(task.id)
-                                const canDrag = !taskSaving && !access.readOnly
-                                const taskOverdue = task.status !== 'DONE' && task.status !== 'CANCELLED' && isOverdue({ ...task, assignees: [] }, observedAt)
-                                const rawNextTransitions = taskTransitions[task.status] ?? []
-                                const nextTransitions = canApproveDone
-                                  ? rawNextTransitions
-                                  : rawNextTransitions.filter(nextStatus => nextStatus !== 'DONE')
-                                const isMenuOpen = openQuickMenuTaskId === task.id
-                                const parsedTitle = resolveTaskDisplayIdentity(task.title, task.taskCode, 'board')
-                                const priorityInfo = compactPriorityDisplay(task.priority)
-                                const highPriorityPill = priorityInfo && (priorityInfo.code === 'CRITICAL' || priorityInfo.code === 'HIGH')
-                                  ? priorityInfo
-                                  : null
-                                const chips = collectTaskChips(task)
-                                const handoffShort = handoffFlagShortLabel(task.handoffFlag)
-                                const visibleChips = chips.slice(0, 2)
-                                const extraChipCount = chips.length - visibleChips.length
-                                const hasFieldRow = Boolean(highPriorityPill || visibleChips.length > 0 || extraChipCount > 0 || handoffShort || task.dueAt)
+                              <ul className="task-board-list">
+                                {visibleTasks.map(task => {
+                                  const taskSaving = savingTaskIds.has(task.id)
+                                  const canDrag = !taskSaving && !access.readOnly
+                                  const taskOverdue = task.status !== 'DONE' && task.status !== 'CANCELLED' && isOverdue({ ...task, assignees: [] }, observedAt)
+                                  const rawNextTransitions = taskTransitions[task.status] ?? []
+                                  const nextTransitions = canApproveDone
+                                    ? rawNextTransitions
+                                    : rawNextTransitions.filter(nextStatus => nextStatus !== 'DONE')
+                                  const isMenuOpen = openQuickMenuTaskId === task.id
+                                  const parsedTitle = resolveTaskDisplayIdentity(task.title, task.taskCode, 'board')
+                                  const priorityInfo = compactPriorityDisplay(task.priority)
+                                  const highPriorityPill = priorityInfo && (priorityInfo.code === 'CRITICAL' || priorityInfo.code === 'HIGH')
+                                    ? priorityInfo
+                                    : null
+                                  const chips = collectTaskChips(task)
+                                  const handoffShort = handoffFlagShortLabel(task.handoffFlag)
+                                  const allTagChips: Array<{ key: string; label: string; tone: 'se' | 'mkt' | 'integration' | 'warning' | 'neutral' }> = [
+                                    ...(handoffShort ? [{ key: `handoff:${handoffShort}`, label: handoffShort, tone: 'warning' as const }] : []),
+                                    ...chips,
+                                  ]
+                                  const primaryChip = allTagChips[0] ?? null
+                                  const overflowChips = allTagChips.slice(1)
+                                  const overflowLabelText = overflowChips.map(c => c.label).join(', ')
+                                  const hasPoints = task.storyPoints != null && task.storyPoints > 0
+                                  const hasFooterRow = Boolean(highPriorityPill || primaryChip || hasPoints || task.dueAt)
 
-                                return (
-                                  <li
-                                    key={task.id}
-                                    draggable={canDrag}
-                                    onDragStart={e => {
-                                      if (!canDrag) { e.preventDefault(); return }
-                                      if (dragResetTimerRef.current !== null) {
-                                        window.clearTimeout(dragResetTimerRef.current)
-                                        dragResetTimerRef.current = null
-                                      }
-                                      e.dataTransfer?.setData?.(TASK_DND_MIME, String(task.id))
-                                      e.dataTransfer?.setData?.('text/plain', String(task.id))
-                                      if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
-                                      dragActive.current = true
-                                      draggingTaskIdRef.current = task.id
-                                      setOpenQuickMenuTaskId(null)
-                                      setDraggingTaskId(task.id)
-                                    }}
-                                    onDragEnd={() => {
-                                      draggingTaskIdRef.current = null
-                                      setDraggingTaskId(null)
-                                      setDragOverColumn(null)
-                                      clearDragActiveSoon()
-                                    }}
-                                    className={[
-                                      'task-board-item',
-                                      draggingTaskId === task.id ? 'is-card-dragging' : '',
-                                      taskSaving ? 'is-card-saving' : '',
-                                    ].filter(Boolean).join(' ')}
-                                  >
-                                    <div
-                                      className={[
-                                        'task-board-card',
-                                        `task-board-card--${task.status}`,
-                                        taskOverdue ? 'is-overdue-card' : '',
-                                        task.priority === 'CRITICAL' ? 'is-critical-card' : '',
-                                      ].filter(Boolean).join(' ')}
-                                      onClick={e => {
-                                        if ((e.target as HTMLElement).closest('button, a, [data-quick-move-root]')) return
-                                        if (!dragActive.current) openTaskDetail(task.id)
+                                  return (
+                                    <li
+                                      key={task.id}
+                                      draggable={canDrag}
+                                      onDragStart={e => {
+                                        e.stopPropagation()
+                                        if (!canDrag) { e.preventDefault(); return }
+                                        if (dragResetTimerRef.current !== null) {
+                                          window.clearTimeout(dragResetTimerRef.current)
+                                          dragResetTimerRef.current = null
+                                        }
+                                        draggingColumnRef.current = null
+                                        setDraggingColumn(null)
+                                        setDragOverColumnOrder(null)
+                                        e.dataTransfer?.setData?.(TASK_DND_MIME, String(task.id))
+                                        e.dataTransfer?.setData?.('text/plain', String(task.id))
+                                        if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
+                                        dragActive.current = true
+                                        draggingTaskIdRef.current = task.id
+                                        setOpenQuickMenuTaskId(null)
+                                        setDraggingTaskId(task.id)
                                       }}
+                                      onDragEnd={() => {
+                                        draggingTaskIdRef.current = null
+                                        setDraggingTaskId(null)
+                                        setDragOverColumn(null)
+                                        clearDragActiveSoon()
+                                      }}
+                                      className={[
+                                        'task-board-item',
+                                        draggingTaskId === task.id ? 'is-card-dragging' : '',
+                                        taskSaving ? 'is-card-saving' : '',
+                                      ].filter(Boolean).join(' ')}
                                     >
-                                      {/* GitHub Projects Row 1: Grip + Status Ring + Key | Avatar + Star + Menu */}
-                                      <div className="task-board-card-top">
-                                        <div className="tb-card-top-left">
-                                          {canDrag && (
-                                            <span className="material-symbols-outlined tb-gh-drag-grip" aria-hidden="true">
-                                              drag_indicator
+                                      <div
+                                        className={[
+                                          'task-board-card',
+                                          `task-board-card--${task.status}`,
+                                          taskOverdue ? 'is-overdue-card' : '',
+                                          task.priority === 'CRITICAL' ? 'is-critical-card' : '',
+                                        ].filter(Boolean).join(' ')}
+                                        onClick={e => {
+                                          if ((e.target as HTMLElement).closest('button, a, [data-quick-move-root]')) return
+                                          if (!dragActive.current) openTaskDetail(task.id)
+                                        }}
+                                      >
+                                        {/* Row 1: Grip + Status Icon + Code | Avatars + Star + Menu */}
+                                        <div className="task-board-card-top">
+                                          <div className="tb-card-top-left">
+                                            {canDrag && (
+                                              <span className="material-symbols-outlined tb-gh-drag-grip" aria-hidden="true">
+                                                drag_indicator
+                                              </span>
+                                            )}
+                                            <span
+                                              className={`material-symbols-outlined tb-gh-card-status tb-gh-status-icon--${task.status}`}
+                                              aria-hidden="true"
+                                            >
+                                              {githubStatusIcon(task.status)}
                                             </span>
-                                          )}
-                                          <span
-                                            className={`material-symbols-outlined tb-gh-card-status tb-gh-status-icon--${task.status}`}
-                                            aria-hidden="true"
-                                          >
-                                            {githubStatusIcon(task.status)}
-                                          </span>
-                                          {parsedTitle.code && (
-                                            <span className="tb-card-key">{parsedTitle.code}</span>
-                                          )}
+                                            {parsedTitle.code && (
+                                              <span className="tb-card-key" title={parsedTitle.code}>{parsedTitle.code}</span>
+                                            )}
+                                          </div>
+
+                                          <div className="task-board-card-actions">
+                                            {task.assignees.length > 0 ? (
+                                              <span className="flex items-center -space-x-1 shrink-0 mr-0.5">
+                                                {task.assignees.slice(0, 2).map(person => (
+                                                  <Avatar key={person.userId} name={person.userFullName} title={person.userFullName} size="xs" shape="circle" />
+                                                ))}
+                                                {task.assignees.length > 2 && (
+                                                  <span className="tb-avatar-overflow" title={task.assignees.slice(2).map(p => p.userFullName).join(', ')}>
+                                                    +{task.assignees.length - 2}
+                                                  </span>
+                                                )}
+                                              </span>
+                                            ) : null}
+
+                                            {(() => {
+                                              const wf = weeklyFocusMap.get(task.id)
+                                              const isSupPin = Boolean(wf && wf.pinnedByRole !== 'STUDENT')
+                                              const lockedForStudent = isSupPin && access.actor === 'student'
+                                              if (task.status === 'CANCELLED' && !wf) return null
+                                              return (
+                                                <button
+                                                  type="button"
+                                                  disabled={focusBusyIds.has(task.id) || access.readOnly || lockedForStudent}
+                                                  onClick={e => {
+                                                    e.stopPropagation()
+                                                    void toggleWeeklyFocus(task)
+                                                  }}
+                                                  aria-pressed={Boolean(wf)}
+                                                  aria-label={wf ? `Bỏ sao Trọng tâm tuần cho ${task.title}` : `Gắn sao Trọng tâm tuần cho ${task.title}`}
+                                                  title={
+                                                    isSupPin
+                                                      ? `★ GVHD ghim${wf?.note ? `: ${wf.note}` : ''}${lockedForStudent ? ' (không thể tự gỡ)' : ''}`
+                                                      : wf
+                                                        ? '★ Trọng tâm tuần này (bấm để bỏ)'
+                                                        : 'Gắn vào ★ Trọng tâm tuần này'
+                                                  }
+                                                  className={`task-card-star ${isSupPin ? 'is-sup-pin' : wf ? 'is-pinned' : ''} ${lockedForStudent ? 'is-locked' : ''}`}
+                                                >
+                                                  <span className={`material-symbols-outlined ${wf ? 'material-symbols-fill' : ''}`} aria-hidden="true">star</span>
+                                                  {isSupPin && <span>GVHD</span>}
+                                                </button>
+                                              )
+                                            })()}
+
+                                            {taskSaving ? (
+                                              <span className="task-card-sync-pill" aria-label="Đang lưu">Đang lưu…</span>
+                                            ) : !access.readOnly && nextTransitions.length > 0 ? (
+                                              <div className="task-quick-move" data-quick-move-root>
+                                                <button
+                                                  type="button"
+                                                  className="task-quick-move-trigger"
+                                                  aria-label={`Chuyển trạng thái ${task.title}`}
+                                                  aria-expanded={isMenuOpen}
+                                                  aria-haspopup="menu"
+                                                  title="Chuyển trạng thái nhanh"
+                                                  draggable={false}
+                                                  onClick={e => {
+                                                    e.stopPropagation()
+                                                    setOpenColReorderMenu(null)
+                                                    setOpenQuickMenuTaskId(isMenuOpen ? null : task.id)
+                                                  }}
+                                                >
+                                                  <ExIcon name="more_horiz" />
+                                                </button>
+                                                {isMenuOpen && (
+                                                  <div className="task-quick-move-menu" role="menu" aria-label={`Chuyển trạng thái cho ${task.title}`}>
+                                                    <p className="task-quick-move-heading">Chuyển sang</p>
+                                                    {nextTransitions.map(nextStatus => (
+                                                      <button
+                                                        key={nextStatus}
+                                                        type="button"
+                                                        role="menuitem"
+                                                        className="task-quick-move-item"
+                                                        onClick={e => {
+                                                          e.stopPropagation()
+                                                          initiateStatusTransition(task, nextStatus)
+                                                        }}
+                                                      >
+                                                        <span className={`task-board-status-dot task-board-status-dot--${nextStatus}`} aria-hidden="true" />
+                                                        <span>{taskStatusLabel(nextStatus)}</span>
+                                                      </button>
+                                                    ))}
+                                                  </div>
+                                                )}
+                                              </div>
+                                            ) : null}
+                                          </div>
                                         </div>
 
-                                        <div className="task-board-card-actions">
-                                          {task.assignees.length > 0 ? (
-                                            <span className="flex items-center -space-x-1 shrink-0 mr-0.5">
-                                              {task.assignees.slice(0, 2).map(person => (
-                                                <Avatar key={person.userId} name={person.userFullName} title={person.userFullName} size="xs" shape="circle" />
-                                              ))}
-                                              {task.assignees.length > 2 && (
-                                                <span className="tb-avatar-overflow" title={task.assignees.slice(2).map(p => p.userFullName).join(', ')}>
-                                                  +{task.assignees.length - 2}
+                                        {/* Row 2: Clean Issue Title */}
+                                        <div className="tb-gh-title-wrap">
+                                          <Link
+                                            className="task-board-card-title"
+                                            to={`${routeBase}/tasks/${task.id}`}
+                                            state={{ taskListSearch: params.toString() }}
+                                            title={task.title}
+                                            draggable={false}
+                                            onClick={e => {
+                                              if (e.metaKey || e.ctrlKey || e.shiftKey) return
+                                              e.preventDefault()
+                                              e.stopPropagation()
+                                              if (!dragActive.current) openTaskDetail(task.id)
+                                            }}
+                                          >
+                                            <strong>{parsedTitle.title}</strong>
+                                          </Link>
+                                        </div>
+
+                                        {/* Row 3: Fixed-Slot Single-Line Footer (Tags Slot | Points + Due Date Slot) */}
+                                        {hasFooterRow && (
+                                          <div className="tb-card-footer-fixed">
+                                            <div className="tb-card-slot-tags">
+                                              {highPriorityPill && (
+                                                <span
+                                                  className={`tb-gh-priority-pill tb-gh-priority-pill--${highPriorityPill.code}`}
+                                                  title={`Ưu tiên: ${highPriorityPill.label}`}
+                                                >
+                                                  {highPriorityPill.shortLabel}
                                                 </span>
                                               )}
-                                            </span>
-                                          ) : null}
-
-                                          {(() => {
-                                            const wf = weeklyFocusMap.get(task.id)
-                                            const isSupPin = Boolean(wf && wf.pinnedByRole !== 'STUDENT')
-                                            const lockedForStudent = isSupPin && access.actor === 'student'
-                                            if (task.status === 'CANCELLED' && !wf) return null
-                                            return (
-                                              <button
-                                                type="button"
-                                                disabled={focusBusyIds.has(task.id) || access.readOnly || lockedForStudent}
-                                                onClick={e => {
-                                                  e.stopPropagation()
-                                                  void toggleWeeklyFocus(task)
-                                                }}
-                                                aria-pressed={Boolean(wf)}
-                                                aria-label={wf ? `Bỏ sao Trọng tâm tuần cho ${task.title}` : `Gắn sao Trọng tâm tuần cho ${task.title}`}
-                                                title={
-                                                  isSupPin
-                                                    ? `★ GVHD ghim${wf?.note ? `: ${wf.note}` : ''}${lockedForStudent ? ' (không thể tự gỡ)' : ''}`
-                                                    : wf
-                                                      ? '★ Trọng tâm tuần này (bấm để bỏ)'
-                                                      : 'Gắn vào ★ Trọng tâm tuần này'
-                                                }
-                                                className={`task-card-star ${isSupPin ? 'is-sup-pin' : wf ? 'is-pinned' : ''} ${lockedForStudent ? 'is-locked' : ''}`}
-                                              >
-                                                <span className={`material-symbols-outlined ${wf ? 'material-symbols-fill' : ''}`} aria-hidden="true">star</span>
-                                                {isSupPin && <span>GVHD</span>}
-                                              </button>
-                                            )
-                                          })()}
-
-                                          {taskSaving ? (
-                                            <span className="task-card-sync-pill" aria-label="Đang lưu">Đang lưu…</span>
-                                          ) : !access.readOnly && nextTransitions.length > 0 ? (
-                                            <div className="task-quick-move" data-quick-move-root>
-                                              <button
-                                                type="button"
-                                                className="task-quick-move-trigger"
-                                                aria-label={`Chuyển trạng thái ${task.title}`}
-                                                aria-expanded={isMenuOpen}
-                                                aria-haspopup="menu"
-                                                title="Chuyển trạng thái nhanh"
-                                                draggable={false}
-                                                onClick={e => {
-                                                  e.stopPropagation()
-                                                  setOpenQuickMenuTaskId(isMenuOpen ? null : task.id)
-                                                }}
-                                              >
-                                                <ExIcon name="more_horiz" />
-                                              </button>
-                                              {isMenuOpen && (
-                                                <div className="task-quick-move-menu" role="menu" aria-label={`Chuyển trạng thái cho ${task.title}`}>
-                                                  <p className="task-quick-move-heading">Chuyển sang</p>
-                                                  {nextTransitions.map(nextStatus => (
-                                                    <button
-                                                      key={nextStatus}
-                                                      type="button"
-                                                      role="menuitem"
-                                                      className="task-quick-move-item"
-                                                      onClick={e => {
-                                                        e.stopPropagation()
-                                                        initiateStatusTransition(task, nextStatus)
-                                                      }}
-                                                    >
-                                                      <span className={`task-board-status-dot task-board-status-dot--${nextStatus}`} aria-hidden="true" />
-                                                      <span>{taskStatusLabel(nextStatus)}</span>
-                                                    </button>
-                                                  ))}
-                                                </div>
+                                              {primaryChip && (
+                                                <span
+                                                  className={`tb-chip tb-chip--primary tb-chip--${primaryChip.tone}`}
+                                                  title={primaryChip.label}
+                                                >
+                                                  {primaryChip.label}
+                                                </span>
+                                              )}
+                                              {overflowChips.length > 0 && (
+                                                <InstantTooltip content={overflowLabelText}>
+                                                  <button
+                                                    type="button"
+                                                    className="tb-chip tb-chip--overflow tb-chip--neutral"
+                                                    title={overflowLabelText}
+                                                    aria-label={`Xem thêm ${overflowChips.length} nhãn: ${overflowLabelText}`}
+                                                    draggable={false}
+                                                    onClick={e => {
+                                                      e.stopPropagation()
+                                                      showToast({
+                                                        message: `Nhãn công việc: ${allTagChips.map(c => c.label).join(' · ')}`,
+                                                        tone: 'info',
+                                                      }, 3500)
+                                                    }}
+                                                  >
+                                                    +{overflowChips.length}
+                                                  </button>
+                                                </InstantTooltip>
                                               )}
                                             </div>
-                                          ) : null}
-                                        </div>
+
+                                            {(hasPoints || task.dueAt) && (
+                                              <div className="tb-card-slot-metrics">
+                                                {hasPoints && (
+                                                  <span
+                                                    className="tb-card-points"
+                                                    title={`${task.storyPoints} điểm công việc`}
+                                                    aria-label={`${task.storyPoints} điểm`}
+                                                  >
+                                                    {task.storyPoints}đ
+                                                  </span>
+                                                )}
+                                                {task.dueAt && (
+                                                  <span
+                                                    className={`task-board-card-due ${taskOverdue ? 'is-overdue' : ''}`}
+                                                    title={taskOverdue ? `Quá hạn: ${dateLabel(task.dueAt)}` : `Hạn: ${dateLabel(task.dueAt)}`}
+                                                  >
+                                                    <span className="material-symbols-outlined" aria-hidden="true">schedule</span>
+                                                    <span>{dateLabel(task.dueAt)}</span>
+                                                  </span>
+                                                )}
+                                              </div>
+                                            )}
+                                          </div>
+                                        )}
+
+                                        <span className="sr-only">{task.assignees.map(person => person.userFullName).join(', ') || 'Chưa phân công'}</span>
                                       </div>
+                                    </li>
+                                  )
+                                })}
+                              </ul>
 
-                                      {/* GitHub Projects Row 2: Clean Issue Title */}
-                                      <div className="tb-gh-title-wrap">
-                                        <Link
-                                          className="task-board-card-title"
-                                          to={`${routeBase}/tasks/${task.id}`}
-                                          state={{ taskListSearch: params.toString() }}
-                                          title={task.title}
-                                          draggable={false}
-                                          onClick={e => {
-                                            if (e.metaKey || e.ctrlKey || e.shiftKey) return
-                                            e.preventDefault()
-                                            e.stopPropagation()
-                                            if (!dragActive.current) openTaskDetail(task.id)
-                                          }}
-                                        >
-                                          <strong>{parsedTitle.title}</strong>
-                                        </Link>
-                                      </div>
+                              {!colTasks.length && !(isOver && isAllowedTarget) && (
+                                <div className="task-board-empty">
+                                  <span className="material-symbols-outlined" aria-hidden="true">inbox</span>
+                                  <span>Không có việc trong cột này.</span>
+                                </div>
+                              )}
 
-                                      {/* GitHub Projects Row 3: Clean Compact Pill Row (Priority + Labels + Due Date) */}
-                                      {hasFieldRow && (
-                                        <div className="tb-gh-field-row">
-                                          {highPriorityPill && (
-                                            <span className={`tb-gh-priority-pill tb-gh-priority-pill--${highPriorityPill.code}`}>
-                                              {highPriorityPill.label}
-                                            </span>
-                                          )}
-                                          {visibleChips.map(chip => (
-                                            <span key={chip.key} className={`tb-chip tb-chip--${chip.tone}`} title={chip.label}>
-                                              {chip.label}
-                                            </span>
-                                          ))}
-                                          {extraChipCount > 0 && (
-                                            <span className="tb-chip tb-chip--neutral" title={chips.slice(2).map(c => c.label).join(', ')}>
-                                              +{extraChipCount}
-                                            </span>
-                                          )}
-                                          {handoffShort && (
-                                            <span className="tb-chip tb-chip--warning" title={handoffShort}>
-                                              {handoffShort}
-                                            </span>
-                                          )}
-                                          {task.dueAt && (
-                                            <span className={`task-board-card-due ${taskOverdue ? 'is-overdue' : ''}`}>
-                                              <span className="material-symbols-outlined" aria-hidden="true">schedule</span>
-                                              <span>{dateLabel(task.dueAt)}</span>
-                                            </span>
-                                          )}
-                                        </div>
-                                      )}
+                              {hiddenCount > 0 && (
+                                <button
+                                  type="button"
+                                  className="tb-lane-more-btn"
+                                  onClick={() => setExpandedColumns(prev => ({ ...prev, [value]: true }))}
+                                >
+                                  <span className="material-symbols-outlined" aria-hidden="true">expand_more</span>
+                                  <span>Xem thêm {hiddenCount} công việc</span>
+                                </button>
+                              )}
 
-                                      <span className="sr-only">{task.assignees.map(person => person.userFullName).join(', ') || 'Chưa phân công'}</span>
-                                    </div>
-                                  </li>
-                                )
-                              })}
-                            </ul>
+                              {isExpanded && colTasks.length > COLUMN_DEFAULT_LIMIT && (
+                                <button
+                                  type="button"
+                                  className="tb-lane-more-btn"
+                                  onClick={() => setExpandedColumns(prev => ({ ...prev, [value]: false }))}
+                                >
+                                  <span className="material-symbols-outlined" aria-hidden="true">expand_less</span>
+                                  <span>Thu gọn cột</span>
+                                </button>
+                              )}
+                            </div>
 
-                            {!colTasks.length && !(isOver && isAllowedTarget) && (
-                              <div className="task-board-empty">
-                                <span className="material-symbols-outlined" aria-hidden="true">inbox</span>
-                                <span>Không có việc trong cột này.</span>
-                              </div>
+                            {value === 'TODO' && canCreate && !access.readOnly && (
+                              <footer className="tb-gh-column-footer">
+                                <button
+                                  type="button"
+                                  className="tb-gh-add-item-btn"
+                                  onClick={() => { setCreating(true); setCreated(false) }}
+                                >
+                                  <span className="material-symbols-outlined" aria-hidden="true">add</span>
+                                  <span>Thêm công việc</span>
+                                </button>
+                              </footer>
                             )}
-
-                            {hiddenCount > 0 && (
-                              <button
-                                type="button"
-                                className="tb-lane-more-btn"
-                                onClick={() => setExpandedColumns(prev => ({ ...prev, [value]: true }))}
-                              >
-                                <span className="material-symbols-outlined" aria-hidden="true">expand_more</span>
-                                <span>Xem thêm {hiddenCount} công việc</span>
-                              </button>
-                            )}
-
-                            {isExpanded && colTasks.length > COLUMN_DEFAULT_LIMIT && (
-                              <button
-                                type="button"
-                                className="tb-lane-more-btn"
-                                onClick={() => setExpandedColumns(prev => ({ ...prev, [value]: false }))}
-                              >
-                                <span className="material-symbols-outlined" aria-hidden="true">expand_less</span>
-                                <span>Thu gọn cột</span>
-                              </button>
-                            )}
-                          </div>
-
-                          {value === 'TODO' && canCreate && !access.readOnly && (
-                            <footer className="tb-gh-column-footer">
-                              <button
-                                type="button"
-                                className="tb-gh-add-item-btn"
-                                onClick={() => { setCreating(true); setCreated(false) }}
-                              >
-                                <span className="material-symbols-outlined" aria-hidden="true">add</span>
-                                <span>Thêm công việc</span>
-                              </button>
-                            </footer>
-                          )}
-                        </section>
-                      )
-                    })}
-                  </section>
+                          </section>
+                        )
+                      })}
+                    </section>
+                  </>
                 ) : (
                   <>
                     <div className="ex-task-list-heading" aria-hidden="true">
