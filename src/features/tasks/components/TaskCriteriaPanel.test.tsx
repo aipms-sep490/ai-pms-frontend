@@ -43,3 +43,30 @@ it('renders task criteria checklist, lets assignee toggle and leader edit criter
   fireEvent.click(screen.getByRole('button', { name: 'Lưu tiêu chí' }))
   expect(await screen.findByText('Tiêu chí mới')).toBeTruthy()
 })
+
+it('renders clean read-only status icons without disabled checkboxes and paginates >8 criteria', async () => {
+  const many = Array.from({ length: 10 }, (_, idx) => ({
+    id: idx + 1,
+    taskId: 8,
+    title: `Tiêu chí kiểm định ${idx + 1}`,
+    isCompleted: idx === 0,
+    sortOrder: idx,
+    completedAt: null,
+    completedBy: null,
+    completedByName: null,
+  }))
+  api.getTaskCriteria.mockResolvedValue({
+    taskId: 8,
+    totalCount: 10,
+    completedCount: 1,
+    canManage: false,
+    canToggle: false,
+    items: many,
+  })
+  render(<TaskCriteriaPanel taskId={8} />)
+  expect(await screen.findByText('Tiêu chí kiểm định 1')).toBeTruthy()
+  expect(screen.queryByRole('checkbox')).toBeNull()
+  expect(screen.queryByText('Tiêu chí kiểm định 9')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }))
+  expect(screen.getByText('Tiêu chí kiểm định 9')).toBeTruthy()
+})

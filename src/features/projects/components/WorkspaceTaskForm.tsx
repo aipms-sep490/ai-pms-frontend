@@ -4,12 +4,15 @@ import { services } from '../../../services/service-gateway'
 import {
   HANDOFF_FLAG_OPTIONS,
   listProjectLabels,
-  localizeProjectLabelName,
-  localizeTaskCategory,
   TASK_CATEGORY_GROUPS,
   TASK_SUB_STATUS_GROUPS,
   type ProjectLabelDto,
 } from '../../../services/api/project-labels.api'
+import {
+  cleanTaxonomyOptionLabel,
+  safeLocalizeProjectLabel,
+  safeLocalizeTaskCategory,
+} from '../../tasks/task-display-utils'
 import { executionError } from '../../execution/execution-utils'
 import type { TeamMemberDto, MilestoneDto, ProjectDto } from '../../../types/backend'
 import { useProjectDisciplineScope } from '../hooks/useProjectDisciplineScope'
@@ -121,10 +124,17 @@ export function WorkspaceTaskForm({ project, milestones, members, lockedMajorId 
     setSupportingChoice(current.includes(majorId) ? current.filter(id => id !== majorId) : [...current, majorId])
   }
   const mergedLabelOptions: Array<{ slug: string; name: string }> = [
-    ...projectLabels.map(l => ({ slug: l.slug, name: localizeProjectLabelName(l.slug, l.name) })),
+    ...projectLabels.map(l => {
+      const localized = safeLocalizeProjectLabel(l.slug)
+      const displayName =
+        l.isSystem || l.name.trim().toLowerCase() === l.slug.trim().toLowerCase()
+          ? (localized !== l.slug ? localized : l.name)
+          : l.name
+      return { slug: l.slug, name: displayName }
+    }),
     ...selectedLabels
       .filter(slug => !projectLabels.some(l => l.slug === slug))
-      .map(slug => ({ slug, name: localizeProjectLabelName(slug, slug) })),
+      .map(slug => ({ slug, name: safeLocalizeProjectLabel(slug) })),
   ]
   const unresolved = !!initialDraft?.task && ((!!initialDraft.task.milestoneTitle && !matchedMilestone) || matchedAssignees.length !== (initialDraft.task.assigneeNames?.length ?? 0) || (!!initialDraft.task.primaryMajorName && !matchedMajor))
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -266,7 +276,7 @@ export function WorkspaceTaskForm({ project, milestones, members, lockedMajorId 
           >
             <span className="inline-flex items-center gap-2">
               <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">tune</span>
-              <span>Tùy chọn nâng cao (Ưu tiên, Story Points, Phân loại, Nhãn, Chuyển giao &amp; Tiêu chí)</span>
+              <span>Tùy chọn nâng cao (Ưu tiên, Điểm khối lượng, Phân loại, Nhãn, Chuyển giao &amp; Tiêu chí)</span>
             </span>
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
               {advancedOpen ? 'expand_less' : 'expand_more'}
@@ -283,7 +293,7 @@ export function WorkspaceTaskForm({ project, milestones, members, lockedMajorId 
               </select>
             </label>
             <label>
-              <span>Story Points <span className="cw-optional">(không bắt buộc)</span></span>
+              <span>Điểm khối lượng <span className="cw-optional">(không bắt buộc)</span></span>
               <select name="storyPoints" value={storyPoints} onChange={event => setStoryPoints(event.target.value)}>
                 <option value="">— Chưa ước lượng —</option>
                 {[1, 2, 3, 5, 8, 13].map(pt => <option key={pt} value={pt}>{pt} điểm</option>)}
@@ -307,7 +317,7 @@ export function WorkspaceTaskForm({ project, milestones, members, lockedMajorId 
                 <option value="">— Chưa phân loại —</option>
                 {TASK_CATEGORY_GROUPS.map(group => (
                   <optgroup key={group.group} label={group.group}>
-                    {group.options.map(option => <option key={option} value={option}>{localizeTaskCategory(option)}</option>)}
+                    {group.options.map(option => <option key={option} value={option}>{safeLocalizeTaskCategory(option)}</option>)}
                   </optgroup>
                 ))}
               </select>
@@ -318,7 +328,7 @@ export function WorkspaceTaskForm({ project, milestones, members, lockedMajorId 
                 <option value="">— Mặc định —</option>
                 {TASK_SUB_STATUS_GROUPS.map(group => (
                   <optgroup key={group.group} label={group.group}>
-                    {group.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    {group.options.map(option => <option key={option.value} value={option.value}>{cleanTaxonomyOptionLabel(option.label)}</option>)}
                   </optgroup>
                 ))}
               </select>
@@ -326,7 +336,7 @@ export function WorkspaceTaskForm({ project, milestones, members, lockedMajorId 
             <label>
               <span>Cờ chuyển giao liên ngành <span className="cw-optional">(Chờ nhánh khác)</span></span>
               <select name="handoffFlag" value={handoffFlag} onChange={event => setHandoffFlag(event.target.value as 'NONE' | 'WAITING_FOR_IT' | 'WAITING_FOR_MKT')}>
-                {HANDOFF_FLAG_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                {HANDOFF_FLAG_OPTIONS.map(option => <option key={option.value} value={option.value}>{cleanTaxonomyOptionLabel(option.label)}</option>)}
               </select>
             </label>
             {mergedLabelOptions.length > 0 && (
@@ -354,7 +364,7 @@ export function WorkspaceTaskForm({ project, milestones, members, lockedMajorId 
             </label>
             <label className="cw-full-width">
               <span>Tiêu chí nghiệm thu <span className="cw-optional">(không bắt buộc · mỗi dòng 1 tiêu chí)</span></span>
-              <textarea name="initialCriteria" value={criteriaText} onChange={event => setCriteriaText(event.target.value)} rows={2} maxLength={5000} placeholder="Ví dụ: Có báo cáo tổng hợp insight tối thiểu 50 khảo sát" />
+              <textarea name="initialCriteria" value={criteriaText} onChange={event => setCriteriaText(event.target.value)} rows={2} maxLength={5000} placeholder="Ví dụ: Có báo cáo tổng hợp phân tích tối thiểu 50 khảo sát" />
             </label>
           </div>
         </div>
