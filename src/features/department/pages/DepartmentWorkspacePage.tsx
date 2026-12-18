@@ -12,6 +12,7 @@ import { FilterToolbar } from '../../../components/ui/FilterToolbar'
 import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { ListLoading } from '../../../components/ui/ListLoading'
 import { Pagination } from '../../../components/ui/Pagination'
+import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../../components/ui/Table'
 import { WorkspaceTabs } from '../../../components/ui/WorkspaceTabs'
@@ -171,80 +172,51 @@ export function DepartmentWorkspacePage() {
 
   return (
     <div className="workspace-page workspace-flat workspace-page--wide space-y-6 pb-10">
-      {/* Sunlit Light-Mode Studio 2-Tier Command Hero */}
-      <header className="ui-command-hero overflow-hidden">
-        <div className="flex flex-col gap-5 px-6 py-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-              <span className="ui-code-pill">Điều hành Khoa</span>
-              <span className="font-medium text-ink-soft">{departmentName}</span>
-              {academic.academic?.selectedSemester?.name && (
-                <span className="inline-flex items-center rounded-full border border-[var(--studio-border)] bg-card/90 px-2.5 py-0.5 text-xs font-medium text-ink-soft">
-                  {academic.academic.selectedSemester.name}
-                </span>
-              )}
-            </div>
-            <h1 className="font-heading text-2xl font-bold tracking-tight text-ink">Quản lý đồ án bộ môn</h1>
-            <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
-              Theo dõi danh mục đồ án, hồ sơ đề cương chờ thẩm định và nguồn lực hướng dẫn trong học kỳ.
-            </p>
+      <header className="ui-canvas-header">
+        <div className="ui-canvas-header__left">
+          <h1 className="ui-canvas-header__title">Quản lý đồ án bộ môn</h1>
+          <div className="ui-canvas-header__meta">
+            <span>Điều hành Khoa</span>
+            <span aria-hidden="true">·</span>
+            <span>{departmentName}</span>
+            {academic.academic?.selectedSemester?.name && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{academic.academic.selectedSemester.name}</span>
+              </>
+            )}
           </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Link
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              to="/department/projects/review"
-            >
-              <span>Thẩm định đề cương</span>
-              <span className="material-symbols-outlined text-[17px]" aria-hidden="true">arrow_forward</span>
-            </Link>
-            <IconActionButton
-              icon="view_timeline"
-              label="Ma trận tiến độ kiểm duyệt"
-              to="/department/projects/progress-matrix"
-              tone="primary"
-              bordered
-            />
-          </div>
+          <p className="m-0 max-w-2xl text-sm text-ink-muted">
+            Theo dõi danh mục đồ án, hồ sơ đề cương chờ thẩm định và nguồn lực hướng dẫn trong học kỳ.
+          </p>
         </div>
 
-        <ul
-          className="grid grid-cols-2 border-t border-[var(--studio-border)] bg-card/85 px-6 py-4 sm:grid-cols-4 sm:divide-x sm:divide-hairline"
-          role="list"
-          aria-label="Chỉ số tổng quan"
-        >
-          <li className="min-w-0 py-1 pr-4 sm:py-0 sm:pr-5">
-            <span className={`block font-heading text-2xl font-bold tabular-nums ${(urgent.data?.totalCount ?? 0) > 0 ? 'text-status-warning-text' : 'text-ink'}`}>
-              {urgent.data?.totalCount ?? '—'}
-            </span>
-            <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Việc cần xử lý</span>
-            <span className="mt-0.5 block text-xs text-ink-muted">
-              {urgent.data?.hasMore ? 'Còn trang tiếp theo' : 'Theo phạm vi bộ môn'}
-            </span>
-          </li>
-          <li className="min-w-0 py-1 pl-4 sm:px-5 sm:py-0">
-            <span className={`block font-heading text-2xl font-bold tabular-nums ${(reviews.data?.totalCount ?? 0) > 0 ? 'text-status-warning-text' : 'text-ink'}`}>
-              {reviews.data?.totalCount ?? '—'}
-            </span>
-            <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Chờ thẩm định</span>
-            <span className="mt-0.5 block text-xs text-ink-muted">Hồ sơ đề cương mới</span>
-          </li>
-          <li className="min-w-0 py-1 pr-4 sm:px-5 sm:py-0">
-            <span className="block font-heading text-2xl font-bold tabular-nums text-primary">
-              {portfolio.data?.summary.totalProjects ?? '—'}
-            </span>
-            <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Đồ án quản lý</span>
-            <span className="mt-0.5 block text-xs text-ink-muted">{academic.academic?.selectedSemester?.name ?? 'Học kỳ hiện tại'}</span>
-          </li>
-          <li className="min-w-0 py-1 pl-4 sm:py-0 sm:pl-5">
-            <span className="block font-heading text-2xl font-bold tabular-nums text-status-success-text">
-              {supervisors.data?.totalCount ?? '—'}
-            </span>
-            <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Giảng viên trong bộ môn</span>
-            <span className="mt-0.5 block text-xs text-ink-muted">Nguồn lực hướng dẫn</span>
-          </li>
-        </ul>
+        <div className="ui-canvas-header__actions">
+          <Link
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            to="/department/projects/review"
+          >
+            <span>Thẩm định đề cương</span>
+            <span className="material-symbols-outlined text-[17px]" aria-hidden="true">arrow_forward</span>
+          </Link>
+          <IconActionButton
+            icon="view_timeline"
+            label="Tiến độ thẩm định Chặng"
+            to="/department/projects/progress-matrix"
+            tone="primary"
+            bordered
+          />
+        </div>
       </header>
+
+      <StatTileRow
+        tiles={[
+          { icon: 'notification_important', label: 'Việc cần xử lý', value: urgent.data?.totalCount ?? null, caption: urgent.data?.hasMore ? 'Còn trang tiếp theo' : 'Theo phạm vi bộ môn', tone: (urgent.data?.totalCount ?? 0) > 0 ? 'warning' : 'neutral' },
+          { icon: 'fact_check', label: 'Chờ thẩm định', value: reviews.data?.totalCount ?? null, caption: 'Hồ sơ đề cương mới', tone: (reviews.data?.totalCount ?? 0) > 0 ? 'warning' : 'neutral' },
+          { icon: 'folder_managed', label: 'Đồ án quản lý', value: portfolio.data?.summary.totalProjects ?? null, caption: academic.academic?.selectedSemester?.name ?? 'Học kỳ hiện tại', hero: true },
+          { icon: 'school', label: 'Giảng viên trong bộ môn', value: supervisors.data?.totalCount ?? null, caption: 'Nguồn lực hướng dẫn', tone: 'success' },
+        ]}
+      />
 
       <div className="space-y-3">
         <WorkspaceTabs

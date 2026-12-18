@@ -658,7 +658,7 @@ export function ProjectHubPanel({
           ) : heatmap ? (() => {
             const weekCount = Math.max(1, heatmap.weeks || heatmap.members[0]?.weeklyCounts.length || 4)
             const maxWeeklyCount = Math.max(0, ...heatmap.members.flatMap(member => member.weeklyCounts.filter((v): v is number => typeof v === 'number' && Number.isFinite(v))))
-            const matrixGridCols = `minmax(170px, 1.35fr) repeat(${weekCount}, minmax(48px, 1fr)) 124px`
+            const matrixGridCols = `minmax(248px, 1.9fr) repeat(${weekCount}, minmax(48px, 1fr)) 124px`
 
             if (heatmap.members.length === 0) {
               return (

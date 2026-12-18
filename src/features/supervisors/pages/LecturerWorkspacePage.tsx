@@ -10,6 +10,7 @@ import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { ListLoading } from '../../../components/ui/ListLoading'
 import { Modal } from '../../../components/ui/Modal'
 import { Pagination } from '../../../components/ui/Pagination'
+import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { useClientPagination } from '../../../components/ui/useClientPagination'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { WorkspaceTabs } from '../../../components/ui/WorkspaceTabs'
@@ -350,57 +351,37 @@ export function LecturerWorkspacePage() {
 
   return (
     <div className="workspace-page workspace-flat workspace-page--wide lecturer-workspace space-y-5">
-      {/* Sunlit Light-Mode Studio 2-Tier Command Hero */}
-      <header className="ui-command-hero overflow-hidden">
-        <div className="flex flex-col gap-5 px-6 py-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-              <span className="ui-code-pill">Giảng viên</span>
-              <span>Hướng dẫn chính · Cố vấn chuyên ngành</span>
-            </div>
-            <h1 className="font-heading text-2xl font-bold tracking-tight text-ink">Đồ án phụ trách</h1>
-            <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
-              Theo dõi tiến độ nhóm được phân công, giao mốc kiểm tra chung và xử lý yêu cầu hướng dẫn.
-            </p>
+      <header className="ui-canvas-header">
+        <div className="ui-canvas-header__left">
+          <h1 className="ui-canvas-header__title">Đồ án phụ trách</h1>
+          <div className="ui-canvas-header__meta">
+            <span>Giảng viên</span>
+            <span aria-hidden="true">·</span>
+            <span>Hướng dẫn chính · Cố vấn chuyên ngành</span>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Button size="sm" icon="campaign" onClick={() => setBroadcastModalOpen(true)}>
-              Giao mốc kiểm tra chung
-            </Button>
-            <IconActionButton icon="event_busy" label="Lịch bận cá nhân" to="/lecturer/availability" bordered />
-            <IconActionButton icon="fact_check" label="Phản biện Chặng" to="/lecturer/stage-reviews" tone="primary" bordered />
-            <IconActionButton icon="refresh" label="Làm mới" loading={inbox.loading} onClick={() => void inbox.refresh()} bordered />
-          </div>
+          <p className="m-0 max-w-2xl text-sm text-ink-muted">
+            Theo dõi tiến độ nhóm được phân công, giao mốc kiểm tra chung và xử lý yêu cầu hướng dẫn.
+          </p>
         </div>
 
-        <div
-          className="grid grid-cols-2 border-t border-[var(--studio-border)] bg-card/85 px-6 py-4 sm:grid-cols-4 sm:divide-x sm:divide-hairline"
-          role="list"
-          aria-label="Chỉ số đồ án phụ trách"
-        >
-          <div className="min-w-0 py-1 pr-4 sm:py-0 sm:pr-5" role="listitem">
-            <span className="block font-heading text-2xl font-bold tabular-nums text-primary">{assignedProjects.length}</span>
-            <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Đồ án được phân công</span>
-            <span className="mt-0.5 block text-xs text-ink-muted">Phạm vi hướng dẫn</span>
-          </div>
-          <div className="min-w-0 py-1 pl-4 sm:px-5 sm:py-0" role="listitem">
-            <span className="block font-heading text-2xl font-bold tabular-nums text-status-success-text">{projectStatusCounts.ACTIVE}</span>
-            <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Đang thực hiện</span>
-            <span className="mt-0.5 block text-xs text-ink-muted">{projectStatusCounts.FINALSUBMISSION} bàn giao · {projectStatusCounts.COMPLETED} hoàn thành</span>
-          </div>
-          <div className="min-w-0 py-1 pr-4 sm:px-5 sm:py-0" role="listitem">
-            <span className={`block font-heading text-2xl font-bold tabular-nums ${pendingRequestCount > 0 ? 'text-status-warning-text' : 'text-ink'}`}>{pendingRequestCount}</span>
-            <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Yêu cầu chờ phản hồi</span>
-            <span className="mt-0.5 block text-xs text-ink-muted">{inbox.requests.length} tổng yêu cầu</span>
-          </div>
-          <div className="min-w-0 py-1 pl-4 sm:py-0 sm:pl-5" role="listitem">
-            <span className={`block font-heading text-2xl font-bold tabular-nums ${leaderChangeRequests.length > 0 ? 'text-status-warning-text' : 'text-ink'}`}>{leaderChangeRequests.length}</span>
-            <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Đổi trưởng nhóm</span>
-            <span className="mt-0.5 block text-xs text-ink-muted">{leaderChangeRequests.length > 0 ? 'Cần phê duyệt' : 'Không tồn đọng'}</span>
-          </div>
+        <div className="ui-canvas-header__actions">
+          <Button size="sm" icon="campaign" onClick={() => setBroadcastModalOpen(true)}>
+            Giao mốc kiểm tra chung
+          </Button>
+          <IconActionButton icon="event_busy" label="Lịch bận cá nhân" to="/lecturer/availability" bordered />
+          <IconActionButton icon="fact_check" label="Thẩm định Chặng" to="/lecturer/stage-reviews" tone="primary" bordered />
+          <IconActionButton icon="refresh" label="Làm mới" loading={inbox.loading} onClick={() => void inbox.refresh()} bordered />
         </div>
       </header>
+
+      <StatTileRow
+        tiles={[
+          { icon: 'folder_managed', label: 'Đồ án được phân công', value: assignedProjects.length, caption: 'Phạm vi hướng dẫn', hero: true },
+          { icon: 'play_circle', label: 'Đang thực hiện', value: projectStatusCounts.ACTIVE, caption: `${projectStatusCounts.FINALSUBMISSION} bàn giao · ${projectStatusCounts.COMPLETED} hoàn thành`, tone: 'success' },
+          { icon: 'mail', label: 'Yêu cầu chờ phản hồi', value: pendingRequestCount, caption: `${inbox.requests.length} tổng yêu cầu`, tone: pendingRequestCount > 0 ? 'warning' : 'neutral' },
+          { icon: 'manage_accounts', label: 'Đổi trưởng nhóm', value: leaderChangeRequests.length, caption: leaderChangeRequests.length > 0 ? 'Cần phê duyệt' : 'Không tồn đọng', tone: leaderChangeRequests.length > 0 ? 'warning' : 'neutral' },
+        ]}
+      />
 
       {inbox.error ? <section role="alert" className="rounded-xl border border-status-error-border bg-status-error-bg p-4 text-sm text-status-error-text">{inbox.error.message}</section> : null}
 

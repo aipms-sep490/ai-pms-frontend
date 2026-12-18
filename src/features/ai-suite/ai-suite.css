@@ -269,8 +269,17 @@
 .ais-input:focus,
 .ais-select:focus,
 .ais-textarea:focus {
-  outline: 2px solid color-mix(in oklab, var(--color-primary) 30%, transparent);
+  outline: none;
   border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 16%, transparent);
+}
+
+.ais-select:focus-visible,
+.ais-textarea:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-color: var(--color-primary);
+  box-shadow: none;
 }
 
 .ais-kpi-grid {

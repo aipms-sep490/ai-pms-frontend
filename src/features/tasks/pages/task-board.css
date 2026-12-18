@@ -1072,7 +1072,23 @@
   min-width: 0;
 }
 
-/* Row 3: Strictly Fixed Single-Line Footer (Tags Slot | Points + Due Date Slot) */
+/* Row 3: Dedicated Full-Width Tag Strip (readable without crushing into "Li..." / "P") */
+.tb-card-tag-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.tb-card-tag-strip .tb-chip--primary {
+  max-width: 100%;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+/* Row 4: Strictly Fixed Single-Line Metrics Footer (Priority Left | Points + Due Date Locked Right) */
 .tb-card-footer-fixed {
   display: flex;
   align-items: center;
@@ -1085,8 +1101,8 @@
   min-width: 0;
 }
 
-.tb-card-slot-tags {
-  display: flex;
+.tb-card-slot-priority {
+  display: inline-flex;
   align-items: center;
   flex-wrap: nowrap;
   gap: 4px;

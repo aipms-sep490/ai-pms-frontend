@@ -38,7 +38,7 @@ afterEach(cleanup)
 describe('SupervisorDashboardPage', () => {
   it('shows a single unified KPI strip from supervisor workload without duplicate ActorDashboardCard (T06)', async () => {
     render(<MemoryRouter><SupervisorDashboardPage /></MemoryRouter>)
-    await screen.findByText('Đồ án được phân công')
+    await screen.findByText(/Đồ án được phân công/)
     const tiles = screen.getByRole('list', { name: 'Chỉ số tổng quan' })
     expect(tiles.querySelectorAll('[data-hero="true"]')).toHaveLength(1)
     expect(tiles.querySelector('[data-hero="true"]')?.textContent).toContain('2')
@@ -130,7 +130,7 @@ describe('SupervisorDashboardPage', () => {
   it('keeps triage totals unavailable when triage-queue fails and localizes additional triage kinds', async () => {
     api.getSupervisorTriageQueue.mockRejectedValueOnce(new Error('triage down'))
     render(<MemoryRouter><SupervisorDashboardPage /></MemoryRouter>)
-    await screen.findByText('Đồ án được phân công')
+    await screen.findByText(/Đồ án được phân công/)
     const tiles = screen.getByRole('list', { name: 'Chỉ số tổng quan' })
     expect(tiles.querySelector('[data-hero="true"]')?.textContent).toContain('—')
     expect(tiles.textContent).toContain('Chưa đồng bộ hàng đợi')

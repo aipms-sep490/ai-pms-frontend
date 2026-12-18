@@ -11,6 +11,7 @@ import { FilterToolbar } from '../../../components/ui/FilterToolbar'
 import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { PageLoading } from '../../../components/ui/PageLoading'
 import { Pagination } from '../../../components/ui/Pagination'
+import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { classifyMajorDiscipline, isInterdisciplinaryMajors } from '../../../shared/discipline-filter'
 import { formatGateDisplayTitle, humanizeDisciplineTag, splitProjectDisplayTitle } from '../../../utils/projectDisplayTitle'
@@ -199,13 +200,14 @@ export function SupervisorDashboardPage() {
 
   return (
     <div className="workspace-page workspace-flat workspace-page--wide space-y-5">
-      {/* Sunlit Light-Mode Studio 2-Tier Command Hero */}
-      <header className="ui-command-hero overflow-hidden">
-        <div className="flex flex-col gap-5 px-6 py-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="flex flex-wrap items-center gap-2.5 text-xs text-ink-muted">
-              <span className="ui-code-pill">Giảng viên</span>
-              {data && (
+      <header className="ui-canvas-header">
+        <div className="ui-canvas-header__left">
+          <h1 className="ui-canvas-header__title">Hộp thư hành động</h1>
+          <div className="ui-canvas-header__meta">
+            <span>Giảng viên</span>
+            {data && (
+              <>
+                <span aria-hidden="true">·</span>
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                     !data.workload.hasProfile || !data.workload.isAvailable
@@ -215,116 +217,97 @@ export function SupervisorDashboardPage() {
                 >
                   {!data.workload.hasProfile || !data.workload.isAvailable ? 'Chưa mở nhận thêm' : 'Sẵn sàng tiếp nhận'}
                 </span>
-              )}
-              {data && (
-                <span className="text-xs font-medium text-ink-muted tabular-nums">
-                  Cập nhật {formatAsOf(data.asOfUtc)}
-                </span>
-              )}
-            </div>
-            <h1 className="font-heading text-2xl font-bold tracking-tight text-ink">Hộp thư hành động</h1>
-            <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
-              Tập trung việc cần xử lý, thẩm định Chặng, báo cáo tuần và theo dõi rủi ro các đồ án phụ trách.
-            </p>
+              </>
+            )}
+            {data && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums">Cập nhật {formatAsOf(data.asOfUtc)}</span>
+              </>
+            )}
           </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Link
-              to="/lecturer/stage-reviews"
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              <span>Thẩm định Chặng</span>
-              <span className="material-symbols-outlined text-[17px]" aria-hidden="true">arrow_forward</span>
-            </Link>
-            <IconActionButton
-              icon="folder_managed"
-              label="Đồ án phụ trách"
-              to="/lecturer/projects"
-              tone="primary"
-              bordered
-            />
-            <IconActionButton
-              icon="refresh"
-              label="Tải lại"
-              loading={loading}
-              onClick={() => void load()}
-              bordered
-            />
-          </div>
+          <p className="m-0 max-w-2xl text-sm text-ink-muted">
+            Tập trung việc cần xử lý, thẩm định Chặng, báo cáo tuần và theo dõi rủi ro các đồ án phụ trách.
+          </p>
         </div>
 
-        {!loading && !error && data && (
-          <div
-            className="grid grid-cols-2 border-t border-[var(--studio-border)] bg-card/85 px-6 py-4 sm:grid-cols-4 sm:divide-x sm:divide-hairline"
-            role="list"
-            aria-label="Chỉ số tổng quan"
+        <div className="ui-canvas-header__actions">
+          <Link
+            to="/lecturer/stage-reviews"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
-            <div className="min-w-0 py-1 pr-4 sm:py-0 sm:pr-5" data-hero="true" role="listitem">
-              <span className="block font-heading text-2xl font-bold tabular-nums text-ink">{totalActionDisplay}</span>
-              <span className="mt-0.5 block text-xs font-semibold text-ink-soft">
-                {triageAvailable ? 'Tổng việc cần xử lý' : 'Hàng đợi chưa đồng bộ'}
-              </span>
-              <span className="mt-0.5 block text-xs text-ink-muted">
-                <span>Đồ án được phân công</span>:{' '}
-                <strong className="font-mono text-ink">
-                  {data.workload.profileMaxActiveProjects === null
-                    ? `${data.workload.assignedProjects} (chưa đặt hạn mức)`
-                    : `${data.workload.assignedProjects}/${data.workload.profileMaxActiveProjects}`}
-                </strong>
-              </span>
-            </div>
-            <div className="min-w-0 py-1 pl-4 sm:px-5 sm:py-0" role="listitem">
-              <span className="block font-heading text-2xl font-bold tabular-nums text-primary">
-                {triageAvailable ? `${stageReviewCount}${triageQueue?.hasMore ? '+' : ''}` : '—'}
-              </span>
-              <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Thẩm định Chặng</span>
-              <span className="mt-0.5 block text-xs text-ink-muted">
-                {!triageAvailable
-                  ? 'Chưa đồng bộ hàng đợi'
-                  : stageReviewCount > 0
-                    ? triageQueue?.hasMore
-                      ? 'Trong trang ưu tiên đầu'
-                      : 'Phiên đang phân công'
-                    : triageQueue?.hasMore
-                      ? 'Chưa rõ ở trang tiếp theo'
-                      : 'Không có phiên chờ'}
-              </span>
-            </div>
-            <div className="min-w-0 py-1 pr-4 sm:px-5 sm:py-0" role="listitem">
-              <span
-                className={`block font-heading text-2xl font-bold tabular-nums ${
-                  data.pendingProgressReviews > 0 ? 'text-status-warning-text' : 'text-status-success-text'
-                }`}
-              >
-                {data.pendingProgressReviews}
-              </span>
-              <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Báo cáo tuần</span>
-              <span className="mt-0.5 block text-xs text-ink-muted">
-                {data.pendingProgressReviews > 0 ? 'Cần xem xét & góp ý' : 'Không tồn đọng'}
-              </span>
-            </div>
-            <div className="min-w-0 py-1 pl-4 sm:py-0 sm:pl-5" role="listitem">
-              <span
-                className={`block font-heading text-2xl font-bold tabular-nums ${
-                  data.overdueTasks > 0 ? 'text-status-error-text' : 'text-ink'
-                }`}
-              >
-                {data.overdueTasks}
-              </span>
-              <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Quá hạn / Rủi ro</span>
-              <span className="mt-0.5 block text-xs text-ink-muted">
-                {highRiskCount > 0
-                  ? `${highRiskCount} đồ án rủi ro cao (trang này)`
-                  : data.overdueTasks > 0
-                    ? 'Công việc quá hạn cần nhắc'
-                    : isFilteredOrPaginatedProjects
-                      ? '0 quá hạn · rủi ro xem theo trang'
-                      : '0 công việc quá hạn'}
-              </span>
-            </div>
-          </div>
-        )}
+            <span>Thẩm định Chặng</span>
+            <span className="material-symbols-outlined text-[17px]" aria-hidden="true">arrow_forward</span>
+          </Link>
+          <IconActionButton
+            icon="folder_managed"
+            label="Đồ án phụ trách"
+            to="/lecturer/projects"
+            tone="primary"
+            bordered
+          />
+          <IconActionButton
+            icon="refresh"
+            label="Tải lại"
+            loading={loading}
+            onClick={() => void load()}
+            bordered
+          />
+        </div>
       </header>
+
+      {!loading && !error && data && (
+        <StatTileRow
+          tiles={[
+            {
+              icon: 'inbox',
+              label: triageAvailable ? 'Tổng việc cần xử lý' : 'Hàng đợi chưa đồng bộ',
+              value: totalActionDisplay,
+              caption: `Đồ án được phân công: ${
+                data.workload.profileMaxActiveProjects === null
+                  ? `${data.workload.assignedProjects} (chưa đặt hạn mức)`
+                  : `${data.workload.assignedProjects}/${data.workload.profileMaxActiveProjects}`
+              }`,
+              hero: true,
+            },
+            {
+              icon: 'fact_check',
+              label: 'Thẩm định Chặng',
+              value: triageAvailable ? `${stageReviewCount}${triageQueue?.hasMore ? '+' : ''}` : null,
+              caption: !triageAvailable
+                ? 'Chưa đồng bộ hàng đợi'
+                : stageReviewCount > 0
+                  ? triageQueue?.hasMore
+                    ? 'Trong trang ưu tiên đầu'
+                    : 'Phiên đang phân công'
+                  : triageQueue?.hasMore
+                    ? 'Chưa rõ ở trang tiếp theo'
+                    : 'Không có phiên chờ',
+              tone: 'info',
+            },
+            {
+              icon: 'assignment',
+              label: 'Báo cáo tuần',
+              value: data.pendingProgressReviews,
+              caption: data.pendingProgressReviews > 0 ? 'Cần xem xét & góp ý' : 'Không tồn đọng',
+              tone: data.pendingProgressReviews > 0 ? 'warning' : 'success',
+            },
+            {
+              icon: 'warning',
+              label: 'Quá hạn / Rủi ro',
+              value: data.overdueTasks,
+              caption: highRiskCount > 0
+                ? `${highRiskCount} đồ án rủi ro cao (trang này)`
+                : data.overdueTasks > 0
+                  ? 'Công việc quá hạn cần nhắc'
+                  : isFilteredOrPaginatedProjects
+                    ? '0 quá hạn · rủi ro xem theo trang'
+                    : '0 công việc quá hạn',
+              tone: data.overdueTasks > 0 ? 'danger' : 'neutral',
+            },
+          ]}
+        />
+      )}
 
       {error && (
         <div role="alert" className="ws-inline-notice border border-status-error-border bg-status-error-bg text-status-error-text">

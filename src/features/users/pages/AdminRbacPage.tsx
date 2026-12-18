@@ -7,6 +7,7 @@ import { FilterToolbar, type ActiveFilterChip } from '../../../components/ui/Fil
 import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { ListLoading } from '../../../components/ui/ListLoading'
 import { Pagination } from '../../../components/ui/Pagination'
+import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { useActionConfirmation } from '../../../components/ui/useActionConfirmation'
 import { useClientPagination } from '../../../components/ui/useClientPagination'
@@ -173,56 +174,38 @@ export function AdminRbacPage() {
 
   return (
     <div className="workspace-page admin-workspace" aria-labelledby="rbac-title">
-      <header className="ui-command-hero overflow-hidden">
-        <div className="flex flex-col gap-5 px-6 py-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="workspace-context">
-              <BackLink className="workspace-back-inline" fallback="/admin/access">
-                <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                <span>Về tổng quan</span>
-              </BackLink>
-              <span className="workspace-context-sep" aria-hidden="true" />
-              <span className="ui-code-pill">Phân quyền nền tảng</span>
-            </div>
-            <h1 id="rbac-title" className="font-heading text-2xl font-bold tracking-tight text-ink">
-              Vai trò và quyền truy cập
-            </h1>
-            <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
-              {canEdit ? 'Quản lý quyền truy cập của từng vai trò.' : 'Xem quyền truy cập của từng vai trò (chỉ đọc).'} Phân công trong đồ án được quản lý ở không gian học vụ.
-            </p>
+      <header className="ui-canvas-header">
+        <div className="ui-canvas-header__left">
+          <div className="workspace-context">
+            <BackLink className="workspace-back-inline" fallback="/admin/access">
+              <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+              <span>Về tổng quan</span>
+            </BackLink>
+            <span className="workspace-context-sep" aria-hidden="true" />
+            <span className="ui-code-pill">Phân quyền nền tảng</span>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <IconActionButton icon="refresh" label="Tải lại" bordered onClick={admin.refresh} />
-          </div>
+          <h1 id="rbac-title" className="ui-canvas-header__title">
+            Vai trò và quyền truy cập
+          </h1>
+          <p className="m-0 max-w-2xl text-sm text-ink-muted">
+            {canEdit ? 'Quản lý quyền truy cập của từng vai trò.' : 'Xem quyền truy cập của từng vai trò (chỉ đọc).'} Phân công trong đồ án được quản lý ở không gian học vụ.
+          </p>
         </div>
-
-        {admin.rbac.state === 'ready' && (
-          <ul
-            className="grid grid-cols-2 border-t border-[var(--studio-border)] bg-card/85 px-6 py-4 sm:grid-cols-4 sm:divide-x sm:divide-hairline"
-            role="list"
-            aria-label="Chỉ số phân quyền"
-          >
-            <li className="min-w-0 py-1 pr-4 sm:py-0 sm:pr-5">
-              <span className="block font-heading text-2xl font-bold tabular-nums text-primary">{roles.length}</span>
-              <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Tổng vai trò</span>
-            </li>
-            <li className="min-w-0 py-1 pl-4 sm:px-5 sm:py-0">
-              <span className="block font-heading text-2xl font-bold tabular-nums text-ink">{allPermissions.length}</span>
-              <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Quyền hệ thống</span>
-            </li>
-            <li className="min-w-0 py-1 pr-4 sm:px-5 sm:py-0">
-              <span className="block font-heading text-2xl font-bold tabular-nums text-status-success-text">
-                {selectedRole ? `${selectedPermissionIds.size}/${allPermissions.length}` : '—'}
-              </span>
-              <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Quyền vai trò chọn</span>
-            </li>
-            <li className="min-w-0 py-1 pl-4 sm:py-0 sm:pl-5">
-              <span className="block font-heading text-lg font-bold text-ink">{canEdit ? 'Cho phép sửa' : 'Chỉ đọc'}</span>
-              <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Chế độ bảo vệ</span>
-            </li>
-          </ul>
-        )}
+        <div className="ui-canvas-header__actions">
+          <IconActionButton icon="refresh" label="Tải lại" bordered onClick={admin.refresh} />
+        </div>
       </header>
+
+      {admin.rbac.state === 'ready' && (
+        <StatTileRow
+          tiles={[
+            { icon: 'shield_person', label: 'Tổng vai trò', value: roles.length, hero: true },
+            { icon: 'key', label: 'Quyền hệ thống', value: allPermissions.length, tone: 'neutral' },
+            { icon: 'verified_user', label: 'Quyền vai trò chọn', value: selectedRole ? `${selectedPermissionIds.size}/${allPermissions.length}` : null, tone: 'success' },
+            { icon: 'lock', label: 'Chế độ bảo vệ', value: canEdit ? 'Cho phép sửa' : 'Chỉ đọc', tone: 'neutral' },
+          ]}
+        />
+      )}
 
       {notice ? (
         <p className="admin-notice" role="status">

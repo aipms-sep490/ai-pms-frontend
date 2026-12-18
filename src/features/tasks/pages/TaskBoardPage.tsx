@@ -1883,7 +1883,6 @@ export function TaskBoardPage() {
                                   const overflowChips = allTagChips.slice(1)
                                   const overflowLabelText = overflowChips.map(c => c.label).join(', ')
                                   const hasPoints = task.storyPoints != null && task.storyPoints > 0
-                                  const hasFooterRow = Boolean(highPriorityPill || primaryChip || hasPoints || task.dueAt)
 
                                   return (
                                     <li
@@ -2058,10 +2057,42 @@ export function TaskBoardPage() {
                                           </Link>
                                         </div>
 
-                                        {/* Row 3: Fixed-Slot Single-Line Footer (Tags Slot | Points + Due Date Slot) */}
-                                        {hasFooterRow && (
+                                        {/* Row 3: Dedicated Tag Strip (full card width — zero crushing to "Li..." / "P") */}
+                                        {primaryChip && (
+                                          <div className="tb-card-tag-strip">
+                                            <span
+                                              className={`tb-chip tb-chip--primary tb-chip--${primaryChip.tone}`}
+                                              title={primaryChip.label}
+                                            >
+                                              {primaryChip.label}
+                                            </span>
+                                            {overflowChips.length > 0 && (
+                                              <InstantTooltip content={overflowLabelText}>
+                                                <button
+                                                  type="button"
+                                                  className="tb-chip tb-chip--overflow tb-chip--neutral"
+                                                  title={overflowLabelText}
+                                                  aria-label={`Xem thêm ${overflowChips.length} nhãn: ${overflowLabelText}`}
+                                                  draggable={false}
+                                                  onClick={e => {
+                                                    e.stopPropagation()
+                                                    showToast({
+                                                      message: `Nhãn công việc: ${allTagChips.map(c => c.label).join(' · ')}`,
+                                                      tone: 'info',
+                                                    }, 3500)
+                                                  }}
+                                                >
+                                                  +{overflowChips.length}
+                                                </button>
+                                              </InstantTooltip>
+                                            )}
+                                          </div>
+                                        )}
+
+                                        {/* Row 4: Fixed-Slot Metrics Footer (Priority Left | Points + Due Date Locked Right) */}
+                                        {(highPriorityPill || hasPoints || task.dueAt) && (
                                           <div className="tb-card-footer-fixed">
-                                            <div className="tb-card-slot-tags">
+                                            <div className="tb-card-slot-priority">
                                               {highPriorityPill && (
                                                 <span
                                                   className={`tb-gh-priority-pill tb-gh-priority-pill--${highPriorityPill.code}`}
@@ -2069,34 +2100,6 @@ export function TaskBoardPage() {
                                                 >
                                                   {highPriorityPill.shortLabel}
                                                 </span>
-                                              )}
-                                              {primaryChip && (
-                                                <span
-                                                  className={`tb-chip tb-chip--primary tb-chip--${primaryChip.tone}`}
-                                                  title={primaryChip.label}
-                                                >
-                                                  {primaryChip.label}
-                                                </span>
-                                              )}
-                                              {overflowChips.length > 0 && (
-                                                <InstantTooltip content={overflowLabelText}>
-                                                  <button
-                                                    type="button"
-                                                    className="tb-chip tb-chip--overflow tb-chip--neutral"
-                                                    title={overflowLabelText}
-                                                    aria-label={`Xem thêm ${overflowChips.length} nhãn: ${overflowLabelText}`}
-                                                    draggable={false}
-                                                    onClick={e => {
-                                                      e.stopPropagation()
-                                                      showToast({
-                                                        message: `Nhãn công việc: ${allTagChips.map(c => c.label).join(' · ')}`,
-                                                        tone: 'info',
-                                                      }, 3500)
-                                                    }}
-                                                  >
-                                                    +{overflowChips.length}
-                                                  </button>
-                                                </InstantTooltip>
                                               )}
                                             </div>
 

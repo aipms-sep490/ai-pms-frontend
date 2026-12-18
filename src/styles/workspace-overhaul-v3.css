@@ -136,6 +136,22 @@
   line-height: var(--ws-h1-lh);
 }
 
+.workspace-page .workspace-heading h1 {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.workspace-page .workspace-heading h1::before {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 22px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, var(--color-primary) 0%, var(--color-academic-emerald) 100%);
+  flex-shrink: 0;
+}
+
 .workspace-page .workspace-heading-copy > p {
   font-size: var(--ws-body-size);
   line-height: var(--ws-body-lh);
@@ -767,6 +783,7 @@ select:not([multiple])::-ms-expand {
     -webkit-appearance: base-select;
     display: inline-flex;
     align-items: center;
+    gap: 8px;
     background-image: none;
     padding-right: 11px !important;
   }
@@ -776,18 +793,27 @@ select:not([multiple])::-ms-expand {
   dialog select:not([multiple])::picker-icon,
   .ft-bar .ft-controls select:not([multiple])::picker-icon,
   .ft-bar .ft-sort-wrap .ft-sort-select:not([multiple])::picker-icon {
-    color: var(--color-ink-muted);
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 7px;
     margin-left: auto;
-    padding-left: 8px;
-    font-size: 12px;
-    transition: transform 150ms ease, color 150ms ease;
+    margin-right: 2px;
+    padding-left: 0;
+    border-right: 1.75px solid var(--color-ink-muted);
+    border-bottom: 1.75px solid var(--color-ink-muted);
+    transform: translateY(-2px) rotate(45deg);
+    transition: transform 150ms ease, border-color 150ms ease;
+    flex-shrink: 0;
   }
 
   .app-page-content select:not([multiple]):open::picker-icon,
   .app-modal select:not([multiple]):open::picker-icon,
-  dialog select:not([multiple]):open::picker-icon {
-    transform: rotate(180deg);
-    color: var(--color-primary);
+  dialog select:not([multiple]):open::picker-icon,
+  .ft-bar .ft-controls select:not([multiple]):open::picker-icon,
+  .ft-bar .ft-sort-wrap .ft-sort-select:not([multiple]):open::picker-icon {
+    transform: translateY(1px) rotate(-135deg);
+    border-color: var(--color-primary);
   }
 
   .app-page-content select:not([multiple])::picker(select),

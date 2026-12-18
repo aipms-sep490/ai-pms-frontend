@@ -9,6 +9,7 @@ import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { InstantTooltip } from '../../../components/ui/InstantTooltip'
 import { ListLoading } from '../../../components/ui/ListLoading'
 import { Modal } from '../../../components/ui/Modal'
+import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import '../../../components/ui/workspace-tabs.css'
 import type { BadgeTone } from '../../../components/ui/status-badge-tone'
@@ -342,60 +343,36 @@ export function AdminWorkspacePage() {
 
   return (
     <div className="workspace-page admin-workspace" aria-labelledby="admin-title">
-      {/* Sunlit Light-Mode Studio 2-Tier Command Hero */}
-      <header className="ui-command-hero overflow-hidden">
-        <div className="flex flex-col gap-5 px-6 py-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-              <span className="ui-code-pill">Quản trị nền tảng</span>
-              <span>Tài khoản · Vai trò · Nhật ký bảo mật</span>
-            </div>
-            <h1 id="admin-title" className="font-heading text-2xl font-bold tracking-tight text-ink">
-              Hệ thống và quyền truy cập
-            </h1>
-            <p className="max-w-2xl text-sm leading-relaxed text-ink-soft">
-              Quản lý tài khoản, phân quyền toàn hệ thống và theo dõi nhật ký bảo mật trên nền tảng.
-            </p>
+      <header className="ui-canvas-header">
+        <div className="ui-canvas-header__left">
+          <h1 id="admin-title" className="ui-canvas-header__title">
+            Hệ thống và quyền truy cập
+          </h1>
+          <div className="ui-canvas-header__meta">
+            <span>Quản trị nền tảng</span>
+            <span aria-hidden="true">·</span>
+            <span>Tài khoản · Vai trò · Nhật ký bảo mật</span>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Link className="admin-link-button" to="/admin/organization">Tổ chức &amp; Học kỳ</Link>
-            <Link className="admin-link-button" to="/admin/audit-security">Phân quyền</Link>
-            <IconActionButton icon="refresh" label="Tải lại" bordered onClick={admin.refresh} />
-          </div>
+          <p className="m-0 max-w-2xl text-sm text-ink-muted">
+            Quản lý tài khoản, phân quyền toàn hệ thống và theo dõi nhật ký bảo mật trên nền tảng.
+          </p>
         </div>
 
-        <ul
-          className="grid grid-cols-2 border-t border-[var(--studio-border)] bg-card/85 px-6 py-4 sm:grid-cols-4 sm:divide-x sm:divide-hairline"
-          role="list"
-          aria-label="Chỉ số quản trị hệ thống"
-        >
-          <li className="min-w-0 py-1 pr-4 sm:py-0 sm:pr-5">
-            <span className="block font-heading text-2xl font-bold tabular-nums text-primary">
-              {admin.users.state === 'ready' ? admin.users.value.totalCount : admin.users.state === 'error' ? 'Lỗi' : '—'}
-            </span>
-            <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Tài khoản theo bộ lọc</span>
-          </li>
-          <li className="min-w-0 py-1 pl-4 sm:px-5 sm:py-0">
-            <span className="block font-heading text-2xl font-bold tabular-nums text-ink">
-              {admin.rbac.state === 'ready' ? globalRoles.length : admin.rbac.state === 'error' ? 'Lỗi' : '—'}
-            </span>
-            <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Vai trò hệ thống</span>
-          </li>
-          <li className="min-w-0 py-1 pr-4 sm:px-5 sm:py-0">
-            <span className="block font-heading text-2xl font-bold tabular-nums text-ink">
-              {admin.audit.state === 'ready' ? admin.audit.value.totalCount : admin.audit.state === 'error' ? 'Lỗi' : '—'}
-            </span>
-            <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Hoạt động ghi nhận</span>
-          </li>
-          <li className="min-w-0 py-1 pl-4 sm:py-0 sm:pl-5">
-            <span className="block font-heading text-2xl font-bold tabular-nums text-status-success-text">
-              {admin.rbac.state === 'ready' ? (admin.rbac.value?.permissions.length ?? 0) : admin.rbac.state === 'error' ? 'Lỗi' : '—'}
-            </span>
-            <span className="mt-0.5 block text-xs font-semibold text-ink-soft">Danh mục quyền</span>
-          </li>
-        </ul>
+        <div className="ui-canvas-header__actions">
+          <Link className="admin-link-button" to="/admin/organization">Tổ chức &amp; Học kỳ</Link>
+          <Link className="admin-link-button" to="/admin/audit-security">Phân quyền</Link>
+          <IconActionButton icon="refresh" label="Tải lại" bordered onClick={admin.refresh} />
+        </div>
       </header>
+
+      <StatTileRow
+        tiles={[
+          { icon: 'manage_accounts', label: 'Tài khoản theo bộ lọc', value: admin.users.state === 'ready' ? admin.users.value.totalCount : admin.users.state === 'error' ? 'Lỗi' : null, hero: true },
+          { icon: 'shield_person', label: 'Vai trò hệ thống', value: admin.rbac.state === 'ready' ? globalRoles.length : admin.rbac.state === 'error' ? 'Lỗi' : null, tone: 'neutral' },
+          { icon: 'history', label: 'Hoạt động ghi nhận', value: admin.audit.state === 'ready' ? admin.audit.value.totalCount : admin.audit.state === 'error' ? 'Lỗi' : null, tone: 'neutral' },
+          { icon: 'key', label: 'Danh mục quyền', value: admin.rbac.state === 'ready' ? (admin.rbac.value?.permissions.length ?? 0) : admin.rbac.state === 'error' ? 'Lỗi' : null, tone: 'success' },
+        ]}
+      />
 
       {notice ? (
         <p className="admin-notice" role="status">
@@ -421,10 +398,6 @@ export function AdminWorkspacePage() {
             <span className="material-symbols-outlined ui-workspace-tab-icon" aria-hidden="true">security</span>
             <span>Nhật ký bảo mật</span>
           </button>
-        </div>
-        <div className="admin-nav-links" aria-label="Trang quản trị liên quan">
-          <Link to="/admin/access/rbac">Phân quyền</Link>
-          <Link to="/admin/organization">Tổ chức & Học kỳ</Link>
         </div>
       </nav>
 

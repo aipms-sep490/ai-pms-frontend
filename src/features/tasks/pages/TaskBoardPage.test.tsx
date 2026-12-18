@@ -674,22 +674,23 @@ describe('TaskBoardPage', () => {
     await screen.findByText('Tổng hợp số liệu nghiệm thu chiến dịch')
 
     const card27 = screen.getByRole('link', { name: /Tổng hợp số liệu nghiệm thu chiến dịch/ }).closest('.task-board-card') as HTMLElement
+    const tagStrip = card27.querySelector('.tb-card-tag-strip') as HTMLElement
     const footer = card27.querySelector('.tb-card-footer-fixed') as HTMLElement
+    expect(tagStrip).toBeTruthy()
     expect(footer).toBeTruthy()
 
-    const tagsSlot = footer.querySelector('.tb-card-slot-tags') as HTMLElement
+    const prioritySlot = footer.querySelector('.tb-card-slot-priority') as HTMLElement
     const metricsSlot = footer.querySelector('.tb-card-slot-metrics') as HTMLElement
-    expect(tagsSlot).toBeTruthy()
+    expect(prioritySlot).toBeTruthy()
     expect(metricsSlot).toBeTruthy()
 
-    // Left slot: short CRITICAL pill ("Khẩn"), handoff warning prioritized in primary chip, and focusable +N button
-    expect(within(tagsSlot).getByText('Khẩn')).toBeTruthy()
-    const primaryChips = tagsSlot.querySelectorAll('.tb-chip--primary')
+    // Dedicated tag strip: handoff warning prioritized in primary chip, and focusable +N button
+    const primaryChips = tagStrip.querySelectorAll('.tb-chip--primary')
     expect(primaryChips).toHaveLength(1)
     expect(primaryChips[0].textContent).toBe('Chờ MKT')
     expect(primaryChips[0].className).toContain('tb-chip--warning')
 
-    const overflowBtn = within(tagsSlot).getByRole('button', { name: /Xem thêm 3 nhãn/ })
+    const overflowBtn = within(tagStrip).getByRole('button', { name: /Xem thêm 3 nhãn/ })
     expect(overflowBtn.textContent).toBe('+3')
     expect(overflowBtn.getAttribute('title')).toContain('Phân tích & Báo cáo số liệu')
     expect(overflowBtn.getAttribute('title')).toContain('Marketing')
@@ -700,7 +701,8 @@ describe('TaskBoardPage', () => {
     expect(await screen.findByText(/Nhãn công việc: Chờ MKT · Phân tích & Báo cáo số liệu/)).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
 
-    // Right slot: dedicated Points pill ("3đ") and Due Date ("07/12") locked side by side
+    // Bottom metrics footer: short CRITICAL pill ("Khẩn") left, dedicated Points ("3đ") + Due Date ("07/12") locked right
+    expect(within(prioritySlot).getByText('Khẩn')).toBeTruthy()
     const pointsEl = metricsSlot.querySelector('.tb-card-points') as HTMLElement
     const dueEl = metricsSlot.querySelector('.task-board-card-due') as HTMLElement
     expect(pointsEl.textContent).toBe('3đ')
