@@ -29,11 +29,19 @@ const empty = { items: [], totalCount: 0, totalPages: 0, page: 1, pageSize: 12 }
 const item = { id: 1, milestoneId: 3, title: 'Phân tích yêu cầu', status: 'TODO', priority: 'MEDIUM', assignees: [], concurrencyToken: 'task-token', dependencies: [] }
 const capabilities = (allowed: boolean) => ({ status: 'ready' as const, get: () => ({ state: allowed ? 'allowed' as const : 'denied' as const, allowed, reasons: [] }) })
 
-function renderBoard(manage: boolean, url = '/project/tasks', allowed = manage, hasTeam = true, retryTeam = vi.fn(), readOnly = false) {
+function renderBoard(
+  manage: boolean,
+  url = '/project/tasks',
+  allowed = manage,
+  hasTeam = true,
+  retryTeam = vi.fn(),
+  readOnly = false,
+  projectStatus = 'ACTIVE',
+) {
   const router = createMemoryRouter([{ path: '*', element:
       <ExecutionAccessProvider
         value={{
-          project: { id: 9, majors: [] } as never,
+          project: { id: 9, status: projectStatus, majors: [] } as never,
           team: hasTeam ? { members: [{ userId: 2, fullName: 'Khang' }, { userId: 5, fullName: 'Duy' }] } as never : undefined,
           teamLoadError: hasTeam ? undefined : 'Chưa tải được danh sách thành viên nhóm.',
           retryTeam,
@@ -52,6 +60,7 @@ function renderBoard(manage: boolean, url = '/project/tasks', allowed = manage, 
 }
 
 beforeEach(() => {
+  window.localStorage.clear()
   api.getProjectTasks.mockResolvedValue(empty)
   api.getTaskBoardSummary.mockResolvedValue([])
   api.getProjectMilestones.mockResolvedValue([{ id: 3, title: 'Khởi động', status: 'PLANNED' }])
@@ -61,7 +70,7 @@ beforeEach(() => {
   workflow.getTaskExecutionActions.mockResolvedValue({ taskId: 1, projectId: 9, status: 'TODO', concurrencyToken: 'task-token', actions: [] })
 })
 
-afterEach(() => { cleanup(); vi.resetAllMocks() })
+afterEach(() => { cleanup(); window.localStorage.clear(); vi.resetAllMocks() })
 
 describe('TaskBoardPage', () => {
   it('defaults to the Kanban board view with full pageSize=100 and keeps cancelled column toggleable', async () => {
@@ -364,7 +373,7 @@ describe('TaskBoardPage', () => {
     expect(screen.getByRole('button', { name: 'Việc của tôi' })).toBeTruthy()
   })
 
-  it('strips bracketed task codes cleanly, humanizes discipline tags, and keeps Kanban cards free of milestone & point clutter (V7)', async () => {
+  it('strips bracketed task codes cleanly, renders 1 primary tag + overflow tooltip, dedicated points slot, and hides milestone clutter (V8)', async () => {
     api.getProjectTasks.mockResolvedValue({
       ...empty,
       pageSize: 100,
@@ -395,13 +404,16 @@ describe('TaskBoardPage', () => {
     expect(screen.getByText('GB-M3-30')).toBeTruthy()
     expect(screen.queryByText(/\[GB-M3-30\]/)).toBeNull()
     expect(screen.getByText('Liên ngành')).toBeTruthy()
-    expect(screen.getByText('CNTT')).toBeTruthy()
+    // At most 1 primary chip shown; extra discipline labels collapse cleanly into +N with full hover tooltip
+    const overflowBadge = screen.getByText('+2')
+    expect(overflowBadge.getAttribute('title')).toContain('CNTT')
+    expect(overflowBadge.getAttribute('title')).toContain('Marketing')
     expect(screen.queryByText('INTEGRATION')).toBeNull()
-    // High-signal priority shows on Kanban, while low-signal MEDIUM, story points & milestone line stay off Kanban cards
+    // High-signal priority & dedicated points slot render cleanly; MEDIUM and milestone stay off Kanban cards
     expect(screen.getByText('Cao')).toBeTruthy()
     expect(screen.queryByText('Bình thường')).toBeNull()
-    expect(screen.queryByText('5đ')).toBeNull()
-    expect(screen.queryByText('3đ')).toBeNull()
+    expect(screen.getByText('5đ')).toBeTruthy()
+    expect(screen.getByText('3đ')).toBeTruthy()
     expect(screen.queryByText('Khởi động')).toBeNull()
   })
 
@@ -426,7 +438,8 @@ describe('TaskBoardPage', () => {
     await screen.findByText('[FE] Build login')
     expect(screen.getByText('TASK-42')).toBeTruthy()
     expect(screen.getByText('constructor')).toBeTruthy()
-    expect(screen.getByText('toString')).toBeTruthy()
+    const overflow = screen.getByText('+2')
+    expect(overflow.getAttribute('title')).toBe('toString, Liên ngành')
   })
 
   it('manages keyboard focus inside the filter dialog and restores focus to trigger on close and Escape', async () => {
@@ -526,5 +539,275 @@ describe('TaskBoardPage', () => {
     await new Promise(resolve => window.setTimeout(resolve, 10))
     fireEvent.click(screen.getByRole('link', { name: new RegExp(item.title) }))
     expect(await screen.findByRole('dialog')).toBeTruthy()
+  })
+
+  it('reorders Kanban columns via drag-and-drop even in read-only FINAL_SUBMISSION, persists to localStorage, and resets cleanly', async () => {
+    api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: [item], totalCount: 1, totalPages: 1 })
+    const { unmount } = renderBoard(true, '/project/tasks', true, true, vi.fn(), true, 'FINAL_SUBMISSION')
+    await screen.findByText(item.title)
+
+    const getColumnStatuses = () =>
+      Array.from(screen.getByRole('region', { name: 'Bảng Kanban công việc' }).querySelectorAll(':scope > section[data-status]'))
+        .map(el => el.getAttribute('data-status'))
+
+    expect(getColumnStatuses()).toEqual(['TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW', 'DONE'])
+
+    // Column headers remain draggable in read-only FINAL_SUBMISSION mode while cards stay locked
+    const doneCol = screen.getByRole('region', { name: 'Hoàn thành' })
+    const todoCol = screen.getByRole('region', { name: 'Chưa bắt đầu' })
+    const doneHeader = doneCol.querySelector('header.task-board-column-head') as HTMLElement
+    expect(doneHeader.getAttribute('draggable')).toBe('true')
+    expect(screen.getByRole('link', { name: new RegExp(item.title) }).closest('li')?.draggable).toBe(false)
+
+    // Drag DONE column header onto TODO column using COLUMN_DND_MIME
+    const setData = vi.fn()
+    fireEvent.dragStart(doneHeader, { dataTransfer: { setData } })
+    expect(setData).toHaveBeenCalledWith('application/x-aipms-board-column', 'DONE')
+    fireEvent.dragOver(todoCol, { dataTransfer: { types: ['application/x-aipms-board-column'] } })
+    expect(todoCol.className).toContain('is-col-drop-target')
+    fireEvent.drop(todoCol, {
+      dataTransfer: {
+        types: ['application/x-aipms-board-column'],
+        getData: (mime: string) => (mime === 'application/x-aipms-board-column' ? 'DONE' : ''),
+      },
+    })
+
+    // Column reordered, persisted to localStorage, and task status API was NEVER called
+    expect(api.updateTaskStatus).not.toHaveBeenCalled()
+    expect(getColumnStatuses()).toEqual(['DONE', 'TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW'])
+    const stored = JSON.parse(window.localStorage.getItem('aipms.taskboard.colOrder.9') ?? '[]')
+    expect(stored.slice(0, 5)).toEqual(['DONE', 'TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW'])
+
+    // Read-only indicator explains FINAL_SUBMISSION locks task mutations while keeping column customization available
+    fireEvent.click(screen.getByRole('button', { name: 'Chỉ xem' }))
+    expect(await screen.findByText(/Bàn giao cuối kỳ.*thứ tự cột/i)).toBeTruthy()
+
+    // Remount restores persisted column order from localStorage
+    unmount()
+    renderBoard(true, '/project/tasks', true, true, vi.fn(), true, 'FINAL_SUBMISSION')
+    await screen.findByText(item.title)
+    expect(getColumnStatuses()).toEqual(['DONE', 'TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW'])
+
+    // Reset column order via Filter Popover restores default and clears storage
+    fireEvent.click(screen.getByRole('button', { name: /Bộ lọc/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Đặt lại thứ tự cột' }))
+    expect(getColumnStatuses()).toEqual(['TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW', 'DONE'])
+    expect(window.localStorage.getItem('aipms.taskboard.colOrder.9')).toBeNull()
+  })
+
+  it('keeps card drag MIME isolated from column reorder, supports keyboard column moves, and recovers from corrupted storage', async () => {
+    window.localStorage.setItem('aipms.taskboard.colOrder.9', '{not-valid-json')
+    api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: [item], totalCount: 1, totalPages: 1 })
+    api.updateTaskStatus.mockResolvedValue({ ...item, status: 'IN_PROGRESS', concurrencyToken: 'next-token' })
+    renderBoard(true)
+    await screen.findByText(item.title)
+
+    const getColumnStatuses = () =>
+      Array.from(screen.getByRole('region', { name: 'Bảng Kanban công việc' }).querySelectorAll(':scope > section[data-status]'))
+        .map(el => el.getAttribute('data-status'))
+
+    // Corrupted localStorage falls back cleanly to default order
+    expect(getColumnStatuses()).toEqual(['TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW', 'DONE'])
+
+    // Card drag with TASK_DND_MIME moves the card and NEVER alters column order
+    const cardLi = screen.getByRole('link', { name: new RegExp(item.title) }).closest('li')!
+    const inProgressCol = screen.getByRole('region', { name: 'Đang làm' })
+    fireEvent.dragStart(cardLi, { dataTransfer: { setData: vi.fn() } })
+    fireEvent.drop(inProgressCol, {
+      dataTransfer: {
+        types: ['application/x-aipms-task', 'text/plain'],
+        getData: (mime: string) => (mime === 'application/x-aipms-task' ? String(item.id) : ''),
+      },
+    })
+    await waitFor(() => expect(api.updateTaskStatus).toHaveBeenCalledTimes(1))
+    expect(getColumnStatuses()).toEqual(['TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW', 'DONE'])
+
+    // Column drag with COLUMN_DND_MIME reorders columns and NEVER triggers updateTaskStatus again
+    const blockedHeader = screen.getByRole('region', { name: 'Đang vướng mắc' }).querySelector('header.task-board-column-head') as HTMLElement
+    fireEvent.dragStart(blockedHeader, { dataTransfer: { setData: vi.fn() } })
+    fireEvent.drop(screen.getByRole('region', { name: 'Chưa bắt đầu' }), {
+      dataTransfer: {
+        types: ['application/x-aipms-board-column'],
+        getData: (mime: string) => (mime === 'application/x-aipms-board-column' ? 'BLOCKED' : ''),
+      },
+    })
+    expect(api.updateTaskStatus).toHaveBeenCalledTimes(1)
+    expect(getColumnStatuses()).toEqual(['BLOCKED', 'TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE'])
+
+    // Keyboard ArrowRight on column grip button moves BLOCKED one slot right and persists
+    const blockedGrip = screen.getByRole('button', { name: /Sắp xếp cột Đang vướng mắc/ })
+    fireEvent.keyDown(blockedGrip, { key: 'ArrowRight' })
+    expect(getColumnStatuses()).toEqual(['TODO', 'BLOCKED', 'IN_PROGRESS', 'IN_REVIEW', 'DONE'])
+    expect(JSON.parse(window.localStorage.getItem('aipms.taskboard.colOrder.9') ?? '[]').slice(0, 5))
+      .toEqual(['TODO', 'BLOCKED', 'IN_PROGRESS', 'IN_REVIEW', 'DONE'])
+  })
+
+  it('renders fixed-slot Kanban card footer prioritizing handoff warning, keyboard-accessible +N overflow, points (3đ), and due date cleanly', async () => {
+    api.getProjectTasks.mockResolvedValue({
+      ...empty,
+      pageSize: 100,
+      items: [
+        {
+          ...item,
+          id: 27,
+          title: '[GB-M3-27] Tổng hợp số liệu nghiệm thu chiến dịch',
+          priority: 'CRITICAL',
+          taskCategory: 'Phân tích & Báo cáo số liệu',
+          labels: ['MKT', 'SE'],
+          handoffFlag: 'WAITING_FOR_MKT',
+          storyPoints: 3,
+          dueAt: '2026-12-07T10:00:00Z',
+        },
+        {
+          ...item,
+          id: 28,
+          title: 'Công việc không điểm',
+          priority: 'LOW',
+          storyPoints: 0,
+          dueAt: null,
+        },
+      ],
+      totalCount: 2,
+      totalPages: 1,
+    })
+    renderBoard(false)
+    await screen.findByText('Tổng hợp số liệu nghiệm thu chiến dịch')
+
+    const card27 = screen.getByRole('link', { name: /Tổng hợp số liệu nghiệm thu chiến dịch/ }).closest('.task-board-card') as HTMLElement
+    const footer = card27.querySelector('.tb-card-footer-fixed') as HTMLElement
+    expect(footer).toBeTruthy()
+
+    const tagsSlot = footer.querySelector('.tb-card-slot-tags') as HTMLElement
+    const metricsSlot = footer.querySelector('.tb-card-slot-metrics') as HTMLElement
+    expect(tagsSlot).toBeTruthy()
+    expect(metricsSlot).toBeTruthy()
+
+    // Left slot: short CRITICAL pill ("Khẩn"), handoff warning prioritized in primary chip, and focusable +N button
+    expect(within(tagsSlot).getByText('Khẩn')).toBeTruthy()
+    const primaryChips = tagsSlot.querySelectorAll('.tb-chip--primary')
+    expect(primaryChips).toHaveLength(1)
+    expect(primaryChips[0].textContent).toBe('Chờ MKT')
+    expect(primaryChips[0].className).toContain('tb-chip--warning')
+
+    const overflowBtn = within(tagsSlot).getByRole('button', { name: /Xem thêm 3 nhãn/ })
+    expect(overflowBtn.textContent).toBe('+3')
+    expect(overflowBtn.getAttribute('title')).toContain('Phân tích & Báo cáo số liệu')
+    expect(overflowBtn.getAttribute('title')).toContain('Marketing')
+    expect(overflowBtn.getAttribute('title')).toContain('CNTT')
+
+    // Activating +3 button surfaces all tags without opening the task detail modal
+    fireEvent.click(overflowBtn)
+    expect(await screen.findByText(/Nhãn công việc: Chờ MKT · Phân tích & Báo cáo số liệu/)).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    // Right slot: dedicated Points pill ("3đ") and Due Date ("07/12") locked side by side
+    const pointsEl = metricsSlot.querySelector('.tb-card-points') as HTMLElement
+    const dueEl = metricsSlot.querySelector('.task-board-card-due') as HTMLElement
+    expect(pointsEl.textContent).toBe('3đ')
+    expect(dueEl.textContent).toContain('07/12')
+
+    // Task with storyPoints = 0 and no due date renders neither 0đ nor empty footer row
+    const card28 = screen.getByRole('link', { name: /Công việc không điểm/ }).closest('.task-board-card') as HTMLElement
+    expect(within(card28).queryByText('0đ')).toBeNull()
+    expect(card28.querySelector('.tb-card-footer-fixed')).toBeNull()
+  })
+
+  it('clears column drag state when an interrupted search unmounts the board so cards stay clickable', async () => {
+    const full = { ...empty, pageSize: 100, items: [item], totalCount: 1, totalPages: 1 }
+    let resolveEmpty!: (value: typeof empty) => void
+    const pendingEmpty = new Promise<typeof empty>(resolve => { resolveEmpty = resolve })
+    api.getProjectTasks
+      .mockResolvedValueOnce(full)
+      .mockReturnValueOnce(pendingEmpty)
+      .mockResolvedValue(full)
+
+    renderBoard(true)
+    await screen.findByText(item.title)
+
+    const searchInput = screen.getByRole('searchbox', { name: 'Tìm công việc' })
+    fireEvent.change(searchInput, { target: { value: 'khong-ton-tai' } })
+    await waitFor(() => expect(api.getProjectTasks).toHaveBeenCalledTimes(2))
+
+    // Start dragging a column right before search resolves empty and unmounts the board
+    const todoHeader = screen.getByRole('region', { name: 'Chưa bắt đầu' }).querySelector('header.task-board-column-head') as HTMLElement
+    fireEvent.dragStart(todoHeader, { dataTransfer: { setData: vi.fn() } })
+    expect(screen.getByRole('region', { name: 'Bảng Kanban công việc' }).className).toContain('is-board-col-dragging')
+
+    await act(async () => {
+      resolveEmpty(empty)
+      await pendingEmpty
+    })
+    await screen.findByText('Không có công việc phù hợp')
+
+    // Clear search to remount the board — drag state must be cleanly cleared and cards clickable
+    fireEvent.change(searchInput, { target: { value: '' } })
+    await screen.findByText(item.title)
+    expect(screen.getByRole('region', { name: 'Bảng Kanban công việc' }).className).not.toContain('is-board-col-dragging')
+
+    fireEvent.click(screen.getByRole('link', { name: new RegExp(item.title) }))
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+  })
+
+  it('rejects foreign or hidden column drops without mutating order or announcing invalid positions', async () => {
+    api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: [item], totalCount: 1, totalPages: 1 })
+    renderBoard(true)
+    await screen.findByText(item.title)
+
+    const getColumnStatuses = () =>
+      Array.from(screen.getByRole('region', { name: 'Bảng Kanban công việc' }).querySelectorAll(':scope > section[data-status]'))
+        .map(el => el.getAttribute('data-status'))
+
+    const todoCol = screen.getByRole('region', { name: 'Chưa bắt đầu' })
+    fireEvent.drop(todoCol, {
+      dataTransfer: {
+        types: ['application/x-aipms-board-column'],
+        getData: (mime: string) => (mime === 'application/x-aipms-board-column' ? 'CANCELLED' : ''),
+      },
+    })
+
+    expect(getColumnStatuses()).toEqual(['TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW', 'DONE'])
+    expect(window.localStorage.getItem('aipms.taskboard.colOrder.9')).toBeNull()
+    expect(screen.queryByText(/0\/5/)).toBeNull()
+    expect(api.updateTaskStatus).not.toHaveBeenCalled()
+  })
+
+  it('supports touch/click column reorder menu and preserves keyboard focus when resetting column order', async () => {
+    api.getProjectTasks.mockResolvedValue({ ...empty, pageSize: 100, items: [item], totalCount: 1, totalPages: 1 })
+    renderBoard(true)
+    await screen.findByText(item.title)
+
+    const getColumnStatuses = () =>
+      Array.from(screen.getByRole('region', { name: 'Bảng Kanban công việc' }).querySelectorAll(':scope > section[data-status]'))
+        .map(el => el.getAttribute('data-status'))
+
+    // Click column grip button to open accessible reorder menu and move IN_PROGRESS left
+    const inProgressGrip = screen.getByRole('button', { name: /Sắp xếp cột Đang làm/ })
+    fireEvent.click(inProgressGrip)
+    const menu = screen.getByRole('menu', { name: 'Di chuyển cột Đang làm' })
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Chuyển sang trái' }))
+    expect(getColumnStatuses()).toEqual(['IN_PROGRESS', 'TODO', 'BLOCKED', 'IN_REVIEW', 'DONE'])
+
+    // Toolbar reset removes itself and restores focus cleanly to Filter trigger (never document.body)
+    const toolbarReset = screen.getByRole('button', { name: 'Khôi phục thứ tự cột mặc định' })
+    toolbarReset.focus()
+    fireEvent.click(toolbarReset)
+    expect(getColumnStatuses()).toEqual(['TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW', 'DONE'])
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: /Bộ lọc/ })))
+
+    // Reorder again and reset inside Filter Popover — focus stays inside the open dialog (never document.body)
+    fireEvent.click(screen.getByRole('button', { name: /Sắp xếp cột Đang làm/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Chuyển sang trái' }))
+    expect(getColumnStatuses()[0]).toBe('IN_PROGRESS')
+
+    fireEvent.click(screen.getByRole('button', { name: /Bộ lọc/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Bộ lọc công việc' })
+    const popReset = within(dialog).getByRole('button', { name: 'Đặt lại thứ tự cột' })
+    popReset.focus()
+    fireEvent.click(popReset)
+    expect(getColumnStatuses()).toEqual(['TODO', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW', 'DONE'])
+    await waitFor(() => {
+      expect(document.activeElement).not.toBe(document.body)
+      expect(dialog.contains(document.activeElement)).toBe(true)
+    })
   })
 })
