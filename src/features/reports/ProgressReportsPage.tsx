@@ -193,35 +193,63 @@ function ReportList({
         </div>
       }
     >
-      <div className={`ui-command-hero report-hero-strip ${isStudent ? 'report-hero-strip--5' : ''}`} role="list" aria-label="Chỉ số báo cáo tiến độ">
-        <div className="ws-metric-strip__item" data-tone="primary" role="listitem">
-          <span className="ws-metric-strip__label">Tổng báo cáo</span>
-          <span className="ws-metric-strip__value">{data ? data.totalCount : '—'}</span>
-          <span className="ws-metric-strip__sub">Theo bộ lọc hiện tại</span>
-        </div>
-        <div className="ws-metric-strip__item" data-tone={submittedCount > 0 ? 'warning' : undefined} role="listitem">
-          <span className="ws-metric-strip__label">Chờ nhận xét</span>
-          <span className="ws-metric-strip__value">{data ? submittedCount : '—'}</span>
-          <span className="ws-metric-strip__sub">Đã nộp cho GVHD{pageScopeHint}</span>
-        </div>
-        <div className="ws-metric-strip__item" data-tone="success" role="listitem">
-          <span className="ws-metric-strip__label">Đã có nhận xét</span>
-          <span className="ws-metric-strip__value">{data ? reviewedCount : '—'}</span>
-          <span className="ws-metric-strip__sub">GVHD đã phản hồi{pageScopeHint}</span>
-        </div>
-        {isStudent && (
-          <div className="ws-metric-strip__item" role="listitem">
-            <span className="ws-metric-strip__label">Bản nháp</span>
-            <span className="ws-metric-strip__value">{data ? draftCount : '—'}</span>
-            <span className="ws-metric-strip__sub">Chưa gửi GVHD{pageScopeHint}</span>
+      <ul
+        className={`ws-metric-strip ${isStudent ? 'ws-metric-strip--5' : 'ws-metric-strip--4'} ws-metric-strip--unified`}
+        aria-label="Chỉ số báo cáo tiến độ"
+      >
+        <li className="ws-metric-strip__item" data-hero="true" data-tone="primary">
+          <div className="ws-metric-strip__head">
+            <span className="ws-metric-strip__label-wrap">
+              <span aria-hidden="true" className="material-symbols-outlined ws-metric-strip__icon is-hero">description</span>
+              <span className="ws-metric-strip__label">Tổng báo cáo</span>
+            </span>
           </div>
+          <strong className="ws-metric-strip__value">{data ? data.totalCount.toLocaleString('vi-VN') : '—'}</strong>
+          <p className="ws-metric-strip__sub">Theo bộ lọc hiện tại</p>
+        </li>
+        <li className="ws-metric-strip__item" data-tone={submittedCount > 0 ? 'warning' : undefined}>
+          <div className="ws-metric-strip__head">
+            <span className="ws-metric-strip__label-wrap">
+              <span aria-hidden="true" className="material-symbols-outlined ws-metric-strip__icon">hourglass_top</span>
+              <span className="ws-metric-strip__label">Chờ nhận xét</span>
+            </span>
+          </div>
+          <strong className="ws-metric-strip__value">{data ? submittedCount.toLocaleString('vi-VN') : '—'}</strong>
+          <p className="ws-metric-strip__sub">Đã nộp cho GVHD{pageScopeHint}</p>
+        </li>
+        <li className="ws-metric-strip__item" data-tone="success">
+          <div className="ws-metric-strip__head">
+            <span className="ws-metric-strip__label-wrap">
+              <span aria-hidden="true" className="material-symbols-outlined ws-metric-strip__icon">task_alt</span>
+              <span className="ws-metric-strip__label">Đã có nhận xét</span>
+            </span>
+          </div>
+          <strong className="ws-metric-strip__value">{data ? reviewedCount.toLocaleString('vi-VN') : '—'}</strong>
+          <p className="ws-metric-strip__sub">GVHD đã phản hồi{pageScopeHint}</p>
+        </li>
+        {isStudent && (
+          <li className="ws-metric-strip__item">
+            <div className="ws-metric-strip__head">
+              <span className="ws-metric-strip__label-wrap">
+                <span aria-hidden="true" className="material-symbols-outlined ws-metric-strip__icon">edit_note</span>
+                <span className="ws-metric-strip__label">Bản nháp</span>
+              </span>
+            </div>
+            <strong className="ws-metric-strip__value">{data ? draftCount.toLocaleString('vi-VN') : '—'}</strong>
+            <p className="ws-metric-strip__sub">Chưa gửi GVHD{pageScopeHint}</p>
+          </li>
         )}
-        <div className="ws-metric-strip__item" data-tone={lateCount > 0 ? 'danger' : undefined} role="listitem">
-          <span className="ws-metric-strip__label">Trễ hạn</span>
-          <span className="ws-metric-strip__value">{data ? lateCount : '—'}</span>
-          <span className="ws-metric-strip__sub">Nộp sau hạn kỳ{pageScopeHint}</span>
-        </div>
-      </div>
+        <li className="ws-metric-strip__item" data-tone={lateCount > 0 ? 'danger' : undefined}>
+          <div className="ws-metric-strip__head">
+            <span className="ws-metric-strip__label-wrap">
+              <span aria-hidden="true" className="material-symbols-outlined ws-metric-strip__icon">schedule</span>
+              <span className="ws-metric-strip__label">Trễ hạn</span>
+            </span>
+          </div>
+          <strong className="ws-metric-strip__value">{data ? lateCount.toLocaleString('vi-VN') : '—'}</strong>
+          <p className="ws-metric-strip__sub">Nộp sau hạn kỳ{pageScopeHint}</p>
+        </li>
+      </ul>
 
       <section className="ui-tactile-card overflow-hidden report-panel" aria-label="Danh sách báo cáo">
         <FilterToolbar

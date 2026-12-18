@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
 import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { Modal } from '../../../components/ui/Modal'
+import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { SubnavLinkTabs } from '../../../components/ui/SubnavTabs'
 import '../milestones-studio.css'
 import { useExecutionAccess } from '../../execution/context/ExecutionAccessContext'
@@ -406,43 +407,67 @@ export function MilestoneDetailPage() {
         )
       ) : (
         <>
-          <div className="ws-metric-strip" role="list" aria-label="Tổng quan mốc đồ án">
-            <div className="ws-metric-strip__item" data-tone="primary" role="listitem">
-              <span className="ws-metric-strip__label">Tổng mốc đồ án</span>
-              <span className="ws-metric-strip__value">{milestones.length}</span>
-              <span className="ws-metric-strip__sub">Lộ trình các giai đoạn</span>
-            </div>
-            <div className="ws-metric-strip__item" role="listitem">
-              <span className="ws-metric-strip__label">Đang thực hiện</span>
-              <span className="ws-metric-strip__value">{inProgressExclusiveCount}</span>
-              <span className="ws-metric-strip__sub">{readyToCloseCount > 0 ? `${readyToCloseCount} mốc đã xong 100% việc` : 'Đang triển khai'}</span>
-            </div>
-            <div className="ws-metric-strip__item" data-tone="success" role="listitem">
-              <span className="ws-metric-strip__label">Đã hoàn thành</span>
-              <span className="ws-metric-strip__value">{completedCount}</span>
-              <span className="ws-metric-strip__sub">Các mốc đã chốt</span>
-            </div>
-            <div className="ws-metric-strip__item" role="listitem">
-              <span className="ws-metric-strip__label">Chưa bắt đầu</span>
-              <span className="ws-metric-strip__value">{plannedExclusiveCount}</span>
-              <span className="ws-metric-strip__sub">Kế hoạch tiếp theo</span>
-            </div>
+          <div className="mb-5">
+            <StatTileRow
+              tiles={[
+                {
+                  icon: 'flag',
+                  label: 'Tổng mốc đồ án',
+                  value: milestones.length,
+                  caption: readyToCloseCount > 0 ? `${readyToCloseCount} mốc xong 100% việc · Nhấn xem tất cả` : 'Lộ trình các giai đoạn',
+                  hero: true,
+                  active: !order && statusFilter === 'ALL',
+                  onClick: order ? undefined : () => setStatusFilter('ALL'),
+                },
+                {
+                  icon: 'pending_actions',
+                  label: 'Đang thực hiện',
+                  value: inProgressExclusiveCount,
+                  caption: 'Mốc đang triển khai',
+                  tone: 'neutral',
+                  active: !order && statusFilter === 'IN_PROGRESS',
+                  onClick: order ? undefined : () => setStatusFilter(current => current === 'IN_PROGRESS' ? 'ALL' : 'IN_PROGRESS'),
+                },
+                {
+                  icon: 'task_alt',
+                  label: 'Đã hoàn thành',
+                  value: completedCount,
+                  caption: 'Các mốc đã chốt',
+                  tone: 'success',
+                  active: !order && statusFilter === 'COMPLETED',
+                  onClick: order ? undefined : () => setStatusFilter(current => current === 'COMPLETED' ? 'ALL' : 'COMPLETED'),
+                },
+                readyToCloseCount > 0 && plannedExclusiveCount === 0
+                  ? {
+                      icon: 'verified',
+                      label: 'Sẵn sàng chốt',
+                      value: readyToCloseCount,
+                      caption: 'Đã xong 100% việc · Nhấn để lọc',
+                      tone: 'warning',
+                      active: !order && statusFilter === 'READY_TO_CLOSE',
+                      onClick: order ? undefined : () => setStatusFilter(current => current === 'READY_TO_CLOSE' ? 'ALL' : 'READY_TO_CLOSE'),
+                    }
+                  : {
+                      icon: 'schedule',
+                      label: 'Chưa bắt đầu',
+                      value: plannedExclusiveCount,
+                      caption: 'Kế hoạch tiếp theo',
+                      tone: 'neutral',
+                      active: !order && statusFilter === 'PLANNED',
+                      onClick: order ? undefined : () => setStatusFilter(current => current === 'PLANNED' ? 'ALL' : 'PLANNED'),
+                    },
+              ]}
+            />
           </div>
           <section className="ex-panel" aria-label="Kế hoạch các mốc">
-          <div className="ex-panel-heading">
-            <div>
-              <h2>{milestones.length} mốc đồ án</h2>
-              <p>
-                {completedCount} mốc hoàn thành
-                {readyToCloseCount > 0 ? ` · ${readyToCloseCount} mốc đã xong 100% công việc (sẵn sàng chốt)` : ''}
-              </p>
+          {order && (
+            <div className="ex-panel-heading">
+              <div>
+                <h2>Sắp xếp thứ tự mốc đồ án</h2>
+                <p>Điều chỉnh thứ tự các mốc rồi bấm Lưu thứ tự để áp dụng.</p>
+              </div>
             </div>
-            {canReorder && milestones.length > 1 && !order && (
-              <button className="ex-text-button" onClick={() => { setOrder([...milestones]); mutation.clear() }}>
-                <ExIcon name="swap_vert" />Đổi thứ tự
-              </button>
-            )}
-          </div>
+          )}
 
           {!order && milestones.length > 0 && (
             <FilterToolbar
@@ -453,6 +478,18 @@ export function MilestoneDetailPage() {
               search={search}
               onSearchChange={setSearch}
               searchPlaceholder="Tìm theo tên hoặc mô tả mốc…"
+              controls={
+                canReorder && milestones.length > 1 ? (
+                  <button
+                    type="button"
+                    className="ft-btn"
+                    onClick={() => { setOrder([...milestones]); mutation.clear() }}
+                  >
+                    <ExIcon name="swap_vert" />
+                    <span>Đổi thứ tự</span>
+                  </button>
+                ) : undefined
+              }
               sort={{
                 value: sortBy,
                 onChange: (value) => setSortBy(value as MilestoneSort),

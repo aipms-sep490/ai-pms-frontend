@@ -14,6 +14,7 @@ import { Modal } from '../../../components/ui/Modal'
 import { PageLoading } from '../../../components/ui/PageLoading'
 import { useEmbeddedWorkspace } from '../../../components/ui/EmbeddedWorkspaceContext'
 import { IconActionButton } from '../../../components/ui/IconActionButton'
+import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { WorkspaceTabs } from '../../../components/ui'
 import { StudentProfileTeamDirectTabs } from '../../projects/components/StudentProfileTeamDirectTabs'
 import { services } from '../../../services/service-gateway'
@@ -394,9 +395,8 @@ export function TeamManagementPage() {
       ) : (
         /* When Student HAS A TEAM */
         <div className="flex flex-col gap-5">
-          {/* Unified Sunlit Command Card: Team Identity + 4 Crisp Metrics */}
-          <section className="ui-command-hero" aria-label="Thông tin và chỉ số nhóm">
-            <div className="flex flex-col justify-between gap-4 px-6 pt-5 pb-4 md:flex-row md:items-center">
+          <section className="ui-tactile-card px-5 py-4" aria-label="Thông tin nhóm">
+            <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="ui-code-pill">{team.code}</span>
@@ -426,38 +426,41 @@ export function TeamManagementPage() {
                 </div>
               )}
             </div>
-
-            <div className="grid grid-cols-2 border-t border-[var(--studio-border)] bg-card/85 py-3.5 md:grid-cols-4">
-              <div className="ws-metric-strip__item" data-tone="primary">
-                <span className="ws-metric-strip__label">Sĩ số nhóm</span>
-                <span className="ws-metric-strip__value">{team.members.length} / {maxTeamSize ?? '—'}</span>
-                <span className="ws-metric-strip__sub">{team.members.length} / {maxTeamSize ?? '—'} thành viên</span>
-              </div>
-              <div className="ws-metric-strip__item">
-                <span className="ws-metric-strip__label">Hình thức đồ án</span>
-                <span className="ws-metric-strip__value text-lg">
-                  {team.academicScope?.projectMode === 'INTERDISCIPLINARY' ? 'Liên ngành' : 'Đơn ngành'}
-                </span>
-                <span className="ws-metric-strip__sub">
-                  {team.academicScope?.requirements?.length ? `${team.academicScope.requirements.length} chuyên ngành tham gia` : 'Theo cấu hình kỳ đồ án'}
-                </span>
-              </div>
-              <div className="ws-metric-strip__item" data-tone={pendingInviteCount > 0 ? 'warning' : undefined}>
-                <span className="ws-metric-strip__label">Lời mời đang chờ</span>
-                <span className="ws-metric-strip__value">{pendingInviteCount}</span>
-                <span className="ws-metric-strip__sub">{rosterLocked ? 'Danh sách thành viên đã chốt' : 'Lời mời gửi đi & nhận được'}</span>
-              </div>
-              <div className="ws-metric-strip__item" data-tone={team.status === 'ELIGIBLE' ? 'success' : 'warning'}>
-                <span className="ws-metric-strip__label">Trạng thái điều kiện</span>
-                <span className="ws-metric-strip__value text-lg">
-                  {team.status === 'ELIGIBLE' ? 'Đủ điều kiện' : team.status === 'LOCKED' ? 'Đã khóa' : 'Đang lập nhóm'}
-                </span>
-                <span className="ws-metric-strip__sub">
-                  {team.eligibility.canRegister ? 'Sẵn sàng đăng ký đề tài' : 'Xem tab Điều kiện & Chứng chỉ'}
-                </span>
-              </div>
-            </div>
           </section>
+
+          <StatTileRow
+            tiles={[
+              {
+                icon: 'groups',
+                label: 'Sĩ số nhóm',
+                value: `${team.members.length} / ${maxTeamSize ?? '—'}`,
+                caption: `${team.members.length} / ${maxTeamSize ?? '—'} thành viên`,
+                hero: true,
+              },
+              {
+                icon: 'hub',
+                label: 'Hình thức đồ án',
+                value: team.academicScope?.projectMode === 'INTERDISCIPLINARY' ? 'Liên ngành' : 'Đơn ngành',
+                caption: team.academicScope?.requirements?.length
+                  ? `${team.academicScope.requirements.length} chuyên ngành tham gia`
+                  : 'Theo cấu hình kỳ đồ án',
+              },
+              {
+                icon: 'mail',
+                label: 'Lời mời đang chờ',
+                value: pendingInviteCount,
+                caption: rosterLocked ? 'Danh sách thành viên đã chốt' : 'Lời mời gửi đi & nhận được',
+                tone: pendingInviteCount > 0 ? 'warning' : 'neutral',
+              },
+              {
+                icon: 'verified',
+                label: 'Trạng thái điều kiện',
+                value: team.status === 'ELIGIBLE' ? 'Đủ điều kiện' : team.status === 'LOCKED' ? 'Đã khóa' : 'Đang lập nhóm',
+                caption: team.eligibility.canRegister ? 'Sẵn sàng đăng ký đề tài' : 'Xem tab Điều kiện & Chứng chỉ',
+                tone: team.status === 'ELIGIBLE' ? 'success' : 'warning',
+              },
+            ]}
+          />
 
           {leaderChangeRequests.some((request) => request.status === 'PENDING') && (
             <section className="rounded-xl border border-status-warning-border bg-status-warning-bg p-4 text-xs text-status-warning-text">

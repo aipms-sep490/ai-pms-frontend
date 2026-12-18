@@ -7,6 +7,7 @@ import { projectStatusLabel } from '../utils/project-status'
 import { PageLoading } from '../../../components/ui/PageLoading'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Pagination, useClientPagination } from '../../../components/ui'
+import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { useEmbeddedWorkspace } from '../../../components/ui/EmbeddedWorkspaceContext'
 import { ExecutionPage, ExState } from '../../execution/execution-ui'
 import { dateTimeLabel } from '../../execution/execution-utils'
@@ -153,57 +154,36 @@ export function ProjectLifecyclePage({ refreshNonce = 0 }: { refreshNonce?: numb
           </div>
         </section>
       )}
-      <section className="lifecycle-summary-strip" aria-label="Tóm tắt hồ sơ đồ án">
-        <div className="lifecycle-summary-strip__item">
-          <span className="lifecycle-summary-strip__label">
-            <span className="material-symbols-outlined" aria-hidden="true">badge</span>
-            <span>Mã hồ sơ đồ án</span>
-          </span>
-          <span className="lifecycle-summary-strip__val-row">
-            <strong className="lifecycle-summary-strip__value lifecycle-summary-strip__value--mono" title={project.code}>
-              {project.code}
-            </strong>
-            {majorCodesSummary && (
-              <span className="lifecycle-summary-strip__sub">{majorCodesSummary}</span>
-            )}
-          </span>
-        </div>
-
-        <div className="lifecycle-summary-strip__item">
-          <span className="lifecycle-summary-strip__label">
-            <span className="material-symbols-outlined" aria-hidden="true">groups</span>
-            <span>Thành viên nhóm</span>
-          </span>
-          <span className="lifecycle-summary-strip__val-row">
-            <strong className="lifecycle-summary-strip__value">{team.members.length}</strong>
-            <span className="lifecycle-summary-strip__sub" title={team.name}>{team.name}</span>
-          </span>
-        </div>
-
-        <div className="lifecycle-summary-strip__item">
-          <span className="lifecycle-summary-strip__label">
-            <span className="material-symbols-outlined" aria-hidden="true">school</span>
-            <span>Phân công hướng dẫn</span>
-          </span>
-          <span className="lifecycle-summary-strip__val-row">
-            <strong className="lifecycle-summary-strip__value">{activeAssignments.length}</strong>
-            <span className="lifecycle-summary-strip__sub">
-              {activeAssignments.length > 0 ? 'GV phụ trách' : 'Chưa phân công'}
-            </span>
-          </span>
-        </div>
-
-        <div className="lifecycle-summary-strip__item">
-          <span className="lifecycle-summary-strip__label">
-            <span className="material-symbols-outlined" aria-hidden="true">history</span>
-            <span>Lịch sử trạng thái</span>
-          </span>
-          <span className="lifecycle-summary-strip__val-row">
-            <strong className="lifecycle-summary-strip__value">{history.length}</strong>
-            <span className="lifecycle-summary-strip__sub">mốc chuyển đổi</span>
-          </span>
-        </div>
-      </section>
+      <StatTileRow
+        tiles={[
+          {
+            icon: 'badge',
+            label: 'Mã hồ sơ đồ án',
+            value: project.code,
+            caption: majorCodesSummary || undefined,
+            hero: true,
+          },
+          {
+            icon: 'groups',
+            label: 'Thành viên nhóm',
+            value: team.members.length,
+            caption: team.name,
+          },
+          {
+            icon: 'school',
+            label: 'Phân công hướng dẫn',
+            value: activeAssignments.length,
+            caption: activeAssignments.length > 0 ? 'GV phụ trách' : 'Chưa phân công',
+            tone: activeAssignments.length > 0 ? 'success' : 'warning',
+          },
+          {
+            icon: 'history',
+            label: 'Lịch sử trạng thái',
+            value: history.length,
+            caption: 'Mốc chuyển đổi',
+          },
+        ]}
+      />
 
       <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-12">
         <div className="flex flex-col gap-5 xl:col-span-8">

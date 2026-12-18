@@ -314,8 +314,14 @@ describe('DeliverablesPage authority, scope, and past due-date validation', () =
       items: [{ deliverableId: 20, title: 'BÀN GIAO CUỐI KÌ' }],
     })
 
-    renderWithAccess({ actor: 'student', canManageStructure: false })
+    const { container } = renderWithAccess({ actor: 'student', canManageStructure: false })
     await screen.findByText('BÀN GIAO CUỐI KÌ')
+
+    expect(container.querySelector('.deliv-req-pill')).toBeNull()
+    expect(container.querySelector('.deliv-toolbar')).not.toBeNull()
+    expect(container.querySelector('.deliv-subbar')).toBeNull()
+    const finalLink = screen.getByRole('link', { name: /Bàn giao cuối kỳ/ })
+    expect(finalLink.getAttribute('href')).toBe('/project/final-submission')
 
     const rows = screen.getAllByRole('article')
     expect(within(rows[0]).getByText('BÀN GIAO CUỐI KÌ')).toBeTruthy()

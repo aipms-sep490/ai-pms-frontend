@@ -8,6 +8,7 @@ import { Button } from '../../components/ui/Button'
 import { ActionVerdict } from '../../components/ui/ActionVerdict'
 import { WorkspaceEmptyState } from '../../components/ui/WorkspaceState'
 import { PageLoading } from '../../components/ui/PageLoading'
+import { StatTileRow } from '../../components/ui/StatTileRow'
 import { useActionConfirmation } from '../../components/ui/useActionConfirmation'
 import { HttpError } from '../../services/http/http-client'
 import { isActionAllowed, type PagedResult, type WorkflowActionDto } from '../../types/backend'
@@ -189,30 +190,38 @@ export function WorkingAgreementWorkspace({ projectId, readOnly = false, refresh
       )}
 
       {!loading && latest && (
-        <section className="ui-command-hero mb-5 py-4" aria-label="Tổng quan cam kết làm việc">
-          <div className="grid grid-cols-2 divide-hairline md:grid-cols-4 md:divide-x">
-            <div className="ws-metric-strip__item" data-tone="primary">
-              <span className="ws-metric-strip__label">Phiên bản hiện tại</span>
-              <span className="ws-metric-strip__value">v{latest.version}</span>
-              <span className="ws-metric-strip__sub">{statusLabel[latest.status]}</span>
-            </div>
-            <div className="ws-metric-strip__item" data-tone={latest.acceptances.length >= latest.memberCount ? 'success' : 'warning'}>
-              <span className="ws-metric-strip__label">Xác nhận thành viên</span>
-              <span className="ws-metric-strip__value">{latest.acceptances.length}/{latest.memberCount}</span>
-              <span className="ws-metric-strip__sub">Các thành viên đã đồng ý cam kết</span>
-            </div>
-            <div className="ws-metric-strip__item" data-tone="primary">
-              <span className="ws-metric-strip__label">Số điều khoản</span>
-              <span className="ws-metric-strip__value">{api.parseAgreementSections(latest.contentJson).length}</span>
-              <span className="ws-metric-strip__sub">Quy ước làm việc chung của nhóm</span>
-            </div>
-            <div className="ws-metric-strip__item">
-              <span className="ws-metric-strip__label">Yêu cầu chính sách</span>
-              <span className="ws-metric-strip__value text-lg">{latest.required ? 'Bắt buộc' : 'Khuyến nghị'}</span>
-              <span className="ws-metric-strip__sub">{latest.required ? 'Cần đủ xác nhận để kích hoạt đồ án' : 'Hỗ trợ minh bạch phối hợp nhóm'}</span>
-            </div>
-          </div>
-        </section>
+        <div className="mb-5">
+          <StatTileRow
+            tiles={[
+              {
+                icon: 'handshake',
+                label: 'Phiên bản hiện tại',
+                value: `v${latest.version}`,
+                caption: statusLabel[latest.status],
+                hero: true,
+              },
+              {
+                icon: 'how_to_reg',
+                label: 'Xác nhận thành viên',
+                value: `${latest.acceptances.length}/${latest.memberCount}`,
+                caption: 'Các thành viên đã đồng ý cam kết',
+                tone: latest.acceptances.length >= latest.memberCount ? 'success' : 'warning',
+              },
+              {
+                icon: 'format_list_numbered',
+                label: 'Số điều khoản',
+                value: api.parseAgreementSections(latest.contentJson).length,
+                caption: 'Quy ước làm việc chung của nhóm',
+              },
+              {
+                icon: 'gavel',
+                label: 'Yêu cầu chính sách',
+                value: latest.required ? 'Bắt buộc' : 'Khuyến nghị',
+                caption: latest.required ? 'Cần đủ xác nhận để kích hoạt đồ án' : 'Hỗ trợ minh bạch phối hợp nhóm',
+              },
+            ]}
+          />
+        </div>
       )}
 
       {!loading && latest && (

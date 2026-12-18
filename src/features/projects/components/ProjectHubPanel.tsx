@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { InstantTooltip } from '../../../components/ui/InstantTooltip'
 import { Modal } from '../../../components/ui/Modal'
 import { dateTimeLabel } from '../../execution/execution-utils'
@@ -52,6 +52,43 @@ function getSafeExternalUrl(raw: string): string | null {
     return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null
   } catch {
     return null
+  }
+}
+
+function activityHeatClasses(count: number | null, maxCount: number): { cell: string; label: string; value: string } {
+  if (count === null) {
+    return {
+      cell: 'border-dashed border-hairline bg-canvas text-ink-muted',
+      label: 'text-ink-muted',
+      value: 'font-medium text-ink-muted',
+    }
+  }
+  if (count <= 0) {
+    return {
+      cell: 'border-hairline bg-canvas text-ink-muted',
+      label: 'text-ink-muted',
+      value: 'font-medium text-ink-muted',
+    }
+  }
+  const ratio = maxCount > 0 ? count / maxCount : 0
+  if (ratio >= 0.75) {
+    return {
+      cell: 'border-primary bg-primary text-white',
+      label: 'text-white',
+      value: 'font-bold text-white',
+    }
+  }
+  if (ratio >= 0.4) {
+    return {
+      cell: 'border-status-success-border bg-status-success-bg text-status-success-text',
+      label: 'text-status-success-text',
+      value: 'font-bold text-status-success-text',
+    }
+  }
+  return {
+    cell: 'border-primary/25 bg-primary-subtle text-primary',
+    label: 'text-primary',
+    value: 'font-semibold text-primary',
   }
 }
 
@@ -582,7 +619,7 @@ export function ProjectHubPanel({
         </div>
       )}
 
-      {/* 4. Weekly Team Activity Grid (Fault-Isolated & Even-Height Cards) */}
+      {/* 4. Weekly Team Activity Matrix (Full-width row per member — zero odd-member orphan void) */}
       {showHeatmap && (heatmap || heatmapError || heatmapLoading) && (
         <div className={isHeatmapOnly ? '' : 'space-y-3 rounded-xl border border-hairline bg-canvas p-4'}>
           <div className={isHeatmapOnly ? 'ui-sheet__bar' : 'flex flex-wrap items-center justify-between gap-2'}>
@@ -600,8 +637,8 @@ export function ProjectHubPanel({
               </span>
             )}
           </div>
-          <div className={isHeatmapOnly ? 'ui-sheet__body' : ''}>
-            {heatmapLoading && !heatmap ? (
+          {heatmapLoading && !heatmap ? (
+            <div className={isHeatmapOnly ? 'ui-sheet__body' : ''}>
               <div
                 role="status"
                 aria-busy="true"
@@ -610,72 +647,116 @@ export function ProjectHubPanel({
                 <span className="h-3.5 w-3.5 motion-safe:animate-spin rounded-full border-2 border-primary border-t-transparent" aria-hidden="true" />
                 <span>Đang tải hoạt động nhóm gần đây…</span>
               </div>
-            ) : heatmapError ? (
+            </div>
+          ) : heatmapError ? (
+            <div className={isHeatmapOnly ? 'ui-sheet__body' : ''}>
               <div className="flex items-center justify-between gap-2 rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs text-status-warning-text">
                 <span>{heatmapError}</span>
                 {onRetryHeatmap && <button type="button" onClick={onRetryHeatmap} className="min-h-11 px-2 font-semibold underline">Thử lại</button>}
               </div>
-            ) : heatmap ? (
-              <div className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-2">
-                {heatmap.members.map(member => (
-                  <article
-                    key={member.userId}
-                    className="flex h-full min-w-0 flex-col justify-between gap-2.5 rounded-[14px] border border-[var(--studio-border)] bg-card px-4 py-3.5"
-                  >
-                    <div className="space-y-1.5">
-                      <div className="relative flex min-w-0 items-center justify-between gap-2.5" data-member-name-disclosure>
-                        <InstantTooltip content={member.fullName}>
-                          <button
-                            type="button"
-                            className="min-w-0 flex-1 truncate rounded text-left text-sm font-bold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                            title={member.fullName}
-                            aria-expanded={expandedMemberId === member.userId}
-                            onClick={() => setExpandedMemberId(prev => (prev === member.userId ? null : member.userId))}
-                          >
-                            {member.fullName}
-                          </button>
-                        </InstantTooltip>
-                        <span className="shrink-0 whitespace-nowrap rounded-full border border-primary/25 bg-primary-subtle px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-primary">
+            </div>
+          ) : heatmap ? (() => {
+            const weekCount = Math.max(1, heatmap.weeks || heatmap.members[0]?.weeklyCounts.length || 4)
+            const maxWeeklyCount = Math.max(0, ...heatmap.members.flatMap(member => member.weeklyCounts.filter((v): v is number => typeof v === 'number' && Number.isFinite(v))))
+            const matrixGridCols = `minmax(170px, 1.35fr) repeat(${weekCount}, minmax(48px, 1fr)) 124px`
+
+            if (heatmap.members.length === 0) {
+              return (
+                <div className={isHeatmapOnly ? 'ui-sheet__body' : ''}>
+                  <p className="rounded-lg border border-dashed border-hairline bg-card px-4 py-6 text-center text-xs text-ink-muted">
+                    Chưa có dữ liệu hoạt động thành viên trong {weekCount} tuần gần nhất.
+                  </p>
+                </div>
+              )
+            }
+
+            return (
+              <div className={isHeatmapOnly ? '@container overflow-x-auto' : '@container overflow-x-auto rounded-[14px] border border-[var(--studio-border)] bg-card'}>
+                <div
+                  className="hidden items-center gap-2 border-b border-[var(--studio-border)] bg-[var(--studio-surface-soft)] px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-ink-muted @[600px]:grid"
+                  style={{ gridTemplateColumns: matrixGridCols }}
+                  aria-hidden="true"
+                >
+                  <span>Thành viên</span>
+                  {Array.from({ length: weekCount }, (_, idx) => (
+                    <span key={idx} className="text-center whitespace-nowrap">Tuần {idx + 1}</span>
+                  ))}
+                  <span className="text-right whitespace-nowrap">Tổng hoạt động</span>
+                </div>
+                <ul className="divide-y divide-[var(--studio-border)]" aria-label={`Hoạt động thành viên trong ${weekCount} tuần gần nhất`}>
+                  {heatmap.members.map(member => (
+                    <li
+                      key={member.userId}
+                      className="grid min-h-[54px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 bg-card px-4 py-3 transition-colors hover:bg-[var(--studio-surface-soft)] @[600px]:gap-x-2 @[600px]:gap-y-0 @[600px]:[grid-template-columns:var(--hub-matrix-cols)]"
+                      style={{ '--hub-matrix-cols': matrixGridCols } as CSSProperties}
+                    >
+                      <div className="col-start-1 row-start-1 min-w-0 space-y-1">
+                        <div className="relative flex min-w-0 flex-wrap items-center gap-2" data-member-name-disclosure>
+                          <InstantTooltip content={member.fullName}>
+                            <button
+                              type="button"
+                              className="min-w-0 max-w-full truncate rounded text-left text-sm font-bold text-ink hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                              title={member.fullName}
+                              aria-expanded={expandedMemberId === member.userId}
+                              onClick={() => setExpandedMemberId(prev => (prev === member.userId ? null : member.userId))}
+                            >
+                              {member.fullName}
+                            </button>
+                          </InstantTooltip>
+                          {member.isSilentMember && (
+                            <span
+                              className="inline-flex max-w-full items-center gap-1 truncate rounded-full border border-status-warning-border bg-status-warning-bg px-2 py-0.5 text-xs font-semibold text-status-warning-text"
+                              title="Cần hỗ trợ — chưa có hoạt động > 10 ngày"
+                            >
+                              <span className="material-symbols-outlined shrink-0 text-[13px]" aria-hidden="true">schedule</span>
+                              <span className="truncate">Cần hỗ trợ — chưa có hoạt động &gt; 10 ngày</span>
+                            </span>
+                          )}
+                          {expandedMemberId === member.userId && (
+                            <div
+                              role="status"
+                              className="absolute left-0 top-full z-20 mt-1 max-w-full rounded-lg border border-[var(--studio-border-strong)] bg-card px-3 py-1.5 text-xs font-semibold text-ink shadow-md break-words"
+                            >
+                              {member.fullName}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div
+                        className="col-span-2 row-start-2 grid gap-1.5 @[600px]:contents"
+                        style={{ gridTemplateColumns: `repeat(${weekCount}, minmax(0, 1fr))` }}
+                      >
+                        {Array.from({ length: weekCount }, (_, idx) => {
+                          const raw = idx < member.weeklyCounts.length ? member.weeklyCounts[idx] : null
+                          const count = typeof raw === 'number' && Number.isFinite(raw) ? raw : null
+                          const heat = activityHeatClasses(count, maxWeeklyCount)
+                          return (
+                            <div
+                              key={idx}
+                              className={`flex min-h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-2 py-1 text-center font-mono text-xs tabular-nums ${heat.cell}`}
+                              title={count === null ? `Tuần ${idx + 1}: Chưa có dữ liệu` : `Tuần ${idx + 1}: ${count} hoạt động`}
+                            >
+                              <span className={`@[600px]:hidden ${heat.label}`} aria-hidden="true">T{idx + 1}</span>
+                              <span className="sr-only">Tuần {idx + 1}: </span>
+                              <strong className={heat.value}>{count === null ? '—' : count}</strong>
+                              <span className="sr-only">{count === null ? ' chưa có dữ liệu' : ' hoạt động'}</span>
+                            </div>
+                          )
+                        })}
+                      </div>
+
+                      <div className="col-start-2 row-start-1 justify-self-end @[600px]:col-start-auto @[600px]:row-start-auto">
+                        <span className="inline-flex shrink-0 whitespace-nowrap rounded-full border border-primary/25 bg-primary-subtle px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-primary">
                           {member.totalActions} hoạt động
                         </span>
-                        {expandedMemberId === member.userId && (
-                          <div
-                            role="status"
-                            className="absolute left-0 top-full z-20 mt-1 max-w-full rounded-lg border border-[var(--studio-border-strong)] bg-card px-3 py-1.5 text-xs font-semibold text-ink shadow-md break-words"
-                          >
-                            {member.fullName}
-                          </div>
-                        )}
                       </div>
-                      {member.isSilentMember && (
-                        <p
-                          className="m-0 truncate text-xs font-semibold text-status-warning-text"
-                          title="Cần hỗ trợ — chưa có hoạt động > 10 ngày"
-                        >
-                          Cần hỗ trợ — chưa có hoạt động &gt; 10 ngày
-                        </p>
-                      )}
-                    </div>
-                    <div
-                      className="grid gap-1.5"
-                      style={{ gridTemplateColumns: `repeat(${Math.max(1, member.weeklyCounts.length || 4)}, minmax(0, 1fr))` }}
-                    >
-                      {member.weeklyCounts.map((count, idx) => (
-                        <div
-                          key={idx}
-                          className="flex min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-hairline bg-canvas px-1.5 py-1.5 text-center font-mono text-xs tabular-nums"
-                          title={`Tuần ${idx + 1}: ${count} hoạt động`}
-                        >
-                          <span className="text-ink-muted">T{idx + 1}</span>
-                          <strong className={count > 0 ? 'font-bold text-ink' : 'font-medium text-ink-muted'}>{count}</strong>
-                        </div>
-                      ))}
-                    </div>
-                  </article>
-                ))}
+                    </li>
+                  ))}
+                </ul>
               </div>
-            ) : null}
-          </div>
+            )
+          })() : null}
         </div>
       )}
 

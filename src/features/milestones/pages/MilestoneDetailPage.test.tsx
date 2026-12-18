@@ -44,14 +44,14 @@ describe('MilestoneDetailPage', () => {
   })
   it('retains the draft after failed creation', async () => {
     api.createMilestone.mockRejectedValue(new Error('offline')); renderPage(true,'/project/milestones')
-    await screen.findByText('1 mốc đồ án'); fireEvent.click(screen.getByRole('button', {name:'Tạo mốc'}))
+    await screen.findByText('Khởi động'); fireEvent.click(screen.getByRole('button', {name:'Tạo mốc'}))
     fireEvent.change(screen.getByRole('textbox', {name:'Tên mốc'}), {target:{value:'Kiểm thử nghiệm thu'}})
     fireEvent.submit(screen.getByRole('textbox', {name:'Tên mốc'}).closest('form')!)
     await screen.findByRole('alert'); expect((screen.getByRole('textbox', {name:'Tên mốc'}) as HTMLInputElement).value).toBe('Kiểm thử nghiệm thu')
     expect(api.createMilestone).toHaveBeenCalledWith(expect.objectContaining({projectId:9,title:'Kiểm thử nghiệm thu',sortOrder:1}))
   })
   it('keeps the create CTA fail-closed when the backend denies a leader', async () => {
-    renderPage(true, '/project/milestones', false); await screen.findByText('1 mốc đồ án')
+    renderPage(true, '/project/milestones', false); await screen.findByText('Khởi động')
     expect(screen.queryByRole('button', { name: 'Tạo mốc' })).toBeNull()
   })
   it('sends the complete changed ordering after moving a named milestone', async () => {
@@ -71,7 +71,7 @@ describe('MilestoneDetailPage', () => {
       { milestoneId: 4, totalTasks: 0, doneTasks: 0, progressPercentage: 0 },
     ])
     renderPage(true, '/project/milestones', true, 'student')
-    await screen.findByText('2 mốc đồ án')
+    await screen.findByText('Khởi động')
     expect(screen.queryByRole('button', { name: 'Tạo mốc' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Đổi thứ tự' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Chốt hoàn thành' })).toBeNull()
@@ -90,7 +90,7 @@ describe('MilestoneDetailPage', () => {
       projectPeriodId: 10, code: 'DST-EXEC-20261024', name: 'Đợt thực hiện', startDate: '2026-10-23', endDate: '2026-11-30',
     })
     renderPage(true, '/project/milestones')
-    await screen.findByText('1 mốc đồ án')
+    await screen.findByText('Khởi động')
     fireEvent.click(screen.getByRole('button', { name: 'Tạo mốc' }))
     expect(await screen.findByText(/23\/10\/2026 – 30\/11\/2026/)).toBeTruthy()
     fireEvent.change(screen.getByRole('textbox', { name: 'Tên mốc' }), { target: { value: 'Mốc sai ngày' } })
@@ -124,10 +124,23 @@ describe('MilestoneDetailPage', () => {
       { milestoneId: 4, totalTasks: 2, doneTasks: 0, progressPercentage: 0 },
     ])
     renderPage(false, '/project/milestones', false, 'student')
-    await screen.findByText('4 mốc đồ án')
+    await screen.findByText('Mốc 1')
     expect(screen.getByRole('tab', { name: /Tất cả.*4/ })).toBeTruthy()
     expect(screen.getByRole('tab', { name: /Đã xong 100% việc.*1/ })).toBeTruthy()
     expect(screen.getByRole('tab', { name: /Đang thực hiện.*3/ })).toBeTruthy()
     expect(screen.getByText('Box Voting')).toBeTruthy()
+  })
+
+  it('uses unified StatTileRow, removes redundant panel heading when not reordering, and hosts reorder in FilterToolbar', async () => {
+    api.getProjectMilestones.mockResolvedValue([m, { ...m, id: 4, title: 'Nghiệm thu', sortOrder: 1 }])
+    const { container } = renderPage(true, '/project/milestones')
+    await screen.findByText('Nghiệm thu')
+    expect(container.querySelector('.ws-metric-strip--unified')).not.toBeNull()
+    expect(container.querySelector('.ex-panel-heading')).toBeNull()
+    const reorderBtn = screen.getByRole('button', { name: 'Đổi thứ tự' })
+    expect(reorderBtn.closest('.ft-bar')).not.toBeNull()
+    fireEvent.click(reorderBtn)
+    expect(container.querySelector('.ex-panel-heading')).not.toBeNull()
+    expect(screen.getByRole('heading', { name: 'Sắp xếp thứ tự mốc đồ án' })).toBeTruthy()
   })
 })
