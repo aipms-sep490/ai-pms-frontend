@@ -1039,4 +1039,33 @@ describe('Report list', () => {
     fireEvent.click(screen.getByRole('button', { name: /Xem biên bản/ }))
     expect(await screen.findByText(/BIÊN BẢN CUỘC HỌP/)).toBeTruthy()
   })
+
+  it('places feedback in right sticky rail, evidence above read-only prose, removes dead status card & sec-num badges, and unifies list strip', async () => {
+    api.getProgressReport.mockResolvedValueOnce({
+      ...draft,
+      status: 'REVIEWED',
+      feedbacks: [{ id: 1, supervisorName: 'ThS. Mai', createdAt: '2026-09-21T08:00:00Z', feedbackText: 'Nhận xét rõ ràng.' }],
+    })
+    const { container } = mount({ actor: 'student', path: '/project/reports/17' })
+    await screen.findByText('Nhận xét rõ ràng.')
+
+    const aside = container.querySelector('aside.report-aside')
+    expect(aside).not.toBeNull()
+    expect(aside?.querySelector('#report-feedback-section')).not.toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Trạng thái báo cáo' })).toBeNull()
+    expect(container.querySelector('.report-sec-num')).toBeNull()
+    expect(container.querySelector('.ui-command-hero')).toBeNull()
+
+    const evidenceEl = container.querySelector('#report-evidence-section')
+    const readingEl = container.querySelector('.report-reading')
+    expect(evidenceEl).not.toBeNull()
+    expect(readingEl).not.toBeNull()
+    expect(Boolean(evidenceEl && readingEl && (evidenceEl.compareDocumentPosition(readingEl) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true)
+
+    cleanup()
+    const listRender = mount({ actor: 'student', path: '/project/reports' })
+    await screen.findByText(draft.summary)
+    expect(listRender.container.querySelector('.ws-metric-strip--unified.ws-metric-strip--5')).not.toBeNull()
+    expect(listRender.container.querySelector('.ui-command-hero')).toBeNull()
+  })
 })

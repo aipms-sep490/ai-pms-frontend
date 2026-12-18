@@ -9,6 +9,7 @@ import { IconActionButton } from '../../components/ui/IconActionButton'
 import { InlineAlert } from '../../components/ui/InlineAlert'
 import { Modal } from '../../components/ui/Modal'
 import { ListLoading } from '../../components/ui/ListLoading'
+import { StatTileRow } from '../../components/ui/StatTileRow'
 import { useActionConfirmation } from '../../components/ui/useActionConfirmation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
@@ -443,30 +444,37 @@ export function ProjectContributionsPage() {
 
       {!loading && summary && (
         <>
-          <section className="ui-command-hero py-4" aria-label="Tổng quan chỉ số đóng góp">
-            <div className="grid grid-cols-2 divide-hairline md:grid-cols-4 md:divide-x">
-              <div className="ws-metric-strip__item" data-tone="primary">
-                <span className="ws-metric-strip__label">Thành viên</span>
-                <span className="ws-metric-strip__value">{summary.totalCount}</span>
-                <span className="ws-metric-strip__sub">{snapshot ? 'Bản tổng hợp đã lưu' : 'Dữ liệu hiện tại'}</span>
-              </div>
-              <div className="ws-metric-strip__item" data-tone="success">
-                <span className="ws-metric-strip__label">Công việc hoàn tất</span>
-                <span className="ws-metric-strip__value">{completedTasks}/{assignedTasks}</span>
-                <span className="ws-metric-strip__sub">Theo nhiệm vụ được giao</span>
-              </div>
-              <div className="ws-metric-strip__item" data-tone="primary">
-                <span className="ws-metric-strip__label">Tổng chứng cứ</span>
-                <span className="ws-metric-strip__value">{totalEvidence}</span>
-                <span className="ws-metric-strip__sub">Ghi nhận trong trang hiện tại</span>
-              </div>
-              <div className="ws-metric-strip__item" data-tone={summary.dataStatus === 'INSUFFICIENT_DATA' ? 'warning' : undefined}>
-                <span className="ws-metric-strip__label">Tỷ lệ hoàn thành việc</span>
-                <span className="ws-metric-strip__value">{completionRate}</span>
-                <span className="ws-metric-strip__sub">{dataStatusCaption}</span>
-              </div>
-            </div>
-          </section>
+          <StatTileRow
+            tiles={[
+              {
+                icon: 'groups',
+                label: 'Thành viên',
+                value: summary.totalCount,
+                caption: snapshot ? 'Bản tổng hợp đã lưu' : 'Dữ liệu hiện tại',
+                hero: true,
+              },
+              {
+                icon: 'task_alt',
+                label: 'Công việc hoàn tất',
+                value: `${completedTasks}/${assignedTasks}`,
+                caption: 'Theo nhiệm vụ được giao',
+                tone: 'success',
+              },
+              {
+                icon: 'fact_check',
+                label: 'Tổng chứng cứ',
+                value: totalEvidence,
+                caption: 'Ghi nhận trong trang hiện tại',
+              },
+              {
+                icon: 'donut_large',
+                label: 'Tỷ lệ hoàn thành việc',
+                value: completionRate,
+                caption: dataStatusCaption,
+                tone: summary.dataStatus === 'INSUFFICIENT_DATA' ? 'warning' : 'neutral',
+              },
+            ]}
+          />
 
           {summary.dataStatus === 'INSUFFICIENT_DATA' && (
             <InlineAlert tone="warning">

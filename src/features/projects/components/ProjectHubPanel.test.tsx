@@ -106,3 +106,36 @@ it('blocks javascript: XSS URLs, renders empty states, confirms pin deletion, sh
   fireEvent.keyDown(input, { key: 'Enter' })
   await waitFor(() => expect(onPostMessage).toHaveBeenCalledWith('Nhắn nhanh bằng Enter'))
 })
+
+it('renders a 5-member team as a full-width 4-week activity matrix without orphan cards or raw HTML tables', () => {
+  const { container } = render(
+    <ProjectHubPanel
+      sections={['heatmap']}
+      pinnedResources={[]}
+      anchoredComments={[]}
+      heatmap={{
+        projectId: 5,
+        weeks: 4,
+        generatedAtUtc: '2026-11-20T00:00:00Z',
+        members: [
+          { userId: 1, fullName: 'Thành viên 1', majorId: 1, weeklyCounts: [0, 1, 3, 6], totalActions: 10, lastActivityAt: '2026-11-19T00:00:00Z', daysSinceLastActivity: 1, isSilentMember: false },
+          { userId: 2, fullName: 'Thành viên 2', majorId: 1, weeklyCounts: [2, 2, 1, 0], totalActions: 5, lastActivityAt: '2026-11-15T00:00:00Z', daysSinceLastActivity: 5, isSilentMember: false },
+          { userId: 3, fullName: 'Thành viên 3', majorId: 2, weeklyCounts: [4, 5, 4, 3], totalActions: 16, lastActivityAt: '2026-11-19T00:00:00Z', daysSinceLastActivity: 1, isSilentMember: false },
+          { userId: 4, fullName: 'Thành viên 4', majorId: 2, weeklyCounts: [1, 0, 2, 2], totalActions: 5, lastActivityAt: '2026-11-18T00:00:00Z', daysSinceLastActivity: 2, isSilentMember: false },
+          { userId: 5, fullName: 'Thành viên 5', majorId: 1, weeklyCounts: [0, 0], totalActions: 0, lastActivityAt: null, daysSinceLastActivity: null, isSilentMember: true },
+        ],
+        silentMemberIds: [5],
+      }}
+    />,
+  )
+
+  expect(container.querySelector('table')).toBeNull()
+  const rows = container.querySelectorAll('ul > li')
+  expect(rows).toHaveLength(5)
+  expect(screen.getByText('16 hoạt động')).toBeTruthy()
+  expect(screen.getByText('Tuần 1')).toBeTruthy()
+  expect(screen.getByText('Tuần 4')).toBeTruthy()
+  expect(screen.getByText('Tổng hoạt động')).toBeTruthy()
+  expect(screen.getAllByText('Tuần 1:').length).toBe(5)
+  expect(screen.getAllByText('—').length).toBe(2)
+})

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
 import { IconActionButton } from '../../components/ui/IconActionButton'
 import { FilterToolbar } from '../../components/ui/FilterToolbar'
+import { StatTileRow } from '../../components/ui/StatTileRow'
 import type { FilterChipItem } from '../../components/ui/FilterChips'
 import { useExecutionAccess } from '../execution/context/ExecutionAccessContext'
 import { getMeetings } from '../../services/api/meetings.api'
@@ -155,28 +156,38 @@ function MeetingList() {
         </div>
       }
     >
-      <div className="ui-command-hero mtg-hero-strip" role="list" aria-label="Tổng quan lịch họp">
-        <div className="ws-metric-strip__item" data-tone="primary" role="listitem">
-          <span className="ws-metric-strip__label">Tổng cuộc họp</span>
-          <span className="ws-metric-strip__value">{data ? data.totalCount : '—'}</span>
-          <span className="ws-metric-strip__sub">Theo bộ lọc hiện tại</span>
-        </div>
-        <div className="ws-metric-strip__item" data-tone={scheduledCount > 0 ? 'warning' : undefined} role="listitem">
-          <span className="ws-metric-strip__label">Sắp diễn ra</span>
-          <span className="ws-metric-strip__value">{data ? scheduledCount : '—'}</span>
-          <span className="ws-metric-strip__sub">Đang lên lịch trên trang này</span>
-        </div>
-        <div className="ws-metric-strip__item" data-tone="success" role="listitem">
-          <span className="ws-metric-strip__label">Đã hoàn tất</span>
-          <span className="ws-metric-strip__value">{data ? completedCount : '—'}</span>
-          <span className="ws-metric-strip__sub">Đã kết thúc &amp; lưu biên bản</span>
-        </div>
-        <div className="ws-metric-strip__item" role="listitem">
-          <span className="ws-metric-strip__label">Đã hủy</span>
-          <span className="ws-metric-strip__value">{data ? cancelledCount : '—'}</span>
-          <span className="ws-metric-strip__sub">Lịch đã hủy trên trang này</span>
-        </div>
-      </div>
+      <StatTileRow
+        tiles={[
+          {
+            icon: 'event',
+            label: 'Tổng cuộc họp',
+            value: data ? data.totalCount : null,
+            caption: 'Theo bộ lọc hiện tại',
+            hero: true,
+          },
+          {
+            icon: 'schedule',
+            label: 'Sắp diễn ra',
+            value: data ? scheduledCount : null,
+            caption: 'Đang lên lịch trên trang này',
+            tone: scheduledCount > 0 ? 'warning' : 'neutral',
+          },
+          {
+            icon: 'task_alt',
+            label: 'Đã hoàn tất',
+            value: data ? completedCount : null,
+            caption: 'Đã kết thúc & lưu biên bản',
+            tone: 'success',
+          },
+          {
+            icon: 'cancel',
+            label: 'Đã hủy',
+            value: data ? cancelledCount : null,
+            caption: 'Lịch đã hủy trên trang này',
+            tone: 'neutral',
+          },
+        ]}
+      />
       {assistant.draft && (
         <p role="status" className="mtg-notice">
           Bản nháp biên bản đã sẵn sàng. Chọn cuộc họp để kiểm tra và đưa nội dung vào biểu mẫu; chưa lưu biên bản hoặc điểm danh.

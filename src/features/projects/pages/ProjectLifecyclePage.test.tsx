@@ -118,7 +118,8 @@ describe('ProjectLifecyclePage', () => {
       </MemoryRouter>,
     )
 
-    expect(container.querySelector('.lifecycle-summary-strip')).not.toBeNull()
+    expect(container.querySelector('.ws-metric-strip--unified')).not.toBeNull()
+    expect(container.querySelector('.lifecycle-summary-strip')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Làm mới' })).toBeNull()
     expect(screen.getByText('Hỗ trợ phân quyền đa ngành')).toBeTruthy()
     expect(screen.getByText('Báo cáo SRS/SDD hoàn chỉnh')).toBeTruthy()

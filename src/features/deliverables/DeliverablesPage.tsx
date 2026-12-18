@@ -503,20 +503,6 @@ function DeliverablesView() {
               {data && (
                 <span className="ws-page-header__pill">{data.totalCount} hạng mục</span>
               )}
-              {requiredDeliverableIds.size > 0 && (
-                actor === 'student' ? (
-                  <Link to="/project/final-submission" className="deliv-req-pill">
-                    <span className="material-symbols-outlined" aria-hidden="true">star</span>
-                    <span>{requiredDeliverableIds.size} bắt buộc cuối kỳ</span>
-                    <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
-                  </Link>
-                ) : (
-                  <span className="deliv-req-pill">
-                    <span className="material-symbols-outlined" aria-hidden="true">star</span>
-                    <span>{requiredDeliverableIds.size} bắt buộc cuối kỳ</span>
-                  </span>
-                )
-              )}
             </div>
             <p className="m-0 text-sm text-ink-muted">
               Quản lý danh mục sản phẩm cần nộp, lịch sử phiên bản và nhận xét kiểm duyệt của giảng viên.
@@ -577,8 +563,44 @@ function DeliverablesView() {
       )}
 
       <section className="ui-sheet" aria-label="Danh sách hạng mục bàn giao">
-        <div className="ui-sheet__bar">
-          <div className="ui-sheet__bar-group">
+        <div className="deliv-toolbar">
+          {requiredDeliverableIds.size > 0 && (
+            <div className="deliv-toolbar__scope">
+              <div className="ws-toolbar__segments" role="group" aria-label="Lọc theo yêu cầu bàn giao">
+                {([
+                  ['ALL', `Tất cả (${pageDeliverables.length})`],
+                  ['REQUIRED', `Bắt buộc bàn giao cuối kỳ (${requiredOnPageCount})`],
+                  ['INTERNAL', `Hạng mục nhóm / AI tạo (${internalOnPageCount})`],
+                ] as const).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className="ws-toolbar__segment"
+                    aria-pressed={requirementFilter === key}
+                    onClick={() => setRequirementFilter(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="deliv-toolbar__scope-meta">
+                {data && (
+                  <span className="ws-meta">
+                    {sortedItems.length} / {data.totalCount} hạng mục
+                    {data.totalPages > 1 ? ` · Toàn đồ án: ${requiredDeliverableIds.size} bắt buộc` : ''}
+                  </span>
+                )}
+                {actor === 'student' && (
+                  <Link to="/project/final-submission" className="deliv-final-link">
+                    <span>Bàn giao cuối kỳ</span>
+                    <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                  </Link>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div className="deliv-toolbar__row">
             <div className="deliv-search">
               <span className="material-symbols-outlined deliv-search__icon" aria-hidden="true">search</span>
               <input
@@ -607,7 +629,7 @@ function DeliverablesView() {
             </div>
 
             {showDisciplineFilter && (
-              <div className="ws-toolbar__segments" role="group" aria-label="Lọc theo chuyên ngành">
+              <div className="ws-toolbar__segments deliv-discipline-segments" role="group" aria-label="Lọc theo chuyên ngành">
                 {DISCIPLINE_PILLS.map((pill) => (
                   <button
                     key={pill.key}
@@ -621,77 +643,56 @@ function DeliverablesView() {
                 ))}
               </div>
             )}
-          </div>
 
-          <div className="ui-sheet__bar-group">
-            <select
-              className="deliv-select"
-              aria-label="Trạng thái"
-              value={status ?? ''}
-              onChange={(e) => updateParam('status', e.target.value)}
-            >
-              <option value="">Tất cả trạng thái</option>
-              {statuses.map((value) => (
-                <option key={value} value={value}>{statusLabel[value]}</option>
-              ))}
-            </select>
+            <div className="deliv-toolbar__selects">
+              <select
+                className="deliv-select"
+                aria-label="Trạng thái"
+                value={status ?? ''}
+                onChange={(e) => updateParam('status', e.target.value)}
+              >
+                <option value="">Tất cả trạng thái</option>
+                {statuses.map((value) => (
+                  <option key={value} value={value}>{statusLabel[value]}</option>
+                ))}
+              </select>
 
-            <select
-              className="deliv-select"
-              aria-label="Loại hạng mục"
-              value={deliverableType ?? ''}
-              onChange={(e) => updateParam('deliverableType', e.target.value)}
-            >
-              <option value="">Tất cả loại</option>
-              {typeOptions.map((value) => (
-                <option key={value} value={value}>{formatDeliverableTypeLabel(value)}</option>
-              ))}
-            </select>
+              <select
+                className="deliv-select"
+                aria-label="Loại hạng mục"
+                value={deliverableType ?? ''}
+                onChange={(e) => updateParam('deliverableType', e.target.value)}
+              >
+                <option value="">Tất cả loại</option>
+                {typeOptions.map((value) => (
+                  <option key={value} value={value}>{formatDeliverableTypeLabel(value)}</option>
+                ))}
+              </select>
 
-            <select
-              className="deliv-select"
-              aria-label="Sắp xếp"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as DeliverableSort)}
-            >
-              <option value="default">Mặc định</option>
-              <option value="due_asc">Hạn gần nhất</option>
-              <option value="title_asc">Tên A–Z</option>
-              <option value="version_desc">Nhiều phiên bản nhất</option>
-            </select>
+              <select
+                className="deliv-select"
+                aria-label="Sắp xếp"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as DeliverableSort)}
+              >
+                <option value="default">Mặc định</option>
+                <option value="due_asc">Hạn gần nhất</option>
+                <option value="title_asc">Tên A–Z</option>
+                <option value="version_desc">Nhiều phiên bản nhất</option>
+              </select>
 
-            {hasActiveFilters && (
-              <button type="button" className="deliv-clear-btn" onClick={clearAll}>
-                Xóa bộ lọc
-              </button>
-            )}
+              {hasActiveFilters && (
+                <button type="button" className="deliv-clear-btn" onClick={clearAll}>
+                  Xóa bộ lọc
+                </button>
+              )}
+
+              {requiredDeliverableIds.size === 0 && data && (
+                <span className="ws-meta">{sortedItems.length} / {data.totalCount} hạng mục</span>
+              )}
+            </div>
           </div>
         </div>
-
-        {requiredDeliverableIds.size > 0 && (
-          <div className="deliv-subbar">
-            <div className="ws-toolbar__segments" role="group" aria-label="Lọc theo yêu cầu bàn giao">
-              {([
-                ['ALL', `Tất cả (${pageDeliverables.length})`],
-                ['REQUIRED', `Bắt buộc bàn giao cuối kỳ (${requiredOnPageCount})`],
-                ['INTERNAL', `Hạng mục nhóm / AI tạo (${internalOnPageCount})`],
-              ] as const).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  className="ws-toolbar__segment"
-                  aria-pressed={requirementFilter === key}
-                  onClick={() => setRequirementFilter(key)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {data && (
-              <span className="ws-meta">{sortedItems.length} / {data.totalCount} hạng mục</span>
-            )}
-          </div>
-        )}
 
         {loading ? (
           <ExState loading />
