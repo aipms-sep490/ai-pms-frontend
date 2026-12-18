@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useSearchParams, useLocation, useNavigate } from 'react-router-dom'
 import { Avatar } from '../../../components/ui/Avatar'
 import type { FilterChipItem } from '../../../components/ui/FilterChips'
@@ -46,67 +47,68 @@ const BLOCKER_REASON_PRESETS = [
 ]
 
 const TASK_DND_MIME = 'application/x-aipms-task'
-const COLUMN_DND_MIME = 'application/x-aipms-board-column'
 
-function columnOrderStorageKey(projectId: number): string {
-  return `aipms.taskboard.colOrder.${projectId}`
+type CardOrderMap = Partial<Record<BackendTaskStatus, number[]>>
+
+function cardOrderStorageKey(projectId: number): string {
+  return `aipms.taskboard.cardOrder.${projectId}`
 }
 
-function normalizeColumnOrder(raw: unknown): BackendTaskStatus[] {
-  if (!Array.isArray(raw)) return [...statuses]
-  const seen = new Set<BackendTaskStatus>()
-  const valid: BackendTaskStatus[] = []
-  for (const entry of raw) {
-    if (typeof entry === 'string' && statuses.includes(entry as BackendTaskStatus)) {
-      const col = entry as BackendTaskStatus
-      if (!seen.has(col)) {
-        seen.add(col)
-        valid.push(col)
+function normalizeCardOrder(raw: unknown): CardOrderMap {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const record = raw as Record<string, unknown>
+  const normalized: CardOrderMap = {}
+  for (const col of statuses) {
+    const entries = record[col]
+    if (!Array.isArray(entries)) continue
+    const seen = new Set<number>()
+    const valid: number[] = []
+    for (const entry of entries) {
+      if (typeof entry === 'number' && Number.isSafeInteger(entry) && entry > 0 && !seen.has(entry)) {
+        seen.add(entry)
+        valid.push(entry)
       }
     }
+    if (valid.length > 0) normalized[col] = valid
   }
-  for (const fallback of statuses) {
-    if (!seen.has(fallback)) valid.push(fallback)
-  }
-  return valid
+  return normalized
 }
 
-function readStoredColumnOrder(projectId: number): BackendTaskStatus[] {
+function readStoredCardOrder(projectId: number): CardOrderMap {
   try {
-    const stored = window.localStorage.getItem(columnOrderStorageKey(projectId))
-    if (!stored) return [...statuses]
-    return normalizeColumnOrder(JSON.parse(stored))
+    const stored = window.localStorage.getItem(cardOrderStorageKey(projectId))
+    if (!stored) return {}
+    return normalizeCardOrder(JSON.parse(stored))
   } catch {
-    return [...statuses]
+    return {}
   }
 }
 
-function writeStoredColumnOrder(projectId: number, order: BackendTaskStatus[]): void {
+function writeStoredCardOrder(projectId: number, order: CardOrderMap): void {
   try {
-    const isDefault = order.length === statuses.length && order.every((col, idx) => col === statuses[idx])
-    if (isDefault) {
-      window.localStorage.removeItem(columnOrderStorageKey(projectId))
+    const hasEntries = Object.values(order).some(list => Array.isArray(list) && list.length > 0)
+    if (!hasEntries) {
+      window.localStorage.removeItem(cardOrderStorageKey(projectId))
     } else {
-      window.localStorage.setItem(columnOrderStorageKey(projectId), JSON.stringify(order))
+      window.localStorage.setItem(cardOrderStorageKey(projectId), JSON.stringify(order))
     }
   } catch {
     // Ignore storage quota or private browsing errors
   }
 }
 
-function moveColumnInOrder(
-  order: BackendTaskStatus[],
-  source: BackendTaskStatus,
-  target: BackendTaskStatus,
-): BackendTaskStatus[] {
-  if (source === target) return order
-  const fromIndex = order.indexOf(source)
-  const toIndex = order.indexOf(target)
-  if (fromIndex === -1 || toIndex === -1) return order
-  const next = [...order]
-  const [moved] = next.splice(fromIndex, 1)
-  next.splice(toIndex, 0, moved)
-  return next
+function applyColumnCardOrder(tasks: TaskDto[], savedIds?: number[]): TaskDto[] {
+  if (!savedIds || savedIds.length === 0) return tasks
+  const rank = new Map<number, number>()
+  savedIds.forEach((id, idx) => rank.set(id, idx))
+  return [...tasks].sort((a, b) => {
+    const ra = rank.get(a.id)
+    const rb = rank.get(b.id)
+    if (ra !== undefined && rb !== undefined) return ra - rb
+    if (ra !== undefined) return -1
+    if (rb !== undefined) return 1
+    return 0
+  })
 }
 
 function hasDataTransferMime(event: React.DragEvent | undefined, mime: string): boolean {
@@ -173,15 +175,15 @@ function githubStatusIcon(status: string): string {
 function readOnlyLockReason(projectStatus: string | null | undefined, actor: string): string {
   const normalized = (projectStatus ?? '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase()
   if (normalized === 'FINALSUBMISSION') {
-    return 'Đồ án đang ở giai đoạn Bàn giao cuối kỳ nên hệ thống khóa thay đổi trạng thái công việc để bảo toàn dữ liệu đánh giá. Bạn vẫn có thể kéo thả sắp xếp lại thứ tự cột trên bảng.'
+    return 'Đồ án đang ở giai đoạn Bàn giao cuối kỳ (Chỉ xem) nên khóa chuyển trạng thái sang cột khác. Bạn vẫn có thể kéo sắp xếp thứ tự việc trong cùng cột.'
   }
   if (normalized === 'COMPLETED' || normalized === 'ARCHIVED') {
-    return 'Đồ án đã hoàn tất hoặc lưu trữ — trạng thái công việc ở chế độ chỉ xem; bạn vẫn có thể sắp xếp lại thứ tự cột.'
+    return 'Đồ án đã hoàn tất hoặc lưu trữ (Chỉ xem) nên khóa chuyển trạng thái sang cột khác. Bạn vẫn có thể kéo sắp xếp thứ tự việc trong cùng cột.'
   }
   if (actor !== 'student') {
-    return 'Tài khoản hiện tại chỉ có quyền xem trạng thái công việc của đồ án này; bạn vẫn có thể sắp xếp lại thứ tự cột.'
+    return 'Tài khoản hiện tại ở chế độ Chỉ xem nên khóa chuyển trạng thái sang cột khác. Bạn vẫn có thể kéo sắp xếp thứ tự việc trong cùng cột.'
   }
-  return 'Bảng công việc đang ở chế độ chỉ xem — không thể kéo thả thay đổi trạng thái công việc, nhưng vẫn có thể sắp xếp lại thứ tự cột.'
+  return 'Bảng công việc đang ở chế độ Chỉ xem nên khóa chuyển trạng thái sang cột khác. Bạn vẫn có thể kéo sắp xếp thứ tự việc trong cùng cột.'
 }
 
 function blockedDropHint(source: BackendTaskStatus, target: BackendTaskStatus, canApproveDone = true): string {
@@ -233,50 +235,64 @@ export function TaskBoardPage() {
   const effectivePageSize = view === 'board' ? 100 : 12
   const [sortBy, setSortBy] = useState<TaskSortMode>('default')
   const [showCancelledColumn, setShowCancelledColumn] = useState(false)
-  const [columnOrder, setColumnOrder] = useState<BackendTaskStatus[]>(() => readStoredColumnOrder(project.id))
-  const [draggingColumn, setDraggingColumn] = useState<BackendTaskStatus | null>(null)
-  const [dragOverColumnOrder, setDragOverColumnOrder] = useState<BackendTaskStatus | null>(null)
-  const [columnAnnouncement, setColumnAnnouncement] = useState('')
+  const [cardOrder, setCardOrder] = useState<CardOrderMap>(() => readStoredCardOrder(project.id))
+  const [cardDropTarget, setCardDropTarget] = useState<{ taskId: number; position: 'before' | 'after'; status: BackendTaskStatus } | null>(null)
+  const [boardAnnouncement, setBoardAnnouncement] = useState('')
   const [filterPopoverOpen, setFilterPopoverOpen] = useState(false)
   const [expandedColumns, setExpandedColumns] = useState<Partial<Record<BackendTaskStatus, boolean>>>({})
   const [searchDraft, setSearchDraft] = useState(search)
-  const [openQuickMenuTaskId, setOpenQuickMenuTaskId] = useState<number | null>(null)
-  const [openColReorderMenu, setOpenColReorderMenu] = useState<BackendTaskStatus | null>(null)
+  const [openQuickMenu, setOpenQuickMenu] = useState<{
+    task: TaskDto
+    transitions: BackendTaskStatus[]
+    top: number
+    right: number
+    openUpward: boolean
+  } | null>(null)
+  const openQuickMenuTaskId = openQuickMenu?.task.id ?? null
   const filterAnchorRef = useRef<HTMLDivElement | null>(null)
   const filterTriggerRef = useRef<HTMLButtonElement | null>(null)
   const filterPopoverRef = useRef<HTMLDivElement | null>(null)
-  const colGripRefs = useRef<Partial<Record<BackendTaskStatus, HTMLButtonElement | null>>>({})
-  const columnOrderProjectRef = useRef<number>(project.id)
-  const draggingColumnRef = useRef<BackendTaskStatus | null>(null)
+  const cardOrderProjectRef = useRef<number>(project.id)
+  const cardDropTargetRef = useRef<{ taskId: number; position: 'before' | 'after'; status: BackendTaskStatus } | null>(null)
   const dragActive = useRef(false)
   const dragResetTimerRef = useRef<number | null>(null)
   const draggingTaskIdRef = useRef<number | null>(null)
   const toastTimerRef = useRef<number | null>(null)
   const searchDebounceRef = useRef<number | null>(null)
 
+  const updateCardDropTarget = (next: { taskId: number; position: 'before' | 'after'; status: BackendTaskStatus } | null) => {
+    const prev = cardDropTargetRef.current
+    if (
+      prev?.taskId === next?.taskId
+      && prev?.position === next?.position
+      && prev?.status === next?.status
+    ) {
+      return
+    }
+    cardDropTargetRef.current = next
+    setCardDropTarget(next)
+  }
+
   const resetAllDragState = () => {
     draggingTaskIdRef.current = null
-    draggingColumnRef.current = null
     setDraggingTaskId(null)
-    setDraggingColumn(null)
     setDragOverColumn(null)
-    setDragOverColumnOrder(null)
+    updateCardDropTarget(null)
     clearDragActiveSoon()
   }
 
   useEffect(() => {
     setExpandedColumns({})
-    setOpenColReorderMenu(null)
-    if (columnOrderProjectRef.current !== project.id) {
-      columnOrderProjectRef.current = project.id
-      setColumnOrder(readStoredColumnOrder(project.id))
+    setOpenQuickMenu(null)
+    if (cardOrderProjectRef.current !== project.id) {
+      cardOrderProjectRef.current = project.id
+      setCardOrder(readStoredCardOrder(project.id))
     }
     draggingTaskIdRef.current = null
-    draggingColumnRef.current = null
+    cardDropTargetRef.current = null
     setDraggingTaskId(null)
-    setDraggingColumn(null)
     setDragOverColumn(null)
-    setDragOverColumnOrder(null)
+    setCardDropTarget(null)
   }, [project.id])
 
   useEffect(() => {
@@ -372,8 +388,7 @@ export function TaskBoardPage() {
   const setView = (nextView: TaskViewMode) => {
     cancelPendingSearch()
     setFilterPopoverOpen(false)
-    setOpenColReorderMenu(null)
-    setOpenQuickMenuTaskId(null)
+    setOpenQuickMenu(null)
     resetAllDragState()
     setParams((prev) => {
       const next = new URLSearchParams(prev)
@@ -386,8 +401,7 @@ export function TaskBoardPage() {
 
   const openTaskDetail = (id: number) => {
     cancelPendingSearch()
-    setOpenQuickMenuTaskId(null)
-    setOpenColReorderMenu(null)
+    setOpenQuickMenu(null)
     setParams((prev) => {
       const next = new URLSearchParams(prev)
       next.set('taskDetail', String(id))
@@ -444,7 +458,11 @@ export function TaskBoardPage() {
   const [draggingTaskId, setDraggingTaskId] = useState<number | null>(null)
   const [dragOverColumn, setDragOverColumn] = useState<BackendTaskStatus | null>(null)
   const [toast, setToast] = useState<BoardToast | null>(null)
-  const [pendingTransition, setPendingTransition] = useState<{ task: TaskDto; targetStatus: BackendTaskStatus } | null>(null)
+  const [pendingTransition, setPendingTransition] = useState<{
+    task: TaskDto
+    targetStatus: BackendTaskStatus
+    placement?: { targetTaskId: number; position: 'before' | 'after'; colTaskIds: number[] }
+  } | null>(null)
   const [transitionReason, setTransitionReason] = useState('')
   const [transitionError, setTransitionError] = useState('')
   const savingTaskIdsRef = useRef<Set<number>>(new Set())
@@ -476,11 +494,10 @@ export function TaskBoardPage() {
   useEffect(() => {
     const handleGlobalDragCleanup = () => {
       draggingTaskIdRef.current = null
-      draggingColumnRef.current = null
+      cardDropTargetRef.current = null
       setDraggingTaskId(null)
-      setDraggingColumn(null)
       setDragOverColumn(null)
-      setDragOverColumnOrder(null)
+      setCardDropTarget(null)
       clearDragActiveSoon()
     }
     window.addEventListener('dragend', handleGlobalDragCleanup)
@@ -496,42 +513,30 @@ export function TaskBoardPage() {
   }, [])
 
   useEffect(() => {
-    if (openColReorderMenu === null) return
-    const handleOutside = (event: MouseEvent) => {
-      if (!(event.target as HTMLElement | null)?.closest('[data-col-reorder-root]')) {
-        setOpenColReorderMenu(null)
-      }
-    }
-    const handleEsc = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        const colToFocus = openColReorderMenu
-        setOpenColReorderMenu(null)
-        window.requestAnimationFrame(() => colGripRefs.current[colToFocus]?.focus())
-      }
-    }
-    document.addEventListener('mousedown', handleOutside)
-    document.addEventListener('keydown', handleEsc)
-    return () => {
-      document.removeEventListener('mousedown', handleOutside)
-      document.removeEventListener('keydown', handleEsc)
-    }
-  }, [openColReorderMenu])
-
-  useEffect(() => {
     if (openQuickMenuTaskId === null) return
     const handleOutside = (event: MouseEvent) => {
       if (!(event.target as HTMLElement | null)?.closest('[data-quick-move-root]')) {
-        setOpenQuickMenuTaskId(null)
+        setOpenQuickMenu(null)
       }
     }
     const handleEsc = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpenQuickMenuTaskId(null)
+      if (event.key === 'Escape') setOpenQuickMenu(null)
+    }
+    const handleScrollOrResize = (event: Event) => {
+      if (event.type === 'scroll' && (event.target as HTMLElement | null)?.closest?.('[data-quick-move-root]')) {
+        return
+      }
+      setOpenQuickMenu(null)
     }
     document.addEventListener('mousedown', handleOutside)
     document.addEventListener('keydown', handleEsc)
+    window.addEventListener('resize', handleScrollOrResize)
+    window.addEventListener('scroll', handleScrollOrResize, true)
     return () => {
       document.removeEventListener('mousedown', handleOutside)
       document.removeEventListener('keydown', handleEsc)
+      window.removeEventListener('resize', handleScrollOrResize)
+      window.removeEventListener('scroll', handleScrollOrResize, true)
     }
   }, [openQuickMenuTaskId])
 
@@ -547,7 +552,12 @@ export function TaskBoardPage() {
     return Array.from(counts.entries()).map(([s, count]) => ({ status: s, count }))
   }
 
-  const performTaskStatusTransition = async (currentTask: TaskDto, targetStatus: BackendTaskStatus, reason: string | null) => {
+  const performTaskStatusTransition = async (
+    currentTask: TaskDto,
+    targetStatus: BackendTaskStatus,
+    reason: string | null,
+    placement?: { targetTaskId: number; position: 'before' | 'after'; colTaskIds: number[] },
+  ) => {
     const token = currentTask.concurrencyToken
     if (!token || savingTaskIdsRef.current.has(currentTask.id)) return
 
@@ -555,12 +565,16 @@ export function TaskBoardPage() {
     setSavingTaskIds(new Set(savingTaskIdsRef.current))
     const previousTask = currentTask
     const previousSummary = boardSummary
+    const previousCardOrder = cardOrder
 
     // Optimistically move card immediately so Kanban never flashes or reloads state.
     setData(prev => prev
       ? { ...prev, items: prev.items.map(t => (t.id === currentTask.id ? { ...t, status: targetStatus } : t)) }
       : prev)
     setBoardSummary(prev => updateSummaryOptimistically(prev, currentTask.status, targetStatus))
+    if (placement) {
+      placeCardInTargetColumn(targetStatus, placement.colTaskIds, currentTask.id, placement.targetTaskId, placement.position)
+    }
     // Keep target lane expanded if the moved task would otherwise fall below the 12-card cap.
     setExpandedColumns(prev => (prev[targetStatus] ? prev : { ...prev, [targetStatus]: true }))
     showToast({ message: 'Đang cập nhật trạng thái công việc…', tone: 'info' }, 0)
@@ -593,6 +607,10 @@ export function TaskBoardPage() {
         ? { ...prev, items: prev.items.map(t => (t.id === currentTask.id ? previousTask : t)) }
         : prev)
       setBoardSummary(previousSummary)
+      if (placement) {
+        setCardOrder(previousCardOrder)
+        writeStoredCardOrder(project.id, previousCardOrder)
+      }
       const msg = executionError(err, 'cập nhật trạng thái')
       setTransitionError(msg)
       showToast({ message: msg, tone: 'error' }, 5000)
@@ -602,8 +620,12 @@ export function TaskBoardPage() {
     }
   }
 
-  const initiateStatusTransition = (currentTask: TaskDto, targetStatus: BackendTaskStatus) => {
-    setOpenQuickMenuTaskId(null)
+  const initiateStatusTransition = (
+    currentTask: TaskDto,
+    targetStatus: BackendTaskStatus,
+    placement?: { targetTaskId: number; position: 'before' | 'after'; colTaskIds: number[] },
+  ) => {
+    setOpenQuickMenu(null)
     if (access.readOnly || savingTaskIdsRef.current.has(currentTask.id)) return
     const token = currentTask.concurrencyToken
     if (!token || currentTask.status === targetStatus) return
@@ -650,79 +672,124 @@ export function TaskBoardPage() {
     }
 
     if (targetStatus === 'BLOCKED' || currentTask.status === 'DONE' || currentTask.status === 'CANCELLED') {
-      setPendingTransition({ task: currentTask, targetStatus })
+      setPendingTransition({ task: currentTask, targetStatus, placement })
       setTransitionReason('')
       setTransitionError('')
       return
     }
 
-    void performTaskStatusTransition(currentTask, targetStatus, null)
+    void performTaskStatusTransition(currentTask, targetStatus, null, placement)
   }
 
-  const resolveDraggedColumn = (event?: React.DragEvent): BackendTaskStatus | null => {
-    const localCol = draggingColumnRef.current
-    if (!localCol || !visibleBoardStatuses.includes(localCol)) return null
-    const types = event?.dataTransfer?.types
-    if (types && !Array.from(types).includes(COLUMN_DND_MIME)) return null
-    return localCol
+  const reorderCardInColumn = (
+    colStatus: BackendTaskStatus,
+    colTaskIds: number[],
+    sourceTaskId: number,
+    targetTaskId: number,
+    position: 'before' | 'after',
+  ) => {
+    if (sourceTaskId === targetTaskId) return
+    const baseIds = [...colTaskIds]
+    if (!baseIds.includes(sourceTaskId) || !baseIds.includes(targetTaskId)) return
+    const withoutSource = baseIds.filter(id => id !== sourceTaskId)
+    const targetIdx = withoutSource.indexOf(targetTaskId)
+    if (targetIdx === -1) return
+    const insertIdx = position === 'after' ? targetIdx + 1 : targetIdx
+    withoutSource.splice(insertIdx, 0, sourceTaskId)
+    if (withoutSource.every((id, idx) => id === baseIds[idx])) return
+
+    if (sortBy !== 'default') setSortBy('default')
+    setCardOrder(prev => {
+      const next: CardOrderMap = { ...prev, [colStatus]: withoutSource }
+      writeStoredCardOrder(project.id, next)
+      return next
+    })
+    setBoardAnnouncement(`Đã cập nhật thứ tự công việc trong cột ${taskStatusLabel(colStatus)}.`)
   }
 
-  const reorderColumns = (sourceCol: BackendTaskStatus, targetCol: BackendTaskStatus) => {
-    if (!visibleBoardStatuses.includes(sourceCol) || !visibleBoardStatuses.includes(targetCol)) return
-    const next = moveColumnInOrder(columnOrder, sourceCol, targetCol)
-    if (next === columnOrder) return
-    setColumnOrder(next)
-    writeStoredColumnOrder(project.id, next)
-    const nextVisible = showCancelledColumn || status === 'CANCELLED'
-      ? next
-      : next.filter(col => col !== 'CANCELLED')
-    const pos = nextVisible.indexOf(sourceCol) + 1
-    if (pos > 0) {
-      setColumnAnnouncement(`Đã chuyển cột ${taskStatusLabel(sourceCol)} sang vị trí ${pos}/${nextVisible.length}.`)
-    }
-  }
-
-  const resetColumnOrder = (focusTarget: 'toolbar' | 'popover' | BackendTaskStatus = 'toolbar') => {
-    const defaultOrder = [...statuses]
-    setColumnOrder(defaultOrder)
-    writeStoredColumnOrder(project.id, defaultOrder)
-    setColumnAnnouncement('Đã đặt lại thứ tự cột mặc định.')
-    showToast({ message: 'Đã đặt lại thứ tự cột mặc định.', tone: 'info' }, 2600)
-    window.requestAnimationFrame(() => {
-      if (focusTarget === 'toolbar') {
-        filterTriggerRef.current?.focus()
-      } else if (focusTarget === 'popover') {
-        const popover = filterPopoverRef.current
-        const firstEnabled = popover?.querySelector<HTMLElement>('button:not([disabled])')
-        ;(firstEnabled ?? popover)?.focus()
-      } else {
-        colGripRefs.current[focusTarget]?.focus()
-      }
+  const placeCardInTargetColumn = (
+    targetStatus: BackendTaskStatus,
+    targetColTaskIds: number[],
+    movedTaskId: number,
+    targetTaskId: number,
+    position: 'before' | 'after',
+  ) => {
+    const withoutMoved = targetColTaskIds.filter(id => id !== movedTaskId)
+    const targetIdx = withoutMoved.indexOf(targetTaskId)
+    if (targetIdx === -1) return
+    const insertIdx = position === 'after' ? targetIdx + 1 : targetIdx
+    withoutMoved.splice(insertIdx, 0, movedTaskId)
+    if (sortBy !== 'default') setSortBy('default')
+    setCardOrder(prev => {
+      const next: CardOrderMap = { ...prev, [targetStatus]: withoutMoved }
+      writeStoredCardOrder(project.id, next)
+      return next
     })
   }
 
-  const handleColumnDrop = (sourceCol: BackendTaskStatus, targetCol: BackendTaskStatus) => {
-    draggingColumnRef.current = null
-    setDraggingColumn(null)
-    setDragOverColumnOrder(null)
-    if (sourceCol === targetCol) return
-    reorderColumns(sourceCol, targetCol)
-  }
-
-  const handleDropOnColumn = (targetStatus: BackendTaskStatus, event?: React.DragEvent) => {
-    setDragOverColumn(null)
-    if (hasDataTransferMime(event, COLUMN_DND_MIME) && !hasDataTransferMime(event, TASK_DND_MIME)) {
-      return
-    }
+  const resolveDraggedTaskId = (event?: React.DragEvent): number | null => {
     const transferredRaw = event?.dataTransfer?.getData?.(TASK_DND_MIME) || event?.dataTransfer?.getData?.('text/plain')
     const transferredId = transferredRaw ? Number(transferredRaw) : NaN
-    const resolvedTaskId = draggingTaskIdRef.current ?? (Number.isSafeInteger(transferredId) && transferredId > 0 ? transferredId : null)
-    draggingTaskIdRef.current = null
-    setDraggingTaskId(null)
-    clearDragActiveSoon()
-    if (access.readOnly || !resolvedTaskId || !data) return
+    return draggingTaskIdRef.current ?? (Number.isSafeInteger(transferredId) && transferredId > 0 ? transferredId : null)
+  }
+
+  const handleDropOnCard = (
+    targetStatus: BackendTaskStatus,
+    targetTaskId: number,
+    targetColTaskIds: number[],
+    event: React.DragEvent<HTMLLIElement>,
+  ) => {
+    event.preventDefault()
+    event.stopPropagation()
+    const resolvedTaskId = resolveDraggedTaskId(event)
+    const activeTarget = cardDropTargetRef.current
+    const rect = event.currentTarget.getBoundingClientRect()
+    const fallbackPosition: 'before' | 'after' = rect.height > 0 && event.clientY > rect.top + rect.height / 2 ? 'after' : 'before'
+    const dropPosition: 'before' | 'after' = activeTarget?.taskId === targetTaskId ? activeTarget.position : fallbackPosition
+    resetAllDragState()
+
+    if (!resolvedTaskId || !data) return
     const currentTask = data.items.find(t => t.id === resolvedTaskId)
     if (!currentTask) return
+
+    if (currentTask.status === targetStatus) {
+      reorderCardInColumn(targetStatus, targetColTaskIds, currentTask.id, targetTaskId, dropPosition)
+      return
+    }
+
+    if (access.readOnly) {
+      showToast({ message: readOnlyLockReason(project.status, access.actor), tone: 'warning' }, 5500)
+      return
+    }
+
+    initiateStatusTransition(currentTask, targetStatus, {
+      targetTaskId,
+      position: dropPosition,
+      colTaskIds: targetColTaskIds,
+    })
+  }
+
+  const handleDropOnColumn = (targetStatus: BackendTaskStatus, targetColTaskIds: number[], event?: React.DragEvent) => {
+    const activeTarget = cardDropTargetRef.current
+    const resolvedTaskId = resolveDraggedTaskId(event)
+    resetAllDragState()
+
+    if (!resolvedTaskId || !data) return
+    const currentTask = data.items.find(t => t.id === resolvedTaskId)
+    if (!currentTask) return
+
+    if (currentTask.status === targetStatus) {
+      if (activeTarget && activeTarget.status === targetStatus && activeTarget.taskId !== currentTask.id) {
+        reorderCardInColumn(targetStatus, targetColTaskIds, currentTask.id, activeTarget.taskId, activeTarget.position)
+      }
+      return
+    }
+
+    if (access.readOnly) {
+      showToast({ message: readOnlyLockReason(project.status, access.actor), tone: 'warning' }, 5500)
+      return
+    }
+
     initiateStatusTransition(currentTask, targetStatus)
   }
 
@@ -977,35 +1044,19 @@ export function TaskBoardPage() {
 
   const visibleBoardStatuses = useMemo<BackendTaskStatus[]>(() => (
     showCancelledColumn || status === 'CANCELLED'
-      ? columnOrder
-      : columnOrder.filter(col => col !== 'CANCELLED')
-  ), [columnOrder, showCancelledColumn, status])
-
-  const isCustomColumnOrder = useMemo(
-    () => columnOrder.some((col, idx) => col !== statuses[idx]),
-    [columnOrder],
-  )
-
-  const moveColumnByStep = (col: BackendTaskStatus, delta: -1 | 1) => {
-    const currentVisibleIndex = visibleBoardStatuses.indexOf(col)
-    const targetVisibleIndex = currentVisibleIndex + delta
-    if (currentVisibleIndex === -1 || targetVisibleIndex < 0 || targetVisibleIndex >= visibleBoardStatuses.length) return
-    const targetCol = visibleBoardStatuses[targetVisibleIndex]
-    reorderColumns(col, targetCol)
-    window.requestAnimationFrame(() => {
-      colGripRefs.current[col]?.focus()
-    })
-  }
+      ? statuses
+      : primaryBoardStatuses
+  ), [showCancelledColumn, status])
 
   const draggingTask = useMemo(
     () => (draggingTaskId && data ? data.items.find(t => t.id === draggingTaskId) ?? null : null),
     [draggingTaskId, data],
   )
   const allowedDropTargets = useMemo<Set<BackendTaskStatus>>(() => {
-    if (!draggingTask) return new Set()
+    if (!draggingTask || access.readOnly) return new Set()
     const raw = taskTransitions[draggingTask.status] ?? []
     return new Set(canApproveDone ? raw : raw.filter(next => next !== 'DONE'))
-  }, [draggingTask, canApproveDone])
+  }, [draggingTask, canApproveDone, access.readOnly])
 
   const initialLoading = loading && !data
   const isBoardRendered = view === 'board' && !initialLoading && !(error && !data) && Boolean(data) && sortedItems.length > 0
@@ -1013,26 +1064,14 @@ export function TaskBoardPage() {
   useEffect(() => {
     if (!isBoardRendered) {
       draggingTaskIdRef.current = null
-      draggingColumnRef.current = null
+      cardDropTargetRef.current = null
       setDraggingTaskId(null)
-      setDraggingColumn(null)
       setDragOverColumn(null)
-      setDragOverColumnOrder(null)
-      setOpenColReorderMenu(null)
+      setCardDropTarget(null)
+      setOpenQuickMenu(null)
       clearDragActiveSoon()
     }
   }, [isBoardRendered])
-
-  useEffect(() => {
-    if (draggingColumn && !visibleBoardStatuses.includes(draggingColumn)) {
-      draggingColumnRef.current = null
-      setDraggingColumn(null)
-      setDragOverColumnOrder(null)
-    }
-    if (openColReorderMenu && !visibleBoardStatuses.includes(openColReorderMenu)) {
-      setOpenColReorderMenu(null)
-    }
-  }, [draggingColumn, openColReorderMenu, visibleBoardStatuses])
   const trimmedTransitionReason = transitionReason.trim()
   const blockerReasonRemaining = pendingTransition?.targetStatus === 'BLOCKED'
     ? Math.max(0, 15 - trimmedTransitionReason.length)
@@ -1090,6 +1129,19 @@ export function TaskBoardPage() {
                 </>
               )}
             </span>
+          )}
+
+          {!canCreate && access.readOnly && (
+            <InstantTooltip content={readOnlyLockReason(project.status, access.actor)}>
+              <button
+                type="button"
+                className="tb-readonly-tag"
+                onClick={() => showToast({ message: readOnlyLockReason(project.status, access.actor), tone: 'warning' }, 5500)}
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">lock</span>
+                <span>Chỉ xem</span>
+              </button>
+            </InstantTooltip>
           )}
 
           <div className="tb-view-switcher" role="group" aria-label="Cách hiển thị">
@@ -1364,44 +1416,23 @@ export function TaskBoardPage() {
                       </button>
 
                       {view === 'board' && (
-                        <>
-                          <button
-                            type="button"
-                            className="tb-pop-toggle"
-                            aria-label={showCancelledColumn || status === 'CANCELLED' ? 'Ẩn việc đã hủy' : `Hiện việc đã hủy (${cancelledCount})`}
-                            aria-pressed={showCancelledColumn || status === 'CANCELLED'}
-                            onClick={() => setShowCancelledColumn(prev => !prev)}
-                          >
-                            <span className="material-symbols-outlined" aria-hidden="true">
-                              {showCancelledColumn || status === 'CANCELLED' ? 'visibility_off' : 'visibility'}
-                            </span>
-                            <span>Hiện cột Đã hủy ({cancelledCount})</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            className="tb-pop-toggle"
-                            disabled={!isCustomColumnOrder}
-                            onClick={() => resetColumnOrder('popover')}
-                          >
-                            <span className="material-symbols-outlined" aria-hidden="true">restart_alt</span>
-                            <span>Đặt lại thứ tự cột</span>
-                          </button>
-                        </>
+                        <button
+                          type="button"
+                          className="tb-pop-toggle"
+                          aria-label={showCancelledColumn || status === 'CANCELLED' ? 'Ẩn việc đã hủy' : `Hiện việc đã hủy (${cancelledCount})`}
+                          aria-pressed={showCancelledColumn || status === 'CANCELLED'}
+                          onClick={() => setShowCancelledColumn(prev => !prev)}
+                        >
+                          <span className="material-symbols-outlined" aria-hidden="true">
+                            {showCancelledColumn || status === 'CANCELLED' ? 'visibility_off' : 'visibility'}
+                          </span>
+                          <span>Hiện cột Đã hủy ({cancelledCount})</span>
+                        </button>
                       )}
                     </div>
                   </div>
                 )}
               </div>
-
-              {view === 'board' && isCustomColumnOrder && (
-                <IconActionButton
-                  bordered
-                  icon="restart_alt"
-                  label="Khôi phục thứ tự cột mặc định"
-                  onClick={() => resetColumnOrder('toolbar')}
-                />
-              )}
             </>
           )}
 
@@ -1423,14 +1454,6 @@ export function TaskBoardPage() {
                   onClick={() => updateParam('status', status === 'BLOCKED' ? '' : 'BLOCKED')}
                 />
               )}
-              <IconActionButton
-                bordered
-                icon="refresh"
-                label="Tải lại"
-                loading={loading && Boolean(data)}
-                disabled={loading}
-                onClick={refreshAll}
-              />
               {canCreate && (
                 <button
                   ref={createRef}
@@ -1442,6 +1465,14 @@ export function TaskBoardPage() {
                   <span>Tạo công việc</span>
                 </button>
               )}
+              <IconActionButton
+                bordered
+                icon="refresh"
+                label="Làm mới"
+                loading={loading && Boolean(data)}
+                disabled={loading}
+                onClick={refreshAll}
+              />
             </section>
           ) : (
             <div className="tb-action-cluster">
@@ -1463,15 +1494,7 @@ export function TaskBoardPage() {
                   onClick={() => updateParam('status', status === 'BLOCKED' ? '' : 'BLOCKED')}
                 />
               )}
-              <IconActionButton
-                bordered
-                icon="refresh"
-                label="Tải lại"
-                loading={loading && Boolean(data)}
-                disabled={loading}
-                onClick={refreshAll}
-              />
-              {canCreate ? (
+              {canCreate && (
                 <button
                   ref={createRef}
                   type="button"
@@ -1481,19 +1504,15 @@ export function TaskBoardPage() {
                   <span className="material-symbols-outlined" aria-hidden="true">add</span>
                   <span>Tạo công việc</span>
                 </button>
-              ) : access.readOnly ? (
-                <InstantTooltip content={readOnlyLockReason(project.status, access.actor)}>
-                  <button
-                    type="button"
-                    className="tb-readonly-tag"
-                    title={readOnlyLockReason(project.status, access.actor)}
-                    onClick={() => showToast({ message: readOnlyLockReason(project.status, access.actor), tone: 'info' }, 5500)}
-                  >
-                    <span className="material-symbols-outlined" aria-hidden="true">lock</span>
-                    <span>Chỉ xem</span>
-                  </button>
-                </InstantTooltip>
-              ) : null}
+              )}
+              <IconActionButton
+                bordered
+                icon="refresh"
+                label="Làm mới"
+                loading={loading && Boolean(data)}
+                disabled={loading}
+                onClick={refreshAll}
+              />
             </div>
           )}
         </div>
@@ -1578,14 +1597,18 @@ export function TaskBoardPage() {
               <>
                 {view === 'board' ? (
                   <>
-                    <span className="sr-only" role="status" aria-live="polite">{columnAnnouncement}</span>
+                    <span className="sr-only" role="status" aria-live="polite">{boardAnnouncement}</span>
                     <section
-                      className={`task-board-scroll ${visibleBoardStatuses.length === 6 ? 'task-board-scroll--6' : 'task-board-scroll--5'} ${draggingTask ? 'is-board-dragging' : ''} ${draggingColumn ? 'is-board-col-dragging' : ''}`}
+                      className={`task-board-scroll ${visibleBoardStatuses.length === 6 ? 'task-board-scroll--6' : 'task-board-scroll--5'} ${draggingTask ? 'is-board-dragging' : ''}`}
                       aria-label="Bảng Kanban công việc"
                       tabIndex={0}
                     >
-                      {visibleBoardStatuses.map((value, colIndex) => {
-                        const colTasks = sortedItems.filter(task => task.status === value)
+                      {visibleBoardStatuses.map((value) => {
+                        const rawColTasks = sortedItems.filter(task => task.status === value)
+                        const colTasks = sortBy === 'default'
+                          ? applyColumnCardOrder(rawColTasks, cardOrder[value])
+                          : rawColTasks
+                        const colTaskIds = colTasks.map(task => task.id)
                         const isExpanded = Boolean(expandedColumns[value])
                         const visibleTasks = isExpanded || colTasks.length <= COLUMN_DEFAULT_LIMIT
                           ? colTasks
@@ -1593,25 +1616,19 @@ export function TaskBoardPage() {
                         const hiddenCount = colTasks.length - visibleTasks.length
 
                         const isSourceCol = Boolean(draggingTask && draggingTask.status === value)
-                        const isAllowedTarget = Boolean(draggingTask && !isSourceCol && allowedDropTargets.has(value))
-                        const isBlockedTarget = Boolean(draggingTask && !isSourceCol && !allowedDropTargets.has(value))
+                        const isAllowedTarget = Boolean(draggingTask && !access.readOnly && !isSourceCol && allowedDropTargets.has(value))
+                        const isBlockedTarget = Boolean(draggingTask && !access.readOnly && !isSourceCol && !allowedDropTargets.has(value))
+                        const isReadOnlyTarget = Boolean(draggingTask && access.readOnly && !isSourceCol)
                         const isOver = dragOverColumn === value && !isSourceCol
-                        const isDraggingThisCol = draggingColumn === value
-                        const isColDropTarget = dragOverColumnOrder === value && draggingColumn !== value
-                        const draggingColIndex = draggingColumn ? visibleBoardStatuses.indexOf(draggingColumn) : -1
-                        const isColDropBefore = isColDropTarget && draggingColIndex !== -1 && draggingColIndex > colIndex
-                        const isColDropAfter = isColDropTarget && draggingColIndex !== -1 && draggingColIndex < colIndex
                         const columnClasses = [
                           'task-board-column',
                           value === 'IN_PROGRESS' ? 'task-board-column--in-progress' : '',
+                          isSourceCol ? 'is-reorder-lane' : '',
                           isAllowedTarget ? 'is-drop-allowed' : '',
                           isBlockedTarget ? 'is-drop-blocked' : '',
                           isOver && isAllowedTarget ? 'is-drag-over' : '',
                           isOver && isBlockedTarget ? 'is-drag-over-blocked' : '',
-                          isDraggingThisCol ? 'is-col-dragging' : '',
-                          isColDropTarget ? 'is-col-drop-target' : '',
-                          isColDropBefore ? 'is-col-drop-before' : '',
-                          isColDropAfter ? 'is-col-drop-after' : '',
+                          isOver && isReadOnlyTarget ? 'is-drag-over-readonly' : '',
                         ].filter(Boolean).join(' ')
 
                         return (
@@ -1621,19 +1638,6 @@ export function TaskBoardPage() {
                             key={value}
                             aria-label={taskStatusLabel(value)}
                             onDragOver={e => {
-                              const activeLocalCol = draggingColumnRef.current
-                              if (activeLocalCol && visibleBoardStatuses.includes(activeLocalCol)) {
-                                e.preventDefault()
-                                const sameCol = activeLocalCol === value
-                                if (e.dataTransfer) e.dataTransfer.dropEffect = sameCol ? 'none' : 'move'
-                                if (dragOverColumn !== null) setDragOverColumn(null)
-                                const nextTarget = sameCol ? null : value
-                                if (dragOverColumnOrder !== nextTarget) setDragOverColumnOrder(nextTarget)
-                                return
-                              }
-                              if (hasDataTransferMime(e, COLUMN_DND_MIME)) {
-                                return
-                              }
                               const isTaskDrag = Boolean(
                                 draggingTaskIdRef.current !== null ||
                                 hasDataTransferMime(e, TASK_DND_MIME) ||
@@ -1641,191 +1645,26 @@ export function TaskBoardPage() {
                               )
                               if (!isTaskDrag) return
                               e.preventDefault()
-                              if (e.dataTransfer) e.dataTransfer.dropEffect = isBlockedTarget ? 'none' : 'move'
-                              if (dragOverColumnOrder !== null) setDragOverColumnOrder(null)
+                              if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
                               if (dragOverColumn !== value) setDragOverColumn(value)
+                              if (!(e.target as HTMLElement | null)?.closest('.task-board-item')) {
+                                if (cardDropTargetRef.current?.status === value) {
+                                  updateCardDropTarget(null)
+                                }
+                              }
                             }}
                             onDragLeave={e => {
                               if (e.currentTarget.contains(e.relatedTarget as Node)) return
                               if (dragOverColumn === value) setDragOverColumn(null)
-                              if (dragOverColumnOrder === value) setDragOverColumnOrder(null)
+                              if (cardDropTargetRef.current?.status === value) updateCardDropTarget(null)
                             }}
                             onDrop={e => {
                               e.preventDefault()
-                              const draggedCol = resolveDraggedColumn(e)
-                              if (draggedCol) {
-                                handleColumnDrop(draggedCol, value)
-                                return
-                              }
-                              if (hasDataTransferMime(e, COLUMN_DND_MIME)) {
-                                draggingColumnRef.current = null
-                                setDraggingColumn(null)
-                                setDragOverColumnOrder(null)
-                                return
-                              }
-                              handleDropOnColumn(value, e)
+                              handleDropOnColumn(value, colTaskIds, e)
                             }}
                           >
-                            <header
-                              className="task-board-column-head"
-                              draggable={true}
-                              title="Kéo thả để sắp xếp lại thứ tự cột"
-                              onDragStart={e => {
-                                setOpenColReorderMenu(null)
-                                setOpenQuickMenuTaskId(null)
-                                draggingTaskIdRef.current = null
-                                setDraggingTaskId(null)
-                                setDragOverColumn(null)
-                                draggingColumnRef.current = value
-                                setDraggingColumn(value)
-                                e.dataTransfer?.setData?.(COLUMN_DND_MIME, value)
-                                if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
-                              }}
-                              onDragEnd={() => {
-                                draggingColumnRef.current = null
-                                setDraggingColumn(null)
-                                setDragOverColumnOrder(null)
-                              }}
-                            >
+                            <header className="task-board-column-head">
                               <div className="task-board-column-head__left">
-                                <div className="tb-col-reorder-wrap" data-col-reorder-root>
-                                  <button
-                                    ref={el => { colGripRefs.current[value] = el }}
-                                    type="button"
-                                    className="tb-col-drag-grip"
-                                    aria-label={`Sắp xếp cột ${taskStatusLabel(value)} (nhấn để mở tùy chọn hoặc dùng phím mũi tên trái/phải)`}
-                                    aria-expanded={openColReorderMenu === value}
-                                    aria-haspopup="menu"
-                                    title="Kéo thả, nhấn để mở tùy chọn di chuyển hoặc dùng phím mũi tên Trái/Phải"
-                                    onClick={e => {
-                                      e.stopPropagation()
-                                      setOpenQuickMenuTaskId(null)
-                                      setOpenColReorderMenu(prev => (prev === value ? null : value))
-                                    }}
-                                    onKeyDown={e => {
-                                      if (e.key === 'ArrowLeft') {
-                                        e.preventDefault()
-                                        setOpenColReorderMenu(null)
-                                        moveColumnByStep(value, -1)
-                                      } else if (e.key === 'ArrowRight') {
-                                        e.preventDefault()
-                                        setOpenColReorderMenu(null)
-                                        moveColumnByStep(value, 1)
-                                      } else if (e.key === 'Home') {
-                                        e.preventDefault()
-                                        setOpenColReorderMenu(null)
-                                        const first = visibleBoardStatuses[0]
-                                        if (first && first !== value) {
-                                          reorderColumns(value, first)
-                                          window.requestAnimationFrame(() => colGripRefs.current[value]?.focus())
-                                        }
-                                      } else if (e.key === 'End') {
-                                        e.preventDefault()
-                                        setOpenColReorderMenu(null)
-                                        const last = visibleBoardStatuses[visibleBoardStatuses.length - 1]
-                                        if (last && last !== value) {
-                                          reorderColumns(value, last)
-                                          window.requestAnimationFrame(() => colGripRefs.current[value]?.focus())
-                                        }
-                                      }
-                                    }}
-                                  >
-                                    <span className="material-symbols-outlined" aria-hidden="true">drag_indicator</span>
-                                  </button>
-                                  {openColReorderMenu === value && (
-                                    <div
-                                      className="tb-col-reorder-menu"
-                                      role="menu"
-                                      aria-label={`Di chuyển cột ${taskStatusLabel(value)}`}
-                                      draggable={false}
-                                      onDragStart={e => {
-                                        e.preventDefault()
-                                        e.stopPropagation()
-                                      }}
-                                    >
-                                      <p className="task-quick-move-heading">Vị trí cột</p>
-                                      <button
-                                        type="button"
-                                        role="menuitem"
-                                        className="task-quick-move-item"
-                                        disabled={colIndex === 0}
-                                        onClick={e => {
-                                          e.stopPropagation()
-                                          setOpenColReorderMenu(null)
-                                          moveColumnByStep(value, -1)
-                                        }}
-                                      >
-                                        <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                                        <span>Chuyển sang trái</span>
-                                      </button>
-                                      <button
-                                        type="button"
-                                        role="menuitem"
-                                        className="task-quick-move-item"
-                                        disabled={colIndex === visibleBoardStatuses.length - 1}
-                                        onClick={e => {
-                                          e.stopPropagation()
-                                          setOpenColReorderMenu(null)
-                                          moveColumnByStep(value, 1)
-                                        }}
-                                      >
-                                        <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
-                                        <span>Chuyển sang phải</span>
-                                      </button>
-                                      <button
-                                        type="button"
-                                        role="menuitem"
-                                        className="task-quick-move-item"
-                                        disabled={colIndex === 0}
-                                        onClick={e => {
-                                          e.stopPropagation()
-                                          setOpenColReorderMenu(null)
-                                          const first = visibleBoardStatuses[0]
-                                          if (first && first !== value) {
-                                            reorderColumns(value, first)
-                                            window.requestAnimationFrame(() => colGripRefs.current[value]?.focus())
-                                          }
-                                        }}
-                                      >
-                                        <span className="material-symbols-outlined" aria-hidden="true">first_page</span>
-                                        <span>Đưa lên đầu</span>
-                                      </button>
-                                      <button
-                                        type="button"
-                                        role="menuitem"
-                                        className="task-quick-move-item"
-                                        disabled={colIndex === visibleBoardStatuses.length - 1}
-                                        onClick={e => {
-                                          e.stopPropagation()
-                                          setOpenColReorderMenu(null)
-                                          const last = visibleBoardStatuses[visibleBoardStatuses.length - 1]
-                                          if (last && last !== value) {
-                                            reorderColumns(value, last)
-                                            window.requestAnimationFrame(() => colGripRefs.current[value]?.focus())
-                                          }
-                                        }}
-                                      >
-                                        <span className="material-symbols-outlined" aria-hidden="true">last_page</span>
-                                        <span>Đưa xuống cuối</span>
-                                      </button>
-                                      {isCustomColumnOrder && (
-                                        <button
-                                          type="button"
-                                          role="menuitem"
-                                          className="task-quick-move-item"
-                                          onClick={e => {
-                                            e.stopPropagation()
-                                            setOpenColReorderMenu(null)
-                                            resetColumnOrder(value)
-                                          }}
-                                        >
-                                          <span className="material-symbols-outlined" aria-hidden="true">restart_alt</span>
-                                          <span>Đặt lại mặc định</span>
-                                        </button>
-                                      )}
-                                    </div>
-                                  )}
-                                </div>
                                 <h2>
                                   <span
                                     className={`material-symbols-outlined tb-gh-status-icon tb-gh-status-icon--${value}`}
@@ -1858,16 +1697,24 @@ export function TaskBoardPage() {
                                 </div>
                               )}
 
+                              {isOver && isReadOnlyTarget && (
+                                <div className="task-board-dropzone-cue task-board-dropzone-cue--readonly" aria-hidden="true">
+                                  Chỉ xem — khóa chuyển sang cột khác
+                                </div>
+                              )}
+
                               <ul className="task-board-list">
                                 {visibleTasks.map(task => {
                                   const taskSaving = savingTaskIds.has(task.id)
-                                  const canDrag = !taskSaving && !access.readOnly
+                                  const canDrag = !taskSaving
                                   const taskOverdue = task.status !== 'DONE' && task.status !== 'CANCELLED' && isOverdue({ ...task, assignees: [] }, observedAt)
                                   const rawNextTransitions = taskTransitions[task.status] ?? []
                                   const nextTransitions = canApproveDone
                                     ? rawNextTransitions
                                     : rawNextTransitions.filter(nextStatus => nextStatus !== 'DONE')
                                   const isMenuOpen = openQuickMenuTaskId === task.id
+                                  const isDropBefore = cardDropTarget?.taskId === task.id && cardDropTarget.position === 'before'
+                                  const isDropAfter = cardDropTarget?.taskId === task.id && cardDropTarget.position === 'after'
                                   const parsedTitle = resolveTaskDisplayIdentity(task.title, task.taskCode, 'board')
                                   const priorityInfo = compactPriorityDisplay(task.priority)
                                   const highPriorityPill = priorityInfo && (priorityInfo.code === 'CRITICAL' || priorityInfo.code === 'HIGH')
@@ -1887,6 +1734,7 @@ export function TaskBoardPage() {
                                   return (
                                     <li
                                       key={task.id}
+                                      data-task-id={task.id}
                                       draggable={canDrag}
                                       onDragStart={e => {
                                         e.stopPropagation()
@@ -1895,27 +1743,49 @@ export function TaskBoardPage() {
                                           window.clearTimeout(dragResetTimerRef.current)
                                           dragResetTimerRef.current = null
                                         }
-                                        draggingColumnRef.current = null
-                                        setDraggingColumn(null)
-                                        setDragOverColumnOrder(null)
                                         e.dataTransfer?.setData?.(TASK_DND_MIME, String(task.id))
                                         e.dataTransfer?.setData?.('text/plain', String(task.id))
                                         if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
                                         dragActive.current = true
                                         draggingTaskIdRef.current = task.id
-                                        setOpenQuickMenuTaskId(null)
+                                        setOpenQuickMenu(null)
                                         setDraggingTaskId(task.id)
                                       }}
-                                      onDragEnd={() => {
-                                        draggingTaskIdRef.current = null
-                                        setDraggingTaskId(null)
-                                        setDragOverColumn(null)
-                                        clearDragActiveSoon()
+                                      onDragOver={e => {
+                                        const activeId = draggingTaskIdRef.current
+                                        const isTaskDrag = Boolean(
+                                          activeId !== null ||
+                                          hasDataTransferMime(e, TASK_DND_MIME) ||
+                                          !e.dataTransfer?.types,
+                                        )
+                                        if (!isTaskDrag) return
+                                        if (activeId === task.id) {
+                                          updateCardDropTarget(null)
+                                          return
+                                        }
+                                        e.preventDefault()
+                                        e.stopPropagation()
+                                        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
+                                        if (dragOverColumn !== value) setDragOverColumn(value)
+
+                                        const rect = e.currentTarget.getBoundingClientRect()
+                                        const position: 'before' | 'after' = rect.height > 0 && e.clientY > rect.top + rect.height / 2 ? 'after' : 'before'
+                                        const draggedItem = activeId && data ? data.items.find(t => t.id === activeId) ?? null : null
+                                        const isSameColumnDrag = !draggedItem || draggedItem.status === value
+                                        if (isSameColumnDrag || (!access.readOnly && allowedDropTargets.has(value))) {
+                                          updateCardDropTarget({ taskId: task.id, position, status: value })
+                                        } else {
+                                          updateCardDropTarget(null)
+                                        }
                                       }}
+                                      onDrop={e => handleDropOnCard(value, task.id, colTaskIds, e)}
+                                      onDragEnd={resetAllDragState}
                                       className={[
                                         'task-board-item',
                                         draggingTaskId === task.id ? 'is-card-dragging' : '',
                                         taskSaving ? 'is-card-saving' : '',
+                                        isDropBefore ? 'is-drop-before' : '',
+                                        isDropAfter ? 'is-drop-after' : '',
                                       ].filter(Boolean).join(' ')}
                                     >
                                       <div
@@ -2007,32 +1877,21 @@ export function TaskBoardPage() {
                                                   draggable={false}
                                                   onClick={e => {
                                                     e.stopPropagation()
-                                                    setOpenColReorderMenu(null)
-                                                    setOpenQuickMenuTaskId(isMenuOpen ? null : task.id)
+                                                    if (isMenuOpen) {
+                                                      setOpenQuickMenu(null)
+                                                      return
+                                                    }
+                                                    const rect = e.currentTarget.getBoundingClientRect()
+                                                    const estimatedMenuHeight = 42 + nextTransitions.length * 38
+                                                    const spaceBelow = window.innerHeight - rect.bottom
+                                                    const openUpward = spaceBelow < estimatedMenuHeight + 16 && rect.top > estimatedMenuHeight + 16
+                                                    const top = openUpward ? Math.max(12, rect.top - 4) : rect.bottom + 4
+                                                    const right = Math.max(12, window.innerWidth - rect.right)
+                                                    setOpenQuickMenu({ task, transitions: nextTransitions, top, right, openUpward })
                                                   }}
                                                 >
                                                   <ExIcon name="more_horiz" />
                                                 </button>
-                                                {isMenuOpen && (
-                                                  <div className="task-quick-move-menu" role="menu" aria-label={`Chuyển trạng thái cho ${task.title}`}>
-                                                    <p className="task-quick-move-heading">Chuyển sang</p>
-                                                    {nextTransitions.map(nextStatus => (
-                                                      <button
-                                                        key={nextStatus}
-                                                        type="button"
-                                                        role="menuitem"
-                                                        className="task-quick-move-item"
-                                                        onClick={e => {
-                                                          e.stopPropagation()
-                                                          initiateStatusTransition(task, nextStatus)
-                                                        }}
-                                                      >
-                                                        <span className={`task-board-status-dot task-board-status-dot--${nextStatus}`} aria-hidden="true" />
-                                                        <span>{taskStatusLabel(nextStatus)}</span>
-                                                      </button>
-                                                    ))}
-                                                  </div>
-                                                )}
                                               </div>
                                             ) : null}
                                           </div>
@@ -2211,6 +2070,34 @@ export function TaskBoardPage() {
         )}
       </section>
 
+      {openQuickMenu && createPortal(
+        <div
+          className={`task-quick-move-menu task-quick-move-menu--portal ${openQuickMenu.openUpward ? 'task-quick-move-menu--up' : ''}`}
+          role="menu"
+          data-quick-move-root
+          aria-label={`Chuyển trạng thái cho ${openQuickMenu.task.title}`}
+          style={{ top: openQuickMenu.top, right: openQuickMenu.right }}
+        >
+          <p className="task-quick-move-heading">Chuyển sang</p>
+          {openQuickMenu.transitions.map(nextStatus => (
+            <button
+              key={nextStatus}
+              type="button"
+              role="menuitem"
+              className="task-quick-move-item"
+              onClick={e => {
+                e.stopPropagation()
+                initiateStatusTransition(openQuickMenu.task, nextStatus)
+              }}
+            >
+              <span className={`task-board-status-dot task-board-status-dot--${nextStatus}`} aria-hidden="true" />
+              <span>{taskStatusLabel(nextStatus)}</span>
+            </button>
+          ))}
+        </div>,
+        document.body,
+      )}
+
       {toast && (
         <div className={`task-board-toast task-board-toast--${toast.tone}`} role="status" aria-live="polite">
           <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">
@@ -2280,7 +2167,12 @@ export function TaskBoardPage() {
                 return
               }
               setTransitionError('')
-              void performTaskStatusTransition(pendingTransition.task, pendingTransition.targetStatus, trimmedTransitionReason)
+              void performTaskStatusTransition(
+                pendingTransition.task,
+                pendingTransition.targetStatus,
+                trimmedTransitionReason,
+                pendingTransition.placement,
+              )
             }}
           >
             {pendingTransition.targetStatus === 'BLOCKED' && (

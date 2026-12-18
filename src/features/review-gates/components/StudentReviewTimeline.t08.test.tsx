@@ -767,4 +767,113 @@ describe('StudentReviewTimeline (T08 Stage Review Sessions, Leader INDIVIDUAL & 
     const revisionTab = screen.getByRole('tab', { name: /Cần chỉnh sửa/i })
     expect(revisionTab.textContent).toContain('1')
   })
+
+  it('renders fixed-column CSS Grid evidence list without nested card pills and normalizes lowercase dạt/dat verdicts (V9)', () => {
+    vi.mocked(stageReviewsApi.listStageReviewSessions).mockResolvedValue([])
+    vi.mocked(checklistsApi.getProjectGateChecklist).mockRejectedValue(new HttpError('Not published', 403))
+
+    const v9Timeline: StudentReviewTimelineDto = {
+      ...baseTimeline,
+      currentGateCode: 'G3',
+      gates: [
+        {
+          ...baseTimeline.gates[0],
+          code: 'G3',
+          title: 'Tiền bảo vệ & Kiểm định',
+          status: 'PASSED',
+          requirements: [
+            {
+              id: 'req-v9-1',
+              code: 'DELIVERY_MKT_SE_07',
+              title: 'Báo cáo kết quả chiến dịch và triển khai tích hợp',
+              type: 'FILE',
+              scope: 'COMMON',
+              isMandatory: true,
+              verificationStatus: 'ACCEPTED',
+              requiredReviewerCount: 2,
+              latestArtifact: {
+                version: 1,
+                filename: 'DELIVERY_MKT_SE_MKT_07.docx',
+                submittedAt: '2026-12-07T09:25:00Z',
+                submittedBy: '101',
+                submittedByName: 'Võ Văn Đông',
+                downloadUrl: '/api/v1/evidence/1',
+              },
+              reviewerFeedback: '[TS. Nguyễn Thu Trang] dạt | [TS. Vũ Đức Minh] dat',
+              verifications: [
+                {
+                  assignmentId: 1,
+                  reviewerId: 301,
+                  reviewerName: 'TS. Nguyễn Thu Trang',
+                  decision: 'ACCEPTED',
+                  feedback: 'dạt',
+                  verifiedAt: '2026-12-07T10:00:00Z',
+                },
+                {
+                  assignmentId: 2,
+                  reviewerId: 302,
+                  reviewerName: 'TS. Vũ Đức Minh',
+                  decision: 'ACCEPTED',
+                  feedback: 'dat',
+                  verifiedAt: '2026-12-07T10:05:00Z',
+                },
+              ],
+            },
+          ],
+          reviewerFeedbacks: [
+            {
+              reviewerId: 301,
+              reviewerName: 'TS. Nguyễn Thu Trang',
+              scope: 'COMMON',
+              decision: null,
+              notes: 'dạt',
+              roundNumber: 1,
+              decidedAt: '2026-12-07T10:10:00Z',
+            },
+          ],
+        },
+      ],
+    }
+
+    const { container } = render(
+      <MemoryRouter>
+        <StudentReviewTimeline
+          timeline={v9Timeline}
+          isLeader={false}
+          isAuthenticated
+          viewerRole="student"
+          currentUserId={101}
+          onSubmitRevision={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
+
+    // Fixed-column grid header with all 5 clear column titles (ZERO raw <table>)
+    expect(container.querySelector('table')).toBeNull()
+    const head = container.querySelector('.srt-evidence-head')
+    expect(head?.textContent).toContain('Hạng mục minh chứng')
+    expect(head?.textContent).toContain('Phạm vi')
+    expect(head?.textContent).toContain('Bản nộp mới nhất')
+    expect(head?.textContent).toContain('Thẩm định')
+    expect(head?.textContent).toContain('Thao tác')
+
+    // Zero nested gray artifact pill cards or nested green verdict chips
+    expect(container.querySelector('.srt-artifact-pill')).toBeNull()
+    expect(container.querySelector('.srt-verdict-chip')).toBeNull()
+
+    // Fixed columns exist inside the row
+    const row = screen.getByRole('listitem', { name: /Báo cáo kết quả chiến dịch/ })
+    expect(row.querySelector('.srt-ev-col--scope')?.textContent).toBe('Cả đồ án')
+    expect(row.querySelector('.srt-ev-col--artifact')?.textContent).toContain('DELIVERY_MKT_SE_MKT_07.docx')
+    expect(row.querySelector('.srt-ev-col--artifact')?.textContent).toContain('Võ Văn Đông')
+
+    // Accepted reviewer lines suppress redundant "dạt"/"dat" echoes cleanly
+    const verdictList = within(row).getByRole('list', { name: 'Nhận xét của từng phản biện' })
+    expect(within(verdictList).getAllByText('Đã duyệt')).toHaveLength(2)
+    expect(verdictList.textContent).not.toMatch(/dạt|\bdat\b/i)
+
+    // Standalone note "dạt" (when decision is omitted) normalizes cleanly to "Đạt"
+    const feedbackRegion = screen.getByRole('region', { name: /Phản hồi và nhận xét Chặng G3/ })
+    expect(within(feedbackRegion).getByText('Đạt')).toBeTruthy()
+  })
 })

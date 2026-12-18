@@ -82,15 +82,14 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  height: 30px;
-  min-height: 30px;
-  padding: 0 9px;
+  min-height: 32px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 8px;
   background-color: transparent;
   color: var(--color-ink-soft);
   font-size: var(--ws-meta-size);
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -105,8 +104,9 @@
 }
 
 .tb-view-tab[aria-pressed="true"] {
-  background-color: var(--color-card);
-  color: var(--color-ink);
+  background-color: var(--color-primary-subtle);
+  color: var(--color-primary);
+  font-weight: 600;
   box-shadow: var(--studio-shadow-pill);
 }
 
@@ -120,6 +120,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 6px;
   margin-left: auto;
   min-width: 0;
@@ -323,14 +324,14 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 30px;
-  padding: 4px 11px;
+  min-height: 32px;
+  padding: 0 12px;
   border: 0;
   border-radius: 8px;
   background-color: transparent;
   color: var(--color-ink-soft);
   font-size: var(--ws-meta-size);
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
   transition:
@@ -345,8 +346,9 @@
 }
 
 .tb-pop-segment[aria-pressed="true"] {
-  background-color: var(--color-card);
+  background-color: var(--color-primary-subtle);
   color: var(--color-primary);
+  font-weight: 600;
   box-shadow: var(--studio-shadow-pill);
 }
 
@@ -673,22 +675,28 @@
     opacity var(--ws-transition-fast);
 }
 
+.task-board-column.is-reorder-lane {
+  border-color: color-mix(in oklab, var(--color-primary) 34%, var(--studio-border-strong));
+  background-color: color-mix(in oklab, var(--color-primary-subtle) 32%, var(--studio-lane-bg));
+}
+
 .task-board-column.is-drop-allowed {
   border-style: dashed;
-  border-color: color-mix(in oklab, var(--color-primary) 48%, transparent);
-  background-color: color-mix(in oklab, var(--color-primary-subtle) 52%, var(--studio-lane-bg));
+  border-width: 1.5px;
+  border-color: color-mix(in oklab, var(--color-primary) 58%, transparent);
+  background-color: color-mix(in oklab, var(--color-primary-subtle) 60%, var(--studio-lane-bg));
 }
 
 .task-board-column.is-drag-over {
-  border-style: solid;
+  border-style: dashed;
+  border-width: 2px;
   border-color: var(--color-primary);
-  background-color: color-mix(in oklab, var(--color-primary-subtle) 85%, var(--color-card));
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 24%, transparent);
+  background-color: color-mix(in oklab, var(--color-primary-subtle) 90%, var(--color-card));
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 20%, transparent);
 }
 
 .task-board-column.is-drop-blocked {
-  opacity: 0.52;
-  cursor: not-allowed;
+  opacity: 0.56;
 }
 
 .task-board-column.is-drag-over-blocked {
@@ -697,33 +705,11 @@
   background-color: color-mix(in oklab, var(--color-status-error-bg) 60%, var(--studio-lane-bg));
 }
 
-.task-board-column.is-col-dragging {
-  opacity: 0.45;
+.task-board-column.is-drag-over-readonly {
   border-style: dashed;
-  border-color: color-mix(in oklab, var(--color-primary) 52%, var(--studio-border-strong));
-}
-
-.task-board-column.is-col-drop-target {
-  border-color: var(--color-primary);
-  background-color: color-mix(in oklab, var(--color-primary-subtle) 58%, var(--studio-lane-bg));
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 24%, transparent);
-}
-
-.task-board-column.is-col-drop-before {
-  box-shadow:
-    inset 3px 0 0 0 var(--color-primary),
-    0 0 0 1px color-mix(in oklab, var(--color-primary) 34%, transparent);
-}
-
-.task-board-column.is-col-drop-after {
-  box-shadow:
-    inset -3px 0 0 0 var(--color-primary),
-    0 0 0 1px color-mix(in oklab, var(--color-primary) 34%, transparent);
-}
-
-.task-board-scroll.is-board-col-dragging .task-board-card:hover {
-  border-color: var(--studio-border);
-  box-shadow: 0 1px 2px color-mix(in oklab, var(--color-brand-navy) 5%, transparent);
+  border-width: 1.5px;
+  border-color: var(--color-status-warning-border);
+  background-color: color-mix(in oklab, var(--color-status-warning-bg) 72%, var(--studio-lane-bg));
 }
 
 .task-board-column-head {
@@ -734,98 +720,18 @@
   justify-content: space-between;
   gap: 6px;
   flex-shrink: 0;
-  padding: 8px 10px 7px;
+  padding: 9px 11px 8px;
   border-bottom: 1px solid var(--studio-border);
   background-color: color-mix(in oklab, var(--studio-lane-bg) 72%, var(--color-card));
-  cursor: grab;
   user-select: none;
-}
-
-.task-board-column-head:active {
-  cursor: grabbing;
 }
 
 .task-board-column-head__left {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
   flex: 1 1 auto;
-}
-
-.tb-col-reorder-wrap {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-}
-
-.tb-col-drag-grip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 28px;
-  min-height: 28px;
-  margin-left: -6px;
-  padding: 0;
-  border: 0;
-  border-radius: 7px;
-  background-color: transparent;
-  color: var(--color-ink-muted);
-  cursor: grab;
-  flex-shrink: 0;
-  transition:
-    color var(--ws-transition-fast),
-    background-color var(--ws-transition-fast);
-}
-
-@media (pointer: coarse) {
-  .tb-col-drag-grip {
-    min-width: 36px;
-    min-height: 36px;
-  }
-}
-
-.tb-col-drag-grip .material-symbols-outlined {
-  font-size: 16px;
-}
-
-.task-board-column-head:hover .tb-col-drag-grip,
-.tb-col-drag-grip[aria-expanded="true"],
-.tb-col-drag-grip:focus-visible {
-  color: var(--color-ink);
-  background-color: color-mix(in oklab, var(--color-card) 82%, transparent);
-}
-
-.tb-col-drag-grip:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 1px;
-}
-
-.tb-col-drag-grip:active {
-  cursor: grabbing;
-}
-
-.tb-col-reorder-menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  z-index: 35;
-  min-width: 158px;
-  padding: 6px;
-  border-radius: 14px;
-  border: 1px solid var(--studio-border-strong);
-  background-color: var(--color-card);
-  box-shadow: 0 14px 32px -10px color-mix(in oklab, var(--color-brand-navy) 20%, transparent);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  cursor: default;
-}
-
-.tb-col-reorder-menu .material-symbols-outlined {
-  font-size: 16px;
-  flex-shrink: 0;
 }
 
 .task-board-column-head h2 {
@@ -977,15 +883,21 @@
 
 .task-board-dropzone-cue {
   margin-bottom: 10px;
-  padding: 12px 10px;
+  padding: 10px 10px;
   border-radius: 12px;
   border: 1.5px dashed var(--color-primary);
-  background-color: color-mix(in oklab, var(--color-primary-subtle) 78%, var(--color-card));
+  background-color: color-mix(in oklab, var(--color-primary-subtle) 82%, var(--color-card));
   color: var(--color-primary);
   font-size: var(--ws-meta-size);
   font-weight: 600;
   text-align: center;
   pointer-events: none;
+}
+
+.task-board-dropzone-cue--readonly {
+  border-color: var(--color-status-warning-border);
+  background-color: var(--color-status-warning-bg);
+  color: var(--color-status-warning-text);
 }
 
 .task-board-list {
@@ -997,11 +909,15 @@
   padding: 0;
 }
 
-@keyframes task-card-dragging-dim {
+@keyframes task-card-dragging-lift {
   to {
-    opacity: 0.35;
-    transform: scale(0.97);
+    opacity: 0.42;
+    transform: rotate(1.1deg) scale(0.985);
   }
+}
+
+.task-board-item {
+  position: relative;
 }
 
 .task-board-item[draggable="true"] {
@@ -1013,7 +929,35 @@
 }
 
 .task-board-item.is-card-dragging {
-  animation: task-card-dragging-dim 110ms ease 30ms forwards;
+  animation: task-card-dragging-lift 110ms ease 20ms forwards;
+}
+
+.task-board-item.is-card-dragging .task-board-card {
+  border-color: var(--color-primary);
+  box-shadow: 0 12px 24px -10px color-mix(in oklab, var(--color-primary) 34%, transparent);
+}
+
+/* Crisp 2px cobalt within-column / targeted card insertion bar */
+.task-board-item.is-drop-before::before,
+.task-board-item.is-drop-after::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  height: 2px;
+  border-radius: 9999px;
+  background-color: var(--color-primary);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-primary) 26%, transparent);
+  pointer-events: none;
+  z-index: 6;
+}
+
+.task-board-item.is-drop-before::before {
+  top: -5px;
+}
+
+.task-board-item.is-drop-after::after {
+  bottom: -5px;
 }
 
 .task-board-item.is-card-saving {
@@ -1060,12 +1004,16 @@
   font-size: 15px;
   margin-left: -4px;
   color: var(--color-ink-muted);
+  opacity: 0.36;
   flex-shrink: 0;
-  transition: color 140ms ease;
+  transition: color 140ms ease, opacity 140ms ease;
 }
 
-.task-board-card:hover .tb-gh-drag-grip {
+.task-board-card:hover .tb-gh-drag-grip,
+.task-board-card:focus-within .tb-gh-drag-grip,
+.task-board-item.is-card-dragging .tb-gh-drag-grip {
   color: var(--color-ink);
+  opacity: 1;
 }
 
 .tb-gh-title-wrap {
@@ -1360,8 +1308,8 @@
   position: absolute;
   top: calc(100% + 4px);
   right: 0;
-  z-index: 30;
-  min-width: 164px;
+  z-index: var(--z-index-drawer);
+  min-width: 168px;
   padding: 6px;
   border-radius: 14px;
   border: 1px solid var(--studio-border-strong);
@@ -1370,6 +1318,14 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+.task-quick-move-menu--portal {
+  position: fixed;
+}
+
+.task-quick-move-menu--up {
+  transform: translateY(-100%);
 }
 
 .task-quick-move-heading {
@@ -2173,9 +2129,9 @@
   .tb-active-chip,
   .tb-clear-all-btn,
   .task-board-column,
-  .tb-col-drag-grip,
   .tb-chip--overflow,
   .task-board-card,
+  .tb-gh-drag-grip,
   .task-card-star,
   .task-quick-move-trigger,
   .tb-lane-more-btn {

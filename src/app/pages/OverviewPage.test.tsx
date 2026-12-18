@@ -198,7 +198,7 @@ describe('OverviewPage (V5 Light-Mode Studio Fusion Home)', () => {
     )
     expect(dashboardApi.getStudentDashboard).toHaveBeenCalledWith(3)
     expect(screen.getByText('Hành trình đồ án 15 tuần')).toBeTruthy()
-    expect(screen.getByText('Đánh giá chéo & Chốt')).toBeTruthy()
+    expect(screen.getByText('Đánh giá chéo')).toBeTruthy()
     expect(screen.queryByText(/Mốc 4/)).toBeNull()
     // V6 Hero shows compact major tag instead of crowded multi-pill header dump
     const majorTag = screen.getByText('CNTT · Marketing')
@@ -207,11 +207,11 @@ describe('OverviewPage (V5 Light-Mode Studio Fusion Home)', () => {
     expect(screen.queryByText('PRJ-9')).toBeNull()
     expect(await screen.findByText('Bổ sung kiểm thử tích hợp trước Chặng 3')).toBeTruthy()
     expect(screen.getByText('1/2')).toBeTruthy()
-    // G1 is IN_REVIEW (not PASSED), so label must say "Tiến độ học vụ (G1)", NOT "Đạt Chặng G1"!
-    expect(screen.getByText('Tiến độ học vụ (G1)')).toBeTruthy()
+    // G1 is IN_REVIEW (not PASSED), so label must say "Tiến độ (G1)", NOT "Đạt Chặng G1"!
+    expect(screen.getByText('Tiến độ (G1)')).toBeTruthy()
     expect(screen.queryByText('Đạt Chặng G1')).toBeNull()
-    // T06: ACTIVE project at G1 must show "Đang ở: Chặng 1 & 2", NOT "Đang ở: Chặng 3"
-    expect(screen.getByText('Đang ở: Chặng 1 & 2')).toBeTruthy()
+    // T06: ACTIVE project at G1 must show "Đang ở: Chặng 1–2", NOT "Đang ở: Chặng 3"
+    expect(screen.getByText('Đang ở: Chặng 1–2')).toBeTruthy()
     expect(screen.queryByText('Đang ở: Chặng 3')).toBeNull()
     // Orphan unlabeled 14:41 timestamp must be gone
     expect(screen.queryByText('14:41')).toBeNull()
@@ -275,7 +275,7 @@ describe('OverviewPage (V5 Light-Mode Studio Fusion Home)', () => {
     expect(heroStrip.textContent).toContain('Chưa cập nhật biên nhận EduNext:')
     expect(heroStrip.textContent).toContain('Ghi nhận mã biên nhận nộp bài trên cổng EduNext')
     expect(screen.queryByText(/Nhắc nộp bài chính thức trên cổng EduNext/i)).toBeNull()
-    expect(screen.getByText('Đang ở: Nộp EduNext & FAP')).toBeTruthy()
+    expect(screen.getByText('Đang ở: Nộp cuối')).toBeTruthy()
   })
 
   it('shows view/coordination EduNext guidance instead of leader-only update CTA for non-leader members', async () => {
@@ -333,7 +333,7 @@ describe('OverviewPage (V5 Light-Mode Studio Fusion Home)', () => {
     expect(heroStrip.textContent).toContain('Nhắc Trưởng nhóm cập nhật mã biên nhận EduNext')
   })
 
-  it('splits 125+ char staging project titles into crisp 1-line H1 + 1-line subtitle with full tooltip', async () => {
+  it('splits 125+ char staging project titles into crisp 1-line H1 with full tooltip and keeps execution hero free of verbose subtitle clutter', async () => {
     const longTitle = 'GreenBite: Nền tảng thương mại điện tử kết nối nông sản sạch bền vững và tối ưu hóa chuỗi cung ứng xanh dành cho khu vực đô thị thông minh'
     aiApi.getProjectProgressAnalysis.mockRejectedValue(new Error('skip'))
     reviewGatesApi.getStudentReviewTimeline.mockRejectedValue(new Error('skip'))
@@ -380,7 +380,8 @@ describe('OverviewPage (V5 Light-Mode Studio Fusion Home)', () => {
 
     const heading = await screen.findByRole('heading', { level: 1, name: 'GreenBite' })
     expect(heading.getAttribute('title')).toBe(longTitle)
-    expect(screen.getByText(/Nền tảng thương mại điện tử kết nối nông sản sạch/)).toBeTruthy()
+    // V9 decluttered execution hero hides long truncated run-on subtitle while keeping full title on H1 tooltip
+    expect(screen.queryByText(/Nền tảng thương mại điện tử kết nối nông sản sạch/)).toBeNull()
     expect(screen.getByText('CNTT')).toBeTruthy()
     expect(screen.queryByText('PRJ-LONG')).toBeNull()
   })
