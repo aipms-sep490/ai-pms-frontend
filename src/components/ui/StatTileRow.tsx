@@ -13,91 +13,75 @@ export type StatTile = {
   active?: boolean
 }
 
-const toneValueText: Record<BadgeTone, string> = {
-  info: 'text-ink',
-  success: 'text-ink',
-  warning: 'text-ink',
-  danger: 'text-status-error-text',
-  neutral: 'text-ink',
+function resolveStripTone(tile: StatTile, isHero: boolean): 'primary' | 'success' | 'warning' | 'danger' | undefined {
+  if (tile.tone === 'danger') return 'danger'
+  if (tile.tone === 'warning') return 'warning'
+  if (tile.tone === 'success') return 'success'
+  if (isHero) return 'primary'
+  return undefined
 }
 
 export function StatTileRow({ tiles }: { tiles: readonly StatTile[] }) {
   if (tiles.length === 0) return null
   const visible = tiles.slice(0, 4)
   const heroIndex = visible.findIndex((tile) => tile.hero)
-
-  const gridCols = visible.length === 1
-    ? 'grid-cols-1'
-    : visible.length === 2
-      ? 'sm:grid-cols-2'
-      : visible.length === 3
-        ? 'sm:grid-cols-3'
-        : 'sm:grid-cols-2 lg:grid-cols-4'
+  const colMod = `ws-metric-strip--${visible.length}`
 
   return (
-    <ul className={`grid items-stretch gap-3 ${gridCols}`} aria-label="Chỉ số tổng quan">
+    <ul className={`ws-metric-strip ${colMod} ws-metric-strip--unified`} aria-label="Chỉ số tổng quan">
       {visible.map((tile, index) => {
         const hero = index === heroIndex
         const tone: BadgeTone = tile.tone ?? 'info'
+        const stripTone = resolveStripTone(tile, hero)
         const isInteractive = typeof tile.onClick === 'function'
         const cleanCaption = compactStatCaption(tile.caption)
-        const activeClass = tile.active
-          ? 'border-primary bg-primary-subtle/40 ring-2 ring-primary/20'
-          : ''
-        const interactiveClass = isInteractive
-          ? 'cursor-pointer transition-colors duration-150 hover:border-primary/50 text-left w-full'
-          : ''
-
-        const surfaceClass = hero
-          ? 'border-hairline border-t-[3px] border-t-primary bg-card text-ink shadow-xs'
-          : 'border-hairline bg-card text-ink shadow-xs'
-
-        const valueTextClass = toneValueText[tone]
+        const formattedValue = tile.value === null
+          ? '—'
+          : typeof tile.value === 'string'
+            ? tile.value
+            : tile.value.toLocaleString('vi-VN')
+        const isLongValue = typeof tile.value === 'string' && tile.value.length > 8
 
         return (
           <li
             key={`${tile.label}-${index}`}
             data-hero={hero || undefined}
             data-active={tile.active || undefined}
-            className={`flex h-full min-w-0 flex-col justify-between gap-2 rounded-[14px] border p-4 ${surfaceClass} ${activeClass} ${interactiveClass}`.trim()}
+            data-tone={stripTone}
+            data-interactive={isInteractive || undefined}
+            className={`ws-metric-strip__item ${isInteractive ? 'ws-metric-strip__item--interactive' : ''} ${tile.active ? 'is-active' : ''}`.trim()}
             onClick={tile.onClick}
             role={isInteractive ? 'button' : undefined}
             tabIndex={isInteractive ? 0 : undefined}
             aria-pressed={isInteractive ? Boolean(tile.active) : undefined}
             onKeyDown={isInteractive ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tile.onClick?.() } } : undefined}
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="block text-xs font-semibold leading-snug text-ink-muted">
-                {tile.label}
-              </span>
-              {tile.badge ? (
-                <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-xs font-semibold leading-tight whitespace-nowrap ${badgeToneClass[tone]}`}>
-                  {tile.badge}
-                </span>
-              ) : (
+            <div className="ws-metric-strip__head">
+              <span className="ws-metric-strip__label-wrap">
                 <span
                   aria-hidden="true"
-                  className={`material-symbols-outlined shrink-0 text-[18px] ${
-                    hero ? 'rounded-lg bg-primary-subtle p-1 text-primary' : 'text-ink-muted'
-                  }`}
+                  className={`material-symbols-outlined ws-metric-strip__icon ${hero ? 'is-hero' : ''}`}
                 >
                   {tile.icon}
+                </span>
+                <span className="ws-metric-strip__label">{tile.label}</span>
+              </span>
+              {tile.badge && (
+                <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-xs font-semibold leading-tight whitespace-nowrap ${badgeToneClass[tone]}`}>
+                  {tile.badge}
                 </span>
               )}
             </div>
 
             <strong
-              className={`block font-heading font-bold leading-tight tabular-nums ${
-                typeof tile.value === 'string' && tile.value.length > 8
-                  ? 'text-xl break-words'
-                  : 'text-2xl'
-              } ${valueTextClass}`}
+              className={`ws-metric-strip__value ${isLongValue ? 'ws-metric-strip__value--compact' : ''}`.trim()}
+              title={isLongValue ? formattedValue : undefined}
             >
-              {tile.value === null ? '—' : typeof tile.value === 'string' ? tile.value : tile.value.toLocaleString('vi-VN')}
+              {formattedValue}
             </strong>
 
             {(cleanCaption || tile.value === null) && (
-              <p className="text-xs leading-snug text-ink-muted">
+              <p className="ws-metric-strip__sub" title={cleanCaption ?? undefined}>
                 {cleanCaption ?? 'Chưa có dữ liệu trong phạm vi hiện tại.'}
               </p>
             )}

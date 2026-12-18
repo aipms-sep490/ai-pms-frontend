@@ -143,37 +143,92 @@
 }
 
 /* ==========================================================================
-   2. .ws-metric-strip — Slim horizontal 4-column typographic stat bar (56px)
+   2. .ws-metric-strip — Unified Single-Bar Architectural Metric Strip
+      Shared identically by <StatTileRow> AND all feature stat bars across
+      Student, Lecturer, Department & Admin (zero mismatched 4-box strips).
    ========================================================================== */
 .ws-metric-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  min-height: 76px;
-  margin: 0 0 20px;
-  padding: 14px 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
   border: 1px solid var(--studio-border);
-  border-radius: 20px;
+  border-radius: 16px;
   background-color: var(--color-card);
   box-shadow: var(--studio-shadow-card);
+  overflow: hidden;
   font-variant-numeric: tabular-nums;
 }
+
+.ws-metric-strip--1 { grid-template-columns: minmax(0, 1fr); }
+.ws-metric-strip--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ws-metric-strip--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ws-metric-strip--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ws-metric-strip--5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 
 .ws-metric-strip__item {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
-  padding: 2px 22px;
+  padding: 13px 18px;
+  text-align: left;
+  transition: background-color var(--ws-transition-fast), box-shadow var(--ws-transition-fast);
 }
 
 .ws-metric-strip__item + .ws-metric-strip__item {
-  border-left: 1px solid var(--color-hairline);
+  border-left: 1px solid var(--studio-border);
+}
+
+.ws-metric-strip__item--interactive {
+  cursor: pointer;
+}
+
+.ws-metric-strip__item--interactive:hover {
+  background-color: var(--studio-surface-soft);
+}
+
+.ws-metric-strip__item--interactive:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.ws-metric-strip__item--interactive.is-active,
+.ws-metric-strip__item[data-active="true"] {
+  background-color: color-mix(in oklab, var(--color-primary-subtle) 65%, var(--color-card));
+  box-shadow: inset 0 -2px 0 0 var(--color-primary);
+}
+
+.ws-metric-strip__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ws-metric-strip__label-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ws-metric-strip__icon {
+  font-size: 16px;
+  color: var(--color-ink-muted);
+  flex-shrink: 0;
+}
+
+.ws-metric-strip__icon.is-hero {
+  color: var(--color-primary);
 }
 
 .ws-metric-strip__label {
   font-size: var(--ws-meta-size);
-  font-weight: var(--ws-meta-weight);
+  font-weight: 600;
   color: var(--color-ink-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -187,15 +242,26 @@
   font-family: var(--font-heading);
   font-size: 1.45rem;
   font-weight: 700;
-  line-height: 1.18;
+  line-height: 1.2;
   letter-spacing: -0.02em;
   color: var(--color-ink);
   font-variant-numeric: tabular-nums;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ws-metric-strip__value--compact {
+  font-size: 1.125rem;
+  font-family: var(--font-mono);
+  letter-spacing: -0.015em;
 }
 
 .ws-metric-strip__sub {
-  font-size: var(--ws-meta-size);
+  margin: 0;
+  font-size: var(--ws-micro-size);
   font-weight: 400;
+  line-height: 1.35;
   color: var(--color-ink-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -207,19 +273,41 @@
 .ws-metric-strip__item[data-tone="warning"] .ws-metric-strip__value { color: var(--color-status-warning-text); }
 .ws-metric-strip__item[data-tone="danger"] .ws-metric-strip__value { color: var(--color-status-error-text); }
 
+@media (max-width: 1024px) {
+  .ws-metric-strip--5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 900px) {
-  .ws-metric-strip {
+  .ws-metric-strip,
+  .ws-metric-strip--3,
+  .ws-metric-strip--4,
+  .ws-metric-strip--5 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: 4px 0;
   }
   .ws-metric-strip__item {
-    padding: 8px 14px;
+    padding: 11px 14px;
   }
   .ws-metric-strip__item:nth-child(odd) {
     border-left: 0;
   }
   .ws-metric-strip__item:nth-child(n + 3) {
-    border-top: 1px solid var(--color-hairline);
+    border-top: 1px solid var(--studio-border);
+  }
+}
+
+@media (max-width: 520px) {
+  .ws-metric-strip,
+  .ws-metric-strip--2,
+  .ws-metric-strip--3,
+  .ws-metric-strip--4,
+  .ws-metric-strip--5 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ws-metric-strip__item + .ws-metric-strip__item {
+    border-left: 0;
+    border-top: 1px solid var(--studio-border);
   }
 }
 
@@ -628,14 +716,25 @@ dialog select:not([multiple]) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+/* Single crisp focus state across EVERY <select> app-wide — ZERO double/triple rings */
+.app-page-content select:not([multiple]):focus,
+.app-modal select:not([multiple]):focus,
+dialog select:not([multiple]):focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 16%, transparent);
 }
 
 .app-page-content select:not([multiple]):focus-visible,
 .app-modal select:not([multiple]):focus-visible,
 dialog select:not([multiple]):focus-visible {
-  outline: none;
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 22%, transparent);
+  box-shadow: none;
 }
 
 select:not([multiple])::-ms-expand {
@@ -655,6 +754,96 @@ select:not([multiple])::-ms-expand {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Modern styled native <select> popover (Chrome/Edge 135+) — replaces OS box globally across all 4 roles */
+@supports (appearance: base-select) {
+  .app-page-content select:not([multiple]),
+  .app-modal select:not([multiple]),
+  dialog select:not([multiple]),
+  .ft-bar .ft-controls select:not([multiple]),
+  .ft-bar .ft-sort-wrap .ft-sort-select:not([multiple]) {
+    appearance: base-select;
+    -webkit-appearance: base-select;
+    display: inline-flex;
+    align-items: center;
+    background-image: none;
+    padding-right: 11px !important;
+  }
+
+  .app-page-content select:not([multiple])::picker-icon,
+  .app-modal select:not([multiple])::picker-icon,
+  dialog select:not([multiple])::picker-icon,
+  .ft-bar .ft-controls select:not([multiple])::picker-icon,
+  .ft-bar .ft-sort-wrap .ft-sort-select:not([multiple])::picker-icon {
+    color: var(--color-ink-muted);
+    margin-left: auto;
+    padding-left: 8px;
+    font-size: 12px;
+    transition: transform 150ms ease, color 150ms ease;
+  }
+
+  .app-page-content select:not([multiple]):open::picker-icon,
+  .app-modal select:not([multiple]):open::picker-icon,
+  dialog select:not([multiple]):open::picker-icon {
+    transform: rotate(180deg);
+    color: var(--color-primary);
+  }
+
+  .app-page-content select:not([multiple])::picker(select),
+  .app-modal select:not([multiple])::picker(select),
+  dialog select:not([multiple])::picker(select) {
+    appearance: base-select;
+    margin-top: 6px;
+    padding: 5px;
+    border: 1px solid var(--studio-border-strong);
+    border-radius: 12px;
+    background-color: var(--color-card);
+    color: var(--color-ink);
+    box-shadow:
+      0 4px 12px color-mix(in oklab, var(--color-brand-navy) 8%, transparent),
+      0 16px 36px -14px color-mix(in oklab, var(--color-brand-navy) 20%, transparent);
+    min-width: anchor-size(width);
+  }
+
+  .app-page-content select:not([multiple]) option,
+  .app-modal select:not([multiple]) option,
+  dialog select:not([multiple]) option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--color-ink);
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+
+  .app-page-content select:not([multiple]) option:hover,
+  .app-modal select:not([multiple]) option:hover,
+  dialog select:not([multiple]) option:hover {
+    background-color: var(--studio-surface-soft);
+    color: var(--color-ink);
+  }
+
+  .app-page-content select:not([multiple]) option:checked,
+  .app-modal select:not([multiple]) option:checked,
+  dialog select:not([multiple]) option:checked {
+    background-color: var(--color-primary-subtle);
+    color: var(--color-primary);
+    font-weight: 600;
+  }
+
+  .app-page-content select:not([multiple]) option::checkmark,
+  .app-modal select:not([multiple]) option::checkmark,
+  dialog select:not([multiple]) option::checkmark {
+    color: var(--color-primary);
+    font-size: 13px;
+    font-weight: 700;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

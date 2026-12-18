@@ -206,14 +206,21 @@ select:not([multiple])::-ms-expand {
 }
 
 select:not([multiple]):hover:not(:disabled) {
-  border-color: var(--color-primary-hover);
-  background-color: var(--color-primary-subtle);
+  border-color: var(--color-primary);
+  background-color: var(--studio-surface-soft);
+}
+
+select:not([multiple]):focus {
+  border-color: var(--color-primary);
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 16%, transparent);
 }
 
 select:not([multiple]):focus-visible {
   border-color: var(--color-primary);
-  outline: none;
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 18%, transparent);
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  box-shadow: none;
 }
 
 select:disabled {

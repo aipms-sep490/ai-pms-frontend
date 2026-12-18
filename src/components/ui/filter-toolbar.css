@@ -323,13 +323,18 @@
 }
 
 .ft-bar .ft-controls select:focus,
+.ft-bar .ft-sort-wrap .ft-sort-select:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 16%, transparent);
+}
+
 .ft-bar .ft-controls select:focus-visible,
-.ft-bar .ft-sort-wrap .ft-sort-select:focus,
 .ft-bar .ft-sort-wrap .ft-sort-select:focus-visible {
   outline: 2px solid var(--color-primary);
-  outline-offset: 1px;
+  outline-offset: 2px;
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 22%, transparent);
+  box-shadow: none;
 }
 
 .ft-bar .ft-sort-wrap {
