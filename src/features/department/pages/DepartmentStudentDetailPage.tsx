@@ -349,6 +349,17 @@ export function DepartmentStudentDetailPage() {
             {detail.qualificationId && detail.certificateFileId && (
               <QualificationCertificateViewer qualificationId={detail.qualificationId} />
             )}
+            <div className="border-t border-hairline pt-3">
+              <Link
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-primary/35 bg-primary-subtle px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-white"
+                to="/department/students?tab=qualifications"
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">verified_user</span>
+                {summary.qualificationStatus === 'PENDING_VERIFICATION'
+                  ? 'Đi tới duyệt điều kiện & chứng chỉ →'
+                  : 'Mở danh sách xác minh điều kiện & chứng chỉ →'}
+              </Link>
+            </div>
           </section>
 
           <section className="workspace-surface flex h-full flex-col justify-between space-y-3 p-5" aria-labelledby="student-team-heading">

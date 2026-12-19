@@ -831,11 +831,11 @@ export function AdminWorkspacePage() {
           {errorNotice ? <p className="admin-error mb-3" role="alert">{errorNotice}</p> : null}
           <form className="admin-form" onSubmit={submitCreate}>
             <fieldset className="admin-create-fields" disabled={busy}>
-              <label>Họ tên<input name="fullName" required /></label>
-              <label>Email<input name="email" type="email" required /></label>
+              <label>Họ tên<input name="fullName" placeholder="VD: Nguyễn Văn An" required /></label>
+              <label>Email<input name="email" type="email" placeholder="VD: an.nv@fpt.edu.vn" required /></label>
               <label>Mật khẩu ban đầu<input name="password" type="password" minLength={10} placeholder="Ít nhất 10 ký tự" required autoComplete="new-password" /></label>
-              <label>Mã sinh viên<input name="studentCode" /></label>
-              <label>Mã nhân sự<input name="employeeCode" /></label>
+              <label>Mã sinh viên<input name="studentCode" placeholder="VD: DE180123 (dành cho Sinh viên)" /></label>
+              <label>Mã nhân sự<input name="employeeCode" placeholder="VD: GV-SE01 hoặc NV-IT01 (Giảng viên / Khoa)" /></label>
               <AcademicScopeFields {...accountScope} onChange={setAccountScope} />
               <fieldset>
                 <legend>Vai trò hệ thống</legend>

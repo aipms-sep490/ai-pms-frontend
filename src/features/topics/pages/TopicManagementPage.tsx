@@ -119,10 +119,10 @@ export function TopicManagementPage({ mode = 'department' }: { mode?: 'departmen
     [publishableVisibleDrafts, selectedDraftIds],
   )
 
-  if (topics.isUnauthorized) return <WorkspacePage size="wide" className="topic mk-page-enter" title="Quản lý đề tài" eyebrow="Danh mục học vụ"><div className="rounded-xl border border-hairline bg-card p-5 text-sm text-ink-soft"><Link className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4" to="/login">Đăng nhập</Link></div></WorkspacePage>
+  if (topics.isUnauthorized) return <WorkspacePage size="wide" className="topic mk-page-enter" title="Ngân hàng đề tài mẫu" eyebrow="Danh mục học vụ"><div className="rounded-xl border border-hairline bg-card p-5 text-sm text-ink-soft"><Link className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4" to="/login">Đăng nhập</Link></div></WorkspacePage>
   if (topics.loading && id) return <WorkspacePage size="wide" className="topic mk-page-enter" title="Chi tiết đề tài" eyebrow="Danh mục học vụ"><ListLoading label="Đang tải danh mục đề tài…" /></WorkspacePage>
-  if (topics.isForbidden) return <WorkspacePage size="wide" className="topic mk-page-enter" title="Quản lý đề tài" eyebrow="Danh mục học vụ"><p role="alert" className="rounded-xl border border-status-warning-border bg-status-warning-bg p-5 text-sm text-status-warning-text">Bạn không có quyền quản lý đề tài trong bộ môn này.</p></WorkspacePage>
-  if (topics.error) return <WorkspacePage size="wide" className="topic mk-page-enter" title="Quản lý đề tài" eyebrow="Danh mục học vụ"><div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-status-error-border bg-status-error-bg p-5 text-sm text-status-error-text"><p>Không thể tải danh mục đề tài.</p><Button className="min-h-11" onClick={() => void topics.refresh()}>Thử lại</Button></div></WorkspacePage>
+  if (topics.isForbidden) return <WorkspacePage size="wide" className="topic mk-page-enter" title="Ngân hàng đề tài mẫu" eyebrow="Danh mục học vụ"><p role="alert" className="rounded-xl border border-status-warning-border bg-status-warning-bg p-5 text-sm text-status-warning-text">Bạn không có quyền quản lý đề tài trong bộ môn này.</p></WorkspacePage>
+  if (topics.error) return <WorkspacePage size="wide" className="topic mk-page-enter" title="Ngân hàng đề tài mẫu" eyebrow="Danh mục học vụ"><div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-status-error-border bg-status-error-bg p-5 text-sm text-status-error-text"><p>Không thể tải danh mục đề tài.</p><Button className="min-h-11" onClick={() => void topics.refresh()}>Thử lại</Button></div></WorkspacePage>
 
   const decide = async (close = false) => {
     const version = decisionVersion.current
@@ -454,8 +454,8 @@ export function TopicManagementPage({ mode = 'department' }: { mode?: 'departmen
       size="wide"
       className="topic mk-page-enter"
       eyebrow={isLecturerMode ? 'Không gian giảng viên' : 'Danh mục học vụ'}
-      title={isLecturerMode ? 'Đề xuất đề tài của giảng viên' : 'Quản lý đề tài'}
-      description={isLecturerMode ? 'Soạn và quản lý bản nháp đề tài đề xuất cho Khoa phê duyệt, công bố vào danh mục.' : 'Tạo, kiểm duyệt, công bố và theo dõi các đề tài dùng cho kỳ đồ án.'}
+      title={isLecturerMode ? 'Đề xuất đề tài của giảng viên' : 'Ngân hàng đề tài mẫu'}
+      description={isLecturerMode ? 'Soạn và quản lý bản nháp đề tài đề xuất cho Khoa phê duyệt, công bố vào danh mục.' : 'Kho đề tài mẫu do Khoa và Giảng viên công bố để sinh viên tham khảo hoặc đăng ký. Để duyệt đề cương nhóm nộp hoặc xem đồ án các kỳ, chuyển sang Duyệt đề cương hoặc Kho lưu trữ đồ án.'}
       action={
         <div className="flex flex-wrap items-center gap-2">
           {isLecturerMode && (
@@ -474,6 +474,31 @@ export function TopicManagementPage({ mode = 'department' }: { mode?: 'departmen
                       : `Đề tài đã đề xuất: ${topics.totalCount}`}
               </span>
             </span>
+          )}
+          {!isLecturerMode && (
+            <>
+              <Link
+                to="/department/control-tower?tab=portfolio"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3 text-xs font-semibold text-ink-soft transition-colors hover:border-primary hover:text-primary"
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">folder_managed</span>
+                Danh mục đồ án SV
+              </Link>
+              <Link
+                to="/department/projects/review"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3 text-xs font-semibold text-ink-soft transition-colors hover:border-primary hover:text-primary"
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">fact_check</span>
+                Duyệt đề cương SV
+              </Link>
+              <Link
+                to="/department/projects/archived"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3 text-xs font-semibold text-ink-soft transition-colors hover:border-primary hover:text-primary"
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">inventory_2</span>
+                Kho lưu trữ đồ án
+              </Link>
+            </>
           )}
           {!isLecturerMode && env.academicAiAssistantEnabled && (
             <Button variant="secondary" icon="auto_awesome" onClick={() => setAiBatchOpen(true)}>
@@ -782,13 +807,13 @@ export function TopicManagementPage({ mode = 'department' }: { mode?: 'departmen
         )}
       </section>
 
-      {!topics.loading && totalPages > 1 && (
+      {!topics.loading && topics.totalCount > 0 && (
         <Pagination
           page={topics.page}
           pages={totalPages}
           total={topics.totalCount}
           pageSize={topics.pageSize}
-          pageSizeOptions={[12, 24, 36]}
+          pageSizeOptions={[10, 20, 50]}
           onPage={nextPage => topics.setFilters({ ...topics.filters, page: nextPage })}
           onPageSizeChange={nextSize => topics.setFilters({ ...topics.filters, page: 1, pageSize: nextSize })}
         />

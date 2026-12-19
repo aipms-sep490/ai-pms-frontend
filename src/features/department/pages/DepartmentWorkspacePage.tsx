@@ -572,26 +572,16 @@ export function DepartmentWorkspacePage() {
                   )
                 })}</TableBody>
               </Table>
-              {portfolio.data.projects.totalPages > 1 ? (
+              {portfolio.data.projects.totalCount > 0 ? (
                 <div className="mt-4">
                   <Pagination
                     page={portfolio.data.projects.page}
-                    pages={portfolio.data.projects.totalPages}
+                    pages={Math.max(1, portfolio.data.projects.totalPages)}
                     total={portfolio.data.projects.totalCount}
                     pageSize={portfolioPageSize}
+                    pageSizeOptions={[10, 20, 50]}
                     onPage={(nextPage) => { setSelectedIds([]); setPortfolioPage(nextPage) }}
                     onPageSizeChange={(nextSize) => { setSelectedIds([]); setPortfolioPageSize(nextSize); setPortfolioPage(1) }}
-                  />
-                </div>
-              ) : portfolioClientPager.showPagination ? (
-                <div className="mt-4">
-                  <Pagination
-                    page={portfolioClientPager.page}
-                    pages={portfolioClientPager.pages}
-                    total={portfolioClientPager.total}
-                    pageSize={portfolioClientPager.pageSize}
-                    onPage={(nextPage) => { setSelectedIds([]); portfolioClientPager.setPage(nextPage) }}
-                    onPageSizeChange={(nextSize) => { setSelectedIds([]); portfolioClientPager.setPageSize(nextSize) }}
                   />
                 </div>
               ) : null}
@@ -606,7 +596,7 @@ export function DepartmentWorkspacePage() {
           </Link>
           <Link className="flex h-full min-h-14 items-center gap-3 px-4 py-3 text-xs font-semibold text-ink-soft transition-colors hover:bg-primary-subtle hover:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary" to="/department/topics">
             <span className="material-symbols-outlined text-[20px] shrink-0 text-primary" aria-hidden="true">lightbulb</span>
-            Quản lý đề tài
+            Ngân hàng đề tài mẫu
           </Link>
           <Link className="flex h-full min-h-14 items-center gap-3 px-4 py-3 text-xs font-semibold text-ink-soft transition-colors hover:bg-primary-subtle hover:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary" to="/department/student-qualifications">
             <span className="material-symbols-outlined text-[20px] shrink-0 text-primary" aria-hidden="true">verified</span>

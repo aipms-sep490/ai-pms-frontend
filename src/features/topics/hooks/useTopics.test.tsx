@@ -9,11 +9,11 @@ const topic = { id: 9, concurrencyToken: 'old-token' }
 beforeEach(() => { api.getTopic.mockResolvedValue(topic) })
 afterEach(() => { cleanup(); vi.resetAllMocks() })
 it('defaults directory status filter to all statuses instead of DRAFT', async () => {
-  api.listTopics.mockResolvedValue({ items: [], page: 1, pageSize: 12, totalCount: 0 })
+  api.listTopics.mockResolvedValue({ items: [], page: 1, pageSize: 10, totalCount: 0 })
   const result = renderHook(() => useTopics())
   await waitFor(() => expect(api.listTopics).toHaveBeenCalledTimes(1))
   expect(result.result.current.filters.status).toBeUndefined()
-  expect(api.listTopics).toHaveBeenCalledWith('synthetic-topic-session', expect.objectContaining({ status: undefined, page: 1, pageSize: 12 }))
+  expect(api.listTopics).toHaveBeenCalledWith('synthetic-topic-session', expect.objectContaining({ status: undefined, page: 1, pageSize: 10 }))
 })
 
 it('refreshes a changed topic on 409 without retrying the decision', async () => {
