@@ -590,7 +590,7 @@ export function TeamManagementPage() {
                 fallbackOrganizationId={team.members.find((member) => member.userId === currentUserId)?.organizationId}
                 fallbackMajorId={profile?.majorId}
               />}
-              <EligibilityHistoryPanel teamId={team.id} majorNames={majorNames} canCheck={permissions.canRefreshEligibility} onChanged={() => { retry() }} />
+              <EligibilityHistoryPanel teamId={team.id} majorNames={majorNames} canCheck={permissions.canRefreshEligibility} defaultOpen onChanged={() => { retry() }} />
             </div>
           )}
 

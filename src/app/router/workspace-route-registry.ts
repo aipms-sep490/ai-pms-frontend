@@ -83,7 +83,7 @@ export const workspaceRouteRegistry: readonly WorkspaceRouteMeta[] = [
 
   // Group 2 — Đề tài & Phân công
   { id: 'governance-review', path: '/department/projects/review', title: 'Duyệt đề cương', breadcrumb: 'Duyệt đề cương', icon: 'fact_check', section: 'governance', group: 'Đề tài & Phân công', groupOrder: 2, identityRoles: ['DEPARTMENT_STAFF'], navigationVisibility: 'always', actionDot: true },
-  { id: 'governance-topics', path: '/department/topics', title: 'Quản lý đề tài', breadcrumb: 'Quản lý đề tài', icon: 'lightbulb', section: 'governance', group: 'Đề tài & Phân công', groupOrder: 2, identityRoles: ['DEPARTMENT_STAFF'], navigationVisibility: 'always' },
+  { id: 'governance-topics', path: '/department/topics', title: 'Ngân hàng đề tài mẫu', breadcrumb: 'Ngân hàng đề tài mẫu', icon: 'lightbulb', section: 'governance', group: 'Đề tài & Phân công', groupOrder: 2, identityRoles: ['DEPARTMENT_STAFF'], navigationVisibility: 'always' },
   { id: 'governance-supervisors', path: '/department/supervisors', title: 'Điều phối Giảng viên', breadcrumb: 'Điều phối Giảng viên', icon: 'school', section: 'governance', group: 'Đề tài & Phân công', groupOrder: 2, identityRoles: ['DEPARTMENT_STAFF'], navigationVisibility: 'always' },
 
   // Group 3 — Chặng, Hội đồng & Cấu hình

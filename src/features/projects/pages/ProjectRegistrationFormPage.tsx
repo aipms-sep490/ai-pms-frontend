@@ -859,7 +859,7 @@ function ErrorMessage({ kind: _kind, message, onRetry }: { kind: string; message
   const needsEligibility = message.includes('kiểm tra điều kiện còn hiệu lực')
   return <div className="rounded-md border border-status-error-border bg-status-error-bg p-3 text-xs text-status-error-text" role="alert">
     <span>{message}</span>
-    {needsEligibility && <Link to="/team" className="ml-2 inline-block font-bold underline">Mở kiểm tra điều kiện nhóm</Link>}
+    {needsEligibility && <Link to="/project/profile-team?tab=team&section=eligibility" className="ml-2 inline-block font-bold underline">Mở kiểm tra điều kiện nhóm</Link>}
     {onRetry && <button type="button" onClick={onRetry} className="ml-2 font-bold underline">Thử lại</button>}
   </div>
 }

@@ -129,7 +129,7 @@ export function getBreadcrumbForPath(pathname: string): string {
   if (/^\/department\/projects\/\d+\/governance(?:\/|$)/.test(pathname)) return 'Điều phối đồ án'
   if (/^\/department\/projects\/\d+\/final-requirements(?:\/|$)/.test(pathname)) return 'Yêu cầu bàn giao cuối'
   if (/^\/department\/projects\/\d+\/risk(?:\/|$)/.test(pathname)) return env.aiAdvisoryEnabled || env.aiProgressRiskEnabled ? 'Phân tích rủi ro tiến độ' : 'Trang không tồn tại'
-  if (pathname.startsWith('/department/topics')) return 'Quản lý đề tài'
+  if (pathname.startsWith('/department/topics')) return 'Ngân hàng đề tài mẫu'
   if (pathname === '/department/documents') return 'Tài liệu tham khảo Khoa'
   if (pathname === '/department/milestone-templates') return 'Mẫu cột mốc đồ án'
   if (pathname === '/department/pre-semester-setup') return 'Chuẩn bị đầu kỳ'

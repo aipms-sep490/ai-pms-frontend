@@ -119,10 +119,10 @@ export function TopicManagementPage({ mode = 'department' }: { mode?: 'departmen
     [publishableVisibleDrafts, selectedDraftIds],
   )
 
-  if (topics.isUnauthorized) return <WorkspacePage size="wide" className="topic mk-page-enter" title="Quản lý đề tài" eyebrow="Danh mục học vụ"><div className="rounded-xl border border-hairline bg-card p-5 text-sm text-ink-soft"><Link className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4" to="/login">Đăng nhập</Link></div></WorkspacePage>
+  if (topics.isUnauthorized) return <WorkspacePage size="wide" className="topic mk-page-enter" title="Ngân hàng đề tài mẫu" eyebrow="Danh mục học vụ"><div className="rounded-xl border border-hairline bg-card p-5 text-sm text-ink-soft"><Link className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4" to="/login">Đăng nhập</Link></div></WorkspacePage>
   if (topics.loading && id) return <WorkspacePage size="wide" className="topic mk-page-enter" title="Chi tiết đề tài" eyebrow="Danh mục học vụ"><ListLoading label="Đang tải danh mục đề tài…" /></WorkspacePage>
-  if (topics.isForbidden) return <WorkspacePage size="wide" className="topic mk-page-enter" title="Quản lý đề tài" eyebrow="Danh mục học vụ"><p role="alert" className="rounded-xl border border-status-warning-border bg-status-warning-bg p-5 text-sm text-status-warning-text">Bạn không có quyền quản lý đề tài trong bộ môn này.</p></WorkspacePage>
-  if (topics.error) return <WorkspacePage size="wide" className="topic mk-page-enter" title="Quản lý đề tài" eyebrow="Danh mục học vụ"><div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-status-error-border bg-status-error-bg p-5 text-sm text-status-error-text"><p>Không thể tải danh mục đề tài.</p><Button className="min-h-11" onClick={() => void topics.refresh()}>Thử lại</Button></div></WorkspacePage>
+  if (topics.isForbidden) return <WorkspacePage size="wide" className="topic mk-page-enter" title="Ngân hàng đề tài mẫu" eyebrow="Danh mục học vụ"><p role="alert" className="rounded-xl border border-status-warning-border bg-status-warning-bg p-5 text-sm text-status-warning-text">Bạn không có quyền quản lý đề tài trong bộ môn này.</p></WorkspacePage>
+  if (topics.error) return <WorkspacePage size="wide" className="topic mk-page-enter" title="Ngân hàng đề tài mẫu" eyebrow="Danh mục học vụ"><div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-status-error-border bg-status-error-bg p-5 text-sm text-status-error-text"><p>Không thể tải danh mục đề tài.</p><Button className="min-h-11" onClick={() => void topics.refresh()}>Thử lại</Button></div></WorkspacePage>
 
   const decide = async (close = false) => {
     const version = decisionVersion.current
@@ -478,14 +478,14 @@ export function TopicManagementPage({ mode = 'department' }: { mode?: 'departmen
           {!isLecturerMode && (
             <>
               <Link
-                to="/department/proposals"
+                to="/department/projects/review"
                 className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3 text-xs font-semibold text-ink-soft transition-colors hover:border-primary hover:text-primary"
               >
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">fact_check</span>
                 Duyệt đề cương SV
               </Link>
               <Link
-                to="/department/archive"
+                to="/department/projects/archived"
                 className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3 text-xs font-semibold text-ink-soft transition-colors hover:border-primary hover:text-primary"
               >
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">inventory_2</span>

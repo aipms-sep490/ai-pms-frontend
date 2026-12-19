@@ -1,5 +1,5 @@
 import { dateTimeLabel } from '../../execution/execution-utils'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import * as api from '../team-eligibility-api'
 import { HttpError } from '../../../services/http/http-client'
 import { Button } from '../../../components/ui/Button'
@@ -9,11 +9,13 @@ export function EligibilityHistoryPanel({
   teamId,
   canCheck,
   majorNames = {},
+  defaultOpen = false,
   onChanged,
 }: {
   teamId: number
   canCheck: boolean
   majorNames?: Record<number, string>
+  defaultOpen?: boolean
   onChanged: () => void
 }) {
   const [latest, setLatest] = useState<api.EligibilityCheck | null>(null), [history, setHistory] = useState<api.EligibilityCheck[]>([]), [busy, setBusy] = useState(false), [loaded, setLoaded] = useState(false), [error, setError] = useState('')
@@ -25,6 +27,10 @@ export function EligibilityHistoryPanel({
     catch { setError('Chưa tải được lịch sử kiểm tra điều kiện. Hãy thử lại.') }
     finally { lock.current = false; setBusy(false) }
   }
+  useEffect(() => {
+    if (defaultOpen && !loaded && !busy) void load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [defaultOpen, teamId])
   async function runCheck() {
     if (lock.current) return
     lock.current = true; setBusy(true); setError('')
@@ -32,5 +38,5 @@ export function EligibilityHistoryPanel({
     catch (reason) { setError(reason instanceof HttpError && reason.status === 409 ? 'Điều kiện nhóm vừa thay đổi hoặc đã hết hạn đợt đăng ký.' : 'Chưa thực hiện được thao tác. Kiểm tra quyền và điều kiện nhóm rồi thử lại.') }
     finally { lock.current = false; setBusy(false) }
   }
-  return <details className="ui-tactile-card p-5" onToggle={event => { if (event.currentTarget.open && !loaded && !busy) void load() }}><summary className="cursor-pointer text-sm font-semibold text-ink">Lịch sử kiểm tra điều kiện nhóm</summary><div className="mt-4 space-y-4">{error && <p role="alert" className="text-sm text-status-error-text">{error}</p>}{busy && <p role="status" className="text-sm text-ink-muted">Đang xử lý…</p>}<div className="flex flex-wrap gap-3"><Button variant="secondary" className="min-h-11" disabled={busy} onClick={() => void load()}>Tải lại</Button>{canCheck && <Button className="min-h-11" disabled={busy} onClick={() => void runCheck()}>Kiểm tra điều kiện</Button>}</div>{latest && <p className="text-sm text-ink-soft">Lần gần nhất: <strong className="text-ink">{latest.result === 'PASS' ? 'Đủ điều kiện' : 'Chưa đủ điều kiện'}</strong> · {dateTimeLabel(latest.checkedAt)} {latest.freshness === 'WINDOW_CLOSED' ? '· Hết hạn đợt đăng ký — chỉ đọc' : latest.freshness === 'STALE' ? '· Cần kiểm tra lại' : ''}</p>}<ul className="divide-y divide-hairline text-sm">{history.map(item => <li key={item.checkId} className="space-y-2 py-3"><strong className="text-ink">{item.result === 'PASS' ? 'Đủ điều kiện' : 'Chưa đủ điều kiện'}</strong><p className="text-ink-muted">{dateTimeLabel(item.checkedAt)} · Chính sách {item.policyVersion}</p><ul className="list-disc space-y-1 pl-5 text-ink-soft">{item.issues.map(issue => <li key={issue.id}>{formatEligibilityIssueMessage(issue, majorNames)}</li>)}</ul></li>)}</ul>{loaded && !history.length && <p className="text-sm text-ink-muted">Chưa có lần kiểm tra nào được lưu.</p>}</div></details>
+  return <details open={defaultOpen} className="ui-tactile-card p-5" onToggle={event => { if (event.currentTarget.open && !loaded && !busy) void load() }}><summary className="cursor-pointer text-sm font-semibold text-ink">Lịch sử kiểm tra điều kiện nhóm</summary><div className="mt-4 space-y-4">{error && <p role="alert" className="text-sm text-status-error-text">{error}</p>}{busy && <p role="status" className="text-sm text-ink-muted">Đang xử lý…</p>}<div className="flex flex-wrap gap-3"><Button variant="secondary" className="min-h-11" disabled={busy} onClick={() => void load()}>Tải lại</Button>{canCheck && <Button className="min-h-11" disabled={busy} onClick={() => void runCheck()}>Kiểm tra điều kiện</Button>}</div>{latest && <p className="text-sm text-ink-soft">Lần gần nhất: <strong className="text-ink">{latest.result === 'PASS' ? 'Đủ điều kiện' : 'Chưa đủ điều kiện'}</strong> · {dateTimeLabel(latest.checkedAt)} {latest.freshness === 'WINDOW_CLOSED' ? '· Hết hạn đợt đăng ký — chỉ đọc' : latest.freshness === 'STALE' ? '· Cần kiểm tra lại' : ''}</p>}<ul className="divide-y divide-hairline text-sm">{history.map(item => <li key={item.checkId} className="space-y-2 py-3"><strong className="text-ink">{item.result === 'PASS' ? 'Đủ điều kiện' : 'Chưa đủ điều kiện'}</strong><p className="text-ink-muted">{dateTimeLabel(item.checkedAt)} · Chính sách {item.policyVersion}</p><ul className="list-disc space-y-1 pl-5 text-ink-soft">{item.issues.map(issue => <li key={issue.id}>{formatEligibilityIssueMessage(issue, majorNames)}</li>)}</ul></li>)}</ul>{loaded && !history.length && <p className="text-sm text-ink-muted">Chưa có lần kiểm tra nào được lưu.</p>}</div></details>
 }
