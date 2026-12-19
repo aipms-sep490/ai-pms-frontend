@@ -478,6 +478,13 @@ export function TopicManagementPage({ mode = 'department' }: { mode?: 'departmen
           {!isLecturerMode && (
             <>
               <Link
+                to="/department/control-tower?tab=portfolio"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3 text-xs font-semibold text-ink-soft transition-colors hover:border-primary hover:text-primary"
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">folder_managed</span>
+                Danh mục đồ án SV
+              </Link>
+              <Link
                 to="/department/projects/review"
                 className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3 text-xs font-semibold text-ink-soft transition-colors hover:border-primary hover:text-primary"
               >
