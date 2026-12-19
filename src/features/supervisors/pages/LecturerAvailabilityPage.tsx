@@ -40,13 +40,17 @@ const MAX_WEEKLY_OCCURRENCES = 30
 
 function toVnOffsetIso(localValue: string): string {
   if (!localValue) return ''
-  return localValue.includes('Z') || /[+-]\d{2}:\d{2}$/.test(localValue) ? localValue : `${localValue}:00+07:00`
+  if (localValue.includes('Z') || /[+-]\d{2}:\d{2}$/.test(localValue)) return localValue
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(localValue)
+    ? `${localValue}+07:00`
+    : `${localValue}:00+07:00`
 }
 
 function formatBlockTime(iso: string): string {
   const parsed = new Date(iso)
   if (Number.isNaN(parsed.getTime())) return iso
   return parsed.toLocaleString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -59,8 +63,21 @@ function pad2(n: number): string {
   return String(n).padStart(2, '0')
 }
 
-function toLocalDateTimeInput(date: Date): string {
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`
+function parseWallDateTimeToUtcMs(localValue: string): number {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(localValue.trim())
+  if (!m) return NaN
+  return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] ?? '0'))
+}
+
+function formatUtcWallDateTime(utcMs: number): string {
+  const date = new Date(utcMs)
+  return `${date.getUTCFullYear()}-${pad2(date.getUTCMonth() + 1)}-${pad2(date.getUTCDate())}T${pad2(date.getUTCHours())}:${pad2(date.getUTCMinutes())}`
+}
+
+function getWallWeekday(localValue: string): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(localValue.trim())
+  if (!m) return null
+  return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).getUTCDay()
 }
 
 interface CandidateSlot {
@@ -78,43 +95,52 @@ function buildCandidateSlots(
   repeatUntil: string,
 ): { slots: CandidateSlot[]; truncated: boolean } {
   if (!startAt || !endAt) return { slots: [], truncated: false }
-  const startDate = new Date(startAt)
-  const endDate = new Date(endAt)
-  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate <= startDate) {
+  const startWallMs = parseWallDateTimeToUtcMs(startAt)
+  const endWallMs = parseWallDateTimeToUtcMs(endAt)
+  const startEpochMs = Date.parse(toVnOffsetIso(startAt))
+  const endEpochMs = Date.parse(toVnOffsetIso(endAt))
+  if (
+    !Number.isFinite(startWallMs)
+    || !Number.isFinite(endWallMs)
+    || !Number.isFinite(startEpochMs)
+    || !Number.isFinite(endEpochMs)
+    || endEpochMs <= startEpochMs
+  ) {
     return { slots: [], truncated: false }
   }
-  const durationMs = endDate.getTime() - startDate.getTime()
+  const durationMs = endWallMs - startWallMs
   if (!repeatWeekly) {
     return {
-      slots: [{ startLocal: startAt, endLocal: endAt, startMs: startDate.getTime(), endMs: endDate.getTime() }],
+      slots: [{ startLocal: startAt, endLocal: endAt, startMs: startEpochMs, endMs: endEpochMs }],
       truncated: false,
     }
   }
   if (!repeatUntil || repeatWeekdays.length === 0) return { slots: [], truncated: false }
-  const untilEnd = new Date(`${repeatUntil}T23:59:59`)
-  if (Number.isNaN(untilEnd.getTime())) return { slots: [], truncated: false }
+  const untilMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(repeatUntil.trim())
+  if (!untilMatch) return { slots: [], truncated: false }
+  const untilEndWallMs = Date.UTC(Number(untilMatch[1]), Number(untilMatch[2]) - 1, Number(untilMatch[3]), 23, 59, 59)
 
   const weekdaySet = new Set(repeatWeekdays)
-  const cursor = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate(), startDate.getHours(), startDate.getMinutes(), 0, 0)
+  const cursor = new Date(startWallMs)
   const slots: CandidateSlot[] = []
   let truncated = false
 
-  while (cursor.getTime() <= untilEnd.getTime()) {
-    if (weekdaySet.has(cursor.getDay()) && cursor.getTime() >= startDate.getTime()) {
+  while (cursor.getTime() <= untilEndWallMs) {
+    if (weekdaySet.has(cursor.getUTCDay()) && cursor.getTime() >= startWallMs) {
       if (slots.length >= MAX_WEEKLY_OCCURRENCES) {
         truncated = true
         break
       }
-      const occStart = new Date(cursor.getTime())
-      const occEnd = new Date(cursor.getTime() + durationMs)
+      const occStartLocal = formatUtcWallDateTime(cursor.getTime())
+      const occEndLocal = formatUtcWallDateTime(cursor.getTime() + durationMs)
       slots.push({
-        startLocal: toLocalDateTimeInput(occStart),
-        endLocal: toLocalDateTimeInput(occEnd),
-        startMs: occStart.getTime(),
-        endMs: occEnd.getTime(),
+        startLocal: occStartLocal,
+        endLocal: occEndLocal,
+        startMs: Date.parse(toVnOffsetIso(occStartLocal)),
+        endMs: Date.parse(toVnOffsetIso(occEndLocal)),
       })
     }
-    cursor.setDate(cursor.getDate() + 1)
+    cursor.setUTCDate(cursor.getUTCDate() + 1)
   }
 
   return { slots, truncated }
@@ -247,8 +273,8 @@ export function LecturerAvailabilityPage() {
     setStartAt(nextStart)
     setFieldErrors((prev) => ({ ...prev, startAt: '', endAt: '' }))
     if (repeatWeekly && repeatWeekdays.length === 0 && nextStart) {
-      const parsed = new Date(nextStart)
-      if (!Number.isNaN(parsed.getTime())) setRepeatWeekdays([parsed.getDay()])
+      const weekday = getWallWeekday(nextStart)
+      if (weekday !== null) setRepeatWeekdays([weekday])
     }
   }
 
@@ -256,8 +282,8 @@ export function LecturerAvailabilityPage() {
     setRepeatWeekly(checked)
     setFieldErrors((prev) => ({ ...prev, repeatDays: '', repeatUntil: '' }))
     if (checked && repeatWeekdays.length === 0 && startAt) {
-      const parsed = new Date(startAt)
-      if (!Number.isNaN(parsed.getTime())) setRepeatWeekdays([parsed.getDay()])
+      const weekday = getWallWeekday(startAt)
+      if (weekday !== null) setRepeatWeekdays([weekday])
     }
   }
 
@@ -273,7 +299,7 @@ export function LecturerAvailabilityPage() {
     if (!startAt) nextErrors.startAt = 'Vui lòng chọn thời gian bắt đầu.'
     else if (startAt < getVietnamNowParts().nowDateTimeIso) nextErrors.startAt = 'Không thể đăng ký khung lịch bận trong quá khứ (giờ Việt Nam).'
     if (!endAt) nextErrors.endAt = 'Vui lòng chọn thời gian kết thúc.'
-    if (startAt && endAt && new Date(endAt) <= new Date(startAt)) {
+    if (startAt && endAt && Date.parse(toVnOffsetIso(endAt)) <= Date.parse(toVnOffsetIso(startAt))) {
       nextErrors.endAt = 'Thời gian kết thúc phải sau thời gian bắt đầu.'
     }
     if (repeatWeekly) {
@@ -298,7 +324,7 @@ export function LecturerAvailabilityPage() {
     setFeedback(null)
     const slotsToCreate = candidateSlots.length > 0
       ? candidateSlots
-      : [{ startLocal: startAt, endLocal: endAt, startMs: Date.parse(startAt), endMs: Date.parse(endAt) }]
+      : [{ startLocal: startAt, endLocal: endAt, startMs: Date.parse(toVnOffsetIso(startAt)), endMs: Date.parse(toVnOffsetIso(endAt)) }]
 
     const createdBlocks: LecturerAvailabilityBlockDto[] = []
     let failedCount = 0
