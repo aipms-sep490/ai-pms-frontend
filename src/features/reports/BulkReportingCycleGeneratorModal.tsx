@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
+import { TimePicker } from '../../components/ui/TimePicker'
 import { Modal } from '../../components/ui/Modal'
 import { HttpError } from '../../services/http/http-client'
 import {
@@ -376,16 +377,16 @@ export function BulkReportingCycleGeneratorModal({
 
           <label className="block text-sm font-medium text-ink">
             Giờ hạn nộp (giờ VN)
-            <input
+            <TimePicker
               aria-label="Giờ hạn nộp theo giờ Việt Nam"
-              type="time"
               value={deadlineTimeVn}
               disabled={busy}
-              onChange={(event) => {
-                setDeadlineTimeVn(event.target.value || '23:59')
+              allowClear={false}
+              onChange={(val) => {
+                setDeadlineTimeVn(val || '23:59')
                 clearResultState()
               }}
-              className="mt-1 block min-h-10 w-full rounded-lg border border-hairline bg-card px-3 py-2 text-sm text-ink"
+              className="mt-1"
             />
           </label>
 
@@ -401,8 +402,8 @@ export function BulkReportingCycleGeneratorModal({
                 clearResultState()
               }}
             >
-              <option value="FLAG">Đánh dấu nộp muộn (FLAG)</option>
-              <option value="BLOCK">Chặn nộp sau hạn (BLOCK)</option>
+              <option value="FLAG">Đánh dấu nộp muộn</option>
+              <option value="BLOCK">Chặn nộp sau hạn</option>
             </select>
           </label>
 
@@ -438,7 +439,7 @@ export function BulkReportingCycleGeneratorModal({
               }}
             />
             <span>
-              <strong>Tự động áp dụng cho nhóm mới kích hoạt (ACTIVE)</strong>
+              <strong>Tự động áp dụng cho nhóm mới kích hoạt</strong>
               <span className="block text-xs text-ink-muted">
                 Nhóm mới hoàn tất Cam kết nhóm / được kích hoạt sau này sẽ tự động nhận đủ lịch báo cáo theo mẫu ({ruleSummary}).
               </span>
@@ -481,7 +482,7 @@ export function BulkReportingCycleGeneratorModal({
           <div className="space-y-3 rounded-xl border border-hairline bg-canvas p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <strong className="text-ink">
-                {preview.dryRun ? 'Xem trước lịch dự kiến (Chưa ghi DB)' : 'Kết quả đã áp dụng toàn Khoa'}
+                {preview.dryRun ? 'Xem trước lịch dự kiến (Chưa lưu dữ liệu)' : 'Kết quả đã áp dụng toàn Khoa'}
               </strong>
               <span className="text-xs text-ink-muted">
                 {preview.projectsProcessed} đồ án · {preview.slots.length} khung kỳ · +{preview.cyclesCreated} mới · {preview.cyclesSkipped} trùng lịch bỏ qua
@@ -516,7 +517,7 @@ export function BulkReportingCycleGeneratorModal({
             Đóng
           </Button>
           <Button type="submit" variant="secondary" disabled={busy}>
-            {busy ? 'Đang tính toán…' : 'Xem trước lịch (Dry-run)'}
+            {busy ? 'Đang tính toán…' : 'Xem trước lịch'}
           </Button>
           <Button
             type="button"

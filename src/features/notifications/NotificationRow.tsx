@@ -1,9 +1,10 @@
-import { useContext, useRef, type MouseEvent } from 'react'
+import { useContext, useRef, type KeyboardEvent, type MouseEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AuthSessionContext } from '../auth/context/auth-session-context'
 import type { NotificationItem } from './notifications-api'
 import { notificationCopy, notificationTime } from './notification-copy'
 import { resolveNotificationLink } from './notification-link-resolver'
+import { useNotificationLive } from './NotificationLiveContext'
 import './notifications.css'
 
 type NotificationTone = 'meeting' | 'evaluation' | 'warning' | 'success' | 'project'
@@ -91,32 +92,61 @@ export function NotificationRow({
   const copy = notificationCopy(item)
   const tone = toneForNotification(item, copy.icon)
   const auth = useContext(AuthSessionContext)
+  const live = useNotificationLive()
   const roles = auth?.session?.user.roles ?? []
   const actionLink = resolveNotificationLink(item, roles)
   const navigate = useNavigate()
-  const opening = useRef(false)
+  const readTriggeredRef = useRef(false)
+  const isRead = item.isRead || Boolean(live?.optimisticReadIds.has(item.id))
 
-  const read = async () => {
+  const fireReadOptimistic = () => {
+    if (isRead || readTriggeredRef.current) return
+    readTriggeredRef.current = true
     try {
-      await onRead()
+      void Promise.resolve(onRead()).catch(() => {
+        readTriggeredRef.current = false
+        console.warn('[notifications] Could not mark notification as read.')
+      })
     } catch {
+      readTriggeredRef.current = false
       console.warn('[notifications] Could not mark notification as read.')
     }
   }
 
-  const open = async (event: MouseEvent<HTMLAnchorElement>) => {
+  const navigateImmediately = () => {
     if (!actionLink) return
+    if (!isRead) fireReadOptimistic()
+    onNavigate?.()
+    navigate(actionLink.url)
+  }
+
+  const open = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!actionLink) return
+    event.stopPropagation()
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-      if (!item.isRead) void read()
+      if (!isRead) fireReadOptimistic()
       return
     }
     event.preventDefault()
-    if (opening.current) return
-    opening.current = true
-    if (!item.isRead) await read()
-    onNavigate?.()
-    navigate(actionLink.url)
-    opening.current = false
+    navigateImmediately()
+  }
+
+  const handleCardClick = (event: MouseEvent<HTMLLIElement>) => {
+    if (!actionLink) return
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    const target = event.target as HTMLElement | null
+    if (target?.closest('a, button, input, select, textarea')) return
+    const selection = typeof window !== 'undefined' ? window.getSelection()?.toString() : ''
+    if (selection) return
+    navigateImmediately()
+  }
+
+  const handleCardKeyDown = (event: KeyboardEvent<HTMLLIElement>) => {
+    if (!actionLink || event.target !== event.currentTarget) return
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      navigateImmediately()
+    }
   }
 
   const hasContent = Boolean(copy.content && copy.content.trim() !== copy.title.trim())
@@ -125,7 +155,12 @@ export function NotificationRow({
   const displayTimestamp = notificationRelativeTime(item.createdAt)
 
   return (
-    <li className={`notification-row ${item.isRead ? 'notification-row--read' : 'notification-row--unread'} ${compact ? 'notification-row--compact' : ''}`}>
+    <li
+      className={`notification-row ${isRead ? 'notification-row--read' : 'notification-row--unread'} ${compact ? 'notification-row--compact' : ''} ${actionLink ? 'notification-row--clickable' : ''}`}
+      onClick={actionLink ? handleCardClick : undefined}
+      onKeyDown={actionLink ? handleCardKeyDown : undefined}
+      data-clickable={actionLink ? 'true' : undefined}
+    >
       <span className={`notification-icon notification-icon--${tone} material-symbols-outlined`} aria-hidden="true">
         {copy.icon}
       </span>
@@ -142,7 +177,7 @@ export function NotificationRow({
             <time dateTime={item.createdAt} title={fullTimestamp} className="notification-time">
               {displayTimestamp}
             </time>
-            {!item.isRead && (
+            {!isRead && (
               <span className="notification-unread-dot" title="Chưa đọc" aria-label="Chưa đọc" />
             )}
           </div>
@@ -173,16 +208,33 @@ export function NotificationRow({
           )
         )}
 
-        {(actionLink || !item.isRead) && (
+        {(actionLink || !isRead) && (
           <div className="notification-bottom">
             {actionLink ? (
-              <Link className="notification-link" to={actionLink.url} onClick={open}>
-                <span>{actionLink.label}</span>
-                <span className="material-symbols-outlined notification-link__arrow" aria-hidden="true">arrow_forward</span>
-              </Link>
+              <div className="notification-actions-group">
+                <Link className="notification-link" to={actionLink.url} onClick={open}>
+                  <span>{actionLink.label}</span>
+                  <span className="material-symbols-outlined notification-link__arrow" aria-hidden="true">arrow_forward</span>
+                </Link>
+                {actionLink.externalUrl && (
+                  <a
+                    className="notification-link notification-link--external"
+                    href={actionLink.externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      if (!isRead) fireReadOptimistic()
+                    }}
+                  >
+                    <span>{actionLink.externalLabel ?? 'Mở cổng ngoài'}</span>
+                    <span className="material-symbols-outlined notification-link__arrow" aria-hidden="true">open_in_new</span>
+                  </a>
+                )}
+              </div>
             ) : <span />}
 
-            {!item.isRead && (
+            {!isRead && (
               compact ? (
                 <button
                   type="button"
@@ -190,7 +242,10 @@ export function NotificationRow({
                   aria-label="Đánh dấu đã đọc"
                   title="Đánh dấu đã đọc"
                   disabled={busy}
-                  onClick={() => void read()}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    fireReadOptimistic()
+                  }}
                 >
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">done</span>
                 </button>
@@ -199,7 +254,10 @@ export function NotificationRow({
                   type="button"
                   className="notification-read"
                   disabled={busy}
-                  onClick={() => void read()}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    fireReadOptimistic()
+                  }}
                 >
                   <span className="material-symbols-outlined text-[15px]" aria-hidden="true">done</span>
                   <span>Đánh dấu đã đọc</span>

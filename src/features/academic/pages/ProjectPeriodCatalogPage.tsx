@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useStudentJourney } from '../../../app/context'
-import { Button } from '../../../components/ui/Button'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { useAuthSession } from '../../auth/context/useAuthSession'
@@ -109,7 +109,11 @@ export function ProjectPeriodCatalogPage() {
   const clearAll = () => {
     setWindowFilter('')
     setSortBy('default')
-    setSearchParams({})
+    const nextParams = new URLSearchParams(searchParams)
+    nextParams.delete('q')
+    nextParams.delete('semesterId')
+    nextParams.delete('page')
+    setSearchParams(nextParams)
   }
 
   const visiblePeriods = useMemo(() => {
@@ -132,7 +136,7 @@ export function ProjectPeriodCatalogPage() {
   const hasFilters = Boolean(urlSearch || urlSemesterId || windowFilter || sortBy !== 'default')
   const totalPages = Math.max(1, Math.ceil((result?.totalCount ?? 0) / pageSize))
 
-  return <WorkspacePage size="wide" title="Kỳ đăng ký đồ án" eyebrow="Khám phá học kỳ" description="Tìm kỳ đăng ký đang hoạt động và xem bước tiếp theo trong lộ trình đồ án." action={<Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" disabled={loading} onClick={() => setRevision(value => value + 1)} />}>
+  return <WorkspacePage size="wide" title="Kỳ đăng ký đồ án" eyebrow="Khám phá học kỳ" description="Tìm kỳ đăng ký đang hoạt động và xem bước tiếp theo trong lộ trình đồ án." action={<IconActionButton bordered icon="refresh" label="Tải lại" disabled={loading} onClick={() => setRevision(value => value + 1)} />}>
     <div className="mb-4">
       <StatTileRow
         tiles={[

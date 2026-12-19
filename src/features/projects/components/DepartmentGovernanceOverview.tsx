@@ -1,8 +1,7 @@
 import { Link } from 'react-router-dom'
-import { useEffect, useState } from 'react'
-import { getEvaluationSchemes, type ProjectIndividualProcessScores } from '../../../services/api/evaluations.api'
 import { Badge } from '../../../components/ui/Badge'
 import { displayLabel } from '../../../components/ui/display-label'
+import { finalSubmissionStatusLabel } from '../../../shared/v5-terminology'
 import type { StudentReviewTimelineDto } from '../../review-gates/types/review-gates.types'
 import { gateStatusLabels } from '../../review-gates/utils/review-gate-labels'
 import type { ProjectGovernance } from '../api/project-governance-api'
@@ -18,6 +17,11 @@ const blockerLabels: Record<string, string> = {
   ADMIN_REQUIRED_FOR_CROSS_DEPARTMENT_PUBLICATION: 'Chỉ Bộ môn chủ trì mới có thẩm quyền công bố kết quả đồ án liên ngành.',
 }
 const publicationLabel = (value?: string | null) => value === 'NOT_PUBLISHED' ? 'Chưa công bố' : value ? displayLabel(value) : 'Chưa có'
+const finalSubmissionLabel = (value?: string | null) => {
+  if (!value) return 'Chưa có'
+  const mapped = finalSubmissionStatusLabel(value, '')
+  return mapped || publicationLabel(value)
+}
 const quickLinkClass = 'inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-hairline bg-canvas px-3 py-1.5 text-xs font-semibold text-ink-soft transition-colors hover:border-primary/40 hover:bg-primary-subtle hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
 
 type StepState = 'completed' | 'ready' | 'pending' | 'unknown'
@@ -42,22 +46,10 @@ export function DepartmentGovernanceOverview({
 }: {
   governance: ProjectGovernance
   gateTimeline?: StudentReviewTimelineDto | null
-  processScores?: ProjectIndividualProcessScores | null
 }) {
-  const [componentNames, setComponentNames] = useState<Record<string, string>>({})
-  useEffect(() => {
-    setComponentNames({})
-    if (!data.blockers?.some(reason => reason.startsWith('MISSING_EVALUATOR:'))) return
-    const controller = new AbortController()
-    void getEvaluationSchemes(data.projectId, controller.signal).then(schemes => {
-      if (!controller.signal.aborted) setComponentNames(Object.fromEntries(schemes.flatMap(scheme => scheme.components.map(component => [String(component.id), component.name]))))
-    }).catch(() => { /* Keep the actionable fallback if scheme details are unavailable. */ })
-    return () => controller.abort()
-  }, [data.projectId, data.blockers])
   function explain(reason: string) {
     if (reason.startsWith('MISSING_EVALUATOR:')) {
-      const name = componentNames[reason.split(':')[1]]
-      return name ? `Chưa đủ người chấm cho phần “${name}”. Vào Phân công người chấm để bổ sung.` : 'Một thành phần đánh giá chưa đủ người chấm. Vào Phân công người chấm để kiểm tra.'
+      return 'Một thành phần đánh giá chưa đủ người chấm. Vào Phân công người chấm để kiểm tra.'
     }
     return blockerLabels[reason] ?? reason
   }
@@ -156,7 +148,7 @@ export function DepartmentGovernanceOverview({
       step: 3,
       title: 'Bàn giao cuối kỳ',
       state: stage3State,
-      status: publicationLabel(data.finalSubmissionStatus),
+      status: finalSubmissionLabel(data.finalSubmissionStatus),
       to: `${base}/final-submission`,
       link: 'Xem hồ sơ bàn giao',
       icon: 'verified',

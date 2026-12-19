@@ -143,17 +143,25 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('Progress reports workflow', () => {
-  it('loads optional prefill only for a new report and marks suggested fields', async () => {
+  it('stages optional prefill without marking form dirty until user clicks Áp dụng gợi ý, and localizes risk strings', async () => {
     api.getProgressReportPrefill.mockResolvedValue({
       progressReportPeriodId: null, reportType: 'WEEKLY', periodStart: '2026-09-14', periodEnd: '2026-09-20',
-      suggested: { summary: 'Tiến độ từ dự án', completedWork: 'Đã xong task', inProgressWork: null, blockers: null, risks: null, nextActions: null },
-      evidence: [], insufficientData: false,
+      suggested: { summary: 'Tiến độ từ dự án', completedWork: 'Đã xong task', inProgressWork: null, blockers: null, risks: '- CRITICAL: Thiếu dữ liệu test', nextActions: null },
+      evidence: [{ type: 'TASK', id: 1, title: '[INT] Tích hợp tracking MKT', status: 'DONE' }], insufficientData: false,
     })
     mount({ path: '/project/reports/new' })
     const summary = await screen.findByLabelText(/Tóm tắt tiến độ/) as HTMLTextAreaElement
+    // Wait for prefill banner to appear; form must remain clean (0/5 mục, empty summary) before explicit apply!
+    const applyBtn = await screen.findByRole('button', { name: 'Áp dụng gợi ý' })
+    expect(summary.value).toBe('')
+    expect(screen.getByText('0/5 mục (0%)')).toBeTruthy()
+    expect(screen.getByText('INT')).toBeTruthy()
+
+    fireEvent.click(applyBtn)
     await waitFor(() => expect(summary.value).toBe('Tiến độ từ dự án'))
     expect(api.getProgressReportPrefill).toHaveBeenCalledWith(9, undefined, expect.any(AbortSignal))
     expect(summary.className).toContain('report-suggested-field')
+    expect((screen.getByLabelText(/Rủi ro tiềm ẩn/) as HTMLTextAreaElement).value).toBe('- Khẩn cấp: Thiếu dữ liệu test')
     expect((screen.getByLabelText(/Vướng mắc/) as HTMLTextAreaElement).value).toBe('')
     expect(screen.getByRole('note').textContent).toContain('hãy kiểm tra và sửa')
     cleanup()
@@ -172,13 +180,15 @@ describe('Progress reports workflow', () => {
     })
     mount({ path: '/project/reports/new' })
     const summary = await screen.findByLabelText(/Tóm tắt tiến độ/) as HTMLTextAreaElement
+    fireEvent.click(await screen.findByRole('button', { name: 'Áp dụng gợi ý' }))
     await waitFor(() => expect(summary.value).toBe('Gợi ý cũ'))
     input('Tóm tắt tiến độ', 'Tôi đã sửa')
     expect(summary.className).not.toContain('report-suggested-field')
     fireEvent.change(screen.getByLabelText(/Chọn kỳ báo cáo/), { target: { value: '101' } })
+    await waitFor(() => expect(api.getProgressReportPrefill).toHaveBeenLastCalledWith(9, 101, expect.any(AbortSignal)))
+    fireEvent.click(await screen.findByRole('button', { name: /Áp dụng gợi ý|Cập nhật gợi ý kỳ mới/ }))
     await waitFor(() => expect((screen.getByLabelText(/Công việc đã hoàn thành/) as HTMLTextAreaElement).value).toBe('Xong API'))
     expect(summary.value).toBe('Tôi đã sửa')
-    expect(api.getProgressReportPrefill).toHaveBeenLastCalledWith(9, 101, expect.any(AbortSignal))
     click('Bỏ gợi ý, nhập lại từ đầu')
     expect(summary.value).toBe('Tôi đã sửa')
     expect((screen.getByLabelText(/Công việc đã hoàn thành/) as HTMLTextAreaElement).value).toBe('')
@@ -836,6 +846,7 @@ describe('Report list', () => {
 
     mount({ path: '/project/reports/new' })
     const summary = (await screen.findByLabelText(/Tóm tắt tiến độ/)) as HTMLTextAreaElement
+    fireEvent.click(await screen.findByRole('button', { name: 'Áp dụng gợi ý' }))
     await waitFor(() => expect(summary.value).toBe('Trong kỳ báo cáo, nhóm đã hoàn thành 2 công việc.'))
 
     // Select an upcoming cycle whose prefill is empty -> must NOT wipe existing suggested content!
@@ -1027,5 +1038,34 @@ describe('Report list', () => {
     expect(await screen.findByText(/Biên bản cuộc họp trong kỳ báo cáo \(1\)/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Xem biên bản/ }))
     expect(await screen.findByText(/BIÊN BẢN CUỘC HỌP/)).toBeTruthy()
+  })
+
+  it('places feedback in right sticky rail, evidence above read-only prose, removes dead status card & sec-num badges, and unifies list strip', async () => {
+    api.getProgressReport.mockResolvedValueOnce({
+      ...draft,
+      status: 'REVIEWED',
+      feedbacks: [{ id: 1, supervisorName: 'ThS. Mai', createdAt: '2026-09-21T08:00:00Z', feedbackText: 'Nhận xét rõ ràng.' }],
+    })
+    const { container } = mount({ actor: 'student', path: '/project/reports/17' })
+    await screen.findByText('Nhận xét rõ ràng.')
+
+    const aside = container.querySelector('aside.report-aside')
+    expect(aside).not.toBeNull()
+    expect(aside?.querySelector('#report-feedback-section')).not.toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Trạng thái báo cáo' })).toBeNull()
+    expect(container.querySelector('.report-sec-num')).toBeNull()
+    expect(container.querySelector('.ui-command-hero')).toBeNull()
+
+    const evidenceEl = container.querySelector('#report-evidence-section')
+    const readingEl = container.querySelector('.report-reading')
+    expect(evidenceEl).not.toBeNull()
+    expect(readingEl).not.toBeNull()
+    expect(Boolean(evidenceEl && readingEl && (evidenceEl.compareDocumentPosition(readingEl) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true)
+
+    cleanup()
+    const listRender = mount({ actor: 'student', path: '/project/reports' })
+    await screen.findByText(draft.summary)
+    expect(listRender.container.querySelector('.ws-metric-strip--unified.ws-metric-strip--5')).not.toBeNull()
+    expect(listRender.container.querySelector('.ui-command-hero')).toBeNull()
   })
 })

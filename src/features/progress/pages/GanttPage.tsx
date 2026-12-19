@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { Avatar } from '../../../components/ui/Avatar'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { Modal } from '../../../components/ui/Modal'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
+import { SubnavLinkTabs } from '../../../components/ui/SubnavTabs'
 import { useExecutionAccess } from '../../execution/context/ExecutionAccessContext'
 import { canEditMilestoneSchedule, canUseProjectExecutionAction } from '../../execution/execution-authority'
 import { ExecutionPage, ExIcon, ExState } from '../../execution/execution-ui'
@@ -297,7 +299,6 @@ export function GanttPage() {
       description="Theo dõi tiến độ theo dòng thời gian, bấm vào từng mốc hoặc công việc để cập nhật trạng thái và điều chỉnh hạn."
       action={
         <>
-          <button type="button" className="ex-button ex-button-icon" aria-label="Làm mới" title="Làm mới" disabled={loading} onClick={reload}><ExIcon name="refresh" /></button>
           <Link className="ex-button" to={`${routeBase}/milestones`}><ExIcon name="flag" />Quản lý mốc</Link>
           {canCreateTask && editableMilestones.length > 0 && (
             <button
@@ -308,9 +309,19 @@ export function GanttPage() {
               <ExIcon name="add" />Tạo công việc
             </button>
           )}
+          <IconActionButton bordered icon="refresh" label="Làm mới" disabled={loading} onClick={reload} />
         </>
       }
     >
+      {access.actor === 'student' && (
+        <SubnavLinkTabs
+          ariaLabel="Chuyển giữa Cột mốc và Biểu đồ Gantt"
+          items={[
+            { id: 'milestones', label: 'Cột mốc', to: `${routeBase}/milestones`, icon: 'flag', active: false },
+            { id: 'gantt', label: 'Biểu đồ Gantt', to: `${routeBase}/gantt`, icon: 'view_timeline', active: true },
+          ]}
+        />
+      )}
       {summary && (
         <div className="mb-5">
           <StatTileRow
@@ -384,7 +395,7 @@ export function GanttPage() {
 
           <div className="gantt-toolbar__right">
             {cpm.criticalPathDays > 0 && (
-              <span className="gantt-range-pill" title="Độ dài chuỗi công việc phụ thuộc dài nhất (CPM)">
+              <span className="gantt-range-pill" title="Độ dài chuỗi công việc phụ thuộc dài nhất">
                 <ExIcon name="timeline" />
                 Đường găng: {cpm.criticalPathDays} ngày ({cpm.criticalTaskIds.size} việc)
               </span>
@@ -472,8 +483,9 @@ export function GanttPage() {
                   ))}
                 </div>
                 {milestoneOverGateCount > 0 && (
-                  <span className="font-semibold text-status-warning-text">
-                    ⚠ {milestoneOverGateCount} mốc đang mở có hạn sau Chặng đánh giá kế tiếp
+                  <span className="inline-flex items-center gap-1 font-semibold text-status-warning-text">
+                    <ExIcon name="warning" />
+                    {milestoneOverGateCount} mốc đang mở có hạn sau Chặng đánh giá kế tiếp
                   </span>
                 )}
               </div>

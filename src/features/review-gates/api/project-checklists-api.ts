@@ -200,6 +200,7 @@ export interface PreDefenseLockStatusDto {
     reviewerName: string
     majorId?: number | null
     majorCode?: string | null
+    majorName?: string | null
     decision: 'PENDING' | 'APPROVED' | 'RETURNED'
     feedbackNotes?: string | null
     reviewedAt?: string | null

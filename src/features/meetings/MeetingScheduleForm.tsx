@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { env } from '../../app/config/env'
 import { displayLabel } from '../../components/ui/display-label'
+import { DateTimePicker } from '../../components/ui/DateTimePicker'
 import type { CreateMeeting, MeetingCandidate, MeetingDetail, MeetingRecurrence } from './meeting-types'
 import { recurrenceLabels } from './meeting-types'
 import type { MeetingDeliveryMode, MeetingVideoChannel } from './video/meeting-video.types'
@@ -12,7 +13,7 @@ import type { AssistantDraft } from '../ai/academic-ai-api'
 const TITLE_SUGGESTIONS = [
   'Họp rà soát tiến độ tuần',
   'Trao đổi chuyên môn với GVHD',
-  'Chuẩn bị hồ sơ mốc kiểm duyệt',
+  'Chuẩn bị hồ sơ Chặng đánh giá',
 ]
 
 const DURATION_PRESETS = [30, 45, 60, 90] as const
@@ -147,7 +148,6 @@ export function MeetingScheduleForm({
   const [occurrenceCount, setOccurrenceCount] = useState('1')
   const seriesEnabled = env.meetingCollaborationEnabled && !meeting
   const [error, setError] = useState('')
-  const [earliestStart] = useState(() => toMeetingInput(new Date().toISOString()))
 
   function update(key: keyof typeof values, value: string) {
     setValues((current) => ({ ...current, [key]: value }))
@@ -373,21 +373,23 @@ export function MeetingScheduleForm({
                 <div className="mtg-field-grid">
                   <label>
                     Bắt đầu (giờ Việt Nam)
-                    <input
-                      type="datetime-local"
+                    <DateTimePicker
                       required
-                      min={meeting ? undefined : earliestStart}
+                      disablePast
+                      delegatePastValidation
+                      max={values.endAt || undefined}
                       value={values.startAt}
-                      onChange={(event) => update('startAt', event.target.value)}
+                      onChange={(val) => update('startAt', val)}
                     />
                   </label>
                   <label>
                     Kết thúc (không bắt buộc)
-                    <input
-                      type="datetime-local"
+                    <DateTimePicker
+                      disablePast
+                      delegatePastValidation
                       min={values.startAt || undefined}
                       value={values.endAt}
-                      onChange={(event) => update('endAt', event.target.value)}
+                      onChange={(val) => update('endAt', val)}
                     />
                   </label>
                 </div>

@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
+import { DateTimePicker } from '../../components/ui/DateTimePicker'
 import { InlineAlert } from '../../components/ui/InlineAlert'
 import { Modal } from '../../components/ui/Modal'
 import { StatusBadge } from '../../components/ui/StatusBadge'
+import { taskStatusLabel } from '../projects/utils/collaboration-workspace'
 import { getProjectMilestones } from '../../services/api/milestones.api'
 import { listProjectLabels, type ProjectLabelDto } from '../../services/api/project-labels.api'
 import { getProject } from '../../services/api/projects.api'
@@ -329,8 +331,8 @@ export function ChatPromoteTaskModal({
       open
       busy={busy}
       className="max-w-xl"
-      title="Tạo Công việc từ tin nhắn Chat"
-      description="Biến trao đổi trong phòng chat thành công việc thật trên TaskBoard kèm thẻ trạng thái đồng bộ trực tiếp."
+      title="Tạo công việc từ tin nhắn"
+      description="Biến nội dung trao đổi thành công việc trên Bảng công việc và gắn thẻ trạng thái trực tiếp ngay trong phòng chat."
       onClose={onClose}
     >
       <form className="chat-promote-form space-y-3.5" onSubmit={e => void handleSubmit(e)}>
@@ -399,12 +401,12 @@ export function ChatPromoteTaskModal({
         <div className="space-y-1.5">
           <label className="space-y-1">
             <span>Hạn hoàn thành <span className="font-normal text-ink-muted">(theo khung mốc)</span></span>
-            <input
-              type="datetime-local"
+            <DateTimePicker
+              disablePast
               min={milestoneMinDate ? `${milestoneMinDate}T00:00` : undefined}
               max={milestoneMaxDate ? `${milestoneMaxDate}T23:59` : undefined}
               value={dueAt}
-              onChange={e => setDueAt(e.target.value)}
+              onChange={setDueAt}
             />
           </label>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -498,7 +500,7 @@ export function ChatPromoteTaskModal({
               })}
             </div>
           ) : (
-            <p className="text-xs text-ink-muted">Có thể phân công thành viên sau trên TaskBoard.</p>
+            <p className="text-xs text-ink-muted">Có thể phân công thành viên sau trên Bảng công việc.</p>
           )}
         </div>
 
@@ -726,7 +728,7 @@ export function ChatPromoteEvidenceModal({
           >
             <option value="">-- Chọn công việc --</option>
             {tasks.map(t => (
-              <option key={t.id} value={t.id}>TASK-{t.id} · {t.title} ({t.status})</option>
+              <option key={t.id} value={t.id}>#{t.id} · {t.title} ({taskStatusLabel(t.status)})</option>
             ))}
           </select>
         </label>

@@ -26,8 +26,8 @@ describe('calendar projections', () => {
     expect(isHistoricalStatus('ARCHIVED')).toBe(true)
   })
 
-  it('gates DEFENSE_SESSION student deepLink behind defenseScheduleEnabled', () => {
-    const item = {
+  it('purges V4 DEFENSE_SESSION and EVALUATION_ASSIGNMENT items from V5.2 calendar projections', () => {
+    const defenseItem = {
       sourceType: 'DEFENSE_SESSION' as const,
       sourceId: 10,
       projectId: 9,
@@ -35,10 +35,19 @@ describe('calendar projections', () => {
       startAt: '2026-11-01T08:00:00Z',
       status: 'SCHEDULED',
     }
-    envFlags.defenseScheduleEnabled = false
-    expect(scopedCalendarProjection(item, 'student')?.deepLink).toBe('/project/home')
+    const evalItem = {
+      sourceType: 'EVALUATION_ASSIGNMENT' as const,
+      sourceId: 11,
+      projectId: 9,
+      title: 'Chấm đánh giá',
+      dueAt: '2026-11-02T08:00:00Z',
+      status: 'ACTIVE',
+    }
     envFlags.defenseScheduleEnabled = true
-    expect(scopedCalendarProjection(item, 'student')?.deepLink).toBe('/project/defense')
+    expect(scopedCalendarProjection(defenseItem, 'student')).toBeNull()
+    expect(scopedCalendarProjection(defenseItem, 'lecturer')).toBeNull()
+    expect(scopedCalendarProjection(evalItem, 'lecturer')).toBeNull()
+    expect(evaluationProjection({ id: 6, projectId: 9, evaluatorId: 3, rubricId: 2, projectPeriodId: 1, departmentId: 1, evaluationType: 'LECTURER', status: 'ACTIVE', assignedBy: 1, assignedAt: '2026-10-03T01:00:00Z', revokedAt: null, concurrencyToken: 't', scope: 'COMMON', majorId: null, studentId: null, componentId: null, policyVersionId: null }, '2026-11-01T08:00:00Z')).toBeNull()
   })
 
   it('projects STAGE_REVIEW_SESSION to V5.2 stage review routes per role', () => {

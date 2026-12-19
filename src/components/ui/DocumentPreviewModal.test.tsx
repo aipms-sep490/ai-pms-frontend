@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { DocumentPreviewModal, getFileCategory } from './DocumentPreviewModal'
 
 const office = vi.hoisted(() => ({
@@ -169,14 +170,14 @@ describe('DocumentPreviewModal', () => {
     expect(iframe.tagName).toBe('IFRAME')
     expect(office.previewOfficeAsPdf).toHaveBeenCalledWith(expect.any(Blob), 'MỞ BÀI.docx', expect.any(AbortSignal))
     expect(office.previewOfficeFile).not.toHaveBeenCalled()
-    expect(screen.getByTitle('Mở trong tab mới')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Mở trong tab mới' })).toBeTruthy()
   })
 
   it('shows a recoverable error when an authorized download fails', async () => {
     render(<DocumentPreviewModal open onClose={vi.fn()} fileName="report.pdf"
       loadBlob={vi.fn().mockResolvedValue(new Blob(['%PDF']))}
       onDownload={vi.fn().mockRejectedValue(new Error('network'))} />)
-    await screen.findByTitle('Mở trong tab mới')
+    await screen.findByRole('button', { name: 'Mở trong tab mới' })
     fireEvent.click(screen.getByRole('button', { name: 'Tải về' }))
     expect(await screen.findByText(/Không thể tải tệp về máy/)).toBeTruthy()
   })
@@ -340,21 +341,23 @@ describe('DocumentPreviewModal', () => {
     annotationsApi.fetchFileStreamPdf.mockResolvedValueOnce(new Blob(['%PDF-1.7'], { type: 'application/pdf' }))
 
     render(
-      <DocumentPreviewModal
-        open
-        fileId={501}
-        onClose={vi.fn()}
-        fileName="spec-v53.docx"
-        fileSize={102400}
-        loadBlob={loadBlob}
-        loadSafePreview={loadSafePreview}
-        annotationContext={{
-          projectId: 120017,
-          targetType: 'PROJECT_FILE',
-          targetId: 501,
-          fileVersion: 1,
-        }}
-      />,
+      <MemoryRouter>
+        <DocumentPreviewModal
+          open
+          fileId={501}
+          onClose={vi.fn()}
+          fileName="spec-v53.docx"
+          fileSize={102400}
+          loadBlob={loadBlob}
+          loadSafePreview={loadSafePreview}
+          annotationContext={{
+            projectId: 120017,
+            targetType: 'PROJECT_FILE',
+            targetId: 501,
+            fileVersion: 1,
+          }}
+        />
+      </MemoryRouter>,
     )
 
     expect(await screen.findByLabelText('Nội dung tài liệu spec-v53.docx')).toBeTruthy()

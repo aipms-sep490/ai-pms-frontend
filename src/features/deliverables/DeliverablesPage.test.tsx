@@ -219,12 +219,12 @@ it('ignores a late version response after closing and opening another deliverabl
   api.getDeliverableVersions.mockImplementation((id: number) => id === 4 ? new Promise(resolve => { resolveOld = resolve }) : Promise.resolve({ items: [], page: 1, pageSize: 10, totalCount: 0, totalPages: 0 }))
   page(); await screen.findByText('Báo cáo thiết kế')
   fireEvent.click(screen.getAllByRole('button', { name: 'Xem phiên bản' })[0])
-  fireEvent.click(screen.getByRole('button', { name: 'Đóng hộp thoại' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Đóng lịch sử phiên bản' }))
   fireEvent.click(screen.getAllByRole('button', { name: 'Xem phiên bản' })[1])
   await screen.findByRole('heading', { name: 'Chưa có phiên bản' })
   resolveOld({ items: [{ id: 7, versionNumber: 1, note: 'Phản hồi tải cũ', status: 'OPEN', files: [] }], totalCount: 1 })
   await waitFor(() => expect(screen.queryByText('Phản hồi tải cũ')).toBeNull())
-  expect(screen.getByRole('dialog', { name: 'Lịch sử phiên bản' }).textContent).toContain('Sản phẩm cuối')
+  expect(screen.getByRole('region', { name: 'Lịch sử phiên bản' }).textContent).toContain('Sản phẩm cuối')
 })
 
 describe('DeliverablesPage authority, scope, and past due-date validation', () => {
@@ -314,8 +314,14 @@ describe('DeliverablesPage authority, scope, and past due-date validation', () =
       items: [{ deliverableId: 20, title: 'BÀN GIAO CUỐI KÌ' }],
     })
 
-    renderWithAccess({ actor: 'student', canManageStructure: false })
+    const { container } = renderWithAccess({ actor: 'student', canManageStructure: false })
     await screen.findByText('BÀN GIAO CUỐI KÌ')
+
+    expect(container.querySelector('.deliv-req-pill')).toBeNull()
+    expect(container.querySelector('.deliv-toolbar')).not.toBeNull()
+    expect(container.querySelector('.deliv-subbar')).toBeNull()
+    const finalLink = screen.getByRole('link', { name: /Bàn giao cuối kỳ/ })
+    expect(finalLink.getAttribute('href')).toBe('/project/final-submission')
 
     const rows = screen.getAllByRole('article')
     expect(within(rows[0]).getByText('BÀN GIAO CUỐI KÌ')).toBeTruthy()
@@ -328,5 +334,78 @@ describe('DeliverablesPage authority, scope, and past due-date validation', () =
     fireEvent.click(screen.getByRole('button', { name: 'Hạng mục nhóm / AI tạo (1)' }))
     expect(screen.getAllByRole('article')).toHaveLength(1)
     expect(screen.getByText('SRS do AI tạo')).toBeTruthy()
+  })
+
+  it('renders 1-tap IT_MKT discipline pills and auto-focuses Mentor major on interdisciplinary projects (T29)', async () => {
+    api.getDeliverables.mockResolvedValue({
+      items: [
+        { ...item, id: 31, title: 'Đặc tả hệ thống Backend', evidenceScope: 'MAJOR_SPECIFIC', targetMajorId: 1 },
+        { ...item, id: 32, title: 'Kế hoạch chiến dịch Marketing', evidenceScope: 'MAJOR_SPECIFIC', targetMajorId: 2 },
+        { ...item, id: 33, title: 'Báo cáo tích hợp liên ngành', evidenceScope: 'COMMON', targetMajorId: null },
+      ],
+      page: 1, pageSize: 10, totalCount: 3, totalPages: 1,
+    })
+
+    render(
+      <MemoryRouter>
+        <ExecutionAccessProvider
+          value={{
+            project: {
+              id: 9, teamId: 1, teamName: 'IT_MKT', code: 'P9', title: 'Interdisciplinary', status: 'ACTIVE',
+              registeredAt: '2026-09-01', createdBy: 1, createdByName: 'Demo', createdAt: '2026-09-01', updatedAt: '2026-09-01', concurrencyToken: 'tok',
+              majors: [
+                { id: 1, majorId: 1, majorCode: 'SE', majorName: 'Kỹ thuật phần mềm' },
+                { id: 2, majorId: 2, majorCode: 'MKT', majorName: 'Marketing' },
+              ],
+              tags: [],
+            },
+            actor: 'mentor',
+            supervisor: { assignmentId: 7, majorId: 2, assignmentType: 'DISCIPLINE_MENTOR' } as never,
+            canManageStructure: false,
+            readOnly: false,
+            routeBase: '/mentor/projects/9/majors/2',
+          }}
+        >
+          <DeliverablesPage />
+        </ExecutionAccessProvider>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Kế hoạch chiến dịch Marketing')).toBeTruthy()
+    const pills = screen.getByRole('group', { name: 'Lọc theo chuyên ngành' })
+    expect(within(pills).getByRole('button', { name: 'Marketing' }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.queryByText('Đặc tả hệ thống Backend')).toBeNull()
+
+    fireEvent.click(within(pills).getByRole('button', { name: 'CNTT' }))
+    expect(screen.getByText('Đặc tả hệ thống Backend')).toBeTruthy()
+    expect(screen.queryByText('Kế hoạch chiến dịch Marketing')).toBeNull()
+
+    fireEvent.click(within(pills).getByRole('button', { name: 'Tích hợp' }))
+    expect(screen.getByText('Báo cáo tích hợp liên ngành')).toBeTruthy()
+
+    fireEvent.click(within(pills).getByRole('button', { name: 'Tất cả' }))
+    expect(screen.getAllByRole('article')).toHaveLength(3)
+  })
+
+  it('keeps server pagination visible when a local discipline filter empties page 1 and preserves spaces in search draft', async () => {
+    api.getDeliverables.mockResolvedValue({
+      items: [
+        { ...item, id: 41, title: 'Đặc tả hệ thống Backend', evidenceScope: 'MAJOR_SPECIFIC', targetMajorId: 1, dueAt: '2026-12-20T16:59:00Z' },
+      ],
+      page: 1, pageSize: 10, totalCount: 15, totalPages: 2,
+    })
+
+    renderWithAccess({ actor: 'supervisor', canManageStructure: true })
+    await screen.findByText('Đặc tả hệ thống Backend')
+
+    const pills = screen.getByRole('group', { name: 'Lọc theo chuyên ngành' })
+    fireEvent.click(within(pills).getByRole('button', { name: 'Marketing' }))
+    expect(screen.getByText(/Chưa có hạng mục phù hợp/)).toBeTruthy()
+    expect(screen.getByRole('navigation', { name: 'Phân trang' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Sau/ })).toBeTruthy()
+
+    const searchInput = screen.getByLabelText('Tìm theo tên') as HTMLInputElement
+    fireEvent.change(searchInput, { target: { value: 'Báo ' } })
+    expect(searchInput.value).toBe('Báo ')
   })
 })

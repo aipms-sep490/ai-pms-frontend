@@ -380,11 +380,11 @@ describe('AI Copilot Suite — All 8 Modules', () => {
     })
 
     render(<SprintRetroAiButton projectId={20} sprintId={60} sprintName="Sprint 3" />)
-    fireEvent.click(screen.getByRole('button', { name: /AI Sprint Retrospective/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Tổng kết AI/i }))
     expect(await screen.findByText(/Sprint 3 đạt 80% mục tiêu/i)).toBeTruthy()
   })
 
-  it('#6 SubmissionPreflightPanel renders readiness score & blocking issues', async () => {
+  it('#6 SubmissionPreflightPanel renders qualitative verdict & blocking issues without numeric score', async () => {
     vi.mocked(aiSuiteApi.checkSubmissionPreflight).mockResolvedValue({
       projectId: 20,
       target: 'FINAL_SUBMISSION',
@@ -397,9 +397,11 @@ describe('AI Copilot Suite — All 8 Modules', () => {
     })
 
     render(<SubmissionPreflightPanel projectId={20} target="FINAL_SUBMISSION" />)
-    fireEvent.click(screen.getByRole('button', { name: /AI Quét kiểm tra trước khi nộp/i }))
-    expect(await screen.findByText(/Mức độ sẵn sàng: 55\/100/i)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Rà soát trước khi gửi/i }))
+    expect(await screen.findByText(/0 đủ mục · 0 cần rà soát · 1 chưa thấy/i)).toBeTruthy()
+    expect(screen.getAllByText('Chưa thấy').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText(/Upload PDF báo cáo trước 23:59/i)).toBeTruthy()
+    expect(screen.queryByText(/55\/100/i)).toBeNull()
   })
 
   it('#7 TeamSkillGapPanel & WorkingAgreementAiDraftBar render analysis and apply sections', async () => {

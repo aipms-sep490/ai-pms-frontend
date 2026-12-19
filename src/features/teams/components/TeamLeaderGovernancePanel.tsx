@@ -263,10 +263,10 @@ export function TeamLeaderGovernancePanel({
                   size="sm"
                   variant="secondary"
                   disabled={busy}
-                  aria-label={`Đánh dấu rút học (Miễn trừ Gate/Cold) cho ${member.fullName}`}
+                  aria-label={`Đánh dấu rút học (Miễn trừ Chặng & Hồ sơ cuối kỳ) cho ${member.fullName}`}
                   onClick={() => handleStartWithdraw(member)}
                 >
-                  Đánh dấu rút học (Miễn trừ Gate/Cold)
+                  Đánh dấu rút học (Miễn trừ Chặng &amp; Hồ sơ cuối kỳ)
                 </Button>
               </li>
             ))}
@@ -453,8 +453,8 @@ export function TeamLeaderGovernancePanel({
         busy={busy}
         rows={withdrawingMember ? [
           { label: 'Sinh viên rút học', before: 'Đang hoạt động', after: withdrawingMember.fullName, highlight: 'warning' },
-          { label: 'Trạng thái thành viên', before: 'Đội hình chính thức', after: 'Ghi nhận rời nhóm (LeftAt)', highlight: 'danger' },
-          { label: 'Yêu cầu cá nhân Gate & Cold', before: 'Chờ nộp / Chưa chấp nhận', after: 'Miễn trừ (WAIVED_WITHDRAWN)', highlight: 'warning' },
+          { label: 'Trạng thái thành viên', before: 'Đội hình chính thức', after: 'Ghi nhận rời nhóm', highlight: 'danger' },
+          { label: 'Yêu cầu cá nhân Chặng & Hồ sơ cuối kỳ', before: 'Chờ nộp / Chưa chấp nhận', after: 'Miễn nộp (SV đã rút)', highlight: 'warning' },
           { label: 'Lý do ghi nhận kiểm toán', before: '', after: withdrawReason.trim(), highlight: 'neutral' },
         ] : []}
         onClose={() => setWithdrawConfirmOpen(false)}

@@ -12,8 +12,94 @@ import {
   type ProjectLabelDto,
 } from '../../../services/api/project-labels.api'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
+import {
+  cleanTaxonomyOptionLabel,
+  safeLocalizeProjectLabel,
+  safeLocalizeTaskCategory,
+} from '../task-display-utils'
 import type { TaskDto } from '../../../types/backend'
 import { ProjectLabelPicker } from './ProjectLabelPicker'
+
+interface SwatchDef {
+  id: string
+  label: string
+  token: string
+  fallbackChannels: readonly [number, number, number]
+}
+
+const LABEL_SWATCHES: readonly SwatchDef[] = [
+  { id: 'primary', label: 'Xanh FPT', token: '--color-primary', fallbackChannels: [0, 102, 179] },
+  { id: 'emerald', label: 'Xanh lá', token: '--color-academic-emerald', fallbackChannels: [11, 123, 82] },
+  { id: 'violet', label: 'Tím', token: '--color-accent-violet', fallbackChannels: [100, 53, 168] },
+  { id: 'amber', label: 'Hổ phách', token: '--color-academic-amber', fallbackChannels: [137, 84, 7] },
+  { id: 'danger', label: 'Đỏ san hô', token: '--color-danger', fallbackChannels: [190, 38, 56] },
+  { id: 'slate', label: 'Xám đá', token: '--color-ink-muted', fallbackChannels: [82, 97, 117] },
+]
+
+function channelsToHex(channels: readonly [number, number, number]): string {
+  return String.fromCharCode(35) + channels.map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase()
+}
+
+function resolveSwatchHex(swatch: SwatchDef): string {
+  if (typeof window !== 'undefined') {
+    const computed = window.getComputedStyle(document.documentElement).getPropertyValue(swatch.token).trim()
+    if (/^#[0-9a-fA-F]{6}$/.test(computed)) return computed.toUpperCase()
+  }
+  return channelsToHex(swatch.fallbackChannels)
+}
+
+function resolveCatalogLabelDisplay(label: Pick<ProjectLabelDto, 'slug' | 'name' | 'isSystem'>): string {
+  const localized = safeLocalizeProjectLabel(label.slug)
+  if (!label.name.trim()) return localized
+  if (label.name.trim().toLowerCase() === label.slug.trim().toLowerCase()) {
+    return localized !== label.slug ? localized : label.name
+  }
+  if (label.isSystem && localized !== label.slug) return localized
+  return label.name
+}
+
+function TokenColorSwatchPicker({
+  ariaLabel,
+  value,
+  onChange,
+}: {
+  ariaLabel: string
+  value: string
+  onChange: (nextHex: string) => void
+}) {
+  const normalized = value.trim().toUpperCase()
+  return (
+    <div className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-hairline bg-card px-2">
+      <input
+        type="text"
+        aria-label={ariaLabel}
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        className="sr-only"
+      />
+      <div className="inline-flex items-center gap-1.5" role="radiogroup" aria-label={`Bảng ${ariaLabel}`}>
+        {LABEL_SWATCHES.map(swatch => {
+          const hex = resolveSwatchHex(swatch)
+          const selected = normalized === hex.toUpperCase()
+          return (
+            <button
+              key={swatch.id}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              aria-label={`Chọn màu ${swatch.label}`}
+              onClick={() => onChange(hex)}
+              className={`h-6 w-6 rounded-full border-2 transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                selected ? 'border-ink ring-2 ring-primary/30' : 'border-card'
+              }`}
+              style={{ backgroundColor: `var(${swatch.token})` }}
+            />
+          )
+        })}
+      </div>
+    </div>
+  )
+}
 
 function toLabelSlug(rawName: string): string {
   return rawName
@@ -42,10 +128,10 @@ export function TaskTaxonomyPanel({
   const [showPicker, setShowPicker] = useState(false)
   const [showCreateLabel, setShowCreateLabel] = useState(false)
   const [newLabelName, setNewLabelName] = useState('')
-  const [newLabelColor, setNewLabelColor] = useState('#2563EB')
+  const [newLabelColor, setNewLabelColor] = useState(() => resolveSwatchHex(LABEL_SWATCHES[0]))
   const [editingLabelId, setEditingLabelId] = useState<number | null>(null)
   const [editLabelName, setEditLabelName] = useState('')
-  const [editLabelColor, setEditLabelColor] = useState('#2563EB')
+  const [editLabelColor, setEditLabelColor] = useState(() => resolveSwatchHex(LABEL_SWATCHES[0]))
 
   const [taskCategory, setTaskCategory] = useState(task.taskCategory ?? '')
   const [disciplineSubStatus, setDisciplineSubStatus] = useState(task.disciplineSubStatus ?? '')
@@ -86,7 +172,7 @@ export function TaskTaxonomyPanel({
         labels: selectedLabels,
         concurrencyToken: task.concurrencyToken ?? null,
       })
-      setNotice('Đã lưu phân loại 5 trục & nhãn công việc.')
+      setNotice('Đã lưu phân loại và nhãn công việc.')
       setShowPicker(false)
       onUpdated()
     } catch (reason) {
@@ -132,7 +218,7 @@ export function TaskTaxonomyPanel({
     setNotice(null)
     setEditingLabelId(label.id)
     setEditLabelName(label.name)
-    setEditLabelColor(label.colorHex || '#2563EB')
+    setEditLabelColor(label.colorHex || resolveSwatchHex(LABEL_SWATCHES[0]))
   }
 
   const handleUpdateLabel = async (label: ProjectLabelDto) => {
@@ -187,17 +273,19 @@ export function TaskTaxonomyPanel({
   }
 
   const handoffShort = handoffFlagShortLabel(task.handoffFlag)
-  const subStatusLabel = task.disciplineSubStatus
+  const rawSubStatus = task.disciplineSubStatus
     ? (TASK_SUB_STATUS_GROUPS.flatMap(g => g.options).find(opt => opt.value === task.disciplineSubStatus)?.label ?? task.disciplineSubStatus)
     : 'Mặc định'
-  const handoffFullLabel = HANDOFF_FLAG_OPTIONS.find(opt => opt.value === (task.handoffFlag ?? 'NONE'))?.label
+  const subStatusLabel = cleanTaxonomyOptionLabel(rawSubStatus) || 'Mặc định'
+  const rawHandoffLabel = HANDOFF_FLAG_OPTIONS.find(opt => opt.value === (task.handoffFlag ?? 'NONE'))?.label
     ?? handoffShort
     ?? 'Không chờ bàn giao'
+  const handoffFullLabel = cleanTaxonomyOptionLabel(rawHandoffLabel) || 'Không chờ bàn giao'
 
   return (
-    <section className="rounded-lg border border-hairline bg-card p-4 space-y-3" aria-label="Phân loại 5 trục và nhãn công việc">
+    <section className="ui-tactile-card p-4 space-y-3" aria-label="Phân loại và nhãn công việc">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-bold uppercase tracking-wide text-ink-muted">Phân loại 5 trục &amp; Nhãn</h3>
+        <h3 className="text-sm font-bold uppercase tracking-wide text-ink-muted">Phân loại &amp; Nhãn công việc</h3>
         {handoffShort && (
           <span className="inline-flex items-center rounded-full border border-status-warning-border bg-status-warning-bg px-2 py-0.5 text-xs font-bold text-status-warning-text">
             {handoffShort}
@@ -223,7 +311,7 @@ export function TaskTaxonomyPanel({
                 <option value="">— Chưa phân loại —</option>
                 {TASK_CATEGORY_GROUPS.map(g => (
                   <optgroup key={g.group} label={g.group}>
-                    {g.options.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                    {g.options.map(opt => <option key={opt} value={opt}>{safeLocalizeTaskCategory(opt)}</option>)}
                   </optgroup>
                 ))}
               </select>
@@ -241,7 +329,7 @@ export function TaskTaxonomyPanel({
                 <option value="">— Mặc định —</option>
                 {TASK_SUB_STATUS_GROUPS.map(g => (
                   <optgroup key={g.group} label={g.group}>
-                    {g.options.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+                    {g.options.map(opt => <option key={opt.value} value={opt.value}>{cleanTaxonomyOptionLabel(opt.label)}</option>)}
                   </optgroup>
                 ))}
               </select>
@@ -256,7 +344,7 @@ export function TaskTaxonomyPanel({
                 onChange={e => setHandoffFlag(e.target.value)}
                 className="mt-1 w-full min-h-9 rounded-lg border border-hairline bg-canvas px-2.5 text-xs text-ink"
               >
-                {HANDOFF_FLAG_OPTIONS.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+                {HANDOFF_FLAG_OPTIONS.map(opt => <option key={opt.value} value={opt.value}>{cleanTaxonomyOptionLabel(opt.label)}</option>)}
               </select>
             </label>
           </div>
@@ -289,16 +377,17 @@ export function TaskTaxonomyPanel({
               <div className="flex flex-wrap gap-1.5">
                 {selectedLabels.map(slug => {
                   const found = catalog.find(l => l.slug === slug)
+                  const labelDisplay = found ? resolveCatalogLabelDisplay(found) : safeLocalizeProjectLabel(slug)
                   return (
                     <span
                       key={slug}
                       className="inline-flex items-center gap-1 rounded-full border border-hairline bg-canvas px-2 py-0.5 text-xs font-medium text-ink"
                     >
                       {found && <span className="h-2 w-2 rounded-full" style={{ backgroundColor: found.colorHex }} />}
-                      <span>{found?.name ?? slug}</span>
+                      <span>{labelDisplay}</span>
                       <button
                         type="button"
-                        aria-label={`Bỏ nhãn ${found?.name ?? slug}`}
+                        aria-label={`Bỏ nhãn ${labelDisplay}`}
                         onClick={() => toggleLabel(slug)}
                         className="ml-0.5 text-ink-muted hover:text-status-error-text"
                       >
@@ -332,15 +421,13 @@ export function TaskTaxonomyPanel({
                     aria-label="Tên nhãn mới"
                     value={newLabelName}
                     onChange={e => { setError(null); setNewLabelName(e.target.value) }}
-                    placeholder="Ví dụ: hotfix-g2"
-                    className="min-h-8 flex-1 rounded-md border border-hairline bg-card px-2 text-xs text-ink"
+                    placeholder="Ví dụ: Ưu tiên Chặng 2"
+                    className="min-h-11 flex-1 rounded-md border border-hairline bg-card px-2.5 text-xs text-ink"
                   />
-                  <input
-                    type="color"
-                    aria-label="Màu nhãn mới"
+                  <TokenColorSwatchPicker
+                    ariaLabel="Màu nhãn mới"
                     value={newLabelColor}
-                    onChange={e => setNewLabelColor(e.target.value)}
-                    className="h-8 w-10 cursor-pointer rounded border border-hairline bg-card"
+                    onChange={setNewLabelColor}
                   />
                   <button
                     type="button"
@@ -365,12 +452,10 @@ export function TaskTaxonomyPanel({
                               onChange={e => { setError(null); setEditLabelName(e.target.value) }}
                               className="min-h-11 flex-1 rounded border border-hairline bg-card px-2 text-xs text-ink"
                             />
-                            <input
-                              type="color"
-                              aria-label={`Đổi màu nhãn ${label.name}`}
+                            <TokenColorSwatchPicker
+                              ariaLabel={`Đổi màu nhãn ${label.name}`}
                               value={editLabelColor}
-                              onChange={e => setEditLabelColor(e.target.value)}
-                              className="h-11 w-11 cursor-pointer rounded border border-hairline bg-card"
+                              onChange={setEditLabelColor}
                             />
                             <button
                               type="button"
@@ -393,8 +478,7 @@ export function TaskTaxonomyPanel({
                           <>
                             <span className="inline-flex items-center gap-1.5 font-medium text-ink">
                               <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: label.colorHex }} />
-                              <span>{label.name}</span>
-                              <span className="font-mono text-ink-muted">({label.slug})</span>
+                              <span>{resolveCatalogLabelDisplay(label)}</span>
                               {label.isSystem && (
                                 <span className="rounded bg-card px-1.5 py-0.5 text-xs text-ink-muted">Hệ thống</span>
                               )}
@@ -446,7 +530,9 @@ export function TaskTaxonomyPanel({
         <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
           <div>
             <dt className="text-ink-muted">Nhóm hạng mục</dt>
-            <dd className="mt-0.5 font-semibold text-ink">{task.taskCategory || 'Chưa phân loại'}</dd>
+            <dd className="mt-0.5 font-semibold text-ink">
+              {task.taskCategory ? safeLocalizeTaskCategory(task.taskCategory) : 'Chưa phân loại'}
+            </dd>
           </div>
           <div>
             <dt className="text-ink-muted">Trạng thái chuyên môn</dt>
@@ -463,13 +549,14 @@ export function TaskTaxonomyPanel({
                 <div className="flex flex-wrap gap-1.5">
                   {task.labels.map(slug => {
                     const found = catalog.find(l => l.slug === slug)
+                    const labelDisplay = found ? resolveCatalogLabelDisplay(found) : safeLocalizeProjectLabel(slug)
                     return (
                       <span
                         key={slug}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-xs font-medium text-ink"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--studio-border)] bg-[var(--studio-surface-soft)] px-2.5 py-0.5 text-xs font-medium text-ink"
                       >
                         {found && <span className="h-2 w-2 rounded-full" style={{ backgroundColor: found.colorHex }} />}
-                        <span>{found?.name ?? slug}</span>
+                        <span>{labelDisplay}</span>
                       </span>
                     )
                   })}

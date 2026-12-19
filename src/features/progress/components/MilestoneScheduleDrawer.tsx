@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Button } from '../../../components/ui/Button'
+import { DatePicker } from '../../../components/ui/DatePicker'
 import { InlineAlert } from '../../../components/ui/InlineAlert'
 import { Modal } from '../../../components/ui/Modal'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
@@ -219,7 +220,10 @@ export function MilestoneScheduleDrawer({
                   type="button"
                   disabled={saving || loadingDetail}
                   className="rounded-md border border-hairline bg-card px-2 py-1 text-xs font-semibold text-ink-soft hover:border-primary hover:text-primary disabled:opacity-50"
-                  onClick={() => setDueDate(shiftIsoDate(dueDate || startDate, 3))}
+                  onClick={() => {
+                    const next = shiftIsoDate(dueDate || startDate, 3)
+                    setDueDate(winEnd && next > winEnd ? winEnd : next)
+                  }}
                 >
                   +3 ngày hạn
                 </button>
@@ -227,7 +231,10 @@ export function MilestoneScheduleDrawer({
                   type="button"
                   disabled={saving || loadingDetail}
                   className="rounded-md border border-hairline bg-card px-2 py-1 text-xs font-semibold text-ink-soft hover:border-primary hover:text-primary disabled:opacity-50"
-                  onClick={() => setDueDate(shiftIsoDate(dueDate || startDate, 7))}
+                  onClick={() => {
+                    const next = shiftIsoDate(dueDate || startDate, 7)
+                    setDueDate(winEnd && next > winEnd ? winEnd : next)
+                  }}
                 >
                   +1 tuần hạn
                 </button>
@@ -244,26 +251,26 @@ export function MilestoneScheduleDrawer({
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="flex flex-col gap-1 text-xs font-semibold text-ink-soft">
                 Ngày bắt đầu
-                <input
-                  type="date"
+                <DatePicker
+                  disablePast
+                  delegatePastValidation
                   value={startDate}
                   min={winStart}
-                  max={winEnd}
+                  max={dueDate && winEnd ? (dueDate < winEnd ? dueDate : winEnd) : (dueDate || winEnd)}
                   disabled={saving || loadingDetail}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="min-h-10 rounded-lg border border-hairline bg-card px-3 text-sm font-normal text-ink focus:border-primary focus:outline-none"
+                  onChange={setStartDate}
                 />
               </label>
               <label className="flex flex-col gap-1 text-xs font-semibold text-ink-soft">
                 Hạn hoàn thành
-                <input
-                  type="date"
+                <DatePicker
+                  disablePast
+                  delegatePastValidation
                   value={dueDate}
                   min={startDate || winStart}
                   max={winEnd}
                   disabled={saving || loadingDetail}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  className="min-h-10 rounded-lg border border-hairline bg-card px-3 text-sm font-normal text-ink focus:border-primary focus:outline-none"
+                  onChange={setDueDate}
                 />
               </label>
             </div>

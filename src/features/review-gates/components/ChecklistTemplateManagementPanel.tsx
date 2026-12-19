@@ -18,7 +18,7 @@ import {
 } from '../api/project-checklists-api'
 
 const TRACK_SCOPE_LABELS: Record<string, string> = {
-  COMMON: 'Chung cả đồ án',
+  COMMON: 'Chung toàn nhóm',
   IT: 'Chuyên ngành CNTT',
   MKT: 'Chuyên ngành Marketing',
   INTEGRATION: 'Tích hợp liên ngành',
@@ -242,10 +242,10 @@ export function ChecklistTemplateManagementPanel({
           items: validItems,
         })
         cancelEdit()
-        setNotice(`Đã cập nhật mẫu Bảng kiểm Master "${updated.name}" (${updated.code}).`)
+        setNotice(`Đã cập nhật mẫu Bảng kiểm chuẩn "${updated.name}" (${updated.code}).`)
         await load()
       } catch (reason) {
-        setError(humanizeHttpError(reason, 'Không thể cập nhật mẫu Bảng kiểm Master.'))
+        setError(humanizeHttpError(reason, 'Không thể cập nhật mẫu Bảng kiểm chuẩn.'))
       } finally {
         setBusy(false)
       }
@@ -253,7 +253,7 @@ export function ChecklistTemplateManagementPanel({
     }
 
     if (!semesterId || !leadDepartmentId) {
-      setError('Cần chọn học kỳ và phạm vi Bộ môn chủ trì hợp lệ để tạo mẫu Bảng kiểm Master.')
+      setError('Cần chọn học kỳ và phạm vi Bộ môn chủ trì hợp lệ để tạo mẫu Bảng kiểm chuẩn.')
       return
     }
     setBusy(true)
@@ -265,14 +265,14 @@ export function ChecklistTemplateManagementPanel({
         academicSemesterId: semesterId,
         trackCode,
         code,
-        name: name.trim() || `Bảng kiểm Master ${gatePrefix} (${displayLabel(trackCode)})`,
+        name: name.trim() || `Bảng kiểm chuẩn ${gatePrefix} (${displayLabel(trackCode)})`,
         leadDepartmentId,
         items: validItems,
       })
-      setNotice(`Đã tạo mẫu Bảng kiểm Master "${created.name}" (${created.code}) ở trạng thái Bản nháp.`)
+      setNotice(`Đã tạo mẫu Bảng kiểm chuẩn "${created.name}" (${created.code}) ở trạng thái Bản nháp.`)
       await load()
     } catch (reason) {
-      setError(humanizeHttpError(reason, 'Không thể tạo mẫu Bảng kiểm Master.'))
+      setError(humanizeHttpError(reason, 'Không thể tạo mẫu Bảng kiểm chuẩn.'))
     } finally {
       setBusy(false)
     }
@@ -292,7 +292,7 @@ export function ChecklistTemplateManagementPanel({
       await load()
     } catch (reason) {
       setDeleteTarget(null)
-      setError(humanizeHttpError(reason, 'Không thể xóa mẫu Bảng kiểm Master.'))
+      setError(humanizeHttpError(reason, 'Không thể xóa mẫu Bảng kiểm chuẩn.'))
     } finally {
       setBusy(false)
     }
@@ -328,7 +328,7 @@ export function ChecklistTemplateManagementPanel({
     setNotice(null)
     try {
       const created = await createProjectChecklistFromTemplate(pid, initGateCode, tid)
-      setNotice(`Đã khởi tạo Bảng kiểm cổng ${created.gateCode} (v${created.version}) cho đồ án #${pid}.`)
+      setNotice(`Đã khởi tạo Bảng kiểm Chặng ${created.gateCode} (v${created.version}) cho đồ án #${pid}.`)
     } catch (reason) {
       setError(humanizeHttpError(reason, 'Không thể khởi tạo Bảng kiểm cho đồ án.'))
     } finally {
@@ -355,7 +355,7 @@ export function ChecklistTemplateManagementPanel({
           <div>
             <h2 className="font-heading text-base font-bold text-ink">Danh mục Bảng kiểm Master (Lớp 1)</h2>
             <p className="text-xs text-ink-muted">
-              Mẫu ở trạng thái <strong>Đã phát hành</strong> sẽ tự động khởi tạo cho các đồ án khi chuyển sang trạng thái <strong>Đang hoạt động</strong> theo đúng Học kỳ, Lộ trình và Cổng (G1/G2/G3).
+              Mẫu ở trạng thái <strong>Đã phát hành</strong> sẽ tự động khởi tạo cho các đồ án khi chuyển sang trạng thái <strong>Đang hoạt động</strong> theo đúng Học kỳ, Lộ trình và Chặng đánh giá (G1/G2/G3).
             </p>
           </div>
           <Button size="sm" variant="secondary" icon="refresh" disabled={loading || busy} onClick={() => void load()}>
@@ -437,9 +437,9 @@ export function ChecklistTemplateManagementPanel({
               value={initGateCode}
               onChange={e => setInitGateCode(e.target.value as 'G1' | 'G2' | 'G3')}
             >
-              <option value="G1">Cổng G1</option>
-              <option value="G2">Cổng G2</option>
-              <option value="G3">Cổng G3</option>
+              <option value="G1">Chặng G1</option>
+              <option value="G2">Chặng G2</option>
+              <option value="G3">Chặng G3</option>
             </select>
             <select
               aria-label="Chọn mẫu Master đã phát hành"
@@ -476,7 +476,7 @@ export function ChecklistTemplateManagementPanel({
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="text-xs font-semibold text-ink-soft">
-            Cổng áp dụng
+            Chặng áp dụng
             <select
               value={gatePrefix}
               disabled={busy || Boolean(editingTemplate)}
@@ -553,7 +553,7 @@ export function ChecklistTemplateManagementPanel({
                       }))
                     }}
                   >
-                    <option value="COMMON">Chung cả đồ án</option>
+                    <option value="COMMON">Chung toàn nhóm</option>
                     <option value="IT">Chuyên ngành CNTT</option>
                     <option value="MKT">Chuyên ngành Marketing</option>
                     <option value="INTEGRATION">Tích hợp liên ngành</option>
@@ -589,29 +589,16 @@ export function ChecklistTemplateManagementPanel({
                   <input
                     aria-label={`Nhóm mục ${idx + 1}`}
                     placeholder="Phân mục…"
-                    className="sm:col-span-4 min-h-9 rounded border border-hairline bg-card px-2 text-xs text-ink"
+                    className="sm:col-span-5 min-h-9 rounded border border-hairline bg-card px-2 text-xs text-ink"
                     value={item.section}
                     onChange={e => updateItem(item.rowId, r => ({ ...r, section: e.target.value }))}
                   />
                   <input
                     aria-label={`Điều kiện áp dụng ${idx + 1}`}
                     placeholder="Thẻ điều kiện (VD: NONE, HAS_AI)"
-                    className="sm:col-span-3 min-h-9 rounded border border-hairline bg-card px-2 text-xs font-mono text-ink"
+                    className={`${supportsMajor ? 'sm:col-span-4' : 'sm:col-span-7'} min-h-9 rounded border border-hairline bg-card px-2 text-xs font-mono text-ink`}
                     value={item.conditionTag}
                     onChange={e => updateItem(item.rowId, r => ({ ...r, conditionTag: e.target.value }))}
-                  />
-                  <input
-                    type="number"
-                    min="0.1"
-                    step="0.1"
-                    aria-label={`Trọng số ${idx + 1}`}
-                    placeholder="Trọng số"
-                    className="sm:col-span-2 min-h-9 rounded border border-hairline bg-card px-2 text-xs text-ink"
-                    value={Number.isFinite(item.weight) ? String(item.weight) : ''}
-                    onChange={e => {
-                      const parsed = Number(e.target.value)
-                      updateItem(item.rowId, r => ({ ...r, weight: Number.isFinite(parsed) && parsed > 0 ? parsed : 1 }))
-                    }}
                   />
                   {supportsMajor && (
                     <select

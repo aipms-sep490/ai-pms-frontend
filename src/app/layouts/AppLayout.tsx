@@ -11,6 +11,7 @@ import '../../components/ui/workspace-system.css'
 import { useAuthSession } from '../../features/auth/context/useAuthSession'
 import { NotificationLiveProvider } from '../../features/notifications/NotificationLiveContext'
 import { TourProvider } from '../../features/onboarding/TourProvider'
+import { InstantTooltipProvider } from '../../components/ui/InstantTooltip'
 
 export function AppLayout() {
   const location = useLocation()
@@ -53,6 +54,7 @@ export function AppLayout() {
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return
     const mql = window.matchMedia('(min-width: 1024px) and (max-width: 1366px)')
+    if (!mql || typeof mql.addEventListener !== 'function') return
     const onMediaChange = (event: MediaQueryListEvent) => {
       try {
         const saved = window.localStorage.getItem('aipms.sidebar.collapsed')
@@ -95,6 +97,7 @@ export function AppLayout() {
   }
 
   return (
+    <InstantTooltipProvider delayDuration={110}>
     <TourProvider>
     <NotificationLiveProvider>
     <a
@@ -103,8 +106,8 @@ export function AppLayout() {
     >
       Bỏ qua tới nội dung chính
     </a>
-    <div className={`min-h-screen bg-canvas text-ink flex font-sans antialiased collaboration-shell ${isSidebarCollapsed ? 'is-sidebar-collapsed' : ''}`}>
-      {/* 1. Sidebar Rail & Mobile Drawer */}
+    <div className={`min-h-screen text-ink flex font-sans antialiased collaboration-shell ${isSidebarCollapsed ? 'is-sidebar-collapsed' : ''}`}>
+      {/* 1. Frameless Warm Linen Navigation Rail & Mobile Drawer */}
       <Sidebar
         isOpen={isMobileMenuOpen}
         onClose={closeMobileMenu}
@@ -113,9 +116,10 @@ export function AppLayout() {
         triggerRef={hamburgerTriggerRef}
       />
 
-      {/* 2. Main Workspace Canvas */}
-      <div className="app-workspace flex-1 flex flex-col min-w-0 min-h-screen bg-canvas">
-        {/* Sticky Top Header Bar */}
+      {/* 2. Floating Elevated Daylight Studio Workspace Sheet */}
+      <div className="app-workspace flex-1 flex flex-col min-w-0 min-h-screen">
+        <div className="app-workspace-sheet">
+        {/* Integrated Translucent Studio Header */}
         <TopHeader
           key={session?.user.id ?? 'anonymous'}
           isMobileMenuOpen={isMobileMenuOpen}
@@ -152,15 +156,17 @@ export function AppLayout() {
           tabIndex={-1}
           ref={entrance}
           data-experience="enhanced"
-          className={`app-page-content flex-1 ${isFullPageChat ? 'p-4 md:p-6 is-full-chat w-full' : 'px-4 py-4 sm:px-6 md:py-6 lg:px-8 pb-28 md:pb-28 max-w-[1680px] w-full mx-auto'}`}
+          className={`app-page-content flex-1 ${isFullPageChat ? 'p-4 md:p-6 is-full-chat w-full' : 'px-4 py-5 sm:px-6 md:py-6 lg:px-8 pb-12 md:pb-14 max-w-[1400px] w-full mx-auto'}`}
         >
           <Outlet />
         </main>
+        </div>
       </div>
       <ChatDock />
       <AssistantDock />
     </div>
     </NotificationLiveProvider>
     </TourProvider>
+    </InstantTooltipProvider>
   )
 }

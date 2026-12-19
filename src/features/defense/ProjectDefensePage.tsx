@@ -36,7 +36,7 @@ function DecommissionedDefenseNotice({ title }: { title: string }) {
   return (
     <WorkspacePage
       title={title}
-      eyebrow="AI-PMS V5.2 · Đại học FPT"
+      eyebrow="AI-PMS · Đại học FPT"
       description="Lịch bảo vệ chính thức và chấm điểm bảo vệ được vận hành tại hệ thống Khảo thí của Trường."
     >
       <InlineAlert tone="info">

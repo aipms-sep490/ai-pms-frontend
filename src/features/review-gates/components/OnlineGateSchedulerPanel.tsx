@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../../components/ui/Button'
+import { DatePicker } from '../../../components/ui/DatePicker'
+import { DateTimePicker } from '../../../components/ui/DateTimePicker'
 import { Modal } from '../../../components/ui/Modal'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
@@ -224,13 +226,13 @@ export function OnlineGateSchedulerPanel({
       setEditableAllocations([])
       setConfirmPartial(false)
       setNotice(
-        `Đã công bố thành công ${created.length} phiên họp Online LiveKit cho Gate ${gateSequence} và gửi lịch + email tới sinh viên, 2 giảng viên phản biện và GVHD.`,
+        `Đã công bố thành công ${created.length} phiên họp trực tuyến cho Chặng ${gateSequence} và gửi lịch + email tới sinh viên, 2 giảng viên phản biện và GVHD.`,
       )
       await loadPublished()
       if (onPublished) await onPublished()
     } catch (err) {
       if (req === requestVersion.current) {
-        setError(humanizeHttpError(err, 'Không thể áp dụng lịch họp Online. Vui lòng bấm Xem trước lại.'))
+        setError(humanizeHttpError(err, 'Không thể áp dụng lịch họp trực tuyến. Vui lòng bấm Xem trước lại.'))
       }
     } finally {
       if (req === requestVersion.current) setBusy(false)
@@ -264,10 +266,10 @@ export function OnlineGateSchedulerPanel({
         includeNonWorkingDays,
       })
       setEditingSession(null)
-      setNotice(`Đã cập nhật khung giờ họp Online cho đồ án ${editingSession.projectCode} (${editingSession.gateCode}) và gửi thông báo mới.`)
+      setNotice(`Đã cập nhật khung giờ họp trực tuyến cho đồ án ${editingSession.projectCode} (${editingSession.gateCode}) và gửi thông báo mới.`)
       await loadPublished()
     } catch (err) {
-      setEditError(humanizeHttpError(err, 'Không thể đổi giờ họp Online. Kiểm tra trùng lịch giảng viên hoặc cửa sổ cổng.'))
+      setEditError(humanizeHttpError(err, 'Không thể đổi giờ họp trực tuyến. Kiểm tra trùng lịch giảng viên hoặc khung thời gian Chặng.'))
     } finally {
       setEditBusy(false)
     }
@@ -293,10 +295,10 @@ export function OnlineGateSchedulerPanel({
         concurrencyToken: cancellingSession.concurrencyToken,
       })
       setCancellingSession(null)
-      setNotice(`Đã hủy lịch họp Online của đồ án ${cancellingSession.projectCode} (${cancellingSession.gateCode}). Nhóm này đã sẵn sàng để tự động xếp lại.`)
+      setNotice(`Đã hủy lịch họp trực tuyến của đồ án ${cancellingSession.projectCode} (${cancellingSession.gateCode}). Nhóm này đã sẵn sàng để tự động xếp lại.`)
       await loadPublished()
     } catch (err) {
-      setCancelError(humanizeHttpError(err, 'Không thể hủy lịch họp Online.'))
+      setCancelError(humanizeHttpError(err, 'Không thể hủy lịch họp trực tuyến.'))
     } finally {
       setCancelBusy(false)
     }
@@ -325,10 +327,10 @@ export function OnlineGateSchedulerPanel({
     <div className="space-y-5">
       <StatTileRow
         tiles={[
-          { icon: 'videocam', label: 'Phiên họp Online đã công bố', value: publishedLoading ? null : gateCounts.total, hero: true, caption: periodLabel ? `Kỳ ${periodLabel}` : 'Tự động gắn phòng LiveKit & mời 2 phản biện.' },
-          { icon: 'looks_one', label: 'Gate 1 (G1)', value: publishedLoading ? null : gateCounts.g1, tone: 'info', caption: 'Phiên thẩm định trực tuyến G1.' },
-          { icon: 'looks_two', label: 'Gate 2 (G2)', value: publishedLoading ? null : gateCounts.g2, tone: 'warning', caption: 'Phiên thẩm định trực tuyến G2.' },
-          { icon: 'looks_3', label: 'Gate 3 (G3)', value: publishedLoading ? null : gateCounts.g3, tone: 'success', caption: 'Phiên thẩm định trực tuyến G3.' },
+          { icon: 'videocam', label: 'Phiên họp trực tuyến đã công bố', value: publishedLoading ? null : gateCounts.total, hero: true, caption: periodLabel ? `Kỳ ${periodLabel}` : 'Tự động tạo phòng họp trực tuyến & mời 2 phản biện.' },
+          { icon: 'looks_one', label: 'Chặng 1', value: publishedLoading ? null : gateCounts.g1, tone: 'info', caption: 'Phiên thẩm định trực tuyến Chặng 1.' },
+          { icon: 'looks_two', label: 'Chặng 2', value: publishedLoading ? null : gateCounts.g2, tone: 'warning', caption: 'Phiên thẩm định trực tuyến Chặng 2.' },
+          { icon: 'looks_3', label: 'Chặng 3', value: publishedLoading ? null : gateCounts.g3, tone: 'success', caption: 'Phiên thẩm định trực tuyến Chặng 3.' },
         ]}
       />
 
@@ -336,11 +338,11 @@ export function OnlineGateSchedulerPanel({
       <div className="rounded-xl border border-primary/20 bg-primary-subtle/50 p-4 text-xs text-ink-soft space-y-1">
         <div className="flex items-center gap-2 font-bold text-primary">
           <span className="material-symbols-outlined text-[18px]" aria-hidden="true">auto_awesome</span>
-          <span>Cơ chế tự động xếp lịch họp trực tuyến LiveKit (Gate 1 – Gate 3)</span>
+          <span>Cơ chế tự động xếp lịch họp trực tuyến (Chặng 1 – Chặng 3)</span>
         </div>
         <p>
           Hệ thống tự động <strong>gom cụm các nhóm có chung cặp 2 giảng viên phản biện vào cùng 1 buổi</strong> (cách nhau {bufferMinutes} phút nghỉ chuyển ca),
-          cho phép <strong>nhiều nhóm khác phản biện họp song song cùng giờ</strong>, tự chống trùng lịch Bảo vệ / Họp đồ án và tạo sẵn phòng Video Call LiveKit mời đủ Sinh viên nhóm + 2 Giảng viên phản biện.
+          cho phép <strong>nhiều nhóm khác phản biện họp song song cùng giờ</strong>, tự chống trùng lịch Bảo vệ / Họp đồ án và tạo sẵn phòng họp trực tuyến mời đủ Sinh viên nhóm + 2 Giảng viên phản biện.
         </p>
       </div>
 
@@ -362,11 +364,11 @@ export function OnlineGateSchedulerPanel({
       )}
 
       {/* Control Panel */}
-      <section aria-label="Cấu hình tự động xếp lịch họp Online" className="rounded-2xl border border-hairline bg-card p-5 shadow-xs space-y-4">
+      <section aria-label="Cấu hình tự động xếp lịch họp trực tuyến" className="rounded-2xl border border-hairline bg-card p-5 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-ink">1. Chọn cổng &amp; khoảng ngày xếp lịch tự động</h2>
-            <p className="text-xs text-ink-muted">Trưởng bộ môn chỉ cần chọn cổng và ngày (có thể chọn cùng 1 ngày), hệ thống lo toàn bộ việc chia ca hợp lý.</p>
+            <h2 className="text-base font-bold text-ink">1. Chọn Chặng &amp; khoảng ngày xếp lịch tự động</h2>
+            <p className="text-xs text-ink-muted">Trưởng bộ môn chỉ cần chọn Chặng và ngày (có thể chọn cùng 1 ngày), hệ thống lo toàn bộ việc chia ca hợp lý.</p>
           </div>
           <div className="inline-flex rounded-lg border border-hairline bg-canvas p-1 text-xs" role="group" aria-label="Chọn Chặng đánh giá">
             {([1, 2, 3] as const).map(seq => (
@@ -385,7 +387,7 @@ export function OnlineGateSchedulerPanel({
                   gateSequence === seq ? 'bg-primary text-white shadow-2xs' : 'text-ink-soft hover:text-ink'
                 }`}
               >
-                Gate {seq} (G{seq})
+                Chặng {seq}
               </button>
             ))}
           </div>
@@ -394,29 +396,29 @@ export function OnlineGateSchedulerPanel({
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1 text-xs font-semibold text-ink">
             <span>Từ ngày</span>
-            <input
-              type="date"
+            <DatePicker
               aria-label="Từ ngày xếp lịch Online"
+              disablePast
+              delegatePastValidation
               min={earliestDate}
+              max={endDate || undefined}
               value={startDate}
-              onChange={e => {
-                const next = e.target.value
+              onChange={next => {
                 setStartDate(next)
-                if (endDate < next) setEndDate(next)
+                if (endDate && next && endDate < next) setEndDate(next)
                 setPreview(null)
               }}
-              className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-xs font-normal text-ink"
             />
           </label>
           <label className="flex flex-col gap-1 text-xs font-semibold text-ink">
             <span>Đến ngày</span>
-            <input
-              type="date"
+            <DatePicker
               aria-label="Đến ngày xếp lịch Online"
+              disablePast
+              delegatePastValidation
               min={startDate >= earliestDate ? startDate : earliestDate}
               value={endDate}
-              onChange={e => { setEndDate(e.target.value); setPreview(null) }}
-              className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-xs font-normal text-ink"
+              onChange={val => { setEndDate(val); setPreview(null) }}
             />
           </label>
 
@@ -436,7 +438,7 @@ export function OnlineGateSchedulerPanel({
             disabled={busy || !validRange}
             onClick={() => void handlePreview()}
           >
-            {busy ? 'Đang tính toán lịch tối ưu…' : `Tự động xếp lịch Online G${gateSequence} · Xem trước`}
+            {busy ? 'Đang tính toán lịch tối ưu…' : `Tự động xếp lịch Chặng ${gateSequence} · Xem trước`}
           </Button>
         </div>
 
@@ -512,7 +514,7 @@ export function OnlineGateSchedulerPanel({
             <div className="flex flex-wrap gap-x-5 gap-y-2 pt-1 text-xs text-ink-soft">
               <label className="inline-flex items-center gap-2">
                 <input type="checkbox" checked={respectGateWindow} onChange={e => setRespectGateWindow(e.target.checked)} />
-                <span>Ràng buộc trong cửa sổ thời gian cổng</span>
+                <span>Ràng buộc trong khung thời gian Chặng</span>
               </label>
               <label className="inline-flex items-center gap-2">
                 <input type="checkbox" checked={includeEveningSlots} onChange={e => setIncludeEveningSlots(e.target.checked)} />
@@ -524,7 +526,7 @@ export function OnlineGateSchedulerPanel({
               </label>
               <label className="inline-flex items-center gap-2">
                 <input type="checkbox" checked={onlySubmittedPackages} onChange={e => setOnlySubmittedPackages(e.target.checked)} />
-                <span>Chỉ xếp nhóm đã bấm Gửi hồ sơ (IN_REVIEW)</span>
+                <span>Chỉ xếp nhóm đã bấm Gửi hồ sơ thẩm định</span>
               </label>
               <label className="inline-flex items-center gap-2">
                 <input type="checkbox" checked={invitePrimarySupervisor} onChange={e => setInvitePrimarySupervisor(e.target.checked)} />
@@ -537,17 +539,17 @@ export function OnlineGateSchedulerPanel({
 
       {/* Preview Results */}
       {preview && (
-        <section aria-label="Kết quả xem trước lịch họp Online" className="rounded-2xl border border-primary/30 bg-card p-5 shadow-xs space-y-4">
+        <section aria-label="Kết quả xem trước lịch họp trực tuyến" className="rounded-2xl border border-primary/30 bg-card p-5 shadow-xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
             <div>
-              <h3 className="text-base font-bold text-ink">2. Kết quả xem trước lịch họp Online ({preview.gateCode})</h3>
+              <h3 className="text-base font-bold text-ink">2. Kết quả xem trước lịch họp trực tuyến ({preview.gateCode})</h3>
               <p className="text-xs text-ink-muted">
                 Xếp được: <strong className="text-status-success-text">{editableAllocations.length}</strong> · Chưa xếp được: <strong className="text-status-warning-text">{preview.unscheduledCount}</strong>
                 {preview.alreadyScheduledCount > 0 ? ` · Đã có lịch trước đó: ${preview.alreadyScheduledCount}` : ''}
               </p>
             </div>
             <span className="rounded-full border border-primary/20 bg-primary-subtle px-2.5 py-1 text-xs font-semibold text-primary">
-              Họp Online · LiveKit
+              Họp trực tuyến
             </span>
           </div>
 
@@ -593,12 +595,12 @@ export function OnlineGateSchedulerPanel({
                           <div className="text-xs text-ink-muted">{formatSessionPeriodLabel(item.sessionPeriod)} · Ca {item.slotNumber}</div>
                         </TableCell>
                         <TableCell>
-                          <input
-                            type="datetime-local"
+                          <DateTimePicker
                             aria-label={`Điều chỉnh giờ bắt đầu ${item.projectCode}`}
+                            disablePast
+                            delegatePastValidation
                             value={toMeetingInput(item.startAt)}
-                            onChange={e => handleUpdatePreviewRowTime(item.gateInstanceId, e.target.value)}
-                            className="min-h-9 rounded-md border border-hairline bg-canvas px-2 text-xs text-ink"
+                            onChange={val => handleUpdatePreviewRowTime(item.gateInstanceId, val)}
                           />
                           <div className="mt-1 text-xs text-ink-muted">
                             → Kết thúc: <strong>{formatVnTime(item.endAt)}</strong>
@@ -659,7 +661,7 @@ export function OnlineGateSchedulerPanel({
                   disabled={busy || (preview.unscheduledCount > 0 && !confirmPartial)}
                   onClick={() => void handleApply()}
                 >
-                  {busy ? 'Đang công bố & tạo phòng LiveKit…' : `Duyệt & Công bố ${editableAllocations.length} phiên họp Online`}
+                  {busy ? 'Đang công bố & tạo phòng họp…' : `Duyệt & Công bố ${editableAllocations.length} phiên họp trực tuyến`}
                 </Button>
                 {preview.unscheduledCount > 0 && (
                   <label className="flex items-center gap-2 text-xs font-medium text-status-warning-text">
@@ -674,23 +676,23 @@ export function OnlineGateSchedulerPanel({
       )}
 
       {/* Published Online Gate Schedules */}
-      <section aria-label="Danh sách lịch họp Online đã công bố" className="rounded-2xl border border-hairline bg-card p-5 shadow-xs space-y-4">
+      <section aria-label="Danh sách lịch họp trực tuyến đã công bố" className="rounded-2xl border border-hairline bg-card p-5 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-ink">Lịch họp Online (G1–G3) đã công bố</h2>
-            <p className="text-xs text-ink-muted">Mỗi phiên đã tự động tạo phòng họp LiveKit và gửi lời mời cho nhóm sinh viên + 2 giảng viên phản biện.</p>
+            <h2 className="text-base font-bold text-ink">Lịch họp trực tuyến (Chặng 1–3) đã công bố</h2>
+            <p className="text-xs text-ink-muted">Mỗi phiên đã tự động tạo phòng họp trực tuyến và gửi lời mời cho nhóm sinh viên + 2 giảng viên phản biện.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <select
-              aria-label="Lọc theo cổng đã công bố"
+              aria-label="Lọc theo Chặng đã công bố"
               value={publishedGateFilter}
               onChange={e => setPublishedGateFilter(e.target.value as 'ALL' | '1' | '2' | '3')}
               className="min-h-9 rounded-lg border border-hairline bg-canvas px-2.5 text-xs text-ink"
             >
-              <option value="ALL">Tất cả cổng ({gateCounts.total})</option>
-              <option value="1">Gate 1 ({gateCounts.g1})</option>
-              <option value="2">Gate 2 ({gateCounts.g2})</option>
-              <option value="3">Gate 3 ({gateCounts.g3})</option>
+              <option value="ALL">Tất cả Chặng ({gateCounts.total})</option>
+              <option value="1">Chặng 1 ({gateCounts.g1})</option>
+              <option value="2">Chặng 2 ({gateCounts.g2})</option>
+              <option value="3">Chặng 3 ({gateCounts.g3})</option>
             </select>
             <input
               type="search"
@@ -710,17 +712,17 @@ export function OnlineGateSchedulerPanel({
         {!publishedLoading && !publishedError && filteredPublished.length === 0 && (
           <p className="rounded-xl border border-hairline bg-canvas p-6 text-center text-xs text-ink-muted">
             {published.length === 0
-              ? 'Chưa có phiên họp trực tuyến đánh giá Chặng nào được công bố trong kỳ này. Hãy bấm "Tự động xếp lịch Online · Xem trước" ở trên.'
+              ? 'Chưa có phiên họp trực tuyến đánh giá Chặng nào được công bố trong kỳ này. Hãy bấm "Tự động xếp lịch · Xem trước" ở trên.'
               : 'Không tìm thấy phiên họp nào khớp bộ lọc.'}
           </p>
         )}
 
         {!publishedLoading && !publishedError && filteredPublished.length > 0 && (
           <div className="max-h-[440px] overflow-auto rounded-xl border border-hairline">
-            <Table aria-label="Bảng lịch họp Online đã công bố">
+            <Table aria-label="Bảng lịch họp trực tuyến đã công bố">
               <TableHead>
                 <TableRow head>
-                  <TableHeaderCell>Cổng</TableHeaderCell>
+                  <TableHeaderCell>Chặng</TableHeaderCell>
                   <TableHeaderCell>Đồ án / Nhóm</TableHeaderCell>
                   <TableHeaderCell>Thời gian (UTC+7)</TableHeaderCell>
                   <TableHeaderCell>2 Giảng viên phản biện</TableHeaderCell>
@@ -756,7 +758,7 @@ export function OnlineGateSchedulerPanel({
                     <TableCell>
                       <StatusBadge
                         tone={item.meetingStatus === 'COMPLETED' ? 'success' : item.meetingStatus === 'CANCELLED' ? 'danger' : 'info'}
-                        label={item.meetingStatus === 'COMPLETED' ? 'Đã hoàn tất' : item.meetingStatus === 'CANCELLED' ? 'Đã hủy' : 'Đã lên lịch LiveKit'}
+                        label={item.meetingStatus === 'COMPLETED' ? 'Đã hoàn tất' : item.meetingStatus === 'CANCELLED' ? 'Đã hủy' : 'Đã lên lịch trực tuyến'}
                       />
                     </TableCell>
                     <TableCell>
@@ -800,7 +802,7 @@ export function OnlineGateSchedulerPanel({
       {/* Reschedule Modal */}
       <Modal
         open={Boolean(editingSession)}
-        title={editingSession ? `Đổi giờ họp Online · ${editingSession.gateCode} (${editingSession.projectCode})` : 'Đổi giờ họp Online'}
+        title={editingSession ? `Đổi giờ họp trực tuyến · ${editingSession.gateCode} (${editingSession.projectCode})` : 'Đổi giờ họp trực tuyến'}
         description="Cập nhật khung giờ mới (giờ Việt Nam UTC+7). Hệ thống sẽ tự kiểm tra trùng lịch giảng viên/nhóm và gửi thông báo mới."
         onClose={() => { if (!editBusy) setEditingSession(null) }}
       >
@@ -808,20 +810,22 @@ export function OnlineGateSchedulerPanel({
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1 font-semibold text-ink">
               <span>Giờ bắt đầu mới</span>
-              <input
-                type="datetime-local"
+              <DateTimePicker
+                disablePast
+                delegatePastValidation
                 value={editStartInput}
-                onChange={e => setEditStartInput(e.target.value)}
-                className="min-h-10 rounded-lg border border-hairline bg-canvas px-2.5 text-xs text-ink"
+                max={editEndInput || undefined}
+                onChange={setEditStartInput}
               />
             </label>
             <label className="flex flex-col gap-1 font-semibold text-ink">
               <span>Giờ kết thúc mới</span>
-              <input
-                type="datetime-local"
+              <DateTimePicker
+                disablePast
+                delegatePastValidation
                 value={editEndInput}
-                onChange={e => setEditEndInput(e.target.value)}
-                className="min-h-10 rounded-lg border border-hairline bg-canvas px-2.5 text-xs text-ink"
+                min={editStartInput || undefined}
+                onChange={setEditEndInput}
               />
             </label>
           </div>
@@ -848,8 +852,8 @@ export function OnlineGateSchedulerPanel({
       {/* Cancel Modal */}
       <Modal
         open={Boolean(cancellingSession)}
-        title={cancellingSession ? `Hủy lịch họp Online · ${cancellingSession.gateCode} (${cancellingSession.projectCode})` : 'Hủy lịch họp Online'}
-        description="Cuộc họp LiveKit sẽ chuyển sang trạng thái Đã hủy và nhóm này có thể được tự động xếp lịch lại."
+        title={cancellingSession ? `Hủy lịch họp trực tuyến · ${cancellingSession.gateCode} (${cancellingSession.projectCode})` : 'Hủy lịch họp trực tuyến'}
+        description="Cuộc họp trực tuyến sẽ chuyển sang trạng thái Đã hủy và nhóm này có thể được tự động xếp lịch lại."
         onClose={() => { if (!cancelBusy) setCancellingSession(null) }}
       >
         <div className="space-y-3 text-xs">

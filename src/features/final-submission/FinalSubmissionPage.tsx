@@ -1,21 +1,24 @@
 import { displayLabel } from '../../components/ui/display-label'
+import { BackLink } from '../../components/ui/BackLink'
 import { WorkspacePage } from '../../components/ui/WorkspacePage'
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { useStudentJourney } from '../../app/context'
+import { AuthSessionContext } from '../auth/context/auth-session-context'
 import { deleteDeliverable, downloadDeliverableFile, getDeliverables, getDeliverableVersions, submitDeliverableVersion } from '../../services/api/deliverables.api'
 import { HttpError } from '../../services/http/http-client'
 import { hasMappedHttpErrorCode, humanizeHttpError } from '../../services/http/humanize-http-error'
 import { Button } from '../../components/ui/Button'
+import { DateTimePicker } from '../../components/ui/DateTimePicker'
 import { ButtonLink } from '../../components/ui/ButtonLink'
 import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import { getFileSafePreview } from '../../services/api/office-preview.api'
 import { InlineAlert } from '../../components/ui/InlineAlert'
 import { ActionVerdict } from '../../components/ui/ActionVerdict'
 import { ListLoading } from '../../components/ui/ListLoading'
 import { PageLoading } from '../../components/ui/PageLoading'
 import { ScanStatusBadge } from '../../components/ui/ScanStatusBadge'
-import { StatTileRow } from '../../components/ui/StatTileRow'
 import { useActionConfirmation } from '../../components/ui/useActionConfirmation'
 import { services } from '../../services/service-gateway'
 import type { Deliverable, DeliverableVersion } from '../deliverables/deliverable-types'
@@ -25,7 +28,47 @@ import * as api from './final-submission-api'
 import type { FinalChecklist, FinalDraft, FinalPeriod, FinalRequirements, LockedFinalSubmission } from './final-submission-api'
 import { SubmissionPreflightPanel } from '../ai-suite/SubmissionPreflightPanel'
 import { StatusBadge } from '../../components/ui/StatusBadge'
+import { SubnavLinkTabs } from '../../components/ui/SubnavTabs'
 import { v5Label } from '../../shared/v5-terminology'
+import { resolveMajorDisplayName } from '../../shared/major-labels'
+import { splitProjectDisplayTitle } from '../../utils/projectDisplayTitle'
+
+function getFinalFileStyle(fileName: string, contentType?: string): {
+  cardClass: string
+  tileKind: 'pdf' | 'archive' | 'doc'
+  icon: string
+} {
+  const lower = fileName.toLowerCase()
+  const mime = (contentType ?? '').toLowerCase()
+  if (lower.endsWith('.pdf') || mime === 'application/pdf') {
+    return { cardClass: 'ui-file-card--pdf', tileKind: 'pdf', icon: 'picture_as_pdf' }
+  }
+  if (lower.endsWith('.zip') || lower.endsWith('.rar') || mime.includes('zip')) {
+    return { cardClass: 'ui-file-card--zip', tileKind: 'archive', icon: 'folder_zip' }
+  }
+  return { cardClass: 'ui-file-card--doc', tileKind: 'doc', icon: 'description' }
+}
+
+function resolveMentorMajorSummary(reviews?: NonNullable<PreDefenseLockStatusDto['mentorReviews']> | null): string | null {
+  const list = reviews ?? []
+  if (list.length === 0) return null
+  const pending = list.filter((r) => r.decision !== 'APPROVED')
+  const source = pending.length > 0 ? pending : list
+  const names = Array.from(
+    new Set(source.map((r) => resolveMajorDisplayName(r)).filter((n): n is string => Boolean(n))),
+  )
+  return names.length > 0 ? names.join(', ') : null
+}
+
+function shouldFetchLockedSubmission(
+  status: PreDefenseLockStatusDto | null | undefined,
+  fallbackProjectStatus?: string | null,
+): boolean {
+  if (!status) return true
+  if (status.lockWorkflowStatus === 'LOCKED' || Boolean(status.finalSubmissionId)) return true
+  const st = (status.projectStatus ?? fallbackProjectStatus ?? '').toUpperCase()
+  return st === 'FINAL_SUBMISSION' || st === 'COMPLETED' || st === 'ARCHIVED'
+}
 
 async function allDeliverables(projectId: number): Promise<Deliverable[]> {
   const result: Deliverable[] = []
@@ -90,8 +133,10 @@ const blockerLabels: Record<string, string> = {
   EMPTY_PACKAGE: 'Gói bàn giao chưa chọn phiên bản sản phẩm',
   DUPLICATE_DELIVERABLE_VERSION: 'Một hạng mục đang có nhiều phiên bản trong gói',
   GATE_3_NOT_PASSED: 'Chặng 3 chưa đạt điều kiện bảo vệ',
-  BOX_VOTING_INCOMPLETE: 'Nhóm chưa hoàn tất Đánh giá chéo nội bộ Mốc 4',
-  MENTOR_REVIEW_PENDING: 'Đang chờ Cố vấn Marketing kiểm tra phần Marketing',
+  PEER_VOTING_REQUIRED: 'Nhóm chưa hoàn tất Đánh giá chéo thành viên',
+  BOX_VOTING_INCOMPLETE: 'Nhóm chưa hoàn tất Đánh giá chéo thành viên',
+  MENTOR_MKT_REVIEW_REQUIRED: 'Đang chờ Cố vấn chuyên ngành kiểm tra trước khi GVHD chính xác nhận',
+  MENTOR_REVIEW_PENDING: 'Đang chờ Cố vấn chuyên ngành kiểm tra trước khi GVHD chính xác nhận',
   FINAL_LOCK_PENDING: 'Hồ sơ đang chờ xác nhận — tạm dừng chỉnh sửa bản nháp',
   LEGACY_ONE_STEP_FINAL_LOCK_DISABLED: 'Hệ thống áp dụng quy trình xác nhận nhiều bước trước khi nộp EduNext',
 }
@@ -107,12 +152,45 @@ const describeBlocker = (code: string, deliverables: Deliverable[] = []) => {
 
 export function StudentFinalSubmissionPage() {
   const journey = useStudentJourney()
+  const auth = useContext(AuthSessionContext)
   if (journey.isLoading) return <PageLoading label="Đang tải hồ sơ bàn giao…" />
-  if (!journey.project) return <WorkspacePage title="Bàn giao cuối đồ án" eyebrow="Hoàn tất đồ án"><p role="alert" className="rounded-lg border border-status-warning-border bg-status-warning-bg p-5 text-sm text-status-warning-text">Không tìm thấy đồ án thuộc nhóm hiện tại.</p></WorkspacePage>
-  return <FinalSubmissionWorkspace key={journey.project.id} projectId={journey.project.id} projectStatus={journey.project.status} onSubmitted={journey.refreshAll} />
+  if (!journey.project) return (
+    <div className="workspace-page workspace-flat workspace-page--wide space-y-5">
+      <header className="ui-canvas-header">
+        <div className="ui-canvas-header__left">
+          <h1 className="ui-canvas-header__title">Nộp hồ sơ cuối kỳ</h1>
+        </div>
+      </header>
+      <p role="alert" className="ui-tactile-card border-status-warning-border bg-status-warning-bg p-5 text-sm text-status-warning-text">Không tìm thấy đồ án thuộc nhóm hiện tại.</p>
+    </div>
+  )
+  const currentUserId = journey.profile?.id ?? auth?.session?.user?.id ?? null
+  const isTeamLeader = Boolean(
+    currentUserId != null
+    && journey.team?.members?.some(member => Number(member.userId) === Number(currentUserId) && member.isLeader),
+  )
+  return (
+    <FinalSubmissionWorkspace
+      key={journey.project.id}
+      projectId={journey.project.id}
+      projectStatus={journey.project.status}
+      isTeamLeader={isTeamLeader}
+      onSubmitted={journey.refreshAll}
+    />
+  )
 }
 
-function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { projectId: number; projectStatus: string; onSubmitted: () => Promise<void> }) {
+function FinalSubmissionWorkspace({
+  projectId,
+  projectStatus,
+  isTeamLeader,
+  onSubmitted,
+}: {
+  projectId: number
+  projectStatus: string
+  isTeamLeader: boolean
+  onSubmitted: () => Promise<void>
+}) {
   const { requestConfirmation, confirmationDialog } = useActionConfirmation()
   const [periods, setPeriods] = useState<FinalPeriod[]>([])
   const [draft, setDraft] = useState<FinalDraft | null>(null)
@@ -144,10 +222,16 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
       setDraft(null); setChecklist(null); setLocked(null); setLockStatus(null); setDeliverables([])
     }
     try {
-      const [periodOptions, nextDraft, nextChecklist, nextLocked, nextDeliverables, nextLockStatus] = await Promise.all([
-        allPeriods(projectId), api.getFinalDraft(projectId), api.getFinalChecklist(projectId),
-        api.getLockedFinalSubmission(projectId), allDeliverables(projectId),
-        Promise.resolve(getPreDefenseLockStatus(projectId)).catch(() => null),
+      // Fetch lock-status first so we avoid noisy 404 requests to GET /final-submission while still in draft.
+      const nextLockStatus = await Promise.resolve(getPreDefenseLockStatus(projectId)).catch(() => null)
+      const [periodOptions, nextDraft, nextChecklist, nextLocked, nextDeliverables] = await Promise.all([
+        allPeriods(projectId),
+        api.getFinalDraft(projectId),
+        api.getFinalChecklist(projectId),
+        shouldFetchLockedSubmission(nextLockStatus, projectStatus)
+          ? api.getLockedFinalSubmission(projectId)
+          : Promise.resolve(null),
+        allDeliverables(projectId),
       ])
       setPeriods(periodOptions)
       setDraft(nextDraft)
@@ -164,7 +248,7 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
       setError(null)
     } catch (reason) { setError(message(reason)) }
     finally { if (!silent) setLoading(false) }
-  }, [projectId])
+  }, [projectId, projectStatus])
   useEffect(() => { void load(false) }, [load])
 
   const chooseDeliverable = async (id: number) => {
@@ -225,10 +309,16 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
   const isPendingMentorCheck = lockWorkflowStatus === 'PENDING_MENTOR_CHECK'
   const isPendingSupervisorLock = lockWorkflowStatus === 'PENDING_SUPERVISOR_LOCK'
   const isPendingAnyApproval = isPendingMentorCheck || isPendingSupervisorLock
-  const submissionCycle = lockStatus?.submissionCycle ?? draft?.submissionCycle ?? 1
+  const submissionCycle = lockStatus?.submissionCycle ?? draft?.submissionCycle ?? 0
+  const submissionCycleLabel = submissionCycle > 0 ? `Đợt nộp #${submissionCycle}` : 'Chưa gửi đợt nộp'
+  const flmPortalUrl = lockStatus?.externalPortals?.flmUrl?.trim() || 'https://flm.fpt.edu.vn'
+  const eduNextPortalUrl = lockStatus?.externalPortals?.eduNextUrl?.trim() || 'https://fu-edunext.fpt.edu.vn'
   const boxVotingStatus = lockStatus?.boxVotingStatus ?? draft?.boxVotingStatus ?? null
   const isBoxVotingDone = !boxVotingStatus || ['CLOSED', 'EXEMPT', 'CLOSED_BY_OVERRIDE'].includes(boxVotingStatus.toUpperCase())
   const mentorReviews = lockStatus?.mentorReviews ?? draft?.mentorReviews ?? []
+  const mentorMajorSummary = resolveMentorMajorSummary(mentorReviews)
+  const mentorRoleLabel = mentorMajorSummary ? `Cố vấn ${mentorMajorSummary}` : 'Cố vấn chuyên ngành'
+  const mentorPartLabel = mentorMajorSummary ? `phần ${mentorMajorSummary}` : 'phần chuyên ngành'
   const preDefenseBlockers = lockStatus?.blockers ?? []
   const effectiveDraftToken = lockStatus?.draftConcurrencyToken ?? checklist?.draftConcurrencyToken ?? draft?.concurrencyToken ?? null
   const effectiveChecklistBlockers = (checklist?.blockers ?? []).filter(code => {
@@ -245,7 +335,7 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
     && (Boolean(checklist?.canSubmit) || (!checklist && Boolean(lockStatus && draft)))
   const submissionReasons = (checklist || lockStatus) ? [
     ...mergedBlockerCodes.map(code => describeBlocker(code, deliverables)),
-    ...(isPendingMentorCheck ? [blockerLabels.MENTOR_REVIEW_PENDING] : []),
+    ...(isPendingMentorCheck ? [`Đang chờ ${mentorRoleLabel} kiểm tra ${mentorPartLabel}`] : []),
     ...(isPendingSupervisorLock ? [blockerLabels.FINAL_LOCK_PENDING] : []),
     ...(projectStatus !== 'ACTIVE' && !mergedBlockerCodes.includes('PROJECT_NOT_ACTIVE') ? ['Đồ án chưa ở trạng thái đang thực hiện'] : []),
     ...(!canSubmit && mergedBlockerCodes.length === 0 && !isPendingAnyApproval && projectStatus === 'ACTIVE'
@@ -293,7 +383,7 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
     if (!canSubmit) return
     const decision = await requestConfirmation({
       title: 'Gửi xác nhận phiên bản cuối?',
-      description: 'Hồ sơ bàn giao cuối kỳ sẽ được gửi tới Cố vấn Marketing (nếu liên ngành) và GVHD chính kiểm tra, xác nhận phiên bản cuối trước khi nhóm nộp lên cổng EduNext.',
+      description: 'Hồ sơ bàn giao cuối kỳ sẽ được gửi tới Cố vấn chuyên ngành (nếu đồ án liên ngành) và GVHD chính kiểm tra, xác nhận phiên bản cuối trước khi nhóm nộp lên cổng EduNext.',
       confirmLabel: 'Gửi xác nhận phiên bản cuối',
     })
     if (decision === null) return
@@ -307,7 +397,11 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
           : await api.createFinalDraft(projectId, body)
         tokenToLock = saved.concurrencyToken
       }
-      await requestFinalLock(projectId, tokenToLock)
+      const lockRes = await requestFinalLock(projectId, tokenToLock)
+      setLockStatus(lockRes)
+      // Immediately re-fetch lock-status so mentorReviews & draftItems populate without requiring F5.
+      const refreshedLockStatus = await Promise.resolve(getPreDefenseLockStatus(projectId)).catch(() => lockRes)
+      if (refreshedLockStatus) setLockStatus(refreshedLockStatus)
     }, true, 'Đã gửi yêu cầu xác nhận phiên bản cuối. Sau khi được xác nhận, nhóm tải gói tài liệu và nộp chính thức lên EduNext.')
   }
 
@@ -317,20 +411,94 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
     return num ? `phiên bản v${num}` : 'đã chọn phiên bản'
   }
 
-  return <WorkspacePage
-    size="wide"
-    className="space-y-5"
-    title="Bàn giao cuối — EduNext"
-    description="Hoàn thiện hồ sơ cuối kỳ, gửi xác nhận phiên bản cuối và cập nhật biên nhận nộp trên EduNext."
-    action={
-      <div className="flex items-center gap-2">
-        <StatusBadge tone="info" label={`Đợt nộp #${submissionCycle}`} />
-        <Button variant="secondary" size="sm" icon="refresh" aria-label="Làm mới" disabled={loading || busy} onClick={() => void load()} />
+  const requiredProgressValue = checklist
+    ? checklist.items.length > 0
+      ? `${checklist.items.filter(i => i.isComplete).length}/${checklist.items.length}`
+      : deliverables.length > 0
+        ? `${Object.keys(selectedVersionIds).length}/${deliverables.length}`
+        : 'Chưa cấu hình'
+    : '—'
+  const handoverStatusLabel = isPendingMentorCheck
+    ? `Chờ ${mentorRoleLabel}`
+    : isPendingSupervisorLock
+      ? 'Chờ GVHD xác nhận'
+      : draft
+        ? 'Đang soạn thảo'
+        : 'Chưa khởi tạo'
+  const handoverSteps = [
+    {
+      step: 'Bước 1',
+      title: 'Đánh giá chéo thành viên',
+      desc: boxVotingStatus ? v5Label(boxVotingStatus, 'Chưa mở') : 'Hoàn tất trước khi gửi xác nhận',
+      state: boxVotingStatus && isBoxVotingDone ? 'done' : !isBoxVotingDone ? 'current' : 'upcoming',
+    },
+    {
+      step: 'Bước 2',
+      title: `${mentorRoleLabel} kiểm tra`,
+      desc: isPendingMentorCheck
+        ? `Đang chờ kiểm tra ${mentorPartLabel}`
+        : mentorReviews.length > 0 && mentorReviews.every(r => r.decision === 'APPROVED')
+          ? `Đã xác nhận ${mentorPartLabel} đạt`
+          : 'Áp dụng với đồ án liên ngành',
+      state: mentorReviews.length > 0 && mentorReviews.every(r => r.decision === 'APPROVED')
+        ? 'done'
+        : isPendingMentorCheck
+          ? 'current'
+          : 'upcoming',
+    },
+    {
+      step: 'Bước 3',
+      title: 'GVHD chính xác nhận',
+      desc: isPendingSupervisorLock ? 'Đang chờ GVHD chính xác nhận' : 'Chốt phiên bản cuối',
+      state: isPendingSupervisorLock || canSubmit ? 'current' : 'upcoming',
+    },
+    {
+      step: 'Bước 4',
+      title: 'Nộp EduNext & Biên nhận',
+      desc: 'Tải gói nộp và lưu mã biên nhận',
+      state: (lockStatus?.edunextReceipt?.receiptCode || lockStatus?.edunextReceipt?.submissionUrl) ? 'done' : 'upcoming',
+    },
+  ] as const
+
+  return <div className="workspace-page workspace-flat workspace-page--wide space-y-5">
+    <header className="ui-canvas-header">
+      <div className="ui-canvas-header__left">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 className="ui-canvas-header__title">Nộp hồ sơ cuối kỳ</h1>
+          <span className="ui-code-pill">{submissionCycleLabel}</span>
+        </div>
+        <p className="text-sm text-ink-muted">Hoàn thiện hồ sơ cuối kỳ, gửi xác nhận phiên bản cuối và cập nhật biên nhận nộp trên cổng EduNext.</p>
       </div>
-    }
-  >
+      <div className="ui-canvas-header__actions">
+        <a
+          href={flmPortalUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3 py-1.5 text-xs font-semibold text-ink-soft transition-colors hover:border-primary/40 hover:text-primary"
+          title="Mở cổng FLM xem biểu mẫu chuẩn của Trường"
+        >
+          <span className="material-symbols-outlined text-[15px]" aria-hidden="true">school</span>
+          <span>FLM · Biểu mẫu chuẩn ↗</span>
+        </a>
+        <IconActionButton
+          icon="refresh"
+          label="Làm mới"
+          bordered
+          disabled={loading || busy}
+          onClick={() => void load()}
+        />
+      </div>
+    </header>
+
+    <SubnavLinkTabs
+      ariaLabel="Bàn giao cuối EduNext và Kết quả FAP"
+      items={[
+        { id: 'handover', label: 'Bàn giao cuối EduNext', to: '/project/final-handover', icon: 'inventory_2', active: true },
+        { id: 'result', label: 'Kết quả FAP', to: '/project/result', icon: 'workspace_premium', active: false },
+      ]}
+    />
     {confirmationDialog}
-    {error && <p role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg p-4 text-sm text-status-error-text">{error} <button type="button" className="min-h-10 font-semibold underline" onClick={() => void load()}>Tải lại</button></p>}
+    {error && <p role="alert" className="rounded-xl border border-status-error-border bg-status-error-bg p-4 text-sm text-status-error-text">{error} <button type="button" className="min-h-10 font-semibold underline" onClick={() => void load()}>Tải lại</button></p>}
     {notice && <InlineAlert tone="success">{notice}</InlineAlert>}
     {loading && <ListLoading label="Đang tải hồ sơ bàn giao…" />}
     {!loading && loaded && locked && (
@@ -340,88 +508,84 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
           packageData={locked}
           lockStatus={lockStatus}
           projectStatus={projectStatus}
-          allowEdunextReceipt
+          allowEdunextReceipt={isTeamLeader}
           onReceiptSaved={() => void load(true)}
         />
       </div>
     )}
     {!loading && loaded && !locked && <>
-      <section aria-label="Quy trình xác nhận bàn giao cuối kỳ" className="rounded-xl border border-hairline bg-card p-4">
-        <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            {
-              step: '1',
-              title: 'Đánh giá chéo Mốc 4',
-              desc: boxVotingStatus ? v5Label(boxVotingStatus, 'Chưa mở') : 'Hoàn tất trước khi gửi xác nhận',
-              done: Boolean(boxVotingStatus && isBoxVotingDone),
-              active: !isBoxVotingDone,
-            },
-            {
-              step: '2',
-              title: 'Cố vấn Marketing kiểm tra',
-              desc: isPendingMentorCheck ? 'Đang chờ kiểm tra phần Marketing' : mentorReviews.some(r => r.decision === 'APPROVED') ? 'Phần Marketing đã đạt' : 'Áp dụng với đồ án liên ngành',
-              done: mentorReviews.length > 0 && mentorReviews.every(r => r.decision === 'APPROVED'),
-              active: isPendingMentorCheck,
-            },
-            {
-              step: '3',
-              title: 'GVHD chính xác nhận',
-              desc: isPendingSupervisorLock ? 'Đang chờ GVHD chính xác nhận' : 'Chốt phiên bản cuối',
-              done: false,
-              active: isPendingSupervisorLock || canSubmit,
-            },
-            {
-              step: '4',
-              title: 'Nộp chính thức trên EduNext',
-              desc: 'Tải gói nộp và lưu mã biên nhận',
-              done: Boolean(lockStatus?.edunextReceipt?.receiptCode || lockStatus?.edunextReceipt?.submissionUrl),
-            },
-          ].map(item => (
-            <li
-              key={item.step}
-              className={`flex items-start gap-2.5 rounded-lg border px-3 py-2.5 ${
-                item.done
-                  ? 'border-status-success-border bg-status-success-bg/50'
-                  : item.active
-                    ? 'border-primary/30 bg-primary-subtle/50'
-                    : 'border-hairline bg-canvas'
-              }`}
-            >
-              <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                item.done
-                  ? 'bg-status-success-text text-white'
-                  : item.active
-                    ? 'bg-primary text-white'
-                    : 'border border-hairline bg-card text-ink-muted'
-              }`}>
-                {item.done ? '✓' : item.step}
-              </span>
+      <section aria-label="Quy trình xác nhận bàn giao cuối kỳ" className="ui-tactile-card overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-5 px-6 pt-5 pb-4">
+          <div className="min-w-0 flex-1 space-y-1">
+            <h2 className="font-heading text-base font-bold text-ink">Lộ trình bàn giao EduNext &amp; Xác nhận phiên bản cuối</h2>
+            <p className="text-sm text-ink-soft">
+              1. Tải gói .zip + Phiếu xác nhận · 2. Nộp bài chính thức trên EduNext · 3. {isTeamLeader ? 'Dán biên nhận EduNext để hoàn tất' : 'Trưởng nhóm dán biên nhận EduNext'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-5">
+            <div className="grid grid-cols-2 gap-x-5 gap-y-2 sm:grid-cols-4">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-ink">{item.title}</p>
-                <p className="mt-0.5 text-xs text-ink-muted">{item.desc}</p>
+                <p className="text-xs font-medium text-ink-muted">Trạng thái</p>
+                <p className="mt-0.5 text-sm font-bold text-ink">{handoverStatusLabel}</p>
               </div>
-            </li>
-          ))}
-        </ol>
+              <div className="min-w-0 border-l border-hairline pl-4">
+                <p className="text-xs font-medium text-ink-muted">Hạng mục</p>
+                <p className="mt-0.5 font-mono text-sm font-bold text-primary tabular-nums">{requiredProgressValue}</p>
+              </div>
+              <div className="min-w-0 border-l border-hairline pl-4">
+                <p className="text-xs font-medium text-ink-muted">Đánh giá chéo thành viên</p>
+                <p className={`mt-0.5 text-sm font-bold ${isBoxVotingDone ? 'text-status-success-text' : 'text-status-warning-text'}`}>
+                  {boxVotingStatus ? v5Label(boxVotingStatus, 'Chưa mở') : '—'}
+                </p>
+              </div>
+              <div className="min-w-0 border-l border-hairline pl-4">
+                <p className="text-xs font-medium text-ink-muted">Điều kiện gửi xác nhận</p>
+                <p className={`mt-0.5 font-mono text-sm font-bold tabular-nums ${
+                  !(checklist || lockStatus)
+                    ? 'text-ink-muted'
+                    : isPendingAnyApproval
+                      ? 'text-primary'
+                      : canSubmit && submissionReasons.length === 0
+                        ? 'text-status-success-text'
+                        : 'text-status-warning-text'
+                }`}>
+                  {!(checklist || lockStatus)
+                    ? '—'
+                    : isPendingAnyApproval
+                      ? 'Đã gửi xác nhận'
+                      : submissionReasons.length > 0
+                        ? `Còn ${submissionReasons.length} mục`
+                        : canSubmit
+                          ? 'Sẵn sàng gửi'
+                          : 'Chưa sẵn sàng'}
+                </p>
+              </div>
+            </div>
+            <a
+              href={eduNextPortalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white shadow-primary transition-colors hover:bg-primary-hover"
+            >
+              <span>Mở EduNext ↗</span>
+            </a>
+          </div>
+        </div>
+        <div className="border-t border-[var(--studio-border)] bg-card/85 px-6 py-4">
+          <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {handoverSteps.map((item) => (
+              <li key={item.step} className="ui-progress-node" data-state={item.state}>
+                <div className="ui-progress-node__bar" aria-hidden="true" />
+                <span className="ui-progress-node__week">
+                  {item.state === 'done' ? `✓ ${item.step}` : item.step}
+                </span>
+                <span className="ui-progress-node__label">{item.title}</span>
+                <span className="text-xs text-ink-muted">{item.desc}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
       </section>
-      <StatTileRow
-        tiles={[
-          {
-            icon: 'inventory_2',
-            label: 'Trạng thái bàn giao',
-            value: isPendingMentorCheck ? 'Chờ Cố vấn MKT' : isPendingSupervisorLock ? 'Chờ GVHD xác nhận' : draft ? 'Đang soạn thảo' : 'Chưa khởi tạo',
-            hero: true,
-            caption: isPendingMentorCheck
-              ? 'Đang chờ Cố vấn Marketing kiểm tra phần Marketing.'
-              : isPendingSupervisorLock
-                ? 'Đang chờ GVHD chính xác nhận phiên bản cuối.'
-                : canSubmit ? 'Sẵn sàng gửi xác nhận phiên bản cuối.' : 'Hoàn thiện danh mục trước khi gửi xác nhận.',
-          },
-          { icon: 'checklist', label: 'Hạng mục đã đủ', value: checklist ? `${checklist.items.filter(i => i.isComplete).length}/${checklist.items.length}` : '—', tone: 'success', caption: 'Hạng mục bắt buộc của Khoa.' },
-          { icon: 'groups', label: 'Đánh giá chéo Mốc 4', value: boxVotingStatus ? v5Label(boxVotingStatus, 'Chưa mở') : '—', tone: isBoxVotingDone ? 'success' : 'warning', caption: isBoxVotingDone ? 'Đã đáp ứng điều kiện.' : 'Cần hoàn tất trước khi gửi xác nhận.' },
-          { icon: 'warning', label: 'Điều kiện chưa đạt', value: submissionReasons.length, tone: submissionReasons.length > 0 ? 'warning' : 'success', caption: submissionReasons.length > 0 ? 'Cần xử lý trước khi gửi xác nhận.' : 'Không còn vướng mắc.' },
-        ]}
-      />
       {!isBoxVotingDone && (
         <InlineAlert
           tone="warning"
@@ -431,12 +595,12 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
             </Link>
           }
         >
-          <strong>Chưa hoàn tất Đánh giá chéo nội bộ Mốc 4:</strong> Nhóm cần chốt đủ phiếu đánh giá chéo trước khi gửi xác nhận phiên bản cuối.
+          <strong>Chưa hoàn tất Đánh giá chéo thành viên:</strong> Nhóm cần chốt đủ phiếu đánh giá chéo trước khi gửi xác nhận phiên bản cuối.
         </InlineAlert>
       )}
       {isPendingMentorCheck && (
         <InlineAlert tone="warning">
-          <strong>Đang chờ Cố vấn Marketing kiểm tra:</strong> Hồ sơ đang được Cố vấn chuyên ngành Marketing rà soát trước khi chuyển sang GVHD chính xác nhận.
+          <strong>Đang chờ {mentorRoleLabel} kiểm tra:</strong> Hồ sơ đang được {mentorRoleLabel} rà soát trước khi chuyển sang GVHD chính xác nhận.
         </InlineAlert>
       )}
       {isPendingSupervisorLock && (
@@ -445,24 +609,36 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
         </InlineAlert>
       )}
       {mentorReviews.length > 0 && (
-        <section className="rounded-xl border border-hairline bg-card p-4 space-y-2" aria-label="Kiểm tra của Cố vấn chuyên ngành">
-          <h2 className="text-sm font-bold text-ink">Kiểm tra của Cố vấn chuyên ngành</h2>
-          <ul className="space-y-1.5 text-xs">
-            {mentorReviews.map((review) => (
-              <li key={review.reviewId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-canvas px-3 py-2">
-                <div>
-                  <strong className="text-ink">{review.reviewerName}</strong>
-                  {review.majorCode ? <span className="ml-1.5 font-mono text-ink-muted">({review.majorCode})</span> : null}
-                  {review.feedbackNotes ? <p className="mt-0.5 text-ink-soft">{review.feedbackNotes}</p> : null}
-                </div>
-                <StatusBadge
-                  tone={review.decision === 'APPROVED' ? 'success' : review.decision === 'RETURNED' ? 'danger' : 'warning'}
-                  label={review.decision === 'APPROVED' ? 'Phần Marketing đạt' : review.decision === 'RETURNED' ? 'Trả về chỉnh sửa' : 'Đang kiểm tra'}
-                />
-              </li>
-            ))}
+        <section className="ui-tactile-card p-5 space-y-3" aria-label="Kiểm tra của Cố vấn chuyên ngành">
+          <h2 className="font-heading text-base font-semibold text-ink">Kiểm tra của Cố vấn chuyên ngành</h2>
+          <ul className="divide-y divide-hairline text-sm">
+            {mentorReviews.map((review) => {
+              const reviewMajorLabel = resolveMajorDisplayName(review)
+              return (
+                <li key={review.reviewId} className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-1 last:pb-0">
+                  <div>
+                    <strong className="text-ink">{review.reviewerName}</strong>
+                    {reviewMajorLabel ? <span className="ml-1.5 text-ink-muted">({reviewMajorLabel})</span> : null}
+                    {review.feedbackNotes ? <p className="mt-0.5 text-ink-soft">{review.feedbackNotes}</p> : null}
+                  </div>
+                  <StatusBadge
+                    tone={review.decision === 'APPROVED' ? 'success' : review.decision === 'RETURNED' ? 'danger' : 'warning'}
+                    label={
+                      review.decision === 'APPROVED'
+                        ? (reviewMajorLabel ? `Phần ${reviewMajorLabel} đạt` : 'Phần chuyên ngành đạt')
+                        : review.decision === 'RETURNED'
+                          ? 'Trả về chỉnh sửa'
+                          : 'Đang kiểm tra'
+                    }
+                  />
+                </li>
+              )
+            })}
           </ul>
         </section>
+      )}
+      {isPendingAnyApproval && lockStatus && (lockStatus.draftItems?.length ?? 0) > 0 && (
+        <PendingDraftPackageView lockStatus={lockStatus} />
       )}
       {!isPendingAnyApproval && lockStatus?.lastReturnReason && (
         <InlineAlert tone="warning">
@@ -490,13 +666,15 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
           const isUploading = uploadingDeliverableId === item.id
           const canUploadHere = projectStatus === 'ACTIVE' && !isPendingAnyApproval && item.status !== 'ACCEPTED' && item.status !== 'CLOSED'
           return (
-            <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas px-3.5 py-3">
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className={`material-symbols-outlined text-[18px] ${selectedVerId ? 'text-status-success-text' : 'text-ink-muted'}`} aria-hidden="true">
-                    {selectedVerId ? 'check_circle' : 'radio_button_unchecked'}
-                  </span>
-                  <strong className="text-ink">{item.title}</strong>
+            <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/55 px-4 py-3 transition-colors hover:border-[var(--studio-border-strong)]">
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-col items-start gap-1">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className={`material-symbols-outlined shrink-0 text-[18px] ${selectedVerId ? 'text-status-success-text' : 'text-ink-muted'}`} aria-hidden="true">
+                      {selectedVerId ? 'check_circle' : 'radio_button_unchecked'}
+                    </span>
+                    <strong className="truncate text-ink">{item.title}</strong>
+                  </div>
                   <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${
                     isRequired
                       ? 'border-status-warning-border bg-status-warning-bg text-status-warning-text'
@@ -542,10 +720,10 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
         }
 
         return (
-          <section className="workspace-surface workspace-surface-padding space-y-3" aria-label="Nộp nhanh hạng mục bàn giao">
+          <section className="ui-tactile-card p-5 space-y-3.5" aria-label="Nộp nhanh hạng mục bàn giao">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="font-semibold text-ink">
+                <h2 className="font-heading text-base font-semibold text-ink">
                   {requiredIdSet.size > 0
                     ? `1. Hạng mục bắt buộc bàn giao cuối kỳ (${requiredDeliverables.length})`
                     : '1. Hạng mục cần nộp bàn giao cuối kỳ'}
@@ -565,7 +743,7 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
               {requiredDeliverables.map(renderDeliverableRow)}
             </ul>
             {optionalDeliverables.length > 0 && (
-              <div className="rounded-xl border border-dashed border-hairline bg-canvas/40 p-3 space-y-2.5">
+              <div className="rounded-2xl border border-dashed border-[var(--studio-border-strong)] bg-[var(--studio-surface-soft)]/45 p-3.5 space-y-2.5">
                 <button
                   type="button"
                   aria-expanded={showOptionalDeliverables}
@@ -592,23 +770,106 @@ function FinalSubmissionWorkspace({ projectId, projectStatus, onSubmitted }: { p
         )
       })()}
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(340px,0.8fr)] lg:items-stretch">
-        <section className="workspace-surface workspace-surface-padding flex h-full flex-col"><h2 className="font-semibold text-ink">Bản nháp bàn giao</h2><p className="mt-1 text-sm text-ink-muted">Chọn rõ phiên bản của từng hạng mục hoặc bổ sung ghi chú gửi GVHD Chính.</p>
-          <form className="mt-4 flex flex-1 flex-col space-y-4" onSubmit={saveDraft}>
-            <label className="block text-sm font-medium text-ink-soft">Đợt bàn giao<select className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:bg-canvas disabled:text-ink-muted" value={periodId ?? ''} disabled={busy || !canPrepareDraft} onChange={event => setPeriodId(Number(event.target.value) || null)}><option value="">Chọn đợt</option>{periods.map(period => <option key={period.id} value={period.id} disabled={!period.canPrepareDraft && period.id !== draft?.projectPeriodId}>{period.name} · {displayLabel(period.status)}</option>)}</select></label>
-            <label className="block text-sm font-medium text-ink-soft">Ghi chú<textarea className="mt-1 w-full rounded-lg border border-hairline bg-card p-3 font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:bg-canvas disabled:text-ink-muted" rows={3} maxLength={10000} value={notes} disabled={busy || !canPrepareDraft} onChange={event => setNotes(event.target.value)} /></label>
-            <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm font-medium text-ink-soft">Hạng mục<select className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:bg-canvas disabled:text-ink-muted" value={selectedDeliverableId ?? ''} disabled={busy || !canPrepareDraft} onChange={event => void chooseDeliverable(Number(event.target.value))}><option value="">Chọn hạng mục</option>{deliverables.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label><label className="text-sm font-medium text-ink-soft">Phiên bản<select className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:bg-canvas disabled:text-ink-muted" value={selectedDeliverableId ? selectedVersionIds[selectedDeliverableId] ?? '' : ''} disabled={!selectedDeliverableId || loadingVersions || busy || !canPrepareDraft} onChange={event => { if (selectedDeliverableId) setSelectedVersionIds(current => ({ ...current, [selectedDeliverableId]: Number(event.target.value) })) }}><option value="">{loadingVersions ? 'Đang tải phiên bản hợp lệ…' : 'Chọn phiên bản hợp lệ'}</option>{versions.map(item => <option key={item.id} value={item.id}>v{item.versionNumber} · {item.status === 'ACCEPTED' ? 'Đã chấp nhận' : displayLabel(item.status)}</option>)}</select></label></div>
-            {Object.keys(selectedVersionIds).length > 0 && (
-              <ul className="space-y-2 text-sm">{Object.entries(selectedVersionIds).map(([deliverableId, versionId]) => <li key={deliverableId} className="workspace-record-row flex flex-wrap items-center justify-between gap-3"><span className="font-medium text-ink">{deliverables.find(item => item.id === Number(deliverableId))?.title ?? 'Hạng mục sản phẩm'} · <span className="text-primary">{formatVersionBadge(versionId)}</span></span><Button variant="ghost" size="sm" disabled={busy || !canPrepareDraft} onClick={() => setSelectedVersionIds(current => { const next = { ...current }; delete next[Number(deliverableId)]; return next })}>Bỏ</Button></li>)}</ul>
-            )}
-            {draft?.editBlockers.length ? <p className="text-sm text-status-warning-text">Không thể sửa: {draft.editBlockers.map(code => describeBlocker(code, deliverables)).join(', ')}</p> : null}
-            <div className="mt-auto pt-2"><Button type="submit" variant="secondary" disabled={busy || !periodId || !canPrepareDraft}>{draft ? 'Lưu bản nháp' : 'Tạo bản nháp'}</Button></div>
-          </form>
+        <section className="ui-tactile-card flex h-full flex-col p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-heading text-base font-semibold text-ink">Bản nháp bàn giao</h2>
+              <p className="mt-1 text-sm text-ink-muted">Chọn rõ phiên bản của từng hạng mục hoặc bổ sung ghi chú gửi GVHD Chính.</p>
+            </div>
+            {!canPrepareDraft && <StatusBadge tone="neutral" label="Chỉ xem" />}
+          </div>
+          {canPrepareDraft ? (
+            <form className="mt-4 flex flex-1 flex-col space-y-4" onSubmit={saveDraft}>
+              <label className="block text-sm font-medium text-ink-soft">Đợt bàn giao<select className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" value={periodId ?? ''} disabled={busy} onChange={event => setPeriodId(Number(event.target.value) || null)}><option value="">Chọn đợt</option>{periods.map(period => <option key={period.id} value={period.id} disabled={!period.canPrepareDraft && period.id !== draft?.projectPeriodId}>{period.name} · {displayLabel(period.status)}</option>)}</select></label>
+              <label className="block text-sm font-medium text-ink-soft">Ghi chú<textarea className="mt-1 w-full rounded-lg border border-hairline bg-card p-3 font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" rows={3} maxLength={10000} value={notes} disabled={busy} onChange={event => setNotes(event.target.value)} /></label>
+              <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm font-medium text-ink-soft">Hạng mục<select className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" value={selectedDeliverableId ?? ''} disabled={busy} onChange={event => void chooseDeliverable(Number(event.target.value))}><option value="">Chọn hạng mục</option>{deliverables.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label><label className="text-sm font-medium text-ink-soft">Phiên bản<select className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-card px-3 font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" value={selectedDeliverableId ? selectedVersionIds[selectedDeliverableId] ?? '' : ''} disabled={!selectedDeliverableId || loadingVersions || busy} onChange={event => { if (selectedDeliverableId) setSelectedVersionIds(current => ({ ...current, [selectedDeliverableId]: Number(event.target.value) })) }}><option value="">{loadingVersions ? 'Đang tải phiên bản hợp lệ…' : 'Chọn phiên bản hợp lệ'}</option>{versions.map(item => <option key={item.id} value={item.id}>v{item.versionNumber} · {item.status === 'ACCEPTED' ? 'Đã chấp nhận' : displayLabel(item.status)}</option>)}</select></label></div>
+              {Object.keys(selectedVersionIds).length > 0 && (
+                <ul className="divide-y divide-hairline rounded-xl border border-hairline text-sm">{Object.entries(selectedVersionIds).map(([deliverableId, versionId]) => <li key={deliverableId} className="flex min-h-12 flex-wrap items-center justify-between gap-3 px-3.5 py-2.5"><span className="font-medium text-ink">{deliverables.find(item => item.id === Number(deliverableId))?.title ?? 'Hạng mục sản phẩm'} · <span className="text-primary">{formatVersionBadge(versionId)}</span></span><IconActionButton icon="close" label="Bỏ khỏi bản nháp" tone="danger" size="sm" disabled={busy} onClick={() => setSelectedVersionIds(current => { const next = { ...current }; delete next[Number(deliverableId)]; return next })} /></li>)}</ul>
+              )}
+              {draft?.editBlockers.length ? <p className="text-sm text-status-warning-text">Không thể sửa: {draft.editBlockers.map(code => describeBlocker(code, deliverables)).join(', ')}</p> : null}
+              <div className="mt-auto pt-2"><Button type="submit" variant="secondary" disabled={busy || !periodId}>{draft ? 'Lưu bản nháp' : 'Tạo bản nháp'}</Button></div>
+            </form>
+          ) : (
+            <div className="mt-4 flex flex-1 flex-col space-y-3 text-sm">
+              <dl className="grid gap-2.5 rounded-xl border border-hairline bg-canvas p-3.5 text-xs sm:grid-cols-2">
+                <div>
+                  <dt className="font-medium text-ink-muted">Đợt bàn giao</dt>
+                  <dd className="mt-0.5 font-semibold text-ink">{periods.find(p => p.id === periodId)?.name ?? 'Chưa chọn đợt'}</dd>
+                </div>
+                <div>
+                  <dt className="font-medium text-ink-muted">Hạng mục đã gắn</dt>
+                  <dd className="mt-0.5 font-semibold text-ink">{Object.keys(selectedVersionIds).length} hạng mục</dd>
+                </div>
+                {notes.trim() && (
+                  <div className="sm:col-span-2">
+                    <dt className="font-medium text-ink-muted">Ghi chú</dt>
+                    <dd className="mt-0.5 whitespace-pre-wrap text-ink-soft">{notes}</dd>
+                  </div>
+                )}
+              </dl>
+              {Object.keys(selectedVersionIds).length > 0 && (
+                <ul className="divide-y divide-hairline rounded-xl border border-hairline text-sm">
+                  {Object.entries(selectedVersionIds).map(([deliverableId, versionId]) => (
+                    <li key={deliverableId} className="flex min-h-11 flex-wrap items-center justify-between gap-2 px-3.5 py-2">
+                      <span className="font-medium text-ink">{deliverables.find(item => item.id === Number(deliverableId))?.title ?? 'Hạng mục sản phẩm'}</span>
+                      <span className="ui-code-pill">{formatVersionBadge(versionId)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {draft?.editBlockers.length ? (
+                <p className="text-xs text-status-warning-text">Chưa thể chỉnh sửa bản nháp: {draft.editBlockers.map(code => describeBlocker(code, deliverables)).join(', ')}</p>
+              ) : (
+                <p className="mt-auto text-xs text-ink-muted">Bản nháp đang ở chế độ chỉ đọc do trạng thái đồ án hoặc phân quyền hiện tại.</p>
+              )}
+            </div>
+          )}
         </section>
-        {(checklist || lockStatus) && <section className="workspace-surface workspace-surface-padding flex h-full flex-col"><h2 className="font-semibold text-ink">Kiểm tra trước khi gửi xác nhận</h2><p className="mt-1 text-sm text-ink-muted">Hạn: {checklist?.deadline ? formatDate(checklist.deadline) : 'Chưa có'}</p>{checklist && checklist.items.length > 0 && <ul className="mt-3 space-y-2 text-sm">{checklist.items.map(item => <li key={item.deliverableId} className="workspace-record-row flex items-center justify-between gap-2"><span className="flex items-center gap-2"><span className={`material-symbols-outlined text-[18px] ${item.isComplete ? 'text-status-success-text' : 'text-ink-muted'}`} aria-hidden="true">{item.isComplete ? 'check_circle' : 'radio_button_unchecked'}</span><span>{item.title}</span></span><span className="text-xs font-semibold text-ink-muted">{formatVersionBadge(item.selectedVersionId, item.selectedVersionNumber)}</span></li>)}</ul>}<div id="final-submission-blockers" className="mt-4"><ActionVerdict actions={[{ code: 'SUBMIT_FINAL_PACKAGE', allowed: canSubmit, reasons: submissionReasons }]} actionCode="SUBMIT_FINAL_PACKAGE" status="ready" okLabel="Đủ điều kiện gửi xác nhận phiên bản cuối" blockedLabel="Chưa đủ điều kiện gửi xác nhận" /></div><label className="mt-4 flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} disabled={!canSubmit || busy} onChange={event => setConfirmed(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-line-strong text-primary focus:ring-primary" /><span>Tôi xác nhận đã hoàn tất hạng mục bàn giao cuối kỳ và gửi xác nhận phiên bản cuối để nộp lên EduNext.</span></label><div className="mt-auto pt-4"><Button type="button" aria-describedby={!canSubmit && mergedBlockerCodes.length > 0 ? "final-submission-blockers" : undefined} disabled={!canSubmit || !confirmed || busy || !effectiveDraftToken} onClick={() => void handleRequestTwoStepLock()}>{busy ? 'Đang gửi xác nhận…' : 'Gửi xác nhận phiên bản cuối'}</Button></div></section>}
+        {(checklist || lockStatus) && (
+          <section className="ui-tactile-card flex h-full flex-col p-5">
+            <h2 className="font-heading text-base font-semibold text-ink">Kiểm tra trước khi gửi xác nhận</h2>
+            <p className="mt-1 text-sm text-ink-muted">Hạn: {checklist?.deadline ? formatDate(checklist.deadline) : 'Chưa có'}</p>
+            {checklist && checklist.items.length > 0 && (
+              <ul className="mt-3 divide-y divide-hairline rounded-xl border border-hairline text-sm">
+                {checklist.items.map(item => (
+                  <li key={item.deliverableId} className="flex min-h-12 items-center justify-between gap-2 px-3.5 py-2.5">
+                    <span className="flex items-center gap-2">
+                      <span className={`material-symbols-outlined text-[18px] ${item.isComplete ? 'text-status-success-text' : 'text-ink-muted'}`} aria-hidden="true">
+                        {item.isComplete ? 'check_circle' : 'radio_button_unchecked'}
+                      </span>
+                      <span>{item.title}</span>
+                    </span>
+                    <span className="ui-code-pill">{formatVersionBadge(item.selectedVersionId, item.selectedVersionNumber)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div id="final-submission-blockers" className="mt-4">
+              <ActionVerdict actions={[{ code: 'SUBMIT_FINAL_PACKAGE', allowed: canSubmit, reasons: submissionReasons }]} actionCode="SUBMIT_FINAL_PACKAGE" status="ready" okLabel="Đủ điều kiện gửi xác nhận phiên bản cuối" blockedLabel="Chưa đủ điều kiện gửi xác nhận" />
+            </div>
+            {canSubmit ? (
+              <>
+                <label className="mt-4 flex items-start gap-2 text-sm">
+                  <input type="checkbox" checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-line-strong text-primary focus:ring-primary" />
+                  <span>Tôi xác nhận đã hoàn tất hạng mục bàn giao cuối kỳ và gửi xác nhận phiên bản cuối để nộp lên EduNext.</span>
+                </label>
+                <div className="mt-auto pt-4">
+                  <Button type="button" disabled={!confirmed || busy || !effectiveDraftToken} onClick={() => void handleRequestTwoStepLock()}>
+                    {busy ? 'Đang gửi xác nhận…' : 'Gửi xác nhận phiên bản cuối'}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <p className="mt-auto pt-4 text-xs text-ink-muted">
+                Nút gửi xác nhận phiên bản cuối sẽ mở tự động ngay khi đáp ứng đủ các điều kiện ở trên.
+              </p>
+            )}
+          </section>
+        )}
       </div>
       <SubmissionPreflightPanel projectId={projectId} target="FINAL_SUBMISSION" />
     </>}
-  </WorkspacePage>
+  </div>
 }
 
 export function LockedPackageView({
@@ -645,6 +906,7 @@ export function LockedPackageView({
   }, [serverSubmissionUrl, serverReceiptCode])
 
   const eduNextPortalUrl = lockStatus?.externalPortals?.eduNextUrl?.trim() || 'https://fu-edunext.fpt.edu.vn'
+  const flmPortalUrl = lockStatus?.externalPortals?.flmUrl?.trim() || 'https://flm.fpt.edu.vn'
   const hasReceipt = Boolean(lockStatus?.edunextReceipt?.submissionUrl || lockStatus?.edunextReceipt?.receiptCode)
   const normalizedProjectStatus = (projectStatus ?? lockStatus?.projectStatus ?? '').toUpperCase()
   const isProjectFinalized = normalizedProjectStatus === 'COMPLETED' || normalizedProjectStatus === 'ARCHIVED'
@@ -684,11 +946,11 @@ export function LockedPackageView({
     finally { setDownloadingId(null) }
   }
   return (
-    <section className="rounded-xl border border-status-success-border bg-card p-5 text-ink space-y-4">
+    <section className="ui-tactile-card p-6 text-ink space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="material-symbols-outlined text-[20px] text-status-success-text" aria-hidden="true">verified</span>
-          <h2 className="font-semibold text-ink">Hồ sơ cuối kỳ đã xác nhận</h2>
+          <h2 className="font-heading text-base font-bold text-ink">Hồ sơ cuối kỳ đã xác nhận</h2>
         </div>
         <span className="inline-flex items-center rounded-full border border-status-success-border bg-status-success-bg px-2.5 py-0.5 text-xs font-semibold text-status-success-text">
           {isProjectFinalized ? 'Đã hoàn thành & lưu trữ' : 'Đã xác nhận'}
@@ -697,32 +959,68 @@ export function LockedPackageView({
       <p className="text-sm text-ink-soft">
         Xác nhận lúc {formatDate(packageData.submittedAt)} · hạn {formatDate(packageData.deadline)} · {packageData.items.length} phiên bản tài liệu
       </p>
-      <p className="text-xs font-medium text-status-success-text">
+      <p className="text-sm font-medium text-status-success-text">
         {isProjectFinalized
           ? 'Hồ sơ đã hoàn tất và lưu trữ bất biến để đối chiếu học vụ.'
           : 'Phiên bản cuối đã được xác nhận. Hãy tải hồ sơ, nộp bài chính thức trên EduNext và lưu biên nhận bên dưới.'}
       </p>
 
-      {/* Banner & Form biên nhận EduNext khi đã xác nhận (LOCKED) */}
-      <div className="rounded-xl border border-primary/25 bg-primary-subtle/35 p-4 space-y-3" aria-label="Nộp bài chính thức trên EduNext">
+      {/* Sunlit 3-Step EduNext Handover Bar & Receipt Form khi đã xác nhận (LOCKED) */}
+      <div
+        className="rounded-2xl border border-[var(--studio-border)] p-5 space-y-4"
+        style={{ background: 'var(--studio-hero-wash)' }}
+        aria-label="Nộp bài chính thức trên EduNext"
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-bold text-ink">Nộp bài chính thức trên cổng EduNext</h3>
+            <h3 className="text-sm font-bold text-ink">Quy trình 3 bước nộp chính thức trên EduNext</h3>
             <p className="mt-0.5 text-xs text-ink-soft">
               {hasReceipt
                 ? 'Đã ghi nhận biên nhận EduNext. Bạn có thể cập nhật lại đường dẫn hoặc mã biên nhận nếu cần.'
-                : 'Tải các tệp đã xác nhận bên dưới, nộp lên cổng EduNext rồi dán đường dẫn và mã biên nhận tại đây.'}
+                : 'Tải gói tài liệu & Phiếu Xác nhận bên dưới, nộp lên cổng EduNext rồi dán đường dẫn và mã biên nhận tại đây.'}
             </p>
           </div>
-          <a
-            href={eduNextPortalUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-primary-hover"
-          >
-            <span>Mở EduNext nộp bài chính thức ↗</span>
-          </a>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={flmPortalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3 py-2 text-xs font-semibold text-ink-soft hover:border-primary/40 hover:text-primary"
+            >
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">school</span>
+              <span>FLM Biểu mẫu chuẩn ↗</span>
+            </a>
+            <a
+              href={eduNextPortalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-primary-hover"
+            >
+              <span>Mở EduNext nộp bài chính thức ↗</span>
+            </a>
+          </div>
         </div>
+
+        <ol className="grid gap-2 sm:grid-cols-3 text-xs">
+          <li className="flex items-center gap-2 rounded-lg border border-hairline bg-card px-3 py-2">
+            <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-white font-bold">1</span>
+            <span className="font-semibold text-ink">Tải gói .zip + Phiếu Xác nhận</span>
+          </li>
+          <li className="flex items-center gap-2 rounded-lg border border-hairline bg-card px-3 py-2">
+            <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-white font-bold">2</span>
+            <a href={eduNextPortalUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline">
+              Mở EduNext ↗
+            </a>
+          </li>
+          <li className={`flex items-center gap-2 rounded-lg border px-3 py-2 ${hasReceipt ? 'border-status-success-border bg-status-success-bg' : 'border-hairline bg-card'}`}>
+            <span className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-bold ${hasReceipt ? 'bg-status-success-text text-white' : 'bg-primary-subtle text-primary'}`}>
+              {hasReceipt ? '✓' : '3'}
+            </span>
+            <span className="font-semibold text-ink">
+              {allowEdunextReceipt ? 'Dán biên nhận bên dưới' : 'Trưởng nhóm dán biên nhận'}
+            </span>
+          </li>
+        </ol>
 
         {receiptNotice && <InlineAlert tone="success">{receiptNotice}</InlineAlert>}
         {receiptError && <InlineAlert tone="error">{receiptError}</InlineAlert>}
@@ -771,24 +1069,28 @@ export function LockedPackageView({
               </p>
             )}
           </div>
-        ) : null}
+        ) : (
+          <p className="text-xs text-ink-muted">
+            Biên nhận nộp bài trên EduNext sẽ do Trưởng nhóm cập nhật sau khi nộp chính thức.
+          </p>
+        )}
       </div>
 
       {!hideLockMetadata && lockStatus?.coldManifestSha256 && (
-        <p className="rounded-lg border border-hairline bg-canvas px-3 py-2 font-mono text-xs text-ink-soft break-all">
+        <p className="rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/70 px-3.5 py-2.5 font-mono text-xs text-ink-soft break-all">
           <strong>Mã kiểm toàn vẹn SHA-256:</strong> {lockStatus.coldManifestSha256}
         </p>
       )}
       {!hideLockMetadata && lockStatus?.forceLockReason && (
-        <p className="rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs text-status-warning-text">
+        <p className="rounded-xl border border-status-warning-border bg-status-warning-bg px-3.5 py-2.5 text-xs text-status-warning-text">
           <strong>Xác nhận thay (Quá hạn) bởi Khoa chủ trì:</strong> {lockStatus.forceLockReason}
         </p>
       )}
-      {packageData.notes && <p className="mt-3 whitespace-pre-wrap rounded-lg border border-hairline bg-canvas p-3 text-sm text-ink-soft"><strong>Ghi chú:</strong> {packageData.notes}</p>}
+      {packageData.notes && <p className="mt-3 whitespace-pre-wrap rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/70 p-3.5 text-sm text-ink-soft"><strong>Ghi chú:</strong> {packageData.notes}</p>}
       {error && <InlineAlert tone="error" className="mt-3">{error}</InlineAlert>}
       <ul className="mt-3 space-y-3 text-sm">
         {packageData.items.map(item => (
-          <li key={item.deliverableVersionId} className="rounded-lg border border-hairline bg-canvas p-3">
+          <li key={item.deliverableVersionId} className="rounded-2xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/50 p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <strong className="text-ink">{item.title} · phiên bản v{item.versionNumber}</strong>
               <span className="rounded-full border border-hairline bg-card px-2.5 py-1 text-xs text-ink-soft">
@@ -798,42 +1100,47 @@ export function LockedPackageView({
             {item.files.length === 0 ? (
               <p className="mt-2 text-xs text-ink-muted">Bản bàn giao này không có tệp để tải xuống.</p>
             ) : (
-              <ul className="mt-2.5 space-y-1.5">
-                {item.files.map(file => (
-                  <li key={file.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-card px-3 py-2">
-                    <button
-                      type="button"
-                      className="inline-flex min-h-9 min-w-0 flex-1 items-center gap-2 text-left font-semibold text-ink transition-colors hover:text-primary hover:underline"
-                      onClick={() => setPreviewFile(file)}
-                      title="Nhấn để xem trước tài liệu"
-                    >
-                      <span className="material-symbols-outlined shrink-0 text-[18px] text-primary" aria-hidden="true">description</span>
-                      <span className="truncate">{file.fileName}</span>
-                      {file.sizeBytes ? <span className="shrink-0 font-mono text-xs font-normal text-ink-muted">· {formatBytes(file.sizeBytes)}</span> : null}
-                      <ScanStatusBadge scanStatus={file.scanStatus} scanDetails={file.scanDetails} />
-                    </button>
-                    <div className="flex shrink-0 items-center gap-1.5">
+              <ul className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                {item.files.map(file => {
+                  const fileStyle = getFinalFileStyle(file.fileName, file.contentType)
+                  return (
+                    <li key={file.id} className={`ui-file-card ${fileStyle.cardClass}`}>
                       <button
                         type="button"
-                        disabled={downloadingId !== null}
-                        className="inline-flex min-h-9 items-center gap-1 rounded-md border border-primary/25 bg-primary-subtle px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 disabled:opacity-50"
+                        className="inline-flex min-h-9 min-w-0 flex-1 items-center gap-3 text-left font-semibold text-ink transition-colors hover:text-primary"
                         onClick={() => setPreviewFile(file)}
+                        title="Nhấn để xem trước tài liệu"
                       >
-                        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">visibility</span>
-                        <span>Xem trước</span>
+                        <span className="ui-file-tile" data-kind={fileStyle.tileKind} aria-hidden="true">
+                          <span className="material-symbols-outlined">{fileStyle.icon}</span>
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold">{file.fileName}</span>
+                          <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs font-normal text-ink-muted">
+                            {file.sizeBytes ? <span className="font-mono">{formatBytes(file.sizeBytes)}</span> : null}
+                            <ScanStatusBadge scanStatus={file.scanStatus} scanDetails={file.scanDetails} />
+                          </span>
+                        </span>
                       </button>
-                      <button
-                        type="button"
-                        disabled={downloadingId !== null}
-                        className="inline-flex min-h-9 items-center gap-1 rounded-md border border-hairline bg-card px-2.5 py-1 text-xs font-semibold text-ink-soft transition-colors hover:border-primary/35 hover:text-primary disabled:opacity-50"
-                        onClick={() => void download(file.id, file.fileName)}
-                      >
-                        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">download</span>
-                        <span>{downloadingId === file.id ? 'Đang tải…' : 'Tải xuống'}</span>
-                      </button>
-                    </div>
-                  </li>
-                ))}
+                      <div className="ui-icon-group">
+                        <IconActionButton
+                          icon="visibility"
+                          label="Xem trước"
+                          tone="primary"
+                          disabled={downloadingId !== null}
+                          onClick={() => setPreviewFile(file)}
+                        />
+                        <IconActionButton
+                          icon="download"
+                          label="Tải xuống"
+                          loading={downloadingId === file.id}
+                          disabled={downloadingId !== null && downloadingId !== file.id}
+                          onClick={() => void download(file.id, file.fileName)}
+                        />
+                      </div>
+                    </li>
+                  )
+                })}
               </ul>
             )}
           </li>
@@ -867,6 +1174,14 @@ function PendingDraftPackageView({ lockStatus }: { lockStatus: PreDefenseLockSta
   const [downloadingId, setDownloadingId] = useState<number | null>(null)
   const [previewFile, setPreviewFile] = useState<{ id: number; fileName: string; contentType?: string; sizeBytes?: number } | null>(null)
   const items = lockStatus.draftItems ?? []
+  const totalDraftFiles = items.reduce((sum, item) => sum + (item.files?.length ?? 0), 0)
+  const pendingMajorSummary = resolveMentorMajorSummary(lockStatus.mentorReviews)
+  const pendingMentorTitle = pendingMajorSummary
+    ? `Hồ sơ chờ Cố vấn ${pendingMajorSummary} kiểm tra`
+    : 'Hồ sơ chờ Cố vấn chuyên ngành kiểm tra'
+  const pendingMentorBadge = pendingMajorSummary
+    ? `Chờ Cố vấn ${pendingMajorSummary} kiểm tra`
+    : 'Chờ Cố vấn chuyên ngành kiểm tra'
   const isPendingMentor = lockStatus.lockWorkflowStatus === 'PENDING_MENTOR_CHECK'
   const isPending = lockStatus.lockWorkflowStatus === 'PENDING_SUPERVISOR_LOCK' || isPendingMentor
 
@@ -883,13 +1198,13 @@ function PendingDraftPackageView({ lockStatus }: { lockStatus: PreDefenseLockSta
   }
 
   return (
-    <section className="rounded-xl border border-hairline bg-card p-5 text-ink" aria-label="Hồ sơ bản nháp chờ xác nhận">
+    <section className="ui-tactile-card p-6 text-ink" aria-label="Hồ sơ bản nháp chờ xác nhận">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">draft</span>
           <h2 className="font-semibold text-ink">
             {isPendingMentor
-              ? 'Hồ sơ chờ Cố vấn Marketing kiểm tra'
+              ? pendingMentorTitle
               : isPending
                 ? 'Hồ sơ chờ GVHD chính xác nhận'
                 : 'Hồ sơ bản nháp hiện tại của nhóm'}
@@ -900,12 +1215,12 @@ function PendingDraftPackageView({ lockStatus }: { lockStatus: PreDefenseLockSta
             ? 'border-status-warning-border bg-status-warning-bg text-status-warning-text'
             : 'border-hairline bg-canvas text-ink-soft'
         }`}>
-          {isPendingMentor ? 'Chờ Cố vấn Marketing kiểm tra' : isPending ? 'Chờ GVHD chính xác nhận' : 'Đang soạn thảo'}
+          {isPendingMentor ? pendingMentorBadge : isPending ? 'Chờ GVHD chính xác nhận' : 'Đang soạn thảo'}
         </span>
       </div>
       <p className="mt-1.5 text-sm text-ink-soft">
         {lockStatus.lockRequestedAt ? `Gửi yêu cầu xác nhận lúc ${formatDate(lockStatus.lockRequestedAt)} · ` : ''}
-        {items.length} phiên bản tài liệu trong bản nháp
+        {items.length} phiên bản tài liệu · {totalDraftFiles} tệp đính kèm trong bản nháp
       </p>
       <p className="mt-1 text-xs text-ink-muted">
         {isPending
@@ -913,19 +1228,19 @@ function PendingDraftPackageView({ lockStatus }: { lockStatus: PreDefenseLockSta
           : 'Nhóm đang chuẩn bị bản nháp trước khi gửi xác nhận phiên bản cuối.'}
       </p>
       {lockStatus.draftNotes && (
-        <p className="mt-3 whitespace-pre-wrap rounded-lg border border-hairline bg-canvas p-3 text-sm text-ink-soft">
+        <p className="mt-3 whitespace-pre-wrap rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/70 p-3.5 text-sm text-ink-soft">
           <strong>Ghi chú bản nháp:</strong> {lockStatus.draftNotes}
         </p>
       )}
       {error && <InlineAlert tone="error" className="mt-3">{error}</InlineAlert>}
       {items.length === 0 ? (
-        <p className="mt-3 rounded-lg border border-hairline bg-canvas p-4 text-sm text-ink-muted">
+        <p className="mt-3 rounded-2xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/50 p-4 text-sm text-ink-muted">
           Bản nháp hiện chưa chọn phiên bản sản phẩm nào.
         </p>
       ) : (
         <ul className="mt-3 space-y-3 text-sm">
           {items.map(item => (
-            <li key={item.deliverableVersionId} className="rounded-lg border border-hairline bg-canvas p-3">
+            <li key={item.deliverableVersionId} className="rounded-2xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/50 p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <strong className="text-ink">{item.title} · phiên bản v{item.versionNumber}</strong>
                 <span className="rounded-full border border-hairline bg-card px-2.5 py-1 text-xs text-ink-soft">
@@ -935,42 +1250,47 @@ function PendingDraftPackageView({ lockStatus }: { lockStatus: PreDefenseLockSta
               {item.files.length === 0 ? (
                 <p className="mt-2 text-xs text-ink-muted">Phiên bản này chưa có tệp đính kèm.</p>
               ) : (
-                <ul className="mt-2.5 space-y-1.5">
-                  {item.files.map(file => (
-                    <li key={file.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-card px-3 py-2">
-                      <button
-                        type="button"
-                        className="inline-flex min-h-9 min-w-0 flex-1 items-center gap-2 text-left font-semibold text-ink transition-colors hover:text-primary hover:underline"
-                        onClick={() => setPreviewFile(file)}
-                        title="Nhấn để xem trước tài liệu"
-                      >
-                        <span className="material-symbols-outlined shrink-0 text-[18px] text-primary" aria-hidden="true">description</span>
-                        <span className="truncate">{file.fileName}</span>
-                        {file.sizeBytes ? <span className="shrink-0 font-mono text-xs font-normal text-ink-muted">· {formatBytes(file.sizeBytes)}</span> : null}
-                        <ScanStatusBadge scanStatus={file.scanStatus} scanDetails={file.scanDetails} />
-                      </button>
-                      <div className="flex shrink-0 items-center gap-1.5">
+                <ul className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                  {item.files.map(file => {
+                    const fileStyle = getFinalFileStyle(file.fileName, file.contentType)
+                    return (
+                      <li key={file.id} className={`ui-file-card ${fileStyle.cardClass}`}>
                         <button
                           type="button"
-                          disabled={downloadingId !== null}
-                          className="inline-flex min-h-9 items-center gap-1 rounded-md border border-primary/25 bg-primary-subtle px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 disabled:opacity-50"
+                          className="inline-flex min-h-9 min-w-0 flex-1 items-center gap-3 text-left font-semibold text-ink transition-colors hover:text-primary"
                           onClick={() => setPreviewFile(file)}
+                          title="Nhấn để xem trước tài liệu"
                         >
-                          <span className="material-symbols-outlined text-[15px]" aria-hidden="true">visibility</span>
-                          <span>Xem trước</span>
+                          <span className="ui-file-tile" data-kind={fileStyle.tileKind} aria-hidden="true">
+                            <span className="material-symbols-outlined">{fileStyle.icon}</span>
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-semibold">{file.fileName}</span>
+                            <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs font-normal text-ink-muted">
+                              {file.sizeBytes ? <span className="font-mono">{formatBytes(file.sizeBytes)}</span> : null}
+                              <ScanStatusBadge scanStatus={file.scanStatus} scanDetails={file.scanDetails} />
+                            </span>
+                          </span>
                         </button>
-                        <button
-                          type="button"
-                          disabled={downloadingId !== null}
-                          className="inline-flex min-h-9 items-center gap-1 rounded-md border border-hairline bg-card px-2.5 py-1 text-xs font-semibold text-ink-soft transition-colors hover:border-primary/35 hover:text-primary disabled:opacity-50"
-                          onClick={() => void download(file.id, file.fileName)}
-                        >
-                          <span className="material-symbols-outlined text-[15px]" aria-hidden="true">download</span>
-                          <span>{downloadingId === file.id ? 'Đang tải…' : 'Tải xuống'}</span>
-                        </button>
-                      </div>
-                    </li>
-                  ))}
+                        <div className="ui-icon-group">
+                          <IconActionButton
+                            icon="visibility"
+                            label="Xem trước"
+                            tone="primary"
+                            disabled={downloadingId !== null}
+                            onClick={() => setPreviewFile(file)}
+                          />
+                          <IconActionButton
+                            icon="download"
+                            label="Tải xuống"
+                            loading={downloadingId === file.id}
+                            disabled={downloadingId !== null && downloadingId !== file.id}
+                            onClick={() => void download(file.id, file.fileName)}
+                          />
+                        </div>
+                      </li>
+                    )
+                  })}
                 </ul>
               )}
             </li>
@@ -1017,7 +1337,6 @@ export function FinalSubmissionViewerPage({
   topPanel?: ReactNode | ((reload: () => void) => ReactNode)
 }) {
   const location = useLocation()
-  const assignmentReturn = location.pathname.startsWith('/evaluator/') && typeof location.state?.assignmentReturn === 'string' && /^\/evaluator\/assignments\/[1-9]\d*$/.test(location.state.assignmentReturn) ? location.state.assignmentReturn : null
   const projectId = Number(useParams().projectId)
   const [projectMeta, setProjectMeta] = useState<{ code: string; title: string; status?: string | null } | null>(null)
   const [packageData, setPackageData] = useState<LockedFinalSubmission | null>(null)
@@ -1028,11 +1347,13 @@ export function FinalSubmissionViewerPage({
     if (!Number.isInteger(projectId) || projectId < 1) { setError('Mã đồ án không hợp lệ.'); setLoading(false); return }
     setLoading(true); setError(null); setPackageData(null); setLockStatus(null)
     try {
-      const [result, proj, status] = await Promise.all([
-        api.getLockedFinalSubmission(projectId),
-        services.project?.getProject ? Promise.resolve(services.project.getProject(projectId)).catch(() => null) : Promise.resolve(null),
+      const [status, proj] = await Promise.all([
         Promise.resolve(getPreDefenseLockStatus(projectId)).catch(() => null),
+        services.project?.getProject ? Promise.resolve(services.project.getProject(projectId)).catch(() => null) : Promise.resolve(null),
       ])
+      const result = shouldFetchLockedSubmission(status, proj?.status)
+        ? await api.getLockedFinalSubmission(projectId)
+        : null
       setPackageData(result)
       setLockStatus(status)
       if (proj) setProjectMeta({ code: proj.code, title: proj.title, status: proj.status })
@@ -1047,32 +1368,45 @@ export function FinalSubmissionViewerPage({
     ((departmentLeadActions || mentorReviewActions) && Number.isInteger(projectId) && projectId > 0) || topPanel,
   )
   return (
-    <WorkspacePage
-      className="space-y-5"
-      title="Gói bàn giao cuối"
-      eyebrow={projectMeta?.code ?? 'Bàn giao cuối kỳ'}
-      backTo={assignmentReturn ?? backTo}
-      backLabel={assignmentReturn ? 'Quay lại chấm điểm' : backLabel}
-      description={projectMeta ? `${projectMeta.title} · Nội dung và tệp trong bản bàn giao đã chốt.` : 'Nội dung và tệp trong bản bàn giao đã chốt.'}
-      action={
-        isDepartmentRoute && Number.isInteger(projectId) && projectId > 0 ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {isProjectFinalized ? (
+    <div className="workspace-page workspace-flat workspace-page--wide space-y-5">
+      <header className="ui-canvas-header">
+        <div className="ui-canvas-header__left">
+          {backTo && (
+            <BackLink fallback={backTo} exact className="inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-ink-muted hover:text-primary hover:underline">
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
+              <span>{backLabel}</span>
+            </BackLink>
+          )}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="ui-canvas-header__title">Gói bàn giao cuối</h1>
+            {projectMeta?.code && <span className="ui-code-pill">{projectMeta.code}</span>}
+          </div>
+          <p className="text-sm text-ink-muted" title={projectMeta ? splitProjectDisplayTitle(projectMeta.title).fullTitle : undefined}>
+            {projectMeta ? `${splitProjectDisplayTitle(projectMeta.title).shortTitle} · Nội dung và tệp trong bản bàn giao đã chốt.` : 'Nội dung và tệp trong bản bàn giao đã chốt.'}
+          </p>
+        </div>
+        {Number.isInteger(projectId) && projectId > 0 && (
+          <div className="ui-canvas-header__actions">
+            {isDepartmentRoute && isProjectFinalized && (
               <>
                 <ButtonLink to={`/department/projects/${projectId}/archive-view`} variant="secondary" icon="inventory">
                   Hồ sơ lưu trữ
                 </ButtonLink>
                 <ButtonLink to={`/department/projects/${projectId}/result`} variant="primary" icon="verified">
-                  Xem kết quả đã công bố
+                  Xem hồ sơ kết quả
                 </ButtonLink>
               </>
-            ) : (
-              <Button variant="secondary" size="sm" icon="refresh" aria-label="Làm mới" disabled={loading} onClick={() => void load()} />
             )}
+            <IconActionButton
+              icon="refresh"
+              label="Làm mới"
+              bordered
+              disabled={loading}
+              onClick={() => void load()}
+            />
           </div>
-        ) : undefined
-      }
-    >
+        )}
+      </header>
       {scopeNotice && <InlineAlert tone="info">{scopeNotice}</InlineAlert>}
       {typeof topPanel === 'function' ? topPanel(() => { void load() }) : topPanel}
       {mentorReviewActions && Number.isInteger(projectId) && projectId > 0 && (
@@ -1104,10 +1438,10 @@ export function FinalSubmissionViewerPage({
         <PendingDraftPackageView lockStatus={lockStatus} />
       )}
       {!loading && !error && !packageData && !(lockStatus && (lockStatus.lockWorkflowStatus === 'PENDING_MENTOR_CHECK' || lockStatus.lockWorkflowStatus === 'PENDING_SUPERVISOR_LOCK' || (lockStatus.draftItems && lockStatus.draftItems.length > 0))) && (
-        <section className="rounded-xl border border-hairline bg-card p-8 text-center">
-          <span className="material-symbols-outlined text-4xl text-ink-muted" aria-hidden="true">inventory_2</span>
-          <h2 className="mt-3 text-base font-semibold text-ink">Chưa có hồ sơ bàn giao cuối đã xác nhận</h2>
-          <p className="mt-1 text-sm text-ink-muted">Đồ án chưa hoàn tất xác nhận phiên bản cuối kỳ.</p>
+        <section className="ui-tactile-card ui-empty-calm">
+          <span className="material-symbols-outlined" aria-hidden="true">inventory_2</span>
+          <h2 className="text-base font-semibold text-ink">Chưa có hồ sơ bàn giao cuối đã xác nhận</h2>
+          <p className="text-sm text-ink-muted">Đồ án chưa hoàn tất xác nhận phiên bản cuối kỳ.</p>
         </section>
       )}
       {!loading && packageData && (
@@ -1119,7 +1453,7 @@ export function FinalSubmissionViewerPage({
           hideLockMetadata={hasLockPanelAbove}
         />
       )}
-    </WorkspacePage>
+    </div>
   )
 }
 
@@ -1240,10 +1574,10 @@ export function FinalRequirementsPage() {
     return (
       <li key={item.id}>
         <div
-          className={`flex min-h-11 items-center justify-between gap-3 rounded-lg border p-3 text-sm transition-colors ${
+          className={`flex min-h-11 items-center justify-between gap-3 rounded-2xl border p-3.5 text-sm transition-colors ${
             isSelected
               ? 'border-status-success-border bg-status-success-bg/35'
-              : 'border-hairline bg-card hover:bg-canvas'
+              : 'border-[var(--studio-border)] bg-card hover:bg-[var(--studio-surface-soft)]/60'
           }`}
         >
           <label className={`flex min-w-0 flex-1 items-start gap-3 ${canEditRequirements ? 'cursor-pointer' : 'cursor-default'}`}>
@@ -1279,16 +1613,14 @@ export function FinalRequirementsPage() {
               {item.latestVersion > 0 ? `Đã nộp v${item.latestVersion}` : 'Chưa nộp (v0)'}
             </span>
             {canDeleteItem && (
-              <button
-                type="button"
-                disabled={busy || creating || deletingId !== null}
-                aria-label={`Xóa hạng mục ${item.title}`}
+              <IconActionButton
+                icon="delete_outline"
+                label={`Xóa hạng mục ${item.title}`}
+                tone="danger"
+                loading={deletingId === item.id}
+                disabled={busy || creating || (deletingId !== null && deletingId !== item.id)}
                 onClick={() => void handleDeleteDeliverable(item)}
-                className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-status-error-border bg-card px-2.5 py-1 text-xs font-semibold text-status-error-text transition-colors hover:bg-status-error-bg disabled:opacity-50"
-              >
-                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">delete</span>
-                <span>{deletingId === item.id ? 'Đang xóa…' : 'Xóa'}</span>
-              </button>
+              />
             )}
           </div>
         </div>
@@ -1303,7 +1635,7 @@ export function FinalRequirementsPage() {
       eyebrow={projectMeta?.code ?? 'Cấu hình bàn giao'}
       backTo="/department/portfolio"
       backLabel="Danh mục đồ án"
-      description={projectMeta ? `${projectMeta.title} · Chọn các hạng mục bắt buộc nộp khi bàn giao cuối kỳ và quản lý các hạng mục chưa nộp.` : 'Tạo hạng mục cần nộp và cấu hình yêu cầu bàn giao cuối kỳ cho nhóm.'}
+      description={projectMeta ? `${splitProjectDisplayTitle(projectMeta.title).shortTitle} · Chọn các hạng mục bắt buộc nộp khi bàn giao cuối kỳ và quản lý các hạng mục chưa nộp.` : 'Tạo hạng mục cần nộp và cấu hình yêu cầu bàn giao cuối kỳ cho nhóm.'}
     >
       {confirmationDialog}
       {error && (
@@ -1328,14 +1660,14 @@ export function FinalRequirementsPage() {
               to={isProjectFinalized ? `/department/projects/${projectId}/result` : `/department/projects/${projectId}/final-submission`}
               className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover"
             >
-              <span>{isProjectFinalized ? 'Xem kết quả đã công bố' : 'Xem hồ sơ đã xác nhận'}</span>
+              <span>{isProjectFinalized ? 'Xem hồ sơ kết quả' : 'Xem hồ sơ đã xác nhận'}</span>
               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
             </Link>
           }
         >
           {isProjectFinalized ? (
             <>
-              <strong>Đồ án đã hoàn thành &amp; công bố kết quả:</strong> Bộ yêu cầu bàn giao đã chốt và chuyển sang chế độ chỉ xem, không thể thêm, xóa hay chỉnh sửa.
+              <strong>Đồ án đã hoàn thành &amp; lưu trữ:</strong> Bộ yêu cầu bàn giao đã chốt và chuyển sang chế độ chỉ xem, không thể thêm, xóa hay chỉnh sửa.
             </>
           ) : (
             <>
@@ -1348,7 +1680,7 @@ export function FinalRequirementsPage() {
       {!loading && requirements && (
         <>
           {canEditRequirements && (
-            <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs space-y-4">
+            <section className="ui-tactile-card p-5 space-y-4">
               <div>
                 <h2 className="font-semibold text-ink">Tạo hạng mục cần nộp mới</h2>
                 <p className="mt-1 text-xs text-ink-muted">
@@ -1401,12 +1733,12 @@ export function FinalRequirementsPage() {
                   </label>
                   <label className="block text-xs font-semibold text-ink-soft">
                     Hạn nộp (tùy chọn)
-                    <input
-                      type="datetime-local"
+                    <DateTimePicker
+                      disablePast
                       value={newDueAt}
                       disabled={creating || busy}
-                      onChange={e => setNewDueAt(e.target.value)}
-                      className="mt-1 min-h-11 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm font-normal text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                      onChange={setNewDueAt}
+                      className="mt-1"
                     />
                   </label>
                 </div>
@@ -1429,7 +1761,7 @@ export function FinalRequirementsPage() {
             </section>
           )}
 
-          <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs space-y-5">
+          <section className="ui-tactile-card p-5 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-semibold text-ink">Cấu hình hạng mục bắt buộc bàn giao</h2>

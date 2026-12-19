@@ -144,7 +144,7 @@ export function InterdisciplinaryGatePanel({
           </span>
         </div>
         <p className="mt-2 text-xs text-ink-muted">
-          Đồ án liên ngành được thẩm định độc lập theo từng phân ban chuyên môn trước khi xét duyệt Cổng tích hợp chung.
+          Đồ án liên ngành được thẩm định độc lập theo từng phân ban chuyên môn trước khi xét duyệt Chặng tích hợp chung.
         </p>
       </div>
 
@@ -154,7 +154,7 @@ export function InterdisciplinaryGatePanel({
           <div className="rounded-xl border border-hairline bg-card shadow-xs overflow-x-auto">
             <div className="border-b border-hairline p-4">
               <h3 className="text-sm font-bold text-ink">
-                Thẩm định phân theo từng Chuyên ngành (Scope Review)
+                Thẩm định phân theo từng Chuyên ngành
               </h3>
               <p className="text-xs text-ink-muted">
                 Mỗi bộ môn tham gia chỉ thẩm định và ra quyết định trong phạm vi chuyên môn của mình.
@@ -172,7 +172,7 @@ export function InterdisciplinaryGatePanel({
                 <tr>
                   <th className="py-3 px-4">Phạm vi chuyên ngành</th>
                   <th className="py-3 px-3 text-center">Bắt buộc</th>
-                  <th className="py-3 px-4">Quyết định Reviewer</th>
+                  <th className="py-3 px-4">Quyết định Phản biện</th>
                 </tr>
               </TableHead>
               <tbody className="divide-y divide-hairline text-ink-soft">
@@ -225,13 +225,13 @@ export function InterdisciplinaryGatePanel({
 
           <div className="rounded-xl border border-hairline bg-card p-4 shadow-xs">
             <h4 className="text-xs font-bold uppercase tracking-wider text-ink-soft mb-2">
-              Liên kết phụ thuộc giữa các chuyên ngành (Cross-discipline Traceability)
+              Liên kết phụ thuộc giữa các chuyên ngành
             </h4>
             <div className="space-y-2 text-xs">
               {scopeKeys.map(s => (
                 <div key={s} className="flex flex-wrap gap-2 items-center justify-between rounded-lg border border-hairline bg-canvas p-2.5">
                   <span><strong>{scopeName(s)}</strong>: Yêu cầu chuẩn đầu ra chuyên ngành</span>
-                  <span className="text-ink-muted">→ Điều kiện tiên quyết xét duyệt <strong>Cổng tích hợp chung</strong></span>
+                  <span className="text-ink-muted">→ Điều kiện tiên quyết xét duyệt <strong>Chặng tích hợp chung</strong></span>
                 </div>
               ))}
             </div>
@@ -257,14 +257,14 @@ export function InterdisciplinaryGatePanel({
               {allPassed ? 'Các nhánh đã đạt' : hasRevision ? 'Có nhánh cần chỉnh sửa' : 'Chờ thẩm định'}
             </div>
             <p className="mt-2 text-xs leading-relaxed text-ink-soft">
-              Trạng thái từng nhánh do hệ thống trả về. Kết luận cổng và điều kiện chuyển tiếp được xác định bởi hệ thống và reviewer được phân công.
+              Trạng thái từng nhánh do hệ thống trả về. Kết luận Chặng và điều kiện chuyển tiếp được xác định bởi hệ thống và giảng viên phản biện được phân công.
             </p>
           </div>
 
           <div className="rounded-xl border border-hairline bg-card p-4 text-xs text-ink-muted space-y-2 shadow-xs">
             <strong className="block font-bold text-ink">Phạm vi giám sát:</strong>
             <p className="leading-relaxed">
-              Bảng này chỉ hiển thị tiến trình. Reviewer được phân công gửi quyết định tại hàng đợi thẩm định trong phạm vi được cấp.
+              Bảng này chỉ hiển thị tiến trình. Phản biện được phân công gửi quyết định tại hàng đợi thẩm định trong phạm vi được cấp.
             </p>
           </div>
         </div>

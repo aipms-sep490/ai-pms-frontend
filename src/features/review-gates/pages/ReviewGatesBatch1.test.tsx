@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { HttpError } from '../../../services/http/http-client'
 import { ReviewGateGovernancePage } from './ReviewGateGovernancePage'
+import { toTemplateRequest } from '../api/review-gates-contract'
 import { StudentReviewTimeline } from '../components/StudentReviewTimeline'
 import type { ReviewGateTemplate, StudentReviewTimelineDto } from '../types/review-gates.types'
 
@@ -16,33 +17,38 @@ async function builder() {
   render(<MemoryRouter><ReviewGateGovernancePage /></MemoryRouter>)
   await screen.findByText(template.name)
   fireEvent.click(screen.getByRole('button', { name: 'Thiết kế Chặng đánh giá' }))
-  return screen.getByRole('spinbutton', { name: 'Trọng số học vụ của R1 (%)' }) as HTMLInputElement
+  return screen.getByLabelText('Tên đợt thẩm định *') as HTMLInputElement
 }
 
-describe('batch 1 template form', () => {
-  it('edits weight and blocks a partial total without losing other input', async () => {
-    const weight = await builder()
-    fireEvent.change(screen.getByLabelText('Tên đợt thẩm định *'), { target: { value: 'Tên dài đang nhập' } })
-    fireEvent.change(weight, { target: { value: '35' } })
-    expect(screen.getByRole('alert').textContent).toContain('115%')
-    expect((screen.getByRole('button', { name: 'Lưu bản nháp' }) as HTMLButtonElement).disabled).toBe(true)
-    expect(api.saveReviewGateTemplate).not.toHaveBeenCalled()
-    expect((screen.getByLabelText('Tên đợt thẩm định *') as HTMLInputElement).value).toBe('Tên dài đang nhập')
+describe('batch 1 template form (V5.2 weight-free)', () => {
+  it('removes V4 weight % inputs, strips legacy weights on adding a Chặng, and serializes cleanly via toTemplateRequest', async () => {
+    const titleInput = await builder()
+    expect(screen.queryByLabelText(/Trọng số học vụ/i)).toBeNull()
+    expect(screen.queryByRole('spinbutton')).toBeNull()
+    fireEvent.change(titleInput, { target: { value: 'Tên dài đang nhập' } })
+    // Adding a Chặng to a legacy 20/80 weighted draft must strip legacy weights so serialization succeeds
+    fireEvent.click(screen.getByRole('button', { name: '＋ Thêm Chặng' }))
+    expect((screen.getByRole('button', { name: 'Lưu bản nháp' }) as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu bản nháp' }))
+    expect(api.saveReviewGateTemplate).toHaveBeenCalledTimes(1)
+    const savedArg = api.saveReviewGateTemplate.mock.calls[0][0] as ReviewGateTemplate
+    const serialized = toTemplateRequest(savedArg)
+    expect(serialized.gates).toHaveLength(3)
+    expect(serialized.gates.every(g => g.weight === null)).toBe(true)
   })
   it.each([422, 409])('keeps draft values and a useful form error after server %s', async status => {
-    api.saveReviewGateTemplate.mockRejectedValue(new HttpError('Technical message', status, { errors: { weights: ['Invalid weights'] } }))
-    const weight = await builder()
-    fireEvent.change(screen.getByLabelText('Tên đợt thẩm định *'), { target: { value: 'Giữ nội dung' } })
+    api.saveReviewGateTemplate.mockRejectedValue(new HttpError('Technical message', status))
+    const titleInput = await builder()
+    fireEvent.change(titleInput, { target: { value: 'Giữ nội dung' } })
     fireEvent.click(screen.getByRole('button', { name: 'Lưu bản nháp' }))
-    await screen.findAllByText(status === 422 ? /Tổng hiện tại: 100%/ : /nhân bản thành phiên bản nháp mới/)
-    expect(weight.value).toBe('20')
-    expect((screen.getByLabelText('Tên đợt thẩm định *') as HTMLInputElement).value).toBe('Giữ nội dung')
+    await screen.findAllByText(status === 422 ? /điều kiện nghiệp vụ/ : /nhân bản thành phiên bản nháp mới/)
+    expect(titleInput.value).toBe('Giữ nội dung')
   })
   it('makes a published template read-only and offers cloning', async () => {
     api.getReviewGateTemplates.mockResolvedValue([{ ...template, status: 'PUBLISHED' }])
-    const weight = await builder()
-    expect(weight.matches(':disabled')).toBe(true)
-    expect((screen.getByRole('button', { name: '＋ Thêm Gate' }) as HTMLButtonElement).disabled).toBe(true)
+    const titleInput = await builder()
+    expect(titleInput.matches(':disabled')).toBe(true)
+    expect((screen.getByRole('button', { name: '＋ Thêm Chặng' }) as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByRole('button', { name: 'Nhân bản bản nháp mới' })).toBeTruthy()
   })
   it('announces loading and empty templates without fabricating defaults', async () => {
@@ -54,44 +60,17 @@ describe('batch 1 template form', () => {
   })
 })
 
-describe('server-authoritative timeline progress', () => {
+describe('server-authoritative timeline progress (V3 compact stage UI)', () => {
   const renderTimeline = (over: Partial<StudentReviewTimelineDto> = {}, isLeader = true) => render(<StudentReviewTimeline timeline={{ ...timeline, ...over }} isLeader={isLeader} onSubmitRevision={vi.fn()} onSubmitForReview={vi.fn()} />)
-  it('keeps task progress separate; IN_REVIEW is not a passed gate', () => {
-    renderTimeline()
-    expect(screen.getByRole('progressbar', { name: 'Tiến độ học vụ' }).getAttribute('aria-valuenow')).toBe('20')
-    expect(screen.getByRole('progressbar', { name: 'Tiến độ công việc' }).getAttribute('aria-valuenow')).toBe('75')
-    expect(screen.getByText('(1/2 Chặng đạt)')).toBeTruthy()
+  it('shows accurate passed gates count and task progress in the compact stage strip without V4 weight labels', () => {
+    const { container } = renderTimeline()
+    expect(container.textContent).toContain('(1/2)')
+    expect(container.textContent).toContain('75%')
+    expect(screen.queryByText(/Trọng số:/)).toBeNull()
   })
-  it('shows NOT_CONFIGURED as text without a zero bar while keeping a real task zero', () => {
-    renderTimeline({ academicProgress: null, academicProgressSource: 'NOT_CONFIGURED', taskProgress: 0 })
-    expect(screen.getByText('Chưa áp dụng quy chế Chặng đánh giá')).toBeTruthy()
-    expect(screen.queryByRole('progressbar', { name: 'Tiến độ học vụ' })).toBeNull()
-    expect(screen.getByRole('progressbar', { name: 'Tiến độ công việc' }).getAttribute('aria-valuenow')).toBe('0')
-  })
-  it('shows branches with weights and missing progress distinctly', () => {
-    renderTimeline({ disciplineProgress: [{ scope: 'COMMON', name: 'Phần chung', progress: 20, weight: 40 }, { scope: 'MAJOR:1', name: 'Công nghệ thông tin', progress: null, weight: 60 }] })
-    expect(screen.getByText('Trọng số: 40%')).toBeTruthy(); expect(screen.getByText('Trọng số: 60%')).toBeTruthy()
-    expect(screen.getByText('Chưa có dữ liệu')).toBeTruthy()
-    expect(screen.queryByRole('progressbar', { name: 'Tiến độ Công nghệ thông tin' })).toBeNull()
-  })
-  it.each([
-    ['NOT_CONFIGURED', 'Chưa cấu hình trọng số Chặng đánh giá.'],
-    ['INSUFFICIENT_DATA', 'Chưa đủ dữ liệu để xác định tiến độ học vụ.'],
-    ['WEIGHTED_GATES', 'Tính theo trọng số các Chặng đánh giá đã đạt.'],
-    ['FROZEN_GATE_WEIGHTS', 'Tính theo trọng số các Chặng đánh giá đã đạt.'],
-    ['NEW_BACKEND_SOURCE', 'Nguồn tiến độ học vụ chưa được xác định.'],
-  ])('localizes academic source %s and never exposes its code', (source, label) => {
-    const { container } = renderTimeline({ academicProgress: null, academicProgressSource: source })
-    expect(screen.getByText(label)).toBeTruthy()
-    expect(container.textContent).not.toContain(source)
-    expect(screen.queryByRole('progressbar', { name: 'Tiến độ học vụ' })).toBeNull()
-  })
-  it('uses compact readable text for an unconfigured academic KPI, retaining large numeric progress', () => {
-    renderTimeline({ academicProgress: null, academicProgressSource: 'NOT_CONFIGURED' })
-    const label = screen.getByText('Chưa áp dụng quy chế Chặng đánh giá')
-    expect(label.classList.contains('text-base')).toBe(true)
-    expect(label.classList.contains('text-2xl')).toBe(false)
-    expect(screen.getByText('75%').classList.contains('text-2xl')).toBe(true)
+  it('never exposes raw backend academicProgressSource enum codes', () => {
+    const { container } = renderTimeline({ academicProgress: null, academicProgressSource: 'NEW_BACKEND_SOURCE' })
+    expect(container.textContent).not.toContain('NEW_BACKEND_SOURCE')
   })
   it('uses server submit capabilities independently of advisory readiness', () => {
     renderTimeline({ gates: timeline.gates.map(g => ({ ...g, status: 'PLANNED' })), isDefenseReady: false })

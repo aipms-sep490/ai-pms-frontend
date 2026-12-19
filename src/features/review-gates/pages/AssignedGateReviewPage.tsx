@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
-import { Button } from '../../../components/ui/Button'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { PageLoading } from '../../../components/ui/PageLoading'
 import { getAssignedReviewPage, submitGateDecision, verifyEvidence } from '../api/review-gates-api'
 import { Pagination } from '../../../components/ui/Pagination'
@@ -95,7 +95,7 @@ export function AssignedGateReviewPage() {
       className="review-gates-surface space-y-5"
       title="Phản biện Chặng (1–3)"
       description="Xem trực tiếp tài liệu minh chứng theo phiên bản đã nộp và ghi nhận kết luận phản biện Chặng."
-      action={<Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" disabled={loading} onClick={() => void loadAssignments()} />}
+      action={<IconActionButton icon="refresh" label="Tải lại" bordered loading={loading} onClick={() => void loadAssignments()} />}
     >
       <ReviewGatesMockNotice />
       {loading && !hasLoaded ? (
@@ -133,6 +133,7 @@ export function AssignedGateReviewPage() {
           onSubmitDecision={handleSubmitDecision}
           onReload={loadAssignments}
           loading={loading || error !== null}
+          externalPagination
         />
         {totalPages > 1 && <Pagination page={page} pages={totalPages} total={totalCount} pageSize={pageSize} busy={loading || error !== null}
           onPage={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1) }} />}

@@ -13,13 +13,39 @@ import { chatApi, type ChatConversation, type ChatPage as Page, type ChatPerson 
 import './chat.css'
 import { chatConnectionLabel } from './chat-events'
 import { chatTime } from './chat-view'
+import { ProjectHubContainer } from '../projects/components/ProjectHubContainer'
 
 const emptyPeople: Page<ChatPerson> = { items: [], nextCursor: null, hasMore: false }
 export function ChatPage() {
   const { conversationId } = useParams()
   const { session } = useAuthSession()
+  const journey = useContext(StudentJourneyContext)
   const { chatDenied, refresh } = useChat()
-  if (!env.chatEnabled) return <div className="workspace-surface p-5 text-sm text-ink-muted"><p role="status">Tính năng nhắn tin hiện chưa được bật.</p></div>
+  const studentProjectId = journey?.project?.id ?? null
+  const isActiveStudentExecution = Boolean(
+    studentProjectId && (journey?.project?.status ?? '').replaceAll('_', '').toUpperCase() === 'ACTIVE',
+  )
+
+  if (!env.chatEnabled) {
+    return (
+      <div className="space-y-4">
+        <div className="workspace-surface p-5 text-sm text-ink-muted">
+          <p role="status">Tính năng nhắn tin hiện chưa được bật.</p>
+        </div>
+        {studentProjectId && (
+          <div className="max-w-4xl">
+            <ProjectHubContainer
+              projectId={studentProjectId}
+              sections={['channel']}
+              canChat={isActiveStudentExecution}
+              isStudent
+              currentUserId={session?.user.id ?? null}
+            />
+          </div>
+        )}
+      </div>
+    )
+  }
   if (env.isMockMode) return <div className="workspace-surface p-5 text-sm text-ink-muted"><p role="status">Nhắn tin trực tuyến cần phiên đăng nhập chính thức của hệ thống.</p></div>
   if (chatDenied) return <section className="chat-unavailable" role="alert">
     <BackLink fallback={session ? getHomePath(session.user) : '/profile'} className="chat-page-back"><span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>Quay lại không gian làm việc</BackLink>
@@ -31,10 +57,57 @@ export function ChatPage() {
 }
 function ChatWorkspace({ id, userId, homePath }: { id?: string; userId: string; homePath: string }) {
   const navigate = useNavigate()
-  return <div className="chat-shell">
-    <ChatConversations id={id} backTo={homePath} onOpen={room => navigate(`/messages/${room.id}`)} />
-    {id ? <ChatThread key={id} id={id} userId={userId} /> : <section className="chat-empty"><span className="material-symbols-outlined" aria-hidden="true">forum</span><h2>Cùng nhau trao đổi</h2><p>Chat riêng và nhóm chính thức của team, đồ án.</p></section>}
-  </div>
+  const journey = useContext(StudentJourneyContext)
+  const { session } = useAuthSession()
+  const [viewMode, setViewMode] = useState<'direct' | 'channels'>('direct')
+  const studentProjectId = journey?.project?.id ?? null
+  const canWriteStudentChannel = Boolean(
+    studentProjectId && (journey?.project?.status ?? '').replaceAll('_', '').toUpperCase() === 'ACTIVE',
+  )
+
+  return (
+    <div className="flex flex-col gap-3 h-full">
+      {studentProjectId && (
+        <div className="ws-subnav-tabs !mb-0" role="tablist" aria-label="Kênh trao đổi">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewMode === 'direct'}
+            className={`ws-subnav-tab ${viewMode === 'direct' ? 'is-active' : ''}`}
+            onClick={() => setViewMode('direct')}
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">forum</span>
+            <span>Tin nhắn trực tiếp &amp; Nhóm</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={viewMode === 'channels'}
+            className={`ws-subnav-tab ${viewMode === 'channels' ? 'is-active' : ''}`}
+            onClick={() => setViewMode('channels')}
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">tag</span>
+            <span>Kênh chuyên môn (#Chung · #CNTT · #MKT)</span>
+          </button>
+        </div>
+      )}
+      {viewMode === 'channels' && studentProjectId && (
+        <div className="max-w-4xl">
+          <ProjectHubContainer
+            projectId={studentProjectId}
+            sections={['channel']}
+            canChat={canWriteStudentChannel}
+            isStudent
+            currentUserId={session?.user.id ?? null}
+          />
+        </div>
+      )}
+      <div className="chat-shell" hidden={viewMode === 'channels' && Boolean(studentProjectId)}>
+        <ChatConversations id={id} backTo={homePath} onOpen={room => navigate(`/messages/${room.id}`)} />
+        {id ? <ChatThread key={id} id={id} userId={userId} active={viewMode === 'direct'} /> : <section className="chat-empty"><span className="material-symbols-outlined" aria-hidden="true">forum</span><h2>Cùng nhau trao đổi</h2><p>Trao đổi riêng và nhóm chính thức của nhóm đồ án.</p></section>}
+      </div>
+    </div>
+  )
 }
 export function ChatConversations({ id, onOpen, backTo, compact = false }: { id?: string; onOpen: (room: ChatConversation) => void; backTo?: string; compact?: boolean }) {
   const { session } = useAuthSession()

@@ -161,7 +161,7 @@
   height: 100%;
   flex: 1;
   border: 0;
-  background: #ffffff;
+  background: var(--color-card);
 }
 
 .doc-preview-image-stage {
@@ -208,7 +208,7 @@
   justify-content: center;
   text-align: center;
   padding: 40px 24px;
-  background: #ffffff;
+  background: var(--color-card);
 }
 
 .doc-preview-fallback-icon {
@@ -277,4 +277,37 @@
   .doc-preview-title {
     font-size: 14px;
   }
+}
+
+/* Split-Pane EmbeddedDocumentViewer overrides */
+.embedded-doc-pane {
+  min-height: 460px;
+}
+
+.doc-preview-header--pane {
+  padding: 10px 14px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.doc-preview-icon--pane {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+}
+
+.doc-preview-btn--compact {
+  min-height: 34px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.doc-preview-btn--close-compact {
+  min-height: 34px;
+  width: 34px;
+  padding: 0;
+}
+
+.doc-preview-body--pane {
+  min-height: 420px;
 }

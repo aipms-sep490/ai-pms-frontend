@@ -67,7 +67,7 @@ const labels: Record<string, string> = {
   DONE: 'Hoàn thành',
 
   // Phạm vi & Phân loại
-  COMMON: 'Cả đồ án',
+  COMMON: 'Chung toàn nhóm',
   MAJOR_SPECIFIC: 'Theo chuyên ngành',
   INDIVIDUAL: 'Theo sinh viên',
   INTEGRATION: 'Tích hợp liên ngành',

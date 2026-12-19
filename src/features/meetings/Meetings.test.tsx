@@ -318,6 +318,8 @@ describe('Meetings end-user workflow', () => {
     api.getMeetings.mockRejectedValueOnce(new HttpError('Unavailable', 503)).mockResolvedValue(listResult([]))
     mount({ leader: false, userId: 10, path: '/project/meetings' }); await screen.findByRole('alert'); click('Tải lại')
     await screen.findByText('Chưa có lịch họp')
+    expect(document.querySelector('.ws-metric-strip--unified')).not.toBeNull()
+    expect(document.querySelector('.ui-command-hero')).toBeNull()
     expect(screen.queryByRole('link', { name: /Lên lịch họp/ })).toBeNull()
   })
 })

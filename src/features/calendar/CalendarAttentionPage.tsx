@@ -5,7 +5,9 @@ import { BackLink } from '../../components/ui/BackLink'
 import { Button } from '../../components/ui/Button'
 import { DataSourceStatus } from '../../components/ui/DataSourceStatus'
 import { displayLabel } from '../../components/ui/display-label'
+import { useEmbeddedWorkspace } from '../../components/ui/EmbeddedWorkspaceContext'
 import { FilterToolbar, type ActiveFilterChip } from '../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import { PageLoading } from '../../components/ui/PageLoading'
 import { Pagination } from '../../components/ui/Pagination'
 import { StatTileRow } from '../../components/ui/StatTileRow'
@@ -23,6 +25,9 @@ import type { AttentionItem, CalendarAttentionData, CalendarProjectionItem } fro
 type ViewMode = 'agenda' | 'month'
 type CalendarSort = 'soonest' | 'latest' | 'title'
 
+const HIDDEN_V4_CALENDAR_SOURCES = new Set<CalendarProjectionItem['sourceType']>(['EVALUATION_ASSIGNMENT', 'DEFENSE_SESSION'])
+const HIDDEN_V4_ATTENTION_CODES = new Set(['EVALUATION_ASSIGNMENT', 'DEFENSE_COMMITTEE'])
+
 const sourceLabels: Record<CalendarProjectionItem['sourceType'], string> = {
   TASK: 'Công việc',
   MILESTONE: 'Cột mốc đồ án',
@@ -36,6 +41,10 @@ const sourceLabels: Record<CalendarProjectionItem['sourceType'], string> = {
   DEFENSE_SESSION: 'Phiên bảo vệ',
   CHECKPOINT: 'Cột mốc kiểm tra',
 }
+
+const visibleSourceOptions = Object.entries(sourceLabels).filter(
+  ([key]) => !HIDDEN_V4_CALENDAR_SOURCES.has(key as CalendarProjectionItem['sourceType']),
+)
 
 const sourceIcons: Record<CalendarProjectionItem['sourceType'], string> = {
   TASK: 'task_alt',
@@ -188,19 +197,42 @@ function sourceStateText(data: CalendarAttentionData): string | null {
   return affected.length ? `${affected.length} nguồn chưa đầy đủ. Những nguồn khác vẫn được hiển thị.` : null
 }
 
-type AttentionHatFilter = 'ALL' | 'SUPERVISION' | 'GATE_REVIEW' | 'EVALUATION' | 'DEFENSE'
+type AttentionHatFilter = 'ALL' | 'PRIMARY' | 'MENTOR' | 'STAGE_REVIEW'
 type AttentionSeverityFilter = 'ALL' | 'HIGH' | 'NORMAL'
 
-function matchesAttentionHat(code: string, hat: AttentionHatFilter): boolean {
+const MENTOR_CODES = new Set(['FINAL_MENTOR_CHECK'])
+const STAGE_REVIEW_CODES = new Set(['GATE_REVIEW_ASSIGNMENT', 'REVIEW_GATE', 'REVIEWER_ASSIGNMENT'])
+const PRIMARY_CODES = new Set([
+  'PROGRESS_REVIEW',
+  'SUPERVISOR_REQUEST',
+  'MEETING_SIGN_OFF',
+  'TASK_BLOCKED_48H',
+  'FINAL_LOCK_APPROVAL',
+  'DOCUMENT_ANNOTATION',
+  'DOCUMENT_ANNOTATION_OPEN',
+  'ANNOTATION_REVISION_READY',
+  'SUPERVISOR_BROADCAST',
+  'SUPERVISOR_BROADCAST_PENDING',
+  'PROJECT_ACTION_ITEM',
+  'ACTION_ITEM_OPEN',
+  'BROADCAST_VERIFY',
+  'BROADCAST_SUBMISSION_REVIEW',
+])
+
+function isMentorAttentionItem(item: AttentionItem): boolean {
+  return MENTOR_CODES.has(item.code) || Boolean(item.deepLink?.startsWith('/mentor/'))
+}
+
+function matchesAttentionHat(item: AttentionItem, hat: AttentionHatFilter): boolean {
   if (hat === 'ALL') return true
-  if (hat === 'SUPERVISION') return ['PROGRESS_REVIEW', 'SUPERVISOR_REQUEST', 'MEETING_SIGN_OFF', 'TASK_BLOCKED_48H', 'FINAL_LOCK_APPROVAL'].includes(code)
-  if (hat === 'GATE_REVIEW') return ['GATE_REVIEW_ASSIGNMENT', 'REVIEW_GATE'].includes(code)
-  if (hat === 'EVALUATION') return code === 'EVALUATION_ASSIGNMENT'
-  if (hat === 'DEFENSE') return code === 'DEFENSE_COMMITTEE'
+  if (hat === 'STAGE_REVIEW') return STAGE_REVIEW_CODES.has(item.code)
+  if (hat === 'MENTOR') return isMentorAttentionItem(item)
+  if (hat === 'PRIMARY') return !isMentorAttentionItem(item) && PRIMARY_CODES.has(item.code)
   return true
 }
 
 export function CalendarAttentionPage() {
+  const isEmbedded = useEmbeddedWorkspace()
   const access = useWorkspaceAccess()
   const { session } = useAuthSession()
   const isDualDeptLecturer = access.identityRoles.includes('DEPARTMENT_STAFF') && access.identityRoles.includes('LECTURER')
@@ -258,6 +290,7 @@ export function CalendarAttentionPage() {
   const baseItems = useMemo(
     () =>
       (data?.calendar ?? [])
+        .filter((item) => !HIDDEN_V4_CALENDAR_SOURCES.has(item.sourceType))
         .filter((item) => showHistorical || !isHistoricalStatus(item.status))
         .sort((left, right) => (datedAt(left) ?? '').localeCompare(datedAt(right) ?? '')),
     [data, showHistorical],
@@ -295,14 +328,18 @@ export function CalendarAttentionPage() {
   }, [baseItems, search, sortBy, sourceFilter, statusFilter])
 
   const agendaPagination = useClientPagination(items, 10)
+  const activeAttention = useMemo(
+    () => (data?.attention ?? []).filter(item => !HIDDEN_V4_ATTENTION_CODES.has(item.code)),
+    [data?.attention],
+  )
   const attentionItems = useMemo(
     () =>
-      (data?.attention ?? []).filter(item => {
+      activeAttention.filter(item => {
         if (severityFilter !== 'ALL' && (item.severity ?? 'NORMAL') !== severityFilter) return false
-        if (effectiveRole === 'lecturer' && !matchesAttentionHat(item.code, hatFilter)) return false
+        if (effectiveRole === 'lecturer' && !matchesAttentionHat(item, hatFilter)) return false
         return true
       }),
-    [data?.attention, effectiveRole, hatFilter, severityFilter],
+    [activeAttention, effectiveRole, hatFilter, severityFilter],
   )
   const attentionPagination = useClientPagination(attentionItems, 10)
 
@@ -411,21 +448,63 @@ export function CalendarAttentionPage() {
   }
 
   return (
-    <section className="calendar-page workspace-page" aria-labelledby="calendar-heading" aria-busy={loading}>
-      <header className="calendar-page__header">
-        <div>
-          <div className="workspace-context">
-            <BackLink className="workspace-back-inline" fallback={getHomePath(session?.user)}>
-              <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-              <span>Quay lại</span>
-            </BackLink>
-            <span className="workspace-context-sep" aria-hidden="true" />
-            <p className="calendar-page__eyebrow">Không gian chung · chỉ đọc</p>
+    <section
+      className={isEmbedded ? 'calendar-page' : 'calendar-page workspace-page workspace-flat workspace-page--wide'}
+      aria-labelledby={isEmbedded ? undefined : 'calendar-heading'}
+      aria-label={isEmbedded ? 'Lịch tổng hợp và điểm cần chú ý' : undefined}
+      aria-busy={loading}
+    >
+      {!isEmbedded ? (
+        <header className="ui-canvas-header">
+          <div className="ui-canvas-header__left">
+            <div className="workspace-heading-title-row">
+              <BackLink className="workspace-back-inline" fallback={getHomePath(session?.user)}>
+                <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                <span>Quay lại</span>
+              </BackLink>
+              <h1 id="calendar-heading" className="ui-canvas-header__title">Lịch tổng hợp &amp; điểm cần chú ý</h1>
+            </div>
+            <p className="text-sm text-ink-muted">Tổng hợp các mốc thời gian trong phạm vi bạn được xem. Lịch giúp theo dõi công việc nhưng không thay thế thông báo.</p>
           </div>
-          <h1 id="calendar-heading">Lịch tổng hợp &amp; điểm cần chú ý</h1>
-          <p>Tổng hợp các mốc thời gian trong phạm vi bạn được xem. Lịch giúp theo dõi công việc nhưng không thay thế thông báo.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+          <div className="ui-canvas-header__actions">
+            {isDualDeptLecturer && (
+              <div className="calendar-segmented" role="group" aria-label="Chuyển ngữ cảnh kiêm nhiệm Bộ môn và Giảng viên">
+                <button
+                  type="button"
+                  aria-pressed={effectiveRole === 'department'}
+                  onClick={() => { setRoleContextOverride('department'); setHatFilter('ALL') }}
+                >
+                  Chế độ Bộ môn
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={effectiveRole === 'lecturer'}
+                  onClick={() => { setRoleContextOverride('lecturer'); setHatFilter('ALL') }}
+                >
+                  Chế độ Giảng viên
+                </button>
+              </div>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="download"
+              onClick={() => void handleExportIcs()}
+              disabled={loading || exportingIcs}
+            >
+              {exportingIcs ? 'Đang xuất…' : 'Xuất lịch (.ics)'}
+            </Button>
+            <IconActionButton
+              icon="refresh"
+              label="Tải lại lịch và điểm cần chú ý"
+              bordered
+              onClick={() => void refresh()}
+              disabled={loading}
+            />
+          </div>
+        </header>
+      ) : (
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {isDualDeptLecturer && (
             <div className="calendar-segmented" role="group" aria-label="Chuyển ngữ cảnh kiêm nhiệm Bộ môn và Giảng viên">
               <button
@@ -444,25 +523,15 @@ export function CalendarAttentionPage() {
               </button>
             </div>
           )}
-          <Button
-            variant="secondary"
-            size="sm"
-            icon="download"
-            onClick={() => void handleExportIcs()}
-            disabled={loading || exportingIcs}
-          >
-            {exportingIcs ? 'Đang xuất…' : 'Xuất lịch (.ics)'}
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
+          <IconActionButton
             icon="refresh"
+            label="Tải lại lịch và điểm cần chú ý"
+            bordered
             onClick={() => void refresh()}
             disabled={loading}
-            aria-label="Tải lại lịch và điểm cần chú ý"
           />
         </div>
-      </header>
+      )}
       {exportError && (
         <div className="mb-3 rounded-lg border border-status-error-border bg-status-error-bg px-3.5 py-2.5 text-sm text-status-error-text" role="alert">
           {exportError}
@@ -484,7 +553,7 @@ export function CalendarAttentionPage() {
             <StatTileRow
               tiles={[
                 { icon: 'calendar_month', label: 'Mốc lịch sắp tới', value: baseItems.length, hero: true, caption: showHistorical ? 'Bao gồm các mục đã hoàn tất.' : 'Đang hoạt động theo giờ Việt Nam.' },
-                { icon: 'priority_high', label: 'Điểm cần chú ý', value: data.attention.length, tone: data.attention.length > 0 ? 'warning' : 'success', caption: data.attention.length > 0 ? 'Các mục ưu tiên xử lý sớm.' : 'Không có điểm tồn đọng.' },
+                { icon: 'priority_high', label: 'Điểm cần chú ý', value: activeAttention.length, tone: activeAttention.length > 0 ? 'warning' : 'success', caption: activeAttention.length > 0 ? 'Các mục ưu tiên xử lý sớm.' : 'Không có điểm tồn đọng.' },
                 { icon: 'today', label: 'Sự kiện hôm nay', value: (grouped[todayKey] ?? []).length, tone: 'info', caption: 'Lịch trình diễn ra trong ngày.' },
                 { icon: 'sync', label: 'Nguồn dữ liệu đồng bộ', value: `${data.sources.filter(s => s.state === 'ready' || s.state === 'empty').length}/${data.sources.length}`, tone: 'neutral', caption: 'Tổng hợp tự động theo quyền hiện tại.' },
               ]}
@@ -529,7 +598,7 @@ export function CalendarAttentionPage() {
                           onChange={(e) => setSourceFilter(e.target.value as 'ALL' | CalendarProjectionItem['sourceType'])}
                         >
                           <option value="ALL">Mọi nguồn</option>
-                          {Object.entries(sourceLabels).map(([key, label]) => (
+                          {visibleSourceOptions.map(([key, label]) => (
                             <option key={key} value={key}>{label}</option>
                           ))}
                         </select>
@@ -737,7 +806,7 @@ export function CalendarAttentionPage() {
                 </span>
               </div>
 
-              {(data.attention.length > 0) && (
+              {(activeAttention.length > 0) && (
                 <div className="px-4 pb-2 space-y-2">
                   <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lọc theo mức ưu tiên">
                     {([['ALL', 'Tất cả'], ['HIGH', 'Ưu tiên cao'], ['NORMAL', 'Thông thường']] as const).map(([key, label]) => (
@@ -753,13 +822,12 @@ export function CalendarAttentionPage() {
                     ))}
                   </div>
                   {effectiveRole === 'lecturer' && (
-                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lọc theo vai trò giảng viên">
+                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lọc theo 3 vai trò giảng viên">
                       {([
-                        ['ALL', 'Cả 5 mũ'],
-                        ['SUPERVISION', 'Hướng dẫn / Mentor'],
-                        ['GATE_REVIEW', 'Phản biện Gate'],
-                        ['EVALUATION', 'Chấm điểm 80%'],
-                        ['DEFENSE', 'Hội đồng'],
+                        ['ALL', 'Tất cả vai trò'],
+                        ['PRIMARY', 'GVHD Chính'],
+                        ['MENTOR', 'Cố vấn chuyên ngành'],
+                        ['STAGE_REVIEW', 'Phản biện Chặng'],
                       ] as const).map(([key, label]) => (
                         <button
                           key={key}
@@ -810,7 +878,7 @@ export function CalendarAttentionPage() {
                 </p>
               )}
 
-              {data.attention.length === 0 && attentionKnown ? (
+              {activeAttention.length === 0 && attentionKnown ? (
                 <div className="calendar-empty">
                   <span className="material-symbols-outlined" aria-hidden="true">task_alt</span>
                   <p>{(data.otherOpenActionsCount ?? 0) > 0 ? 'Không có điểm cần chú ý ưu tiên cao.' : 'Không có việc cần làm.'}</p>
@@ -819,35 +887,52 @@ export function CalendarAttentionPage() {
                   </a>
                 </div>
               ) : (
-                data.attention.length > 0 && (
-                  <>
-                    <ul className="attention-list">
-                      {attentionPagination.paginatedItems.map(item => (
-                        <li key={`${item.code}-${item.sourceId}`}>
-                          {item.deepLink ? (
-                            <Link to={item.deepLink}><AttentionContent item={item} /></Link>
-                          ) : (
-                            <div className="attention-list__content">
-                              <AttentionContent item={item} />
-                              <span className="text-xs text-ink-muted">Chưa có liên kết nội bộ hợp lệ.</span>
-                            </div>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                    {attentionPagination.showPagination && (
-                      <div className="px-4 pb-4">
-                        <Pagination
-                          page={attentionPagination.page}
-                          pages={attentionPagination.pages}
-                          total={attentionPagination.total}
-                          pageSize={attentionPagination.pageSize}
-                          onPage={attentionPagination.setPage}
-                          onPageSizeChange={attentionPagination.setPageSize}
-                        />
-                      </div>
-                    )}
-                  </>
+                activeAttention.length > 0 && (
+                  attentionItems.length === 0 ? (
+                    <div className="calendar-empty">
+                      <span className="material-symbols-outlined" aria-hidden="true">filter_alt_off</span>
+                      <p>Không có điểm cần chú ý phù hợp bộ lọc vai trò hoặc mức ưu tiên hiện tại.</p>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setSeverityFilter('ALL')
+                          setHatFilter('ALL')
+                        }}
+                      >
+                        Đặt lại bộ lọc
+                      </Button>
+                    </div>
+                  ) : (
+                    <>
+                      <ul className="attention-list">
+                        {attentionPagination.paginatedItems.map(item => (
+                          <li key={`${item.code}-${item.sourceId}`}>
+                            {item.deepLink ? (
+                              <Link to={item.deepLink}><AttentionContent item={item} /></Link>
+                            ) : (
+                              <div className="attention-list__content">
+                                <AttentionContent item={item} />
+                                <span className="text-xs text-ink-muted">Chưa có liên kết nội bộ hợp lệ.</span>
+                              </div>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                      {attentionPagination.showPagination && (
+                        <div className="px-4 pb-4">
+                          <Pagination
+                            page={attentionPagination.page}
+                            pages={attentionPagination.pages}
+                            total={attentionPagination.total}
+                            pageSize={attentionPagination.pageSize}
+                            onPage={attentionPagination.setPage}
+                            onPageSizeChange={attentionPagination.setPageSize}
+                          />
+                        </div>
+                      )}
+                    </>
+                  )
                 )
               )}
             </aside>
@@ -894,6 +979,9 @@ function AttentionContent({ item }: { item: AttentionItem }) {
       <div className="attention-list__badges">
         <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">{item.icon ?? 'info'}</span>
         <StatusBadge status={item.status} tone={item.tone} label={calendarStatusLabel(item.status)} />
+        {item.isWeeklyFocus && (
+          <StatusBadge tone="warning" label="★ Trọng tâm tuần" />
+        )}
         {item.severity && (
           <StatusBadge
             status={item.severity}

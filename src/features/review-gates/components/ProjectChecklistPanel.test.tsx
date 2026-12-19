@@ -90,7 +90,7 @@ function makeChecklist(overrides: Partial<api.ProjectGateChecklistDto> = {}): ap
 }
 
 describe('ProjectChecklistPanel', () => {
-  it('renders normalized 0-10 score excluding N/A, Review 3 pending consensus, and Master vs Tailored Diff preview', async () => {
+  it('renders qualitative V5.2 checklist (without normalized /10 score or weight), Review 3 pending consensus, and Master vs Tailored Diff preview', async () => {
     vi.mocked(api.getProjectGateChecklist).mockResolvedValue(makeChecklist())
     vi.mocked(api.getChecklistDiffPreview).mockResolvedValue({
       checklistId: 7,
@@ -105,16 +105,18 @@ describe('ProjectChecklistPanel', () => {
 
     render(<ProjectChecklistPanel projectId={10} gateCode="G3" canTailor />)
 
-    await waitFor(() => expect(screen.getByTestId('checklist-normalized-score').textContent).toContain('7.50/10'))
-    expect(screen.getByText(/Chờ đủ xác nhận GVHD & Phản biện/)).toBeTruthy()
-    expect(screen.getByText(/N\/A: Project has no AI scope/)).toBeTruthy()
+    expect(await screen.findByText(/Chờ đủ xác nhận GVHD & Phản biện/)).toBeTruthy()
+    expect(screen.queryByTestId('checklist-normalized-score')).toBeNull()
+    expect(screen.queryByText(/Điểm chuẩn hóa/)).toBeNull()
+    expect(screen.queryByText(/trọng số/)).toBeNull()
+    expect(screen.getByText(/Không áp dụng: Project has no AI scope/)).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Xem Diff Master vs Nhóm' }))
-    await waitFor(() => expect(screen.getByTestId('checklist-diff-preview').textContent).toContain('N/A (Conditional): 1'))
+    fireEvent.click(screen.getByRole('button', { name: 'Xem thay đổi so với mẫu chuẩn' }))
+    await waitFor(() => expect(screen.getByTestId('checklist-diff-preview').textContent).toContain('Không áp dụng: 1'))
   })
 
-  it('opens Rev 2 with clean empty scoring form (score === null, empty notes, PENDING), never polluted by Rev 1', async () => {
-    const rev1Scored = makeChecklist({
+  it('never renders deprecated V4 reviewer-score inputs or calls submitChecklistReviewerScore on published checklist', async () => {
+    const publishedChecklist = makeChecklist({
       status: 'PUBLISHED',
       reviewerRecommendation: 'RECOMMEND_DEFENSE',
       reviewerDecisions: [
@@ -132,45 +134,28 @@ describe('ProjectChecklistPanel', () => {
           weight: 1.0,
           isApplicable: true,
           reviewerScore: 1,
-          reviewerNotes: 'Rev 1 private evaluation note',
+          reviewerNotes: 'Qualitative reviewer observation',
           reviewerEvaluations: [
-            { reviewerUserId: 101, reviewerName: 'TS. Phản biện 1', score: 1, notes: 'Rev 1 private evaluation note', evaluatedAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z' },
+            { reviewerUserId: 101, reviewerName: 'TS. Phản biện 1', score: 1, notes: 'Qualitative reviewer observation', evaluatedAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z' },
           ],
         },
       ],
     })
-    vi.mocked(api.getProjectGateChecklist).mockResolvedValue(rev1Scored)
-    vi.mocked(api.submitChecklistReviewerScore).mockResolvedValue(rev1Scored)
+    vi.mocked(api.getProjectGateChecklist).mockResolvedValue(publishedChecklist)
 
     render(
       <AuthSessionContext.Provider value={authContextFor(102, ['LECTURER'])}>
-        <ProjectChecklistPanel projectId={10} gateCode="G3" canScore />
+        <ProjectChecklistPanel projectId={10} gateCode="G3" />
       </AuthSessionContext.Provider>,
     )
 
-    const scoreSelect = await screen.findByLabelText('Điểm phản biện IT-01') as HTMLSelectElement
-    const notesInput = screen.getByLabelText('Nhận xét phản biện IT-01') as HTMLInputElement
-    const recSelect = screen.getByLabelText('Khuyến nghị bảo vệ của Phản biện') as HTMLSelectElement
-    const saveBtn = screen.getByRole('button', { name: 'Lưu chấm Bảng kiểm Phản biện' }) as HTMLButtonElement
-
-    expect(scoreSelect.value).toBe('')
-    expect(notesInput.value).toBe('')
-    expect(recSelect.value).toBe('PENDING')
-    expect(saveBtn.disabled).toBe(true)
-    expect(screen.getByText(/Vui lòng chọn điểm cho tất cả tiêu chí áp dụng/)).toBeTruthy()
-
-    // Select Rev 2 score & save
-    fireEvent.change(scoreSelect, { target: { value: '0.5' } })
-    fireEvent.change(notesInput, { target: { value: 'Rev 2 independent remark' } })
-    expect(saveBtn.disabled).toBe(false)
-
-    fireEvent.click(saveBtn)
-    await waitFor(() => {
-      expect(api.submitChecklistReviewerScore).toHaveBeenCalledWith(10, 7, {
-        items: [{ itemCode: 'IT-01', score: 0.5, notes: 'Rev 2 independent remark' }],
-        reviewerRecommendation: 'PENDING',
-      })
-    })
+    expect(await screen.findByText('CI/CD and UAT tests pass?')).toBeTruthy()
+    expect(screen.getByText(/Nhận xét Phản biện: Qualitative reviewer observation/)).toBeTruthy()
+    expect(screen.queryByLabelText('Điểm phản biện IT-01')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Lưu chấm Bảng kiểm Phản biện' })).toBeNull()
+    expect(screen.queryByText(/Phản biện TB:/)).toBeNull()
+    expect(screen.queryByTestId('checklist-normalized-score')).toBeNull()
+    expect(api.submitChecklistReviewerScore).not.toHaveBeenCalled()
   })
 
   it('clears stale Project A checklist when switching to Project B (404) and renders clear empty state without infinite spinner', async () => {
@@ -184,7 +169,7 @@ describe('ProjectChecklistPanel', () => {
 
     rerender(<ProjectChecklistPanel projectId={20} gateCode="G3" />)
 
-    expect(await screen.findByText('Chưa có Bảng kiểm cho Chặng G3')).toBeTruthy()
+    expect(await screen.findByText('Chưa có Bảng kiểm cho Chặng 3')).toBeTruthy()
     expect(screen.queryByText('CI/CD and UAT tests pass?')).toBeNull()
     expect(screen.queryByText(/Đang tải Bảng kiểm Chặng đánh giá/)).toBeNull()
   })
@@ -203,7 +188,7 @@ describe('ProjectChecklistPanel', () => {
       </AuthSessionContext.Provider>,
     )
 
-    expect(await screen.findByText(/Bảng kiểm Chặng G1/)).toBeTruthy()
+    expect(await screen.findByText(/Bảng kiểm Chặng 1/)).toBeTruthy()
     expect(screen.queryByText(/Khuyến nghị Tiền bảo vệ/)).toBeNull()
 
     vi.mocked(api.getProjectGateChecklist).mockResolvedValue(
@@ -234,7 +219,7 @@ describe('ProjectChecklistPanel', () => {
       </AuthSessionContext.Provider>,
     )
 
-    expect(await screen.findByText(/Bảng kiểm Chặng G3/)).toBeTruthy()
+    expect(await screen.findByText(/Bảng kiểm Chặng 3/)).toBeTruthy()
     expect(screen.queryByText(/Khuyến nghị Tiền bảo vệ/)).toBeNull()
     expect(screen.queryByTestId('checklist-normalized-score')).toBeNull()
     expect(screen.queryByText(/Confidential reviewer feedback/)).toBeNull()
@@ -249,7 +234,7 @@ describe('ProjectChecklistPanel', () => {
       <ProjectChecklistPanel projectId={10} gateCode="G3" canAdvise isPrimarySupervisor={false} />,
     )
 
-    expect(await screen.findByText(/Bảng kiểm Chặng G3/)).toBeTruthy()
+    expect(await screen.findByText(/Bảng kiểm Chặng 3/)).toBeTruthy()
     expect(screen.queryByLabelText('Khuyến nghị bảo vệ của GVHD')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Lưu kiểm tra GVHD' }))
@@ -265,7 +250,7 @@ describe('ProjectChecklistPanel', () => {
     vi.mocked(api.submitChecklistAdvisory).mockClear()
 
     rerender(<ProjectChecklistPanel projectId={10} gateCode="G1" canAdvise isPrimarySupervisor />)
-    expect(await screen.findByText(/Bảng kiểm Chặng G1/)).toBeTruthy()
+    expect(await screen.findByText(/Bảng kiểm Chặng 1/)).toBeTruthy()
     expect(screen.queryByLabelText('Khuyến nghị bảo vệ của GVHD')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Lưu kiểm tra GVHD' }))
@@ -303,13 +288,13 @@ describe('ProjectChecklistPanel', () => {
     render(<ProjectChecklistPanel projectId={10} gateCode="G3" canTailor />)
 
     expect(await screen.findByText(/Trọng tâm phản biện: Verify zero-downtime migration script/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Tùy chỉnh (Tailor)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tùy chỉnh tiêu chí' }))
 
     const focusInput = screen.getByLabelText('Trọng tâm phản biện IT-01') as HTMLInputElement
     expect(focusInput.value).toBe('Verify zero-downtime migration script')
     fireEvent.change(focusInput, { target: { value: 'Audit SQL rollback & load test' } })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Lưu tùy chỉnh (Tailor)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu tùy chỉnh' }))
     await waitFor(() => {
       expect(api.tailorProjectChecklist).toHaveBeenCalledWith(
         10,
@@ -322,24 +307,24 @@ describe('ProjectChecklistPanel', () => {
     expect(await screen.findByText(/Trọng tâm phản biện: Audit SQL rollback & load test/)).toBeTruthy()
   })
 
-  it('localizes ratingBand/trackScope/priority and humanizes raw English HttpError on diff & publish failures (CL-20)', async () => {
+  it('localizes trackScope/priority without V4 numeric weight/score and humanizes raw English HttpError on diff & publish failures (CL-20)', async () => {
     vi.mocked(api.getProjectGateChecklist).mockResolvedValue(makeChecklist())
     vi.mocked(api.getChecklistDiffPreview).mockRejectedValueOnce(new HttpError('Internal server failure', 500))
     vi.mocked(api.publishProjectChecklist).mockRejectedValueOnce(new HttpError('Forbidden publish action', 403))
 
     render(<ProjectChecklistPanel projectId={10} gateCode="G3" canTailor />)
 
-    const scoreBadge = await screen.findByTestId('checklist-normalized-score')
-    expect(scoreBadge.textContent).toContain('Khá')
-    expect(scoreBadge.textContent).not.toContain('Good')
+    expect(await screen.findByText('CI/CD and UAT tests pass?')).toBeTruthy()
+    expect(screen.queryByTestId('checklist-normalized-score')).toBeNull()
     expect(screen.getAllByText('Chuyên ngành CNTT').length).toBeGreaterThan(0)
-    expect(screen.getByText(/Bắt buộc · trọng số 1/)).toBeTruthy()
+    expect(screen.getByText('Bắt buộc')).toBeTruthy()
+    expect(screen.queryByText(/trọng số/)).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Xem Diff Master vs Nhóm' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Xem thay đổi so với mẫu chuẩn' }))
     const alert1 = await screen.findByRole('alert')
     expect(alert1.textContent).not.toContain('Internal server failure')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Phát hành Checklist' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Phát hành Bảng kiểm' }))
     await waitFor(() => {
       const alert2 = screen.getByRole('alert')
       expect(alert2.textContent).not.toContain('Forbidden publish action')

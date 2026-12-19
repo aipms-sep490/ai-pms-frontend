@@ -174,7 +174,7 @@ export function ImpactDiffSheet({
             onClick={() => void onConfirm()}
             className={
               danger
-                ? 'app-modal__button app-modal__button--danger min-h-11 rounded-lg bg-danger-strong px-4 py-2 text-xs font-semibold text-white hover:bg-danger-strong-hover disabled:opacity-50'
+                ? 'min-h-11 rounded-lg bg-danger-strong px-4 py-2 text-xs font-semibold text-white hover:bg-danger-strong-hover disabled:opacity-50'
                 : 'min-h-11 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50'
             }
           >

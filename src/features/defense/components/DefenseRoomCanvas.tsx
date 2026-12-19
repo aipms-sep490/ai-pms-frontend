@@ -145,7 +145,7 @@ export const DefenseRoomCanvas: React.FC<DefenseRoomCanvasProps> = ({
                 <div className="group relative col-span-6 flex h-28 flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-primary/30 bg-primary-subtle/40 p-3 text-center text-ink shadow-xs">
                   <div className="absolute top-2 left-3 flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full bg-status-success-text motion-safe:animate-pulse" />
-                    <span className="font-mono text-xs font-semibold text-primary">PROJECTOR ON</span>
+                    <span className="font-mono text-xs font-semibold text-primary">MÁY CHIẾU ĐANG BẬT</span>
                   </div>
                   <p className="mt-2 line-clamp-1 text-xs font-bold text-ink">{projectCode ? `[${projectCode}]` : ''} {sessionTitle}</p>
                   <p className="mt-1 text-xs text-ink-soft">Trình chiếu Slide & Demo trực tiếp</p>

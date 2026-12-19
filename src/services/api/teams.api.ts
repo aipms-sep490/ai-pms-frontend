@@ -184,7 +184,7 @@ export async function setAcademicScope(teamId: number, payload: TeamAcademicScop
 
 export async function getInvitationCandidates(
   teamId: number,
-  query: { search?: string; page?: number; pageSize?: number } = {},
+  query: { search?: string; majorId?: number | null; page?: number; pageSize?: number } = {},
 ): Promise<PagedResult<TeamInvitationCandidateDto>> {
   const page = query.page ?? 1
   const pageSize = query.pageSize ?? 20
@@ -201,25 +201,28 @@ export async function getInvitationCandidates(
         || candidate.fullName.toLowerCase().includes(search)
         || candidate.email.toLowerCase().includes(search)
         || candidate.studentCode.toLowerCase().includes(search))
-    const items: TeamInvitationCandidateDto[] = filtered.map((candidate) => {
-      const pending = mockInvitationsStore.find((invitation) =>
-        invitation.teamId === teamId && invitation.invitedUserId === candidate.userId && invitation.status === 'PENDING')
-      return {
-        ...candidate,
-        majorId: 101,
-        majorCode: 'SE',
-        majorName: 'Kỹ thuật Phần mềm',
-        invitationStatus: pending ? 'PENDING' : 'NONE',
-        pendingInvitationId: pending?.id ?? null,
-        pendingInvitationExpiresAt: pending?.expiresAt ?? null,
-        canInvite: !pending,
-      }
-    })
+    const items: TeamInvitationCandidateDto[] = filtered
+      .map((candidate) => {
+        const pending = mockInvitationsStore.find((invitation) =>
+          invitation.teamId === teamId && invitation.invitedUserId === candidate.userId && invitation.status === 'PENDING')
+        return {
+          ...candidate,
+          majorId: 101,
+          majorCode: 'SE',
+          majorName: 'Kỹ thuật Phần mềm',
+          invitationStatus: pending ? 'PENDING' : 'NONE',
+          pendingInvitationId: pending?.id ?? null,
+          pendingInvitationExpiresAt: pending?.expiresAt ?? null,
+          canInvite: !pending,
+        }
+      })
+      .filter((candidate) => query.majorId == null || candidate.majorId === query.majorId)
     const paged = items.slice((page - 1) * pageSize, page * pageSize)
     return { items: paged, page, pageSize, totalCount: items.length, totalPages: Math.ceil(items.length / pageSize) }
   }
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
   if (query.search) params.set('search', query.search)
+  if (query.majorId != null && query.majorId > 0) params.set('majorId', String(query.majorId))
   return httpGet<PagedResult<TeamInvitationCandidateDto>>(`/teams/${teamId}/invitation-candidates?${params.toString()}`)
 }
 

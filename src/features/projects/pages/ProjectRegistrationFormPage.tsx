@@ -205,7 +205,7 @@ export function ProjectRegistrationFormPage() {
 
   const stepperItems: Array<{ id: 1 | 2 | 3 | 4; title: string; subtitle: string; done: boolean }> = [
     { id: 1, title: 'Thông tin cơ bản & Đề tài', subtitle: step1Done ? 'Đã điền tên đề tài & lĩnh vực' : 'Bắt buộc để tạo nháp', done: step1Done },
-    { id: 2, title: 'Phạm vi & Công nghệ', subtitle: isInterdisciplinaryScope ? 'Nội dung, công nghệ & POL-04/POL-05' : hasMarketingScope ? 'Nội dung, công nghệ & POL-04' : 'Nội dung chi tiết & công nghệ', done: step2Done },
+    { id: 2, title: 'Phạm vi & Công nghệ', subtitle: isInterdisciplinaryScope ? 'Nội dung, công nghệ & tích hợp liên ngành' : hasMarketingScope ? 'Nội dung, công nghệ & giới hạn dữ liệu Marketing' : 'Nội dung chi tiết & công nghệ', done: step2Done },
     { id: 3, title: 'Đính kèm & Minh chứng', subtitle: hasActiveSupervisor ? 'Đã có GVHD & kiểm tra trùng' : 'GVHD, kiểm tra trùng & phạm vi', done: step3Done },
     { id: 4, title: 'Rà soát & Nộp đề cương', subtitle: step4Ready ? 'Sẵn sàng nộp thẩm định' : `Hoàn thiện ${filledFieldCount}/8 mục`, done: step4Ready },
   ]
@@ -223,11 +223,11 @@ export function ProjectRegistrationFormPage() {
     }
     if (activeStep === 2 && editable) {
       if (isInterdisciplinaryScope && !registration.form.integrationDeliverableSummary.trim()) {
-        setStepNotice('Đồ án liên ngành IT × Marketing cần khai báo Hạng mục tích hợp (POL-05) trước khi chuyển bước.')
+        setStepNotice('Đồ án liên ngành IT × Marketing cần khai báo Hạng mục tích hợp liên ngành trước khi chuyển bước.')
         return
       }
       if (hasMarketingScope && !registration.form.mktAttributionLimits.trim()) {
-        setStepNotice('Đồ án có ngành Marketing cần ghi rõ Giới hạn ghi nhận dữ liệu (POL-04) trước khi chuyển bước.')
+        setStepNotice('Đồ án có ngành Marketing cần ghi rõ Giới hạn ghi nhận dữ liệu Marketing trước khi chuyển bước.')
         return
       }
     }
@@ -241,7 +241,7 @@ export function ProjectRegistrationFormPage() {
       size="wide"
       eyebrow="Đăng ký đề cương đồ án"
       title={revision ? 'Chỉnh sửa và nộp lại đề cương' : hasProject ? 'Chỉnh sửa đề cương đồ án' : 'Tạo bản nháp đề cương'}
-      description={`Nhóm: ${journey.team?.name ?? 'Chưa có nhóm'}. ${hasProject ? 'Hoàn thiện nội dung đề cương, mời GVHD/Mentor rồi gửi Bộ môn thẩm định.' : 'Nhập Tên đề tài và Lĩnh vực để tạo bản nháp nhanh, sau đó bổ sung chi tiết trước khi nộp.'}`}
+      description={`Nhóm: ${journey.team?.name ?? 'Chưa có nhóm'}. ${hasProject ? 'Hoàn thiện nội dung đề cương, mời GVHD chính / Cố vấn chuyên ngành rồi gửi Bộ môn thẩm định.' : 'Nhập Tên đề tài và Lĩnh vực để tạo bản nháp nhanh, sau đó bổ sung chi tiết trước khi nộp.'}`}
       backTo="/project/overview"
       action={
         <div className="flex flex-wrap items-center gap-2">
@@ -459,7 +459,7 @@ export function ProjectRegistrationFormPage() {
             {hasMarketingScope && (
               <TextArea
                 id="project-mkt-attribution"
-                label="Giới hạn ghi nhận dữ liệu Marketing — POL-04 (bắt buộc)"
+                label="Giới hạn ghi nhận dữ liệu Marketing (bắt buộc)"
                 placeholder="VD: Đánh giá hiệu quả qua khảo sát người dùng, thử nghiệm A/B trên môi trường sandbox và dữ liệu traffic thực nghiệm (không cam kết doanh thu thật)."
                 value={registration.form.mktAttributionLimits}
                 required
@@ -502,12 +502,12 @@ export function ProjectRegistrationFormPage() {
             </legend>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-hairline bg-canvas p-4 text-xs space-y-2">
-                <p className="font-bold text-ink">Phân công GVHD chính &amp; Mentor chuyên ngành</p>
+                <p className="font-bold text-ink">Phân công GVHD chính &amp; Cố vấn chuyên ngành</p>
                 <p className="text-ink-soft">
                   {hasActiveSupervisor
                     ? 'Nhóm đã có giảng viên hướng dẫn đang hoạt động. Bạn có thể kiểm tra lại danh sách phân công trước khi nộp.'
                     : hasProject
-                      ? 'Mời Giảng viên hướng dẫn chính (với đồ án liên ngành, GVHD chính sẽ kiêm nhiệm ngành của thầy/cô và chỉ cần mời thêm Mentor cho ngành còn lại).'
+                      ? 'Mời Giảng viên hướng dẫn chính (với đồ án liên ngành, GVHD chính sẽ kiêm nhiệm ngành của thầy/cô và chỉ cần mời thêm Cố vấn chuyên ngành cho ngành còn lại).'
                       : 'Lưu bản nháp ở Bước 1 trước để mở chức năng mời Giảng viên hướng dẫn.'}
                 </p>
                 {hasProject && (
@@ -561,13 +561,13 @@ export function ProjectRegistrationFormPage() {
               </div>
               {isInterdisciplinaryScope && (
                 <div className="sm:col-span-2">
-                  <dt className="font-semibold text-ink-muted">Hạng mục tích hợp liên ngành (POL-05)</dt>
+                  <dt className="font-semibold text-ink-muted">Hạng mục tích hợp liên ngành</dt>
                   <dd className="mt-0.5 text-ink">{registration.form.integrationDeliverableSummary.trim() || 'Chưa khai báo'}</dd>
                 </div>
               )}
               {hasMarketingScope && (
                 <div className="sm:col-span-2">
-                  <dt className="font-semibold text-ink-muted">Giới hạn dữ liệu Marketing (POL-04)</dt>
+                  <dt className="font-semibold text-ink-muted">Giới hạn dữ liệu Marketing</dt>
                   <dd className="mt-0.5 text-ink">{registration.form.mktAttributionLimits.trim() || 'Chưa khai báo'}</dd>
                 </div>
               )}
@@ -649,7 +649,7 @@ export function ProjectRegistrationFormPage() {
                         : (isDirty ? 'Lưu & Nộp đề cương' : 'Nộp đề cương')}
                 </button>
               )
-            })() : <p className="text-xs text-ink-muted">Sau khi tạo bản nháp, bạn có thể tiếp tục hoàn thiện, mời GVHD/Mentor và nộp thẩm định.</p>}
+            })() : <p className="text-xs text-ink-muted">Sau khi tạo bản nháp, bạn có thể tiếp tục hoàn thiện, mời GVHD chính / Cố vấn chuyên ngành và nộp thẩm định.</p>}
           </footer>
         </form>
 
@@ -664,7 +664,7 @@ export function ProjectRegistrationFormPage() {
             <section className="rounded-xl border border-primary/25 bg-primary-subtle/60 p-4 shadow-xs space-y-2.5">
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">school</span>
-                <h2 className="font-heading text-sm font-bold text-ink">Mời GVHD chính &amp; Mentor</h2>
+                <h2 className="font-heading text-sm font-bold text-ink">Mời GVHD chính &amp; Cố vấn chuyên ngành</h2>
               </div>
               <p className="text-xs leading-relaxed text-ink-soft">
                 Bạn có thể mời Giảng viên hướng dẫn ngay ở trạng thái bản nháp để kịp xác nhận trước khi nộp đề cương.
@@ -686,7 +686,7 @@ export function ProjectRegistrationFormPage() {
                   <h2 className="font-heading text-base font-bold text-ink">Đề tài đã được Bộ môn thẩm định</h2>
                 </div>
                 <p className="text-xs leading-relaxed text-ink-soft">
-                  Đề cương đang sử dụng <strong>đề tài thuộc Danh mục đã công bố của Bộ môn</strong> nên không cần kiểm tra trùng lặp đề tài hay ý tưởng. Bạn có thể hoàn thiện nội dung đề cương, mời GVHD/Mentor và nộp thẩm định.
+                  Đề cương đang sử dụng <strong>đề tài thuộc Danh mục đã công bố của Bộ môn</strong> nên không cần kiểm tra trùng lặp đề tài hay ý tưởng. Bạn có thể hoàn thiện nội dung đề cương, mời GVHD chính / Cố vấn chuyên ngành và nộp thẩm định.
                 </p>
               </section>
             ) : (
@@ -835,8 +835,8 @@ function ValidationSummary({ fields = {}, message, summaryRef }: { fields?: Part
     domain: 'Lĩnh vực',
     technologies: 'Công nghệ',
     keywords: 'Từ khóa',
-    integrationDeliverableSummary: 'Hạng mục tích hợp liên ngành IT × Marketing (POL-05)',
-    mktAttributionLimits: 'Giới hạn ghi nhận dữ liệu Marketing (POL-04)',
+    integrationDeliverableSummary: 'Hạng mục tích hợp liên ngành IT × Marketing',
+    mktAttributionLimits: 'Giới hạn ghi nhận dữ liệu Marketing',
   }
   const anchors: Record<ProjectRegistrationField, string> = {
     title: 'project-title',

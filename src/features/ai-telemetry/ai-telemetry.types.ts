@@ -99,6 +99,25 @@ export interface AiEvalRun {
   createdAtUtc: string
 }
 
+export interface AiSafetyFlagItem {
+  key: string
+  labelVi?: string | null
+  enabled: boolean
+  expectedEnabled?: boolean | null
+  description?: string | null
+}
+
+export interface AiSafetyFlagsSnapshot {
+  verifiedAtUtc?: string | null
+  flags?: AiSafetyFlagItem[] | null
+  scoringAiEnabled?: boolean | null
+  autoGradingEnabled?: boolean | null
+  rubricScoreSuggestionEnabled?: boolean | null
+  peerScoreWeightingEnabled?: boolean | null
+  defenseScorePredictionEnabled?: boolean | null
+  riskAlertEnabled?: boolean | null
+}
+
 export interface AiTelemetrySummary {
   generatedAtUtc: string
   windowDays: number
@@ -110,6 +129,7 @@ export interface AiTelemetrySummary {
   byFeatureKind: AiFeatureKindBreakdown[]
   dailyTrends: AiDailyTrendPoint[]
   recentEvalRuns: AiEvalRun[]
+  safetyFlags?: AiSafetyFlagsSnapshot | null
 }
 
 export interface ReindexKnowledgeEmbeddingsResult {

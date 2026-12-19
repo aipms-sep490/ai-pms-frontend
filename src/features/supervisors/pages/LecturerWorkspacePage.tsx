@@ -1,20 +1,22 @@
 import { formatMeetingTime } from '../../meetings/meeting-utils'
 import './lecturer-workspace.css'
 import { displayLabel } from '../../../components/ui/display-label'
-import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Button } from '../../../components/ui/Button'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { ListLoading } from '../../../components/ui/ListLoading'
 import { Modal } from '../../../components/ui/Modal'
 import { Pagination } from '../../../components/ui/Pagination'
-import { useClientPagination } from '../../../components/ui/useClientPagination'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
+import { useClientPagination } from '../../../components/ui/useClientPagination'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { WorkspaceTabs } from '../../../components/ui/WorkspaceTabs'
 import { WorkspaceEmptyState } from '../../../components/ui/WorkspaceState'
+import { classifyMajorDiscipline, isInterdisciplinaryMajors } from '../../../shared/discipline-filter'
+import { humanizeDisciplineTag, splitProjectDisplayTitle } from '../../../utils/projectDisplayTitle'
 import { useSupervisorInbox } from '../hooks/useSupervisorInbox'
 import { useSupervisorProjectSummaries, type SupervisorProjectResource } from '../hooks/useSupervisorProjectSummaries'
 import { projectStatusLabel } from '../../projects/utils/project-status'
@@ -23,7 +25,7 @@ import { CreateBroadcastModal, type BroadcastCandidateProject } from '../compone
 import { LecturerBroadcastsTab } from '../components/LecturerBroadcastsTab'
 
 type WorkspaceTab = 'projects' | 'broadcasts' | 'requests' | 'leader-changes'
-type ProjectStatusFilter = 'ALL' | 'ACTIVE' | 'FINALSUBMISSION' | 'COMPLETED' | 'OTHER'
+type ProjectStatusFilter = 'ALL' | 'ACTIVE' | 'FINALSUBMISSION' | 'DRAFT' | 'COMPLETED' | 'OTHER'
 type ProjectRoleFilter = 'ALL' | 'PRIMARY' | 'MENTOR' | 'CO'
 type ProjectSort = 'default' | 'attention' | 'title'
 type RequestStatusFilter = 'ALL' | 'PENDING' | 'ACCEPTED' | 'REJECTED'
@@ -78,18 +80,28 @@ export function LecturerWorkspacePage() {
   )
   const leaderChangeRequests = inbox.leaderChangeRequests ?? []
 
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const initialUrlTab = searchParams.get('tab') === 'broadcasts'
     ? 'broadcasts'
     : searchParams.get('tab') === 'requests'
       ? 'requests'
       : searchParams.get('tab') === 'leader-changes'
         ? 'leader-changes'
-        : null
+        : searchParams.get('role')
+          ? 'projects'
+          : null
   const highlightBroadcastId = Number(searchParams.get('broadcastId') ?? 0) || null
+  const urlRoleParam = (searchParams.get('role') ?? '').trim().toUpperCase()
+  const initialRoleFilter: ProjectRoleFilter = urlRoleParam === 'MENTOR'
+    ? 'MENTOR'
+    : urlRoleParam === 'PRIMARY'
+      ? 'PRIMARY'
+      : urlRoleParam === 'CO'
+        ? 'CO'
+        : 'ALL'
 
   const [tabOverride, setTabOverride] = useState<WorkspaceTab | null>(initialUrlTab)
-  const defaultTab: WorkspaceTab = assignedProjects.length > 0 ? 'projects' : 'requests'
+  const defaultTab: WorkspaceTab = assignedProjects.length > 0 || urlRoleParam === 'MENTOR' ? 'projects' : 'requests'
   const activeTab = tabOverride ?? defaultTab
 
   const [broadcasts, setBroadcasts] = useState<SupervisorBroadcastDto[]>([])
@@ -146,8 +158,20 @@ export function LecturerWorkspacePage() {
 
   const [projectSearch, setProjectSearch] = useState('')
   const [projectStatus, setProjectStatus] = useState<ProjectStatusFilter>('ALL')
-  const [projectRole, setProjectRole] = useState<ProjectRoleFilter>('ALL')
+  const [projectRole, setProjectRole] = useState<ProjectRoleFilter>(initialRoleFilter)
   const [projectSort, setProjectSort] = useState<ProjectSort>('default')
+
+  useEffect(() => {
+    setProjectRole(initialRoleFilter)
+  }, [initialRoleFilter])
+
+  const updateProjectRole = (nextRole: ProjectRoleFilter) => {
+    setProjectRole(nextRole)
+    const next = new URLSearchParams(searchParams)
+    if (nextRole === 'ALL') next.delete('role')
+    else next.set('role', nextRole.toLowerCase())
+    setSearchParams(next, { replace: true })
+  }
 
   const [requestSearch, setRequestSearch] = useState('')
   const [requestStatus, setRequestStatus] = useState<RequestStatusFilter>('ALL')
@@ -173,8 +197,9 @@ export function LecturerWorkspacePage() {
 
       if (projectStatus === 'ACTIVE' && normalized !== 'ACTIVE') return false
       if (projectStatus === 'FINALSUBMISSION' && normalized !== 'FINALSUBMISSION') return false
+      if (projectStatus === 'DRAFT' && !['DRAFT', 'SUBMITTED', 'UNDERREVIEW', 'REVISIONREQUIRED', 'SUPERVISORPENDING'].includes(normalized)) return false
       if (projectStatus === 'COMPLETED' && normalized !== 'COMPLETED' && normalized !== 'ARCHIVED') return false
-      if (projectStatus === 'OTHER' && ['ACTIVE', 'FINALSUBMISSION', 'COMPLETED', 'ARCHIVED'].includes(normalized)) return false
+      if (projectStatus === 'OTHER' && ['ACTIVE', 'FINALSUBMISSION', 'DRAFT', 'COMPLETED', 'ARCHIVED'].includes(normalized)) return false
 
       if (projectRole === 'PRIMARY' && !assignments.some(a => a.isPrimary)) return false
       if (projectRole === 'MENTOR' && !assignments.some(a => a.assignmentType === 'DISCIPLINE_MENTOR')) return false
@@ -206,12 +231,13 @@ export function LecturerWorkspacePage() {
   }, [assignedProjects, inbox.projects, inbox.teams, projectRole, projectSearch, projectSort, projectStatus, projectSummaries])
 
   const projectStatusCounts = useMemo(() => {
-    const counts = { ALL: assignedProjects.length, ACTIVE: 0, FINALSUBMISSION: 0, COMPLETED: 0 }
+    const counts = { ALL: assignedProjects.length, ACTIVE: 0, FINALSUBMISSION: 0, DRAFT: 0, COMPLETED: 0 }
     for (const assignments of assignedProjects) {
       const primary = assignments.find(item => item.isPrimary && !item.endedAt) ?? assignments.find(item => !item.endedAt) ?? assignments[0]
       const normalized = inbox.projects?.[primary.projectId]?.status?.replaceAll('_', '').toUpperCase() ?? ''
       if (normalized === 'ACTIVE') counts.ACTIVE += 1
       else if (normalized === 'FINALSUBMISSION') counts.FINALSUBMISSION += 1
+      else if (['DRAFT', 'SUBMITTED', 'UNDERREVIEW', 'REVISIONREQUIRED', 'SUPERVISORPENDING'].includes(normalized)) counts.DRAFT += 1
       else if (normalized === 'COMPLETED' || normalized === 'ARCHIVED') counts.COMPLETED += 1
     }
     return counts
@@ -311,8 +337,8 @@ export function LecturerWorkspacePage() {
 
   const projectActiveChips = [
     ...(projectSearch.trim() ? [{ id: 'search', label: 'Từ khóa', value: projectSearch.trim() }] : []),
-    ...(projectStatus !== 'ALL' ? [{ id: 'status', label: 'Trạng thái', value: ({ ACTIVE: 'Đang thực hiện', FINALSUBMISSION: 'Bàn giao cuối kỳ', COMPLETED: 'Đã hoàn thành', OTHER: 'Giai đoạn khác' })[projectStatus] }] : []),
-    ...(projectRole !== 'ALL' ? [{ id: 'role', label: 'Vai trò', value: ({ PRIMARY: 'Hướng dẫn chính', MENTOR: 'Hướng dẫn chuyên ngành', CO: 'Đồng hướng dẫn' })[projectRole] }] : []),
+    ...(projectStatus !== 'ALL' ? [{ id: 'status', label: 'Trạng thái', value: ({ ACTIVE: 'Đang thực hiện', FINALSUBMISSION: 'Bàn giao cuối kỳ', DRAFT: 'Bản nháp', COMPLETED: 'Đã hoàn thành', OTHER: 'Giai đoạn khác' })[projectStatus] }] : []),
+    ...(projectRole !== 'ALL' ? [{ id: 'role', label: 'Vai trò', value: ({ PRIMARY: 'GVHD chính', MENTOR: 'Cố vấn chuyên ngành', CO: 'Đồng hướng dẫn' })[projectRole] }] : []),
   ]
 
   const requestActiveChips = [
@@ -324,38 +350,35 @@ export function LecturerWorkspacePage() {
   if (inbox.error?.kind === 'authentication') return <p className="p-6"><Link to="/login">Đăng nhập lại để tiếp tục.</Link></p>
 
   return (
-    <WorkspacePage
-      size="wide"
-      className="lecturer-workspace space-y-6"
-      title="Đồ án phụ trách"
-      description="Hợp nhất danh sách đồ án hướng dẫn chính, Cố vấn chuyên ngành và yêu cầu hướng dẫn."
-      action={
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" icon="refresh" aria-label="Làm mới" disabled={inbox.loading} onClick={() => void inbox.refresh()} />
+    <div className="workspace-page workspace-flat workspace-page--wide lecturer-workspace space-y-5">
+      <header className="ui-canvas-header">
+        <div className="ui-canvas-header__left">
+          <h1 className="ui-canvas-header__title">Đồ án phụ trách</h1>
+          <p className="m-0 max-w-2xl text-sm text-ink-muted">
+            Theo dõi tiến độ nhóm được phân công, giao mốc kiểm tra chung và xử lý yêu cầu hướng dẫn.
+          </p>
+        </div>
+
+        <div className="ui-canvas-header__actions">
           <Button size="sm" icon="campaign" onClick={() => setBroadcastModalOpen(true)}>
             Giao mốc kiểm tra chung
           </Button>
-          <Link to="/lecturer/availability" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3.5 py-1.5 text-xs font-semibold text-ink-soft hover:border-primary hover:bg-primary-subtle hover:text-primary">
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">event_busy</span>
-            Lịch bận cá nhân
-          </Link>
-          <Link to="/lecturer/stage-reviews" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3.5 py-1.5 text-xs font-semibold text-ink-soft hover:border-primary hover:bg-primary-subtle hover:text-primary">
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">fact_check</span>
-            Phản biện Chặng
-          </Link>
+          <IconActionButton icon="event_busy" label="Lịch bận cá nhân" to="/lecturer/availability" bordered />
+          <IconActionButton icon="fact_check" label="Thẩm định Chặng" to="/lecturer/stage-reviews" tone="primary" bordered />
+          <IconActionButton icon="refresh" label="Làm mới" loading={inbox.loading} onClick={() => void inbox.refresh()} bordered />
         </div>
-      }
-    >
-      {inbox.error ? <section role="alert" className="rounded-xl border border-status-error-border bg-status-error-bg p-4 text-sm text-status-error-text">{inbox.error.message}</section> : null}
+      </header>
 
       <StatTileRow
         tiles={[
-          { icon: 'folder_managed', label: 'Đồ án được phân công', value: assignedProjects.length, hero: true, caption: 'Tổng số đồ án trong phạm vi hướng dẫn.' },
-          { icon: 'play_circle', label: 'Đang thực hiện', value: projectStatusCounts.ACTIVE, tone: 'success', caption: `${projectStatusCounts.FINALSUBMISSION} bàn giao · ${projectStatusCounts.COMPLETED} hoàn thành.` },
-          { icon: 'mail', label: 'Yêu cầu chờ phản hồi', value: pendingRequestCount, tone: pendingRequestCount > 0 ? 'warning' : 'neutral', caption: `${inbox.requests.length} tổng yêu cầu hướng dẫn.` },
-          { icon: 'manage_accounts', label: 'Đề nghị đổi trưởng nhóm', value: leaderChangeRequests.length, tone: leaderChangeRequests.length > 0 ? 'warning' : 'neutral', caption: leaderChangeRequests.length > 0 ? 'Cần xem xét và phê duyệt.' : 'Không có đề nghị tồn đọng.' },
+          { icon: 'folder_managed', label: 'Đồ án được phân công', value: assignedProjects.length, caption: 'Phạm vi hướng dẫn', hero: true },
+          { icon: 'play_circle', label: 'Đang thực hiện', value: projectStatusCounts.ACTIVE, caption: `${projectStatusCounts.FINALSUBMISSION} bàn giao · ${projectStatusCounts.COMPLETED} hoàn thành`, tone: 'success' },
+          { icon: 'mail', label: 'Yêu cầu chờ phản hồi', value: pendingRequestCount, caption: `${inbox.requests.length} tổng yêu cầu`, tone: pendingRequestCount > 0 ? 'warning' : 'neutral' },
+          { icon: 'manage_accounts', label: 'Đổi trưởng nhóm', value: leaderChangeRequests.length, caption: leaderChangeRequests.length > 0 ? 'Cần phê duyệt' : 'Không tồn đọng', tone: leaderChangeRequests.length > 0 ? 'warning' : 'neutral' },
         ]}
       />
+
+      {inbox.error ? <section role="alert" className="rounded-xl border border-status-error-border bg-status-error-bg p-4 text-sm text-status-error-text">{inbox.error.message}</section> : null}
 
       <WorkspaceTabs
         ariaLabel="Khu vực làm việc giảng viên"
@@ -425,18 +448,28 @@ export function LecturerWorkspacePage() {
                 { value: 'ALL', label: 'Tất cả', count: projectStatusCounts.ALL },
                 { value: 'ACTIVE', label: 'Đang thực hiện', count: projectStatusCounts.ACTIVE },
                 { value: 'FINALSUBMISSION', label: 'Bàn giao cuối kỳ', count: projectStatusCounts.FINALSUBMISSION },
+                { value: 'DRAFT', label: 'Bản nháp', count: projectStatusCounts.DRAFT },
                 { value: 'COMPLETED', label: 'Hoàn thành / Lưu trữ', count: projectStatusCounts.COMPLETED },
               ]}
               controls={
-                <label className="ft-select-wrap">
-                  <span className="sr-only">Vai trò hướng dẫn</span>
-                  <select aria-label="Vai trò hướng dẫn" value={projectRole} onChange={(e) => setProjectRole(e.target.value as ProjectRoleFilter)} className="ft-select">
-                    <option value="ALL">Mọi vai trò</option>
-                    <option value="PRIMARY">Hướng dẫn chính</option>
-                    <option value="MENTOR">Hướng dẫn chuyên ngành</option>
-                    <option value="CO">Đồng hướng dẫn</option>
-                  </select>
-                </label>
+                <div className="ws-toolbar__segments" role="group" aria-label="Lọc nhanh theo vai trò phụ trách">
+                  {([
+                    ['ALL', 'Tất cả vai trò'],
+                    ['PRIMARY', 'GVHD chính'],
+                    ['MENTOR', 'Cố vấn chuyên ngành'],
+                    ['CO', 'Đồng hướng dẫn'],
+                  ] as const).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className="ws-toolbar__segment"
+                      aria-pressed={projectRole === value}
+                      onClick={() => updateProjectRole(value)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               }
               sort={{
                 value: projectSort,
@@ -451,9 +484,9 @@ export function LecturerWorkspacePage() {
               onRemoveChip={(id) => {
                 if (id === 'search') setProjectSearch('')
                 if (id === 'status') setProjectStatus('ALL')
-                if (id === 'role') setProjectRole('ALL')
+                if (id === 'role') updateProjectRole('ALL')
               }}
-              onClearAll={() => { setProjectSearch(''); setProjectStatus('ALL'); setProjectRole('ALL'); setProjectSort('default') }}
+              onClearAll={() => { setProjectSearch(''); setProjectStatus('ALL'); updateProjectRole('ALL'); setProjectSort('default') }}
               hasActiveFilters={projectActiveChips.length > 0}
               resultSummary={projectActiveChips.length > 0 ? `Hiển thị ${filteredProjects.length} / ${assignedProjects.length} đồ án` : undefined}
               pagination={projectPager.showPagination ? { page: projectPager.page, pages: projectPager.pages, total: projectPager.total, pageSize: projectPager.pageSize, onPage: projectPager.setPage } : undefined}
@@ -466,7 +499,7 @@ export function LecturerWorkspacePage() {
             <WorkspaceEmptyState
               title="Không có đồ án khớp bộ lọc"
               message="Thử đổi từ khóa hoặc xóa bộ lọc để xem toàn bộ đồ án được phân công."
-              action={<Button variant="secondary" onClick={() => { setProjectSearch(''); setProjectStatus('ALL'); setProjectRole('ALL') }}>Xóa bộ lọc</Button>}
+              action={<Button variant="secondary" onClick={() => { setProjectSearch(''); setProjectStatus('ALL'); updateProjectRole('ALL') }}>Xóa bộ lọc</Button>}
             />
           ) : null}
 
@@ -480,10 +513,15 @@ export function LecturerWorkspacePage() {
             const mentorAssignments = assignments.filter(item => item.assignmentType === 'DISCIPLINE_MENTOR' && !item.endedAt && isOpenableStage && item.majorId)
             const assignedDateFormatted = formatVnDate(assignment.assignedAt)
             const endedDateFormatted = assignment.endedAt ? formatVnDate(assignment.endedAt) : ''
+            const hasCntt = (project?.majors ?? []).some(m => classifyMajorDiscipline(m) === 'CNTT')
+            const hasMkt = (project?.majors ?? []).some(m => classifyMajorDiscipline(m) === 'MKT')
+            const isInterdisciplinary = isInterdisciplinaryMajors(project?.majors) || (hasCntt && hasMkt)
+            const displayTitle = splitProjectDisplayTitle(project?.title, 'Đồ án được phân công')
             return <li key={assignment.projectId} className="lecturer-project">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="mb-1 flex flex-wrap items-center gap-2">
+                  <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                    {project?.code && <span className="ui-code-pill">{project.code}</span>}
                     {assignments.map(item => {
                       const mentorMajorName = item.assignmentType === 'DISCIPLINE_MENTOR' && item.majorId
                         ? project?.majors?.find(major => major.majorId === item.majorId)?.majorName
@@ -492,9 +530,30 @@ export function LecturerWorkspacePage() {
                         {item.isPrimary ? 'Hướng dẫn chính' : item.assignmentType === 'DISCIPLINE_MENTOR' ? (mentorMajorName ? `Hướng dẫn chuyên ngành · ${mentorMajorName}` : 'Hướng dẫn chuyên ngành') : 'Đồng hướng dẫn'}{item.endedAt ? ' · Đã kết thúc' : ''}
                       </span>
                     })}
-                    {project?.code && <span className="font-mono text-xs text-ink-muted">· {project.code}</span>}
+                    {hasCntt && (
+                      <span className="inline-flex items-center rounded-full border border-tag-se/25 bg-tag-se-bg px-2 py-0.5 text-xs font-semibold text-tag-se">
+                        CNTT
+                      </span>
+                    )}
+                    {hasMkt && (
+                      <span className="inline-flex items-center rounded-full border border-tag-mkt/25 bg-tag-mkt-bg px-2 py-0.5 text-xs font-semibold text-tag-mkt">
+                        Marketing
+                      </span>
+                    )}
+                    {isInterdisciplinary && (
+                      <span className="inline-flex items-center rounded-full border border-tag-qa/25 bg-tag-qa-bg px-2 py-0.5 text-xs font-semibold text-tag-qa">
+                        {humanizeDisciplineTag('INTEGRATION')}
+                      </span>
+                    )}
                   </div>
-                  <h3 className="break-words font-semibold text-ink text-lg">{project?.title ?? 'Đồ án được phân công'}</h3>
+                  <h3 className="truncate font-heading font-bold text-ink text-lg" title={displayTitle.fullTitle}>
+                    {displayTitle.shortTitle}
+                  </h3>
+                  {displayTitle.subtitle && (
+                    <p className="mt-0.5 line-clamp-1 text-xs text-ink-soft" title={displayTitle.fullTitle}>
+                      {displayTitle.subtitle}
+                    </p>
+                  )}
                   <p className="mt-1 text-xs text-ink-muted">Nhóm sinh viên: <strong className="text-ink-soft">{team?.name ?? project?.teamName ?? 'Chưa tải được nhóm'}</strong>{team?.members ? ` · ${team.members.length} thành viên` : ''}</p>
                 </div>
                 <StatusBadge
@@ -537,15 +596,36 @@ export function LecturerWorkspacePage() {
                   </Button>
                 </div>
               ) : null}
-              {mentorAssignments.length > 0 ? <nav className="lecturer-project-actions" aria-label={`Hướng dẫn chuyên ngành đồ án ${project?.code ?? assignment.projectId}`}>{mentorAssignments.map(item => <Link key={item.id} className="lecturer-action lecturer-action-primary" to={`/mentor/projects/${assignment.projectId}/majors/${item.majorId}/workspace`}>Mở hướng dẫn chuyên ngành{mentorAssignments.length > 1 ? ` · ${project?.majors?.find(major => major.majorId === item.majorId)?.majorName ?? 'Chưa tải được tên ngành'}` : ''}</Link>)}</nav> : null}
-              {canOpen ? <nav className="lecturer-project-actions" aria-label={`Chức năng đồ án ${project?.code ?? assignment.projectId}`}>
-                <Link className="lecturer-action lecturer-action-primary" to={`/supervisor/projects/${assignment.projectId}/workspace`}>Tổng quan đồ án <span aria-hidden="true">→</span></Link>
-                <Link className="lecturer-action" to={`/supervisor/projects/${assignment.projectId}/tasks`}>Công việc</Link>
-                <Link className="lecturer-action" to={`/supervisor/projects/${assignment.projectId}/review-gates`}>Đánh giá Chặng</Link>
-                <Link className="lecturer-action" to={`/supervisor/projects/${assignment.projectId}/reports`}>Báo cáo tiến độ</Link>
-                <Link className="lecturer-action" to={`/supervisor/projects/${assignment.projectId}/meetings`}>Lịch họp</Link>
-                <Link className="lecturer-action" to={`/supervisor/projects/${assignment.projectId}/deliverables`}>Hạng mục cần nộp</Link>
-              </nav> : null}
+              {(canOpen || mentorAssignments.length > 0) && (
+                <nav className="lecturer-project-actions" aria-label={`Chức năng đồ án ${project?.code ?? assignment.projectId}`}>
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    {canOpen && (
+                      <Link className="lecturer-action lecturer-action-primary" to={`/supervisor/projects/${assignment.projectId}/workspace`}>
+                        <span>Tổng quan đồ án</span>
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+                      </Link>
+                    )}
+                    {mentorAssignments.map((item) => (
+                      <Link
+                        key={item.id}
+                        className={`lecturer-action ${canOpen ? '' : 'lecturer-action-primary'}`}
+                        to={`/mentor/projects/${assignment.projectId}/majors/${item.majorId}/workspace`}
+                      >
+                        Mở hướng dẫn chuyên ngành{mentorAssignments.length > 1 ? ` · ${project?.majors?.find(major => major.majorId === item.majorId)?.majorName ?? 'Chưa tải được tên ngành'}` : ''}
+                      </Link>
+                    ))}
+                  </div>
+                  {canOpen && (
+                    <div className="ui-icon-group ml-auto">
+                      <IconActionButton icon="view_kanban" label="Công việc" to={`/supervisor/projects/${assignment.projectId}/tasks`} tone="primary" bordered size="sm" />
+                      <IconActionButton icon="fact_check" label="Đánh giá Chặng" to={`/supervisor/projects/${assignment.projectId}/review-gates`} tone="primary" bordered size="sm" />
+                      <IconActionButton icon="description" label="Báo cáo tiến độ" to={`/supervisor/projects/${assignment.projectId}/reports`} tone="primary" bordered size="sm" />
+                      <IconActionButton icon="videocam" label="Lịch họp" to={`/supervisor/projects/${assignment.projectId}/meetings`} tone="primary" bordered size="sm" />
+                      <IconActionButton icon="inventory_2" label="Hạng mục cần nộp" to={`/supervisor/projects/${assignment.projectId}/deliverables`} tone="primary" bordered size="sm" />
+                    </div>
+                  )}
+                </nav>
+              )}
             </li>
           })}</ul>
           {projectPager.showPagination && (
@@ -630,14 +710,15 @@ export function LecturerWorkspacePage() {
             const majorNames = new Map((project?.majors ?? []).map((major) => [major.majorId, major.majorName]))
             const role = requestRoleMeta(request, majorNames)
             const isPending = request.status === 'PENDING'
+            const reqDisplayTitle = splitProjectDisplayTitle(project?.title, 'Đồ án gửi lời mời')
             return <li key={request.id} className="lecturer-request text-sm">
               <details open={isPending} className="group">
                 <summary className="lecturer-request-summary">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2 min-w-0">
-                      <span className="material-symbols-outlined text-primary text-base" aria-hidden="true">mail</span>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+                      <span className="material-symbols-outlined text-primary text-base shrink-0" aria-hidden="true">mail</span>
                       <span
-                        className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-bold ${
+                        className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-bold ${
                           role.isMentor
                             ? 'border-tag-se/25 bg-tag-se-bg text-tag-se'
                             : 'border-primary/25 bg-primary-subtle text-primary'
@@ -645,12 +726,16 @@ export function LecturerWorkspacePage() {
                       >
                         {role.badgeLabel}
                       </span>
-                      <strong className="text-ink">{project?.title ?? 'Đồ án gửi lời mời'}{project?.code ? ` · ${project.code}` : ''}</strong>
+                      <strong className="min-w-0 truncate text-ink" title={reqDisplayTitle.fullTitle}>
+                        {reqDisplayTitle.shortTitle}{project?.code ? ` · ${project.code}` : ''}
+                      </strong>
                     </div>
-                    <StatusBadge
-                      tone={isPending ? 'warning' : request.status === 'REJECTED' ? 'danger' : 'success'}
-                      label={displayLabel(request.status)}
-                    />
+                    <span className="shrink-0">
+                      <StatusBadge
+                        tone={isPending ? 'warning' : request.status === 'REJECTED' ? 'danger' : 'success'}
+                        label={displayLabel(request.status)}
+                      />
+                    </span>
                   </div>
                 </summary>
                 <p className="mt-2.5 text-xs text-ink-muted">
@@ -728,12 +813,12 @@ export function LecturerWorkspacePage() {
                   </div>
                 )}
                 {request.requestMessage ? (
-                  <p className="mt-3 rounded-lg border border-hairline border-l-4 border-l-primary bg-canvas/55 px-3 py-2 text-xs leading-relaxed text-ink-soft">
+                  <p className="mt-3 rounded-lg border border-hairline bg-canvas px-3 py-2 text-xs leading-relaxed text-ink-soft">
                     <strong className="text-ink">Lời nhắn của nhóm:</strong> {request.requestMessage}
                   </p>
                 ) : null}
                 {request.responseMessage ? (
-                  <p className="mt-2 rounded-lg border border-hairline border-l-4 border-l-status-success-text bg-canvas/55 px-3 py-2 text-xs leading-relaxed text-ink-soft">
+                  <p className="mt-2 rounded-lg border border-status-success-border bg-status-success-bg/50 px-3 py-2 text-xs leading-relaxed text-ink-soft">
                     <strong className="text-ink">Phản hồi của bạn:</strong> {request.responseMessage}
                   </p>
                 ) : null}
@@ -1051,7 +1136,7 @@ export function LecturerWorkspacePage() {
           }}
         />
       )}
-    </WorkspacePage>
+    </div>
   )
 }
 

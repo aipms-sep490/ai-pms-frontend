@@ -345,28 +345,29 @@ export function AdminUserDetailPage() {
 
       {state === 'ready' && user && (
         <>
-          <header className="admin-heading admin-user-heading">
-            <div className="admin-user-identity">
-              <Avatar name={user.fullName} size="lg" />
-              <div>
-                <div className="workspace-context">
-                  <BackLink className="workspace-back-inline" fallback={returnTo}>
-                    <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                    <span>Danh sách tài khoản</span>
-                  </BackLink>
-                  <span className="workspace-context-sep" aria-hidden="true" />
-                  <p className="admin-kicker !m-0">{user.studentCode || user.employeeCode || 'Hồ sơ tài khoản'}</p>
+          <header className="ui-canvas-header">
+            <div className="ui-canvas-header__left">
+              <BackLink className="workspace-back-inline w-fit" fallback={returnTo}>
+                <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                <span>Danh sách tài khoản</span>
+              </BackLink>
+              <div className="admin-user-identity mt-1">
+                <Avatar name={user.fullName} size="lg" />
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h1 id="admin-user-title" className="ui-canvas-header__title">{user.fullName}</h1>
+                    <span className="ui-code-pill">{user.studentCode || user.employeeCode || 'Hồ sơ tài khoản'}</span>
+                  </div>
+                  <p className="m-0 text-sm text-ink-muted">{user.email}</p>
                 </div>
-                <h1 id="admin-user-title">{user.fullName}</h1>
-                <p>{user.email}</p>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="ui-canvas-header__actions">
               {user.roles.map(role => (
                 <StatusBadge
                   key={role}
                   tone="neutral"
-                  label={role === 'LECTURER' ? 'Giảng viên' : role === 'EVALUATOR' ? 'Người chấm' : displayLabel(role)}
+                  label={displayLabel(role)}
                 />
               ))}
               <StatusBadge tone={userStatusTone[user.status]} label={displayLabel(user.status)} />
@@ -424,7 +425,7 @@ export function AdminUserDetailPage() {
               />
             </div>
 
-            <section className="admin-panel admin-academic-profile" aria-labelledby="admin-academic-title">
+            <section className="admin-panel admin-academic-profile lg:col-span-2" aria-labelledby="admin-academic-title">
               <div className="admin-panel-heading">
                 <div>
                   <h2 id="admin-academic-title">Phạm vi học thuật</h2>
@@ -491,11 +492,14 @@ export function AdminUserDetailPage() {
       {confirmationDialog}
 
       {lockModal && user && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="lock-obligations-title">
-          <div className="w-full max-w-2xl rounded-2xl border border-hairline bg-card p-6 shadow-xl space-y-4">
-            <h2 id="lock-obligations-title" className="text-lg font-bold text-ink">
-              {lockModal.action === 'block' ? 'Khóa tài khoản' : 'Vô hiệu hóa tài khoản'}: {user.fullName}
-            </h2>
+        <Modal
+          open
+          className="max-w-2xl"
+          title={`${lockModal.action === 'block' ? 'Khóa tài khoản' : 'Vô hiệu hóa tài khoản'}: ${user.fullName}`}
+          busy={lockModal.submitting}
+          onClose={() => setLockModal(null)}
+        >
+          <div className="space-y-4">
             {lockModal.loading ? (
               <p className="text-sm text-ink-muted">Đang quét các vai trò và phân công đang hoạt động…</p>
             ) : (
@@ -504,13 +508,13 @@ export function AdminUserDetailPage() {
                 {lockModal.obligations && lockModal.obligations.totalCount > 0 ? (
                   <div className="rounded-xl border border-status-error-border bg-status-error-bg p-4 space-y-3 text-sm">
                     <p className="font-semibold text-status-error-text">
-                      Cảnh báo: Tài khoản đang giữ {lockModal.obligations.totalCount} vai trò/phân công hoạt động. Khi khóa khẩn cấp, hệ thống sẽ tự động gửi thông báo (In-App + Email) tới các Khoa bị ảnh hưởng.
+                      Cảnh báo: Tài khoản đang giữ {lockModal.obligations.totalCount} vai trò/phân công hoạt động. Khi khóa khẩn cấp, hệ thống sẽ tự động gửi thông báo trong ứng dụng và qua Email tới các Khoa bị ảnh hưởng.
                     </p>
                     <ul className="space-y-1 text-xs text-ink">
                       <li>• Nhóm / Đồ án sinh viên: <strong>{lockModal.obligations.teamMemberships.length}</strong></li>
-                      <li>• Hướng dẫn (GVHD / Mentor): <strong>{lockModal.obligations.supervisions.length}</strong></li>
+                      <li>• Hướng dẫn (GVHD / Cố vấn chuyên ngành): <strong>{lockModal.obligations.supervisions.length}</strong></li>
                       <li>• Phản biện Chặng đánh giá đang mở: <strong>{lockModal.obligations.gateReviews.length}</strong></li>
-                      <li>• Hội đồng chấm (Cold/Defense) &amp; Phúc khảo đang mở: <strong>{lockModal.obligations.evaluationsAndAppeals.length}</strong></li>
+                      <li>• Hội đồng chấm &amp; Phúc khảo đang mở: <strong>{lockModal.obligations.evaluationsAndAppeals.length}</strong></li>
                     </ul>
                     <div className="max-h-36 overflow-y-auto rounded-lg border border-hairline bg-card p-2 text-xs">
                       {[
@@ -520,7 +524,7 @@ export function AdminUserDetailPage() {
                         ...lockModal.obligations.evaluationsAndAppeals,
                       ].map((item, idx) => (
                         <p key={`${item.category}-${item.entityId}-${idx}`} className="py-0.5 text-ink-soft">
-                          <strong>{item.projectCode ?? `#${item.entityId}`}</strong> · {item.roleOrScope} ({item.status}){item.departmentName ? ` — ${item.departmentName}` : ''}
+                          <strong>{item.projectCode ?? `#${item.entityId}`}</strong> · {displayLabel(item.roleOrScope)} ({displayLabel(item.status)}){item.departmentName ? ` — ${item.departmentName}` : ''}
                         </p>
                       ))}
                     </div>
@@ -531,7 +535,7 @@ export function AdminUserDetailPage() {
               </>
             )}
             <label className="block text-sm font-medium text-ink-soft">
-              Lý do khóa / vô hiệu hóa (ghi Audit Log &amp; gửi Khoa)
+              Lý do khóa / vô hiệu hóa (ghi nhật ký bảo mật &amp; gửi Khoa)
               <textarea
                 className="mt-1 w-full rounded-lg border border-hairline bg-canvas p-2.5 text-sm text-ink"
                 rows={2}
@@ -563,7 +567,7 @@ export function AdminUserDetailPage() {
               </Button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {editUserModal && user && (
@@ -645,13 +649,18 @@ export function AdminUserDetailPage() {
       )}
 
       {tempPasswordModal && user && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="temp-password-title">
-          <div className="w-full max-w-lg rounded-2xl border border-hairline bg-card p-6 shadow-xl space-y-4">
-            <h2 id="temp-password-title" className="text-lg font-bold text-ink">Cấp mật khẩu tạm cho {user.fullName}</h2>
+        <Modal
+          open
+          className="max-w-lg"
+          title={`Cấp mật khẩu tạm cho ${user.fullName}`}
+          busy={tempPasswordModal.submitting}
+          onClose={() => setTempPasswordModal(null)}
+        >
+          <div className="space-y-4">
             {!tempPasswordModal.result ? (
               <form className="space-y-4" onSubmit={e => void submitTemporaryPassword(e)}>
                 <p className="text-sm text-ink-soft">
-                  Hệ thống sẽ sinh mật khẩu tạm mạnh (12 ký tự), đặt cờ bắt buộc đổi mật khẩu ở lần đăng nhập kế tiếp, mở khóa lockout 15 phút và thu hồi toàn bộ phiên đăng nhập cũ.
+                  Hệ thống sẽ sinh mật khẩu tạm mạnh (12 ký tự), đặt yêu cầu đổi mật khẩu ở lần đăng nhập kế tiếp, mở khóa tạm thời 15 phút và thu hồi toàn bộ phiên đăng nhập cũ.
                 </p>
                 <label className="block text-sm font-medium text-ink-soft">
                   Lý do cấp mật khẩu tạm (tùy chọn)
@@ -674,7 +683,7 @@ export function AdminUserDetailPage() {
                 <p className="rounded-lg border border-status-warning-border bg-status-warning-bg p-3 text-xs font-medium text-status-warning-text">
                   Mật khẩu tạm chỉ hiển thị đúng 1 lần duy nhất và không được lưu dạng văn bản thuần trên máy chủ. Hãy sao chép và bàn giao an toàn cho người dùng.
                 </p>
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-hairline bg-canvas px-4 py-3">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)] px-4 py-3">
                   <code className="font-mono text-base font-bold tracking-wider text-ink select-all">{tempPasswordModal.result.temporaryPassword}</code>
                   <Button
                     type="button"
@@ -694,7 +703,7 @@ export function AdminUserDetailPage() {
               </div>
             )}
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

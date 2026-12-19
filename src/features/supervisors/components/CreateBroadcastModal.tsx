@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Button } from '../../../components/ui/Button'
+import { DateTimePicker } from '../../../components/ui/DateTimePicker'
 import { InlineAlert } from '../../../components/ui/InlineAlert'
 import { Modal } from '../../../components/ui/Modal'
 import { createSupervisorBroadcast, type SupervisorBroadcastDto } from '../../../services/api/supervisor-broadcasts.api'
@@ -76,7 +77,7 @@ export function CreateBroadcastModal({
     <Modal
       open={open}
       title="Giao mốc kiểm tra chung cho nhiều nhóm"
-      description="Gửi 1 yêu cầu kiểm tra đồng thời tới các nhóm đang thực hiện (ACTIVE) và theo dõi tiến độ phản hồi tập trung."
+      description="Gửi 1 yêu cầu kiểm tra đồng thời tới các nhóm đang thực hiện và theo dõi tiến độ phản hồi tập trung."
       onClose={onClose}
     >
       <form className="space-y-4" onSubmit={e => void handleSubmit(e)}>
@@ -85,7 +86,7 @@ export function CreateBroadcastModal({
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold text-ink">
-              Chọn nhóm đích ({selectedIds.length}/{candidates.length} nhóm ACTIVE)
+              Chọn nhóm đích ({selectedIds.length}/{candidates.length} nhóm đang thực hiện)
             </span>
             <div className="flex flex-wrap gap-1.5">
               {primaryIds.length > 0 && (
@@ -175,11 +176,10 @@ export function CreateBroadcastModal({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block space-y-1 text-xs font-semibold text-ink">
             <span>Hạn chót (tùy chọn)</span>
-            <input
-              type="datetime-local"
+            <DateTimePicker
+              disablePast
               value={dueAt}
-              onChange={e => setDueAt(e.target.value)}
-              className="w-full rounded-lg border border-hairline bg-card px-3 py-2 text-sm font-normal text-ink"
+              onChange={setDueAt}
             />
           </label>
 

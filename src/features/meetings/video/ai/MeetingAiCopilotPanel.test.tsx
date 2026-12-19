@@ -260,6 +260,6 @@ describe('MeetingAiCopilotPanel', () => {
     // Coach tab hides Supervisor Feedback Draft for non-supervisor student leaders
     fireEvent.click(screen.getByRole('tab', { name: 'Điều phối AI' }))
     expect(screen.queryByRole('button', { name: /Nháp nhận xét GVHD/ })).toBeNull()
-    expect(screen.getByRole('button', { name: /Đối chiếu Task/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Đối chiếu công việc/ })).toBeTruthy()
   })
 })

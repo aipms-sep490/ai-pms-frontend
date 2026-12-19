@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import { Modal } from '../../components/ui/Modal'
-import { StatTileRow } from '../../components/ui/StatTileRow'
 import { WorkspacePage } from '../../components/ui/WorkspacePage'
 import { Button } from '../../components/ui/Button'
 import { ActionVerdict } from '../../components/ui/ActionVerdict'
 import { WorkspaceEmptyState } from '../../components/ui/WorkspaceState'
 import { PageLoading } from '../../components/ui/PageLoading'
+import { StatTileRow } from '../../components/ui/StatTileRow'
 import { useActionConfirmation } from '../../components/ui/useActionConfirmation'
 import { HttpError } from '../../services/http/http-client'
 import { isActionAllowed, type PagedResult, type WorkflowActionDto } from '../../types/backend'
@@ -37,12 +38,10 @@ export function ProjectAgreementReadPage() {
       eyebrow="Theo dõi đồ án"
       action={
         validId ? (
-          <Button
-            variant="secondary"
-            size="sm"
+          <IconActionButton
             icon="refresh"
-            aria-label="Làm mới"
-            title="Làm mới"
+            label="Làm mới"
+            bordered
             onClick={() => setRefreshSignal(value => value + 1)}
           />
         ) : undefined
@@ -194,10 +193,32 @@ export function WorkingAgreementWorkspace({ projectId, readOnly = false, refresh
         <div className="mb-5">
           <StatTileRow
             tiles={[
-              { icon: 'handshake', label: 'Phiên bản hiện tại', value: `v${latest.version}`, hero: true, caption: statusLabel[latest.status] },
-              { icon: 'how_to_reg', label: 'Xác nhận thành viên', value: `${latest.acceptances.length}/${latest.memberCount}`, tone: latest.acceptances.length >= latest.memberCount ? 'success' : 'warning', caption: 'Các thành viên đã đồng ý cam kết.' },
-              { icon: 'list_alt', label: 'Số điều khoản', value: api.parseAgreementSections(latest.contentJson).length, tone: 'info', caption: 'Quy ước làm việc chung của nhóm.' },
-              { icon: 'verified', label: 'Yêu cầu chính sách', value: latest.required ? 'Bắt buộc' : 'Khuyến nghị', tone: 'neutral', caption: latest.required ? 'Cần đủ xác nhận để kích hoạt đồ án.' : 'Hỗ trợ minh bạch phối hợp nhóm.' },
+              {
+                icon: 'handshake',
+                label: 'Phiên bản hiện tại',
+                value: `v${latest.version}`,
+                caption: statusLabel[latest.status],
+                hero: true,
+              },
+              {
+                icon: 'how_to_reg',
+                label: 'Xác nhận thành viên',
+                value: `${latest.acceptances.length}/${latest.memberCount}`,
+                caption: 'Các thành viên đã đồng ý cam kết',
+                tone: latest.acceptances.length >= latest.memberCount ? 'success' : 'warning',
+              },
+              {
+                icon: 'format_list_numbered',
+                label: 'Số điều khoản',
+                value: api.parseAgreementSections(latest.contentJson).length,
+                caption: 'Quy ước làm việc chung của nhóm',
+              },
+              {
+                icon: 'gavel',
+                label: 'Yêu cầu chính sách',
+                value: latest.required ? 'Bắt buộc' : 'Khuyến nghị',
+                caption: latest.required ? 'Cần đủ xác nhận để kích hoạt đồ án' : 'Hỗ trợ minh bạch phối hợp nhóm',
+              },
             ]}
           />
         </div>

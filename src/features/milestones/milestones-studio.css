@@ -1,0 +1,81 @@
+/* ==========================================================================
+   V6 Warm Daylight Studio — Milestones & Milestone Templates Harmonization
+   Zero hardcoded hex/rgba, zero font-size < 12px, zero ghost tokens.
+   ========================================================================== */
+
+.ms-studio .ex-panel {
+  border-radius: 20px;
+  border: 1px solid var(--studio-border);
+  background-color: var(--color-card);
+  box-shadow: var(--studio-shadow-card);
+}
+
+.ms-studio .ex-panel-heading {
+  background-color: var(--color-card);
+  border-bottom: 1px solid var(--studio-border);
+  padding: 16px 22px;
+}
+
+.ms-studio .ex-padding {
+  padding: 20px 22px;
+}
+
+.ms-studio .ex-milestone-item {
+  border-bottom: 1px solid var(--studio-border);
+}
+
+.ms-studio .ex-milestone-item:last-child {
+  border-bottom: 0;
+}
+
+.ms-studio .ex-milestone-row {
+  padding: 16px 22px;
+  transition: background-color var(--ws-transition-fast);
+}
+
+.ms-studio .ex-milestone-row:hover {
+  background-color: var(--studio-canvas);
+}
+
+.ms-studio .ex-milestone-number {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background-color: var(--studio-surface-soft);
+  border: 1px solid var(--studio-border);
+  color: var(--color-primary);
+}
+
+.ms-studio .ex-milestone-quick-bar {
+  padding: 10px 22px 12px 74px;
+  background-color: color-mix(in oklab, var(--color-status-success-bg) 52%, var(--color-card));
+  border-top: 1px solid var(--color-status-success-border);
+  border-left: 0;
+}
+
+.ms-studio .ex-order-row {
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--studio-border);
+}
+
+.ms-studio .ex-order-row:last-child {
+  border-bottom: 0;
+}
+
+.ms-studio .ex-facts {
+  border-block: 1px solid var(--studio-border);
+}
+
+.ms-studio .ex-facts > div {
+  border-right: 1px solid var(--studio-border);
+}
+
+.ms-studio .ex-facts > div:last-child {
+  border-right: 0;
+}
+
+@media (max-width: 639px) {
+  .ms-studio .ex-milestone-quick-bar {
+    padding: 10px 16px 12px;
+  }
+}

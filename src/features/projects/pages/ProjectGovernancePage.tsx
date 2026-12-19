@@ -2,6 +2,7 @@ import { DepartmentGovernanceOverview } from '../components/DepartmentGovernance
 import { ProposalComplianceSummaryCard } from '../components/ProposalComplianceSummaryCard'
 import { displayLabel } from '../../../components/ui/display-label'
 import { FilterToolbar, type ActiveFilterChip } from '../../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { ListLoading } from '../../../components/ui/ListLoading'
 import { Modal } from '../../../components/ui/Modal'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
@@ -16,6 +17,7 @@ import { forceActivateProject } from '../../working-agreement/working-agreement-
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '../../../components/ui/Button'
+import { DateTimePicker } from '../../../components/ui/DateTimePicker'
 import { ButtonLink } from '../../../components/ui/ButtonLink'
 import { useParams } from 'react-router-dom'
 import { AcademicWorkflowContext } from '../../../app/context/academic-workflow-context'
@@ -25,7 +27,6 @@ import { getProgressReports, getProjectReportingCycleTemplate, type ReportingCyc
 import { BulkReportingCycleGeneratorModal } from '../../reports/BulkReportingCycleGeneratorModal'
 import { describeReportingTemplate } from '../../reports/reporting-cycle-template-utils'
 import { getProject } from '../../../services/api/projects.api'
-import { getProjectIndividualProcessScores } from '../../../services/api/evaluations.api'
 import { getStudentReviewTimeline } from '../../review-gates/api/review-gates-api'
 import { expandEachStudentRequirements } from '../../review-gates/api/project-checklists-api'
 import { readAllPages } from '../../../services/api/paged-read'
@@ -352,10 +353,10 @@ export function ProjectGovernancePage() {
       const result = await expandEachStudentRequirements(projectId, expandGateCode)
       await load()
       setNotice(
-        `Đã đồng bộ mục nộp từng sinh viên (EACH_STUDENT) cho cổng ${result.gateCode}: tạo mới ${result.createdRequirementCount} mục trên tổng ${result.activeStudentCount} sinh viên đang hoạt động.`,
+        `Đã đồng bộ mục nộp từng sinh viên cho ${result.gateCode.replace(/^G(\d+)$/i, 'Chặng $1')}: tạo mới ${result.createdRequirementCount} mục trên tổng ${result.activeStudentCount} sinh viên đang hoạt động.`,
       )
     } catch (reason) {
-      setError(humanizeHttpError(reason, 'Không thể đồng bộ mục nộp từng sinh viên (EACH_STUDENT).'))
+      setError(humanizeHttpError(reason, 'Không thể đồng bộ mục nộp từng sinh viên.'))
     } finally {
       setExpandBusy(false)
     }
@@ -462,7 +463,6 @@ export function ProjectGovernancePage() {
       className="execution-page space-y-6"
       action={
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" disabled={loading || busy} onClick={() => void load()} />
           {isProjectFinalized && Number.isInteger(projectId) && projectId > 0 && (
             <>
               <ButtonLink to={`/department/projects/${projectId}/archive-view`} variant="secondary" icon="inventory">
@@ -483,6 +483,7 @@ export function ProjectGovernancePage() {
               </Button>
             </>
           )}
+          <IconActionButton bordered icon="refresh" label="Tải lại" disabled={loading || busy} onClick={() => void load()} />
         </div>
       }
     >
@@ -524,7 +525,6 @@ export function ProjectGovernancePage() {
           <DepartmentGovernanceOverview
             governance={data.governance}
             gateTimeline={data.gateTimeline}
-            processScores={data.processScores}
           />
           <ProposalComplianceSummaryCard
             compact
@@ -537,13 +537,13 @@ export function ProjectGovernancePage() {
           {canManage && data.governance.projectStatus === 'SUPERVISOR_PENDING' && (
             <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-status-warning-border bg-status-warning-bg p-4 text-sm text-status-warning-text">
               <div className="space-y-1">
-                <p className="font-bold">Đồ án đang chờ kích hoạt (SUPERVISOR_PENDING)</p>
+                <p className="font-bold">Đồ án đang chờ xác nhận GVHD</p>
                 <p className="text-xs">
-                  Nếu nhóm đã chốt đủ GVHD chính và Mentor theo ngành nhưng còn thành viên chưa ký Cam kết nhóm, Khoa chủ trì có thể thực hiện kích hoạt ngoại lệ (Force-Activate) kèm lý do kiểm toán.
+                  Nếu nhóm đã chốt đủ GVHD chính và Cố vấn theo ngành nhưng còn thành viên chưa ký Cam kết nhóm, Khoa chủ trì có thể thực hiện kích hoạt ngoại lệ kèm lý do kiểm toán.
                 </p>
               </div>
               <Button variant="secondary" disabled={busy} onClick={() => setForceActivateOpen(true)}>
-                Kích hoạt ngoại lệ (Force-Activate)
+                Kích hoạt ngoại lệ
               </Button>
             </section>
           )}
@@ -950,7 +950,7 @@ export function ProjectGovernancePage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="space-y-1">
                   <h2 className="text-base font-semibold text-ink">
-                    Đồng bộ mục nộp từng sinh viên (EACH_STUDENT)
+                    Đồng bộ mục nộp từng sinh viên
                   </h2>
                   <p className="text-xs text-ink-muted">
                     Khởi tạo bổ sung các yêu cầu minh chứng cá nhân theo danh sách thành viên đang hoạt động tại Chặng 1, Chặng 2 hoặc Chặng 3.
@@ -958,17 +958,17 @@ export function ProjectGovernancePage() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <label className="text-xs font-medium text-ink-soft">
-                    <span className="sr-only">Chọn cổng đồng bộ EACH_STUDENT</span>
+                    <span className="sr-only">Chọn Chặng đồng bộ mục nộp từng sinh viên</span>
                     <select
-                      aria-label="Chọn cổng đồng bộ EACH_STUDENT"
+                      aria-label="Chọn Chặng đồng bộ mục nộp từng sinh viên"
                       value={expandGateCode}
                       disabled={busy || expandBusy}
                       onChange={event => setExpandGateCode(event.target.value as 'G1' | 'G2' | 'G3')}
                       className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-xs font-semibold text-ink"
                     >
-                      <option value="G1">Cổng G1</option>
-                      <option value="G2">Cổng G2</option>
-                      <option value="G3">Cổng G3</option>
+                      <option value="G1">Chặng 1</option>
+                      <option value="G2">Chặng 2</option>
+                      <option value="G3">Chặng 3</option>
                     </select>
                   </label>
                   <Button
@@ -978,7 +978,7 @@ export function ProjectGovernancePage() {
                     disabled={busy || expandBusy}
                     onClick={() => void handleExpandStudentRequirements()}
                   >
-                    {expandBusy ? 'Đang đồng bộ…' : 'Đồng bộ mục nộp từng sinh viên (EACH_STUDENT)'}
+                    {expandBusy ? 'Đang đồng bộ…' : 'Đồng bộ mục nộp từng sinh viên'}
                   </Button>
                 </div>
               </div>
@@ -1027,7 +1027,7 @@ export function ProjectGovernancePage() {
               const endIso = toUtcDateTime(String(f.get('end')))
               const deadlineIso = toUtcDateTime(String(f.get('deadline')))
               if (!startIso || !endIso || !deadlineIso || startIso >= endIso) {
-                event.currentTarget.querySelector<HTMLInputElement>('[name=end]')?.setCustomValidity('Ngày kết thúc phải sau ngày bắt đầu.')
+                event.currentTarget.querySelector<HTMLInputElement>('[data-field-name="end"]')?.setCustomValidity('Ngày kết thúc phải sau ngày bắt đầu.')
                 event.currentTarget.reportValidity()
                 return
               }
@@ -1042,9 +1042,9 @@ export function ProjectGovernancePage() {
           >
             <label>Loại báo cáo<select name="type" defaultValue={editingCycle?.reportType ?? 'WEEKLY'} disabled={Boolean(editingCycle)}><option value="WEEKLY">Hàng tuần</option><option value="MONTHLY">Hàng tháng</option></select></label>
             <label>Khi quá hạn<select name="late" defaultValue={editingCycle?.latePolicy ?? 'FLAG'}><option value="FLAG">Cho nộp và đánh dấu trễ</option><option value="BLOCK">Không cho nộp</option></select></label>
-            <label>Từ ngày (giờ VN)<input name="start" type="datetime-local" required defaultValue={editingCycle ? localDateTime(editingCycle.periodStart) : ''} /></label>
-            <label>Đến ngày (giờ VN)<input name="end" type="datetime-local" required defaultValue={editingCycle ? localDateTime(editingCycle.periodEnd) : ''} onChange={event => event.target.setCustomValidity('')} /></label>
-            <label className="sm:col-span-2">Hạn nộp (giờ VN)<input name="deadline" type="datetime-local" required defaultValue={editingCycle ? localDateTime(editingCycle.deadline) : ''} /></label>
+            <label>Từ ngày (giờ VN)<DateTimePicker name="start" required disablePast={!editingCycle} delegatePastValidation defaultValue={editingCycle ? localDateTime(editingCycle.periodStart) : ''} /></label>
+            <label>Đến ngày (giờ VN)<DateTimePicker name="end" required disablePast={!editingCycle} delegatePastValidation defaultValue={editingCycle ? localDateTime(editingCycle.periodEnd) : ''} /></label>
+            <label className="sm:col-span-2">Hạn nộp (giờ VN)<DateTimePicker name="deadline" required disablePast={!editingCycle} delegatePastValidation defaultValue={editingCycle ? localDateTime(editingCycle.deadline) : ''} /></label>
             <div className="sm:col-span-2 flex flex-wrap justify-end gap-2 border-t border-hairline pt-3">
               <Button type="button" variant="secondary" disabled={busy} onClick={() => { setCycleModalOpen(false); setEditingCycle(null) }}>Hủy</Button>
               <Button disabled={busy} type="submit">{editingCycle ? 'Lưu thay đổi' : 'Tạo lịch nộp'}</Button>
@@ -1089,7 +1089,7 @@ export function ProjectGovernancePage() {
             )}
             <label>Công việc<input name="title" required maxLength={300} defaultValue={editingAction?.title ?? ''} /></label>
             <label>Mô tả<textarea name="description" rows={3} defaultValue={editingAction?.description ?? ''} /></label>
-            <label>Hạn hoàn thành (giờ VN)<input name="due" type="datetime-local" defaultValue={editingAction?.dueAt ? localDateTime(editingAction.dueAt) : ''} /></label>
+            <label>Hạn hoàn thành (giờ VN)<DateTimePicker name="due" disablePast={!editingAction} delegatePastValidation defaultValue={editingAction?.dueAt ? localDateTime(editingAction.dueAt) : ''} /></label>
             <div className="flex flex-wrap justify-end gap-2 border-t border-hairline pt-3">
               <Button type="button" variant="secondary" disabled={busy} onClick={() => { setActionModalOpen(false); setEditingAction(null) }}>Hủy</Button>
               <Button type="submit" disabled={busy || (!editingAction && !sources.length)}>{editingAction ? 'Lưu thay đổi' : 'Thêm công việc'}</Button>
@@ -1100,7 +1100,7 @@ export function ProjectGovernancePage() {
       {forceActivateOpen && (
         <Modal
           open
-          title="Kích hoạt ngoại lệ đồ án (Force-Activate)"
+          title="Kích hoạt ngoại lệ đồ án"
           description="Kích hoạt đồ án sang giai đoạn triển khai khi đã đủ giảng viên hướng dẫn mà không cần chờ đủ chữ ký Cam kết nhóm; hệ thống sẽ lưu lịch sử và thông báo tới các bên."
           busy={busy}
           onClose={() => setForceActivateOpen(false)}
@@ -1144,7 +1144,7 @@ export function ProjectGovernancePage() {
 }
 
 async function loadData(projectId: number, cyclePage = 1, actionPage = 1, evidencePage = 1) {
-  const [project, cycles, actions, evidence, reports, meetings, governance, gateTimeline, processScores] = await Promise.all([
+  const [project, cycles, actions, evidence, reports, meetings, governance, gateTimeline] = await Promise.all([
     getProject(projectId),
     api.getReportingCycles(projectId, undefined, cyclePage),
     api.getProjectActionItems(projectId, undefined, actionPage),
@@ -1153,13 +1153,11 @@ async function loadData(projectId: number, cyclePage = 1, actionPage = 1, eviden
     readAllPages(page => getMeetings(projectId, { page, pageSize: 100 })),
     api.getProjectGovernance(projectId),
     getStudentReviewTimeline(String(projectId)).catch(() => null),
-    getProjectIndividualProcessScores(projectId).catch(() => null),
   ])
   return {
     project,
     governance,
     gateTimeline,
-    processScores,
     totalPages: {
       cycles: Math.max(1, Math.ceil(cycles.totalCount / Math.max(1, cycles.pageSize))),
       actions: Math.max(1, Math.ceil(actions.totalCount / Math.max(1, actions.pageSize))),

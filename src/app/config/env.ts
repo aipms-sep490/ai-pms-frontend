@@ -20,15 +20,15 @@ const aiSuiteEnabled = flagDefaultOn(import.meta.env.VITE_ENABLE_AI_SUITE)
 
 // Operational collaboration flags
 const videoMeetingEnabled = flagDefaultOff(import.meta.env.VITE_ENABLE_VIDEO_MEETING)
-const workingAgreementEnabled = flagDefaultOff(import.meta.env.VITE_ENABLE_WORKING_AGREEMENT)
+const workingAgreementEnabled = flagDefaultOn(import.meta.env.VITE_ENABLE_WORKING_AGREEMENT)
 const unifiedCapabilitiesEnabled = flagDefaultOff(import.meta.env.VITE_ENABLE_UNIFIED_CAPABILITIES)
-const taskMajorFilterEnabled = flagDefaultOff(import.meta.env.VITE_ENABLE_TASK_MAJOR_FILTER)
+const taskMajorFilterEnabled = flagDefaultOn(import.meta.env.VITE_ENABLE_TASK_MAJOR_FILTER)
 const supervisorRecommendationEnabled = flagDefaultOff(import.meta.env.VITE_ENABLE_SUPERVISOR_RECOMMENDATION)
 const defenseScheduleEnabled = flagDefaultOff(import.meta.env.VITE_ENABLE_DEFENSE)
 const roomPlannerEnabled = flagDefaultOff(import.meta.env.VITE_ENABLE_ROOM_PLANNER)
 const leadDepartmentPublishEnabled = flagDefaultOff(import.meta.env.VITE_ENABLE_LEAD_PUBLISH)
 const rbacWriteEnabled = flagDefaultOff(import.meta.env.VITE_ENABLE_RBAC_WRITE)
-const meetingCollaborationEnabled = flagDefaultOff(import.meta.env.VITE_ENABLE_MEETING_COLLABORATION)
+const meetingCollaborationEnabled = flagDefaultOn(import.meta.env.VITE_ENABLE_MEETING_COLLABORATION)
 const chatAiEnabled = flagDefaultOff(import.meta.env.VITE_ENABLE_CHAT_AI)
 const meetingAiEnabled = flagDefaultOff(import.meta.env.VITE_ENABLE_MEETING_AI)
 

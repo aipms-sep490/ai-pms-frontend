@@ -465,8 +465,8 @@ const copyByType: Record<string, { title: string; content: string; label: string
     icon: 'priority_high',
   },
   EVALUATOR_REVOKED: {
-    title: 'Phân công chấm đánh giá đã được thu hồi',
-    content: 'Khoa/Bộ môn đã thu hồi một phân công chấm đánh giá đồ án trước khi khóa điểm.',
+    title: 'Phân công Phản biện Chặng đã được thu hồi',
+    content: 'Khoa/Bộ môn đã thu hồi một phân công đánh giá đồ án trước khi hoàn tất nhận xét.',
     label: 'Phân công đánh giá',
     icon: 'person_remove',
   },
@@ -556,8 +556,8 @@ const copyByType: Record<string, { title: string; content: string; label: string
     icon: 'fact_check',
   },
   PROJECT_PROPOSAL_LEAD_OVERRIDE: {
-    title: 'Khoa chủ trì đã thực hiện quyết định vượt cấp (Lead Override)',
-    content: 'Sau khi hết hạn SLA phối hợp liên khoa, Khoa chủ trì đã ghi nhận quyết định cuối cùng cho đề cương đồ án.',
+    title: 'Khoa chủ trì đã thực hiện quyết định vượt cấp',
+    content: 'Sau khi hết thời hạn phản hồi phối hợp liên khoa, Khoa chủ trì đã ghi nhận quyết định cuối cùng cho đề cương đồ án.',
     label: 'Thẩm định liên khoa',
     icon: 'gavel',
   },
@@ -605,9 +605,141 @@ const copyByType: Record<string, { title: string; content: string; label: string
   },
   MENTOR_REFERENCE_NOTE_SAVED: {
     title: 'Cố vấn chuyên ngành đã gửi nhận xét định hướng',
-    content: 'Cố vấn chuyên ngành Marketing vừa lưu nhận xét góp ý cho nhóm. GVHD chính và sinh viên có thể xem trong không gian đồ án.',
+    content: 'Cố vấn chuyên ngành vừa lưu nhận xét góp ý cho nhóm. GVHD chính và sinh viên có thể xem trong không gian đồ án.',
     label: 'Nhận xét chuyên ngành',
     icon: 'rate_review',
+  },
+  GATE_PASSED_MENTOR_NOTICE: {
+    title: 'Đồ án hướng dẫn chuyên ngành đã vượt qua Chặng',
+    content: 'Nhóm đồ án bạn đang cố vấn chuyên ngành vừa hoàn tất Chặng đánh giá. Mời xem nhận xét và lộ trình chặng tiếp theo.',
+    label: 'Đánh giá Chặng',
+    icon: 'fact_check',
+  },
+  REVIEW_GATE_ONLINE_SCHEDULED: {
+    title: 'Đã có lịch Phiên đánh giá Chặng trực tuyến',
+    content: 'Lịch Phiên đánh giá Chặng trực tuyến đã được công bố. Vui lòng kiểm tra thời gian và liên kết phòng họp.',
+    label: 'Lịch đánh giá Chặng',
+    icon: 'videocam',
+  },
+  REVIEW_GATE_ONLINE_SCHEDULE_CHANGED: {
+    title: 'Lịch Phiên đánh giá Chặng trực tuyến đã thay đổi',
+    content: 'Thời gian hoặc liên kết phòng họp của Phiên đánh giá Chặng trực tuyến vừa được điều chỉnh.',
+    label: 'Lịch đánh giá Chặng',
+    icon: 'event_repeat',
+  },
+  REVIEW_GATE_ONLINE_CANCELLED: {
+    title: 'Phiên đánh giá Chặng trực tuyến đã được hủy',
+    content: 'Một Phiên đánh giá Chặng trực tuyến đã được hủy. Vui lòng kiểm tra lịch cập nhật mới nhất từ Khoa.',
+    label: 'Lịch đánh giá Chặng',
+    icon: 'event_busy',
+  },
+  TASK_COMMENT_CREATED: {
+    title: 'Có bình luận mới trên công việc',
+    content: 'Một thành viên hoặc giảng viên vừa bình luận trên công việc của đồ án. Hãy mở chi tiết công việc để theo dõi.',
+    label: 'Thảo luận công việc',
+    icon: 'chat',
+  },
+  PROJECT_ACTION_ITEM_CREATED: {
+    title: 'Bạn được giao một đầu việc mới',
+    content: 'Một đầu việc theo dõi mới trong đồ án vừa được gán cho bạn. Hãy mở danh sách đầu việc để xử lý đúng hạn.',
+    label: 'Đầu việc đồ án',
+    icon: 'assignment_ind',
+  },
+  PROJECT_ACTION_ITEM_UPDATED: {
+    title: 'Đầu việc đồ án vừa được cập nhật',
+    content: 'Nội dung hoặc thời hạn của một đầu việc trong đồ án vừa được điều chỉnh.',
+    label: 'Đầu việc đồ án',
+    icon: 'edit_note',
+  },
+  PROJECT_ACTION_ITEM_STATUS_CHANGED: {
+    title: 'Trạng thái đầu việc đồ án đã thay đổi',
+    content: 'Một đầu việc theo dõi của đồ án vừa được cập nhật trạng thái xử lý.',
+    label: 'Đầu việc đồ án',
+    icon: 'task_alt',
+  },
+  EDUNEXT_SUBMISSION_REMINDER: {
+    title: 'Nhắc nộp hồ sơ cuối kỳ lên cổng EduNext',
+    content: 'Phiên bản bàn giao cuối đã được GVHD xác nhận. Trưởng nhóm hãy tải hồ sơ nộp lên cổng EduNext và lưu biên nhận đúng hạn.',
+    label: 'Bàn giao cuối — EduNext',
+    icon: 'upload_file',
+  },
+  STAGE_REVIEW_SESSION_PUBLISHED: {
+    title: 'Khoa đã công bố lịch Phiên đánh giá Chặng',
+    content: 'Lịch Phiên đánh giá Chặng cùng hình thức, phòng họp hoặc liên kết trực tuyến đã được công bố. Hãy kiểm tra và chuẩn bị đúng giờ.',
+    label: 'Lịch đánh giá Chặng',
+    icon: 'event_available',
+  },
+  FINAL_MENTOR_RETURNED: {
+    title: 'Cố vấn chuyên ngành yêu cầu chỉnh sửa hồ sơ cuối kỳ',
+    content: 'Cố vấn chuyên ngành đã trả lại hồ sơ bàn giao cuối để nhóm bổ sung trước khi gửi xác nhận lại.',
+    label: 'Bàn giao cuối kỳ',
+    icon: 'edit_note',
+  },
+  FINAL_MENTOR_APPROVED: {
+    title: 'Cố vấn chuyên ngành đã duyệt hồ sơ cuối kỳ',
+    content: 'Cố vấn chuyên ngành đã hoàn tất rà soát phần chuyên môn cho hồ sơ bàn giao cuối kỳ. Mời GVHD chính kiểm tra và xác nhận.',
+    label: 'Bàn giao cuối kỳ',
+    icon: 'verified',
+  },
+  TASK_READY_FOR_REVIEW: {
+    title: 'Công việc đã sẵn sàng để kiểm duyệt',
+    content: 'Một thành viên đã hoàn thành công việc và chuyển sang trạng thái chờ duyệt. Hãy kiểm tra kết quả bàn giao.',
+    label: 'Kiểm duyệt công việc',
+    icon: 'fact_check',
+  },
+  TASK_APPROVED: {
+    title: 'Công việc đã được duyệt hoàn thành',
+    content: 'Công việc của bạn đã được trưởng nhóm xác nhận đạt yêu cầu và chuyển sang Hoàn thành.',
+    label: 'Kiểm duyệt công việc',
+    icon: 'task_alt',
+  },
+  TASK_APPROVED_DONE: {
+    title: 'Công việc đã được duyệt hoàn thành',
+    content: 'Công việc của bạn đã được trưởng nhóm xác nhận đạt yêu cầu và chuyển sang Hoàn thành.',
+    label: 'Kiểm duyệt công việc',
+    icon: 'task_alt',
+  },
+  TASK_RETURNED: {
+    title: 'Công việc được trả về chỉnh sửa',
+    content: 'Một công việc vừa được trả về kèm góp ý chỉnh sửa. Hãy xem nhận xét và cập nhật lại sản phẩm.',
+    label: 'Kiểm duyệt công việc',
+    icon: 'assignment_return',
+  },
+  TASK_RETURNED_FOR_REVISION: {
+    title: 'Công việc được trả về chỉnh sửa',
+    content: 'Một công việc vừa được trả về kèm góp ý chỉnh sửa. Hãy xem nhận xét và cập nhật lại sản phẩm.',
+    label: 'Kiểm duyệt công việc',
+    icon: 'assignment_return',
+  },
+  TASK_HANDOFF_NUDGE: {
+    title: 'Nhắc bàn giao chéo công việc quá 48 giờ',
+    content: 'Một công việc liên ngành đang chờ bàn giao chéo quá 48 giờ. Nhóm cần phối hợp tháo gỡ để giữ tiến độ chung.',
+    label: 'Phối hợp liên ngành',
+    icon: 'swap_horiz',
+  },
+  TEAM_LEADER_TRANSFERRED_ON_WITHDRAWAL: {
+    title: 'Quyền Trưởng nhóm đã được chuyển giao tự động',
+    content: 'Do thay đổi nhân sự rút học, vai trò Trưởng nhóm đã được chuyển giao để bảo đảm điều phối đồ án liên tục.',
+    label: 'Nhóm đồ án',
+    icon: 'manage_accounts',
+  },
+  PEER_VOTING_OPENED: {
+    title: 'Đợt Đánh giá chéo nội bộ đã mở',
+    content: 'Đợt Đánh giá chéo đóng góp thành viên đã mở. Hãy vào phân bổ mức độ đóng góp trước khi hết hạn.',
+    label: 'Đánh giá chéo',
+    icon: 'how_to_vote',
+  },
+  PEER_VOTING_COMPLETED: {
+    title: 'Đợt Đánh giá chéo nội bộ đã hoàn tất',
+    content: 'Tất cả thành viên đã hoàn tất Đánh giá chéo và tỷ lệ đóng góp đã được tổng hợp.',
+    label: 'Đánh giá chéo',
+    icon: 'fact_check',
+  },
+  PEER_VOTING_OVERRIDE_CLOSED: {
+    title: 'Đợt Đánh giá chéo đã được chốt đóng',
+    content: 'Đợt Đánh giá chéo của nhóm đã được chốt đóng theo thẩm quyền điều phối. Hãy kiểm tra kết quả tổng hợp.',
+    label: 'Đánh giá chéo',
+    icon: 'gavel',
   },
   DOCUMENT_ANNOTATIONS_PUBLISHED: {
     title: 'Giảng viên đã gửi góp ý cần sửa trên tài liệu',
@@ -673,7 +805,7 @@ function isSafeLocalizedBackendText(text: string | null | undefined): text is st
   const trimmed = text.trim()
   if (trimmed.length < 4 || trimmed.length > 800) return false
   if (!/[À-ỹ]/u.test(trimmed)) return false
-  if (/@|\/internal\/|UNTRANSLATED|undefined|Review Gate|Defense Readiness|timeline/i.test(trimmed)) return false
+  if (/\/internal\/|UNTRANSLATED|undefined|Review Gate|Defense Readiness|timeline/i.test(trimmed)) return false
   if (/^Meeting starts soon:|Your meeting is starting soon|Open AI-PMS\s*>|^Meeting:\s*|^Project:\s*|^Start:\s*|^Location:\s*/im.test(trimmed)) return false
   return true
 }
@@ -736,7 +868,7 @@ function enrichCopy(
   const meetingStartMatch = rawTitle.match(/^Meeting starts soon:\s*(.+)$/i)
   if (meetingStartMatch && title === base.title) {
     const meetingName = meetingStartMatch[1].trim()
-    if (meetingName && !/@|\/internal\/|UNTRANSLATED|undefined/i.test(meetingName) && meetingName.length <= 140) {
+    if (meetingName && !/\/internal\/|UNTRANSLATED|undefined/i.test(meetingName) && meetingName.length <= 140) {
       title = `Sắp đến giờ họp: ${meetingName}`
     }
   }

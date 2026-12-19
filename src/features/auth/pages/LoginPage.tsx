@@ -4,7 +4,7 @@ import { HttpError } from '../../../services/http/http-client'
 import { Button } from '../../../components/ui/Button'
 import { useAuthSession } from '../context/useAuthSession'
 import { getHomePath } from '../utils/role-access'
-import { resolveIntendedDestination } from '../utils/intended-destination'
+import { clearExplicitLogout, resolveIntendedDestination } from '../utils/intended-destination'
 import { GoogleLoginButton } from '../components/GoogleLoginButton'
 import { LoginPrismSculpture } from '../components/LoginPrismSculpture'
 import { BrandLogo } from '../../../components/ui/BrandLogo'
@@ -35,9 +35,12 @@ export function LoginPage() {
 
   useEffect(() => {
     document.title = 'Đăng nhập · AIPMS'
+    clearExplicitLogout()
   }, [])
 
-  if (status === 'authenticated' && session) return <Navigate to={resolveIntendedDestination(location.state, getHomePath(session.user))} replace />
+  if (status === 'authenticated' && session) {
+    return <Navigate to={resolveIntendedDestination(location.state, getHomePath(session.user), session.user)} replace />
+  }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -53,7 +56,10 @@ export function LoginPage() {
     }
     try {
       const authenticatedSession = await login({ email: email.trim(), password })
-      navigate(resolveIntendedDestination(location.state, getHomePath(authenticatedSession.user)), { replace: true })
+      navigate(
+        resolveIntendedDestination(location.state, getHomePath(authenticatedSession.user), authenticatedSession.user),
+        { replace: true },
+      )
     } catch (error: unknown) {
       setFormError(getLoginErrorMessage(error))
     }

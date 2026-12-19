@@ -79,11 +79,11 @@ export function DepartmentDeadlineRequestsPanel({
     const projLabel = req.projectCode ?? `Đồ án #${req.projectId}`
     const confirmed = await requestConfirmation({
       title: decision === 'APPROVED'
-        ? `Phê duyệt dời hạn cổng ${req.gateCode} (${projLabel})?`
-        : `Từ chối đề nghị dời hạn cổng ${req.gateCode} (${projLabel})?`,
+        ? `Phê duyệt dời hạn Chặng ${req.gateCode} (${projLabel})?`
+        : `Từ chối đề nghị dời hạn Chặng ${req.gateCode} (${projLabel})?`,
       description: decision === 'APPROVED'
         ? 'Ba mốc hạn mới sẽ áp dụng ngay cho Chặng đánh giá của đồ án này và thông báo cho nhóm.'
-        : 'Đề nghị sẽ bị từ chối và giữ nguyên mốc hạn hiện tại của cổng.',
+        : 'Đề nghị sẽ bị từ chối và giữ nguyên mốc hạn hiện tại của Chặng.',
       confirmLabel: decision === 'APPROVED' ? 'Xác nhận phê duyệt' : 'Xác nhận từ chối',
       danger: decision === 'REJECTED',
     })
@@ -99,8 +99,8 @@ export function DepartmentDeadlineRequestsPanel({
         concurrencyToken: req.concurrencyToken,
       })
       const msg = decision === 'APPROVED'
-        ? `Đã phê duyệt dời hạn cổng ${req.gateCode} cho đồ án ${projLabel}.`
-        : `Đã từ chối đề nghị dời hạn cổng ${req.gateCode} của đồ án ${projLabel}.`
+        ? `Đã phê duyệt dời hạn Chặng ${req.gateCode} cho đồ án ${projLabel}.`
+        : `Đã từ chối đề nghị dời hạn Chặng ${req.gateCode} của đồ án ${projLabel}.`
       setNotice(msg)
       setReviewNotes(prev => {
         const next = { ...prev }
@@ -114,7 +114,7 @@ export function DepartmentDeadlineRequestsPanel({
         setError(humanizeHttpError(err, 'Đơn đề nghị vừa được cập nhật đồng thời. Danh sách mới đã được tải lại.'))
         await onReload()
       } else {
-        setError(humanizeHttpError(err, 'Không thể xử lý đơn đề nghị dời hạn cổng.'))
+        setError(humanizeHttpError(err, 'Không thể xử lý đơn đề nghị dời hạn Chặng.'))
       }
     } finally {
       setBusyId(null)
@@ -130,7 +130,7 @@ export function DepartmentDeadlineRequestsPanel({
           <div>
             <h3 className="text-base font-bold text-ink">Hàng đợi Đề nghị điều chỉnh hạn Chặng đánh giá</h3>
             <p className="text-xs text-ink-muted">
-              Đối chiếu hạn cũ → hạn mới (giờ Việt Nam · UTC+7) và phê duyệt/từ chối các đề nghị điều chỉnh mốc cổng trong phạm vi Khoa phụ trách.
+              Đối chiếu hạn cũ → hạn mới (giờ Việt Nam · UTC+7) và phê duyệt/từ chối các đề nghị điều chỉnh mốc Chặng trong phạm vi Khoa phụ trách.
             </p>
           </div>
           <Button size="sm" variant="secondary" icon="refresh" disabled={loading || busyId !== null} onClick={() => void onReload()}>
@@ -184,7 +184,7 @@ export function DepartmentDeadlineRequestsPanel({
               type="search"
               value={search}
               onChange={e => setSearch(e.target.value)}
-              placeholder="Tìm theo mã đồ án, tên đồ án, cổng, người gửi..."
+              placeholder="Tìm theo mã đồ án, tên đồ án, Chặng, người gửi..."
               className="min-h-9 w-full rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink placeholder:text-ink-muted focus:border-primary focus:outline-none"
             />
           </label>
@@ -207,7 +207,7 @@ export function DepartmentDeadlineRequestsPanel({
 
       {loading ? (
         <div className="rounded-xl border border-hairline bg-card p-8 text-center text-sm text-ink-muted">
-          Đang tải danh sách đề nghị dời hạn cổng…
+          Đang tải danh sách đề nghị dời hạn Chặng…
         </div>
       ) : filtered.length === 0 ? (
         <div className="rounded-xl border border-hairline bg-card p-6">
@@ -236,12 +236,12 @@ export function DepartmentDeadlineRequestsPanel({
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-md border border-primary/25 bg-primary-subtle px-2 py-0.5 font-mono text-xs font-extrabold text-primary">
-                        Cổng {req.gateCode}
+                        Chặng {req.gateCode}
                       </span>
                       {gateStatusLabel && (
                         <StatusBadge
                           tone={req.gateStatus === 'PASSED' ? 'success' : req.gateStatus === 'REVISION_REQUIRED' ? 'warning' : 'neutral'}
-                          label={`Trạng thái cổng: ${gateStatusLabel}`}
+                          label={`Trạng thái Chặng: ${gateStatusLabel}`}
                         />
                       )}
                       <StatusBadge

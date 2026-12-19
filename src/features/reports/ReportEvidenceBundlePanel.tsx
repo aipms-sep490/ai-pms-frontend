@@ -14,6 +14,7 @@ import {
   type ProjectFile,
 } from '../files/project-files-api'
 import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import { Modal } from '../../components/ui/Modal'
 import {
   getDocumentAnnotationSummary,
@@ -54,6 +55,22 @@ function sourceTypeLabel(type: string): string {
   }
 }
 
+function detectCandidateDisciplineBadge(candidate: ProgressReportEvidenceCandidate): 'IT' | 'MKT' | 'INT' | null {
+  const raw = (
+    (candidate as ProgressReportEvidenceCandidate & { disciplineCode?: string | null; majorCode?: string | null }).disciplineCode
+    ?? (candidate as ProgressReportEvidenceCandidate & { disciplineCode?: string | null; majorCode?: string | null }).majorCode
+    ?? ''
+  ).trim().toUpperCase()
+  if (raw === 'INT' || raw === 'INTEGRATION' || raw === 'IT_MKT') return 'INT'
+  if (raw === 'MKT' || raw === 'MARKETING' || raw === 'DM' || raw === 'MC') return 'MKT'
+  if (raw === 'IT' || raw === 'SE' || raw === 'AI' || raw === 'IA' || raw === 'IS') return 'IT'
+  const text = `${candidate.sourceTitle ?? ''} ${candidate.fileName ?? ''}`.toUpperCase()
+  if (/\bINT[-_\s]?\d*\b|\[INT\]|LIÊN NGÀNH|IT\s*[×x↔]\s*MKT/.test(text)) return 'INT'
+  if (/\[MKT\]|\bMKT[-_\s]\d|\bMARKETING\b/.test(text)) return 'MKT'
+  if (/\[IT\]|\[SE\]|\bSE[-_\s]\d|\bBACKEND\b|\bFRONTEND\b/.test(text)) return 'IT'
+  return null
+}
+
 function fileIconName(fileName: string, contentType?: string): string {
   const lower = fileName.toLowerCase()
   const mime = (contentType ?? '').toLowerCase()
@@ -61,6 +78,22 @@ function fileIconName(fileName: string, contentType?: string): string {
   if (lower.endsWith('.pdf') || mime === 'application/pdf') return 'picture_as_pdf'
   if (mime.startsWith('image/') || /\.(png|jpe?g|webp)$/.test(lower)) return 'image'
   return 'description'
+}
+
+function fileCardVariant(fileName: string, contentType?: string): string {
+  const lower = fileName.toLowerCase()
+  const mime = (contentType ?? '').toLowerCase()
+  if (lower.endsWith('.pdf') || mime === 'application/pdf') return 'ui-file-card--pdf'
+  if (lower.endsWith('.zip') || lower.endsWith('.rar') || mime.includes('zip')) return 'ui-file-card--zip'
+  return 'ui-file-card--doc'
+}
+
+function fileTileKind(fileName: string, contentType?: string): 'pdf' | 'archive' | 'doc' {
+  const lower = fileName.toLowerCase()
+  const mime = (contentType ?? '').toLowerCase()
+  if (lower.endsWith('.pdf') || mime === 'application/pdf') return 'pdf'
+  if (lower.endsWith('.zip') || lower.endsWith('.rar') || mime.includes('zip')) return 'archive'
+  return 'doc'
 }
 
 function getBundleBadgeLabel(file: ProjectFile): string | null {
@@ -99,6 +132,7 @@ export function ReportEvidenceBundlePanel({
   editable,
   disabled = false,
   routeBase,
+  attachmentCount,
   onAttachmentsCountChange,
   onMeetingMinutesCountChange,
   onDocumentAnnotationsChange,
@@ -109,12 +143,14 @@ export function ReportEvidenceBundlePanel({
   editable: boolean
   disabled?: boolean
   routeBase?: string
+  attachmentCount?: number
   onAttachmentsCountChange?: (count: number) => void
   onMeetingMinutesCountChange?: (count: number) => void
   onDocumentAnnotationsChange?: (items: ReportFileAnnotationItem[]) => void
   externalOpenRequest?: { fileId: number; annotationId?: number | null; seq: number } | null
 }) {
   const [loading, setLoading] = useState(true)
+  const [hasLoadedEvidence, setHasLoadedEvidence] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [attachedFiles, setAttachedFiles] = useState<ProjectFile[]>([])
   const [candidates, setCandidates] = useState<ProgressReportEvidenceCandidate[]>([])
@@ -125,6 +161,7 @@ export function ReportEvidenceBundlePanel({
   const [includeSummary, setIncludeSummary] = useState(true)
   const [replaceOldBundle, setReplaceOldBundle] = useState(true)
   const [working, setWorking] = useState(false)
+  const [downloadingFileId, setDownloadingFileId] = useState<number | null>(null)
   const [statusMessage, setStatusMessage] = useState('')
   const [warnings, setWarnings] = useState<string[]>([])
   const [actionError, setActionError] = useState('')
@@ -202,6 +239,7 @@ export function ReportEvidenceBundlePanel({
       setAttachedFiles(files)
       setCandidates(cands)
       setMeetingMinutes(minutes)
+      setHasLoadedEvidence(true)
       onAttachmentsCountChange?.(files.length)
       const activePeriodMinutesCount = editable
         ? minutes.filter(m => m.inReportWindow || m.includedInBundle).length
@@ -233,6 +271,10 @@ export function ReportEvidenceBundlePanel({
       if (!signal?.aborted) setLoading(false)
     }
   }, [report.id, editable, onAttachmentsCountChange, onMeetingMinutesCountChange])
+
+  useEffect(() => {
+    setHasLoadedEvidence(false)
+  }, [report.id])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -346,11 +388,14 @@ export function ReportEvidenceBundlePanel({
   }
 
   const handleDownload = async (file: ProjectFile) => {
+    setDownloadingFileId(file.id)
     setActionError('')
     try {
       await saveProjectFile(file)
     } catch (reason) {
       setActionError(humanizeHttpError(reason, 'Chưa tải xuống được tệp đính kèm.'))
+    } finally {
+      setDownloadingFileId(null)
     }
   }
 
@@ -366,12 +411,14 @@ export function ReportEvidenceBundlePanel({
     }
   }
 
+  const fallbackAttachmentCount = attachmentCount ?? report.attachmentCount ?? 0
+  const displayedAttachmentCount = hasLoadedEvidence ? attachedFiles.length : fallbackAttachmentCount
   const periodRange = `${formatReportDate(report.periodStart)} – ${formatReportDate(report.periodEnd)}`
 
   return (
     <section
       id="report-evidence-section"
-      className="report-panel report-evidence-panel"
+      className="ui-tactile-card report-panel report-evidence-panel"
       aria-labelledby="report-evidence-heading"
     >
       <div className="report-section-heading report-evidence-head">
@@ -394,8 +441,10 @@ export function ReportEvidenceBundlePanel({
               {editable ? inWindowMinutes.length : meetingMinutes.length} biên bản họp
             </span>
           )}
-          <span className={`report-evidence-count ${attachedFiles.length > 0 ? 'has-files' : ''}`}>
-            {attachedFiles.length} tệp đính kèm
+          <span className={`report-evidence-count ${displayedAttachmentCount > 0 ? 'has-files' : ''}`}>
+            {loading && !hasLoadedEvidence && displayedAttachmentCount === 0
+              ? 'Đang kiểm tra tệp…'
+              : `${displayedAttachmentCount} tệp đính kèm`}
           </span>
         </div>
       </div>
@@ -409,11 +458,28 @@ export function ReportEvidenceBundlePanel({
       {actionError && <p role="alert" className="report-notice report-notice--error report-evidence-alert">{actionError}</p>}
 
       {loading ? (
-        <p className="report-help">Đang tải danh sách minh chứng của báo cáo…</p>
+        <div role="status" aria-busy="true" className="space-y-2.5 py-1">
+          <p className="report-help">
+            {fallbackAttachmentCount > 0
+              ? `Đang tải danh sách minh chứng của báo cáo (${fallbackAttachmentCount} tệp đính kèm)…`
+              : 'Đang tải danh sách minh chứng của báo cáo…'}
+          </p>
+          <div className="space-y-2" aria-hidden="true">
+            <div className="h-12 w-full animate-pulse rounded-lg border border-hairline bg-canvas" />
+            {fallbackAttachmentCount > 1 && (
+              <div className="h-12 w-full animate-pulse rounded-lg border border-hairline bg-canvas" />
+            )}
+          </div>
+        </div>
       ) : loadError ? (
         <div className="report-evidence-error-row">
-          <p role="alert" className="report-validation">{loadError}</p>
-          <button type="button" className="report-button report-button--secondary" onClick={() => void loadEvidence()}>
+          <p role="alert" className="report-validation">
+            {loadError}
+            {!hasLoadedEvidence && fallbackAttachmentCount > 0
+              ? ` (Báo cáo hiện ghi nhận ${fallbackAttachmentCount} tệp đính kèm.)`
+              : ''}
+          </p>
+          <button type="button" className="report-button report-button--secondary min-h-10" onClick={() => void loadEvidence()}>
             Thử tải lại
           </button>
         </div>
@@ -441,10 +507,12 @@ export function ReportEvidenceBundlePanel({
                   const verifiedAnnCount = annSummary?.verifiedCount ?? 0
                   const draftAnnCount = annSummary?.draftCount ?? 0
                   return (
-                    <li key={file.id} className={`report-evidence-file-card ${bundleBadge ? 'is-bundle' : ''}`}>
+                    <li key={file.id} className={`ui-file-card ${fileCardVariant(file.fileName, file.contentType)} report-evidence-file-card ${bundleBadge ? 'is-bundle' : ''}`}>
                       <div className="report-evidence-file-main">
-                        <span className="report-evidence-file-icon material-symbols-outlined" aria-hidden="true">
-                          {fileIconName(file.fileName, file.contentType)}
+                        <span className="ui-file-tile" data-kind={fileTileKind(file.fileName, file.contentType)} aria-hidden="true">
+                          <span className="material-symbols-outlined">
+                            {fileIconName(file.fileName, file.contentType)}
+                          </span>
                         </span>
                         <div className="min-w-0">
                           <div className="report-evidence-file-title-row">
@@ -501,10 +569,12 @@ export function ReportEvidenceBundlePanel({
                           </small>
                         </div>
                       </div>
-                      <div className="report-evidence-file-actions">
-                        <button
-                          type="button"
-                          className="report-button report-button--secondary report-evidence-btn-sm"
+                      <div className="report-evidence-file-actions ui-icon-group">
+                        <IconActionButton
+                          icon={openAnnCount > 0 ? 'chat_bubble' : 'visibility'}
+                          label={openAnnCount > 0 ? 'Xem góp ý' : 'Xem trước'}
+                          tone={openAnnCount > 0 ? 'warning' : 'primary'}
+                          badgeCount={openAnnCount > 0 ? openAnnCount : undefined}
                           onClick={() => setPreviewTarget({
                             id: file.id,
                             fileName: file.fileName,
@@ -512,29 +582,22 @@ export function ReportEvidenceBundlePanel({
                             contentType: file.contentType,
                             initialAnnotationId: annSummary?.firstOpenAnnotationId ?? annSummary?.firstAnnotationId ?? null,
                           })}
-                        >
-                          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">visibility</span>
-                          <span>{openAnnCount > 0 ? 'Xem góp ý' : 'Xem trước'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="report-button report-button--secondary report-evidence-btn-sm"
+                        />
+                        <IconActionButton
+                          icon="download"
+                          label="Tải xuống"
+                          loading={downloadingFileId === file.id}
+                          disabled={downloadingFileId !== null && downloadingFileId !== file.id}
                           onClick={() => void handleDownload(file)}
-                        >
-                          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
-                          <span>Tải xuống</span>
-                        </button>
+                        />
                         {editable && file.canDelete && (
-                          <button
-                            type="button"
-                            className="report-button report-button--secondary report-evidence-btn-sm report-evidence-btn-danger"
+                          <IconActionButton
+                            icon="delete_outline"
+                            label={`Xóa tệp ${file.fileName}`}
+                            tone="danger"
                             disabled={working || disabled}
-                            aria-label={`Xóa tệp ${file.fileName}`}
                             onClick={() => void handleDeleteFile(file)}
-                          >
-                            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">delete</span>
-                            <span>Gỡ</span>
-                          </button>
+                          />
                         )}
                       </div>
                     </li>
@@ -556,10 +619,10 @@ export function ReportEvidenceBundlePanel({
               </div>
               <ul className="report-evidence-file-list" aria-label="Biên bản cuộc họp trong kỳ báo cáo">
                 {meetingMinutes.map(minutes => (
-                  <li key={minutes.meetingId} className="report-evidence-file-card is-minutes">
+                  <li key={minutes.meetingId} className="ui-file-card ui-file-card--doc report-evidence-file-card is-minutes">
                     <div className="report-evidence-file-main">
-                      <span className="report-evidence-file-icon report-evidence-file-icon--minutes material-symbols-outlined" aria-hidden="true">
-                        assignment
+                      <span className="ui-file-tile" aria-hidden="true">
+                        <span className="material-symbols-outlined">assignment</span>
                       </span>
                       <div className="min-w-0">
                         <div className="report-evidence-file-title-row">
@@ -576,31 +639,24 @@ export function ReportEvidenceBundlePanel({
                         )}
                       </div>
                     </div>
-                    <div className="report-evidence-file-actions">
-                      <button
-                        type="button"
-                        className="report-button report-button--secondary report-evidence-btn-sm"
+                    <div className="report-evidence-file-actions ui-icon-group">
+                      <IconActionButton
+                        icon="visibility"
+                        label="Xem biên bản"
+                        tone="primary"
                         onClick={() => setPreviewMinutes(minutes)}
-                      >
-                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">visibility</span>
-                        <span>Xem biên bản</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="report-button report-button--secondary report-evidence-btn-sm"
+                      />
+                      <IconActionButton
+                        icon="download"
+                        label="Tải biên bản (.txt)"
                         onClick={() => downloadMinutesTextFile(minutes)}
-                      >
-                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
-                        <span>Tải (.txt)</span>
-                      </button>
+                      />
                       {routeBase && (
-                        <Link
+                        <IconActionButton
+                          icon="open_in_new"
+                          label="Mở cuộc họp"
                           to={`${routeBase}/meetings/${minutes.meetingId}`}
-                          className="report-button report-button--secondary report-evidence-btn-sm"
-                        >
-                          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">open_in_new</span>
-                          <span>Mở cuộc họp</span>
-                        </Link>
+                        />
                       )}
                     </div>
                   </li>
@@ -951,15 +1007,13 @@ function MeetingMinutesRow({
           )}
         </span>
       </label>
-      <button
-        type="button"
-        className="report-evidence-preview-icon"
-        aria-label={`Xem biên bản ${minutes.title}`}
-        title="Xem đầy đủ biên bản cuộc họp"
+      <IconActionButton
+        icon="visibility"
+        label={`Xem biên bản ${minutes.title}`}
+        tone="primary"
+        size="sm"
         onClick={onPreview}
-      >
-        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>
-      </button>
+      />
     </li>
   )
 }
@@ -977,6 +1031,7 @@ function CandidateRow({
   onToggle: () => void
   onPreview: () => void
 }) {
+  const disciplineBadge = candidate.sourceType === 'TASK' ? detectCandidateDisciplineBadge(candidate) : null
   return (
     <li className={`report-evidence-candidate ${checked ? 'is-selected' : ''}`}>
       <label className="report-evidence-candidate-label">
@@ -986,6 +1041,19 @@ function CandidateRow({
             <span className={`report-evidence-src-pill src-${candidate.sourceType.toLowerCase()}`}>
               {sourceTypeLabel(candidate.sourceType)}
             </span>
+            {disciplineBadge && (
+              <span
+                className={`rounded border px-1.5 py-0.5 font-mono text-xs font-bold ${
+                  disciplineBadge === 'MKT'
+                    ? 'border-hairline bg-tag-mkt-bg text-tag-mkt'
+                    : disciplineBadge === 'INT'
+                      ? 'border-status-warning-border bg-status-warning-bg text-status-warning-text'
+                      : 'border-hairline bg-tag-se-bg text-tag-se'
+                }`}
+              >
+                {disciplineBadge}
+              </span>
+            )}
             {candidate.inReportWindow && <span className="report-evidence-window-pill">Trong tuần</span>}
             <strong className="truncate">{candidate.fileName}</strong>
           </span>
@@ -995,15 +1063,13 @@ function CandidateRow({
           </small>
         </span>
       </label>
-      <button
-        type="button"
-        className="report-evidence-preview-icon"
-        aria-label={`Xem trước ${candidate.fileName}`}
-        title="Xem trước tệp"
+      <IconActionButton
+        icon="visibility"
+        label={`Xem trước ${candidate.fileName}`}
+        tone="primary"
+        size="sm"
         onClick={onPreview}
-      >
-        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>
-      </button>
+      />
     </li>
   )
 }

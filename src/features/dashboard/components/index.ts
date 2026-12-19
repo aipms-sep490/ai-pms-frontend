@@ -1,3 +1,6 @@
 export { DashboardMetrics } from './DashboardMetrics'
 export { MilestoneTimeline } from './MilestoneTimeline'
-export { StudentJourneyHero } from './StudentJourneyHero'
+export { StudentJourneyHero, type HeroKpiMetrics, type Journey15WeekStep, type StudentJourneyHeroProps } from './StudentJourneyHero'
+export { TodayScheduleReadinessCard, type TodayScheduleReadinessCardProps } from './TodayScheduleReadinessCard'
+export { ContributionFourWeekChart, type ContributionFourWeekChartProps, type ContributionMajorRef } from './ContributionFourWeekChart'
+export { RecentProjectFilesStrip, type RecentProjectFilesStripProps } from './RecentProjectFilesStrip'

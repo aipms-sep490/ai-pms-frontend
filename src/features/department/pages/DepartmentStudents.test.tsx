@@ -196,6 +196,21 @@ describe('DepartmentStudentsPage', () => {
     expect(await screen.findByText(/Đã xuất danh sách sinh viên Khoa/)).toBeTruthy()
     expect(mocks.exportDepartmentStudents).toHaveBeenCalledOnce()
   })
+
+  it('opens StudentImportDialog locked to the department scope from /department/students (T05)', async () => {
+    render(
+      <MemoryRouter initialEntries={['/department/students']}>
+        <DepartmentStudentsPage />
+      </MemoryRouter>,
+    )
+
+    await screen.findByText('Nguyễn Minh Quân')
+    fireEvent.click(screen.getByRole('button', { name: /Nhập tài khoản SV/ }))
+    expect(await screen.findByRole('heading', { name: 'Nhập tài khoản sinh viên từ Excel' })).toBeTruthy()
+    const deptSelect = screen.getByLabelText('Bộ môn') as HTMLSelectElement
+    await waitFor(() => expect(deptSelect.value).toBe('2'))
+    expect(deptSelect.disabled).toBe(true)
+  })
 })
 
 describe('DepartmentStudentDetailPage', () => {
@@ -362,5 +377,14 @@ describe('AcademicProfileSummary student self-update and lock', () => {
     render(<AcademicProfileSummary />)
     expect(await screen.findByText(/đã được Khoa xác minh và khóa tự chỉnh sửa/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Cập nhật lớp & chuyên ngành hẹp' })).toBeNull()
+  })
+
+  it.each([['LECTURER'], ['DEPARTMENT_STAFF'], ['ADMIN']])('does not invoke getMyAcademicProfile() for non-student role %s (T07 zero 404)', (role) => {
+    mocks.useAuthSession.mockReturnValue({
+      session: { accessToken: 'tok', user: { id: 99, roles: [role] } },
+    })
+    const { container } = render(<AcademicProfileSummary />)
+    expect(mocks.getMyAcademicProfile).not.toHaveBeenCalled()
+    expect(container.innerHTML).toBe('')
   })
 })

@@ -152,10 +152,10 @@ describe('Review Gate fixes regression (Bugs 1-5)', () => {
     render(<StudentReviewTimeline timeline={timeline} isLeader={false} onSubmitRevision={vi.fn()} />)
 
     // Partial approval progress shown for 1/2
-    expect(screen.getByText('1/2 phản biện đã chấp thuận')).toBeTruthy()
-    expect(screen.getByText('Đang chờ phản biện còn lại')).toBeTruthy()
+    expect(screen.getByText('1/2 đã duyệt')).toBeTruthy()
+    expect(screen.getByText('Chờ phản biện còn lại')).toBeTruthy()
     // Full approval progress shown for 2/2 and BOTH comments rendered
-    expect(screen.getByText('✓ Chấp thuận (2/2)')).toBeTruthy()
+    expect(screen.getByText('Chấp thuận (2/2)')).toBeTruthy()
     expect(screen.getByText('Nhận xét của phản biện 1')).toBeTruthy()
     expect(screen.getByText('Nhận xét của phản biện 2')).toBeTruthy()
   })
@@ -213,15 +213,14 @@ describe('Review Gate fixes regression (Bugs 1-5)', () => {
       />,
     )
 
-    // On PLANNED gate: awaiting package freeze warning + disabled verify & decision buttons
+    // On PLANNED gate: awaiting package freeze warning + clean read-only state (no disabled grading buttons)
     expect(screen.getByText(/chưa bấm/)).toBeTruthy()
-    expect((screen.getByRole('button', { name: '✓ Duyệt đạt' }) as HTMLButtonElement).disabled).toBe(true)
-    expect((screen.getByRole('button', { name: 'Xác nhận Đạt Chặng' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByRole('button', { name: '✓ Duyệt đạt' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Xác nhận Đạt Chặng' })).toBeNull()
 
-    // Switch to DECIDED history item -> displays saved reviewerNotes
+    // Switch to DECIDED history item -> displays saved reviewerNotes cleanly as read-only text
     fireEvent.click(screen.getByText('Đồ án đã chấm G1'))
-    const notesBox = screen.getByDisplayValue('Biên bản chấm G1 đã thông qua đầy đủ tiêu chí.')
-    expect(notesBox).toBeTruthy()
+    expect(screen.getByText('Biên bản chấm G1 đã thông qua đầy đủ tiêu chí.')).toBeTruthy()
   })
 
   it('Bug 6 & 7: StudentReviewTimeline locks submit button with green submitted banner in IN_REVIEW, hides misleading EVIDENCE_REQUIRED blockers, and unlocks on REVISION_REQUIRED', () => {
@@ -290,7 +289,7 @@ describe('Review Gate fixes regression (Bugs 1-5)', () => {
     // Green confirmation banner shown with round number and progress chip
     expect(screen.getByRole('status')).toBeTruthy()
     expect(screen.getByText(/Đã gửi gói hồ sơ thẩm định Vòng 1 — đang chờ Hội đồng Phản biện duyệt/)).toBeTruthy()
-    expect(screen.getByText('0/1 minh chứng bắt buộc đã duyệt')).toBeTruthy()
+    expect(screen.getByText('0/1 bắt buộc đạt')).toBeTruthy()
 
     // Submit button is locked/replaced so student cannot spam Round 2/3
     expect(screen.queryByRole('button', { name: /Gửi hồ sơ thẩm định/ })).toBeNull()

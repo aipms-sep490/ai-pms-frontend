@@ -116,7 +116,7 @@ export function AiSuiteCardShell({
           )}
           {children}
           <p className="mt-3 rounded-lg border border-hairline bg-canvas px-3 py-1.5 text-xs text-ink-muted">
-            Lưu ý: Nội dung AI chỉ mang tính tham khảo học thuật, không thay thế quyết định chuyên môn hay điểm số chính thức.
+            Lưu ý: Nội dung AI chỉ mang tính tham khảo học thuật, không thay thế quyết định chuyên môn của Giảng viên hướng dẫn.
           </p>
           {meta && (
             <footer className="ais-meta-footer">
@@ -124,7 +124,7 @@ export function AiSuiteCardShell({
                 Nguồn: <strong>{meta.modelVersion ?? 'AI-PMS Copilot'}</strong>
                 {meta.createdByName ? ` · bởi ${meta.createdByName}` : ''}
                 {meta.generatedAt ? ` · ${formatVnTime(meta.generatedAt)}` : ''}
-                {(meta.status === 'FALLBACK' || meta.isSimulatedFallback) ? ' · (Chế độ dự phòng cục bộ — không gọi LLM)' : ''}
+                {(meta.status === 'FALLBACK' || meta.isSimulatedFallback) ? ' · (Chế độ dự phòng cục bộ — không gọi mô hình trực tuyến)' : ''}
               </span>
               {markdownText && (
                 <button type="button" className="ais-btn" style={{ minHeight: '1.9rem', padding: '0.2rem 0.65rem' }} onClick={() => void handleCopy()}>

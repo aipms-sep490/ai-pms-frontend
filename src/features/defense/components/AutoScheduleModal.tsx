@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useState } from 'react'
+import { DatePicker } from '../../../components/ui/DatePicker'
 import { Modal } from '../../../components/ui/Modal'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import { applyAutoSchedule, previewAutoSchedule, type AutoSchedulePreviewDto } from '../defense-api'
@@ -55,6 +56,10 @@ export const AutoScheduleModal: React.FC<AutoScheduleModalProps> = ({
     }
     if (!startDate || !endDate || endDate < startDate) {
       setError('Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.')
+      return
+    }
+    if (startDate < plusDaysIso(0)) {
+      setError('Ngày bắt đầu đợt bảo vệ không được nằm trong quá khứ.')
       return
     }
     if (selectedRoomIds.length === 0) {
@@ -118,22 +123,26 @@ export const AutoScheduleModal: React.FC<AutoScheduleModalProps> = ({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor={startDateId} className="font-semibold text-ink">Ngày bắt đầu đợt bảo vệ</label>
-              <input
+              <DatePicker
                 id={startDateId}
-                type="date"
+                disablePast
+                delegatePastValidation
                 value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="mt-1 block min-h-11 w-full rounded-lg border border-hairline bg-card px-3 py-2 text-xs text-ink"
+                max={endDate || undefined}
+                onChange={setStartDate}
+                className="mt-1"
               />
             </div>
             <div>
               <label htmlFor={endDateId} className="font-semibold text-ink">Ngày kết thúc</label>
-              <input
+              <DatePicker
                 id={endDateId}
-                type="date"
+                disablePast
+                delegatePastValidation
                 value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="mt-1 block min-h-11 w-full rounded-lg border border-hairline bg-card px-3 py-2 text-xs text-ink"
+                min={startDate || undefined}
+                onChange={setEndDate}
+                className="mt-1"
               />
             </div>
           </div>
@@ -141,7 +150,7 @@ export const AutoScheduleModal: React.FC<AutoScheduleModalProps> = ({
           <div className="rounded-xl border border-primary/20 bg-primary-subtle/30 p-3 text-xs leading-relaxed text-primary">
             <span className="inline-flex items-center gap-1.5 font-bold">
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">schedule</span>
-              <span>Khung ca bảo vệ (POL-06):</span>
+              <span>Khung ca bảo vệ tiêu chuẩn:</span>
             </span>
             <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-ink-soft">
               <li><strong>Đơn ngành (45 phút / ca):</strong> 8 ca/ngày (nghỉ 15 phút giữa mỗi cặp ca Sáng/Chiều).</li>

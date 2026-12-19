@@ -7,13 +7,13 @@ afterEach(() => { cleanup() })
 describe('HealthPulseBadge (TK-W2-13)', () => {
   it('renders GREEN, YELLOW, RED, and INSUFFICIENT_DATA from healthPulseStatus', () => {
     const { rerender } = render(<HealthPulseBadge healthPulseStatus="GREEN" />)
-    expect(screen.getByText('Sức khỏe: Ổn định (Thấp)')).toBeTruthy()
+    expect(screen.getByText('Sức khỏe: Ổn định')).toBeTruthy()
 
     rerender(<HealthPulseBadge healthPulseStatus="YELLOW" />)
-    expect(screen.getByText('Sức khỏe: Cần theo dõi (Trung bình)')).toBeTruthy()
+    expect(screen.getByText('Sức khỏe: Cần theo dõi')).toBeTruthy()
 
     rerender(<HealthPulseBadge healthPulseStatus="RED" />)
-    expect(screen.getByText('Sức khỏe: Nguy cơ cao (Cao)')).toBeTruthy()
+    expect(screen.getByText('Sức khỏe: Nguy cơ cao')).toBeTruthy()
 
     rerender(<HealthPulseBadge healthPulseStatus="INSUFFICIENT_DATA" />)
     expect(screen.getByText('Sức khỏe: Chưa đủ dữ liệu')).toBeTruthy()
@@ -32,11 +32,11 @@ describe('HealthPulseBadge (TK-W2-13)', () => {
         }}
       />,
     )
-    const badge = screen.getByText('Sức khỏe: Nguy cơ cao (Cao)')
+    const badge = screen.getByText('Sức khỏe: Nguy cơ cao')
     const wrapper = badge.closest('span[title]')
-    expect(wrapper?.getAttribute('title')).toContain('Minh chứng Gate READY: 60% (5 bắt buộc)')
-    expect(wrapper?.getAttribute('title')).toContain('Task BLOCKED > 48h: 2')
+    expect(wrapper?.getAttribute('title')).toContain('Minh chứng Chặng sẵn sàng: 60% (5 bắt buộc)')
+    expect(wrapper?.getAttribute('title')).toContain('Công việc vướng mắc > 48 giờ: 2')
     expect(wrapper?.getAttribute('title')).toContain('Báo cáo tuần (14 ngày): 0')
-    expect(wrapper?.getAttribute('title')).toContain('Cân bằng IT/MKT: 0.25')
+    expect(wrapper?.getAttribute('title')).toContain('Cân bằng CNTT/Marketing: 0.25')
   })
 })

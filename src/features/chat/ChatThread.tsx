@@ -22,6 +22,10 @@ import { attachmentError, canSubmitMessage, formatBytes, MAX_ATTACHMENTS_PER_MES
 import { chatConnectionLabel } from './chat-events'
 import { env } from '../../app/config/env'
 import { Modal } from '../../components/ui/Modal'
+import { ExecutionAccessContext } from '../execution/context/ExecutionAccessContext'
+import { resolveProjectRouteBase, resolveProjectTaskDetailUrl } from '../execution/utils/project-route-resolver'
+import { loadOwnSupervisorAssignments } from '../supervisors/utils/loadOwnSupervisorAssignments'
+import type { SupervisorAssignmentDto } from '../../types/backend'
 
 const initials = (name: string) => name.trim().split(/\s+/).slice(-2).map(part => part[0]?.toUpperCase() ?? '').join('') || '?'
 
@@ -40,6 +44,9 @@ export function ChatThread({ id, userId, active = true }: { id: string; userId: 
   const navigate = useNavigate()
   const location = useLocation()
   const auth = useContext(AuthSessionContext)
+  const execution = useContext(ExecutionAccessContext)
+  const [lecturerAssignments, setLecturerAssignments] = useState<SupervisorAssignmentDto[]>([])
+  const [lecturerScopeLoadedFor, setLecturerScopeLoadedFor] = useState<number | null>(null)
   const { connection, state, revision, refresh, acknowledgeRead, changedConversations } = useChat()
   const [room, setRoom] = useState<ChatConversation | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -367,21 +374,57 @@ export function ChatThread({ id, userId, active = true }: { id: string; userId: 
       window.setTimeout(() => setCopiedSummary(false), 1800)
     } catch { /* ignore */ }
   }
-  const projectRouteBase = (projectId?: number) => {
-    const supervisor = location.pathname.match(/^\/supervisor\/projects\/\d+/)
-    const mentor = location.pathname.match(/^\/mentor\/projects\/\d+\/majors\/\d+/)
-    if (supervisor) return supervisor[0]
-    if (mentor) return mentor[0]
-    const roles = auth?.session?.user.roles ?? []
-    if (projectId && roles.includes('LECTURER') && !roles.includes('STUDENT')) {
-      return `/supervisor/projects/${projectId}`
-    }
-    return '/project'
-  }
+  const roomProjectId = room?.projectId ? Number(room.projectId) : null
+  const sessionRoles = auth?.session?.user?.roles ?? []
+  const isPureLecturer =
+    sessionRoles.some(r => r.toUpperCase() === 'LECTURER') &&
+    !sessionRoles.some(r => r.toUpperCase() === 'STUDENT')
+
+  useEffect(() => {
+    if (!isPureLecturer || !roomProjectId || !Number.isSafeInteger(roomProjectId) || roomProjectId <= 0) return
+    if (execution?.routeBase) return
+    if (/^\/(?:supervisor|mentor)\/projects\/\d+/.test(location.pathname)) return
+    let activeLoad = true
+    void loadOwnSupervisorAssignments({ status: 'ACTIVE' })
+      .then((items) => {
+        if (activeLoad) {
+          setLecturerAssignments(items)
+          setLecturerScopeLoadedFor(roomProjectId)
+        }
+      })
+      .catch(() => {
+        /* fallback handled by SupervisorExecutionRoute Smart Guard */
+      })
+    return () => { activeLoad = false }
+  }, [execution?.routeBase, isPureLecturer, location.pathname, roomProjectId])
+
+  const projectRouteBase = (projectId?: number) =>
+    resolveProjectRouteBase({
+      projectId,
+      pathname: location.pathname,
+      executionRouteBase: execution?.routeBase,
+      roles: sessionRoles,
+      assignments: lecturerAssignments,
+    })
+  const lecturerScopeResolved =
+    !isPureLecturer ||
+    Boolean(execution?.routeBase) ||
+    /^\/(?:supervisor|mentor)\/projects\/\d+/.test(location.pathname) ||
+    lecturerScopeLoadedFor === roomProjectId
+  const resolvedBase = projectRouteBase(roomProjectId ?? undefined)
+  const isMentorScope = resolvedBase.startsWith('/mentor/')
+  const canCreateTaskDraft =
+    !!room?.projectId &&
+    !location.pathname.startsWith('/department/') &&
+    lecturerScopeResolved &&
+    !isMentorScope
+  const canCreateMeetingDraft = canCreateTaskDraft
   const handleActionItem = (item: ChatAiSummary['actionItems'][number]) => {
     const projectId = Number(room?.projectId)
     if (!Number.isSafeInteger(projectId) || projectId <= 0) return
-    navigate(`${projectRouteBase(projectId)}/tasks`, { state: { assistantDraft: {
+    const base = projectRouteBase(projectId)
+    if (base.startsWith('/mentor/')) return
+    navigate(`${base}/tasks`, { state: { assistantDraft: {
       projectId, kind: 'TASK', title: item.title,
       description: 'Bản nháp được trích từ cuộc trò chuyện. Kiểm tra lại trước khi lưu.',
       task: { dueAt: item.dueAt ?? null, priority: null, milestoneTitle: '', assigneeNames: item.ownerName ? [item.ownerName] : [], primaryMajorName: '' },
@@ -390,12 +433,13 @@ export function ChatThread({ id, userId, active = true }: { id: string; userId: 
   const handleSuggestedMeeting = (meeting: ChatAiSuggestedMeeting) => {
     const projectId = Number(room?.projectId)
     if (!Number.isSafeInteger(projectId) || projectId <= 0) return
-    navigate(`${projectRouteBase(projectId)}/meetings/new`, { state: { assistantDraft: {
+    const base = projectRouteBase(projectId)
+    if (base.startsWith('/mentor/')) return
+    navigate(`${base}/meetings/new`, { state: { assistantDraft: {
       projectId, kind: 'MEETING', title: meeting.title,
       description: [meeting.description, meeting.suggestedTimeNote ? `Ghi chú thời gian từ chat: ${meeting.suggestedTimeNote}` : ''].filter(Boolean).join('\n'),
     } } })
   }
-  const canCreateTaskDraft = !!room?.projectId && !location.pathname.startsWith('/department/')
   const openSourceMessage = (messageId: string) => {
     const target = [...(view.current?.querySelectorAll<HTMLElement>('[data-message-id]') ?? [])].find(element => element.dataset.messageId === messageId)
     if (target) { target.scrollIntoView({ block: 'center', behavior: 'smooth' }); target.focus() }
@@ -496,14 +540,14 @@ export function ChatThread({ id, userId, active = true }: { id: string; userId: 
               {!!aiSummary.actionItems.length && <div className="chat-ai-block"><h3>Việc cần làm</h3><ul>{aiSummary.actionItems.map((item, i) => <li key={i}><strong>{item.title}</strong>{item.ownerName ? ` · ${item.ownerName}` : ''}{item.dueAt ? ` · hạn ${new Intl.DateTimeFormat('vi-VN').format(new Date(item.dueAt))}` : ''}<span className="chat-ai-action-links">{item.sourceMessageId && <button type="button" className="chat-ai-action-button" onClick={() => openSourceMessage(item.sourceMessageId!)}>Xem tin gốc</button>}{canCreateTaskDraft && <button type="button" className="chat-ai-action-button" onClick={() => handleActionItem(item)}>Dùng làm bản nháp</button>}</span></li>)}</ul></div>}
               {aiSummary.suggestedMeeting && <div className="chat-ai-meeting-card">
                 <div><strong>Gợi ý lịch họp: {aiSummary.suggestedMeeting.title}</strong>{aiSummary.suggestedMeeting.suggestedTimeNote && <small>{aiSummary.suggestedMeeting.suggestedTimeNote}</small>}{aiSummary.suggestedMeeting.description && <p>{aiSummary.suggestedMeeting.description}</p>}</div>
-                <span className="chat-ai-action-links">{aiSummary.suggestedMeeting.sourceMessageId && <button type="button" className="chat-ai-action-button" onClick={() => openSourceMessage(aiSummary.suggestedMeeting!.sourceMessageId!)}>Xem tin gốc</button>}{canCreateTaskDraft && <button type="button" className="chat-ai-action-button" onClick={() => handleSuggestedMeeting(aiSummary.suggestedMeeting!)}>Mở tạo lịch họp</button>}</span>
+                <span className="chat-ai-action-links">{aiSummary.suggestedMeeting.sourceMessageId && <button type="button" className="chat-ai-action-button" onClick={() => openSourceMessage(aiSummary.suggestedMeeting!.sourceMessageId!)}>Xem tin gốc</button>}{canCreateMeetingDraft && <button type="button" className="chat-ai-action-button" onClick={() => handleSuggestedMeeting(aiSummary.suggestedMeeting!)}>Mở tạo lịch họp</button>}</span>
               </div>}
               <div className="chat-ai-footer-bar">
                 <button type="button" className="chat-ai-mini-btn" disabled={aiBusy} onClick={() => void summarizeChat(aiMessageCount)}>Phân tích lại</button>
                 <button type="button" className="chat-ai-mini-btn" onClick={() => void copySummaryText()}>{copiedSummary ? 'Đã sao chép' : 'Sao chép biên bản'}</button>
                 <button type="button" className="chat-ai-mini-btn" onClick={closeAiStudio}>Đóng</button>
               </div>
-              <small>Kết quả chỉ mang tính gợi ý. {aiSummary.generationStatus ? `Trạng thái: ${aiSummary.generationStatus === 'COMPLETED' ? 'Hoàn tất' : aiSummary.generationStatus}. ` : ''} {aiSummary.generatedAt ? `Phân tích lúc ${new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(aiSummary.generatedAt))}. ` : ''}Kiểm tra lại trước khi tạo công việc chính thức.</small>
+              <small>Kết quả chỉ mang tính gợi ý. {aiSummary.generationStatus ? `Trạng thái: ${aiSummary.generationStatus === 'COMPLETED' ? 'Hoàn tất' : aiSummary.generationStatus === 'FALLBACK' ? 'Chế độ dự phòng' : aiSummary.generationStatus === 'FAILED' ? 'Chưa hoàn tất' : aiSummary.generationStatus}. ` : ''} {aiSummary.generatedAt ? `Phân tích lúc ${new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(aiSummary.generatedAt))}. ` : ''}Kiểm tra lại trước khi tạo công việc chính thức.</small>
             </>}
             {!aiBusy && !aiSummary && <button type="button" className="chat-ai-primary-btn" onClick={() => void summarizeChat(aiMessageCount)}>Bắt đầu tóm tắt {aiMessageCount} tin gần nhất</button>}
           </div>
@@ -561,10 +605,14 @@ export function ChatThread({ id, userId, active = true }: { id: string; userId: 
               <ChatMessageLiveCards
                 links={message.links ?? []}
                 onOpenTask={taskId => {
-                  const isLecturer = auth?.session?.user?.roles?.some(r => r.toUpperCase() === 'LECTURER')
-                  const targetUrl = isLecturer && room?.projectId
-                    ? `/supervisor/projects/${room.projectId}/tasks?taskDetail=${taskId}`
-                    : `/project/tasks?taskDetail=${taskId}`
+                  const targetUrl = resolveProjectTaskDetailUrl({
+                    taskId,
+                    projectId: roomProjectId,
+                    pathname: location.pathname,
+                    executionRouteBase: execution?.routeBase,
+                    roles: sessionRoles,
+                    assignments: lecturerAssignments,
+                  })
                   navigate(targetUrl)
                 }}
                 onOpenDecisions={() => setDecisionsModalOpen(true)}

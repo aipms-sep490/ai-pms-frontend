@@ -40,6 +40,7 @@ export interface AttentionItem {
   icon?: string
   tone?: import('../../components/ui/status-badge-tone').BadgeTone
   severity?: 'HIGH' | 'NORMAL'
+  isWeeklyFocus?: boolean
 }
 
 /** Complete, empty, degraded and unsupported reads remain visibly distinct. */

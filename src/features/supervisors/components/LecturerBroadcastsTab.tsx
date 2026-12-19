@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../../components/ui/Button'
 import { InlineAlert } from '../../../components/ui/InlineAlert'
+import { Pagination } from '../../../components/ui/Pagination'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../../components/ui/Table'
+import { useClientPagination } from '../../../components/ui/useClientPagination'
 import { WorkspaceEmptyState } from '../../../components/ui/WorkspaceState'
 import {
   remindBroadcastTarget,
@@ -46,6 +48,7 @@ export function LecturerBroadcastsTab({
   const [revisionTarget, setRevisionTarget] = useState<{ broadcastId: number; target: SupervisorBroadcastTargetDto } | null>(null)
   const [revisionNote, setRevisionNote] = useState('')
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
+  const broadcastsPager = useClientPagination(broadcasts, 5)
 
   const handleVerify = async (
     broadcastId: number,
@@ -110,12 +113,12 @@ export function LecturerBroadcastsTab({
     <section className="space-y-4" aria-label="Bảng theo dõi mốc kiểm tra đã giao">
       {feedback && <InlineAlert tone={feedback.tone}>{feedback.text}</InlineAlert>}
 
-      {broadcasts.map(bc => {
+      {broadcastsPager.paginatedItems.map(bc => {
         const isHighlighted = highlightBroadcastId === bc.id
         return (
           <article
             key={bc.id}
-            className={`rounded-xl border bg-card p-4 shadow-xs space-y-3 ${isHighlighted ? 'border-primary ring-1 ring-primary/30' : 'border-hairline'}`}
+            className={`ui-tactile-card p-5 space-y-3 ${isHighlighted ? 'border-primary ring-1 ring-primary/30' : ''}`}
           >
             <header className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline pb-3">
               <div className="min-w-0 flex-1 space-y-1">
@@ -183,7 +186,8 @@ export function LecturerBroadcastsTab({
                         )}
                         {target.evidenceFileName && (
                           <div className="mt-1 inline-flex items-center gap-1 rounded bg-canvas px-2 py-0.5 font-mono text-xs text-ink-soft">
-                            📎 {target.evidenceFileName}
+                            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">attach_file</span>
+                            <span>{target.evidenceFileName}</span>
                           </div>
                         )}
                         {target.reviewerNote && (
@@ -259,6 +263,16 @@ export function LecturerBroadcastsTab({
           </article>
         )
       })}
+      {broadcastsPager.showPagination && (
+        <Pagination
+          page={broadcastsPager.page}
+          pages={broadcastsPager.pages}
+          total={broadcastsPager.total}
+          pageSize={broadcastsPager.pageSize}
+          onPage={broadcastsPager.setPage}
+          onPageSizeChange={broadcastsPager.setPageSize}
+        />
+      )}
     </section>
   )
 }

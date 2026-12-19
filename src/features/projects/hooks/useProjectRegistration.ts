@@ -120,7 +120,7 @@ export function classifyProjectError(reason: unknown): ProjectRegistrationError 
       if (code === 'ATTRIBUTION_LIMITS_REQUIRED') {
         return {
           kind: 'validation',
-          message: 'Đồ án có chuyên ngành Marketing (MKT_ONLY hoặc IT_MKT) bắt buộc khai báo trong ô "Giới hạn ghi nhận dữ liệu Marketing — POL-04" rồi bấm Lưu thay đổi trước khi nộp.',
+          message: 'Đồ án có chuyên ngành Marketing bắt buộc khai báo trong ô "Giới hạn ghi nhận dữ liệu Marketing" rồi bấm Lưu thay đổi trước khi nộp.',
         }
       }
       if (code === 'SUPERVISOR_NOT_CONFIRMED') {
@@ -132,7 +132,7 @@ export function classifyProjectError(reason: unknown): ProjectRegistrationError 
       if (code.startsWith('MENTOR_NOT_CONFIRMED')) {
         return {
           kind: 'validation',
-          message: 'Cần có thêm Mentor chuyên ngành chấp nhận lời mời cho các ngành chưa được GVHD chính kiêm nhiệm trước khi nộp đề cương.',
+          message: 'Cần có thêm Cố vấn chuyên ngành chấp nhận lời mời cho các ngành chưa được GVHD chính kiêm nhiệm trước khi nộp đề cương.',
         }
       }
       if (code === 'DUPLICATE_TOPIC_TITLE') {
@@ -269,7 +269,7 @@ export function useProjectRegistration({
         || targetScope?.mktAttributionLimitsNote?.trim(),
       )
       if (!hasAttribution) {
-        fields.mktAttributionLimits = 'Đồ án có chuyên ngành Marketing (POL-04) bắt buộc khai báo giới hạn ghi nhận dữ liệu và phạm vi đo lường trước khi nộp.'
+        fields.mktAttributionLimits = 'Đồ án có chuyên ngành Marketing bắt buộc khai báo giới hạn ghi nhận dữ liệu và phạm vi đo lường trước khi nộp.'
       }
     }
 
@@ -283,7 +283,7 @@ export function useProjectRegistration({
       )
       const hasScopeFlag = Boolean(targetScope?.hasIntegrationDeliverable)
       if (!hasSummary && !hasIntMarker && !hasScopeFlag) {
-        fields.integrationDeliverableSummary = 'Đồ án liên ngành CNTT × Marketing (POL-05) bắt buộc khai báo ít nhất 1 hạng mục tích hợp dùng chung (INT-*) trước khi nộp.'
+        fields.integrationDeliverableSummary = 'Đồ án liên ngành CNTT × Marketing bắt buộc khai báo ít nhất 1 hạng mục tích hợp dùng chung (INT-*) trước khi nộp.'
       }
     }
 
@@ -369,7 +369,7 @@ export function useProjectRegistration({
     if (Object.keys(complianceFields).length > 0) {
       setError({
         kind: 'validation',
-        message: 'Hãy hoàn thiện đầy đủ khai báo tuân thủ POL-04 / POL-05 trước khi nộp đề cương.',
+        message: 'Hãy hoàn thiện đầy đủ khai báo tích hợp liên ngành và giới hạn ghi nhận dữ liệu Marketing trước khi nộp đề cương.',
         fields: complianceFields,
       })
       return null

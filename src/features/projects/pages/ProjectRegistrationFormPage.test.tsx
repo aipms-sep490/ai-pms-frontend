@@ -355,8 +355,10 @@ describe('ProjectRegistrationFormPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Nộp đề cương' }))
 
       const summary = await screen.findByRole('alert')
-      expect(summary.textContent).toContain('Hạng mục tích hợp liên ngành IT × Marketing (POL-05)')
-      expect(summary.textContent).toContain('Giới hạn ghi nhận dữ liệu Marketing (POL-04)')
+      expect(summary.textContent).toContain('Hạng mục tích hợp liên ngành IT × Marketing')
+      expect(summary.textContent).toContain('Giới hạn ghi nhận dữ liệu Marketing')
+      expect(summary.textContent).not.toContain('POL-04')
+      expect(summary.textContent).not.toContain('POL-05')
       const intField = document.getElementById('project-integration-deliverable') as HTMLTextAreaElement
       const mktField = document.getElementById('project-mkt-attribution') as HTMLTextAreaElement
       expect(intField.getAttribute('aria-invalid')).toBe('true')

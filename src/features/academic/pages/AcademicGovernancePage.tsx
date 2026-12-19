@@ -1,10 +1,15 @@
 import { Modal as AppModal } from '../../../components/ui/Modal'
+import { DatePicker } from '../../../components/ui/DatePicker'
+import { DateTimePicker } from '../../../components/ui/DateTimePicker'
 import { FilterToolbar, type ActiveFilterChip } from '../../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { Pagination } from '../../../components/ui/Pagination'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { useActionConfirmation } from '../../../components/ui/useActionConfirmation'
 import { useClientPagination } from '../../../components/ui/useClientPagination'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
+import { SubnavButtonTabs } from '../../../components/ui/SubnavTabs'
+import { ExternalPortalsConfigSection } from '../../department/pages/DepartmentAcademicSetupPage'
 import { useContext, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { env } from '../../../app/config/env'
@@ -41,6 +46,7 @@ export function AcademicGovernancePage({ platformAdminOnly = false }: { platform
   const [periodTypeFilter, setPeriodTypeFilter] = useState<string>('ALL')
   const [selectedSemesterCode, setSelectedSemesterCode] = useState<string>('ALL')
   const [sortBy, setSortBy] = useState<GovernanceSort>('newest')
+  const [adminTab, setAdminTab] = useState<'semesters' | 'portals'>('semesters')
   const [editor, setEditor] = useState<Editor | null>(null)
   const [bulkCyclePeriod, setBulkCyclePeriod] = useState<ProjectPeriod | null>(null)
   const [operationError, setOperationError] = useState<AcademicError | null>(null)
@@ -121,7 +127,23 @@ export function AcademicGovernancePage({ platformAdminOnly = false }: { platform
     periodPager.setPage(1)
   }
 
-  return <WorkspacePage size="wide" className="governance-page" title={platformAdminOnly ? 'Học kỳ & Lịch năm học' : 'Học kỳ và kỳ đồ án'} description={platformAdminOnly ? 'Quản trị khung học kỳ và các mốc thời gian của kỳ đồ án theo từng đợt.' : 'Thiết lập thời gian đăng ký, thực hiện và bảo vệ cho từng học kỳ. Điều kiện về thành viên và ngành tham gia được quản lý trong chính sách của từng giai đoạn.'} action={<div className="governance-actions"><Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" onClick={governance.retry} />{governance.canManage && <Button icon="add" onClick={() => openEditor({ kind: 'semester' })}>Thêm học kỳ</Button>}{(governance.canManageProjectPeriods ?? governance.canManage) && <Button variant="secondary" icon="event_note" onClick={() => openEditor({ kind: 'period' })}>Thêm giai đoạn</Button>}</div>}>
+  return <WorkspacePage size="wide" className="governance-page" title={platformAdminOnly ? 'Học kỳ & Cổng FPTU' : 'Học kỳ và kỳ đồ án'} description={platformAdminOnly ? 'Quản trị khung học kỳ, mốc thời gian kỳ đồ án và đường dẫn Cổng FLM/EduNext/FAP mặc định toàn trường.' : 'Thiết lập thời gian đăng ký, thực hiện và bảo vệ cho từng học kỳ. Điều kiện về thành viên và ngành tham gia được quản lý trong chính sách của từng giai đoạn.'} action={<div className="governance-actions">{governance.canManage && (!platformAdminOnly || adminTab === 'semesters') && <Button icon="add" onClick={() => openEditor({ kind: 'semester' })}>Thêm học kỳ</Button>}{(governance.canManageProjectPeriods ?? governance.canManage) && (!platformAdminOnly || adminTab === 'semesters') && <Button variant="secondary" icon="event_note" onClick={() => openEditor({ kind: 'period' })}>Thêm giai đoạn</Button>}<IconActionButton bordered icon="refresh" label="Tải lại" onClick={governance.retry} /></div>}>
+    {platformAdminOnly && (
+      <div className="mb-5">
+        <SubnavButtonTabs
+          ariaLabel="Chuyển giữa Học kỳ và Cổng FPTU mặc định"
+          activeId={adminTab}
+          onChange={setAdminTab}
+          items={[
+            { id: 'semesters', label: 'Học kỳ & Lịch năm học', icon: 'calendar_month' },
+            { id: 'portals', label: 'Cổng FLM / EduNext / FAP (Toàn trường)', icon: 'school' },
+          ]}
+        />
+      </div>
+    )}
+    {platformAdminOnly && adminTab === 'portals' ? (
+      <ExternalPortalsConfigSection adminOrgDefaultMode />
+    ) : (<>
     <div className="mb-5">
       <StatTileRow
         tiles={[
@@ -307,6 +329,7 @@ export function AcademicGovernancePage({ platformAdminOnly = false }: { platform
         onGenerated={(result) => setOperationSuccess(`Đã sinh ${result.cyclesCreated} chu kỳ báo cáo cho ${result.projectsProcessed} đồ án trong đợt ${bulkCyclePeriod.name}.`)}
       />
     )}
+    </>)}
   </WorkspacePage>
 }
 
@@ -319,27 +342,31 @@ function Modal({ title, children, busy, onClose }: { title: string; children: Re
 }
 function SemesterForm({ record, organizations = [], error, submitting, onCancel, onSubmit }: { record?: Semester; organizations?: Array<{ id: number; code: string; name: string }>; error: AcademicError | null; submitting: boolean; onCancel: () => void; onSubmit: (draft: SemesterDraft) => Promise<void> }) {
   const [validationError, setValidationError] = useState('')
+  const [startDate, setStartDate] = useState(() => (record ? toDate(record.startDate) : ''))
+  const [endDate, setEndDate] = useState(() => (record ? toDate(record.endDate) : ''))
   const missingOrgs = !record && organizations.length === 0
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (missingOrgs) { setValidationError('Chưa có đơn vị tổ chức nào khả dụng. Hãy tạo đơn vị tại Cấu trúc đào tạo trước.'); return }
-    const form = new FormData(event.currentTarget), startDate = String(form.get('startDate')), endDate = String(form.get('endDate'))
-    if (startDate > endDate) { setValidationError('Ngày kết thúc không được trước ngày bắt đầu.'); return }
+    const form = new FormData(event.currentTarget), sDate = String(form.get('startDate')), eDate = String(form.get('endDate'))
+    if (sDate > eDate) { setValidationError('Ngày kết thúc không được trước ngày bắt đầu.'); return }
     setValidationError('')
-    void onSubmit({ id: record?.id, organizationId: record?.organizationId ?? Number(form.get('organizationId')), code: String(form.get('code')).trim(), name: String(form.get('name')).trim(), startDate, endDate })
+    void onSubmit({ id: record?.id, organizationId: record?.organizationId ?? Number(form.get('organizationId')), code: String(form.get('code')).trim(), name: String(form.get('name')).trim(), startDate: sDate, endDate: eDate })
   }
   return <Modal title={record ? 'Chỉnh sửa học kỳ' : 'Tạo học kỳ'} busy={submitting} onClose={onCancel}><form onSubmit={submit}>
     {(validationError || error) && <div role="alert" className="governance-error col-span-full">{validationError || error?.message}{!validationError && error?.action === 'retry' && <Button type="submit" disabled={submitting}>Thử lại</Button>}</div>}
     {!record && <AcademicField label="Đơn vị tổ chức" field="organizationId" error={error}>{organizations.length > 0 ? <select name="organizationId" required disabled={submitting} defaultValue=""><option value="" disabled>Chọn đơn vị tổ chức</option>{organizations.map(org => <option key={org.id} value={org.id}>{org.name} ({org.code})</option>)}</select> : <p role="status" className="rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2.5 text-xs text-status-warning-text">Chưa có đơn vị tổ chức khả dụng. Vui lòng thiết lập tổ chức tại mục Cấu trúc đào tạo trước khi tạo học kỳ.</p>}</AcademicField>}
     <AcademicField label="Mã học kỳ" field="code" error={error}><input name="code" required defaultValue={record?.code} disabled={submitting} /></AcademicField>
     <AcademicField label="Tên học kỳ" field="name" error={error}><input name="name" required defaultValue={record?.name} disabled={submitting} /></AcademicField>
-    <AcademicField label="Bắt đầu" field="startDate" error={error}><input name="startDate" type="date" required defaultValue={record ? toDate(record.startDate) : undefined} disabled={submitting} /></AcademicField>
-    <AcademicField label="Kết thúc" field="endDate" error={error}><input name="endDate" type="date" required defaultValue={record ? toDate(record.endDate) : undefined} disabled={submitting} /></AcademicField>
+    <AcademicField label="Bắt đầu" field="startDate" error={error}><DatePicker name="startDate" required disablePast={!record} delegatePastValidation value={startDate} max={endDate || undefined} onChange={setStartDate} disabled={submitting} /></AcademicField>
+    <AcademicField label="Kết thúc" field="endDate" error={error}><DatePicker name="endDate" required disablePast={!record} delegatePastValidation value={endDate} min={startDate || undefined} onChange={setEndDate} disabled={submitting} /></AcademicField>
     <div className="governance-editor-actions"><Button variant="secondary" onClick={onCancel} disabled={submitting}>Hủy</Button><Button type="submit" disabled={submitting || missingOrgs}>{submitting ? 'Đang lưu…' : record ? 'Lưu thay đổi' : 'Lưu học kỳ'}</Button></div>
   </form></Modal>
 }
 function ProjectPeriodForm({ record, semesters, error, submitting, onCancel, onSubmit }: { record?: ProjectPeriod; semesters: Semester[]; error: AcademicError | null; submitting: boolean; onCancel: () => void; onSubmit: (draft: ProjectPeriodDraft) => Promise<void> }) {
   const [validationError, setValidationError] = useState('')
+  const [startVal, setStartVal] = useState(() => (record ? localDateTime(record.startAt) : ''))
+  const [endVal, setEndVal] = useState(() => (record ? localDateTime(record.endAt) : ''))
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget), startAt = toUtcDateTime(String(form.get('startAt'))), endAt = toUtcDateTime(String(form.get('endAt')))
@@ -357,8 +384,8 @@ function ProjectPeriodForm({ record, semesters, error, submitting, onCancel, onS
     <AcademicField label="Tên giai đoạn" field="name" error={error}><input name="name" required defaultValue={record?.name} disabled={submitting} /></AcademicField>
     <AcademicField label="Loại giai đoạn" field="periodType" error={error}><select name="periodType" defaultValue={record?.periodType} disabled={submitting}>{projectPeriodTypes.map(type => <option key={type} value={type}>{labels[type]}</option>)}</select></AcademicField>
     <p className="text-xs text-ink-muted">Nhập thời gian theo giờ Việt Nam.</p>
-    <AcademicField label="Bắt đầu" field="startAt" error={error}><input aria-label="Bắt đầu (giờ Việt Nam)" name="startAt" type="datetime-local" required defaultValue={record ? localDateTime(record.startAt) : undefined} disabled={submitting} /></AcademicField>
-    <AcademicField label="Kết thúc" field="endAt" error={error}><input aria-label="Kết thúc (giờ Việt Nam)" name="endAt" type="datetime-local" required defaultValue={record ? localDateTime(record.endAt) : undefined} disabled={submitting} /></AcademicField>
+    <AcademicField label="Bắt đầu" field="startAt" error={error}><DateTimePicker aria-label="Bắt đầu (giờ Việt Nam)" name="startAt" required disablePast={!record} delegatePastValidation value={startVal} max={endVal || undefined} onChange={setStartVal} disabled={submitting} /></AcademicField>
+    <AcademicField label="Kết thúc" field="endAt" error={error}><DateTimePicker aria-label="Kết thúc (giờ Việt Nam)" name="endAt" required disablePast={!record} delegatePastValidation value={endVal} min={startVal || undefined} onChange={setEndVal} disabled={submitting} /></AcademicField>
     <p className="text-xs text-ink-muted">{record ? 'Các điều kiện hiện tại được hiển thị để đối chiếu. Mở phiên bản chính sách để thay đổi điều kiện áp dụng.' : 'Các điều kiện dưới đây sẽ được dùng cho chính sách ban đầu của giai đoạn.'}</p>
     <AcademicField label="Thành viên tối thiểu" field="minTeamSize" error={error}><input name="minTeamSize" type="number" min="1" required disabled={Boolean(record) || submitting} defaultValue={record?.minTeamSize ?? 3} /></AcademicField>
     <AcademicField label="Thành viên tối đa" field="maxTeamSize" error={error}><input name="maxTeamSize" type="number" min="1" required disabled={Boolean(record) || submitting} defaultValue={record?.maxTeamSize ?? 5} /></AcademicField>

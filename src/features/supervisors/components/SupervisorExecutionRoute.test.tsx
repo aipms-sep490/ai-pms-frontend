@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { SupervisorExecutionRoute } from './SupervisorExecutionRoute'
 import { useExecutionAccess } from '../../execution/context/ExecutionAccessContext'
 import { HttpError } from '../../../services/http/http-client'
@@ -10,10 +10,39 @@ const api = vi.hoisted(() => ({ getProject: vi.fn(), getOwnAssignments: vi.fn(),
 vi.mock('../../auth/context/useAuthSession', () => auth)
 vi.mock('../../../services/service-gateway', () => ({ services: { project: { getProject: api.getProject }, supervisor: { getOwnAssignments: api.getOwnAssignments }, team: { getTeam: api.getTeam } } }))
 
-function renderRoute(path = '/supervisor/projects/9/tasks') {
-  return render(<MemoryRouter initialEntries={[path]}><Routes><Route element={<SupervisorExecutionRoute />}><Route path="/supervisor/projects/:projectId/tasks" element={<AccessProbe />} /><Route path="/supervisor/projects/:projectId/final-submission" element={<AccessProbe />} /></Route><Route path="/supervisor/workspace" element={<p>Supervisor home</p>} /></Routes></MemoryRouter>)
+function MentorLandingProbe() {
+  const loc = useLocation()
+  return <output aria-label="mentor-redirect">{`${loc.pathname}${loc.search}${loc.hash}`}</output>
 }
-function AccessProbe() { const access = useExecutionAccess(); return <div><p>Supervisor tasks allowed · {String(access.canManageStructure)} · readOnly {String(access.readOnly)}</p><p>Roster: {access.team?.members.map(member => member.fullName).join(', ') ?? 'unavailable'}</p>{access.teamLoadError && <button onClick={access.retryTeam}>Retry roster</button>}</div> }
+
+function renderRoute(path = '/supervisor/projects/9/tasks') {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route element={<SupervisorExecutionRoute />}>
+          <Route path="/supervisor/projects/:projectId/tasks" element={<AccessProbe />} />
+          <Route path="/supervisor/projects/:projectId/files" element={<AccessProbe />} />
+          <Route path="/supervisor/projects/:projectId/progress" element={<AccessProbe />} />
+          <Route path="/supervisor/projects/:projectId/final-submission" element={<AccessProbe />} />
+        </Route>
+        <Route path="/mentor/projects/:projectId/majors/:majorId/*" element={<MentorLandingProbe />} />
+        <Route path="/supervisor/workspace" element={<p>Supervisor home</p>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+function AccessProbe() {
+  const access = useExecutionAccess()
+  const navigate = useNavigate()
+  return (
+    <div>
+      <p>Supervisor tasks allowed · {String(access.canManageStructure)} · readOnly {String(access.readOnly)}</p>
+      <p>Roster: {access.team?.members.map(member => member.fullName).join(', ') ?? 'unavailable'}</p>
+      {access.teamLoadError && <button onClick={access.retryTeam}>Retry roster</button>}
+      <button type="button" onClick={() => navigate('?taskDetail=99')}>Toggle query</button>
+    </div>
+  )
+}
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 describe('SupervisorExecutionRoute', () => {
   it('retains read-only protection after a failed roster load and successful retry on a final project', async () => {
@@ -105,5 +134,51 @@ describe('SupervisorExecutionRoute', () => {
     renderRoute()
     expect(await screen.findByText('Supervisor tasks allowed · true · readOnly false')).toBeTruthy()
     expect(api.getOwnAssignments).toHaveBeenNthCalledWith(2, { status: 'ACTIVE', page: 2, pageSize: 100 })
+  })
+
+  it('auto-redirects an active DISCIPLINE_MENTOR from /supervisor/projects/:pid/* to /mentor/projects/:pid/majors/:mid/* preserving query and hash (T12)', async () => {
+    auth.useAuthSession.mockReturnValue({ session: { user: { id: 8, roles: ['LECTURER'] } } })
+    api.getProject.mockResolvedValue({ id: 9, teamId: 12, status: 'ACTIVE' })
+    api.getOwnAssignments.mockResolvedValue({
+      items: [{ id: 14, projectId: 9, isPrimary: false, assignmentType: 'DISCIPLINE_MENTOR', majorId: 3, endedAt: null }],
+    })
+    renderRoute('/supervisor/projects/9/files?openDoc=12&annotationId=7#page-2')
+    expect((await screen.findByLabelText('mentor-redirect')).textContent).toBe('/mentor/projects/9/majors/3/files?openDoc=12&annotationId=7#page-2')
+    expect(api.getTeam).not.toHaveBeenCalled()
+  })
+
+  it('maps supervisor-only subpaths safely to mentor workspace when smart-redirecting a DISCIPLINE_MENTOR', async () => {
+    auth.useAuthSession.mockReturnValue({ session: { user: { id: 8, roles: ['LECTURER'] } } })
+    api.getProject.mockResolvedValue({ id: 9, teamId: 12, status: 'ACTIVE' })
+    api.getOwnAssignments.mockResolvedValue({
+      items: [{ id: 14, projectId: 9, isPrimary: false, assignmentType: 'DISCIPLINE_MENTOR', majorId: 5, endedAt: null }],
+    })
+    renderRoute('/supervisor/projects/9/progress?from=notif')
+    expect((await screen.findByLabelText('mentor-redirect')).textContent).toBe('/mentor/projects/9/majors/5/workspace?from=notif')
+  })
+
+  it('does not redirect an ended DISCIPLINE_MENTOR assignment', async () => {
+    auth.useAuthSession.mockReturnValue({ session: { user: { id: 8, roles: ['LECTURER'] } } })
+    api.getProject.mockResolvedValue({ id: 9, teamId: 12, status: 'ACTIVE' })
+    api.getOwnAssignments.mockResolvedValue({
+      items: [{ id: 14, projectId: 9, isPrimary: false, assignmentType: 'DISCIPLINE_MENTOR', majorId: 5, endedAt: '2026-10-01T00:00:00Z' }],
+    })
+    renderRoute('/supervisor/projects/9/tasks')
+    expect(await screen.findByText('Không có phân công hướng dẫn đang hiệu lực cho đồ án này.')).toBeTruthy()
+    expect(screen.queryByLabelText('mentor-redirect')).toBeNull()
+  })
+
+  it('does not refetch or remount primary supervisor workspace when query parameters change', async () => {
+    auth.useAuthSession.mockReturnValue({ session: { user: { id: 5, roles: ['LECTURER'] } } })
+    api.getProject.mockResolvedValue({ id: 9, teamId: 12, status: 'ACTIVE' })
+    api.getOwnAssignments.mockResolvedValue({ items: [{ id: 3, projectId: 9, isPrimary: true, endedAt: null }] })
+    api.getTeam.mockResolvedValue({ id: 12, members: [{ userId: 2, fullName: 'Leader' }] })
+    renderRoute('/supervisor/projects/9/tasks?taskDetail=1')
+    expect(await screen.findByText('Supervisor tasks allowed · true · readOnly false')).toBeTruthy()
+    expect(api.getProject).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle query' }))
+    expect(screen.getByText('Supervisor tasks allowed · true · readOnly false')).toBeTruthy()
+    expect(api.getProject).toHaveBeenCalledTimes(1)
+    expect(api.getOwnAssignments).toHaveBeenCalledTimes(1)
   })
 })

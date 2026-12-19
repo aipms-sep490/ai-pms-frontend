@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import * as api from '../../projects/api/discipline-governance-api'
 import type { TeamAcademicScopeDto } from '../../../types/backend'
 import { HttpError } from '../../../services/http/http-client'
@@ -116,8 +117,8 @@ function ResponsibilitiesEditor({ teamId, scope, majorNames, canEdit, onSaved, m
   }
 
   const editable = canEdit && !!data?.isAvailable && !data.isSnapshot && !busy && !loading
-  return <section className="mt-5 rounded-xl border border-hairline bg-card p-5">
-    <h3 className="font-semibold text-ink">Trách nhiệm theo chuyên ngành</h3>
+  return <section className="ui-tactile-card p-5">
+    <h3 className="font-heading text-base font-semibold text-ink">Trách nhiệm theo chuyên ngành</h3>
     <p className="mt-1 text-sm text-ink-muted">Phân công được lưu cùng đề cương khi nộp. Bạn chỉ có thể sửa trước khi chốt.</p>
     {!majorId ? <p className="mt-3 text-sm text-ink-muted">Lưu phạm vi ngành trước khi thêm trách nhiệm theo chuyên ngành.</p> : <>
       <label className="mt-3 block text-sm font-medium text-ink-soft">Chuyên ngành
@@ -134,7 +135,15 @@ function ResponsibilitiesEditor({ teamId, scope, majorNames, canEdit, onSaved, m
           <input aria-label={`Trách nhiệm ${index + 1}`} value={row} maxLength={2000} disabled={!editable}
             onChange={event => editRows(current => current.map((item, i) => i === index ? event.target.value : item))}
             className="min-h-11 min-w-0 flex-1 rounded-lg border border-line-strong bg-card px-3 text-sm text-ink focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20 disabled:bg-canvas disabled:text-ink-muted" />
-          {canEdit && <button type="button" disabled={!editable} onClick={() => editRows(current => current.filter((_, i) => i !== index))} className="min-h-11 rounded-lg px-3 text-sm font-semibold text-status-error-text hover:bg-status-error-bg disabled:opacity-50">Xóa</button>}
+          {canEdit && (
+            <IconActionButton
+              icon="delete_outline"
+              label="Xóa"
+              tone="danger"
+              disabled={!editable}
+              onClick={() => editRows(current => current.filter((_, i) => i !== index))}
+            />
+          )}
         </div>)}</div>
         {data && hasDraft && !loading && <details className="mt-3 text-sm text-ink-muted"><summary className="cursor-pointer">Dữ liệu đã lưu để đối chiếu</summary>
           {data.items.length ? <ul className="mt-2 list-disc pl-5">{data.items.map(item => <li key={item.id}>{item.content}</li>)}</ul> : <p className="mt-2">Chưa có trách nhiệm được lưu cho ngành này.</p>}

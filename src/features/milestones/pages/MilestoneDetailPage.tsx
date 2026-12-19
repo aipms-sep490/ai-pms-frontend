@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
+import { DatePicker } from '../../../components/ui/DatePicker'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { Modal } from '../../../components/ui/Modal'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
+import { SubnavLinkTabs } from '../../../components/ui/SubnavTabs'
+import '../milestones-studio.css'
 import { useExecutionAccess } from '../../execution/context/ExecutionAccessContext'
 import { ExecutionPage, ExConfirm, ExIcon, ExProgress, ExState } from '../../execution/execution-ui'
 import { executionError, milestoneLabels } from '../../execution/execution-utils'
@@ -15,6 +19,11 @@ import { useMilestoneExecutionCapabilities } from '../../execution/hooks/useMile
 import { canUseMilestoneExecutionAction, canUseProjectExecutionAction } from '../../execution/execution-authority'
 
 type MilestoneSort = 'order' | 'due_asc' | 'progress_desc' | 'progress_asc'
+
+function isBoxVotingMilestone(item: MilestoneDto) {
+  const haystack = `${item.title} ${item.description ?? ''}`
+  return /\bbox\s*voting\b|đánh giá chéo|bỏ phiếu\s*box/i.test(haystack)
+}
 
 function isTasksFullyDoneButUnclosed(item: MilestoneDto, itemProgress?: MilestoneProgressDto) {
   return Boolean(
@@ -159,8 +168,11 @@ export function MilestoneDetailPage() {
     const needle = search.trim().toLowerCase()
     const list = milestones.filter((item) => {
       const itemProgress = progressMap.get(item.id)
+      const readyToClose = isTasksFullyDoneButUnclosed(item, itemProgress)
       if (statusFilter === 'READY_TO_CLOSE') {
-        if (!isTasksFullyDoneButUnclosed(item, itemProgress)) return false
+        if (!readyToClose) return false
+      } else if (statusFilter === 'IN_PROGRESS' || statusFilter === 'PLANNED') {
+        if (readyToClose || item.status !== statusFilter) return false
       } else if (statusFilter !== 'ALL' && item.status !== statusFilter) {
         return false
       }
@@ -176,11 +188,20 @@ export function MilestoneDetailPage() {
     })
   }, [milestones, progressMap, search, statusFilter, sortBy])
 
+  const inProgressExclusiveCount = useMemo(
+    () => milestones.filter(m => m.status === 'IN_PROGRESS' && !isTasksFullyDoneButUnclosed(m, progressMap.get(m.id))).length,
+    [milestones, progressMap],
+  )
+  const plannedExclusiveCount = useMemo(
+    () => milestones.filter(m => m.status === 'PLANNED' && !isTasksFullyDoneButUnclosed(m, progressMap.get(m.id))).length,
+    [milestones, progressMap],
+  )
+
   const statusTabs = useMemo(() => {
     const base = [
       { value: 'ALL', label: 'Tất cả', count: milestones.length },
-      { value: 'IN_PROGRESS', label: 'Đang thực hiện', count: milestones.filter(m => m.status === 'IN_PROGRESS').length },
-      { value: 'PLANNED', label: 'Chưa bắt đầu', count: milestones.filter(m => m.status === 'PLANNED').length },
+      { value: 'IN_PROGRESS', label: 'Đang thực hiện', count: inProgressExclusiveCount },
+      { value: 'PLANNED', label: 'Chưa bắt đầu', count: plannedExclusiveCount },
       { value: 'COMPLETED', label: 'Hoàn thành', count: completedCount },
     ]
     if (readyToCloseCount > 0) {
@@ -191,7 +212,7 @@ export function MilestoneDetailPage() {
       base.push({ value: 'CANCELLED', label: 'Đã hủy', count: cancelledCount })
     }
     return base
-  }, [milestones, completedCount, readyToCloseCount])
+  }, [milestones, completedCount, readyToCloseCount, inProgressExclusiveCount, plannedExclusiveCount])
 
   const title = selected?.title ?? 'Mốc đồ án'
   const selectedStatusInfo = selected ? milestoneStatusDisplay(selected, stats) : null
@@ -204,9 +225,6 @@ export function MilestoneDetailPage() {
       description={milestoneId ? 'Theo dõi thời gian, tiến độ và công việc thuộc mốc này.' : 'Chia đồ án thành các mốc rõ ràng để cả nhóm cùng theo dõi tiến độ.'}
       action={
         <>
-          <button type="button" className="ex-button ex-button-icon" aria-label="Cập nhật" title="Cập nhật" onClick={reload} disabled={loading || mutation.busy}>
-            <ExIcon name="refresh" />
-          </button>
           {canCreate && !milestoneId && (
             <button
               className="ex-button ex-button-primary"
@@ -234,9 +252,20 @@ export function MilestoneDetailPage() {
               <ExIcon name="edit" />Chỉnh sửa
             </button>
           )}
+          <IconActionButton bordered icon="refresh" label="Cập nhật" onClick={reload} disabled={loading || mutation.busy} />
         </>
       }
     >
+      {!milestoneId && access.actor === 'student' && (
+        <SubnavLinkTabs
+          ariaLabel="Chuyển giữa Cột mốc và Biểu đồ Gantt"
+          items={[
+            { id: 'milestones', label: 'Cột mốc', to: `${routeBase}/milestones`, icon: 'flag', active: true },
+            { id: 'gantt', label: 'Biểu đồ Gantt', to: `${routeBase}/gantt`, icon: 'view_timeline', active: false },
+          ]}
+        />
+      )}
+      <div className="ms-studio">
       {!creating && !editing && mutation.error && <p className="ex-notice ex-notice-error" role="alert">{mutation.error}</p>}
       {mutation.notice && <p className="ex-notice" role="status">{mutation.notice}</p>}
       {progressError && <ExState message={progressError} retry={reload} />}
@@ -288,14 +317,22 @@ export function MilestoneDetailPage() {
           <>
             <section className="ex-panel">
               <div className="ex-panel-heading">
-                <h2>Thông tin mốc</h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2>Thông tin mốc</h2>
+                  {isBoxVotingMilestone(selected) && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary-subtle px-2.5 py-0.5 text-xs font-semibold text-primary">
+                      <span className="material-symbols-outlined text-[14px]" aria-hidden="true">how_to_vote</span>
+                      Đánh giá chéo
+                    </span>
+                  )}
+                </div>
                 {selectedStatusInfo && (
                   <span className={`ex-badge ${selectedStatusInfo.badgeClass}`}>{selectedStatusInfo.label}</span>
                 )}
               </div>
               <div className="ex-padding ex-stack">
-                <div className="rounded-lg border border-hairline bg-canvas p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Mô tả & mục tiêu mốc</p>
+                <div className="rounded-2xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)] p-4">
+                  <p className="text-xs font-semibold text-ink-muted">Mô tả &amp; mục tiêu mốc</p>
                   <p className="ex-prose mt-1.5 whitespace-pre-line text-sm leading-relaxed text-ink">
                     {selected.description?.trim() || 'Chưa có mô tả cho mốc này.'}
                   </p>
@@ -374,28 +411,64 @@ export function MilestoneDetailPage() {
           <div className="mb-5">
             <StatTileRow
               tiles={[
-                { icon: 'flag', label: 'Tổng mốc đồ án', value: milestones.length, caption: 'Toàn bộ lộ trình các giai đoạn', hero: true },
-                { icon: 'pending_actions', label: 'Đang thực hiện', value: milestones.filter(m => m.status === 'IN_PROGRESS').length, caption: readyToCloseCount > 0 ? `${readyToCloseCount} mốc đã xong 100% việc, sẵn sàng chốt` : 'Các mốc đang mở công việc', tone: 'info' },
-                { icon: 'task_alt', label: 'Đã hoàn thành', value: completedCount, caption: 'Các mốc đã chốt hoàn tất', tone: 'success' },
-                { icon: 'event_note', label: 'Chưa bắt đầu', value: milestones.filter(m => m.status === 'PLANNED').length, caption: 'Kế hoạch cho giai đoạn tiếp theo', tone: 'neutral' },
+                {
+                  icon: 'flag',
+                  label: 'Tổng mốc đồ án',
+                  value: milestones.length,
+                  caption: readyToCloseCount > 0 ? `${readyToCloseCount} mốc xong 100% việc · Nhấn xem tất cả` : 'Lộ trình các giai đoạn',
+                  hero: true,
+                  active: !order && statusFilter === 'ALL',
+                  onClick: order ? undefined : () => setStatusFilter('ALL'),
+                },
+                {
+                  icon: 'pending_actions',
+                  label: 'Đang thực hiện',
+                  value: inProgressExclusiveCount,
+                  caption: 'Mốc đang triển khai',
+                  tone: 'neutral',
+                  active: !order && statusFilter === 'IN_PROGRESS',
+                  onClick: order ? undefined : () => setStatusFilter(current => current === 'IN_PROGRESS' ? 'ALL' : 'IN_PROGRESS'),
+                },
+                {
+                  icon: 'task_alt',
+                  label: 'Đã hoàn thành',
+                  value: completedCount,
+                  caption: 'Các mốc đã chốt',
+                  tone: 'success',
+                  active: !order && statusFilter === 'COMPLETED',
+                  onClick: order ? undefined : () => setStatusFilter(current => current === 'COMPLETED' ? 'ALL' : 'COMPLETED'),
+                },
+                readyToCloseCount > 0 && plannedExclusiveCount === 0
+                  ? {
+                      icon: 'verified',
+                      label: 'Sẵn sàng chốt',
+                      value: readyToCloseCount,
+                      caption: 'Đã xong 100% việc · Nhấn để lọc',
+                      tone: 'warning',
+                      active: !order && statusFilter === 'READY_TO_CLOSE',
+                      onClick: order ? undefined : () => setStatusFilter(current => current === 'READY_TO_CLOSE' ? 'ALL' : 'READY_TO_CLOSE'),
+                    }
+                  : {
+                      icon: 'schedule',
+                      label: 'Chưa bắt đầu',
+                      value: plannedExclusiveCount,
+                      caption: 'Kế hoạch tiếp theo',
+                      tone: 'neutral',
+                      active: !order && statusFilter === 'PLANNED',
+                      onClick: order ? undefined : () => setStatusFilter(current => current === 'PLANNED' ? 'ALL' : 'PLANNED'),
+                    },
               ]}
             />
           </div>
           <section className="ex-panel" aria-label="Kế hoạch các mốc">
-          <div className="ex-panel-heading">
-            <div>
-              <h2>{milestones.length} mốc đồ án</h2>
-              <p>
-                {completedCount} mốc hoàn thành
-                {readyToCloseCount > 0 ? ` · ${readyToCloseCount} mốc đã xong 100% công việc (sẵn sàng chốt)` : ''}
-              </p>
+          {order && (
+            <div className="ex-panel-heading">
+              <div>
+                <h2>Sắp xếp thứ tự mốc đồ án</h2>
+                <p>Điều chỉnh thứ tự các mốc rồi bấm Lưu thứ tự để áp dụng.</p>
+              </div>
             </div>
-            {canReorder && milestones.length > 1 && !order && (
-              <button className="ex-text-button" onClick={() => { setOrder([...milestones]); mutation.clear() }}>
-                <ExIcon name="swap_vert" />Đổi thứ tự
-              </button>
-            )}
-          </div>
+          )}
 
           {!order && milestones.length > 0 && (
             <FilterToolbar
@@ -406,6 +479,18 @@ export function MilestoneDetailPage() {
               search={search}
               onSearchChange={setSearch}
               searchPlaceholder="Tìm theo tên hoặc mô tả mốc…"
+              controls={
+                canReorder && milestones.length > 1 ? (
+                  <button
+                    type="button"
+                    className="ft-btn"
+                    onClick={() => { setOrder([...milestones]); mutation.clear() }}
+                  >
+                    <ExIcon name="swap_vert" />
+                    <span>Đổi thứ tự</span>
+                  </button>
+                ) : undefined
+              }
               sort={{
                 value: sortBy,
                 onChange: (value) => setSortBy(value as MilestoneSort),
@@ -439,12 +524,10 @@ export function MilestoneDetailPage() {
                   <li className="ex-order-row" key={item.id}>
                     <span className="ex-milestone-number">{String(index + 1).padStart(2, '0')}</span>
                     <strong>{item.title}</strong>
-                    <button className="ex-button" aria-label={`Đưa ${item.title} lên`} disabled={mutation.busy || index === 0} onClick={() => move(index, -1)}>
-                      <ExIcon name="arrow_upward" />
-                    </button>
-                    <button className="ex-button" aria-label={`Đưa ${item.title} xuống`} disabled={mutation.busy || index === order.length - 1} onClick={() => move(index, 1)}>
-                      <ExIcon name="arrow_downward" />
-                    </button>
+                    <div className="ui-icon-group gap-1.5">
+                      <IconActionButton bordered className="min-w-9 min-h-9" icon="arrow_upward" label={`Đưa ${item.title} lên`} disabled={mutation.busy || index === 0} onClick={() => move(index, -1)} />
+                      <IconActionButton bordered className="min-w-9 min-h-9" icon="arrow_downward" label={`Đưa ${item.title} xuống`} disabled={mutation.busy || index === order.length - 1} onClick={() => move(index, 1)} />
+                    </div>
                   </li>
                 ))}
               </ol>
@@ -484,7 +567,15 @@ export function MilestoneDetailPage() {
                     <Link className="ex-milestone-row" to={`${routeBase}/milestones/${item.id}`}>
                       <span className="ex-milestone-number">{String(planIndex + 1).padStart(2, '0')}</span>
                       <div className="min-w-0">
-                        <h3 className="text-sm font-semibold text-ink">{item.title}</h3>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <h3 className="text-sm font-semibold text-ink">{item.title}</h3>
+                          {isBoxVotingMilestone(item) && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary-subtle px-2 py-0.5 text-xs font-semibold text-primary">
+                              <span className="material-symbols-outlined text-[13px]" aria-hidden="true">how_to_vote</span>
+                              Đánh giá chéo
+                            </span>
+                          )}
+                        </div>
                         <p className="ex-milestone-desc">
                           {item.description?.trim() || 'Chưa có mô tả chi tiết cho mốc này.'}
                         </p>
@@ -527,6 +618,7 @@ export function MilestoneDetailPage() {
         </section>
         </>
       )}
+      </div>
     </ExecutionPage>
   )
 }
@@ -544,6 +636,8 @@ function MilestoneForm({ milestone, executionWindow, busy, onCancel, onSubmit }:
   onSubmit: (payload: Omit<import('../../../services/api/milestones.api').UpdateMilestonePayload, 'sortOrder' | 'concurrencyToken'>) => Promise<boolean>
 }) {
   const [validation, setValidation] = useState('')
+  const [startDateVal, setStartDateVal] = useState(() => milestone?.startDate ?? '')
+  const [dueDateVal, setDueDateVal] = useState(() => milestone?.dueDate ?? '')
   const winStart = executionWindow?.startDate?.slice(0, 10)
   const winEnd = executionWindow?.endDate?.slice(0, 10)
   const winRangeLabel = winStart && winEnd ? `${formatIsoDateVn(winStart)} – ${formatIsoDateVn(winEnd)}` : null
@@ -597,11 +691,27 @@ function MilestoneForm({ milestone, executionWindow, busy, onCancel, onSubmit }:
           </label>
           <label>
             Bắt đầu dự kiến
-            <input name="startDate" type="date" min={winStart} max={winEnd} defaultValue={milestone?.startDate ?? ''} />
+            <DatePicker
+              name="startDate"
+              disablePast={!milestone}
+              delegatePastValidation
+              min={winStart}
+              max={dueDateVal && winEnd ? (dueDateVal < winEnd ? dueDateVal : winEnd) : (dueDateVal || winEnd)}
+              value={startDateVal}
+              onChange={setStartDateVal}
+            />
           </label>
           <label>
             Hạn hoàn thành
-            <input name="dueDate" type="date" min={winStart} max={winEnd} defaultValue={milestone?.dueDate ?? ''} />
+            <DatePicker
+              name="dueDate"
+              disablePast={!milestone}
+              delegatePastValidation
+              min={startDateVal && winStart ? (startDateVal > winStart ? startDateVal : winStart) : (startDateVal || winStart)}
+              max={winEnd}
+              value={dueDateVal}
+              onChange={setDueDateVal}
+            />
           </label>
           {milestone && (
             <label className="ex-full">

@@ -9,6 +9,7 @@ import { ActionVerdict } from '../../../components/ui/ActionVerdict'
 import { ChangeDiff } from '../../../components/ui/ChangeDiff'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
 import { HistoryTimeline } from '../../../components/ui/HistoryTimeline'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { Pagination } from '../../../components/ui/Pagination'
 import { Modal } from '../../../components/ui/Modal'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
@@ -27,6 +28,7 @@ import { useActionConfirmation } from '../../../components/ui/useActionConfirmat
 import { EntityIdentityStrip } from '../../../components/ui/EntityIdentityStrip'
 import { ListLoading } from '../../../components/ui/ListLoading'
 import { schemeStatusTone } from '../../../components/ui/status-badge-tone'
+import { splitProjectDisplayTitle } from '../../../utils/projectDisplayTitle'
 
 const pendingActionLabel: Record<string, string> = {
   begin: 'bắt đầu thẩm định',
@@ -191,21 +193,27 @@ export function ProjectReviewPage() {
     }
 
     return (
-      <div className="workspace-page workspace-page--wide review-page mk-page-enter">
-        <header className="workspace-heading review-page__header">
-          <div className="workspace-heading-copy">
-            <span className="workspace-kicker">Thẩm định đề cương</span>
-            <h1>Danh sách đề cương chờ xử lý</h1>
-            <p className="mt-1 text-sm text-ink-muted">Tìm và mở hồ sơ đề cương thuộc phạm vi bộ môn của bạn.</p>
+      <div className="workspace-page workspace-page--wide review-page mk-page-enter space-y-5">
+        <header className="ui-canvas-header">
+          <div className="ui-canvas-header__left">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="ui-canvas-header__title">Danh sách đề cương chờ xử lý</h1>
+              <span className="ui-code-pill">Phạm vi bộ môn</span>
+            </div>
+            <p className="m-0 max-w-2xl text-sm text-ink-muted">
+              Tìm và mở hồ sơ đề cương thuộc phạm vi bộ môn để xem xét và ra quyết định.
+            </p>
           </div>
-          <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" onClick={() => void review.refresh()} />
+          <div className="ui-canvas-header__actions">
+            <IconActionButton icon="refresh" label="Tải lại" bordered onClick={() => void review.refresh()} />
+          </div>
         </header>
 
         <StatTileRow
           tiles={[
-            { icon: 'fact_check', label: 'Tổng hồ sơ trong hàng đợi', value: queue?.totalCount ?? 0, hero: true },
-            { icon: 'inbox', label: 'Đã nộp mới', value: queueCounts.SUBMITTED, tone: queueCounts.SUBMITTED > 0 ? 'warning' : 'neutral' },
-            { icon: 'rate_review', label: 'Đang thẩm định', value: queueCounts.UNDER_REVIEW },
+            { icon: 'folder_open', label: 'Tổng hồ sơ', value: queue?.totalCount ?? 0, hero: true },
+            { icon: 'upload_file', label: 'Đã nộp mới', value: queueCounts.SUBMITTED, tone: queueCounts.SUBMITTED > 0 ? 'warning' : 'neutral' },
+            { icon: 'rate_review', label: 'Đang thẩm định', value: queueCounts.UNDER_REVIEW, tone: 'info' },
           ]}
         />
 
@@ -255,24 +263,34 @@ export function ProjectReviewPage() {
         />
 
         <div className="grid items-stretch gap-4 md:grid-cols-2">
-          {visibleQueueItems.map((project) => (
-            <article key={project.id} className="flex h-full flex-col justify-between gap-3 rounded-xl border border-hairline bg-card p-5 shadow-xs transition-all hover:border-primary/40">
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-bold text-primary">{project.code}</span>
-                  <StatusBadge tone={queueStatusTone(project.status)} label={projectStatusLabel(project.status)} />
+          {visibleQueueItems.map((project) => {
+            const displayTitle = splitProjectDisplayTitle(project.title)
+            return (
+              <article key={project.id} className="ui-tactile-card flex h-full flex-col justify-between gap-3 p-5">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="ui-code-pill text-primary border-primary/20 bg-primary-subtle">{project.code}</span>
+                    <StatusBadge tone={queueStatusTone(project.status)} label={projectStatusLabel(project.status)} />
+                  </div>
+                  <h2 className="mt-2.5 truncate font-heading text-base font-bold text-ink" title={displayTitle.fullTitle}>
+                    {displayTitle.shortTitle}
+                  </h2>
+                  {displayTitle.subtitle && (
+                    <p className="mt-0.5 line-clamp-1 text-xs text-ink-soft" title={displayTitle.fullTitle}>
+                      {displayTitle.subtitle}
+                    </p>
+                  )}
+                  <p className="mt-1 text-sm text-ink-muted">
+                    {project.teamName} · {(project.majors ?? []).map((major) => major.majorCode).join(', ') || 'Chưa xác định ngành'}
+                  </p>
                 </div>
-                <h2 className="mt-2 font-heading text-base font-bold text-ink">{project.title}</h2>
-                <p className="mt-1 text-xs text-ink-muted">
-                  {project.teamName} · {(project.majors ?? []).map((major) => major.majorCode).join(', ') || 'Chưa xác định ngành'}
-                </p>
-              </div>
-              <div className="flex items-center justify-between border-t border-hairline pt-3">
-                <span className="text-xs text-ink-muted">{project.submittedAt ? `Nộp ${dateTimeLabel(project.submittedAt)}` : 'Chờ xử lý'}</span>
-                <Link className="review-page__open-link !mt-0 !min-h-11" to={`/department/projects/review/${project.id}`}>Mở hồ sơ</Link>
-              </div>
-            </article>
-          ))}
+                <div className="flex items-center justify-between border-t border-hairline pt-3">
+                  <span className="text-xs text-ink-muted tabular-nums">{project.submittedAt ? `Nộp ${dateTimeLabel(project.submittedAt)}` : 'Chờ xử lý'}</span>
+                  <Link className="review-page__open-link !mt-0 !min-h-10" to={`/department/projects/review/${project.id}`}>Mở hồ sơ</Link>
+                </div>
+              </article>
+            )
+          })}
         </div>
 
         {queue && queue.items.length === 0 ? <p className="review-page__empty">Không có đề cương nào trong phạm vi bộ môn ở thời điểm này.</p> : null}
@@ -370,44 +388,64 @@ export function ProjectReviewPage() {
     && (review.workflow?.actions?.some(action => action.code === 'approve_project') ?? false)
 
   return (
-    <div className="workspace-page workspace-page--wide review-page mk-page-enter">
-      <header className="workspace-heading review-page__header">
-        <div className="workspace-heading-copy">
-          <div className="workspace-context">
+    <div className="workspace-page workspace-page--wide review-page mk-page-enter space-y-5">
+      <header className="ui-canvas-header">
+        <div className="ui-canvas-header__left">
+          <div className="workspace-heading-title-row">
             <BackLink className="workspace-back-inline" fallback="/department/projects/review">
               <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
               <span>Danh sách thẩm định</span>
             </BackLink>
-            <span className="workspace-context-sep" aria-hidden="true" />
-            <span className="workspace-kicker">Hội đồng bộ môn</span>
+            <h1 className="ui-canvas-header__title">Thẩm định đề cương</h1>
           </div>
-          <h1>Thẩm định đề cương</h1>
+          <p className="m-0 text-sm text-ink-muted">
+            Xem xét nội dung đề cương, phạm vi học thuật và ghi nhận quyết định của Hội đồng bộ môn.
+          </p>
         </div>
-        <Link className="review-page__open-link !mt-0" to={`/department/projects/${id}/result`}>
-          Theo dõi đánh giá và công bố kết quả →
-        </Link>
+        <div className="ui-canvas-header__actions">
+          <Link className="review-page__open-link !mt-0" to={`/department/projects/${id}/result`}>
+            Theo dõi đánh giá và công bố kết quả →
+          </Link>
+        </div>
       </header>
 
-      <section className="space-y-4">
-        <h2 className="!mb-0 text-xl font-bold">{review.project?.title ?? (review.project?.code ? `${review.project.code} — Chưa có tên đề cương` : 'Hồ sơ đề cương')}</h2>
-        <EntityIdentityStrip
-          chips={[
-            { icon: 'tag', label: 'Mã đồ án', value: review.project?.code ?? 'Đang cập nhật' },
-            { icon: 'groups', label: 'Nhóm', value: review.project?.teamName ?? '—' },
-            {
-              icon: 'verified',
-              label: 'Trạng thái',
-              value: projectStatusLabel(review.workflow?.status ?? review.project?.status ?? ''),
-              tone: schemeStatusTone(review.workflow?.status ?? review.project?.status),
-            },
-            ...(review.project?.majors?.length ? [{
-              icon: 'school',
-              label: 'Ngành',
-              value: review.project.majors.map((m) => m.majorCode).join(', '),
-            }] : []),
-          ]}
-        />
-      </section>
+      {(() => {
+        const detailTitle = splitProjectDisplayTitle(
+          review.project?.title,
+          review.project?.code ? `${review.project.code} — Chưa có tên đề cương` : 'Hồ sơ đề cương',
+        )
+        return (
+          <section className="ui-tactile-card space-y-4 p-6">
+            <div className="space-y-1.5">
+              <h2 className="!mb-0 break-words font-heading text-2xl font-bold leading-snug text-ink">
+                {detailTitle.shortTitle}
+              </h2>
+              {detailTitle.subtitle && (
+                <p className="m-0 break-words text-sm leading-relaxed text-ink-soft">
+                  {detailTitle.subtitle}
+                </p>
+              )}
+            </div>
+            <EntityIdentityStrip
+              chips={[
+                { icon: 'tag', label: 'Mã đồ án', value: review.project?.code ?? 'Đang cập nhật' },
+                { icon: 'groups', label: 'Nhóm', value: review.project?.teamName ?? '—' },
+                {
+                  icon: 'verified',
+                  label: 'Trạng thái',
+                  value: projectStatusLabel(review.workflow?.status ?? review.project?.status ?? ''),
+                  tone: schemeStatusTone(review.workflow?.status ?? review.project?.status),
+                },
+                ...(review.project?.majors?.length ? [{
+                  icon: 'school',
+                  label: 'Ngành',
+                  value: review.project.majors.map((m) => m.majorCode).join(', '),
+                }] : []),
+              ]}
+            />
+          </section>
+        )
+      })()}
 
       <div className="review-page__detail-grid">
         <div className="review-page__detail-main">

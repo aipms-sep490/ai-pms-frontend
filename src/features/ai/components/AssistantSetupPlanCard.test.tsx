@@ -140,10 +140,10 @@ it('displays and edits 5-axis taxonomy, labels, and storyPoints on setup tasks b
   expect((screen.getByLabelText('Nhóm hạng mục công việc 1') as HTMLSelectElement).value).toBe('Market Research')
   expect((screen.getByLabelText('Trạng thái chuyên môn công việc 1') as HTMLSelectElement).value).toBe('DRAFTING')
   expect((screen.getByLabelText('Cờ chuyển giao công việc 1') as HTMLSelectElement).value).toBe('WAITING_FOR_MKT')
-  expect((screen.getByLabelText('Story points công việc 1') as HTMLSelectElement).value).toBe('5')
+  expect((screen.getByLabelText('Điểm khối lượng công việc 1') as HTMLSelectElement).value).toBe('5')
 
-  // Toggle an extra label chip ("Integration")
-  fireEvent.click(screen.getByRole('button', { name: 'Integration' }))
+  // Toggle an extra label chip ("Tích hợp liên ngành")
+  fireEvent.click(screen.getByRole('button', { name: 'Tích hợp liên ngành' }))
 
   fireEvent.click(screen.getByRole('button', { name: 'Tự động áp dụng vào đồ án' }))
   expect(await screen.findByText('Đã thiết lập tự động vào đồ án')).toBeTruthy()

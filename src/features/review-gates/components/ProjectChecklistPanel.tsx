@@ -1,5 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { displayLabel } from '../../../components/ui/display-label'
+import { Pagination } from '../../../components/ui/Pagination'
+import { useClientPagination } from '../../../components/ui/useClientPagination'
 import { AuthSessionContext } from '../../auth/context/auth-session-context'
 import { HttpError } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
@@ -10,7 +12,6 @@ interface ProjectChecklistPanelProps {
   gateCode: string
   canTailor?: boolean
   canAdvise?: boolean
-  canScore?: boolean
   isPrimarySupervisor?: boolean
   isStudent?: boolean
   hideOnNotFound?: boolean
@@ -28,19 +29,8 @@ const RECOMMENDATION_LABELS: Record<string, string> = {
   NOT_RECOMMENDED: 'Chưa đề nghị bảo vệ',
 }
 
-const RATING_BAND_LABELS: Record<string, string> = {
-  Excellent: 'Xuất sắc',
-  Good: 'Khá',
-  Satisfactory: 'Đạt',
-  Fair: 'Trung bình',
-  NeedsImprovement: 'Cần cải thiện',
-  'Needs Improvement': 'Cần cải thiện',
-  BelowStandard: 'Chưa đạt',
-  Poor: 'Chưa đạt',
-}
-
 const TRACK_SCOPE_LABELS: Record<string, string> = {
-  COMMON: 'Chung cả đồ án',
+  COMMON: 'Chung toàn nhóm',
   IT: 'Chuyên ngành CNTT',
   MKT: 'Chuyên ngành Marketing',
   INTEGRATION: 'Tích hợp liên ngành',
@@ -66,11 +56,6 @@ interface TailorDraftRow {
   reviewerFocusPrompt: string
 }
 
-interface ReviewerDraftRow {
-  score: 0 | 0.5 | 1 | null
-  notes: string
-}
-
 const NON_STUDENT_ROLES = new Set(['ADMIN', 'DEPARTMENT_STAFF', 'DEPARTMENT', 'LECTURER', 'SUPERVISOR', 'REVIEWER'])
 
 export function ProjectChecklistPanel({
@@ -78,13 +63,11 @@ export function ProjectChecklistPanel({
   gateCode,
   canTailor = false,
   canAdvise = false,
-  canScore = false,
   isPrimarySupervisor = true,
   isStudent,
   hideOnNotFound = false,
 }: ProjectChecklistPanelProps) {
   const auth = useContext(AuthSessionContext)
-  const currentUserId = auth?.session?.user.id ?? null
   const normalizedRoles = (auth?.session?.user.roles ?? []).map(role => role.toUpperCase())
   const inferredStudentViewer = normalizedRoles.some(role => role === 'STUDENT' || role === 'STUDENT_LEADER')
     && !normalizedRoles.some(role => NON_STUDENT_ROLES.has(role))
@@ -101,46 +84,25 @@ export function ProjectChecklistPanel({
   const [tailorDraft, setTailorDraft] = useState<Record<string, TailorDraftRow>>({})
   const [advisoryDraft, setAdvisoryDraft] = useState<Record<string, { status: string; notes: string }>>({})
   const [advisorRec, setAdvisorRec] = useState<'PENDING' | 'RECOMMEND_DEFENSE' | 'NOT_RECOMMENDED'>('PENDING')
-  const [reviewerDraft, setReviewerDraft] = useState<Record<string, ReviewerDraftRow>>({})
-  const [reviewerRec, setReviewerRec] = useState<'PENDING' | 'RECOMMEND_DEFENSE' | 'NOT_RECOMMENDED'>('PENDING')
   const [availableTemplates, setAvailableTemplates] = useState<api.MasterChecklistTemplateDto[]>([])
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('')
   const requestSeq = useRef(0)
+  const itemsPagination = useClientPagination(checklist?.items ?? [], 10)
+  const formatStageTitle = (code?: string | null) => {
+    const cleaned = (code ?? '').trim()
+    if (!cleaned) return 'Chặng đánh giá'
+    const m = cleaned.match(/^G(\d+)$/i)
+    return m ? `Chặng ${m[1]}` : `Chặng ${cleaned}`
+  }
 
   const hydrateDrafts = useCallback((data: api.ProjectGateChecklistDto) => {
     setAdvisorRec(data.advisorRecommendation)
-    const ownDecision = currentUserId != null
-      ? data.reviewerDecisions?.find(d => Number(d.reviewerUserId) === Number(currentUserId))
-      : undefined
-    // When scoring as a Reviewer, NEVER fall back to another reviewer's aggregated recommendation
-    setReviewerRec(canScore ? (ownDecision?.recommendation ?? 'PENDING') : (ownDecision?.recommendation ?? data.reviewerRecommendation))
 
     const adv: Record<string, { status: string; notes: string }> = {}
-    const rev: Record<string, ReviewerDraftRow> = {}
     const tlr: Record<string, TailorDraftRow> = {}
 
     for (const item of data.items) {
       adv[item.itemCode] = { status: item.advisoryStatus ?? 'READY', notes: item.advisoryNotes ?? '' }
-      const ownEval = currentUserId != null
-        ? item.reviewerEvaluations?.find(e => Number(e.reviewerUserId) === Number(currentUserId))
-        : undefined
-      if (canScore) {
-        // Independent multi-reviewer scoring: Rev 2 starts with clean empty draft, never polluted by Rev 1
-        if (ownEval) {
-          rev[item.itemCode] = {
-            score: ownEval.score === 1 ? 1 : ownEval.score === 0.5 ? 0.5 : 0,
-            notes: ownEval.notes ?? '',
-          }
-        } else {
-          rev[item.itemCode] = { score: null, notes: '' }
-        }
-      } else {
-        const rawScore = ownEval ? ownEval.score : item.reviewerScore
-        rev[item.itemCode] = {
-          score: rawScore === 1 ? 1 : rawScore === 0.5 ? 0.5 : rawScore === 0 ? 0 : null,
-          notes: ownEval ? (ownEval.notes ?? '') : (item.reviewerNotes ?? ''),
-        }
-      }
       tlr[item.itemCode] = {
         isApplicable: item.isApplicable,
         naReason: item.naReason ?? '',
@@ -150,9 +112,8 @@ export function ProjectChecklistPanel({
       }
     }
     setAdvisoryDraft(adv)
-    setReviewerDraft(rev)
     setTailorDraft(tlr)
-  }, [currentUserId, canScore])
+  }, [])
 
   const load = useCallback(async () => {
     const seq = ++requestSeq.current
@@ -210,9 +171,9 @@ export function ProjectChecklistPanel({
       setChecklist(created)
       hydrateDrafts(created)
       setNotFound(false)
-      setNotice(`Đã khởi tạo Bảng kiểm Chặng ${created.gateCode} (v${created.version}) từ mẫu chuẩn.`)
+      setNotice(`Đã khởi tạo Bảng kiểm ${formatStageTitle(created.gateCode)} (v${created.version}) từ mẫu chuẩn.`)
     } catch (reason) {
-      setError(humanizeHttpError(reason, 'Không thể khởi tạo Bảng kiểm từ mẫu Master.'))
+      setError(humanizeHttpError(reason, 'Không thể khởi tạo Bảng kiểm từ mẫu chuẩn.'))
     } finally {
       setBusy(false)
     }
@@ -223,7 +184,7 @@ export function ProjectChecklistPanel({
     for (const item of checklist.items) {
       const draft = tailorDraft[item.itemCode]
       if (draft && !draft.isApplicable && !draft.naReason.trim()) {
-        setError(`Tiêu chí ${item.itemCode} đánh dấu N/A bắt buộc phải nhập lý do.`)
+        setError(`Tiêu chí ${item.itemCode} đánh dấu Không áp dụng bắt buộc phải nhập lý do.`)
         return
       }
     }
@@ -247,7 +208,7 @@ export function ProjectChecklistPanel({
       setChecklist(next)
       hydrateDrafts(next)
       setTailorEditing(false)
-      setNotice('Đã lưu tùy chỉnh Bảng kiểm (Lớp 2). Bấm "Xem Diff" hoặc "Phát hành Checklist" để công bố.')
+      setNotice('Đã lưu tùy chỉnh Bảng kiểm. Bấm "Xem thay đổi" hoặc "Phát hành Bảng kiểm" để công bố.')
     } catch (reason) {
       setError(humanizeHttpError(reason, 'Không thể lưu tùy chỉnh Bảng kiểm.'))
     } finally {
@@ -288,10 +249,6 @@ export function ProjectChecklistPanel({
   const effectiveGateCode = (checklist?.gateCode || gateCode).toUpperCase()
   const isG3 = effectiveGateCode === 'G3'
   const canSubmitAdvisorRecommendation = isPrimarySupervisor !== false && isG3
-  const applicableItems = checklist ? checklist.items.filter(i => i.isApplicable) : []
-  const hasUnscoredReviewerItems = canScore
-    && checklist?.status === 'PUBLISHED'
-    && applicableItems.some(i => reviewerDraft[i.itemCode]?.score == null)
 
   const saveAdvisory = async () => {
     if (!checklist) return
@@ -319,37 +276,6 @@ export function ProjectChecklistPanel({
     }
   }
 
-  const saveReviewerScore = async () => {
-    if (!checklist) return
-    const missing = checklist.items.filter(i => i.isApplicable && reviewerDraft[i.itemCode]?.score == null)
-    if (missing.length > 0) {
-      setError('Vui lòng chọn điểm cho tất cả tiêu chí áp dụng trước khi lưu.')
-      return
-    }
-    setBusy(true); setNotice(null)
-    try {
-      const items = checklist.items
-        .filter(i => i.isApplicable)
-        .map(i => ({
-          itemCode: i.itemCode,
-          score: reviewerDraft[i.itemCode]!.score as 0 | 0.5 | 1,
-          notes: reviewerDraft[i.itemCode]?.notes?.trim() || null,
-        }))
-      const payload = isG3
-        ? { items, reviewerRecommendation: reviewerRec }
-        : { items }
-      const next = await api.submitChecklistReviewerScore(projectId, checklist.id, payload)
-      setChecklist(next)
-      hydrateDrafts(next)
-      setError(null)
-      setNotice('Đã lưu đánh giá độc lập của Phản biện.')
-    } catch (reason) {
-      setError(humanizeHttpError(reason, 'Không thể lưu điểm Bảng kiểm của Phản biện.'))
-    } finally {
-      setBusy(false)
-    }
-  }
-
   if (loading) {
     if (hideOnNotFound) return null
     return <div className="text-xs text-ink-muted">Đang tải Bảng kiểm Chặng đánh giá...</div>
@@ -358,12 +284,12 @@ export function ProjectChecklistPanel({
   if (notFound) {
     if (canTailor && availableTemplates.length > 0) {
       return (
-        <section className="rounded-xl border border-hairline bg-card p-4 space-y-3" aria-label="Khởi tạo Bảng kiểm Chặng">
-          <h3 className="text-sm font-semibold text-ink">Bảng kiểm Chặng {gateCode} chưa được khởi tạo</h3>
+        <section className="ui-tactile-card p-5 space-y-3" aria-label="Khởi tạo Bảng kiểm Chặng">
+          <h3 className="text-sm font-semibold text-ink">Bảng kiểm {formatStageTitle(gateCode)} chưa được khởi tạo</h3>
           <p className="text-xs text-ink-muted">Chọn mẫu Bảng kiểm chuẩn đã phát hành để khởi tạo phiên bản áp dụng cho đồ án này.</p>
           <div className="flex flex-wrap items-center gap-2">
             <select
-              aria-label="Chọn mẫu Bảng kiểm Master"
+              aria-label="Chọn mẫu Bảng kiểm chuẩn"
               value={selectedTemplateId}
               onChange={e => setSelectedTemplateId(e.target.value)}
               className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
@@ -378,7 +304,7 @@ export function ProjectChecklistPanel({
               onClick={() => void initFromTemplate()}
               className="min-h-11 rounded-lg bg-primary px-3.5 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
             >
-              Khởi tạo Bảng kiểm từ Master
+              Khởi tạo Bảng kiểm từ mẫu chuẩn
             </button>
           </div>
           {error && <div role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg px-3 py-2 text-xs text-status-error-text">{error}</div>}
@@ -387,8 +313,8 @@ export function ProjectChecklistPanel({
     }
     if (hideOnNotFound) return null
     return (
-      <section className="rounded-xl border border-hairline bg-card p-4 text-xs text-ink-muted" aria-label={`Bảng kiểm Chặng ${gateCode}`}>
-        <p className="font-semibold text-ink">Chưa có Bảng kiểm cho Chặng {gateCode}</p>
+      <section className="ui-tactile-card p-5 text-xs text-ink-muted" aria-label={`Bảng kiểm ${formatStageTitle(gateCode)}`}>
+        <p className="font-semibold text-ink">Chưa có Bảng kiểm cho {formatStageTitle(gateCode)}</p>
         <p className="mt-1">
           {canTailor
             ? 'Chưa có Bảng kiểm cho đồ án này hoặc chưa có mẫu Bảng kiểm chuẩn đã phát hành để khởi tạo.'
@@ -403,18 +329,18 @@ export function ProjectChecklistPanel({
   if (!checklist) {
     if (hideOnNotFound) return null
     return (
-      <section className="rounded-xl border border-hairline bg-card p-4 text-xs text-ink-muted" aria-label={`Bảng kiểm Chặng ${gateCode}`}>
-        <p className="font-semibold text-ink">Chưa có Bảng kiểm cho Chặng {gateCode}</p>
+      <section className="ui-tactile-card p-5 text-xs text-ink-muted" aria-label={`Bảng kiểm ${formatStageTitle(gateCode)}`}>
+        <p className="font-semibold text-ink">Chưa có Bảng kiểm cho {formatStageTitle(gateCode)}</p>
       </section>
     )
   }
 
   return (
-    <section className="rounded-xl border border-hairline bg-card p-5 space-y-4" aria-label="Bảng kiểm Chặng đánh giá đồ án">
+    <section className="ui-tactile-card p-5 space-y-4" aria-label="Bảng kiểm Chặng đánh giá đồ án">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-ink">
-            Bảng kiểm Chặng {checklist.gateCode} · v{checklist.version} ({checklist.status === 'PUBLISHED' ? 'Đã phát hành' : 'Bản nháp'})
+            Bảng kiểm {formatStageTitle(checklist.gateCode)} · v{checklist.version} ({checklist.status === 'PUBLISHED' ? 'Đã phát hành' : 'Bản nháp'})
           </h3>
           {isG3 && !isStudentViewer && (
             <p className="text-xs text-ink-muted">
@@ -429,11 +355,6 @@ export function ProjectChecklistPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {!isStudentViewer && checklist.scoreSummary?.normalizedScoreOutOf10 != null && (
-            <span className="rounded-full border border-primary/25 bg-primary-subtle px-3 py-1 text-xs font-semibold text-primary" data-testid="checklist-normalized-score">
-              Điểm chuẩn hóa: {checklist.scoreSummary.normalizedScoreOutOf10.toFixed(2)}/10 · {RATING_BAND_LABELS[checklist.scoreSummary.ratingBand] ?? displayLabel(checklist.scoreSummary.ratingBand)} (N/A: {checklist.scoreSummary.naCount})
-            </span>
-          )}
           {canTailor && checklist.status === 'DRAFT' && (
             <>
               <button
@@ -442,7 +363,7 @@ export function ProjectChecklistPanel({
                 onClick={() => setTailorEditing(prev => !prev)}
                 className="min-h-11 rounded-md border border-hairline bg-card px-3 py-2 text-xs font-medium text-ink-soft hover:bg-canvas"
               >
-                {tailorEditing ? 'Đóng chỉnh sửa Tailor' : 'Tùy chỉnh (Tailor)'}
+                {tailorEditing ? 'Đóng tùy chỉnh' : 'Tùy chỉnh tiêu chí'}
               </button>
               <button
                 type="button"
@@ -450,7 +371,7 @@ export function ProjectChecklistPanel({
                 onClick={() => void previewDiff()}
                 className="min-h-11 rounded-md border border-hairline bg-card px-3 py-2 text-xs font-medium text-ink-soft hover:bg-canvas"
               >
-                Xem Diff Master vs Nhóm
+                Xem thay đổi so với mẫu chuẩn
               </button>
               <button
                 type="button"
@@ -458,7 +379,7 @@ export function ProjectChecklistPanel({
                 onClick={() => void publish()}
                 className="min-h-11 rounded-md bg-primary px-3 py-2 text-xs font-medium text-white hover:bg-primary-hover"
               >
-                Phát hành Checklist
+                Phát hành Bảng kiểm
               </button>
             </>
           )}
@@ -470,25 +391,19 @@ export function ProjectChecklistPanel({
 
       {diff && (
         <div className="rounded-lg border border-primary/25 bg-primary-subtle p-3 text-xs text-ink" data-testid="checklist-diff-preview">
-          Tổng {diff.totalItems} mục · Áp dụng: {diff.applicableItems} · N/A (Conditional): {diff.naItems} · Đã cá nhân hóa: {diff.tailoredItems}
+          Tổng {diff.totalItems} mục · Áp dụng: {diff.applicableItems} · Không áp dụng: {diff.naItems} · Đã cá nhân hóa: {diff.tailoredItems}
         </div>
       )}
 
       <div className="divide-y divide-hairline text-xs">
-        {checklist.items.map(item => (
+        {itemsPagination.paginatedItems.map(item => (
           <div key={item.id} className="py-2.5 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono font-semibold text-ink">{item.itemCode}</span>
               <span className="rounded bg-canvas px-1.5 py-0.5 text-ink-soft">{TRACK_SCOPE_LABELS[item.trackScope] ?? displayLabel(item.trackScope)}</span>
-              <span className="rounded bg-canvas px-1.5 py-0.5 text-ink-soft">{PRIORITY_LABELS[item.priority] ?? displayLabel(item.priority)} · trọng số {item.weight}</span>
-              {!item.isApplicable && <span className="rounded border border-status-warning-border bg-status-warning-bg px-1.5 py-0.5 font-medium text-status-warning-text">N/A: {item.naReason}</span>}
+              <span className="rounded bg-canvas px-1.5 py-0.5 text-ink-soft">{PRIORITY_LABELS[item.priority] ?? displayLabel(item.priority)}</span>
+              {!item.isApplicable && <span className="rounded border border-status-warning-border bg-status-warning-bg px-1.5 py-0.5 font-medium text-status-warning-text">Không áp dụng: {item.naReason}</span>}
               {item.advisoryStatus && <span className="rounded border border-hairline bg-canvas px-1.5 py-0.5 font-medium text-ink-soft">GVHD: {ADVISORY_STATUS_LABELS[item.advisoryStatus] ?? displayLabel(item.advisoryStatus)}</span>}
-              {!isStudentViewer && item.reviewerScore != null && <span className="rounded border border-primary/25 bg-primary-subtle px-1.5 py-0.5 font-semibold text-primary">Phản biện TB: {item.reviewerScore}</span>}
-              {!isStudentViewer && item.reviewerEvaluations && item.reviewerEvaluations.length > 0 && item.reviewerEvaluations.map(ev => (
-                <span key={ev.reviewerUserId} className="rounded border border-hairline bg-canvas px-1.5 py-0.5 text-ink-muted">
-                  {ev.reviewerName ?? `PB #${ev.reviewerUserId}`}: {ev.score}
-                </span>
-              ))}
             </div>
             <div className="text-ink">{item.coreQuestion}</div>
             {item.tailoredCheckpoints && <div className="text-ink-soft">Gợi ý kiểm tra: {item.tailoredCheckpoints}</div>}
@@ -510,13 +425,13 @@ export function ProjectChecklistPanel({
                           [item.itemCode]: { ...(prev[item.itemCode] ?? { isApplicable: true, naReason: '', tailoredCheckpoints: '', tailoredEvidence: '', reviewerFocusPrompt: '' }), isApplicable: e.target.checked },
                         }))}
                       />
-                      <span>Áp dụng cho đồ án này (bỏ chọn = N/A)</span>
+                      <span>Áp dụng cho đồ án này (bỏ chọn nếu không áp dụng)</span>
                     </label>
                   )}
                   {item.priority === 'Conditional' && !(tailorDraft[item.itemCode]?.isApplicable ?? item.isApplicable) && (
                     <input
-                      aria-label={`Lý do N/A ${item.itemCode}`}
-                      placeholder="Lý do đánh dấu N/A (bắt buộc)…"
+                      aria-label={`Lý do không áp dụng ${item.itemCode}`}
+                      placeholder="Lý do không áp dụng tiêu chí (bắt buộc)…"
                       value={tailorDraft[item.itemCode]?.naReason ?? ''}
                       onChange={e => setTailorDraft(prev => ({
                         ...prev,
@@ -529,7 +444,7 @@ export function ProjectChecklistPanel({
                 <div className="grid gap-2 sm:grid-cols-2">
                   <input
                     aria-label={`Gợi ý kiểm tra ${item.itemCode}`}
-                    placeholder="Gợi ý kiểm tra theo đề tài (tailored checkpoints)…"
+                    placeholder="Gợi ý kiểm tra cụ thể theo đề tài…"
                     value={tailorDraft[item.itemCode]?.tailoredCheckpoints ?? ''}
                     onChange={e => setTailorDraft(prev => ({
                       ...prev,
@@ -539,7 +454,7 @@ export function ProjectChecklistPanel({
                   />
                   <input
                     aria-label={`Minh chứng mong đợi ${item.itemCode}`}
-                    placeholder="Minh chứng mong đợi cụ thể (tailored evidence)…"
+                    placeholder="Minh chứng mong đợi cụ thể…"
                     value={tailorDraft[item.itemCode]?.tailoredEvidence ?? ''}
                     onChange={e => setTailorDraft(prev => ({
                       ...prev,
@@ -549,7 +464,7 @@ export function ProjectChecklistPanel({
                   />
                   <input
                     aria-label={`Trọng tâm phản biện ${item.itemCode}`}
-                    placeholder="Trọng tâm phản biện cần soi (reviewer focus prompt)…"
+                    placeholder="Trọng tâm phản biện cần lưu ý…"
                     value={tailorDraft[item.itemCode]?.reviewerFocusPrompt ?? ''}
                     onChange={e => setTailorDraft(prev => ({
                       ...prev,
@@ -582,36 +497,20 @@ export function ProjectChecklistPanel({
                 />
               </div>
             )}
-
-            {canScore && checklist.status === 'PUBLISHED' && item.isApplicable && (
-              <div className="mt-1.5 grid gap-2 rounded-lg border border-hairline bg-canvas p-2 sm:grid-cols-3">
-                <select
-                  aria-label={`Điểm phản biện ${item.itemCode}`}
-                  value={reviewerDraft[item.itemCode]?.score == null ? '' : String(reviewerDraft[item.itemCode]?.score)}
-                  onChange={e => {
-                    const raw = e.target.value
-                    const nextScore = raw === '' ? null : (Number(raw) as 0 | 0.5 | 1)
-                    setReviewerDraft(prev => ({ ...prev, [item.itemCode]: { ...(prev[item.itemCode] ?? { notes: '' }), score: nextScore } }))
-                  }}
-                  className="rounded border border-hairline bg-card px-2 py-1 text-xs text-ink"
-                >
-                  <option value="">-- Chọn điểm --</option>
-                  <option value="1">1.0 — Đạt đầy đủ</option>
-                  <option value="0.5">0.5 — Đạt một phần</option>
-                  <option value="0">0.0 — Chưa đạt</option>
-                </select>
-                <input
-                  aria-label={`Nhận xét phản biện ${item.itemCode}`}
-                  placeholder="Nhận xét độc lập của Phản biện…"
-                  value={reviewerDraft[item.itemCode]?.notes ?? ''}
-                  onChange={e => setReviewerDraft(prev => ({ ...prev, [item.itemCode]: { ...(prev[item.itemCode] ?? { score: null }), notes: e.target.value } }))}
-                  className="sm:col-span-2 rounded border border-hairline bg-card px-2 py-1 text-xs text-ink"
-                />
-              </div>
-            )}
           </div>
         ))}
       </div>
+
+      {itemsPagination.showPagination && (
+        <Pagination
+          page={itemsPagination.page}
+          pages={itemsPagination.pages}
+          total={itemsPagination.total}
+          pageSize={itemsPagination.pageSize}
+          onPage={itemsPagination.setPage}
+          onPageSizeChange={itemsPagination.setPageSize}
+        />
+      )}
 
       {canTailor && tailorEditing && checklist.status === 'DRAFT' && (
         <div className="flex justify-end gap-2 border-t border-hairline pt-3">
@@ -629,7 +528,7 @@ export function ProjectChecklistPanel({
             onClick={() => void saveTailoring()}
             className="min-h-11 rounded-lg bg-primary px-4 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
           >
-            Lưu tùy chỉnh (Tailor)
+            Lưu tùy chỉnh
           </button>
         </div>
       )}
@@ -657,40 +556,6 @@ export function ProjectChecklistPanel({
           <button type="button" disabled={busy} onClick={() => void saveAdvisory()} className="min-h-11 rounded-lg bg-primary px-4 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50">
             Lưu kiểm tra GVHD
           </button>
-        </div>
-      )}
-
-      {canScore && checklist.status === 'PUBLISHED' && (
-        <div className="space-y-2 border-t border-hairline pt-3">
-          {hasUnscoredReviewerItems && (
-            <p role="alert" className="text-xs font-medium text-status-warning-text">
-              Vui lòng chọn điểm cho tất cả tiêu chí áp dụng trước khi lưu đánh giá Phản biện.
-            </p>
-          )}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {isG3 ? (
-              <select
-                aria-label="Khuyến nghị bảo vệ của Phản biện"
-                value={reviewerRec}
-                onChange={e => setReviewerRec(e.target.value as typeof reviewerRec)}
-                className="min-h-11 rounded-lg border border-hairline bg-canvas px-3 text-xs text-ink"
-              >
-                <option value="PENDING">Chưa đưa ra khuyến nghị</option>
-                <option value="RECOMMEND_DEFENSE">Đề nghị cho ra bảo vệ</option>
-                <option value="NOT_RECOMMENDED">Chưa đề nghị bảo vệ</option>
-              </select>
-            ) : (
-              <span className="text-xs text-ink-muted">Đánh giá độc lập từng tiêu chí cho Cổng {checklist.gateCode}.</span>
-            )}
-            <button
-              type="button"
-              disabled={busy || hasUnscoredReviewerItems}
-              onClick={() => void saveReviewerScore()}
-              className="min-h-11 rounded-lg bg-primary px-4 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
-            >
-              Lưu chấm Bảng kiểm Phản biện
-            </button>
-          </div>
         </div>
       )}
     </section>

@@ -1,41 +1,59 @@
-import { getUploadPolicy, uploadPolicyLabel, validateUploadFile, type UploadPolicy } from '../../services/api/upload-policies.api'
-import { FilterToolbar } from '../../components/ui/FilterToolbar'
-import type { FilterChipItem } from '../../components/ui/FilterChips'
-import { Modal } from '../../components/ui/Modal'
-import { ScanStatusBadge } from '../../components/ui/ScanStatusBadge'
-import { StatTileRow } from '../../components/ui/StatTileRow'
-import { utcTimestamp } from '../projects/utils/collaboration-workspace'
-import { DocumentPreviewModal, getFileCategory } from '../../components/ui/DocumentPreviewModal'
-import { getFileSafePreview } from '../../services/api/office-preview.api'
-import { fetchFileViaPreviewToken } from '../files/project-files-api'
-import { displayLabel } from '../../components/ui/display-label'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { env } from '../../app/config/env'
+import { BackLink } from '../../components/ui/BackLink'
+import { displayLabel } from '../../components/ui/display-label'
+import { DocumentPreviewModal, getFileCategory } from '../../components/ui/DocumentPreviewModal'
+import { useEmbeddedWorkspace } from '../../components/ui/EmbeddedWorkspaceContext'
+import { IconActionButton } from '../../components/ui/IconActionButton'
+import { DateTimePicker } from '../../components/ui/DateTimePicker'
+import { Modal } from '../../components/ui/Modal'
+import { ScanStatusBadge } from '../../components/ui/ScanStatusBadge'
 import * as api from '../../services/api/deliverables.api'
 import { getProjectMilestones } from '../../services/api/milestones.api'
-import { getFinalRequirements } from '../final-submission/final-submission-api'
-import type { MilestoneDto, PagedResult, ProjectMajorDto, TeamMemberDto } from '../../types/backend'
-import { ExIcon, ExPagination, ExState, ExecutionPage } from '../execution/execution-ui'
-import { useExecutionAccess } from '../execution/context/ExecutionAccessContext'
-import { deliverableError, needsAuthoritativeRefresh } from './deliverable-errors'
-import type { WorkflowErrorFeedback } from '../execution/execution-error-codes'
-import type { Deliverable, DeliverableEvidenceScope, DeliverableFeedback, DeliverableStatus, DeliverableVersion, SaveDeliverable } from './deliverable-types'
-import './deliverables.css'
-import { DeliverableAiReviewModal } from './DeliverableAiReviewModal'
-import { env } from '../../app/config/env'
-import { compareSpecVersions, createSpecVersion, type SpecVersionCompareDto } from '../projects/api/project-hub-api'
+import { getFileSafePreview } from '../../services/api/office-preview.api'
+import { getUploadPolicy, uploadPolicyLabel, validateUploadFile, type UploadPolicy } from '../../services/api/upload-policies.api'
 import { humanizeHttpError } from '../../services/http/humanize-http-error'
+import {
+  classifyMajorDiscipline,
+  classifyTextDiscipline,
+  DISCIPLINE_PILLS,
+  isInterdisciplinaryMajors,
+  resolveDefaultMentorDiscipline,
+  type DisciplinePillKey,
+} from '../../shared/discipline-filter'
+import type { MilestoneDto, PagedResult, ProjectMajorDto, TeamMemberDto } from '../../types/backend'
+import { useExecutionAccess } from '../execution/context/ExecutionAccessContext'
+import type { WorkflowErrorFeedback } from '../execution/execution-error-codes'
+import { ExIcon, ExPagination, ExState } from '../execution/execution-ui'
+import { fetchFileViaPreviewToken } from '../files/project-files-api'
+import { getFinalRequirements } from '../final-submission/final-submission-api'
+import { compareSpecVersions, createSpecVersion, type SpecVersionCompareDto } from '../projects/api/project-hub-api'
+import { utcTimestamp } from '../projects/utils/collaboration-workspace'
+import { DeliverableAiReviewModal } from './DeliverableAiReviewModal'
+import { deliverableError, needsAuthoritativeRefresh } from './deliverable-errors'
+import type { Deliverable, DeliverableEvidenceScope, DeliverableFeedback, DeliverableStatus, DeliverableVersion, SaveDeliverable } from './deliverable-types'
+import { humanizeDisciplineTag } from '../../utils/projectDisplayTitle'
+import './deliverables.css'
 
 const statusLabel: Record<DeliverableStatus, string> = {
-  DRAFT: 'Bản nháp', OPEN: 'Đang mở', SUBMITTED: 'Chờ duyệt', ACCEPTED: 'Đã chấp nhận', REJECTED: 'Cần chỉnh sửa', CLOSED: 'Đã khóa',
+  DRAFT: 'Bản nháp',
+  OPEN: 'Đang mở',
+  SUBMITTED: 'Chờ duyệt',
+  ACCEPTED: 'Đã chấp nhận',
+  REJECTED: 'Cần chỉnh sửa',
+  CLOSED: 'Đã khóa',
 }
 const statuses = Object.keys(statusLabel) as DeliverableStatus[]
 const defaultTypeOptions = ['SRS', 'DOCUMENT', 'DESIGN', 'REPORT', 'SOURCE_CODE', 'PRESENTATION', 'PROTOTYPE', 'DATASET', 'OTHER']
 const typeLabelMap: Record<string, string> = {
   SRS: 'Đặc tả yêu cầu (SRS)',
+  SRS_DOCUMENT: 'Đặc tả yêu cầu (SRS)',
   DOCUMENT: 'Tài liệu kỹ thuật',
   DESIGN: 'Thiết kế kiến trúc / SDD',
+  SDD_DOCUMENT: 'Thiết kế kiến trúc / SDD',
   REPORT: 'Báo cáo tiến độ / tổng kết',
+  TEST_REPORT: 'Báo cáo kiểm thử',
   SOURCE_CODE: 'Mã nguồn',
   PRESENTATION: 'Slide thuyết trình',
   PROTOTYPE: 'Bản thử nghiệm (Prototype)',
@@ -43,10 +61,19 @@ const typeLabelMap: Record<string, string> = {
   OTHER: 'Hạng mục khác',
 }
 const scopeLabelMap: Record<DeliverableEvidenceScope, string> = {
-  COMMON: 'Cả đồ án (Chung)',
+  COMMON: 'Chung toàn nhóm',
   MAJOR_SPECIFIC: 'Theo chuyên ngành',
   INDIVIDUAL: 'Cá nhân thành viên',
 }
+
+function formatDeliverableTypeLabel(raw?: string | null): string {
+  if (!raw) return 'Chưa phân loại'
+  if (Object.hasOwn(typeLabelMap, raw)) return typeLabelMap[raw]
+  const humanized = humanizeDisciplineTag(raw)
+  if (humanized && humanized !== raw.trim()) return humanized
+  return displayLabel(raw)
+}
+
 type DeliverableSort = 'default' | 'due_asc' | 'title_asc' | 'version_desc'
 type VersionState = PagedResult<DeliverableVersion> & { deliverableId: number }
 type FeedbackState = PagedResult<DeliverableFeedback> & { versionId: number }
@@ -59,7 +86,8 @@ export function DeliverablesPage() {
 }
 
 function DeliverablesView() {
-  const { project, team, actor, canManageStructure, readOnly, routeBase } = useExecutionAccess()
+  const { project, team, actor, supervisor, canManageStructure, readOnly, routeBase } = useExecutionAccess()
+  const isEmbedded = useEmbeddedWorkspace()
   const canCreateDeliverable = !readOnly && (actor === 'supervisor' || actor === 'mentor' || canManageStructure)
   const canReviewDeliverable = !readOnly && (actor === 'supervisor' || actor === 'mentor')
   const canManageItem = (item: Deliverable) => canCreateDeliverable && !(actor === 'student' && item.isSupervisorCreated)
@@ -67,11 +95,18 @@ function DeliverablesView() {
   const teamMembers = useMemo(() => team?.members ?? [], [team?.members])
   const majorById = useMemo(() => new Map(projectMajors.map(m => [m.majorId, m])), [projectMajors])
   const memberById = useMemo(() => new Map(teamMembers.map(m => [m.userId, m])), [teamMembers])
+  const showDisciplineFilter = isInterdisciplinaryMajors(projectMajors) || actor === 'mentor'
+  const defaultDiscipline = useMemo<DisciplinePillKey>(
+    () => (actor === 'mentor' ? resolveDefaultMentorDiscipline(projectMajors, supervisor?.majorId ?? null) : 'ALL'),
+    [actor, projectMajors, supervisor?.majorId],
+  )
+  const [disciplineFilter, setDisciplineFilter] = useState<DisciplinePillKey>(defaultDiscipline)
   const [params, setParams] = useSearchParams()
   const page = positivePage(params.get('page'))
   const status = statuses.includes(params.get('status') as DeliverableStatus) ? params.get('status') as DeliverableStatus : undefined
   const deliverableType = params.get('deliverableType')?.trim() || undefined
   const search = params.get('search')?.trim() || undefined
+  const [searchDraft, setSearchDraft] = useState(search ?? '')
   const [sortBy, setSortBy] = useState<DeliverableSort>('default')
   const [requirementFilter, setRequirementFilter] = useState<'ALL' | 'REQUIRED' | 'INTERNAL'>('ALL')
   const [requiredDeliverableIds, setRequiredDeliverableIds] = useState<Set<number>>(() => new Set())
@@ -85,7 +120,9 @@ function DeliverablesView() {
   const [loading, setLoading] = useState(true)
   const [detailLoading, setDetailLoading] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [downloadingFileId, setDownloadingFileId] = useState<number | null>(null)
   const [error, setError] = useState<PageError | null>(null)
+  const [detailError, setDetailError] = useState<PageError | null>(null)
   const [success, setSuccess] = useState('')
   const [revision, setRevision] = useState(0)
   const [showCreate, setShowCreate] = useState(false)
@@ -130,14 +167,25 @@ function DeliverablesView() {
     return null
   }, [deliverableType, page, project.id, search, status])
 
+  const selectedIdRef = useRef<number | null>(null)
+  useEffect(() => {
+    selectedIdRef.current = selected?.id ?? null
+  }, [selected])
+
   const loadVersions = useCallback(async (item: Deliverable, versionPage = 1, signal?: AbortSignal) => {
     const request = ++detailRequest.current
-    setSelected(item); setVersions(null); setSelectedVersion(null); setFeedback(null); setDetailLoading(true); setError(null)
+    const switchingDeliverable = selectedIdRef.current !== item.id
+    selectedIdRef.current = item.id
+    setSelected(item); setVersions(null); setSelectedVersion(null); setFeedback(null); setDetailLoading(true); setDetailError(null)
+    if (switchingDeliverable) {
+      setSpecChangelog(''); setSpecNote(''); setSpecError(null); setSpecNotice(null)
+      setCompareFrom(''); setCompareTo(''); setCompareResult(null)
+    }
     try {
       const result = await api.getDeliverableVersions(item.id, versionPage, 10, signal)
       if (!signal?.aborted && request === detailRequest.current) setVersions({ ...result, deliverableId: item.id })
     } catch (reason) {
-      if (!signal?.aborted && request === detailRequest.current) setError(deliverableError(reason))
+      if (!signal?.aborted && request === detailRequest.current) setDetailError(deliverableError(reason))
     } finally {
       if (!signal?.aborted && request === detailRequest.current) setDetailLoading(false)
     }
@@ -145,12 +193,12 @@ function DeliverablesView() {
 
   const loadFeedback = useCallback(async (version: DeliverableVersion, feedbackPage = 1, signal?: AbortSignal) => {
     const request = ++detailRequest.current
-    setSelectedVersion(version); setFeedback(null); setDetailLoading(true); setError(null)
+    setSelectedVersion(version); setFeedback(null); setDetailLoading(true); setDetailError(null)
     try {
       const result = await api.getDeliverableFeedback(version.id, feedbackPage, 10, signal)
       if (!signal?.aborted && request === detailRequest.current) setFeedback({ ...result, versionId: version.id })
     } catch (reason) {
-      if (!signal?.aborted && request === detailRequest.current) setError(deliverableError(reason))
+      if (!signal?.aborted && request === detailRequest.current) setDetailError(deliverableError(reason))
     } finally {
       if (!signal?.aborted && request === detailRequest.current) setDetailLoading(false)
     }
@@ -188,7 +236,7 @@ function DeliverablesView() {
 
   async function mutate(action: () => Promise<unknown>, message: string, refreshDetail = false, target?: ErrorTarget) {
     if (mutationLock.current) return
-    mutationLock.current = true; setBusy(true); setError(null); setSuccess('')
+    mutationLock.current = true; setBusy(true); setError(null); if (target?.kind === 'review') setDetailError(null); setSuccess('')
     try {
       await action(); setSuccess(message); setShowCreate(false); setEditing(null); setUploadTarget(null); setDeleteTarget(null)
       const refreshed = await load()
@@ -212,24 +260,37 @@ function DeliverablesView() {
           }
         }
       }
-      setError({ ...deliverableError(reason), target })
+      const nextErr = { ...deliverableError(reason), target }
+      if (target?.kind === 'review') setDetailError(nextErr)
+      else setError(nextErr)
     } finally {
       mutationLock.current = false
       setBusy(false)
     }
   }
 
-  function updateParam(key: string, value: string) {
+  const updateParam = useCallback((key: string, value: string) => {
     const next = new URLSearchParams(params)
     next.delete('page')
     if (value.trim()) next.set(key, value.trim())
     else next.delete(key)
     setParams(next)
-  }
+  }, [params, setParams])
+
+  useEffect(() => {
+    const trimmed = searchDraft.trim() || undefined
+    if (trimmed === search) return
+    const timer = window.setTimeout(() => {
+      updateParam('search', searchDraft)
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [searchDraft, search, updateParam])
 
   function clearAll() {
+    setSearchDraft('')
     setSortBy('default')
     setRequirementFilter('ALL')
+    setDisciplineFilter('ALL')
     setParams({})
   }
 
@@ -306,23 +367,25 @@ function DeliverablesView() {
 
   async function download(file: DeliverableVersion['files'][number]) {
     if (mutationLock.current) return
-    mutationLock.current = true; setBusy(true); setError(null)
+    mutationLock.current = true; setBusy(true); setDownloadingFileId(file.id); setError(null)
     try {
       const blob = await api.downloadDeliverableFile(file.id)
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement('a'); anchor.href = url; anchor.download = file.fileName; anchor.click()
       URL.revokeObjectURL(url)
     } catch (reason) { setError(deliverableError(reason)) }
-    finally { mutationLock.current = false; setBusy(false) }
+    finally { mutationLock.current = false; setBusy(false); setDownloadingFileId(null) }
   }
 
   const closeHistory = () => {
     ++detailRequest.current
+    selectedIdRef.current = null
     setSelected(null)
     setVersions(null)
     setSelectedVersion(null)
     setFeedback(null)
     setDetailLoading(false)
+    setDetailError(null)
     setSpecChangelog('')
     setSpecNote('')
     setSpecError(null)
@@ -338,7 +401,7 @@ function DeliverablesView() {
     const nextVersionNumber = (selected.latestVersion ?? 0) + 1
     const trimmedChangelog = specChangelog.trim()
     if (nextVersionNumber >= 2 && trimmedChangelog.length < 10) {
-      setSpecError('Phiên bản từ V2 trở đi bắt buộc nhập nhật ký thay đổi (changelog) tối thiểu 10 ký tự.')
+      setSpecError('Phiên bản từ V2 trở đi bắt buộc nhập nhật ký thay đổi tối thiểu 10 ký tự.')
       return
     }
     setSpecBusy(true)
@@ -351,12 +414,12 @@ function DeliverablesView() {
       })
       setSpecChangelog('')
       setSpecNote('')
-      setSpecNotice(`Đã ghi nhận phiên bản Spec Vault V${created.versionNumber}.`)
+      setSpecNotice(`Đã ghi nhận mốc phiên bản V${created.versionNumber}.`)
       const refreshed = await load()
       const current = refreshed?.items.find((item) => item.id === selected.id) ?? selected
       await loadVersions(current)
     } catch (reason) {
-      setSpecError(humanizeHttpError(reason, 'Không thể tạo phiên bản Spec Vault.'))
+      setSpecError(humanizeHttpError(reason, 'Không thể ghi nhận mốc phiên bản tài liệu.'))
     } finally {
       setSpecBusy(false)
     }
@@ -391,11 +454,21 @@ function DeliverablesView() {
 
   const sortedItems = useMemo(() => {
     const rawItems = data?.items ?? []
-    const items = requirementFilter === 'REQUIRED'
+    const byRequirement = requirementFilter === 'REQUIRED'
       ? rawItems.filter(item => requiredDeliverableIds.has(item.id))
       : requirementFilter === 'INTERNAL'
         ? rawItems.filter(item => !requiredDeliverableIds.has(item.id))
         : rawItems
+    const items = showDisciplineFilter && disciplineFilter !== 'ALL'
+      ? byRequirement.filter((item) => {
+          if (item.evidenceScope === 'MAJOR_SPECIFIC' && item.targetMajorId) {
+            const majorClass = classifyMajorDiscipline(majorById.get(item.targetMajorId))
+            if (majorClass) return majorClass === disciplineFilter
+          }
+          if (item.evidenceScope === 'COMMON') return disciplineFilter === 'INTEGRATION'
+          return classifyTextDiscipline(`${item.title} ${item.description ?? ''} ${item.deliverableType ?? ''}`) === disciplineFilter
+        })
+      : byRequirement
     if (sortBy === 'default') {
       if (requiredDeliverableIds.size === 0) return items
       return [...items].sort((a, b) => Number(requiredDeliverableIds.has(b.id)) - Number(requiredDeliverableIds.has(a.id)))
@@ -406,52 +479,80 @@ function DeliverablesView() {
       if (sortBy === 'version_desc') return b.latestVersion - a.latestVersion
       return 0
     })
-  }, [data, sortBy, requirementFilter, requiredDeliverableIds])
+  }, [data, sortBy, requirementFilter, requiredDeliverableIds, showDisciplineFilter, disciplineFilter, majorById])
 
-  const activeChips = useMemo<FilterChipItem[]>(() => {
-    const chips: FilterChipItem[] = []
-    if (search) chips.push({ id: 'search', label: 'Từ khóa', value: search })
-    if (status) chips.push({ id: 'status', label: 'Trạng thái', value: statusLabel[status] })
-    if (deliverableType) chips.push({ id: 'deliverableType', label: 'Loại', value: displayLabel(deliverableType) })
-    if (requirementFilter !== 'ALL') {
-      chips.push({
-        id: 'requirementFilter',
-        label: 'Phân loại',
-        value: requirementFilter === 'REQUIRED' ? 'Bắt buộc bàn giao cuối kỳ' : 'Hạng mục nhóm / AI tạo',
-      })
-    }
-    return chips
-  }, [search, status, deliverableType, requirementFilter])
-
-  const hasActiveFilters = activeChips.length > 0 || sortBy !== 'default'
+  const hasActiveFilters = Boolean(
+    search || status || deliverableType || sortBy !== 'default' || requirementFilter !== 'ALL' || (showDisciplineFilter && disciplineFilter !== 'ALL'),
+  )
   const pageDeliverables = data?.items ?? []
   const requiredOnPageCount = pageDeliverables.filter(item => requiredDeliverableIds.has(item.id)).length
   const internalOnPageCount = pageDeliverables.length - requiredOnPageCount
-  const submittedCount = pageDeliverables.filter((item) => item.status === 'SUBMITTED').length
-  const acceptedCount = pageDeliverables.filter((item) => item.status === 'ACCEPTED' || item.status === 'CLOSED').length
-  const rejectedCount = pageDeliverables.filter((item) => item.status === 'REJECTED').length
 
   return (
-    <ExecutionPage
-      title="Hạng mục cần nộp"
-      eyebrow={`Thực hiện đồ án • ${project.title}`}
-      backTo={actor === 'student' ? undefined : `${routeBase}/workspace`}
-      description="Theo dõi yêu cầu đầu ra, các phiên bản đã nộp và phản hồi của giảng viên."
-      action={
-        <>
-          <button className="ex-button ex-button-icon" type="button" aria-label="Làm mới" title="Làm mới" disabled={loading} onClick={() => setRevision(v => v + 1)}>
-            <ExIcon name="refresh" />
-          </button>
+    <div className="workspace-page workspace-flat workspace-page--wide execution-page deliv-page">
+      {!isEmbedded ? (
+        <header className="ui-canvas-header">
+          <div className="ui-canvas-header__left">
+            {actor !== 'student' && (
+              <BackLink className="deliv-back-link" fallback={`${routeBase}/workspace`} exact>
+                <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                <span>Tổng quan đồ án</span>
+              </BackLink>
+            )}
+            <div className="deliv-header-title-row">
+              <h1 className="ui-canvas-header__title">Sản phẩm bàn giao</h1>
+              {data && (
+                <span className="ws-page-header__pill">{data.totalCount} hạng mục</span>
+              )}
+            </div>
+            <p className="m-0 text-sm text-ink-muted">
+              Quản lý danh mục sản phẩm cần nộp, lịch sử phiên bản và nhận xét kiểm duyệt của giảng viên.
+            </p>
+          </div>
+          <div className="ui-canvas-header__actions">
+            {canCreateDeliverable && (
+              <button
+                className="ex-button ex-button-primary deliv-primary-cta"
+                type="button"
+                onClick={() => { setError(null); setShowCreate(true); setEditing(null) }}
+              >
+                <ExIcon name="add" />
+                <span>{actor === 'student' ? 'Tạo hạng mục nội bộ' : 'Tạo hạng mục'}</span>
+              </button>
+            )}
+            <IconActionButton
+              icon="refresh"
+              label="Tải lại"
+              bordered
+              disabled={loading}
+              onClick={() => setRevision(v => v + 1)}
+            />
+          </div>
+        </header>
+      ) : (
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {canCreateDeliverable && (
-            <button className="ex-button ex-button-primary" type="button" onClick={() => { setError(null); setShowCreate(true); setEditing(null) }}>
-              <ExIcon name="add" />{actor === 'student' ? 'Tạo hạng mục nội bộ' : 'Tạo hạng mục'}
+            <button
+              className="ex-button ex-button-primary deliv-primary-cta"
+              type="button"
+              onClick={() => { setError(null); setShowCreate(true); setEditing(null) }}
+            >
+              <ExIcon name="add" />
+              <span>{actor === 'student' ? 'Tạo hạng mục nội bộ' : 'Tạo hạng mục'}</span>
             </button>
           )}
-        </>
-      }
-    >
+          <IconActionButton
+            icon="refresh"
+            label="Tải lại"
+            bordered
+            disabled={loading}
+            onClick={() => setRevision(v => v + 1)}
+          />
+        </div>
+      )}
+
       {success && <p className="ex-notice" role="status">{success}</p>}
-      {error && !selected && !showCreate && !editing && !uploadTarget && (
+      {error && !showCreate && !editing && !uploadTarget && (
         <div className="ex-notice ex-notice-error" role="alert">
           <p>{error.message}</p>
           {error.retryable && (
@@ -461,6 +562,586 @@ function DeliverablesView() {
           )}
         </div>
       )}
+
+      <section className="ui-sheet" aria-label="Danh sách hạng mục bàn giao">
+        <div className="deliv-toolbar">
+          {requiredDeliverableIds.size > 0 && (
+            <div className="deliv-toolbar__scope">
+              <div className="ws-toolbar__segments" role="group" aria-label="Lọc theo yêu cầu bàn giao">
+                {([
+                  ['ALL', `Tất cả (${pageDeliverables.length})`],
+                  ['REQUIRED', `Bắt buộc bàn giao cuối kỳ (${requiredOnPageCount})`],
+                  ['INTERNAL', `Hạng mục nhóm / AI tạo (${internalOnPageCount})`],
+                ] as const).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className="ws-toolbar__segment"
+                    aria-pressed={requirementFilter === key}
+                    onClick={() => setRequirementFilter(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="deliv-toolbar__scope-meta">
+                {data && (
+                  <span className="ws-meta">
+                    {sortedItems.length} / {data.totalCount} hạng mục
+                    {data.totalPages > 1 ? ` · Toàn đồ án: ${requiredDeliverableIds.size} bắt buộc` : ''}
+                  </span>
+                )}
+                {actor === 'student' && (
+                  <Link to="/project/final-submission" className="deliv-final-link">
+                    <span>Bàn giao cuối kỳ</span>
+                    <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                  </Link>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div className="deliv-toolbar__row">
+            <div className="deliv-search">
+              <span className="material-symbols-outlined deliv-search__icon" aria-hidden="true">search</span>
+              <input
+                type="search"
+                aria-label="Tìm theo tên"
+                placeholder="Tìm hạng mục bàn giao…"
+                value={searchDraft}
+                onChange={(e) => setSearchDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') updateParam('search', searchDraft)
+                }}
+              />
+              {searchDraft && (
+                <button
+                  type="button"
+                  className="deliv-search__clear"
+                  aria-label="Xóa từ khóa tìm kiếm"
+                  onClick={() => {
+                    setSearchDraft('')
+                    updateParam('search', '')
+                  }}
+                >
+                  <span className="material-symbols-outlined" aria-hidden="true">close</span>
+                </button>
+              )}
+            </div>
+
+            {showDisciplineFilter && (
+              <div className="ws-toolbar__segments deliv-discipline-segments" role="group" aria-label="Lọc theo chuyên ngành">
+                {DISCIPLINE_PILLS.map((pill) => (
+                  <button
+                    key={pill.key}
+                    type="button"
+                    className="ws-toolbar__segment"
+                    aria-pressed={disciplineFilter === pill.key}
+                    onClick={() => setDisciplineFilter(pill.key)}
+                  >
+                    {pill.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="deliv-toolbar__selects">
+              <select
+                className="deliv-select"
+                aria-label="Trạng thái"
+                value={status ?? ''}
+                onChange={(e) => updateParam('status', e.target.value)}
+              >
+                <option value="">Tất cả trạng thái</option>
+                {statuses.map((value) => (
+                  <option key={value} value={value}>{statusLabel[value]}</option>
+                ))}
+              </select>
+
+              <select
+                className="deliv-select"
+                aria-label="Loại hạng mục"
+                value={deliverableType ?? ''}
+                onChange={(e) => updateParam('deliverableType', e.target.value)}
+              >
+                <option value="">Tất cả loại</option>
+                {typeOptions.map((value) => (
+                  <option key={value} value={value}>{formatDeliverableTypeLabel(value)}</option>
+                ))}
+              </select>
+
+              <select
+                className="deliv-select"
+                aria-label="Sắp xếp"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as DeliverableSort)}
+              >
+                <option value="default">Mặc định</option>
+                <option value="due_asc">Hạn gần nhất</option>
+                <option value="title_asc">Tên A–Z</option>
+                <option value="version_desc">Nhiều phiên bản nhất</option>
+              </select>
+
+              {hasActiveFilters && (
+                <button type="button" className="deliv-clear-btn" onClick={clearAll}>
+                  Xóa bộ lọc
+                </button>
+              )}
+
+              {requiredDeliverableIds.size === 0 && data && (
+                <span className="ws-meta">{sortedItems.length} / {data.totalCount} hạng mục</span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {loading ? (
+          <ExState loading />
+        ) : data && sortedItems.length === 0 ? (
+          <div className="ui-empty-calm">
+            <span className="material-symbols-outlined" aria-hidden="true">inventory_2</span>
+            <p>{hasActiveFilters ? 'Chưa có hạng mục phù hợp với bộ lọc hiện tại.' : 'Chưa có hạng mục bàn giao nào.'}</p>
+            <div className="mt-2 flex justify-center gap-2">
+              {hasActiveFilters ? (
+                <button type="button" className="ex-button" onClick={clearAll}>Xóa bộ lọc</button>
+              ) : canCreateDeliverable ? (
+                <button type="button" className="ex-button ex-button-primary deliv-primary-cta" onClick={() => setShowCreate(true)}>
+                  <ExIcon name="add" />
+                  <span>{actor === 'student' ? 'Tạo hạng mục nội bộ đầu tiên' : 'Tạo hạng mục đầu tiên'}</span>
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : data ? (
+          <>
+            <div className="deliv-head" aria-hidden="true">
+              <span>Hạng mục</span>
+              <span>Trạng thái</span>
+              <span>Phiên bản</span>
+              <span>Hạn nộp</span>
+              <span>Thao tác</span>
+            </div>
+
+            <div>
+              {sortedItems.map((item) => {
+                const targetMajor = item.targetMajorId ? majorById.get(item.targetMajorId) : undefined
+                const targetMember = item.targetStudentId ? memberById.get(item.targetStudentId) : undefined
+                const humanizedMajor = targetMajor
+                  ? (humanizeDisciplineTag(targetMajor.majorCode ?? targetMajor.majorName) || targetMajor.majorName)
+                  : `#${item.targetMajorId ?? ''}`
+                const scopeBadge = item.evidenceScope === 'MAJOR_SPECIFIC'
+                  ? `Ngành ${humanizedMajor}`
+                  : item.evidenceScope === 'INDIVIDUAL'
+                    ? `Cá nhân${targetMember ? `: ${targetMember.fullName}` : ''}`
+                    : item.evidenceScope === 'COMMON'
+                      ? 'Chung toàn nhóm'
+                      : null
+                const typeText = formatDeliverableTypeLabel(item.deliverableType)
+                const isExpanded = selected?.id === item.id
+                const toggleExpand = () => {
+                  if (isExpanded) closeHistory()
+                  else void loadVersions(item)
+                }
+
+                return (
+                  <article className={`deliv-item ${isExpanded ? 'is-expanded' : ''}`} key={item.id}>
+                    <div className="deliv-row">
+                      <div className="deliv-main">
+                        <div className="deliv-title-line">
+                          <button
+                            type="button"
+                            className="deliv-title-btn"
+                            aria-expanded={isExpanded}
+                            onClick={toggleExpand}
+                          >
+                            <span className="material-symbols-outlined" aria-hidden="true">
+                              {isExpanded ? 'expand_more' : 'chevron_right'}
+                            </span>
+                            <span>{item.title}</span>
+                          </button>
+                          {requiredDeliverableIds.has(item.id) && (
+                            <span className="deliv-tag deliv-tag--req">
+                              <span className="material-symbols-outlined" aria-hidden="true">star</span>
+                              Bắt buộc bàn giao cuối kỳ
+                            </span>
+                          )}
+                          {item.isSupervisorCreated && (
+                            <span className="deliv-tag deliv-tag--sup">Khoa / GVHD yêu cầu</span>
+                          )}
+                          {scopeBadge && (
+                            <span className="deliv-tag deliv-tag--scope">{scopeBadge}</span>
+                          )}
+                        </div>
+                        <p className="deliv-sub-line" title={item.description || undefined}>
+                          {typeText}{item.description ? ` · ${item.description}` : ''}
+                        </p>
+                      </div>
+
+                      <span className={`ex-badge ex-badge-${item.status}`}>
+                        {statusLabel[item.status] ?? 'Trạng thái chưa xác định'}
+                      </span>
+
+                      <span className="deliv-ver-pill">v{item.latestVersion}</span>
+
+                      <span className="deliv-due">
+                        {item.dueAt ? formatDate(item.dueAt) : 'Không đặt hạn'}
+                      </span>
+
+                      <div className="ui-icon-group">
+                        <IconActionButton
+                          icon={isExpanded ? 'expand_less' : 'visibility'}
+                          label="Xem phiên bản"
+                          tone="primary"
+                          aria-expanded={isExpanded}
+                          onClick={toggleExpand}
+                        />
+                        {!readOnly && actor === 'student' && !['ACCEPTED', 'CLOSED'].includes(item.status) && (
+                          <IconActionButton
+                            icon="upload_file"
+                            label="Nộp phiên bản"
+                            tone="primary"
+                            disabled={busy}
+                            onClick={() => { setError(null); setUploadTarget(item) }}
+                          />
+                        )}
+                        {canManageItem(item) && !['ACCEPTED', 'CLOSED'].includes(item.status) && (
+                          <IconActionButton
+                            icon="edit"
+                            label="Sửa"
+                            onClick={() => { setError(null); setEditing(item); setShowCreate(false) }}
+                          />
+                        )}
+                        {canManageItem(item) && ['DRAFT', 'OPEN'].includes(item.status) && item.latestVersion === 0 && (
+                          <IconActionButton
+                            icon="delete_outline"
+                            label="Xóa"
+                            tone="danger"
+                            onClick={() => setDeleteTarget(item)}
+                          />
+                        )}
+                      </div>
+                    </div>
+
+                    {isExpanded && selected && (
+                      <div className="deliv-drawer" role="region" aria-label="Lịch sử phiên bản">
+                        <div className="deliv-drawer__head">
+                          <h2 className="deliv-drawer__title">Lịch sử phiên bản · {selected.title}</h2>
+                          <IconActionButton
+                            icon="close"
+                            label="Đóng lịch sử phiên bản"
+                            size="sm"
+                            onClick={closeHistory}
+                          />
+                        </div>
+
+                        {selected.description && (
+                          <p className="deliv-drawer__desc">{selected.description}</p>
+                        )}
+
+                        {detailError && (
+                          <div role="alert" className="ex-notice ex-notice-error">
+                            <p>{detailError.message}</p>
+                            {detailError.retryable && (
+                              <button
+                                className="ex-text-button"
+                                type="button"
+                                disabled={detailLoading || busy}
+                                onClick={() => selectedVersion ? void loadFeedback(selectedVersion) : void loadVersions(selected)}
+                              >
+                                {detailError.nextAction === 'reload' ? 'Tải lại dữ liệu' : 'Thử lại'}
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        {detailLoading && !versions ? (
+                          <ExState loading />
+                        ) : versions && versions.items.length === 0 ? (
+                          <ExState
+                            title="Chưa có phiên bản"
+                            message="Thành viên nhóm có thể nộp phiên bản đầu tiên khi đồ án đang ở giai đoạn thực hiện."
+                          />
+                        ) : versions ? (
+                          <>
+                            <ul className="deliv-vlist">
+                              {versions.items.map((version) => (
+                                <li key={version.id} className="deliv-vrow">
+                                  <div className="deliv-vrow__top">
+                                    <div className="deliv-vrow__meta">
+                                      <h3>Phiên bản {version.versionNumber}</h3>
+                                      <span className={`ex-badge ex-badge-${version.status}`}>
+                                        {statusLabel[version.status] ?? displayLabel(version.status)}
+                                      </span>
+                                      <small>Nộp {formatDate(version.submittedAt)}</small>
+                                    </div>
+                                    <div className="ui-icon-group">
+                                      <IconActionButton
+                                        icon="chat_bubble_outline"
+                                        label="Xem phản hồi"
+                                        tone={selectedVersion?.id === version.id ? 'primary' : 'neutral'}
+                                        onClick={() => void loadFeedback(version)}
+                                      />
+                                      {!readOnly && env.aiDeliverableReviewEnabled && (actor === 'student' || actor === 'supervisor') && (
+                                        <IconActionButton
+                                          icon="auto_awesome"
+                                          label="Kiểm tra bằng AI"
+                                          tone="primary"
+                                          disabled={busy}
+                                          onClick={() => setReviewVersionTarget(version)}
+                                        />
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  {version.note && <p className="deliv-vrow__note">{version.note}</p>}
+
+                                  {version.files.length > 0 && (
+                                    <div className="deliv-files">
+                                      {version.files.map((file) => {
+                                        const showAbnormalScan = Boolean(
+                                          file.scanStatus && !['READY', 'CLEAN'].includes(file.scanStatus.trim().toUpperCase()),
+                                        )
+                                        const visual = deliverableFileVisual(file.contentType, file.fileName)
+                                        return (
+                                          <div key={file.id} className="deliv-file-item">
+                                            <button
+                                              type="button"
+                                              className="deliv-file-trigger"
+                                              disabled={busy}
+                                              onClick={() => setPreviewTarget(file)}
+                                            >
+                                              <span className="ui-file-tile deliv-file-tile-sm" data-kind={visual.kind}>
+                                                <span className="material-symbols-outlined" aria-hidden="true">{visual.icon}</span>
+                                              </span>
+                                              <span className="deliv-file-trigger__name">{file.fileName}</span>
+                                              <span className="deliv-file-trigger__size">{formatBytes(file.sizeBytes)}</span>
+                                              {showAbnormalScan && (
+                                                <ScanStatusBadge scanStatus={file.scanStatus} scanDetails={file.scanDetails} />
+                                              )}
+                                            </button>
+                                            <div className="ui-icon-group">
+                                              <IconActionButton
+                                                icon="visibility"
+                                                label="Xem trước"
+                                                tone="primary"
+                                                size="sm"
+                                                disabled={busy}
+                                                onClick={() => setPreviewTarget(file)}
+                                              />
+                                              <IconActionButton
+                                                icon="download"
+                                                label="Tải xuống"
+                                                size="sm"
+                                                loading={downloadingFileId === file.id}
+                                                disabled={busy && downloadingFileId !== file.id}
+                                                onClick={() => void download(file)}
+                                              />
+                                            </div>
+                                          </div>
+                                        )
+                                      })}
+                                    </div>
+                                  )}
+
+                                  {actor === 'student' && version.status === 'SUBMITTED' && version.versionNumber === selected.latestVersion && (
+                                    <small className="ws-meta">Đang chờ giảng viên hướng dẫn xem xét và phê duyệt phiên bản này.</small>
+                                  )}
+
+                                  {canReviewDeliverable && version.status === 'SUBMITTED' && version.versionNumber === selected.latestVersion && (
+                                    <form className="deliverable-review" onSubmit={(event) => reviewVersion(event, version)}>
+                                      <label>
+                                        Quyết định
+                                        <select name="decision">
+                                          <option value="ACCEPTED">Chấp nhận</option>
+                                          <option value="REJECTED">Yêu cầu chỉnh sửa</option>
+                                        </select>
+                                      </label>
+                                      <label>
+                                        Nhận xét bắt buộc
+                                        <input aria-label={`Nhận xét V${version.versionNumber}`} name="feedback" required maxLength={10000} />
+                                      </label>
+                                      <button className="ex-button ex-button-primary" disabled={busy}>Gửi đánh giá</button>
+                                    </form>
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
+
+                            {versions.totalPages > 1 && (
+                              <ExPagination
+                                page={versions.page}
+                                pages={versions.totalPages}
+                                total={versions.totalCount}
+                                busy={detailLoading}
+                                onPage={(next) => void loadVersions(selected, next)}
+                              />
+                            )}
+                          </>
+                        ) : null}
+
+                        {selectedVersion && (
+                          <section className="deliv-feedback-block" aria-labelledby="version-feedback-title">
+                            <div className="deliv-feedback-head">
+                              <h2 id="version-feedback-title">Phản hồi phiên bản {selectedVersion.versionNumber}</h2>
+                              <IconActionButton
+                                icon="close"
+                                label="Đóng phản hồi"
+                                size="sm"
+                                onClick={() => { ++detailRequest.current; setSelectedVersion(null); setFeedback(null); setDetailLoading(false) }}
+                              />
+                            </div>
+                            {detailLoading && !feedback ? (
+                              <ExState loading />
+                            ) : feedback && feedback.items.length === 0 ? (
+                              <ExState title="Chưa có phản hồi" message="Phản hồi sẽ xuất hiện sau khi giảng viên đánh giá phiên bản." />
+                            ) : feedback ? (
+                              <>
+                                <ol className="deliverable-feedback">
+                                  {feedback.items.map((fb) => (
+                                    <li key={fb.id}>
+                                      <p>{fb.feedback}</p>
+                                      <time dateTime={fb.createdAt}>{formatDate(fb.createdAt)}</time>
+                                    </li>
+                                  ))}
+                                </ol>
+                                {feedback.totalPages > 1 && (
+                                  <ExPagination
+                                    page={feedback.page}
+                                    pages={feedback.totalPages}
+                                    total={feedback.totalCount}
+                                    busy={detailLoading}
+                                    onPage={(next) => void loadFeedback(selectedVersion, next)}
+                                  />
+                                )}
+                              </>
+                            ) : null}
+                          </section>
+                        )}
+
+                        <details className="deliv-spec-vault">
+                          <summary>
+                            <span className="material-symbols-outlined" aria-hidden="true">verified_user</span>
+                            <span>Lưu vết phiên bản &amp; Đối chiếu toàn vẹn (SHA-256)</span>
+                          </summary>
+                          <div className="deliv-spec-vault__body">
+                            {specError && (
+                              <p role="alert" className="rounded-md border border-status-error-border bg-status-error-bg px-3 py-2 text-xs text-status-error-text">
+                                {specError}
+                              </p>
+                            )}
+                            {specNotice && (
+                              <p role="status" className="rounded-md border border-status-success-border bg-status-success-bg px-3 py-2 text-xs text-status-success-text">
+                                {specNotice}
+                              </p>
+                            )}
+
+                            {!readOnly && actor === 'student' && !['ACCEPTED', 'CLOSED'].includes(selected.status) && (
+                              <form onSubmit={(e) => void handleCreateSpecVersion(e)} className="space-y-2 rounded-lg border border-hairline bg-card p-3">
+                                <div className="flex items-center justify-between text-xs">
+                                  <strong className="text-ink">Tạo mốc phiên bản V{(selected.latestVersion ?? 0) + 1}</strong>
+                                  {(selected.latestVersion ?? 0) >= 1 && (
+                                    <span className={specChangelog.trim().length >= 10 ? 'font-medium text-status-success-text' : 'font-medium text-status-warning-text'}>
+                                      Nhật ký thay đổi: {specChangelog.trim().length} / 10 ký tự
+                                    </span>
+                                  )}
+                                </div>
+                                <input
+                                  type="text"
+                                  aria-label="Ghi chú ngắn phiên bản tài liệu"
+                                  value={specNote}
+                                  onChange={(e) => setSpecNote(e.target.value)}
+                                  placeholder="Ghi chú nộp (tùy chọn)…"
+                                  className="min-h-9 w-full rounded-md border border-hairline bg-canvas px-2.5 text-sm text-ink"
+                                />
+                                <textarea
+                                  rows={2}
+                                  aria-label="Nhật ký thay đổi"
+                                  value={specChangelog}
+                                  onChange={(e) => setSpecChangelog(e.target.value)}
+                                  placeholder={(selected.latestVersion ?? 0) >= 1 ? 'Bắt buộc mô tả thay đổi so với phiên bản trước (tối thiểu 10 ký tự)…' : 'Mô tả nội dung bản đặc tả đầu tiên…'}
+                                  className="w-full rounded-md border border-hairline bg-canvas px-2.5 py-1.5 text-sm text-ink"
+                                />
+                                <div className="flex justify-end">
+                                  <button type="submit" className="ex-button ex-button-primary" disabled={specBusy}>
+                                    {specBusy ? 'Đang ghi nhận…' : `Ghi nhận phiên bản V${(selected.latestVersion ?? 0) + 1}`}
+                                  </button>
+                                </div>
+                              </form>
+                            )}
+
+                            {versions && versions.items.length >= 2 && (
+                              <div className="space-y-2 rounded-lg border border-hairline bg-card p-3">
+                                <div className="flex flex-wrap items-center gap-2 text-xs">
+                                  <strong className="text-ink">So sánh SHA-256:</strong>
+                                  <select
+                                    aria-label="Phiên bản gốc"
+                                    value={compareFrom}
+                                    onChange={(e) => setCompareFrom(e.target.value)}
+                                    className="deliv-select"
+                                  >
+                                    <option value="">Từ phiên bản</option>
+                                    {versions.items.map(v => <option key={`from-${v.id}`} value={v.versionNumber}>V{v.versionNumber}</option>)}
+                                  </select>
+                                  <span className="text-ink-muted">→</span>
+                                  <select
+                                    aria-label="Phiên bản đích"
+                                    value={compareTo}
+                                    onChange={(e) => setCompareTo(e.target.value)}
+                                    className="deliv-select"
+                                  >
+                                    <option value="">Tới phiên bản</option>
+                                    {versions.items.map(v => <option key={`to-${v.id}`} value={v.versionNumber}>V{v.versionNumber}</option>)}
+                                  </select>
+                                  <button
+                                    type="button"
+                                    className="ex-button"
+                                    disabled={compareBusy || !compareFrom || !compareTo}
+                                    onClick={() => void handleCompareSpecVersions()}
+                                  >
+                                    {compareBusy ? 'Đang so sánh…' : 'So sánh tệp'}
+                                  </button>
+                                </div>
+                                {compareResult && (
+                                  <div className="space-y-1.5 rounded-md border border-hairline bg-canvas p-2.5 text-xs">
+                                    <p className="font-semibold text-ink">
+                                      Đối chiếu V{compareResult.fromVersion.versionNumber} → V{compareResult.toVersion.versionNumber}
+                                    </p>
+                                    <p className="text-status-success-text">
+                                      + Thêm mới ({compareResult.addedFiles.length}): {compareResult.addedFiles.length ? compareResult.addedFiles.join(', ') : 'Không có'}
+                                    </p>
+                                    <p className="text-status-error-text">
+                                      − Đã gỡ ({compareResult.removedFiles.length}): {compareResult.removedFiles.length ? compareResult.removedFiles.join(', ') : 'Không có'}
+                                    </p>
+                                    <p className="text-ink-muted">
+                                      = Không đổi ({compareResult.unchangedFiles.length}): {compareResult.unchangedFiles.length ? compareResult.unchangedFiles.join(', ') : 'Không có'}
+                                    </p>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </details>
+                      </div>
+                    )}
+                  </article>
+                )
+              })}
+            </div>
+          </>
+        ) : null}
+
+        {!loading && data && data.totalPages > 1 && (
+          <div className="deliv-sheet-footer">
+            <ExPagination
+              page={page}
+              pages={data.totalPages}
+              total={data.totalCount}
+              busy={loading}
+              onPage={(next) => { const query = new URLSearchParams(params); query.set('page', String(next)); setParams(query) }}
+            />
+          </div>
+        )}
+      </section>
 
       {showCreate && canCreateDeliverable && (
         <Modal
@@ -568,363 +1249,15 @@ function DeliverablesView() {
         </Modal>
       )}
 
-      <div className="mb-5">
-        <StatTileRow
-          tiles={[
-            { icon: 'inventory_2', label: 'Tổng hạng mục', value: data ? data.totalCount : null, caption: 'Đầu ra cần nộp theo bộ lọc hiện tại', hero: true },
-            { icon: 'hourglass_top', label: 'Chờ duyệt', value: data ? submittedCount : null, caption: 'Đã nộp phiên bản, chờ GVHD nhận xét', tone: submittedCount > 0 ? 'warning' : 'neutral' },
-            { icon: 'verified', label: 'Đã chấp nhận', value: data ? acceptedCount : null, caption: 'Đạt yêu cầu hoặc đã khóa trên trang này', tone: 'success' },
-            { icon: 'edit_note', label: 'Cần chỉnh sửa', value: data ? rejectedCount : null, caption: 'Cần bổ sung và nộp lại phiên bản mới', tone: rejectedCount > 0 ? 'danger' : 'neutral' },
-          ]}
+      {reviewVersionTarget && (
+        <DeliverableAiReviewModal
+          projectId={project.id}
+          versionId={reviewVersionTarget.id}
+          versionNumber={reviewVersionTarget.versionNumber}
+          onClose={() => setReviewVersionTarget(null)}
         />
-      </div>
-
-      {requiredDeliverableIds.size > 0 && (
-        <div
-          role="status"
-          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-status-warning-border bg-status-warning-bg/70 px-4 py-3 text-xs text-status-warning-text"
-        >
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <span className="material-symbols-outlined shrink-0 text-[18px]" aria-hidden="true">fact_check</span>
-            <span>
-              Bộ môn đang yêu cầu <strong>{requiredDeliverableIds.size} hạng mục bắt buộc</strong> cho bàn giao cuối kỳ (đã gắn nhãn và đưa lên đầu). Các mục còn lại là tài liệu thực hiện nội bộ của nhóm / AI tạo, không bắt buộc nộp khi bàn giao cuối.
-            </span>
-          </div>
-          {actor === 'student' && (
-            <Link
-              to="/project/final-submission"
-              className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover"
-            >
-              <span>Đi tới Bàn giao cuối kỳ</span>
-              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
-            </Link>
-          )}
-        </div>
       )}
 
-      <section className="ex-panel" aria-label="Danh sách hạng mục cần nộp">
-        {requiredDeliverableIds.size > 0 && (
-          <div className="flex flex-wrap items-center gap-2 border-b border-hairline px-4 py-2.5 text-xs" role="group" aria-label="Lọc theo yêu cầu bàn giao">
-            <span className="font-semibold text-ink-muted">Phân loại:</span>
-            {([
-              ['ALL', `Tất cả (${pageDeliverables.length})`],
-              ['REQUIRED', `Bắt buộc bàn giao cuối kỳ (${requiredOnPageCount})`],
-              ['INTERNAL', `Hạng mục nhóm / AI tạo (${internalOnPageCount})`],
-            ] as const).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={requirementFilter === key}
-                onClick={() => setRequirementFilter(key)}
-                className={`inline-flex min-h-8 items-center rounded-full border px-3 py-1 font-semibold transition-colors ${
-                  requirementFilter === key
-                    ? 'border-primary bg-primary-subtle text-primary'
-                    : 'border-hairline bg-canvas text-ink-soft hover:border-primary/40 hover:text-primary'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
-        <FilterToolbar
-          embedded
-          tabs={[
-            { value: '', label: 'Tất cả' },
-            ...statuses.map(value => ({ value, label: statusLabel[value] })),
-          ]}
-          activeTab={status ?? ''}
-          onTabChange={(val) => updateParam('status', val)}
-          search={search ?? ''}
-          onSearchChange={(val) => updateParam('search', val)}
-          searchLabel="Tìm theo tên"
-          searchPlaceholder="Tìm theo tên hạng mục cần nộp…"
-          controls={
-            <select aria-label="Loại hạng mục" value={deliverableType ?? ''} onChange={(e) => updateParam('deliverableType', e.target.value)}>
-              <option value="">Tất cả loại hạng mục</option>
-              {typeOptions.map((value) => <option key={value} value={value}>{displayLabel(value)}</option>)}
-            </select>
-          }
-          sort={{
-            value: sortBy,
-            onChange: (val) => setSortBy(val as DeliverableSort),
-            options: [
-              { value: 'default', label: 'Mặc định' },
-              { value: 'due_asc', label: 'Hạn gần nhất' },
-              { value: 'title_asc', label: 'Tên A–Z' },
-              { value: 'version_desc', label: 'Nhiều phiên bản nhất' },
-            ],
-          }}
-          activeChips={activeChips}
-          onRemoveChip={(id) => {
-            if (id === 'requirementFilter') setRequirementFilter('ALL')
-            else updateParam(id, '')
-          }}
-          hasActiveFilters={hasActiveFilters}
-          onClearAll={clearAll}
-          resultSummary={data ? `${sortedItems.length} / ${data.totalCount} hạng mục` : undefined}
-          pagination={data ? { page, pages: Math.max(1, data.totalPages), total: data.totalCount, pageSize: data.pageSize, busy: loading, onPage: (next) => { const query = new URLSearchParams(params); query.set('page', String(next)); setParams(query) } } : undefined}
-        />
-
-        {loading ? (
-          <ExState loading />
-        ) : data && sortedItems.length === 0 ? (
-          <ExState
-            title="Chưa có hạng mục phù hợp"
-            message={hasActiveFilters ? 'Thử xóa bộ lọc để xem toàn bộ hạng mục cần nộp.' : 'Tạo hạng mục đầu tiên để theo dõi các phiên bản bàn giao của nhóm.'}
-            action={hasActiveFilters ? (
-              <button type="button" className="ex-button" onClick={clearAll}>Xóa bộ lọc</button>
-            ) : canCreateDeliverable ? (
-              <button type="button" className="ex-button ex-button-primary" onClick={() => setShowCreate(true)}><ExIcon name="add" />{actor === 'student' ? 'Tạo hạng mục nội bộ đầu tiên' : 'Tạo hạng mục đầu tiên'}</button>
-            ) : undefined}
-          />
-        ) : data && (
-          <>
-            <div className="deliverable-list-heading"><span>Hạng mục</span><span>Trạng thái</span><span>Phiên bản</span><span>Thao tác</span></div>
-            <div>
-              {sortedItems.map((item) => {
-                const targetMajor = item.targetMajorId ? majorById.get(item.targetMajorId) : undefined
-                const targetMember = item.targetStudentId ? memberById.get(item.targetStudentId) : undefined
-                const scopeBadge = item.evidenceScope === 'MAJOR_SPECIFIC'
-                  ? `Ngành ${targetMajor?.majorCode ?? targetMajor?.majorName ?? `#${item.targetMajorId ?? ''}`}`
-                  : item.evidenceScope === 'INDIVIDUAL'
-                    ? `Cá nhân${targetMember ? `: ${targetMember.fullName}` : ''}`
-                    : item.evidenceScope === 'COMMON'
-                      ? 'Cả đồ án'
-                      : null
-                return (
-                <article className="deliverable-row" key={item.id}>
-                  <div className="deliverable-main">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2>{item.title}</h2>
-                      {requiredDeliverableIds.has(item.id) && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-status-warning-border bg-status-warning-bg px-2.5 py-0.5 text-xs font-bold text-status-warning-text">
-                          <span className="material-symbols-outlined text-[13px]" aria-hidden="true">star</span>
-                          Bắt buộc bàn giao cuối kỳ
-                        </span>
-                      )}
-                      {item.isSupervisorCreated && (
-                        <span className="inline-flex items-center rounded-full border border-primary/25 bg-primary-subtle px-2 py-0.5 text-xs font-semibold text-primary">
-                          Khoa / GVHD yêu cầu
-                        </span>
-                      )}
-                      {scopeBadge && (
-                        <span className="inline-flex items-center rounded-full border border-hairline bg-canvas px-2 py-0.5 text-xs font-medium text-ink-soft">
-                          {scopeBadge}
-                        </span>
-                      )}
-                    </div>
-                    <p>{item.description || 'Chưa có mô tả.'}</p>
-                    <small>{item.deliverableType ? (typeLabelMap[item.deliverableType] ?? displayLabel(item.deliverableType)) : 'Chưa phân loại'}{item.dueAt ? ` • Hạn ${formatDate(item.dueAt)}` : ' • Không đặt hạn riêng'}</small>
-                  </div>
-                  <span className={`ex-badge ex-badge-${item.status}`}>{statusLabel[item.status] ?? 'Trạng thái chưa xác định'}</span>
-                  <span className="deliverable-version">V{item.latestVersion}</span>
-                  <div className="deliverable-actions">
-                    <button className="ex-button !min-h-9 !py-1.5 !px-3 !text-xs" type="button" onClick={() => void loadVersions(item)}>
-                      <ExIcon name="history" />Xem phiên bản
-                    </button>
-                    {!readOnly && actor === 'student' && !['ACCEPTED', 'CLOSED'].includes(item.status) && (
-                      <button className="ex-button ex-button-primary !min-h-9 !py-1.5 !px-3 !text-xs" type="button" disabled={busy} onClick={() => { setError(null); setUploadTarget(item) }}>
-                        <ExIcon name="upload_file" />Nộp phiên bản
-                      </button>
-                    )}
-                    {canManageItem(item) && !['ACCEPTED', 'CLOSED'].includes(item.status) && (
-                      <button className="ex-button !min-h-9 !py-1.5 !px-3 !text-xs" type="button" onClick={() => { setError(null); setEditing(item); setShowCreate(false) }}>
-                        Sửa
-                      </button>
-                    )}
-                    {canManageItem(item) && ['DRAFT', 'OPEN'].includes(item.status) && item.latestVersion === 0 && (
-                      <button className="ex-button !min-h-9 !py-1.5 !px-3 !text-xs !text-status-error-text" type="button" onClick={() => setDeleteTarget(item)}>
-                        Xóa
-                      </button>
-                    )}
-                  </div>
-                </article>
-                )
-              })}
-            </div>
-            {data.totalPages > 1 && (
-              <ExPagination page={page} pages={data.totalPages} total={data.totalCount} busy={loading} onPage={(next) => { const query = new URLSearchParams(params); query.set('page', String(next)); setParams(query) }} />
-            )}
-          </>
-        )}
-      </section>
-
-      {selected && (
-        <Modal open={!previewTarget && !reviewVersionTarget} drawer busy={busy} title="Lịch sử phiên bản" description={selected.title} onClose={closeHistory}>
-          <div className="deliverable-history-detail">
-            {error && (
-              <div role="alert" className="ex-notice ex-notice-error">
-                <p>{error.message}</p>
-                {error.retryable && (
-                  <button className="ex-text-button" type="button" disabled={detailLoading || busy} onClick={() => selectedVersion ? void loadFeedback(selectedVersion) : void loadVersions(selected)}>
-                    {error.nextAction === 'reload' ? 'Tải lại dữ liệu' : 'Thử lại'}
-                  </button>
-                )}
-              </div>
-            )}
-            {detailLoading && !versions ? (
-              <ExState loading />
-            ) : versions && versions.items.length === 0 ? (
-              <ExState title="Chưa có phiên bản" message="Thành viên nhóm có thể nộp phiên bản đầu tiên khi đồ án đang ở giai đoạn thực hiện." />
-            ) : versions && (
-              <>
-                <div className="deliverable-history">
-                  {versions.items.map((version) => (
-                    <article key={version.id} className="deliverable-history-row">
-                      <div>
-                        <h3>Phiên bản {version.versionNumber}</h3>
-                        <p>{version.note || 'Không có ghi chú.'}</p>
-                        <small>Nộp {formatDate(version.submittedAt)}</small>
-                      </div>
-                      <span className={`ex-badge ex-badge-${version.status}`}>{statusLabel[version.status] ?? displayLabel(version.status)}</span>
-                      <div className="deliverable-file-list">
-                        {version.files.map((file) => (
-                          <div key={file.id} className="flex flex-wrap items-center gap-1.5">
-                            <button className="ex-text-button flex items-center gap-1" type="button" disabled={busy} onClick={() => setPreviewTarget(file)}>
-                              <span className="material-symbols-outlined text-[16px]">visibility</span>
-                              <span>{file.fileName}</span> <small>({formatBytes(file.sizeBytes)})</small>
-                            </button>
-                            <ScanStatusBadge scanStatus={file.scanStatus} scanDetails={file.scanDetails} />
-                            <button className="ex-text-button" type="button" disabled={busy} title="Tải xuống tệp" onClick={() => void download(file)}><ExIcon name="download" /></button>
-                          </div>
-                        ))}
-                      </div>
-                      <button className="ex-text-button" type="button" onClick={() => void loadFeedback(version)}>Xem phản hồi</button>
-                      {!readOnly && env.aiDeliverableReviewEnabled && (actor === 'student' || actor === 'supervisor') && (
-                        <button className="ex-text-button" type="button" disabled={busy} onClick={() => setReviewVersionTarget(version)}>Kiểm tra bằng AI</button>
-                      )}
-                      {actor === 'student' && version.status === 'SUBMITTED' && version.versionNumber === selected.latestVersion && (
-                        <small className="col-span-full text-xs text-ink-muted">Đang chờ giảng viên hướng dẫn xem xét và phê duyệt phiên bản này.</small>
-                      )}
-                      {canReviewDeliverable && version.status === 'SUBMITTED' && version.versionNumber === selected.latestVersion && (
-                        <form className="deliverable-review" onSubmit={(event) => reviewVersion(event, version)}>
-                          <label>Quyết định<select name="decision"><option value="ACCEPTED">Chấp nhận</option><option value="REJECTED">Yêu cầu chỉnh sửa</option></select></label>
-                          <label>Nhận xét bắt buộc<input aria-label={`Nhận xét V${version.versionNumber}`} name="feedback" required maxLength={10000} /></label>
-                          <button className="ex-button ex-button-primary" disabled={busy}>Gửi đánh giá</button>
-                        </form>
-                      )}
-                    </article>
-                  ))}
-                </div>
-                <ExPagination page={versions.page} pages={versions.totalPages} total={versions.totalCount} busy={detailLoading} onPage={(next) => void loadVersions(selected, next)} />
-              </>
-            )}
-            <section className="rounded-lg border border-hairline bg-canvas/60 p-4 space-y-3" aria-label="Spec Vault phiên bản và so sánh">
-              <div>
-                <h3 className="text-sm font-bold text-ink">Spec Vault · Ghi nhận &amp; So sánh phiên bản (SHA-256)</h3>
-                <p className="text-xs text-ink-muted">Lưu mốc thay đổi có changelog bắt buộc (từ V2 tối thiểu 10 ký tự) và đối chiếu tệp thêm/xóa giữa các phiên bản.</p>
-              </div>
-              {specError && <p role="alert" className="rounded-md border border-status-error-border bg-status-error-bg px-3 py-2 text-xs text-status-error-text">{specError}</p>}
-              {specNotice && <p role="status" className="rounded-md border border-status-success-border bg-status-success-bg px-3 py-2 text-xs text-status-success-text">{specNotice}</p>}
-
-              {!readOnly && actor === 'student' && !['ACCEPTED', 'CLOSED'].includes(selected.status) && (
-                <form onSubmit={(e) => void handleCreateSpecVersion(e)} className="space-y-2 rounded-lg border border-hairline bg-card p-3">
-                  <div className="flex items-center justify-between text-xs">
-                    <strong className="text-ink">Tạo mốc Spec V{(selected.latestVersion ?? 0) + 1}</strong>
-                    {(selected.latestVersion ?? 0) >= 1 && (
-                      <span className={specChangelog.trim().length >= 10 ? 'text-status-success-text font-medium' : 'text-status-warning-text font-medium'}>
-                        Changelog: {specChangelog.trim().length} / 10 ký tự
-                      </span>
-                    )}
-                  </div>
-                  <input
-                    type="text"
-                    aria-label="Ghi chú ngắn phiên bản Spec"
-                    value={specNote}
-                    onChange={(e) => setSpecNote(e.target.value)}
-                    placeholder="Ghi chú nộp (tùy chọn)…"
-                    className="w-full min-h-9 rounded-md border border-hairline bg-canvas px-2.5 text-xs text-ink"
-                  />
-                  <textarea
-                    rows={2}
-                    aria-label="Nhật ký thay đổi (Changelog)"
-                    value={specChangelog}
-                    onChange={(e) => setSpecChangelog(e.target.value)}
-                    placeholder={(selected.latestVersion ?? 0) >= 1 ? 'Bắt buộc mô tả thay đổi so với phiên bản trước (tối thiểu 10 ký tự)…' : 'Mô tả nội dung bản đặc tả đầu tiên…'}
-                    className="w-full rounded-md border border-hairline bg-canvas px-2.5 py-1.5 text-xs text-ink"
-                  />
-                  <div className="flex justify-end">
-                    <button type="submit" className="ex-button ex-button-primary !min-h-9 !py-1.5 !px-3 !text-xs" disabled={specBusy}>
-                      {specBusy ? 'Đang ghi nhận…' : `Ghi nhận Spec V${(selected.latestVersion ?? 0) + 1}`}
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              {versions && versions.items.length >= 2 && (
-                <div className="space-y-2 rounded-lg border border-hairline bg-card p-3">
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <strong className="text-ink">So sánh SHA-256 giữa 2 phiên bản:</strong>
-                    <select
-                      aria-label="Phiên bản gốc"
-                      value={compareFrom}
-                      onChange={(e) => setCompareFrom(e.target.value)}
-                      className="min-h-8 rounded-md border border-hairline bg-canvas px-2 text-xs text-ink"
-                    >
-                      <option value="">Chọn từ phiên bản</option>
-                      {versions.items.map(v => <option key={`from-${v.id}`} value={v.versionNumber}>V{v.versionNumber}</option>)}
-                    </select>
-                    <span className="text-ink-muted">→</span>
-                    <select
-                      aria-label="Phiên bản đích"
-                      value={compareTo}
-                      onChange={(e) => setCompareTo(e.target.value)}
-                      className="min-h-8 rounded-md border border-hairline bg-canvas px-2 text-xs text-ink"
-                    >
-                      <option value="">Chọn tới phiên bản</option>
-                      {versions.items.map(v => <option key={`to-${v.id}`} value={v.versionNumber}>V{v.versionNumber}</option>)}
-                    </select>
-                    <button type="button" className="ex-button !min-h-8 !py-1 !px-3 !text-xs" disabled={compareBusy || !compareFrom || !compareTo} onClick={() => void handleCompareSpecVersions()}>
-                      {compareBusy ? 'Đang so sánh…' : 'So sánh tệp'}
-                    </button>
-                  </div>
-                  {compareResult && (
-                    <div className="space-y-1.5 rounded-md border border-hairline bg-canvas p-2.5 text-xs">
-                      <p className="font-semibold text-ink">
-                        Đối chiếu V{compareResult.fromVersion.versionNumber} → V{compareResult.toVersion.versionNumber}
-                      </p>
-                      <p className="text-status-success-text">
-                        + Thêm mới ({compareResult.addedFiles.length}): {compareResult.addedFiles.length ? compareResult.addedFiles.join(', ') : 'Không có'}
-                      </p>
-                      <p className="text-status-error-text">
-                        − Đã gỡ ({compareResult.removedFiles.length}): {compareResult.removedFiles.length ? compareResult.removedFiles.join(', ') : 'Không có'}
-                      </p>
-                      <p className="text-ink-muted">
-                        = Không đổi ({compareResult.unchangedFiles.length}): {compareResult.unchangedFiles.length ? compareResult.unchangedFiles.join(', ') : 'Không có'}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              )}
-            </section>
-            {selectedVersion && (
-              <section className="ex-panel" aria-labelledby="version-feedback-title">
-                <div className="ex-panel-heading">
-                  <div>
-                    <h2 id="version-feedback-title">Phản hồi phiên bản {selectedVersion.versionNumber}</h2>
-                    <p>Nhận xét đã lưu của giảng viên hướng dẫn.</p>
-                  </div>
-                  <button className="ex-text-button" onClick={() => { ++detailRequest.current; setSelectedVersion(null); setFeedback(null); setDetailLoading(false) }}>Đóng</button>
-                </div>
-                {detailLoading && !feedback ? (
-                  <ExState loading />
-                ) : feedback && feedback.items.length === 0 ? (
-                  <ExState title="Chưa có phản hồi" message="Phản hồi sẽ xuất hiện sau khi giảng viên đánh giá phiên bản." />
-                ) : feedback && (
-                  <>
-                    <ol className="deliverable-feedback">
-                      {feedback.items.map((item) => <li key={item.id}><p>{item.feedback}</p><time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time></li>)}
-                    </ol>
-                    <ExPagination page={feedback.page} pages={feedback.totalPages} total={feedback.totalCount} busy={detailLoading} onPage={(next) => void loadFeedback(selectedVersion, next)} />
-                  </>
-                )}
-              </section>
-            )}
-          </div>
-        </Modal>
-      )}
-      {reviewVersionTarget && <DeliverableAiReviewModal projectId={project.id} versionId={reviewVersionTarget.id} versionNumber={reviewVersionTarget.versionNumber} onClose={() => setReviewVersionTarget(null)} />}
       {previewTarget && (
         <DocumentPreviewModal
           open
@@ -952,7 +1285,7 @@ function DeliverablesView() {
           onClose={() => setPreviewTarget(null)}
         />
       )}
-    </ExecutionPage>
+    </div>
   )
 }
 
@@ -1000,7 +1333,7 @@ function DefinitionForm({ item, majors, members, milestones, busy, fieldErrors, 
             <select name="deliverableType" defaultValue={item?.deliverableType ?? 'DOCUMENT'} aria-invalid={fieldErrors?.deliverableType ? true : undefined}>
               <option value="">Chưa phân loại</option>
               {availableTypes.map(t => (
-                <option key={t} value={t}>{typeLabelMap[t] ?? displayLabel(t)}</option>
+                <option key={t} value={t}>{formatDeliverableTypeLabel(t)}</option>
               ))}
             </select>
             {field('deliverableType')}
@@ -1088,10 +1421,10 @@ function DefinitionForm({ item, majors, members, milestones, busy, fieldErrors, 
           <label className="ex-full">Mô tả<textarea name="description" maxLength={10000} rows={4} defaultValue={item?.description ?? ''} aria-invalid={fieldErrors?.description ? true : undefined} />{field('description')}</label>
           <label className="ex-full">
             Hạn nộp theo giờ Việt Nam
-            <input
+            <DateTimePicker
               name="dueAt"
-              type="datetime-local"
-              min={!item ? minDateTimeInput() : undefined}
+              disablePast
+              delegatePastValidation
               defaultValue={toDateTimeInput(item?.dueAt ?? null)}
               aria-invalid={fieldErrors?.dueAt ? true : undefined}
             />
@@ -1204,7 +1537,16 @@ function definitionFromForm(form: HTMLFormElement, existing?: Deliverable): { bo
     },
   }
 }
-function minDateTimeInput() { return toDateTimeInput(new Date(Date.now() + 60_000).toISOString()) }
+
+function deliverableFileVisual(contentType?: string | null, fileName?: string | null): { icon: string; kind: 'pdf' | 'sheet' | 'archive' | 'doc' } {
+  const normalized = contentType?.toLowerCase() ?? ''
+  const lower = fileName?.toLowerCase() ?? ''
+  if (normalized.includes('pdf') || lower.endsWith('.pdf')) return { icon: 'picture_as_pdf', kind: 'pdf' }
+  if (normalized.includes('spreadsheetml') || /\.(xlsx?|csv)$/.test(lower)) return { icon: 'table_chart', kind: 'sheet' }
+  if (normalized.includes('zip') || /\.(zip|rar|7z)$/.test(lower)) return { icon: 'folder_zip', kind: 'archive' }
+  return { icon: 'description', kind: 'doc' }
+}
+
 function positivePage(value: string | null) { const parsed = Number(value ?? 1); return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 1 }
 function toUtc(value: string): string | null { return value ? new Date(`${value}:00+07:00`).toISOString() : null }
 function toDateTimeInput(value: string | null) { if (!value) return ''; const date = new Date(utcTimestamp(value)); if (Number.isNaN(date.getTime())) return ''; return new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(date).replace(' ', 'T') }

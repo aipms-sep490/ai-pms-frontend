@@ -98,7 +98,7 @@ export const ERROR_CODE_MAP: Record<string, string> = {
   INVALID_QUALIFICATION_TYPE: 'Loại chứng chỉ/điều kiện tham gia không hợp lệ với ngành học của sinh viên.',
   QUALIFICATION_ALREADY_VERIFIED: 'Điều kiện tham gia đồ án của sinh viên này đã được xác minh trước đó.',
   STUDENT_OUTSIDE_DEPARTMENT: 'Sinh viên này thuộc phạm vi quản lý của Khoa khác.',
-  PERIOD_SHRINK_CONFLICTS_WITH_USAGE: 'Không thể thu hẹp thời gian kỳ học vụ vì đã có mốc/cổng hoặc lịch nằm ngoài khoảng mới.',
+  PERIOD_SHRINK_CONFLICTS_WITH_USAGE: 'Không thể thu hẹp thời gian kỳ học vụ vì đã có mốc hoặc Chặng nằm ngoài khoảng mới.',
   APPROVAL_REFERENCE_REQUIRED: 'Vui lòng nhập Số quyết định / mã phê duyệt trước khi công bố phương án đánh giá chính thức.',
   GATE_REQUIREMENTS_REQUIRED: 'Mỗi Chặng đánh giá cần có ít nhất 1 yêu cầu minh chứng bắt buộc.',
   TEAM_MANUAL_LOCK_DISABLED: 'Chức năng khóa nhóm thủ công đã tắt; đội hình sẽ tự động khóa theo mốc đóng đợt đăng ký.',
@@ -111,7 +111,7 @@ export const ERROR_CODE_MAP: Record<string, string> = {
   PUBLISHED_TOPIC_TITLE_LOCKED: 'Tên đề tài lấy từ Danh mục đã công bố của Khoa được cố định và không thể tự ý đổi tên.',
   OVERRIDE_REASON_TOO_SHORT: 'Lý do quyết định vượt cấp của Khoa chủ trì quá ngắn; vui lòng ghi rõ căn cứ chuyên môn.',
   LEAD_OVERRIDE_SLA_NOT_ELAPSED: 'Chưa hết thời hạn chờ phối hợp liên khoa nên Khoa chủ trì chưa thể kích hoạt quyết định vượt cấp.',
-  SUPERVISION_INCOMPLETE: 'Đồ án chưa đủ GVHD chính và/hoặc Mentor chuyên ngành theo yêu cầu.',
+  SUPERVISION_INCOMPLETE: 'Đồ án chưa đủ GVHD chính và/hoặc Cố vấn chuyên ngành theo yêu cầu.',
   REASON_REQUIRED: 'Vui lòng nhập lý do đầy đủ trước khi xác nhận thao tác.',
   ACTION_ITEM_TERMINAL_LOCKED: 'Đầu việc cuộc họp đã ở trạng thái kết thúc và bị khóa chỉnh sửa.',
   MEETING_NOTES_LOCKED: 'Biên bản cuộc họp đã được khóa nên không thể chỉnh sửa nội dung.',
@@ -131,8 +131,8 @@ export const ERROR_CODE_MAP: Record<string, string> = {
   EVALUATION_ALREADY_STARTED: 'Đồ án đã chuyển sang giai đoạn bảo vệ nên không thể mở lại hồ sơ bàn giao.',
   COLD_PACKAGE_REQUIRED: 'Cần xác nhận phiên bản cuối của hồ sơ bàn giao cuối kỳ trước khi tiếp tục.',
   COLD_PACKAGE_INCOMPLETE: 'Hồ sơ bàn giao cuối kỳ chưa hoàn tất đầy đủ các mục bắt buộc theo chuyên ngành.',
-  BOX_VOTING_INCOMPLETE: 'Nhóm chưa hoàn tất Đánh giá chéo nội bộ Mốc 4 trước khi gửi xác nhận phiên bản cuối.',
-  MENTOR_REVIEW_PENDING: 'Đang chờ Cố vấn Marketing kiểm tra phần Marketing trước khi GVHD chính xác nhận.',
+  BOX_VOTING_INCOMPLETE: 'Nhóm chưa hoàn tất Đánh giá chéo nội bộ trước khi gửi xác nhận phiên bản cuối.',
+  MENTOR_REVIEW_PENDING: 'Đang chờ Cố vấn chuyên ngành kiểm tra trước khi GVHD chính xác nhận.',
   DEFENSE_COMMITTEE_REQUIRED: 'Cần lập đề xuất Hội đồng bảo vệ trước khi xếp lịch bảo vệ.',
   DEFENSE_ROOM_SCHEDULING_DISABLED: 'Phân hệ xếp phòng bảo vệ đang tắt trên môi trường hiện tại.',
   DEFENSE_NON_WORKING_DAY: 'Ngày đã chọn là ngày nghỉ/cuối tuần, không thuộc lịch làm việc tổ chức bảo vệ.',
@@ -161,8 +161,8 @@ export const ERROR_CODE_MAP: Record<string, string> = {
   DEFENSE_SCORE_REQUIRED: 'Vui lòng nhập đầy đủ điểm thành phần bảo vệ cần phục hồi trước khi chấp thuận khiếu nại vắng mặt.',
   RESULT_NOT_PUBLISHED: 'Kết quả đánh giá chưa được Khoa công bố chính thức nên chưa thể xem.',
   AI_HISTORY_SCOPE_CHANGED: 'Phạm vi truy cập đã thay đổi nên minh chứng của lần phân tích AI này không còn hiển thị.',
-  GATE_ALREADY_SUBMITTED: 'Hồ sơ cổng này đã được gửi và đóng băng để Phản biện thẩm định. Chỉ có thể nộp vòng mới khi cổng chuyển sang trạng thái Cần chỉnh sửa.',
-  GATE_ALREADY_IN_REVIEW: 'Hồ sơ cổng này đã được gửi thẩm định và đang đóng băng chờ hội đồng đánh giá. Chỉ có thể nộp lại khi có yêu cầu chỉnh sửa.',
+  GATE_ALREADY_SUBMITTED: 'Hồ sơ Chặng này đã được gửi và đóng băng để Phản biện thẩm định. Chỉ có thể nộp vòng mới khi Chặng chuyển sang trạng thái Cần chỉnh sửa.',
+  GATE_ALREADY_IN_REVIEW: 'Hồ sơ Chặng này đã được gửi thẩm định và đang đóng băng chờ hội đồng đánh giá. Chỉ có thể nộp lại khi có yêu cầu chỉnh sửa.',
   TEMPLATE_IN_USE: 'Mẫu bảng kiểm đang được sử dụng bởi một hoặc nhiều đồ án nên không thể xóa.',
   INVALID_TEMPLATE_DOCUMENT: 'Tài liệu mẫu không hợp lệ hoặc không đúng cấu trúc theo quy định của Khoa.',
   INVALID_RUBRIC_CRITERION: 'Tiêu chí bộ tiêu chí đã chọn không hợp lệ hoặc không thuộc bộ tiêu chí áp dụng cho đồ án.',
@@ -173,8 +173,9 @@ export const ERROR_CODE_MAP: Record<string, string> = {
   MAJOR_QUOTA_FULL: 'Chuyên ngành này đã đạt đủ số lượng thành viên tối đa theo quy chế nhóm.',
   MAJOR_NOT_IN_TEAM_SCOPE: 'Chuyên ngành của sinh viên không nằm trong cơ cấu chuyên ngành của nhóm.',
   STAGE_ALREADY_PASSED: 'Chặng đánh giá này đã đạt yêu cầu trước đó nên không thể thao tác lại.',
-  PEER_VOTING_REQUIRED: 'Nhóm cần hoàn tất Đánh giá chéo nội bộ Mốc 4 trước khi gửi xác nhận phiên bản cuối.',
-  MENTOR_MKT_REVIEW_REQUIRED: 'Đang chờ Cố vấn chuyên ngành Marketing kiểm tra phần Marketing trước khi GVHD chính xác nhận.',
+  PEER_VOTING_REQUIRED: 'Nhóm cần hoàn tất Đánh giá chéo nội bộ trước khi gửi xác nhận phiên bản cuối.',
+  MENTOR_MKT_REVIEW_REQUIRED: 'Đang chờ Cố vấn chuyên ngành kiểm tra trước khi GVHD chính xác nhận.',
+  REQUEST_TIMEOUT: 'Yêu cầu vượt quá thời gian chờ phản hồi từ máy chủ. Vui lòng thử lại.',
   DEFENSE_NOT_ELIGIBLE: 'Đồ án chưa đủ điều kiện tham gia Hội đồng bảo vệ theo kết quả Chặng 3.',
   BOX_VOTING_SUM_INVALID: 'Tổng điểm phân bổ Đánh giá chéo nội bộ không khớp hạn mức quy định.',
 
@@ -223,6 +224,8 @@ function statusFallback(status: number, fallback: string): string {
       return 'Bạn không có quyền thực hiện thao tác này.'
     case 404:
       return 'Không tìm thấy dữ liệu được yêu cầu. Dữ liệu có thể đã bị xóa hoặc chuyển trạng thái.'
+    case 408:
+      return 'Yêu cầu vượt quá thời gian chờ phản hồi từ máy chủ. Vui lòng thử lại.'
     case 409:
       return 'Dữ liệu đã thay đổi trước đó. Vui lòng tải lại trang để cập nhật bản mới nhất.'
     case 422:

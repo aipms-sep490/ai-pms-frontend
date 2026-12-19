@@ -2,22 +2,31 @@ import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { AuthSessionContext } from '../../auth/context/auth-session-context'
 import { StudentJourneyContext } from '../../../app/context/StudentJourneyContext'
-import { WorkspacePage } from '../../../components/ui/WorkspacePage'
+import { ExecutionAccessContext } from '../../execution/context/ExecutionAccessContext'
 import { PageLoading } from '../../../components/ui/PageLoading'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
+import { Modal } from '../../../components/ui/Modal'
+import { Button } from '../../../components/ui/Button'
+import { WorkspaceEmptyState } from '../../../components/ui/WorkspaceState'
 import { getDefenseReadiness, getStudentReviewTimeline, submitGateForReview, submitRevision, submitSupervisorFeedback } from '../api/review-gates-api'
-import type { DefenseReadinessSummary } from '../types/review-gates.types'
-import type { StudentReviewTimelineDto } from '../types/review-gates.types'
-import { canUploadGateRequirement, StudentReviewTimeline } from '../components/StudentReviewTimeline'
+import type { DefenseReadinessSummary, StudentReviewTimelineDto } from '../types/review-gates.types'
+import {
+  canUploadGateRequirement,
+  defenseReadinessLabel,
+  displayGateTitle,
+  StudentReviewTimeline,
+  toSafeExternalUrl,
+} from '../components/StudentReviewTimeline'
 import type { ReviewSubmissionPayload } from '../components/ReviewSubmissionModal'
 import { SupervisorGateFollowupPanel } from '../components/SupervisorGateFollowupPanel'
 import { HttpError } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
-import { Button } from '../../../components/ui/Button'
-import { EntityIdentityStrip } from '../../../components/ui/EntityIdentityStrip'
-import { WorkspaceEmptyState } from '../../../components/ui/WorkspaceState'
 import { SubmissionPreflightPanel } from '../../ai-suite/SubmissionPreflightPanel'
 import { GateDeadlineChangePanel } from '../components/GateDeadlineChangePanel'
 import { ProjectBlueprintSummaryCard } from '../../academic/components/ProjectBlueprintSummaryCard'
+import { getProjectExternalPortals } from '../../../services/api/external-portals.api'
+import { splitProjectDisplayTitle } from '../../../utils/projectDisplayTitle'
+import '../components/student-review-timeline.css'
 
 function timelineError(error: unknown): string {
   if (error instanceof HttpError) {
@@ -32,6 +41,7 @@ function timelineError(error: unknown): string {
 export function StudentReviewTimelinePage() {
   const auth = useContext(AuthSessionContext)
   const studentJourney = useContext(StudentJourneyContext)
+  const executionAccess = useContext(ExecutionAccessContext)
   const params = useParams<{ projectId?: string }>()
   const [searchParams] = useSearchParams()
   const effectiveProjectId = params.projectId || searchParams.get('projectId') || undefined
@@ -40,6 +50,10 @@ export function StudentReviewTimelinePage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [readiness, setReadiness] = useState<DefenseReadinessSummary | null>(null)
+  const [flmPortal, setFlmPortal] = useState<{ projectId: number; url: string | null } | null>(null)
+  const [selectedGate, setSelectedGate] = useState<{ projectId: string; code: string } | null>(null)
+  const [defenseModalOpen, setDefenseModalOpen] = useState(false)
+  const [preflightDrawerOpen, setPreflightDrawerOpen] = useState(false)
   const loadId = useRef(0)
   const readinessId = useRef(0)
   const routeGeneration = useRef(0)
@@ -48,15 +62,25 @@ export function StudentReviewTimelinePage() {
 
   const applyTimeline = useCallback((value: StudentReviewTimelineDto) => {
     setTimeline(value)
+    setSelectedGate((prev) => {
+      if (prev && prev.projectId === value.projectId && value.gates.some((g) => g.code === prev.code)) {
+        return prev
+      }
+      return { projectId: value.projectId, code: value.currentGateCode || value.gates[0]?.code || '' }
+    })
     setReadiness(null)
     const generation = ++readinessId.current
-    void getDefenseReadiness(value.projectId).then(result => {
+    void getDefenseReadiness(value.projectId).then((result) => {
       if (generation === readinessId.current) setReadiness(result)
     }).catch(() => { /* Readiness stays unknown; no fixture conclusion. */ })
   }, [])
 
   const isLecturer = auth?.session?.user.roles.includes('LECTURER') ?? false
   const isStaff = (auth?.session?.user.roles.includes('DEPARTMENT_STAFF') || auth?.session?.user.roles.includes('ADMIN')) ?? false
+  const isMentor = executionAccess?.actor === 'mentor'
+  const mentorMajorName = isMentor && executionAccess?.supervisor?.majorId
+    ? executionAccess.project.majors?.find((m) => m.majorId === executionAccess.supervisor?.majorId)?.majorName
+    : null
   const rawUser = auth?.session?.user as { id?: string | number; majorId?: number | null } | undefined
   const currentUserId = rawUser?.id != null && /^\d+$/.test(String(rawUser.id)) ? Number(rawUser.id) : null
   const memberMajorId = currentUserId != null
@@ -66,7 +90,6 @@ export function StudentReviewTimelinePage() {
   const resolvedProjectStatus = timeline?.projectStatus ?? studentJourney?.project?.status ?? null
   const isProjectActive = resolvedProjectStatus ? resolvedProjectStatus.toUpperCase() === 'ACTIVE' : true
 
-  // Leader state relies on real team/project capabilities (deny-by-default if session absent)
   const isLeader = !isLecturer && !isStaff && Boolean(auth?.session) && Boolean(
     timeline?.capabilities.isTeamLeader ?? (timeline?.capabilities.canSubmitPackage || timeline?.capabilities.canSubmitRevision),
   )
@@ -74,13 +97,23 @@ export function StudentReviewTimelinePage() {
   const loadTimeline = useCallback(async (silent = false) => {
     const request = ++loadId.current
     try {
-      if (!silent) setLoading(true)
+      if (!silent) {
+        setLoading(true)
+        setDefenseModalOpen(false)
+        setPreflightDrawerOpen(false)
+      }
       setError(null)
       const data = await getStudentReviewTimeline(effectiveProjectId)
       if (request === loadId.current) applyTimeline(data)
     } catch (err) {
       if (silent && request === loadId.current) throw err
-      if (request === loadId.current) setError(timelineError(err))
+      if (request === loadId.current) {
+        setTimeline(null)
+        setReadiness(null)
+        setDefenseModalOpen(false)
+        setPreflightDrawerOpen(false)
+        setError(timelineError(err))
+      }
     } finally {
       if (!silent && request === loadId.current) setLoading(false)
     }
@@ -93,11 +126,38 @@ export function StudentReviewTimelinePage() {
   }, [])
 
   useEffect(() => {
+    setTimeline(null)
+    setReadiness(null)
+    setDefenseModalOpen(false)
+    setPreflightDrawerOpen(false)
     setFeedbackRefreshWarning(null)
     setFeedbackRefreshing(false)
     void loadTimeline()
     return invalidateLoads
   }, [loadTimeline, invalidateLoads])
+
+  const numericProjectId = Number(timeline?.projectId ?? 0)
+
+  useEffect(() => {
+    if (!Number.isInteger(numericProjectId) || numericProjectId <= 0) {
+      return
+    }
+    const controller = new AbortController()
+    void getProjectExternalPortals(numericProjectId, controller.signal)
+      .then((portals) => {
+        if (!controller.signal.aborted) {
+          setFlmPortal({ projectId: numericProjectId, url: portals?.flmUrl?.trim() || null })
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setFlmPortal({ projectId: numericProjectId, url: null })
+        }
+      })
+    return () => controller.abort()
+  }, [numericProjectId])
+  const flmUrl = flmPortal?.projectId === numericProjectId ? flmPortal.url : null
+  const safeFlmUrl = toSafeExternalUrl(flmUrl)
 
   const refreshFeedback = async (generation = routeGeneration.current) => {
     if (generation !== routeGeneration.current) return
@@ -151,101 +211,205 @@ export function StudentReviewTimelinePage() {
     if (generation === routeGeneration.current) applyTimeline(updated)
   }
 
-  const currentGate = timeline?.gates.find((g) => g.code === timeline.currentGateCode) || timeline?.gates[0]
+  const selectedGateCode = timeline && selectedGate?.projectId === timeline.projectId
+    ? selectedGate.code
+    : (timeline?.currentGateCode || timeline?.gates[0]?.code || '')
+  const activeGate = timeline?.gates.find((g) => g.code === selectedGateCode)
+    || timeline?.gates.find((g) => g.code === timeline.currentGateCode)
+    || timeline?.gates[0]
   const viewerRole: 'student' | 'lecturer' | 'staff' = isStaff ? 'staff' : isLecturer ? 'lecturer' : 'student'
 
+  const confirmedStatus = (
+    executionAccess?.project?.status
+    ?? timeline?.projectStatus
+    ?? studentJourney?.project?.status
+    ?? ''
+  ).replaceAll('_', '').toUpperCase()
+  const canMutateComments = executionAccess
+    ? (!executionAccess.readOnly && confirmedStatus === 'ACTIVE')
+    : confirmedStatus === 'ACTIVE'
+
+  const visibleTimeline = !loading && !error ? timeline : null
+  const totalGatesCount = visibleTimeline?.gates.length ?? 0
+  const isDefenseReady = readiness?.isReady ?? visibleTimeline?.isDefenseReady
+  const projectDisplay = visibleTimeline?.projectName ? splitProjectDisplayTitle(visibleTimeline.projectName) : null
+  const policyVersionLabel = visibleTimeline?.effectivePolicyVersion
+    ? (/^v/i.test(visibleTimeline.effectivePolicyVersion)
+        ? visibleTimeline.effectivePolicyVersion
+        : `v${visibleTimeline.effectivePolicyVersion}`)
+    : null
+  const canOpenAiPreflight = Boolean(visibleTimeline && !isStaff && numericProjectId > 0)
+
   return (
-    <WorkspacePage
-      title="Tiến trình Đánh giá Chặng (1–3)"
-      description="Theo dõi 3 chặng đánh giá học kỳ, nộp tài liệu minh chứng và cập nhật theo góp ý của hội đồng phản biện Chặng."
-      action={
-        <Button
-          variant="secondary"
-          size="sm"
-          icon="refresh"
-          aria-label="Làm mới"
-          disabled={loading}
-          onClick={() => void loadTimeline()}
-        />
-      }
-      identity={timeline ? <EntityIdentityStrip chips={[
-        { icon: 'folder_open', label: 'Đồ án', value: timeline.projectCode },
-        { icon: 'account_tree', label: 'Ngành', value: timeline.major },
-        { icon: 'verified', label: 'Phiên bản chính sách', value: timeline.effectivePolicyVersion },
-        { icon: 'flag', label: 'Mốc hiện tại', value: timeline.currentGateCode || 'Chưa có mốc' },
-      ]} /> : undefined}
-    >
-      {feedbackRefreshWarning && <div role="alert" className="mb-4 rounded-lg border border-status-warning-border bg-status-warning-bg p-3 text-sm text-status-warning-text">
-        <p>{feedbackRefreshWarning}</p>
-        <Button variant="outline" className="mt-2 min-h-11" disabled={feedbackRefreshing} onClick={() => void refreshFeedback()}>
-          {feedbackRefreshing ? 'Đang tải lại nhận xét...' : 'Tải lại nhận xét'}
-        </Button>
-      </div>}
+    <div className="workspace-page workspace-flat workspace-page--wide srt-page">
+      {/* Minimal Single-Row Editorial Header (ZERO 9-pill dump, ZERO yellow top banner) */}
+      <header className="srt-page-header">
+        <div className="srt-page-header__left">
+          <h1 className="srt-page-header__title">Thẩm định Chặng 1–3</h1>
+
+          {visibleTimeline && (
+            <div className="srt-page-header__badges">
+              {projectDisplay && (
+                <span className="srt-project-context" title={projectDisplay.fullTitle}>
+                  {projectDisplay.shortTitle}
+                </span>
+              )}
+
+              {policyVersionLabel && (
+                <span
+                  className="srt-pill srt-pill--mono"
+                  title={`Chính sách thẩm định ${policyVersionLabel} (Đã ban hành)`}
+                >
+                  {policyVersionLabel}
+                </span>
+              )}
+
+              {totalGatesCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setDefenseModalOpen(true)}
+                  className={`srt-pill-btn ${
+                    isDefenseReady === true
+                      ? 'srt-pill-btn--success'
+                      : isDefenseReady === false
+                        ? 'srt-pill-btn--warning'
+                        : ''
+                  }`}
+                  title="Xem chi tiết điều kiện bảo vệ"
+                >
+                  <span className="material-symbols-outlined" aria-hidden="true">
+                    {isDefenseReady === true ? 'verified' : 'gavel'}
+                  </span>
+                  <span>{defenseReadinessLabel(visibleTimeline.defenseReadinessStatus, isDefenseReady)}</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="srt-page-header__actions">
+          {visibleTimeline && safeFlmUrl && (
+            <a
+              href={safeFlmUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="srt-flm-btn"
+              title="Mở tài liệu hướng dẫn trên cổng FLM"
+            >
+              <span>Mở FLM</span>
+              <span className="material-symbols-outlined" aria-hidden="true">open_in_new</span>
+            </a>
+          )}
+
+          {canOpenAiPreflight && (
+            <button
+              type="button"
+              onClick={() => setPreflightDrawerOpen(true)}
+              className="srt-ai-drawer-btn"
+              aria-haspopup="dialog"
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+              <span>AI Rà soát</span>
+            </button>
+          )}
+
+          <IconActionButton
+            bordered
+            icon="refresh"
+            label="Làm mới"
+            loading={loading}
+            disabled={loading}
+            onClick={() => void loadTimeline()}
+          />
+        </div>
+      </header>
+
+      {feedbackRefreshWarning && (
+        <div role="alert" className="srt-notice border border-status-warning-border bg-status-warning-bg text-status-warning-text">
+          <span>{feedbackRefreshWarning}</span>
+          <Button variant="outline" size="sm" disabled={feedbackRefreshing} onClick={() => void refreshFeedback()}>
+            {feedbackRefreshing ? 'Đang tải lại...' : 'Tải lại nhận xét'}
+          </Button>
+        </div>
+      )}
+
       {loading ? (
-        <div className="py-12">
+        <div className="py-10">
           <PageLoading label="Đang tải tiến trình thẩm định của nhóm..." />
         </div>
       ) : error ? (
-        <div role="alert" className="rounded-xl border border-status-error-border bg-status-error-bg p-6 text-center text-status-error-text">
+        <div role="alert" className="ui-sheet border-status-error-border bg-status-error-bg p-6 text-center text-status-error-text">
           <p className="font-semibold">{error}</p>
-          <Button variant="danger" className="mt-3 min-h-11" onClick={() => void loadTimeline()}>
+          <Button variant="danger" size="sm" className="mt-3" onClick={() => void loadTimeline()}>
             Thử lại
           </Button>
         </div>
       ) : timeline ? (
-        <div className="space-y-6">
-          {Number(timeline.projectId) > 0 && (
-            <ProjectBlueprintSummaryCard
-              projectId={Number(timeline.projectId)}
-              audience={isStaff ? 'staff' : 'student'}
-            />
-          )}
-          {isLecturer && currentGate && (
+        <div className="space-y-5">
+          {isLecturer && activeGate && (
             <SupervisorGateFollowupPanel
-              key={`${timeline.projectId}-${currentGate.code}`}
+              key={`${timeline.projectId}-${activeGate.code}`}
               projectId={timeline.projectId}
               projectName={timeline.projectName}
               projectCode={timeline.projectCode}
-              currentGateCode={currentGate.code}
-              gateTitle={currentGate.title}
-              gateStatus={currentGate.status}
-              blockerMessage={currentGate.blockingReasons[0]?.message}
+              currentGateCode={activeGate.code}
+              gateTitle={displayGateTitle(activeGate.code, activeGate.title)}
+              gateStatus={activeGate.status}
+              blockerMessage={activeGate.blockingReasons[0]?.message}
+              isMentor={isMentor}
+              mentorMajorName={mentorMajorName}
               onSendFeedback={async (feedback) => {
                 const generation = routeGeneration.current
                 await submitSupervisorFeedback({
                   projectId: timeline.projectId,
-                  gateCode: currentGate.code,
+                  gateCode: activeGate.code,
                   feedback,
                 })
-                // A failed refresh must not imply that an acknowledged POST failed.
                 void refreshFeedback(generation)
               }}
             />
           )}
 
-          {timeline.gates.length === 0 ? <WorkspaceEmptyState title="Chặng đánh giá chưa được công bố" message="Đồ án này chưa có Chặng đánh giá trong tiến trình. Theo dõi lại sau khi Khoa công bố kế hoạch." /> : <StudentReviewTimeline
-            timeline={timeline}
-            isLeader={isLeader}
-            isAuthenticated={Boolean(auth?.session)}
-            viewerRole={viewerRole}
-            currentUserId={currentUserId}
-            currentUserMajorId={currentUserMajorId}
-            onSubmitRevision={handleSubmitRevision}
-            readiness={readiness}
-            onReload={() => loadTimeline(true)}
-            onSubmitForReview={async (gateCode) => {
-              const generation = routeGeneration.current
-              const gate = timeline.gates.find(item => item.code === gateCode)
-              const updated = await submitGateForReview({ projectId: timeline.projectId, gateCode, concurrencyToken: gate?.concurrencyToken })
-              if (generation === routeGeneration.current) applyTimeline(updated)
-            }}
-          />}
-          {Number(timeline.projectId) > 0 && timeline.gates.length > 0 && (
+          {timeline.gates.length === 0 ? (
+            <WorkspaceEmptyState
+              title="Chặng đánh giá chưa được công bố"
+              message="Đồ án này chưa có Chặng đánh giá trong tiến trình. Theo dõi lại sau khi Khoa công bố kế hoạch."
+            />
+          ) : (
+            <StudentReviewTimeline
+              timeline={timeline}
+              isLeader={isLeader}
+              isAuthenticated={Boolean(auth?.session)}
+              viewerRole={viewerRole}
+              currentUserId={currentUserId}
+              currentUserMajorId={currentUserMajorId}
+              onSubmitRevision={handleSubmitRevision}
+              readiness={readiness}
+              onReload={() => loadTimeline(true)}
+              selectedGateCode={activeGate?.code}
+              onSelectedGateChange={(code) => setSelectedGate({ projectId: timeline.projectId, code })}
+              flmUrl={flmUrl}
+              hideContextHeader
+              defenseModalOpen={defenseModalOpen}
+              onDefenseModalOpenChange={setDefenseModalOpen}
+              enableAnchoredComments={numericProjectId > 0}
+              canCreateComment={canMutateComments}
+              canResolveComments={canMutateComments && (isLeader || isLecturer || isStaff)}
+              onSubmitForReview={async (gateCode) => {
+                const generation = routeGeneration.current
+                const gate = timeline.gates.find((item) => item.code === gateCode)
+                const updated = await submitGateForReview({ projectId: timeline.projectId, gateCode, concurrencyToken: gate?.concurrencyToken })
+                if (generation === routeGeneration.current) applyTimeline(updated)
+              }}
+            />
+          )}
+
+          {numericProjectId > 0 && timeline.gates.length > 0 && (
             <GateDeadlineChangePanel
-              projectId={Number(timeline.projectId)}
-              gates={timeline.gates.map(g => ({
+              projectId={numericProjectId}
+              gates={timeline.gates.map((g) => ({
                 code: g.code,
-                title: g.title,
+                title: displayGateTitle(g.code, g.title),
                 status: g.status,
                 submissionDueAt: g.submissionDueAt ?? g.windowEnd,
                 reviewWindowEndAt: g.reviewWindowEndAt ?? g.windowEnd,
@@ -257,15 +421,35 @@ export function StudentReviewTimelinePage() {
               onChanged={() => void loadTimeline(true)}
             />
           )}
-          {!isStaff && Number(timeline.projectId) > 0 && (
-            <SubmissionPreflightPanel
-              projectId={Number(timeline.projectId)}
-              target="REVIEW_GATE"
-              targetId={currentGate && Number(currentGate.gateInstanceId) > 0 ? Number(currentGate.gateInstanceId) : null}
+
+          {numericProjectId > 0 && (
+            <ProjectBlueprintSummaryCard
+              projectId={numericProjectId}
+              audience={isStaff ? 'staff' : 'student'}
+              collapsible
+              defaultExpanded={false}
             />
           )}
         </div>
       ) : null}
-    </WorkspacePage>
+
+      {/* AI Rà soát Tiền nộp Slide-Over Drawer (1-click accessible, zero default clutter!) */}
+      {canOpenAiPreflight && (
+        <Modal
+          open={preflightDrawerOpen}
+          drawer
+          onClose={() => setPreflightDrawerOpen(false)}
+          title={`AI Rà soát Tiền nộp · ${activeGate?.code ?? 'Chặng'}`}
+          description="Đối chiếu danh mục bắt buộc, tệp đính kèm và bố cục tài liệu trước khi gửi Hội đồng Phản biện."
+        >
+          <SubmissionPreflightPanel
+            key={`${numericProjectId}:${activeGate?.gateInstanceId ?? 'none'}`}
+            projectId={numericProjectId}
+            target="REVIEW_GATE"
+            targetId={activeGate && Number(activeGate.gateInstanceId) > 0 ? Number(activeGate.gateInstanceId) : null}
+          />
+        </Modal>
+      )}
+    </div>
   )
 }

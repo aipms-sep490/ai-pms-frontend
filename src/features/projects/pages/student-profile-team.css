@@ -1,0 +1,261 @@
+/* ==========================================================================
+   V7 Student Profile & Team Hub + Topic Catalogue Compact Chrome
+   100% token-driven (zero hardcoded hex/rgb literals, minimum 12px floor).
+   ========================================================================== */
+
+.spt-page {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.spt-header {
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+}
+
+.spt-header__code {
+  font-family: var(--font-mono);
+  font-size: var(--ws-micro-size);
+  font-weight: 700;
+  color: var(--color-ink-soft);
+}
+
+.spt-catalog-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Single horizontal bar combining sub-tabs, subtle read-only badge & propose CTA */
+.spt-catalog-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-bottom: 0;
+}
+
+.spt-catalog-toolbar__left {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.spt-readonly-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  border: 1px solid var(--studio-border);
+  background-color: var(--studio-surface-soft);
+  color: var(--color-ink-muted);
+  font-size: var(--ws-micro-size);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.spt-readonly-badge .material-symbols-outlined {
+  font-size: 15px;
+  color: var(--color-primary);
+}
+
+.spt-propose-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--color-assistant-border);
+  background-color: var(--color-primary-subtle);
+  color: var(--color-primary);
+  font-size: var(--ws-meta-size);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--ws-transition-fast), border-color var(--ws-transition-fast), color var(--ws-transition-fast);
+}
+
+.spt-propose-btn:hover {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.spt-propose-btn .material-symbols-outlined {
+  font-size: 17px;
+}
+
+/* Topic Catalogue sleek cards & compact detail button */
+.topic-selected-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--color-status-success-border);
+  background-color: var(--color-status-success-bg);
+  color: var(--color-status-success-text);
+  font-size: var(--ws-meta-size);
+  font-weight: 500;
+}
+
+.topic-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  height: 100%;
+  padding: 18px 20px 15px;
+  border-radius: 16px;
+  border: 1px solid var(--studio-border);
+  background-color: var(--color-card);
+  box-shadow: var(--studio-shadow-card);
+  min-width: 0;
+  transition: border-color var(--ws-transition-fast), box-shadow var(--ws-transition-fast);
+}
+
+.topic-card:hover {
+  border-color: var(--color-assistant-border);
+  box-shadow: var(--studio-shadow-frame);
+}
+
+.topic-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.topic-card__title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+
+.topic-card__desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--color-ink-soft);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.topic-card__warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--color-status-warning-border);
+  background-color: var(--color-status-warning-bg);
+  color: var(--color-status-warning-text);
+  font-size: var(--ws-meta-size);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.topic-card__warn .material-symbols-outlined {
+  font-size: 16px;
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+
+.topic-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--studio-border);
+  min-width: 0;
+}
+
+.topic-card__dept {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  min-width: 0;
+  flex: 1 1 auto;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--color-ink-muted);
+}
+
+.topic-card__dept .material-symbols-outlined {
+  font-size: 16px;
+  flex-shrink: 0;
+  color: var(--color-ink-muted);
+}
+
+.topic-card__dept-name {
+  font-weight: 600;
+  color: var(--color-ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topic-card__detail-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 9999px;
+  border: 1px solid var(--studio-border-strong);
+  background-color: var(--color-card);
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color var(--ws-transition-fast), border-color var(--ws-transition-fast), color var(--ws-transition-fast);
+}
+
+.topic-card__detail-btn:hover {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-subtle);
+  color: var(--color-primary-hover);
+}
+
+.topic-card__detail-btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.topic-card__detail-btn .material-symbols-outlined {
+  font-size: 15px;
+  transition: transform var(--ws-transition-fast);
+}
+
+.topic-card__detail-btn:hover .material-symbols-outlined {
+  transform: translateX(2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spt-propose-btn,
+  .topic-card,
+  .topic-card__detail-btn,
+  .topic-card__detail-btn .material-symbols-outlined {
+    transition: none;
+  }
+}

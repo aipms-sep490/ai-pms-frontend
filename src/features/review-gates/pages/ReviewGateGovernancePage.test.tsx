@@ -111,7 +111,7 @@ describe('ReviewGateGovernancePage (Academic Review Gates Vertical Slice)', () =
     expect(screen.getAllByText(/System Design & Prototype/)[0]).toBeTruthy()
 
     // Add a new gate
-    const addGateBtn = screen.getByRole('button', { name: '＋ Thêm Gate' })
+    const addGateBtn = screen.getByRole('button', { name: '＋ Thêm Chặng' })
     fireEvent.click(addGateBtn)
 
     expect(screen.getByText('Review 5 (Bản nháp)')).toBeTruthy()
@@ -159,7 +159,7 @@ describe('ReviewGateGovernancePage (Academic Review Gates Vertical Slice)', () =
     // Click on IT-01 which has REVISION_REQUIRED
     fireEvent.click(screen.getByText('Campus Support Platform'))
 
-    expect(await screen.findByText('Lý do chưa đạt / Kiến nghị của Reviewer:')).toBeTruthy()
+    expect(await screen.findByText('Lý do chưa đạt / Kiến nghị của Phản biện:')).toBeTruthy()
     expect(screen.getByText(/Reviewer yêu cầu cập nhật sơ đồ kiến trúc SDD/)).toBeTruthy()
   })
 
@@ -171,7 +171,7 @@ describe('ReviewGateGovernancePage (Academic Review Gates Vertical Slice)', () =
     )
 
     await screen.findByText('IT Capstone – Review 1–4')
-    fireEvent.click(screen.getByRole('button', { name: 'Cổng liên ngành' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Chặng liên ngành' }))
 
     expect(await screen.findByText('Điều phối thẩm định các phân nhánh chuyên môn liên ngành')).toBeTruthy()
     expect(screen.getByText('CHỜ THẨM ĐỊNH CÁC NGÀNH')).toBeTruthy()
@@ -377,7 +377,7 @@ describe('ReviewGateGovernancePage (Academic Review Gates Vertical Slice)', () =
     })
 
     // Drawer MUST remain open and display the success confirmation banner after background matrix refresh!
-    expect(await screen.findByText(/Đã phân công TS\. Vũ Đức Minh vào Hội đồng Phản biện cho các cổng G2, G3 thành công\./)).toBeTruthy()
+    expect(await screen.findByText(/Đã phân công TS\. Vũ Đức Minh vào Hội đồng Phản biện cho các Chặng G2, G3 thành công\./)).toBeTruthy()
     expect(screen.getByText('1. Hội đồng Phản biện (G2)')).toBeTruthy()
     await waitFor(() => {
       expect(matrixRefreshSpy.mock.calls.length).toBeGreaterThanOrEqual(2)
@@ -481,7 +481,7 @@ describe('ReviewGateGovernancePage (Academic Review Gates Vertical Slice)', () =
       expect(screen.getByText(/Hiển thị 1\//)).toBeTruthy()
 
       // Open Builder from spotlight and verify template switcher & active badge
-      fireEvent.click(screen.getByRole('button', { name: /Xem cấu trúc cổng/ }))
+      fireEvent.click(screen.getByRole('button', { name: /Xem cấu trúc Chặng/ }))
       expect(await screen.findByLabelText('Chuyển nhanh mẫu tiến trình')).toBeTruthy()
       expect(screen.getByText(/Đang áp dụng \(Liên ngành IT × MKT · Đơn ngành CNTT\)/)).toBeTruthy()
     } finally {

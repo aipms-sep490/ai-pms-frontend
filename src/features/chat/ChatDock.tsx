@@ -6,11 +6,10 @@ import { useAuthSession } from '../auth/context/useAuthSession'
 import { useChat } from './ChatProvider'
 import { ChatConversations } from './ChatPage'
 import { ChatThread } from './ChatThread'
-import { ChatLauncher } from './ChatLauncher'
 import { ChatMascot } from './ChatMascot'
 import { chatConnectionLabel } from './chat-events'
 import './chat.css'
-import { chatDockExpandedEvent, chatDockStateRequestEvent, floatingPanelEvent } from '../ai/assistant-dock-events'
+import { chatDockExpandedEvent, chatDockOpenEvent, chatDockStateRequestEvent, chatDockToggleEvent, floatingPanelEvent } from '../ai/assistant-dock-events'
 
 export type ChatDockView = { type: 'closed' } | { type: 'list' } | { type: 'conversation'; conversationId: string } | { type: 'minimized'; conversationId?: string }
 export function ChatDock() {
@@ -25,20 +24,42 @@ function SessionChatDock({ userId }: { userId: string }) {
   const [view, setView] = useState<ChatDockView>({ type: 'closed' })
   const [wide, setWide] = useState(false)
   const [incomingToast, setIncomingToast] = useState<{ id: string; title: string; snippet: string } | null>(null)
-  const [pingKey, setPingKey] = useState(0)
   const prevUnreadRef = useRef(unreadCount)
-  const dialog = useRef<HTMLDialogElement>(null), launcher = useRef<HTMLButtonElement>(null)
+  const hydratedUnreadRef = useRef(false)
+  const dialog = useRef<HTMLDialogElement>(null)
   const fullPage = location.pathname === '/messages' || location.pathname.startsWith('/messages/')
   const expanded = !fullPage && (view.type === 'list' || view.type === 'conversation')
   const conversationId = view.type === 'conversation' || view.type === 'minimized' ? view.conversationId : undefined
-  const finish = (next: ChatDockView) => { setView(next); launcher.current?.focus() }
+  const finish = (next: ChatDockView) => {
+    setView(next)
+    document.querySelector<HTMLButtonElement>('[data-chat-trigger]')?.focus()
+  }
 
   useEffect(() => {
     const closeOther = (event: Event) => {
       if ((event as CustomEvent).detail !== 'messages') setView(current => current.type === 'conversation' ? { type: 'minimized', conversationId: current.conversationId } : current.type === 'list' ? { type: 'minimized' } : current)
     }
+    const onOpen = () => {
+      setView(current => current.type === 'minimized' && current.conversationId ? { type: 'conversation', conversationId: current.conversationId } : { type: 'list' })
+    }
+    const onToggle = () => {
+      setView(current => {
+        if (current.type === 'list' || current.type === 'conversation') {
+          return { type: 'minimized', conversationId: current.type === 'conversation' ? current.conversationId : undefined }
+        }
+        return current.type === 'minimized' && current.conversationId
+          ? { type: 'conversation', conversationId: current.conversationId }
+          : { type: 'list' }
+      })
+    }
     window.addEventListener(floatingPanelEvent, closeOther)
-    return () => window.removeEventListener(floatingPanelEvent, closeOther)
+    window.addEventListener(chatDockOpenEvent, onOpen)
+    window.addEventListener(chatDockToggleEvent, onToggle)
+    return () => {
+      window.removeEventListener(floatingPanelEvent, closeOther)
+      window.removeEventListener(chatDockOpenEvent, onOpen)
+      window.removeEventListener(chatDockToggleEvent, onToggle)
+    }
   }, [])
   useEffect(() => { if (expanded) window.dispatchEvent(new CustomEvent(floatingPanelEvent, { detail: 'messages' })) }, [expanded])
   useEffect(() => {
@@ -52,10 +73,16 @@ function SessionChatDock({ userId }: { userId: string }) {
   }, [expanded])
 
   useEffect(() => {
+    // Wait until unread count hydrates from server so initial page loads never pop an intrusive toast.
+    if (!unreadKnown) return
+    if (!hydratedUnreadRef.current) {
+      hydratedUnreadRef.current = true
+      prevUnreadRef.current = unreadCount
+      return
+    }
     const previous = prevUnreadRef.current
     prevUnreadRef.current = unreadCount
     if (unreadCount > previous && !expanded) {
-      setPingKey(v => v + 1)
       const room = inbox?.items?.find(r => r.unreadCount > 0) || inbox?.items?.[0]
       if (room) {
         setIncomingToast({
@@ -63,11 +90,11 @@ function SessionChatDock({ userId }: { userId: string }) {
           title: room.title || 'Tin nhắn mới',
           snippet: room.lastMessage?.body || 'Bạn vừa nhận được một tin nhắn mới.',
         })
-        const timer = setTimeout(() => setIncomingToast(null), 6000)
+        const timer = setTimeout(() => setIncomingToast(null), 5000)
         return () => clearTimeout(timer)
       }
     }
-  }, [unreadCount, expanded, inbox?.items])
+  }, [unreadCount, unreadKnown, expanded, inbox?.items])
 
   useEffect(() => {
     if (expanded) setIncomingToast(null)
@@ -99,7 +126,8 @@ function SessionChatDock({ userId }: { userId: string }) {
   }, [])
   // Desktop remains non-modal; dismiss before keyboard focus moves behind it.
   const blurPanel = (event: FocusEvent<HTMLDialogElement>) => {
-    if (expanded && !window.matchMedia('(max-width: 700px)').matches && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== launcher.current) {
+    const triggerEl = document.querySelector<HTMLButtonElement>('[data-chat-trigger]')
+    if (expanded && !window.matchMedia('(max-width: 700px)').matches && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== triggerEl) {
       setView({ type: 'minimized', conversationId })
     }
   }
@@ -150,22 +178,10 @@ function SessionChatDock({ userId }: { userId: string }) {
           aria-label="Đóng thông báo tin nhắn"
           onClick={() => setIncomingToast(null)}
         >
-          ✕
+          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
         </button>
         <span className="chat-toast-progress" aria-hidden="true" />
       </aside>
     )}
-
-    <ChatLauncher
-      count={unreadCount}
-      known={unreadKnown}
-      expanded={expanded}
-      minimized={view.type === 'minimized'}
-      connected={state === 'connected'}
-      hideTeaser={Boolean(incomingToast)}
-      pingKey={pingKey}
-      buttonRef={launcher}
-      onClick={() => expanded ? finish({ type: 'minimized', conversationId }) : setView(view.type === 'minimized' && view.conversationId ? { type: 'conversation', conversationId: view.conversationId } : { type: 'list' })}
-    />
   </div>
 }

@@ -178,12 +178,12 @@ describe('TaskDetailModal', () => {
       ],
     })
     renderModal()
-    expect(await screen.findByText('Việc lõi Gate (không thể xóa)')).toBeTruthy()
+    expect(await screen.findByText('Việc bắt buộc theo Chặng (không thể xóa)')).toBeTruthy()
     expect(screen.getByText(/Công việc tiền đề \(phụ thuộc\)/i)).toBeTruthy()
     expect(screen.getByText(/Phải hoàn thành việc tiền đề trước khi bắt đầu/)).toBeTruthy()
     expect(screen.queryByText(/Ảnh hưởng từ công việc tiền nhiệm/i)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Lưu phân loại' })).toBeNull()
-    expect(screen.getByText('Đang soạn thảo (DRAFTING)')).toBeTruthy()
+    expect(screen.getByText('Đang soạn thảo')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Xóa công việc' })).toBeNull()
   })
 
@@ -224,7 +224,7 @@ describe('TaskDetailModal', () => {
       ],
     })
     renderModal()
-    expect(await screen.findByText(/Công việc đã hoàn thành \(DONE\) nên không thể xóa/)).toBeTruthy()
+    expect(await screen.findByText(/Công việc đã hoàn thành nên không thể xóa/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Xóa công việc' })).toBeNull()
   })
 })

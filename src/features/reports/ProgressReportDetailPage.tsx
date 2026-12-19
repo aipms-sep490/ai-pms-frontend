@@ -20,7 +20,9 @@ import { ReportEvidenceBundlePanel, type ReportFileAnnotationItem } from './Repo
 import { WeeklyFocusComparisonCard } from './components/WeeklyFocusComparisonCard'
 import { ReportAiSummary } from '../ai/components/ReportAiSummary'
 import { HistoryTimeline } from '../../components/ui/HistoryTimeline'
+import { IconActionButton } from '../../components/ui/IconActionButton'
 import { env } from '../../app/config/env'
+import { resolveMajorDisplayName } from '../../shared/major-labels'
 import type { PagedResult } from '../../types/backend'
 
 const QUICK_SUPERVISOR_FEEDBACKS: ReadonlyArray<string> = [
@@ -89,12 +91,13 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
   const readOnly = Boolean(access.readOnly)
   const createReportCap = executionCapabilities?.get('create_progress_report')
   const canCreate = actor === 'student' && createReportCap?.allowed === true
+  const canCreateInCreateMode = create && canCreate
   const createReportBlockedMessage = project.status === 'FINAL_SUBMISSION'
-    ? 'Đồ án đã khóa bàn giao cuối kỳ (FINAL_SUBMISSION) nên tạm khóa tạo báo cáo tiến độ mới. Nếu cần tiếp tục thực hiện, Khoa/Bộ môn cần mở lại hồ sơ (Reopen) tại trang Gói bàn giao cuối.'
+    ? 'Đồ án đã khóa bàn giao cuối kỳ nên tạm khóa tạo báo cáo tiến độ mới. Nếu cần tiếp tục thực hiện, Khoa/Bộ môn cần mở lại hồ sơ tại trang Bàn giao cuối kỳ.'
     : project.status === 'COMPLETED' || project.status === 'ARCHIVED'
       ? 'Đồ án đã kết thúc giai đoạn thực hiện nên không thể tạo báo cáo tiến độ mới.'
       : readOnly || project.status !== 'ACTIVE' || createReportCap?.reasons.includes('PROJECT_NOT_ACTIVE')
-        ? 'Đồ án hiện chưa ở trạng thái Đang thực hiện (ACTIVE) nên chưa thể tạo báo cáo tiến độ mới.'
+        ? 'Đồ án hiện chưa ở trạng thái Đang thực hiện nên chưa thể tạo báo cáo tiến độ mới.'
         : 'Bạn chưa thể tạo báo cáo tiến độ cho đồ án này.'
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -116,6 +119,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
   const [dirty, setDirty] = useState(false)
   const [confirmSubmit, setConfirmSubmit] = useState(false)
   const [feedback, setFeedback] = useState('')
+  const [reviewConclusion, setReviewConclusion] = useState<api.ReportReviewConclusion>('REVIEWED_OK')
   const [draftProgress, setDraftProgress] = useState<ReportEditorDraftState | null>(null)
   const [attachmentCount, setAttachmentCount] = useState<number>(0)
   const [meetingMinutesCount, setMeetingMinutesCount] = useState<number>(0)
@@ -167,7 +171,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
     setLoading(true)
     setLoadError('')
 
-    if (create && !canCreate) {
+    if (create && !canCreateInCreateMode) {
       setLoading(false)
       return
     }
@@ -236,7 +240,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
     })
 
     return () => controller.abort()
-  }, [actor, canCreate, create, id, project.id, revision])
+  }, [actor, canCreateInCreateMode, create, id, project.id, revision])
 
   async function mutate(action: () => Promise<void>) {
     if (locked.current) return
@@ -313,18 +317,33 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
     event.preventDefault()
     const token = report?.concurrencyToken
     if (readOnly || (actor !== 'supervisor' && actor !== 'mentor') || !report || !token || !['SUBMITTED', 'REVIEWED'].includes(report.status) || !feedback.trim()) return
+    const trimmedFeedback = feedback.trim()
+    const payloadText = reviewConclusion === 'NEEDS_EVIDENCE' && !/^\[Yêu cầu bổ sung minh chứng\]/i.test(trimmedFeedback)
+      ? `[Yêu cầu bổ sung minh chứng] ${trimmedFeedback}`
+      : trimmedFeedback
     await mutate(async () => {
-      await api.addProgressReportFeedback(id, feedback.trim(), token)
+      if (reviewConclusion === 'NEEDS_EVIDENCE') {
+        await api.addProgressReportFeedback(id, payloadText, token, 'NEEDS_EVIDENCE')
+      } else {
+        await api.addProgressReportFeedback(id, payloadText, token)
+      }
       if (!mounted.current) return
       setFeedback('')
-      setSuccess(actor === 'mentor' ? 'Đã gửi nhận xét tham vấn của Mentor cho nhóm.' : 'Đã gửi phản hồi cho nhóm.')
+      setReviewConclusion('REVIEWED_OK')
+      setSuccess(
+        actor === 'mentor'
+          ? 'Đã gửi nhận xét tham vấn của Cố vấn chuyên ngành cho nhóm.'
+          : reviewConclusion === 'NEEDS_EVIDENCE'
+            ? 'Đã gửi yêu cầu bổ sung minh chứng cho nhóm.'
+            : 'Đã gửi phản hồi cho nhóm.',
+      )
       setRevision((value) => value + 1)
     })
   }
 
   const editable = actor === 'student' && (create || report?.status === 'DRAFT')
   const missing = report ? missingSubmissionFields(report) : []
-  const isReviewerMode = Boolean(!editable && report && (actor === 'supervisor' || actor === 'mentor'))
+  const isLockedReport = Boolean(report && report.status !== 'DRAFT')
   const canGiveFeedback = Boolean(
     !readOnly
     && (actor === 'supervisor' || actor === 'mentor')
@@ -351,7 +370,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
     return (
       <section
         id="report-feedback-section"
-        className={`report-panel report-feedback${compact ? ' report-feedback--dock' : ''}`}
+        className={`ui-tactile-card report-panel report-feedback${compact ? ' report-feedback--dock' : ''}`}
         aria-labelledby="feedback-title"
       >
         <div className="report-section-heading">
@@ -363,9 +382,15 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
               <h2 id="feedback-title">Phản hồi của GVHD</h2>
               {compact && (
                 <p className="report-feedback-sub">
-                  {report.status === 'REVIEWED'
-                    ? 'Đã gửi nhận xét; bạn có thể bổ sung phản hồi mới bên dưới.'
-                    : 'Báo cáo đang chờ GVHD xem xét và phản hồi.'}
+                  {report.status === 'DRAFT'
+                    ? 'Bản nháp đang được hoàn thiện · Ghi nhận góp ý trên tệp đính kèm (nếu có).'
+                    : report.status === 'REVIEWED'
+                      ? canGiveFeedback
+                        ? 'Đã gửi nhận xét; bạn có thể bổ sung phản hồi mới bên dưới.'
+                        : 'Nội dung đã khóa sau khi nộp · GVHD đã gửi nhận xét bên dưới.'
+                      : canGiveFeedback
+                        ? 'Báo cáo đang chờ rà soát và phản hồi cho nhóm.'
+                        : 'Nội dung đã khóa sau khi nộp · Đang chờ GVHD xem xét và phản hồi.'}
                 </p>
               )}
             </div>
@@ -375,8 +400,55 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
 
         {canGiveFeedback && (
           <form className="report-feedback-form" onSubmit={(event) => void sendFeedback(event)}>
+            <fieldset className="space-y-2 rounded-lg border border-hairline bg-canvas/70 p-3">
+              <legend className="px-1 text-xs font-bold text-ink">Kết luận rà soát *</legend>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Kết luận rà soát báo cáo">
+                <label
+                  className={`flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-xs transition-colors ${
+                    reviewConclusion === 'REVIEWED_OK'
+                      ? 'border-status-success-border bg-status-success-bg text-status-success-text font-semibold'
+                      : 'border-hairline bg-card text-ink-soft hover:border-primary/40'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="report-review-conclusion"
+                    value="REVIEWED_OK"
+                    checked={reviewConclusion === 'REVIEWED_OK'}
+                    disabled={busy}
+                    onChange={() => setReviewConclusion('REVIEWED_OK')}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    <strong className="block">Xác nhận đã rà soát</strong>
+                    <span className="font-normal">Ghi nhận tiến độ tuần và phản hồi hướng dẫn tiếp theo.</span>
+                  </span>
+                </label>
+                <label
+                  className={`flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-xs transition-colors ${
+                    reviewConclusion === 'NEEDS_EVIDENCE'
+                      ? 'border-status-warning-border bg-status-warning-bg text-status-warning-text font-semibold'
+                      : 'border-hairline bg-card text-ink-soft hover:border-primary/40'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="report-review-conclusion"
+                    value="NEEDS_EVIDENCE"
+                    checked={reviewConclusion === 'NEEDS_EVIDENCE'}
+                    disabled={busy}
+                    onChange={() => setReviewConclusion('NEEDS_EVIDENCE')}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    <strong className="block">Yêu cầu bổ sung minh chứng</strong>
+                    <span className="font-normal">Đánh dấu rõ mục thiếu minh chứng để nhóm bổ sung kịp thời.</span>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
             <label htmlFor="report-feedback">
-              {actor === 'mentor' ? 'Nhận xét tham vấn của Mentor chuyên ngành' : 'Phản hồi mới'}
+              {actor === 'mentor' ? 'Nhận xét tham vấn của Cố vấn chuyên ngành' : 'Phản hồi mới'}
             </label>
             {actor === 'supervisor' && (
               <div className="report-quick-chips" aria-label="Gợi ý nhận xét nhanh">
@@ -468,14 +540,13 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                           {stText}
                         </span>
                       </div>
-                      <button
-                        type="button"
+                      <IconActionButton
+                        icon="open_in_new"
+                        label="Mở tệp tại vị trí cần sửa"
+                        tone="primary"
+                        size="sm"
                         onClick={() => openAnnotatedReportFile(ann.targetId, ann.id)}
-                        className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-primary-subtle px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/15"
-                      >
-                        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">open_in_new</span>
-                        <span>Mở file tại vị trí sửa</span>
-                      </button>
+                      />
                     </div>
                     {ann.quoteText && (
                       <blockquote className="rounded border-l-2 border-hairline bg-canvas/70 px-2 py-1 italic text-ink-muted line-clamp-2">
@@ -484,7 +555,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                     )}
                     <p className="text-sm text-ink whitespace-pre-wrap">{ann.commentBody}</p>
                     <p className="text-xs text-ink-muted">
-                      {ann.authorName} · {ann.authorRole === 'PRIMARY' ? 'GVHD Chính' : ann.authorRole === 'DISCIPLINE_MENTOR' ? 'Cố vấn chuyên ngành' : 'Phản biện Chặng'}
+                      {ann.authorName} · {ann.authorRole === 'PRIMARY' ? 'GVHD Chính' : ann.authorRole === 'DISCIPLINE_MENTOR' ? 'Cố vấn chuyên ngành' : 'Thẩm định Chặng'}
                     </p>
                   </li>
                 )
@@ -497,13 +568,27 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
           <div className="report-feedback-history">
             <HistoryTimeline
               label="Lịch sử phản hồi"
-              emptyLabel="Chưa có phản hồi. Phản hồi của GVHD sẽ xuất hiện tại đây."
-              items={report.feedbacks.map((item) => ({
-                at: item.createdAt,
-                actor: item.supervisorName,
-                action: 'Phản hồi của GVHD',
-                note: item.feedbackText,
-              }))}
+              emptyLabel="Chưa có phản hồi. Phản hồi của giảng viên sẽ xuất hiện tại đây."
+              items={report.feedbacks.map((item) => {
+                const normalizedRole = item.supervisorRole?.trim().toUpperCase()
+                const action = normalizedRole === 'PRIMARY' ? (
+                  <span className="inline-flex items-center rounded-full border border-primary/25 bg-primary-subtle px-2 py-0.5 text-xs font-semibold text-primary">
+                    GVHD Chính
+                  </span>
+                ) : normalizedRole === 'DISCIPLINE_MENTOR' || normalizedRole === 'MENTOR' ? (
+                  <span className="inline-flex items-center rounded-full border border-status-warning-border bg-status-warning-bg px-2 py-0.5 text-xs font-semibold text-status-warning-text">
+                    {resolveMajorDisplayName(item) ? `Cố vấn ${resolveMajorDisplayName(item)}` : 'Cố vấn chuyên ngành'}
+                  </span>
+                ) : (
+                  'Phản hồi giảng viên'
+                )
+                return {
+                  at: item.createdAt,
+                  actor: item.supervisorName,
+                  action,
+                  note: item.feedbackText,
+                }
+              })}
             />
           </div>
         )}
@@ -549,52 +634,61 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
       ) : (
         <>
           {report && (
-            <div className="report-detail-banner">
-              <div className="report-detail-banner-main">
-                <div className="report-detail-banner-pills">
-                  <span className="report-eyebrow workspace-kicker">
+            <div className="ui-tactile-card report-detail-strip">
+              <div className="report-detail-strip__main">
+                <div className="report-detail-strip__head">
+                  <h2>
+                    {formatReportDate(report.periodStart)} – {formatReportDate(report.periodEnd)}
+                  </h2>
+                  <span className="ui-code-pill">
                     {reportTypeLabels[report.reportType]}
                   </span>
                   <ReportBadge status={report.status} />
                   {report.isLate === true && <span className="report-late-pill">Nộp trễ hạn</span>}
                 </div>
-                <h2>
-                  {formatReportDate(report.periodStart)} – {formatReportDate(report.periodEnd)}
-                </h2>
-                <div className="report-detail-banner-meta">
+                <div className="report-detail-strip__meta">
                   <p>
                     {report.status === 'DRAFT' ? 'Người tạo' : 'Người nộp'}: {report.submittedByName}
+                    {report.dueAt ? ` • Hạn nộp: ${formatReportDate(report.dueAt)}` : ''}
                     {report.submittedAt ? ` • Nộp ngày ${formatReportDate(report.submittedAt)}` : ''}
                   </p>
+                  {isLockedReport && (
+                    <span className="report-lock-note">
+                      <span className="material-symbols-outlined text-[14px]" aria-hidden="true">lock</span>
+                      <span>Nội dung đã khóa sau khi nộp</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="report-detail-strip__actions">
+                <button
+                  type="button"
+                  className="report-meta-chip"
+                  onClick={() => document.getElementById('report-evidence-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                >
+                  <span className="material-symbols-outlined text-[15px]" aria-hidden="true">attach_file</span>
+                  <span>{attachmentCount} tệp minh chứng</span>
+                </button>
+                {meetingMinutesCount > 0 && (
                   <button
                     type="button"
                     className="report-meta-chip"
-                    onClick={() => document.getElementById('report-evidence-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                    onClick={() => (document.getElementById('report-meeting-minutes-section') ?? document.getElementById('report-evidence-section'))?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
                   >
-                    <span className="material-symbols-outlined text-[15px]" aria-hidden="true">attach_file</span>
-                    <span>{attachmentCount} tệp minh chứng</span>
+                    <span className="material-symbols-outlined text-[15px]" aria-hidden="true">event_note</span>
+                    <span>{meetingMinutesCount} biên bản cuộc họp</span>
                   </button>
-                  {meetingMinutesCount > 0 && (
-                    <button
-                      type="button"
-                      className="report-meta-chip"
-                      onClick={() => (document.getElementById('report-meeting-minutes-section') ?? document.getElementById('report-evidence-section'))?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                    >
-                      <span className="material-symbols-outlined text-[15px]" aria-hidden="true">event_note</span>
-                      <span>{meetingMinutesCount} biên bản cuộc họp</span>
-                    </button>
-                  )}
+                )}
+                {(isLockedReport || report.feedbacks.length > 0 || docAnnotations.length > 0) && (
                   <button
                     type="button"
                     className="report-meta-chip"
                     onClick={() => document.getElementById('report-feedback-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
                   >
                     <span className="material-symbols-outlined text-[15px]" aria-hidden="true">chat_bubble_outline</span>
-                    <span>{report.feedbacks.length} phản hồi</span>
+                    <span>{report.feedbacks.length + docAnnotations.length} phản hồi</span>
                   </button>
-                </div>
-              </div>
-              <div className="report-detail-banner-actions">
+                )}
                 {canGiveFeedback && (
                   <button
                     type="button"
@@ -609,25 +703,38 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                   </button>
                 )}
                 {!create && (
-                  <button
-                    type="button"
-                    className="report-button report-button--secondary report-btn-compact"
+                  <IconActionButton
+                    icon="refresh"
+                    label="Tải lại trạng thái"
+                    bordered
                     disabled={busy || hasUnsavedChanges}
                     onClick={() => {
                       setError('')
                       setRevision((value) => value + 1)
                     }}
-                  >
-                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
-                    <span>Tải lại trạng thái</span>
-                  </button>
+                  />
                 )}
               </div>
             </div>
           )}
 
-          <div className={`grid grid-cols-1 xl:grid-cols-12 gap-6 items-start ${isReviewerMode ? 'report-review-layout' : ''}`}>
-            <div className={`report-main min-w-0 ${isReviewerMode ? 'xl:col-span-7' : 'xl:col-span-8'}`}>
+          <div className={`grid grid-cols-1 xl:grid-cols-12 gap-5 items-start ${isLockedReport ? 'report-review-layout' : ''}`}>
+            <div className={`report-main min-w-0 ${isLockedReport ? 'xl:col-span-7' : 'xl:col-span-8'}`}>
+              {report && isLockedReport && (
+                <ReportEvidenceBundlePanel
+                  report={report}
+                  actor={actor}
+                  editable={false}
+                  disabled={busy}
+                  routeBase={routeBase}
+                  attachmentCount={report.attachmentCount}
+                  onAttachmentsCountChange={handleAttachmentsCountChange}
+                  onMeetingMinutesCountChange={handleMeetingMinutesCountChange}
+                  onDocumentAnnotationsChange={handleDocumentAnnotationsChange}
+                  externalOpenRequest={externalFileOpen}
+                />
+              )}
+
               {editable ? (
                 <ReportEditor
                   key={`${editorVersion}:${create ? assistant.key : 'existing'}`}
@@ -644,7 +751,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                 />
               ) : (
                 report && (
-                  <article className="report-panel report-reading">
+                  <article className="ui-tactile-card report-panel report-reading">
                     <div className="report-reading-head">
                       <div>
                         <h2>Nội dung báo cáo</h2>
@@ -683,7 +790,6 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                     {summaryField && (
                       <section id={`report-sec-${summaryField.key}`} className="report-reading-summary">
                         <h3>
-                          <span className="report-sec-num">01</span>
                           <span className="material-symbols-outlined text-[17px] report-sec-icon--primary" aria-hidden="true">
                             {READING_SECTION_META.summary.icon}
                           </span>
@@ -694,7 +800,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                     )}
 
                     <div className="report-reading-grid">
-                      {pairedFields.map(({ key, label }, idx) => {
+                      {pairedFields.map(({ key, label }) => {
                         const meta = READING_SECTION_META[key]
                         const hasIssue = (key === 'blockers' || key === 'risks') && isSubstantiveText(report[key])
                         return (
@@ -704,7 +810,6 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                             className={`report-reading-card report-reading-card--${meta?.tone ?? 'neutral'}${hasIssue ? ' has-attention' : ''}`}
                           >
                             <h3>
-                              <span className="report-sec-num">{String(idx + 2).padStart(2, '0')}</span>
                               <span className={`material-symbols-outlined text-[17px] report-sec-icon--${meta?.tone ?? 'neutral'}`} aria-hidden="true">
                                 {meta?.icon ?? 'article'}
                               </span>
@@ -719,7 +824,6 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                     {nextActionField && (
                       <section id={`report-sec-${nextActionField.key}`} className="report-reading-card report-reading-card--neutral">
                         <h3>
-                          <span className="report-sec-num">06</span>
                           <span className="material-symbols-outlined text-[17px] report-sec-icon--neutral" aria-hidden="true">
                             {READING_SECTION_META.nextActions.icon}
                           </span>
@@ -732,7 +836,6 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                     {report.plannedWork && (
                       <section id="report-sec-plannedWork" className="report-reading-card report-reading-card--neutral">
                         <h3>
-                          <span className="report-sec-num">07</span>
                           <span className="material-symbols-outlined text-[17px] report-sec-icon--neutral" aria-hidden="true">event_note</span>
                           <span>Kế hoạch công việc</span>
                         </h3>
@@ -743,7 +846,7 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                     {report.issuesAndRisks && (
                       <section id="report-sec-issuesAndRisks" className="report-reading-card report-reading-card--neutral report-legacy-field">
                         <h3>
-                          <span className="report-sec-num">*</span>
+                          <span className="material-symbols-outlined text-[17px] report-sec-icon--neutral" aria-hidden="true">history</span>
                           <span>Khó khăn &amp; rủi ro (Trường cũ)</span>
                         </h3>
                         <ReportFormattedContent text={report.issuesAndRisks} />
@@ -754,13 +857,14 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                 )
               )}
 
-              {report && (
+              {report && !isLockedReport && (
                 <ReportEvidenceBundlePanel
                   report={report}
                   actor={actor}
                   editable={actor === 'student' && report.status === 'DRAFT'}
                   disabled={busy}
                   routeBase={routeBase}
+                  attachmentCount={report.attachmentCount}
                   onAttachmentsCountChange={handleAttachmentsCountChange}
                   onMeetingMinutesCountChange={handleMeetingMinutesCountChange}
                   onDocumentAnnotationsChange={handleDocumentAnnotationsChange}
@@ -769,8 +873,8 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
               )}
             </div>
 
-            <aside className={`report-aside min-w-0 ${isReviewerMode ? 'xl:col-span-5 report-aside--reviewer' : 'xl:col-span-4'}`}>
-              {isReviewerMode && report && ['SUBMITTED', 'REVIEWED'].includes(report.status) ? (
+            <aside className={`report-aside min-w-0 ${isLockedReport ? 'xl:col-span-5 report-aside--action' : 'xl:col-span-4'}`}>
+              {isLockedReport && report ? (
                 <>
                   {renderFeedbackSection(true)}
                   {actor !== 'mentor' && env.aiAdvisoryEnabled && (
@@ -779,8 +883,8 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                 </>
               ) : (
                 <>
-                  <section className="report-panel report-action-panel">
-                    <h2>{report?.status === 'DRAFT' || create ? 'Trước khi nộp' : 'Trạng thái báo cáo'}</h2>
+                  <section className="ui-tactile-card report-panel report-action-panel">
+                    <h2>Trước khi nộp</h2>
                     {create ? (
                       <>
                         <p>Chọn kỳ báo cáo và điền tóm tắt để lưu nháp. Trưởng nhóm nộp sau khi các mục bắt buộc đã hoàn thiện.</p>
@@ -914,15 +1018,9 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
                           </>
                         )}
                       </>
-                    ) : (
-                      <p>
-                        Nội dung đã được khóa sau khi nộp.{' '}
-                        {report?.status === 'REVIEWED'
-                          ? 'GVHD đã gửi nhận xét; xem chi tiết bên dưới.'
-                          : 'Báo cáo đang chờ nhận xét từ GVHD.'}
-                      </p>
-                    )}
+                    ) : null}
                   </section>
+                  {report && (report.feedbacks.length > 0 || docAnnotations.length > 0) && renderFeedbackSection(true)}
                   {report && actor !== 'mentor' && env.aiAdvisoryEnabled && (
                     <ReportAiSummary projectId={project.id} reportId={report.id} />
                   )}
@@ -930,8 +1028,6 @@ function ReportDetailView({ access, create, id }: { access: ExecutionAccess; cre
               )}
             </aside>
           </div>
-
-          {report && !(isReviewerMode && ['SUBMITTED', 'REVIEWED'].includes(report.status)) && renderFeedbackSection(false)}
         </>
       )}
     </ReportShell>

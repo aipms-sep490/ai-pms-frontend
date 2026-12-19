@@ -24,15 +24,14 @@ const ready = {
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 describe('AdminRbacPage · read-only MVP (BE-11)', () => {
-  it('shows the matrix without a save control and keeps checkboxes disabled', () => {
+  it('shows the read-only matrix with clean grant badges instead of disabled checkboxes or save controls', () => {
     workspace.useAdminWorkspace.mockReturnValue(ready)
     render(<MemoryRouter><AdminRbacPage /></MemoryRouter>)
-    fireEvent.click(screen.getByRole('button', { name: /ADMIN/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Quản trị hệ thống/ }))
     expect(screen.queryByRole('button', { name: 'Lưu phân quyền' })).toBeNull()
-    expect(screen.getByText(/chế độ chỉ đọc/)).toBeTruthy()
-    const checkbox = screen.getByRole('checkbox', { name: /ACCOUNT_READ/ }) as HTMLInputElement
-    // The matrix is disabled via the enclosing <fieldset disabled> (read-only mode).
-    expect(checkbox.closest('fieldset')?.disabled).toBe(true)
-    expect(checkbox.checked).toBe(true)
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.getAllByText(/chế độ chỉ đọc/i).length).toBeGreaterThan(0)
+    expect(screen.getByText('Read accounts')).toBeTruthy()
+    expect(screen.getAllByText('Đã cấp').length).toBeGreaterThan(0)
   })
 })

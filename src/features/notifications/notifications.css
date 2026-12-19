@@ -24,32 +24,41 @@
 
 .notification-tabs {
   display: inline-flex;
+  align-items: center;
   gap: 2px;
   padding: 3px;
-  background: var(--color-canvas);
+  background: var(--color-card);
   border: 1px solid var(--color-hairline);
-  border-radius: 9px;
+  border-radius: 10px;
 }
 
 .notification-tabs button {
-  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  min-height: 32px;
   padding: 0 12px;
-  border-radius: 6px;
-  color: var(--color-ink-muted);
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-ink-soft);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 
 .notification-tabs button:hover:not([aria-pressed="true"]) {
   color: var(--color-ink);
+  background: color-mix(in oklab, var(--color-primary) 6%, transparent);
 }
 
 .notification-tabs button[aria-pressed="true"] {
-  background: var(--color-card);
+  background: var(--color-primary-subtle);
   color: var(--color-primary);
-  box-shadow: 0 1px 2px color-mix(in oklab, var(--color-brand-navy) 10%, transparent);
+  font-weight: 600;
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--color-brand-navy) 6%, transparent);
 }
 
 /* Live sync pill */
@@ -166,6 +175,60 @@
 
 .notification-row:hover {
   background: color-mix(in oklab, var(--color-canvas) 82%, var(--color-card));
+}
+
+.notification-row--clickable {
+  cursor: pointer;
+}
+
+.notification-row--clickable:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.notification-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--color-hairline);
+  background: color-mix(in oklab, var(--color-canvas) 80%, var(--color-card));
+}
+
+.notification-group-header--action {
+  background: color-mix(in oklab, var(--color-primary-subtle) 55%, var(--color-card));
+}
+
+.notification-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+}
+
+.notification-group-header--action .notification-group-title {
+  color: var(--color-primary);
+}
+
+.notification-group-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--color-card);
+  border: 1px solid var(--color-hairline);
+  color: var(--color-ink-soft);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .notification-row--unread {
@@ -371,6 +434,13 @@
   margin-top: 9px;
 }
 
+.notification-actions-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
 .notification-link {
   display: inline-flex;
   align-items: center;
@@ -385,6 +455,18 @@
   font-weight: 600;
   text-decoration: none;
   transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.notification-link--external {
+  border-color: var(--color-hairline);
+  background: var(--color-card);
+  color: var(--color-ink-soft);
+}
+
+.notification-link--external:hover {
+  border-color: color-mix(in oklab, var(--color-primary) 35%, transparent);
+  background: var(--color-primary-subtle);
+  color: var(--color-primary);
 }
 
 .notification-link:hover {

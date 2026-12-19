@@ -2,6 +2,8 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'r
 import { Link } from 'react-router-dom'
 import { AcademicWorkflowContext } from '../../../app/context/academic-workflow-context'
 import { Button } from '../../../components/ui/Button'
+import { displayLabel } from '../../../components/ui/display-label'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { Modal } from '../../../components/ui/Modal'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import type { BadgeTone } from '../../../components/ui/status-badge-tone'
@@ -39,7 +41,7 @@ const statusMeta: Record<string, { label: string; tone: BadgeTone }> = {
 }
 
 const categoryLabels: Record<string, string> = {
-  RUBRIC: 'Rubric đánh giá',
+  RUBRIC: 'Bộ tiêu chí đánh giá',
   REVIEW_GATE: 'Khung Chặng đánh giá',
   COLD_TEMPLATE: 'Danh mục bàn giao cuối kỳ',
   POLICY: 'Chính sách kỳ',
@@ -203,7 +205,7 @@ export function PreSemesterSetupHubPage() {
       })
       setApplyResult(result)
       setWizardStep(3)
-      setNotice(`Đã kế thừa ${result.createdCount} bản nháp (DRAFT) sang học kỳ ${readiness?.semesterCode ?? ''}. Hãy kiểm tra và công bố thủ công từng hạng mục.`)
+      setNotice(`Đã kế thừa ${result.createdCount} bản nháp sang học kỳ ${readiness?.semesterCode ?? ''}. Hãy kiểm tra và công bố thủ công từng hạng mục.`)
       await loadReadiness(targetId)
     } catch (reason) {
       setWizardError(
@@ -277,7 +279,7 @@ export function PreSemesterSetupHubPage() {
                 )}
                 {semesters.map(s => (
                   <option key={s.id} value={s.id}>
-                    {s.name} ({s.code}) · {s.status}
+                    {s.name} ({s.code}) · {displayLabel(s.status)}
                   </option>
                 ))}
               </select>
@@ -294,7 +296,7 @@ export function PreSemesterSetupHubPage() {
               )}
             </div>
           </div>
-          <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" disabled={loading} onClick={() => void loadReadiness(targetSemesterId)} />
+          <IconActionButton bordered icon="refresh" label="Tải lại" disabled={loading} onClick={() => void loadReadiness(targetSemesterId)} />
         </div>
 
         <div className="space-y-1.5">
@@ -305,7 +307,7 @@ export function PreSemesterSetupHubPage() {
             />
           </div>
           <p className="text-xs text-ink-muted">
-            Mọi thao tác kế thừa kỳ trước hoặc soạn bằng AI đều chỉ tạo <strong>Bản nháp (DRAFT)</strong>. Quyền công bố, phê duyệt 4 mắt và mở kỳ vẫn thuộc hoàn toàn về cán bộ có thẩm quyền.
+            Mọi thao tác kế thừa kỳ trước hoặc soạn bằng AI đều chỉ tạo <strong>Bản nháp</strong>. Quyền công bố, phê duyệt 4 mắt và mở kỳ vẫn thuộc hoàn toàn về cán bộ có thẩm quyền.
           </p>
         </div>
       </section>
@@ -400,16 +402,16 @@ export function PreSemesterSetupHubPage() {
         </section>
       )}
 
-      {/* AcademicBlueprint (QD-01) */}
+      {/* Khung kế hoạch học vụ */}
       {(readiness?.semesterId ?? targetSemesterId) > 0 && (
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-ink">Khung kế hoạch học vụ (AcademicBlueprint)</h2>
+            <h2 className="text-sm font-bold text-ink">Khung kế hoạch học vụ</h2>
             <Link
               to="/department/blueprints"
               className="text-xs font-semibold text-primary hover:underline"
             >
-              Mở trang quản lý Blueprint &amp; Lịch nghỉ lễ →
+              Mở trang quản lý Khung kế hoạch &amp; Lịch nghỉ lễ →
             </Link>
           </div>
           <AcademicBlueprintPanel
@@ -472,7 +474,7 @@ export function PreSemesterSetupHubPage() {
                     <option value="">-- Chọn học kỳ nguồn --</option>
                     {sourceSemesterOptions.map(s => (
                       <option key={s.id} value={s.id}>
-                        {s.name} ({s.code}) · {s.status}
+                        {s.name} ({s.code}) · {displayLabel(s.status)}
                       </option>
                     ))}
                   </select>
@@ -594,7 +596,7 @@ export function PreSemesterSetupHubPage() {
                     {applyResult.created.map((c, idx) => (
                       <li key={idx} className="flex items-center justify-between rounded-lg border border-hairline bg-canvas px-3 py-2">
                         <span><strong>{categoryLabels[c.category] ?? c.category}</strong> · {c.name} (<code>{c.code}</code>)</span>
-                        <StatusBadge tone="warning" label={c.status} />
+                        <StatusBadge tone="warning" label={displayLabel(c.status)} />
                       </li>
                     ))}
                   </ul>

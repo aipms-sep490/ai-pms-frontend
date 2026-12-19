@@ -19,4 +19,14 @@ describe('resolveIntendedDestination', () => {
   it('uses a custom fallback when supplied', () => {
     expect(resolveIntendedDestination(null, '/admin/access')).toBe('/admin/access')
   })
+
+  it('ignores stale /profile, loggedOut, and cross-user/cross-role redirects so LECTURER lands on /lecturer/inbox (T07)', () => {
+    const lecturer = { id: 20, roles: ['LECTURER'] }
+    expect(resolveIntendedDestination({ loggedOut: true, from: '/profile' }, '/lecturer/inbox', lecturer)).toBe('/lecturer/inbox')
+    expect(resolveIntendedDestination({ from: '/profile' }, '/lecturer/inbox', lecturer)).toBe('/lecturer/inbox')
+    expect(resolveIntendedDestination({ from: '/profile', fromUserId: 10, fromRole: 'student' }, '/lecturer/inbox', lecturer)).toBe('/lecturer/inbox')
+    expect(resolveIntendedDestination({ from: '/project/home' }, '/lecturer/inbox', lecturer)).toBe('/lecturer/inbox')
+    expect(resolveIntendedDestination({ from: '/lecturer/stage-reviews' }, '/lecturer/inbox', lecturer)).toBe('/lecturer/stage-reviews')
+    expect(resolveIntendedDestination({ from: '/profile', fromUserId: 20, fromRole: 'lecturer' }, '/lecturer/inbox', lecturer)).toBe('/profile')
+  })
 })

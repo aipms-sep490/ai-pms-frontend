@@ -1,11 +1,21 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { DateTimePicker } from '../../../components/ui/DateTimePicker'
 import { useExecutionAccess } from '../../execution/context/ExecutionAccessContext'
 import { ExecutionPage, ExConfirm, ExIcon, ExState } from '../../execution/execution-ui'
 import { dateTimeLabel, dependencyLabels, executionError, localDateTime, priorityLabels, taskTransitions, toUtcDateTime } from '../../execution/execution-utils'
 import { useExecutionMutation } from '../../execution/useExecutionMutation'
 import { services } from '../../../services/service-gateway'
-import type { ProjectTimelineDataDto, TaskDto, TaskStatusHistoryDto } from '../../../types/backend'
+import {
+  HANDOFF_FLAG_OPTIONS,
+  listProjectLabels,
+  TASK_CATEGORY_GROUPS,
+  TASK_SUB_STATUS_GROUPS,
+  type ProjectLabelDto,
+} from '../../../services/api/project-labels.api'
+import type { ProjectTimelineDataDto, SprintDto, TaskDto, TaskStatusHistoryDto } from '../../../types/backend'
+import { getTaskCriteria } from '../task-criteria-api'
+import { MAX_TASK_CRITERIA_ITEMS, saveEditedTask, type TaskEditPayload } from '../task-edit-persistence'
 import { taskStatusLabel, utcTimestamp } from '../../projects/utils/collaboration-workspace'
 import { TaskEvidenceAndComments } from '../components/TaskEvidenceAndComments'
 import { TaskDisciplinePanel } from '../components/TaskDisciplinePanel'
@@ -19,8 +29,19 @@ import { canApproveTaskDone, canUseTaskExecutionAction } from '../../execution/e
 import * as disciplineApi from '../../projects/api/discipline-governance-api'
 import { Modal } from '../../../components/ui/Modal'
 import { Avatar } from '../../../components/ui/Avatar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
+import { Pagination } from '../../../components/ui/Pagination'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import type { BadgeTone } from '../../../components/ui/status-badge-tone'
+import { useClientPagination } from '../../../components/ui/useClientPagination'
+import {
+  cleanTaxonomyOptionLabel,
+  formatSprintDisplayName,
+  resolveTaskDisplayIdentity,
+  safeLocalizeProjectLabel,
+  safeLocalizeTaskCategory,
+} from '../task-display-utils'
+import './task-board.css'
 
 export function taskStatusTone(status?: string | null): BadgeTone {
   switch ((status ?? '').toUpperCase()) {
@@ -118,17 +139,20 @@ function TaskDetail({ id }: { id: number }) {
     [...new Map(allTasks.flatMap(item => item.assignees).map(person => [person.userId, person])).values()]
   const mayDelete = contextValid && !task.isCoreGateTask && canUseTaskExecutionAction(access, 'delete_task', allowed('delete_task'), mentorScopeProven)
   const saved = () => { setEditing(null); reload() }
-  return <ExecutionPage title={task.title} eyebrow={milestone?.title ?? project.code} backTo={taskListUrl}
-    action={<><button type="button" className="ex-button ex-button-icon" aria-label="Cập nhật" title="Cập nhật" disabled={loading || mutation.busy} onClick={reload}><ExIcon name="refresh" /></button>{canUpdate && <button type="button" className="ex-button" disabled={mutation.busy} onClick={() => { mutation.clear(); setEditing('content') }}><ExIcon name="edit" />Chỉnh sửa</button>}{mayDelete && <button type="button" className="ex-button border-status-error-border text-status-error-text hover:bg-status-error-bg" disabled={mutation.busy} onClick={() => { mutation.clear(); setDeleting(true) }}>Xóa công việc</button>}</>}>
-    <div className="ex-actions mb-6 flex flex-wrap items-center gap-2">
+  const parsedTitle = resolveTaskDisplayIdentity(task.title, task.taskCode, 'board')
+  return <ExecutionPage title={parsedTitle.title} eyebrow={milestone?.title ?? project.code} backTo={taskListUrl}
+    action={<>{canUpdate && <button type="button" className="ex-button" disabled={mutation.busy} onClick={() => { mutation.clear(); setEditing('content') }}><ExIcon name="edit" />Chỉnh sửa</button>}{mayDelete && <button type="button" className="ex-button border-status-error-border text-status-error-text hover:bg-status-error-bg" disabled={mutation.busy} onClick={() => { mutation.clear(); setDeleting(true) }}>Xóa công việc</button>}<IconActionButton bordered icon="refresh" label="Cập nhật" disabled={loading || mutation.busy} onClick={reload} /></>}>
+    <div className="td-page">
+    <div className="ex-actions mb-5 flex flex-wrap items-center gap-2">
+      {parsedTitle.code && <span className="ui-code-pill">{parsedTitle.code}</span>}
       <StatusBadge status={task.status} label={taskStatusLabel(task.status)} tone={taskStatusTone(task.status)} />
       <StatusBadge tone={taskPriorityTone(task.priority)} label={`Ưu tiên ${priorityLabels[task.priority ?? '']?.toLowerCase() ?? 'chưa chọn'}`} />
-      {task.isCoreGateTask && <StatusBadge tone="info" label="Việc lõi Gate (không thể xóa)" />}
+      {task.isCoreGateTask && <StatusBadge tone="info" label="Việc bắt buộc theo Chặng (không thể xóa)" />}
     </div>
     <TaskLifecycleStepper status={task.status} />
     {task.status === 'BLOCKED' && (task.blockerReason || task.blockedSinceAt) && (
       <div role="alert" className="mb-4 rounded-xl border border-status-error-border bg-status-error-bg p-4 text-sm text-status-error-text space-y-1">
-        <p className="font-semibold">Công việc đang bị chặn (BLOCKED)</p>
+        <p className="font-semibold">Công việc đang vướng mắc</p>
         {task.blockerReason && <p>{task.blockerReason}</p>}
         {task.blockedSinceAt && <p className="text-xs opacity-90">Thời điểm ghi nhận vướng mắc: {dateTimeLabel(task.blockedSinceAt)}</p>}
       </div>
@@ -146,7 +170,21 @@ function TaskDetail({ id }: { id: number }) {
     {mutation.error && <p className="ex-notice ex-notice-error" role="alert">{mutation.error}</p>}{mutation.notice && <p className="ex-notice" role="status">{mutation.notice}</p>}
     {editing === 'content' && (
       <Modal open title="Chỉnh sửa công việc" description={task.title} busy={mutation.busy} onClose={() => setEditing(null)}>
-        <TaskContentEditor task={task} timeline={timeline} busy={mutation.busy} onCancel={() => setEditing(null)} onSubmit={payload => task.concurrencyToken ? mutation.run(() => services.task.updateTask(task.id, { ...payload, concurrencyToken: task.concurrencyToken! }), saved) : Promise.resolve(false)} />
+        <TaskContentEditor
+          projectId={project.id}
+          task={task}
+          timeline={timeline}
+          busy={mutation.busy}
+          onCancel={() => setEditing(null)}
+          onSubmit={payload => task.concurrencyToken
+            ? mutation.run(
+                () => saveEditedTask(task, payload, {
+                  onTaskProgress: (latest) => setTask(prev => (prev ? { ...prev, ...latest } : latest)),
+                }),
+                saved,
+              )
+            : Promise.resolve(false)}
+        />
       </Modal>
     )}
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start"><div className="xl:col-span-8 space-y-5 min-w-0">
@@ -174,15 +212,15 @@ function TaskDetail({ id }: { id: number }) {
           {editing === 'dependency' && <DependencyEditor tasks={allTasks.filter(item => item.id !== task.id && !task.dependencies.some(dependency => dependency.dependsOnTaskId === item.id))} busy={mutation.busy} onCancel={() => setEditing(null)} onSubmit={(dependsOnTaskId, dependencyType) => task.concurrencyToken ? mutation.run(() => services.task.addTaskDependency({ taskId: task.id, dependsOnTaskId, dependencyType, concurrencyToken: task.concurrencyToken! }), saved) : Promise.resolve(false)} />}
         </div>
       </section>
-      <section className="ex-panel"><div className="ex-panel-heading"><h2>Lịch sử cập nhật</h2></div><div className="ex-padding">{historyLoading ? <ExState loading /> : historyError ? <ExState message={historyError} retry={reload} /> : history.length ? <ol className="ex-history">{[...history].sort((a,b) => utcTimestamp(b.changedAt) - utcTimestamp(a.changedAt) || b.id - a.id).map(item => <li key={item.id}><strong>{item.oldStatus ? taskStatusLabel(item.oldStatus) : 'Tạo công việc'} → {taskStatusLabel(item.newStatus)}</strong><time>{dateTimeLabel(item.changedAt)} · {item.changedByFullName}</time>{item.reason && <p>{item.reason}</p>}</li>)}</ol> : <p className="ex-muted">Chưa có thay đổi trạng thái.</p>}</div></section>
+      <section className="ex-panel"><div className="ex-panel-heading"><h2>Lịch sử cập nhật</h2></div><div className="ex-padding">{historyLoading ? <ExState loading /> : historyError ? <ExState message={historyError} retry={reload} /> : history.length ? <TaskHistoryList history={history} /> : <p className="ex-muted">Chưa có thay đổi trạng thái.</p>}</div></section>
       <TaskEvidenceAndComments taskId={task.id} projectId={project.id} majors={project.majors ?? []} mentorMajorId={access.actor === 'mentor' ? access.supervisor?.majorId ?? null : null} canAddEvidence={canAddEvidence} />
       <TaskDisciplinePanel taskId={task.id} majors={project.majors} canManage={canManageDisciplines} />
       {task.isCoreGateTask ? (
-        <p className="ex-muted">Công việc lõi bắt buộc do hệ thống tự sinh theo Khung kế hoạch học vụ (Chặng đánh giá) nên không thể xóa.</p>
+        <p className="ex-muted">Công việc bắt buộc do hệ thống tự sinh theo Khung kế hoạch học vụ (Chặng đánh giá) nên không thể xóa.</p>
       ) : mayDelete && deleting ? (
-        <ExConfirm title="Xóa công việc này?" description="Công việc sẽ được chuyển sang trạng thái đã xóa (có thể hoàn tác trong 5 giây). Các công việc lõi Gate, đã hoàn thành (DONE), thuộc Sprint đã đóng hoặc đã gắn minh chứng học thuật không thể xóa." busy={mutation.busy} onCancel={() => setDeleting(false)} onConfirm={() => { if (task.concurrencyToken) { const deletedInfo = { id: task.id, title: task.title }; void mutation.run(() => services.task.deleteTask(task.id, task.concurrencyToken!), () => navigate(`${routeBase}/tasks`, { replace: true, state: { deletedTask: deletedInfo } }), 'Đã xóa công việc.') } }} />
+        <ExConfirm title="Xóa công việc này?" description="Công việc sẽ được chuyển sang trạng thái đã xóa (có thể hoàn tác trong 5 giây). Các công việc bắt buộc theo Chặng, đã hoàn thành, thuộc đợt đã đóng hoặc đã gắn minh chứng học thuật không thể xóa." busy={mutation.busy} onCancel={() => setDeleting(false)} onConfirm={() => { if (task.concurrencyToken) { const deletedInfo = { id: task.id, title: task.title }; void mutation.run(() => services.task.deleteTask(task.id, task.concurrencyToken!), () => navigate(`${routeBase}/tasks`, { replace: true, state: { deletedTask: deletedInfo } }), 'Đã xóa công việc.') } }} />
       ) : !mayDelete && access.canManageStructure && !access.readOnly && allowed('delete_task')?.allowed === false ? (
-        <p className="ex-muted">{task.status === 'DONE' ? 'Công việc đã hoàn thành (DONE) nên không thể xóa — hãy mở lại trạng thái nếu cần chỉnh sửa.' : 'Công việc thuộc Sprint đã đóng hoặc đã gắn minh chứng học thuật nên không thể xóa — hãy chuyển trạng thái sang Đã hủy (CANCELLED).'}</p>
+        <p className="ex-muted">{task.status === 'DONE' ? 'Công việc đã hoàn thành nên không thể xóa — hãy mở lại trạng thái nếu cần chỉnh sửa.' : 'Công việc thuộc đợt đã đóng hoặc đã gắn minh chứng học thuật nên không thể xóa — hãy chuyển trạng thái sang Đã hủy.'}</p>
       ) : null}
     </div><aside className="xl:col-span-4 space-y-5 min-w-0">
       <section className="ex-panel"><div className="ex-panel-heading"><h2>Cập nhật tiến độ</h2></div><div className="ex-padding">{canUpdateStatus ? <StatusEditor key={task.status} task={task} canApproveDone={canApproveTask} busy={mutation.busy} onSubmit={(newStatus, reason) => task.concurrencyToken ? mutation.run(() => services.task.updateTaskStatus(task.id, { newStatus, reason: reason.trim() || null, concurrencyToken: task.concurrencyToken! }), reload, 'Đã cập nhật trạng thái.') : Promise.resolve(false)} />
@@ -202,7 +240,35 @@ function TaskDetail({ id }: { id: number }) {
         />
       )}
     </aside></div>
+    </div>
   </ExecutionPage>
+}
+
+function TaskHistoryList({ history }: { history: TaskStatusHistoryDto[] }) {
+  const sorted = [...history].sort((a, b) => utcTimestamp(b.changedAt) - utcTimestamp(a.changedAt) || b.id - a.id)
+  const pager = useClientPagination(sorted, 6)
+  return (
+    <div className="space-y-3">
+      <ol className="ex-history">
+        {pager.paginatedItems.map(item => (
+          <li key={item.id}>
+            <strong>{item.oldStatus ? taskStatusLabel(item.oldStatus) : 'Tạo công việc'} → {taskStatusLabel(item.newStatus)}</strong>
+            <time>{dateTimeLabel(item.changedAt)} · {item.changedByFullName}</time>
+            {item.reason && <p>{item.reason}</p>}
+          </li>
+        ))}
+      </ol>
+      {pager.showPagination && (
+        <Pagination
+          page={pager.page}
+          pages={pager.pages}
+          total={pager.total}
+          pageSize={pager.pageSize}
+          onPage={pager.setPage}
+        />
+      )}
+    </div>
+  )
 }
 
 function formatCalendarIsoVn(isoDate?: string | null): string | null {
@@ -211,27 +277,301 @@ function formatCalendarIsoVn(isoDate?: string | null): string | null {
   return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : null
 }
 
-export function TaskContentEditor({ task, timeline, busy, onCancel, onSubmit }: { task: TaskDto; timeline: ProjectTimelineDataDto | null; busy: boolean; onCancel: () => void; onSubmit: (payload: Omit<import('../../../services/api/tasks.api').UpdateTaskPayload, 'concurrencyToken'>) => Promise<boolean> }) {
+export function TaskContentEditor({
+  projectId,
+  task,
+  timeline,
+  busy,
+  onCancel,
+  onSubmit,
+}: {
+  projectId?: number
+  task: TaskDto
+  timeline: ProjectTimelineDataDto | null
+  busy: boolean
+  onCancel: () => void
+  onSubmit: (payload: TaskEditPayload) => Promise<boolean>
+}) {
+  const effectiveProjectId = projectId ?? timeline?.projectId ?? 0
   const [validation, setValidation] = useState('')
   const [selectedMilestoneId, setSelectedMilestoneId] = useState<number>(task.milestoneId)
+  const [sprints, setSprints] = useState<SprintDto[]>([])
+  const [projectLabels, setProjectLabels] = useState<ProjectLabelDto[]>([])
+  const [sprintId, setSprintId] = useState<string>(() => (task.sprintId != null ? String(task.sprintId) : ''))
+  const [storyPoints, setStoryPoints] = useState<string>(() => (task.storyPoints != null ? String(task.storyPoints) : ''))
+  const [selectedLabels, setSelectedLabels] = useState<string[]>(() => task.labels ?? [])
+  const [taskCategory, setTaskCategory] = useState<string>(() => task.taskCategory ?? '')
+  const [disciplineSubStatus, setDisciplineSubStatus] = useState<string>(() => task.disciplineSubStatus ?? '')
+  const [handoffFlag, setHandoffFlag] = useState<string>(() => task.handoffFlag ?? 'NONE')
+  const [criteriaText, setCriteriaText] = useState<string>('')
+  const [loadedCriteria, setLoadedCriteria] = useState<Array<{ title: string; isCompleted: boolean }>>([])
+  const [criteriaDirty, setCriteriaDirty] = useState(false)
+  const [criteriaStatus, setCriteriaStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [canManageCriteria, setCanManageCriteria] = useState(false)
+  const [criteriaRetryKey, setCriteriaRetryKey] = useState(0)
+
+  useEffect(() => {
+    if (!effectiveProjectId) return
+    const controller = new AbortController()
+    if (typeof services.task.getProjectSprints === 'function') {
+      void Promise.resolve(services.task.getProjectSprints(effectiveProjectId, 1, 50, controller.signal))
+        .then((res) => { if (!controller.signal.aborted && Array.isArray(res?.items)) setSprints(res.items) })
+        .catch(() => { /* Optional sprint catalog */ })
+    }
+    if (typeof listProjectLabels === 'function') {
+      void Promise.resolve(listProjectLabels(effectiveProjectId, controller.signal))
+        .then((items) => { if (!controller.signal.aborted && Array.isArray(items)) setProjectLabels(items) })
+        .catch(() => { /* Optional label catalog */ })
+    }
+    return () => controller.abort()
+  }, [effectiveProjectId])
+
+  useEffect(() => {
+    if (typeof getTaskCriteria !== 'function') {
+      setCriteriaStatus('error')
+      setCanManageCriteria(false)
+      return
+    }
+    const controller = new AbortController()
+    setCriteriaStatus('loading')
+    void Promise.resolve(getTaskCriteria(task.id, controller.signal))
+      .then((res) => {
+        if (controller.signal.aborted) return
+        if (res && Array.isArray(res.items)) {
+          setLoadedCriteria(res.items.map((item) => ({ title: item.title, isCompleted: Boolean(item.isCompleted) })))
+          setCriteriaText(res.items.map((item) => item.title).join('\n'))
+          setCriteriaDirty(false)
+          setCanManageCriteria(Boolean(res.canManage))
+          setCriteriaStatus('ready')
+        } else {
+          setCanManageCriteria(false)
+          setCriteriaStatus('error')
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setCanManageCriteria(false)
+          setCriteriaStatus('error')
+        }
+      })
+    return () => controller.abort()
+  }, [task.id, criteriaRetryKey])
+
+  const canEditCriteria = criteriaStatus === 'ready' && canManageCriteria
+
   const selectedMilestone = timeline?.milestones.find(item => item.id === selectedMilestoneId)
   const minDate = selectedMilestone?.startDate?.slice(0, 10)
   const maxDate = selectedMilestone?.dueDate?.slice(0, 10)
   const startVn = formatCalendarIsoVn(minDate)
   const dueVn = formatCalendarIsoVn(maxDate)
   const rangeText = startVn && dueVn ? `${startVn} – ${dueVn}` : startVn ? `từ ${startVn}` : dueVn ? `đến ${dueVn}` : null
+  const mergedLabelOptions: Array<{ slug: string; name: string }> = [
+    ...projectLabels.map((l) => {
+      const localized = safeLocalizeProjectLabel(l.slug)
+      const displayName = l.isSystem || l.name.trim().toLowerCase() === l.slug.trim().toLowerCase()
+        ? (localized !== l.slug ? localized : l.name)
+        : l.name
+      return { slug: l.slug, name: displayName }
+    }),
+    ...selectedLabels
+      .filter((slug) => !projectLabels.some((l) => l.slug === slug))
+      .map((slug) => ({ slug, name: safeLocalizeProjectLabel(slug) })),
+  ]
+
+  const [startAtVal, setStartAtVal] = useState(() => localDateTime(task.startAt))
+  const [dueAtVal, setDueAtVal] = useState(() => localDateTime(task.dueAt))
+
   function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const form = new FormData(event.currentTarget)
-    const title = String(form.get('title') ?? '').trim(); const start = String(form.get('startAt') ?? ''); const due = String(form.get('dueAt') ?? '')
-    if (!title || (start && due && due < start)) { setValidation('Nhập tên công việc và chọn hạn bằng hoặc sau ngày bắt đầu.'); return }
-    setValidation(''); void onSubmit({ milestoneId: Number(form.get('milestoneId')), parentTaskId: task.parentTaskId ?? null,
-      title, description: String(form.get('description') ?? '').trim() || null, priority: String(form.get('priority')), startAt: toUtcDateTime(start), dueAt: toUtcDateTime(due) })
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const title = String(form.get('title') ?? '').trim()
+    const start = String(form.get('startAt') ?? '')
+    const due = String(form.get('dueAt') ?? '')
+    if (!title || (start && due && due < start)) {
+      setValidation('Nhập tên công việc và chọn hạn bằng hoặc sau ngày bắt đầu.')
+      return
+    }
+    const parsedCriteria = canEditCriteria && criteriaDirty
+      ? criteriaText.split('\n').map((line) => line.trim()).filter(Boolean)
+      : undefined
+    if (parsedCriteria && parsedCriteria.length > MAX_TASK_CRITERIA_ITEMS) {
+      setValidation(
+        `Tối đa ${MAX_TASK_CRITERIA_ITEMS} tiêu chí nghiệm thu cho mỗi công việc (hiện có ${parsedCriteria.length} dòng). Vui lòng rút gọn trước khi lưu.`,
+      )
+      return
+    }
+    const parsedCriteriaItems = parsedCriteria
+      ? (() => {
+          const remaining = [...loadedCriteria]
+          return parsedCriteria.map((title) => {
+            const matchIdx = remaining.findIndex((item) => item.title.trim() === title)
+            if (matchIdx >= 0) {
+              const [matched] = remaining.splice(matchIdx, 1)
+              return { title, isCompleted: matched.isCompleted }
+            }
+            return { title, isCompleted: false }
+          })
+        })()
+      : undefined
+    setValidation('')
+    const parsedSprintId = sprintId.trim() ? Number(sprintId) : null
+    const parsedPoints = storyPoints.trim() ? Number(storyPoints) : null
+    void onSubmit({
+      milestoneId: Number(form.get('milestoneId')),
+      parentTaskId: task.parentTaskId ?? null,
+      title,
+      description: String(form.get('description') ?? '').trim() || null,
+      priority: String(form.get('priority')),
+      startAt: toUtcDateTime(start),
+      dueAt: toUtcDateTime(due),
+      sprintId: parsedSprintId,
+      storyPoints: parsedPoints,
+      labels: selectedLabels,
+      taskCategory: taskCategory || null,
+      disciplineSubStatus: disciplineSubStatus || null,
+      handoffFlag: handoffFlag || 'NONE',
+      ...(parsedCriteria !== undefined ? { initialCriteria: parsedCriteria, initialCriteriaItems: parsedCriteriaItems } : {}),
+    })
   }
-  return <section className="ex-panel" aria-label="Chỉnh sửa công việc"><div className="ex-panel-heading"><h2>Chỉnh sửa công việc</h2></div><form className="ex-form" onSubmit={submit}><fieldset disabled={busy}><div className="ex-fields">
-    <label className="ex-full">Tên công việc<input autoFocus name="title" defaultValue={task.title} required maxLength={255} /></label><label className="ex-full">Mô tả<textarea name="description" defaultValue={task.description ?? ''} rows={3} maxLength={10000} /></label>
-    <label>Mốc đồ án<select name="milestoneId" value={selectedMilestoneId} onChange={event => setSelectedMilestoneId(Number(event.target.value))}>{timeline?.milestones.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label><label>Mức ưu tiên<select name="priority" defaultValue={task.priority ?? 'MEDIUM'}>{Object.entries(priorityLabels).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-    <label>Bắt đầu dự kiến<input type="datetime-local" name="startAt" min={minDate ? `${minDate}T00:00` : undefined} max={maxDate ? `${maxDate}T23:59` : undefined} defaultValue={localDateTime(task.startAt)} /></label><label>Hạn hoàn thành<input type="datetime-local" name="dueAt" min={minDate ? `${minDate}T00:00` : undefined} max={maxDate ? `${maxDate}T23:59` : undefined} defaultValue={localDateTime(task.dueAt)} /></label>
-  </div><p className="ex-muted mt-3">Thời gian tính theo giờ Việt Nam (UTC+7).{rangeText ? ` Khung thời gian của mốc: ${rangeText}.` : ''}</p>{validation && <p role="alert" className="ex-notice ex-notice-error mt-3">{validation}</p>}<div className="ex-form-footer"><button className="ex-button" type="button" onClick={onCancel}>Hủy</button><button className="ex-button ex-button-primary">{busy ? 'Đang lưu…' : 'Lưu nội dung'}</button></div></fieldset></form></section>
+
+  return (
+    <section className="ex-panel" aria-label="Chỉnh sửa công việc">
+      <div className="ex-panel-heading"><h2>Chỉnh sửa công việc</h2></div>
+      <form className="ex-form" onSubmit={submit}>
+        <fieldset disabled={busy}>
+          <div className="ex-fields">
+            <label className="ex-full">Tên công việc<input autoFocus name="title" defaultValue={task.title} required maxLength={255} /></label>
+            <label className="ex-full">Mô tả<textarea name="description" defaultValue={task.description ?? ''} rows={3} maxLength={10000} /></label>
+            <label>Mốc đồ án<select name="milestoneId" value={selectedMilestoneId} onChange={event => setSelectedMilestoneId(Number(event.target.value))}>{timeline?.milestones.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+            <label>Mức ưu tiên<select name="priority" defaultValue={task.priority ?? 'MEDIUM'}>{Object.entries(priorityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label>Bắt đầu dự kiến<DateTimePicker name="startAt" disablePast delegatePastValidation min={minDate ? `${minDate}T00:00` : undefined} max={dueAtVal || (maxDate ? `${maxDate}T23:59` : undefined)} value={startAtVal} onChange={setStartAtVal} /></label>
+            <label>Hạn hoàn thành<DateTimePicker name="dueAt" disablePast delegatePastValidation min={startAtVal || (minDate ? `${minDate}T00:00` : undefined)} max={maxDate ? `${maxDate}T23:59` : undefined} value={dueAtVal} onChange={setDueAtVal} /></label>
+            <label>
+              Đợt thực hiện
+              <select name="sprintId" value={sprintId} onChange={(e) => setSprintId(e.target.value)}>
+                <option value="">Chưa xếp đợt</option>
+                {sprintId && !sprints.some((s) => String(s.id) === sprintId) && (
+                  <option value={sprintId}>Đợt #{sprintId}</option>
+                )}
+                {sprints.filter((s) => s.status !== 'COMPLETED' || String(s.id) === sprintId).map((s) => (
+                  <option key={s.id} value={s.id}>{formatSprintDisplayName(s.name)}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Điểm khối lượng
+              <select name="storyPoints" value={storyPoints} onChange={(e) => setStoryPoints(e.target.value)}>
+                <option value="">— Chưa ước lượng —</option>
+                {[1, 2, 3, 5, 8, 13].map((pt) => <option key={pt} value={pt}>{pt} điểm</option>)}
+              </select>
+            </label>
+            <label>
+              Nhóm hạng mục
+              <select name="taskCategory" value={taskCategory} onChange={(e) => setTaskCategory(e.target.value)}>
+                <option value="">— Chưa phân loại —</option>
+                {TASK_CATEGORY_GROUPS.map((group) => (
+                  <optgroup key={group.group} label={group.group}>
+                    {group.options.map((option) => (
+                      <option key={option} value={option}>{safeLocalizeTaskCategory(option)}</option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+            <label>
+              Trạng thái chuyên môn
+              <select name="disciplineSubStatus" value={disciplineSubStatus} onChange={(e) => setDisciplineSubStatus(e.target.value)}>
+                <option value="">— Mặc định —</option>
+                {TASK_SUB_STATUS_GROUPS.map((group) => (
+                  <optgroup key={group.group} label={group.group}>
+                    {group.options.map((option) => (
+                      <option key={option.value} value={option.value}>{cleanTaxonomyOptionLabel(option.label)}</option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+            <label className="ex-full">
+              Cờ chuyển giao liên ngành
+              <select name="handoffFlag" value={handoffFlag} onChange={(e) => setHandoffFlag(e.target.value)}>
+                {HANDOFF_FLAG_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>{cleanTaxonomyOptionLabel(option.label)}</option>
+                ))}
+              </select>
+            </label>
+            {mergedLabelOptions.length > 0 && (
+              <fieldset className="ex-full">
+                <legend className="text-xs font-semibold text-ink-soft">Nhãn dự án</legend>
+                <div className="mt-1 flex flex-wrap gap-2">
+                  {mergedLabelOptions.map((label) => (
+                    <label key={label.slug} className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-canvas px-2 py-1 text-xs">
+                      <input
+                        type="checkbox"
+                        name="label"
+                        value={label.slug}
+                        checked={selectedLabels.includes(label.slug)}
+                        onChange={() => setSelectedLabels((prev) => (prev.includes(label.slug) ? prev.filter((x) => x !== label.slug) : [...prev, label.slug]))}
+                      />
+                      <span>{label.name}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            <label className="ex-full">
+              Tiêu chí nghiệm thu (mỗi dòng 1 tiêu chí, tối đa {MAX_TASK_CRITERIA_ITEMS} mục)
+              <textarea
+                name="initialCriteria"
+                rows={2}
+                maxLength={5000}
+                value={criteriaText}
+                disabled={busy || !canEditCriteria}
+                onChange={(e) => {
+                  if (!canEditCriteria) return
+                  setCriteriaText(e.target.value)
+                  setCriteriaDirty(true)
+                }}
+                placeholder={
+                  criteriaStatus === 'loading'
+                    ? 'Đang tải danh sách tiêu chí nghiệm thu…'
+                    : criteriaStatus === 'error'
+                      ? 'Chưa tải được tiêu chí nghiệm thu hiện có.'
+                      : !canManageCriteria
+                        ? 'Bạn chỉ có quyền xem tiêu chí nghiệm thu.'
+                        : 'Nhập hoặc cập nhật tiêu chí nghiệm thu…'
+                }
+              />
+              {criteriaStatus === 'loading' && (
+                <small className="mt-1 block text-xs text-ink-muted">
+                  Đang tải tiêu chí nghiệm thu hiện có…
+                </small>
+              )}
+              {criteriaStatus === 'error' && (
+                <small className="mt-1 block text-xs text-status-warning-text">
+                  Chưa tải được tiêu chí nghiệm thu hiện có nên tạm khóa mục này để tránh ghi đè. Các trường khác vẫn lưu bình thường.{' '}
+                  <button
+                    type="button"
+                    className="underline font-semibold"
+                    onClick={() => setCriteriaRetryKey((v) => v + 1)}
+                  >
+                    Thử tải lại tiêu chí
+                  </button>
+                </small>
+              )}
+              {criteriaStatus === 'ready' && !canManageCriteria && (
+                <small className="mt-1 block text-xs text-ink-muted">
+                  Bạn chỉ có quyền xem tiêu chí nghiệm thu của công việc này.
+                </small>
+              )}
+            </label>
+          </div>
+          <p className="ex-muted mt-3">Thời gian tính theo giờ Việt Nam (UTC+7).{rangeText ? ` Khung thời gian của mốc: ${rangeText}.` : ''}</p>
+          {validation && <p role="alert" className="ex-notice ex-notice-error mt-3">{validation}</p>}
+          <div className="ex-form-footer"><button className="ex-button" type="button" onClick={onCancel}>Hủy</button><button className="ex-button ex-button-primary">{busy ? 'Đang lưu…' : 'Lưu nội dung'}</button></div>
+        </fieldset>
+      </form>
+    </section>
+  )
 }
 export function AssigneeEditor({ task, candidates, busy, onCancel, onSubmit }: { task: TaskDto; candidates: { userId: number; fullName: string }[]; busy: boolean; onCancel: () => void; onSubmit: (ids: number[]) => Promise<boolean> }) {
   return <form onSubmit={event => { event.preventDefault(); void onSubmit(new FormData(event.currentTarget).getAll('assignee').map(Number)) }}><fieldset disabled={busy}><legend className="ex-muted">Chọn người cùng phụ trách công việc</legend><div className="ex-checks">{candidates.map(person => <label key={person.userId}><input name="assignee" type="checkbox" value={person.userId} defaultChecked={task.assignees.some(item => item.userId === person.userId)} />{person.fullName}</label>)}</div><div className="ex-form-footer"><button className="ex-button" type="button" onClick={onCancel}>Hủy</button><button className="ex-button ex-button-primary">Lưu phân công</button></div></fieldset></form>

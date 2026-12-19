@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { DateTimePicker } from '../../../components/ui/DateTimePicker'
+import { displayLabel } from '../../../components/ui/display-label'
 import type { AssistantDraft } from '../academic-ai-api'
 import { uniqueNameMatch } from '../assistant-action-draft'
 import { formatMeetingTime, toMeetingInput } from '../../meetings/meeting-utils'
@@ -146,7 +148,7 @@ export function AssistantDraftCard({
       <section className="assistant-draft" aria-label="Bản nháp danh mục bàn giao cuối kỳ">
         <h3>Danh mục bàn giao cuối kỳ đề xuất: {cold.name}</h3>
         {cold.summary && <p>{cold.summary}</p>}
-        <p className="text-xs text-ink-muted">Phạm vi: {cold.scope}{cold.majorName ? ` · Ngành ${cold.majorName}` : ''} · {cold.reports.length} đầu mục kiểm tra</p>
+        <p className="text-xs text-ink-muted">Phạm vi: {displayLabel(cold.scope)}{cold.majorName ? ` · Ngành ${cold.majorName}` : ''} · {cold.reports.length} đầu mục kiểm tra</p>
         {cold.reports.length > 0 && (
           <ul className="mt-2 space-y-1 text-xs">
             {cold.reports.slice(0, 8).map((it, idx) => (
@@ -423,7 +425,7 @@ export function AssistantDraftCard({
           {draft.task.disciplineSubStatus && <p>Trạng thái chuyên môn: <strong>{draft.task.disciplineSubStatus}</strong></p>}
           {handoffFlagShortLabel(draft.task.handoffFlag) && <p>Cờ chuyển giao: <strong>{handoffFlagShortLabel(draft.task.handoffFlag)}</strong></p>}
           {!!draft.task.labels?.length && <p>Nhãn: <strong>{draft.task.labels.join(', ')}</strong></p>}
-          {draft.task.storyPoints != null && <p>Story Points: <strong>{draft.task.storyPoints}</strong></p>}
+          {draft.task.storyPoints != null && <p>Điểm khối lượng: <strong>{draft.task.storyPoints}</strong></p>}
           {!!draft.task.acceptanceCriteria?.length && <p>Tiêu chí nghiệm thu: {draft.task.acceptanceCriteria.length} mục</p>}
         </div>
       )}
@@ -523,9 +525,9 @@ export function AssistantDraftCard({
                   </select>
                 </label>
                 <label>
-                  Story Points
+                  Điểm khối lượng
                   <select
-                    aria-label="Story points công việc"
+                    aria-label="Điểm khối lượng công việc"
                     value={storyPoints}
                     disabled={loadingMs || creatingTask}
                     onChange={e => setStoryPoints(e.target.value)}
@@ -538,26 +540,26 @@ export function AssistantDraftCard({
               <div className="assistant-quick-task-row">
                 <label>
                   Ngày bắt đầu (tùy chọn)
-                  <input
+                  <DateTimePicker
                     aria-label="Ngày bắt đầu công việc"
-                    type="datetime-local"
+                    disablePast
                     min={quickMinDate ? `${quickMinDate}T00:00` : undefined}
-                    max={quickMaxDate ? `${quickMaxDate}T23:59` : undefined}
+                    max={dueAtInput || (quickMaxDate ? `${quickMaxDate}T23:59` : undefined)}
                     value={startAtInput}
                     disabled={loadingMs || creatingTask}
-                    onChange={e => setStartAtInput(e.target.value)}
+                    onChange={setStartAtInput}
                   />
                 </label>
                 <label>
                   Hạn hoàn thành (tùy chọn)
-                  <input
+                  <DateTimePicker
                     aria-label="Hạn hoàn thành công việc"
-                    type="datetime-local"
-                    min={quickMinDate ? `${quickMinDate}T00:00` : undefined}
+                    disablePast
+                    min={startAtInput || (quickMinDate ? `${quickMinDate}T00:00` : undefined)}
                     max={quickMaxDate ? `${quickMaxDate}T23:59` : undefined}
                     value={dueAtInput}
                     disabled={loadingMs || creatingTask}
-                    onChange={e => setDueAtInput(e.target.value)}
+                    onChange={setDueAtInput}
                   />
                 </label>
               </div>
@@ -599,7 +601,7 @@ export function AssistantDraftCard({
                 </label>
               </div>
               <label>
-                Cờ chuyển giao (Handoff)
+                Cờ chuyển giao liên ngành
                 <select
                   aria-label="Cờ chuyển giao công việc"
                   value={handoffFlag}

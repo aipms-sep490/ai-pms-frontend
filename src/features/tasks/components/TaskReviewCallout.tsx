@@ -22,7 +22,7 @@ export function TaskReviewCallout({
 
   if (task.status === 'DONE') {
     return (
-      <div className="mb-6 rounded-xl border border-hairline border-l-4 border-l-status-success-text bg-card p-4 text-ink shadow-xs">
+      <div className="mb-5 rounded-[20px] border border-status-success-border bg-status-success-bg/50 p-4 text-ink shadow-[var(--studio-shadow-card)]">
         <div className="flex items-center gap-2.5">
           <span className="material-symbols-outlined shrink-0 text-lg text-status-success-text" aria-hidden="true">verified</span>
           <span className="text-sm font-semibold text-ink">Công việc đang được ghi nhận hoàn thành. Kiểm tra thêm cảnh báo ảnh hưởng từ công việc tiền nhiệm, nếu có.</span>
@@ -50,22 +50,22 @@ export function TaskReviewCallout({
 
   return (
     <section
-      aria-label="Khung nghiệm thu và chấm task"
-      className="task-review-callout mb-6 rounded-xl border border-primary/30 bg-primary-subtle/50 p-5 shadow-xs"
+      aria-label="Khung nghiệm thu công việc"
+      className="task-review-callout mb-5 rounded-[20px] border border-primary/25 bg-primary-subtle/55 p-5 shadow-[var(--studio-shadow-card)]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--studio-border)] pb-3">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-white shadow-xs">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-white shadow-xs">
             <span className="material-symbols-outlined text-base" aria-hidden="true">rate_review</span>
           </span>
           <div>
-            <h3 className="text-sm font-bold text-ink">Nghiệm thu công việc &amp; Chấm task</h3>
+            <h3 className="text-sm font-bold text-ink">Nghiệm thu công việc</h3>
             <p className="text-xs text-ink-muted">Giai đoạn kiểm tra chất lượng kết quả và minh chứng đã nộp</p>
           </div>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary-subtle px-3 py-1 text-xs font-bold text-primary">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-card px-3 py-1 text-xs font-semibold text-primary">
           <span className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
-          ĐANG CHỜ NGHIỆM THU
+          Đang chờ nghiệm thu
         </span>
       </div>
 

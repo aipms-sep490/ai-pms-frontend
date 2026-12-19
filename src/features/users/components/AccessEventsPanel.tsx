@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Button } from '../../../components/ui/Button'
+import { DatePicker } from '../../../components/ui/DatePicker'
 import { FilterToolbar, type ActiveFilterChip } from '../../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { ListLoading } from '../../../components/ui/ListLoading'
 import { Pagination } from '../../../components/ui/Pagination'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
@@ -123,11 +125,10 @@ export function AccessEventsPanel({
           <h2 id="access-events-title">Nhật ký truy cập</h2>
           <p>Các lượt đăng nhập và đăng xuất được máy chủ ghi nhận. Lần đăng nhập không chứng minh người dùng đang trực tuyến; IP là địa chỉ mạng, không phải vị trí địa lý.</p>
         </div>
-        <Button
-          variant="secondary"
-          size="sm"
+        <IconActionButton
           icon="refresh"
-          aria-label="Tải lại nhật ký truy cập"
+          label="Tải lại nhật ký truy cập"
+          bordered
           disabled={loading}
           onClick={() => setRevision(value => value + 1)}
         />
@@ -167,18 +168,20 @@ export function AccessEventsPanel({
               </label>
               <label className="ft-select-wrap">
                 <span className="text-xs font-semibold text-ink-soft whitespace-nowrap">Từ ngày (giờ Việt Nam)</span>
-                <input
-                  type="date"
+                <DatePicker
+                  aria-label="Từ ngày (giờ Việt Nam)"
                   value={fromInput}
-                  onChange={(e) => updateFilters({ accessFrom: e.target.value })}
+                  max={toInput || undefined}
+                  onChange={(val) => updateFilters({ accessFrom: val })}
                 />
               </label>
               <label className="ft-select-wrap">
                 <span className="text-xs font-semibold text-ink-soft whitespace-nowrap">Đến ngày (giờ Việt Nam)</span>
-                <input
-                  type="date"
+                <DatePicker
+                  aria-label="Đến ngày (giờ Việt Nam)"
                   value={toInput}
-                  onChange={(e) => updateFilters({ accessTo: e.target.value })}
+                  min={fromInput || undefined}
+                  onChange={(val) => updateFilters({ accessTo: val })}
                 />
               </label>
             </>

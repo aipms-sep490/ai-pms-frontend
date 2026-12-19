@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ExecutionAccessProvider } from '../../execution/context/ExecutionAccessProvider'
+import type { ExecutionAccess } from '../../execution/context/ExecutionAccessContext'
 import { ProjectHubContainer } from './ProjectHubContainer'
 import * as hubApi from '../api/project-hub-api'
 
@@ -50,7 +52,7 @@ describe('ProjectHubContainer (CL-02 Fault Isolation, Retry & Decoupled Chat)', 
 
     expect(await screen.findByText(/UI Kit v2/)).toBeTruthy()
     expect(screen.getByText(/Tiến độ ổn định/)).toBeTruthy()
-    expect(screen.getByText(/500 Heatmap failed|Chưa tải được bản đồ hoạt động nội bộ/)).toBeTruthy()
+    expect(screen.getByText(/500 Heatmap failed|Chưa tải được dữ liệu hoạt động nhóm gần đây/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Thử lại toàn bộ' })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
@@ -124,5 +126,70 @@ describe('ProjectHubContainer (CL-02 Fault Isolation, Retry & Decoupled Chat)', 
       expect(screen.queryByText(/Project A Secret Spec/)).toBeNull()
     })
     expect(await screen.findByText(/Project B pins unavailable|Chưa tải được tài nguyên ghim/)).toBeTruthy()
+  })
+
+  it('filters 4-week Internal Heatmap rows client-side to mentorMajorId so SE Mentor never sees Marketing students (T03)', async () => {
+    vi.mocked(hubApi.listPinnedResources).mockResolvedValue([])
+    vi.mocked(hubApi.listAnchoredComments).mockResolvedValue([])
+    vi.mocked(hubApi.getProjectHealthPulse).mockResolvedValue(samplePulse)
+    vi.mocked(hubApi.getHubChannel).mockResolvedValue({ conversationId: 5, projectId: 1, channelScope: 'GENERAL', messages: [] })
+    vi.mocked(hubApi.getInternalHeatmap).mockResolvedValue({
+      projectId: 1,
+      weeks: 4,
+      generatedAtUtc: '2026-12-01T00:00:00Z',
+      members: [
+        { userId: 10, fullName: 'Nguyễn SE Student', majorId: 1, weeklyCounts: [2, 3, 4, 5], totalActions: 14, lastActivityAt: '2026-12-01T00:00:00Z', daysSinceLastActivity: 1, isSilentMember: false },
+        { userId: 20, fullName: 'Trần Marketing Student', majorId: 2, weeklyCounts: [0, 0, 0, 0], totalActions: 0, lastActivityAt: null, daysSinceLastActivity: 14, isSilentMember: true },
+      ],
+      silentMemberIds: [20],
+    })
+
+    const mentorAccess: ExecutionAccess = {
+      project: { id: 1, title: 'Đồ án liên ngành' } as ExecutionAccess['project'],
+      actor: 'mentor',
+      supervisor: {
+        id: 7,
+        projectId: 1,
+        supervisorProfileId: 7,
+        supervisorUserId: 99,
+        supervisorName: 'TS. SE Mentor',
+        supervisorRequestId: 1,
+        isPrimary: false,
+        assignmentType: 'DISCIPLINE_MENTOR',
+        majorId: 1,
+        assignedAt: '2026-10-01T00:00:00Z',
+      },
+      canManageStructure: false,
+      routeBase: '/mentor/projects/1/majors/1',
+    }
+
+    render(
+      <ExecutionAccessProvider value={mentorAccess}>
+        <ProjectHubContainer projectId={1} />
+      </ExecutionAccessProvider>,
+    )
+
+    expect(await screen.findByText('Nguyễn SE Student')).toBeTruthy()
+    expect(screen.queryByText('Trần Marketing Student')).toBeNull()
+  })
+
+  it('keeps the standalone activity panel visible with busy progress while retrying a failed request', async () => {
+    let resolveRetry!: (value: hubApi.InternalContributionHeatmap) => void
+    vi.mocked(hubApi.getInternalHeatmap)
+      .mockRejectedValueOnce(new Error('Network timeout'))
+      .mockImplementationOnce(() => new Promise(resolve => { resolveRetry = resolve }))
+
+    render(<ProjectHubContainer projectId={1} sections={['heatmap']} />)
+
+    expect(await screen.findByText(/Network timeout|Chưa tải được dữ liệu hoạt động nhóm gần đây/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
+
+    // Standalone activity panel stays mounted with explicit busy status during slow retry
+    expect(screen.getByRole('region', { name: 'Hoạt động nhóm theo tuần' })).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toContain('Đang tải hoạt động nhóm gần đây')
+
+    resolveRetry(sampleHeatmap)
+    expect(await screen.findByText('Hoạt động nhóm 4 tuần gần nhất')).toBeTruthy()
+    expect(screen.getByText('Nguyễn Minh An')).toBeTruthy()
   })
 })

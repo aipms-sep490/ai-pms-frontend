@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Button } from '../ui/Button'
+import { DateTimePicker } from '../ui/DateTimePicker'
 import { InlineAlert } from '../ui/InlineAlert'
 import { Modal } from '../ui/Modal'
 import {
@@ -387,12 +388,12 @@ export function ConvertAnnotationToTaskModal({
           <div className="space-y-1">
             <label className="space-y-1">
               <span>Hạn hoàn thành <span className="font-normal text-ink-muted">(theo mốc)</span></span>
-              <input
-                type="datetime-local"
+              <DateTimePicker
+                disablePast
                 min={milestoneMinDate ? `${milestoneMinDate}T00:00` : undefined}
                 max={milestoneMaxDate ? `${milestoneMaxDate}T23:59` : undefined}
                 value={dueAtInput}
-                onChange={e => setDueAtInput(e.target.value)}
+                onChange={setDueAtInput}
               />
             </label>
             <div className="flex flex-wrap items-center gap-1 pt-0.5">

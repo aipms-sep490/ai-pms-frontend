@@ -20,14 +20,34 @@ const finalApi = vi.hoisted(() => ({
   getFinalHandoverLockStatus: vi.fn(),
 }))
 const deliverablesApi = vi.hoisted(() => ({ getDeliverables: vi.fn(), getDeliverableVersions: vi.fn(), submitDeliverableVersion: vi.fn(), downloadDeliverableFile: vi.fn(), deleteDeliverable: vi.fn() }))
+const checklistsApi = vi.hoisted(() => ({
+  getPreDefenseLockStatus: vi.fn(),
+  requestFinalLock: vi.fn(),
+}))
 vi.mock('./final-submission-api', () => finalApi)
 vi.mock('../../services/api/deliverables.api', () => deliverablesApi)
-const journeyMock = vi.hoisted(() => ({ projectStatus: 'COMPLETED' as string }))
-vi.mock('../../app/context', () => ({ useStudentJourney: () => ({ isLoading: false, project: { id: 9, status: journeyMock.projectStatus }, refreshAll: vi.fn() }) }))
+vi.mock('../review-gates/api/project-checklists-api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../review-gates/api/project-checklists-api')>()
+  return {
+    ...actual,
+    getPreDefenseLockStatus: checklistsApi.getPreDefenseLockStatus,
+    requestFinalLock: checklistsApi.requestFinalLock,
+  }
+})
+const journeyMock = vi.hoisted(() => ({ projectStatus: 'COMPLETED' as string, isLeader: true }))
+vi.mock('../../app/context', () => ({
+  useStudentJourney: () => ({
+    isLoading: false,
+    profile: { id: 1 },
+    team: { members: [{ userId: 1, isLeader: journeyMock.isLeader }] },
+    project: { id: 9, status: journeyMock.projectStatus },
+    refreshAll: vi.fn(),
+  }),
+}))
 
 import { FinalRequirementsPage, StudentFinalSubmissionPage } from './FinalSubmissionPage'
 
-afterEach(() => { cleanup(); vi.resetAllMocks(); journeyMock.projectStatus = 'COMPLETED' })
+afterEach(() => { cleanup(); vi.resetAllMocks(); journeyMock.projectStatus = 'COMPLETED'; journeyMock.isLeader = true })
 
 describe('StudentFinalSubmissionPage (V5.2 EduNext Receipt & Clean Final Handover)', () => {
   it('explains validation failures without displaying raw backend details', async () => {
@@ -41,7 +61,7 @@ describe('StudentFinalSubmissionPage (V5.2 EduNext Receipt & Clean Final Handove
     expect(screen.queryByText(/SQL internal path/)).toBeNull()
   })
 
-  it('keeps draft and confirm controls disabled outside the backend-derived ACTIVE state', async () => {
+  it('renders clean read-only draft summary without disabled controls outside the backend-derived ACTIVE state', async () => {
     finalApi.getFinalPeriods.mockResolvedValue({ items: [{ id: 3, name: 'Final', status: 'ACTIVE', startAt: '', endAt: '', canPrepareDraft: true, blockers: [] }], page: 1, pageSize: 100, totalCount: 1 })
     finalApi.getFinalDraft.mockResolvedValue(null)
     finalApi.getFinalChecklist.mockResolvedValue({ projectId: 9, projectPeriodId: 3, deadline: null, draftConcurrencyToken: 'draft', requirementsConcurrencyToken: 'requirements', canSubmit: false, blockers: ['WINDOW_CLOSED'], items: [] })
@@ -50,8 +70,9 @@ describe('StudentFinalSubmissionPage (V5.2 EduNext Receipt & Clean Final Handove
     render(<MemoryRouter><StudentFinalSubmissionPage /></MemoryRouter>)
 
     expect(await screen.findByText('Bản nháp bàn giao')).toBeTruthy()
-    expect((screen.getByRole('button', { name: 'Tạo bản nháp' }) as HTMLButtonElement).disabled).toBe(true)
-    expect((screen.getByRole('button', { name: 'Gửi xác nhận phiên bản cuối' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText('Chỉ xem')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Tạo bản nháp' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Gửi xác nhận phiên bản cuối' })).toBeNull()
     expect(screen.getByText('Chưa đủ điều kiện gửi xác nhận')).toBeTruthy()
     expect(screen.getByText('Đã hết thời gian bàn giao cuối')).toBeTruthy()
   })
@@ -159,5 +180,119 @@ describe('StudentFinalSubmissionPage (V5.2 EduNext Receipt & Clean Final Handove
     fireEvent.click(expandBtn)
     expect(screen.getByRole('button', { name: /Ẩn 1 hạng mục thực hiện khác/ }).getAttribute('aria-expanded')).toBe('true')
     expect(screen.getAllByText('SRS nội bộ do AI tạo').length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('hides EduNext receipt form from non-leader regular members on LOCKED handover (T05)', async () => {
+    journeyMock.projectStatus = 'FINAL_SUBMISSION'
+    journeyMock.isLeader = false
+    checklistsApi.getPreDefenseLockStatus.mockResolvedValue({
+      projectId: 9,
+      projectStatus: 'FINAL_SUBMISSION',
+      lockWorkflowStatus: 'LOCKED',
+    })
+    finalApi.getFinalPeriods.mockResolvedValue({ items: [], page: 1, pageSize: 100, totalCount: 0 })
+    finalApi.getFinalDraft.mockResolvedValue(null)
+    finalApi.getFinalChecklist.mockResolvedValue({ projectId: 9, projectPeriodId: 3, deadline: null, draftConcurrencyToken: null, requirementsConcurrencyToken: null, canSubmit: false, blockers: [], items: [] })
+    finalApi.getLockedFinalSubmission.mockResolvedValue({
+      id: 20,
+      projectId: 9,
+      projectPeriodId: 3,
+      status: 'LOCKED',
+      isLocked: true,
+      submittedBy: 1,
+      submittedAt: '2026-12-10T08:00:00Z',
+      deadline: '2026-12-15T23:59:00Z',
+      notes: null,
+      items: [],
+    })
+    deliverablesApi.getDeliverables.mockResolvedValue({ items: [], page: 1, pageSize: 100, totalCount: 0 })
+
+    render(<MemoryRouter><StudentFinalSubmissionPage /></MemoryRouter>)
+
+    expect(await screen.findByText('Hồ sơ cuối kỳ đã xác nhận')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Lưu biên nhận EduNext' })).toBeNull()
+    expect(screen.queryByLabelText(/Mã biên nhận EduNext/i)).toBeNull()
+    expect(screen.getByText(/do Trưởng nhóm cập nhật/i)).toBeTruthy()
+  })
+
+  it('skips GET /final-submission while draft is OPEN (zero 404) and re-fetches lock-status after requestFinalLock to show mentorReviews & draftItems without F5', async () => {
+    journeyMock.projectStatus = 'ACTIVE'
+    journeyMock.isLeader = true
+    const openLockStatus = {
+      projectId: 9,
+      projectStatus: 'ACTIVE',
+      lockWorkflowStatus: 'OPEN' as const,
+      draftConcurrencyToken: 'draft-tok-1',
+      blockers: [],
+      submissionCycle: 1,
+      boxVotingStatus: 'CLOSED',
+      mentorReviews: [],
+      draftItems: [],
+    }
+    const pendingLockStatus = {
+      projectId: 9,
+      projectStatus: 'ACTIVE',
+      lockWorkflowStatus: 'PENDING_MENTOR_CHECK' as const,
+      draftConcurrencyToken: 'draft-tok-2',
+      blockers: [],
+      submissionCycle: 1,
+      boxVotingStatus: 'CLOSED',
+      mentorReviews: [
+        {
+          reviewId: 801,
+          reviewerUserId: 50,
+          reviewerName: 'TS. Lê SE',
+          majorId: 1,
+          majorCode: 'SE',
+          majorName: 'Kỹ thuật phần mềm',
+          decision: 'PENDING' as const,
+          concurrencyToken: 'rev-tok-801',
+        },
+      ],
+      draftItems: [
+        {
+          deliverableVersionId: 901,
+          deliverableId: 1,
+          title: 'Báo cáo tổng kết cuối kỳ',
+          versionNumber: 3,
+          versionStatus: 'SUBMITTED',
+          wasRequired: true,
+          files: [{ id: 1001, fileName: 'FinalReport_v3.pdf', contentType: 'application/pdf', sizeBytes: 4096 }],
+        },
+      ],
+    }
+    checklistsApi.getPreDefenseLockStatus
+      .mockResolvedValueOnce(openLockStatus)
+      .mockResolvedValue(pendingLockStatus)
+    checklistsApi.requestFinalLock.mockResolvedValue({
+      projectId: 9,
+      projectStatus: 'ACTIVE',
+      lockWorkflowStatus: 'PENDING_MENTOR_CHECK',
+      draftConcurrencyToken: 'draft-tok-2',
+      mentorReviews: [],
+      draftItems: [],
+    })
+    finalApi.getFinalPeriods.mockResolvedValue({ items: [{ id: 3, name: 'Final', status: 'ACTIVE', startAt: '', endAt: '', canPrepareDraft: true, blockers: [] }], page: 1, pageSize: 100, totalCount: 1 })
+    finalApi.getFinalDraft.mockResolvedValue({ id: 5, projectId: 9, projectPeriodId: 3, status: 'DRAFT', isLocked: false, notes: null, concurrencyToken: 'draft-tok-1', canEdit: true, editBlockers: [], items: [] })
+    finalApi.getFinalChecklist.mockResolvedValue({ projectId: 9, projectPeriodId: 3, deadline: null, draftConcurrencyToken: 'draft-tok-1', requirementsConcurrencyToken: 'req-1', canSubmit: true, blockers: [], items: [] })
+    finalApi.getLockedFinalSubmission.mockResolvedValue(null)
+    deliverablesApi.getDeliverables.mockResolvedValue({ items: [], page: 1, pageSize: 100, totalCount: 0 })
+
+    render(<MemoryRouter><StudentFinalSubmissionPage /></MemoryRouter>)
+
+    const confirmCheckbox = await screen.findByRole('checkbox')
+    // Must NOT call GET /final-submission when lock-status is OPEN
+    expect(finalApi.getLockedFinalSubmission).not.toHaveBeenCalled()
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    fireEvent.click(confirmCheckbox)
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi xác nhận phiên bản cuối' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(dialog.querySelector('button.app-modal__button--primary') ?? screen.getAllByRole('button', { name: 'Gửi xác nhận phiên bản cuối' })[1])
+
+    await waitFor(() => expect(checklistsApi.requestFinalLock).toHaveBeenCalledWith(9, 'draft-tok-1'))
+    expect(await screen.findByText('TS. Lê SE')).toBeTruthy()
+    expect(screen.getByText('FinalReport_v3.pdf')).toBeTruthy()
+    expect(screen.getAllByText(/Kỹ thuật phần mềm/).length).toBeGreaterThanOrEqual(1)
   })
 })

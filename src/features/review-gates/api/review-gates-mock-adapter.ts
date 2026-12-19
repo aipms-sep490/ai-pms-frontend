@@ -990,7 +990,7 @@ class ReviewGatesMockAdapter {
   async submitRevision(req: SubmitRevisionRequest, isLeader: boolean): Promise<StudentReviewTimelineDto> {
     await new Promise(r => setTimeout(r, 80))
     if (!isLeader) {
-      throw new Error('403: Không đủ thẩm quyền. Chỉ trưởng nhóm (Student Leader) mới có quyền nộp hồ sơ review hoặc bản sửa.')
+      throw new Error('403: Không đủ thẩm quyền. Chỉ trưởng nhóm mới có quyền nộp hồ sơ thẩm định hoặc bản sửa.')
     }
     if (!req.artifactName?.trim() || !req.notes?.trim()) {
       throw new Error('422: Minh chứng nộp và lý do chỉnh sửa không được để trống.')

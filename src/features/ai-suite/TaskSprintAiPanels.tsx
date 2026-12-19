@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { InstantTooltip } from '../../components/ui/InstantTooltip'
+import { displayLabel } from '../../components/ui/display-label'
 import { getTaskCriteria, replaceTaskCriteria } from '../tasks/task-criteria-api'
 import { breakdownTask, formatAiSuiteError, generateSprintRetro } from './ai-suite-api'
 import type { SprintRetroDto, TaskBreakdownDto } from './ai-suite.types'
@@ -81,7 +83,7 @@ export function TaskBreakdownAiPanel({
       icon="checklist"
       title="AI Chia nhỏ Tiêu chí Nghiệm thu & Gợi ý Người phụ trách"
       badge="AI Chia nhỏ việc"
-      subtitle="Phân tách công việc thành checklist nghiệm thu rõ ràng, ước lượng độ phức tạp và gợi ý thành viên phù hợp theo chuyên ngành & tải việc."
+      subtitle="Phân tách công việc thành danh mục tiêu chí nghiệm thu rõ ràng, ước lượng độ phức tạp và gợi ý thành viên phù hợp theo chuyên ngành và tải việc."
       meta={data?.meta}
       error={error}
       notice={notice}
@@ -95,8 +97,8 @@ export function TaskBreakdownAiPanel({
       {data && (
         <div className="space-y-3 text-xs">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="ais-pill ais-pill--ai">Ưu tiên gợi ý: {data.suggestedPriority}</span>
-            <span className="ais-pill ais-pill--neutral">Ước lượng: {data.suggestedStoryPoints} Story Points</span>
+            <span className="ais-pill ais-pill--ai">Ưu tiên gợi ý: {displayLabel(data.suggestedPriority)}</span>
+            <span className="ais-pill ais-pill--neutral">Ước lượng: {data.suggestedStoryPoints} điểm nỗ lực</span>
           </div>
           <p className="leading-relaxed text-ink-soft">{data.implementationSummary}</p>
 
@@ -133,7 +135,7 @@ export function TaskBreakdownAiPanel({
 
           {data.recommendedAssignees.length > 0 && (
             <div className="ais-subcard space-y-1.5">
-              <p className="font-bold text-ink">Gợi ý phân công (theo chuyên ngành & số task đang mở):</p>
+              <p className="font-bold text-ink">Gợi ý phân công (theo chuyên ngành &amp; số việc đang mở):</p>
               <div className="grid gap-2 sm:grid-cols-2">
                 {data.recommendedAssignees.map((a) => (
                   <div key={a.userId} className="rounded-lg border border-hairline bg-card p-2">
@@ -141,7 +143,7 @@ export function TaskBreakdownAiPanel({
                       {a.fullName}{' '}
                       {a.majorName && <span className="text-primary">({a.majorName})</span>}
                     </p>
-                    <p className="text-xs text-ink-muted">Đang mở: {a.openTaskCount} task · {a.reason}</p>
+                    <p className="text-xs text-ink-muted">Đang mở: {a.openTaskCount} việc · {a.reason}</p>
                   </div>
                 ))}
               </div>
@@ -171,7 +173,17 @@ export function TaskBreakdownAiPanel({
   )
 }
 
-export function SprintRetroAiButton({ projectId, sprintId, sprintName }: { projectId: number; sprintId: number; sprintName: string }) {
+export function SprintRetroAiButton({
+  projectId,
+  sprintId,
+  sprintName,
+  compact = true,
+}: {
+  projectId: number
+  sprintId: number
+  sprintName: string
+  compact?: boolean
+}) {
   const [open, setOpen] = useState(false)
   const [data, setData] = useState<SprintRetroDto | null>(null)
   const [loading, setLoading] = useState(false)
@@ -184,32 +196,34 @@ export function SprintRetroAiButton({ projectId, sprintId, sprintName }: { proje
     try {
       setData(await generateSprintRetro(projectId, sprintId))
     } catch (err) {
-      setError(formatAiSuiteError(err, 'Không thể tạo tổng kết Sprint lúc này.'))
+      setError(formatAiSuiteError(err, 'Không thể tạo tổng kết đợt thực hiện lúc này.'))
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="mt-3">
+    <div className={compact ? '' : 'mt-2'}>
       {!open ? (
-        <button type="button" className="ais-btn" onClick={() => void runRetro()}>
-          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">psychology</span>
-          AI Sprint Retrospective ({sprintName})
-        </button>
+        <InstantTooltip content={`Tổng kết tiến độ đợt thực hiện "${sprintName}" bằng AI`}>
+          <button type="button" className="ais-btn" onClick={() => void runRetro()}>
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">psychology</span>
+            <span>{compact ? 'Tổng kết AI' : `Tổng kết đợt thực hiện (${sprintName})`}</span>
+          </button>
+        </InstantTooltip>
       ) : (
         <AiSuiteCardShell
           compact
           icon="replay_circle_filled"
-          title={`AI Sprint Retrospective · ${sprintName}`}
-          badge="AI Tổng kết Sprint"
-          subtitle="Tổng kết điểm làm tốt, nút thắt tồn đọng và hành động cụ thể cho Sprint tiếp theo."
+          title={`Tổng kết đợt thực hiện · ${sprintName}`}
+          badge="Trợ lý tổng kết"
+          subtitle="Tổng hợp điểm làm tốt, nút thắt tồn đọng và hành động cụ thể cho đợt tiếp theo."
           meta={data?.meta}
           error={error}
           actions={
             <>
               <button type="button" className="ais-btn ais-btn--primary" disabled={loading} onClick={() => void runRetro()}>
-                {loading ? 'Đang tổng kết…' : 'Tạo lại Retro'}
+                {loading ? 'Đang tổng kết…' : 'Tạo lại tổng kết'}
               </button>
               <button type="button" className="ais-btn" onClick={() => setOpen(false)}>Đóng</button>
             </>
@@ -235,7 +249,7 @@ export function SprintRetroAiButton({ projectId, sprintId, sprintName }: { proje
               <p className="leading-relaxed text-ink-soft">{data.executiveSummary}</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="ais-subcard">
-                  <p className="font-bold text-status-success-text">Điểm làm tốt (Went Well)</p>
+                  <p className="font-bold text-status-success-text">Điểm làm tốt</p>
                   <ul className="mt-1 list-disc pl-4 space-y-0.5 text-ink-soft">
                     {data.wentWell.map((item, i) => <li key={i}>{item}</li>)}
                   </ul>
@@ -249,7 +263,7 @@ export function SprintRetroAiButton({ projectId, sprintId, sprintName }: { proje
               </div>
               {data.bottlenecks && data.bottlenecks.length > 0 && (
                 <div className="ais-subcard">
-                  <p className="font-bold text-status-error-text">Điểm nghẽn (Bottlenecks):</p>
+                  <p className="font-bold text-status-error-text">Điểm nghẽn cần tháo gỡ:</p>
                   <ul className="mt-1 list-disc pl-4 space-y-0.5 text-ink-soft">
                     {data.bottlenecks.map((item, i) => <li key={i}>{item}</li>)}
                   </ul>
@@ -257,7 +271,7 @@ export function SprintRetroAiButton({ projectId, sprintId, sprintName }: { proje
               )}
               {data.nextSprintActions.length > 0 && (
                 <div className="ais-subcard">
-                  <p className="font-bold text-primary">Hành động cho Sprint tiếp theo:</p>
+                  <p className="font-bold text-primary">Hành động cho đợt tiếp theo:</p>
                   <ul className="mt-1 list-disc pl-4 space-y-0.5 text-ink-soft">
                     {data.nextSprintActions.map((item, i) => <li key={i}>{item}</li>)}
                   </ul>

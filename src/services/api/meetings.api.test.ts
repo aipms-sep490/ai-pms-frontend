@@ -7,7 +7,8 @@ describe('Meetings HTTP contract', () => {
   it('sends the complete lifecycle to BE with the right verbs, payloads and authentication', async () => {
     const fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({}) })
     vi.stubGlobal('fetch', fetch); localStorage.setItem('token', 'meeting-test-token')
-    const signal = new AbortController().signal
+    const controller = new AbortController()
+    const signal = controller.signal
     const schedule = { title: 'Họp tuần', agenda: null, startAt: '2026-09-23T02:00:00Z', endAt: null, location: null, onlineUrl: null }
     const ct = 'meeting-v1'
     await api.getMeetings(2, { status: 'SCHEDULED', page: 2, from: schedule.startAt }, signal)
@@ -28,8 +29,15 @@ describe('Meetings HTTP contract', () => {
       ['/api/v1/meetings/42/notes', 'PUT'], ['/api/v1/meetings/42/complete?concurrencyToken=meeting-v1', 'POST'],
       ['/api/v1/meetings/42/feedback?concurrencyToken=meeting-v1', 'POST'], ['/api/v1/meetings/43/cancel?concurrencyToken=meeting-v1', 'POST'],
     ])
-    expect(fetch.mock.calls[0][1].signal).toBe(signal)
-    expect(fetch.mock.calls[1][1].signal).toBe(signal)
+    expect(fetch.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal)
+    expect(fetch.mock.calls[1][1].signal).toBeInstanceOf(AbortSignal)
+    fetch.mockImplementationOnce((_url: string, init?: RequestInit) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true })
+    }))
+    const pendingAbort = api.getMeeting(42, controller.signal)
+    controller.abort()
+    await expect(pendingAbort).rejects.toMatchObject({ name: 'AbortError' })
+    expect(fetch.mock.calls[10][1].signal.aborted).toBe(true)
     expect(JSON.parse(fetch.mock.calls[2][1].body).participantUserIds).toEqual([9, 6])
     expect(JSON.parse(fetch.mock.calls[3][1].body)).toEqual({ ...schedule, concurrencyToken: ct })
     expect(JSON.parse(fetch.mock.calls[4][1].body)).toEqual({ userId: 10, attendanceStatus: 'INVITED' })
@@ -126,8 +134,8 @@ describe('Meeting collaboration HTTP contract (BE-06/N06/N07)', () => {
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ meeting: schedule, recurrence: 'WEEKLY', occurrenceCount: 4 })
     expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({ status: 'ACCEPTED', concurrencyToken: 'rsvp-token' })
     expect(JSON.parse(fetch.mock.calls[3][1].body)).toEqual({ concurrencyToken: 'meeting-token' })
-    expect(fetch.mock.calls[1][1].signal).toBe(signal)
-    expect(fetch.mock.calls[4][1].signal).toBe(signal)
+    expect(fetch.mock.calls[1][1].signal).toBeInstanceOf(AbortSignal)
+    expect(fetch.mock.calls[4][1].signal).toBeInstanceOf(AbortSignal)
     expect(fetch.mock.calls.every(([, options]) => options.headers.Authorization === 'Bearer collab-token')).toBe(true)
   })
 })

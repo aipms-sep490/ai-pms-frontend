@@ -37,11 +37,11 @@ it('does not treat absent readiness as ready and preserves unrecognized blockers
   expect(screen.getByText('UNRECOGNIZED_SERVER_REASON')).toBeTruthy()
 })
 
-it('shows scored Review Gate statuses and 20% process score completion on Stage 2 when timeline data is provided', () => {
+it('shows Review Gate statuses on Stage 2 when timeline data is provided without calling V4 evaluation-schemes', () => {
   render(
     <MemoryRouter>
       <DepartmentGovernanceOverview
-        governance={base}
+        governance={{ ...base, blockers: ['MISSING_EVALUATOR:99'] }}
         gateTimeline={{
           projectId: '9',
           projectCode: 'PRJ-9',
@@ -57,31 +57,6 @@ it('shows scored Review Gate statuses and 20% process score completion on Stage 
             { gateInstanceId: '103', code: 'G3', title: 'Gate 3', objective: '', status: 'PASSED', reviewEligibility: 'READY', isRequired: true, windowStart: '', windowEnd: '', blockingReasons: [], requirements: [] },
           ],
         }}
-        processScores={{
-          projectId: 9,
-          viewerRole: 'DEPARTMENT_STAFF',
-          canEdit: false,
-          gateWeights: [{ gateNumber: 1, weightPercent: 20 }, { gateNumber: 2, weightPercent: 30 }, { gateNumber: 3, weightPercent: 50 }],
-          gateStatuses: [
-            { gateInstanceId: 101, gateNumber: 1, gateCode: 'G1', status: 'PASSED' },
-            { gateInstanceId: 102, gateNumber: 2, gateCode: 'G2', status: 'PASSED' },
-            { gateInstanceId: 103, gateNumber: 3, gateCode: 'G3', status: 'PASSED' },
-          ],
-          students: [
-            {
-              studentId: 1,
-              studentName: 'Nguyễn Văn A',
-              majorId: 1,
-              cumulativeScore: 9.0,
-              isComplete: true,
-              gateScores: [
-                { id: 1, gateInstanceId: 101, gateNumber: 1, studentId: 1, supervisorAssignmentId: 1, score: 9, gateWeightPercent: 20, mentorReferenceNotes: null, comments: null, status: 'FINALIZED', concurrencyToken: 't1', updatedAt: '', finalizedAt: '' },
-                { id: 2, gateInstanceId: 102, gateNumber: 2, studentId: 1, supervisorAssignmentId: 1, score: 9, gateWeightPercent: 30, mentorReferenceNotes: null, comments: null, status: 'FINALIZED', concurrencyToken: 't2', updatedAt: '', finalizedAt: '' },
-                { id: 3, gateInstanceId: 103, gateNumber: 3, studentId: 1, supervisorAssignmentId: 1, score: 9, gateWeightPercent: 50, mentorReferenceNotes: null, comments: null, status: 'FINALIZED', concurrencyToken: 't3', updatedAt: '', finalizedAt: '' },
-              ],
-            },
-          ],
-        }}
       />
     </MemoryRouter>,
   )
@@ -89,6 +64,7 @@ it('shows scored Review Gate statuses and 20% process score completion on Stage 
   expect(screen.getByText(/G1: Đã đạt/)).toBeTruthy()
   expect(screen.getByText(/G2: Đã đạt/)).toBeTruthy()
   expect(screen.getByText(/G3: Đã đạt/)).toBeTruthy()
+  expect(screen.getByText(/Một thành phần đánh giá chưa đủ người chấm/)).toBeTruthy()
   expect(screen.getAllByRole('link', { name: 'Xem tiến trình Chặng (1–3)' })[0].getAttribute('href')).toBe('/department/projects/9/review-gates')
 })
 
@@ -117,6 +93,7 @@ it('shows 6/6 completed stages, active evaluator counts, and a green completion 
   expect(screen.queryByText('Điều kiện cần xử lý')).toBeNull()
   expect(screen.queryByText('Chưa sẵn sàng')).toBeNull()
   expect(screen.getByText('6/6')).toBeTruthy()
+  expect(screen.getByText('Đã xác nhận bản cuối')).toBeTruthy()
   expect(screen.getByText('2 phân công hiệu lực · 1 đã thu hồi')).toBeTruthy()
   expect(screen.getByRole('link', { name: /Xem kết quả đã công bố/ }).getAttribute('href')).toBe('/department/projects/110018/result')
 })

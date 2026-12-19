@@ -9,8 +9,8 @@ import { resolveStudentDestination } from './resolve-student-destination'
 import { resolveStudentNextAction } from './resolve-student-next-action'
 
 describe('resolveStudentDestination', () => {
-  it('sends an active project to its workspace', () => {
-    expect(resolveStudentDestination('ACTIVE')).toBe('/project/workspace')
+  it('sends an active project to stage progress instead of retired /project/workspace', () => {
+    expect(resolveStudentDestination('ACTIVE')).toBe('/project/stages')
   })
 
   it('sends revision work to the real edit route and existing drafts back to edit', () => {
@@ -29,7 +29,7 @@ describe('resolveStudentDestination', () => {
   it('resolves every journey state to a real protected student route', () => {
     const knownStudentRoutes = new Set([
       '/team/create', '/team', '/project/register', '/project/edit', '/project/status',
-      '/project/supervisor', '/project/workspace', '/project/final-submission', '/project/result', '/projects/lifecycle',
+      '/project/supervisor', '/project/stages', '/project/final-submission', '/project/result', '/projects/lifecycle',
     ])
 
     for (const step of studentNavigation) {
@@ -40,7 +40,7 @@ describe('resolveStudentDestination', () => {
 
   it('gates SUPERVISOR_PENDING agreement CTA behind workingAgreementEnabled', () => {
     envFlags.workingAgreementEnabled = false
-    expect(resolveStudentNextAction({ journeyState: 'SUPERVISOR_PENDING', hasActivePrimarySupervisor: true }).route).toBe('/project/workspace')
+    expect(resolveStudentNextAction({ journeyState: 'SUPERVISOR_PENDING', hasActivePrimarySupervisor: true }).route).toBe('/project/stages')
     envFlags.workingAgreementEnabled = true
     expect(resolveStudentNextAction({ journeyState: 'SUPERVISOR_PENDING', hasActivePrimarySupervisor: true }).route).toBe('/project/agreement')
   })

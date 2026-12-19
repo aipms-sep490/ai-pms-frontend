@@ -11,6 +11,7 @@ import { StatusBadge } from '../../../components/ui/StatusBadge'
 import type { BadgeTone } from '../../../components/ui/status-badge-tone'
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../../components/ui/Table'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
+import { EmbeddedWorkspaceProvider } from '../../../components/ui/EmbeddedWorkspaceContext'
 import '../../../components/ui/workspace-tabs.css'
 import { WorkspaceEmptyState } from '../../../components/ui/WorkspaceState'
 import { HttpError } from '../../../services/http/http-client'
@@ -20,8 +21,10 @@ import { ProfileVerificationsPage } from '../../academic/pages/ProfileVerificati
 import { useAuthSession } from '../../auth/context/useAuthSession'
 import { projectStatusLabel } from '../../projects/utils/project-status'
 import { QualificationVerificationPage } from '../../qualifications/pages/QualificationVerificationPage'
+import { DepartmentStudentsUnifiedPage } from './DepartmentStudentsUnifiedPage'
 import { CurriculumImportDialog } from '../../users/components/CurriculumImportDialog'
 import { RosterExportDialog } from '../../users/components/RosterExportDialog'
+import { StudentImportDialog } from '../../users/components/StudentImportDialog'
 import {
   exportDepartmentStudents,
   exportEmergencyContacts,
@@ -33,7 +36,7 @@ import {
 } from '../api/department-students-api'
 import { SpecializationCatalogPanel } from '../components/SpecializationCatalogPanel'
 
-type TabKey = 'directory' | 'profiles' | 'qualifications'
+type TabKey = 'directory' | 'operations' | 'qualifications' | 'profiles'
 
 const profileTone: Record<string, BadgeTone> = { VERIFIED: 'success', PENDING: 'warning', REJECTED: 'danger' }
 const qualLabels: Record<string, string> = {
@@ -61,17 +64,19 @@ function errorMessage(reason: unknown): string {
 
 export function DepartmentStudentsPage() {
   const { session } = useAuthSession()
-  const { academic } = useAcademicWorkflow()
+  const { academic, authorization } = useAcademicWorkflow()
   const [params, setParams] = useSearchParams()
 
-  const activeTab: TabKey = params.get('tab') === 'profiles'
-    ? 'profiles'
-    : params.get('tab') === 'qualifications'
-      ? 'qualifications'
-      : 'directory'
+  const activeTab: TabKey = params.get('tab') === 'operations'
+    ? 'operations'
+    : params.get('tab') === 'profiles'
+      ? 'profiles'
+      : params.get('tab') === 'qualifications'
+        ? 'qualifications'
+        : 'directory'
 
-  const departmentId = academic?.departments[0]?.id ?? null
-  const departmentName = academic?.departments[0]?.name ?? 'Khoa của bạn'
+  const departmentId = authorization?.departmentIds?.[0] ?? academic?.departments[0]?.id ?? null
+  const departmentName = academic?.departments.find(d => d.id === departmentId)?.name ?? academic?.departments[0]?.name ?? 'Khoa của bạn'
 
   const page = Math.max(1, Number(params.get('page') ?? '1') || 1)
   const semesterParam = params.get('semesterId') ?? ''
@@ -94,6 +99,7 @@ export function DepartmentStudentsPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
   const [specOpen, setSpecOpen] = useState(false)
+  const [studentImportOpen, setStudentImportOpen] = useState(false)
   const [curriculumOpen, setCurriculumOpen] = useState(false)
   const [rosterExportOpen, setRosterExportOpen] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
@@ -319,15 +325,15 @@ export function DepartmentStudentsPage() {
             aria-pressed={activeTab === 'directory'}
             onClick={() => setFilter({ tab: 'directory' })}
           >
-            Danh sách sinh viên Khoa
+            Quản lý SV
           </button>
           <button
             type="button"
-            className={`ui-workspace-tab ${activeTab === 'profiles' ? 'is-active' : ''}`}
-            aria-pressed={activeTab === 'profiles'}
-            onClick={() => setFilter({ tab: 'profiles' })}
+            className={`ui-workspace-tab ${activeTab === 'operations' ? 'is-active' : ''}`}
+            aria-pressed={activeTab === 'operations'}
+            onClick={() => setFilter({ tab: 'operations' })}
           >
-            Xác minh hồ sơ học vụ
+            Nhập &amp; Ghép nhóm
           </button>
           <button
             type="button"
@@ -335,12 +341,25 @@ export function DepartmentStudentsPage() {
             aria-pressed={activeTab === 'qualifications'}
             onClick={() => setFilter({ tab: 'qualifications' })}
           >
-            Xác minh điều kiện
+            Điều kiện
+          </button>
+          <button
+            type="button"
+            className={`ui-workspace-tab ${activeTab === 'profiles' ? 'is-active' : ''}`}
+            aria-pressed={activeTab === 'profiles'}
+            onClick={() => setFilter({ tab: 'profiles' })}
+          >
+            Xác minh hồ sơ
           </button>
         </nav>
 
         {activeTab === 'directory' && (
           <div className="flex flex-wrap items-center gap-2">
+            {departmentId && (
+              <Button variant="secondary" size="sm" icon="person_add" onClick={() => setStudentImportOpen(true)}>
+                Nhập tài khoản SV
+              </Button>
+            )}
             {departmentId && (
               <Button variant="secondary" size="sm" icon="category" onClick={() => setSpecOpen(true)}>
                 Chuyên ngành hẹp
@@ -362,6 +381,11 @@ export function DepartmentStudentsPage() {
         )}
       </div>
 
+      {activeTab === 'operations' && (
+        <EmbeddedWorkspaceProvider>
+          <DepartmentStudentsUnifiedPage />
+        </EmbeddedWorkspaceProvider>
+      )}
       {activeTab === 'profiles' && <ProfileVerificationsPage embedded />}
       {activeTab === 'qualifications' && <QualificationVerificationPage embedded />}
 
@@ -605,6 +629,13 @@ export function DepartmentStudentsPage() {
           majors={majors}
           onClose={() => setSpecOpen(false)}
           onChanged={() => setReloadKey(k => k + 1)}
+        />
+      )}
+      {studentImportOpen && departmentId && (
+        <StudentImportDialog
+          lockedDepartmentId={departmentId}
+          onClose={() => setStudentImportOpen(false)}
+          onImported={() => setReloadKey(k => k + 1)}
         />
       )}
       {curriculumOpen && (

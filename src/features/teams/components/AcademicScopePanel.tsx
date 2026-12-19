@@ -144,20 +144,20 @@ export function AcademicScopePanel({
   }
 
   return (
-    <section className="rounded-xl border border-hairline bg-card p-5">
+    <section className="ui-tactile-card p-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h3 className="text-sm font-bold text-ink">Chế độ và phạm vi ngành</h3>
-          <p className="mt-1 text-xs text-ink-muted">Chọn hình thức đồ án và các ngành tham gia để tìm thành viên phù hợp.</p>
+          <h3 className="font-heading text-base font-semibold text-ink">Chế độ và phạm vi ngành</h3>
+          <p className="mt-1 text-sm text-ink-muted">Chọn hình thức đồ án và các ngành tham gia để tìm thành viên phù hợp.</p>
         </div>
-        {scope && <span className="rounded-md border border-hairline bg-canvas px-2.5 py-1 text-xs font-bold text-ink-muted">ĐÃ CẤU HÌNH</span>}
+        {scope && <span className="ui-code-pill">ĐÃ CẤU HÌNH</span>}
       </div>
 
       {canConfigure && (
         <div className="mt-4 flex flex-col gap-4">
-          <div className="flex flex-wrap gap-2">
+          <div className="ws-toolbar__segments w-fit" role="group" aria-label="Hình thức đồ án">
             {(['SINGLE_MAJOR', 'INTERDISCIPLINARY'] as const).map((value) => (
-              <button key={value} type="button" onClick={() => {
+              <button key={value} type="button" className="ws-toolbar__segment !min-h-11 !px-3.5" aria-pressed={mode === value} onClick={() => {
                 setMode(value)
                 setError(null)
                 if (value === 'SINGLE_MAJOR') {
@@ -165,7 +165,7 @@ export function AcademicScopePanel({
                 } else if (myMajorId && !selectedIds.includes(myMajorId)) {
                   setSelectedIds([myMajorId, ...selectedIds])
                 }
-              }} className={`min-h-11 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors ${mode === value ? 'bg-primary text-white shadow-primary' : 'border border-hairline bg-canvas text-ink-soft hover:border-primary hover:bg-primary-subtle hover:text-primary'}`}>
+              }}>
                 {value === 'SINGLE_MAJOR' ? 'Đơn ngành' : 'Liên ngành'}
               </button>
             ))}
@@ -179,7 +179,7 @@ export function AcademicScopePanel({
             {majors.map((major) => {
               const isOwn = myMajorId != null && major.id === myMajorId
               return (
-                <label key={major.id} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-hairline bg-card p-3 text-xs text-ink-soft hover:bg-canvas">
+                <label key={major.id} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-[var(--studio-border)] bg-card p-3 text-xs text-ink-soft transition-colors hover:border-[var(--studio-border-strong)] hover:bg-[var(--studio-surface-soft)]/70">
                   <input type={mode === 'SINGLE_MAJOR' ? 'radio' : 'checkbox'} name="academic-major"
                     checked={selectedIds.includes(major.id)} onChange={() => toggleMajor(major.id)} className="accent-primary" />
                   <span className="flex flex-wrap items-center gap-1.5">
@@ -195,7 +195,7 @@ export function AcademicScopePanel({
             })}
           </div>
           {(mode === 'INTERDISCIPLINARY' || scope?.trackCode === 'MKT_ONLY' || majors.some(m => selectedIds.includes(m.id) && /MKT|MARKETING|BRAND|DIGITAL MEDIA|COMMUNICATION/i.test(`${m.code ?? ''} ${m.name ?? ''}`))) && (
-            <div className="space-y-2.5 rounded-lg border border-hairline bg-canvas p-3 text-xs">
+            <div className="space-y-2.5 rounded-xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/60 p-3.5 text-xs">
               {mode === 'INTERDISCIPLINARY' && (
                 <label className="flex cursor-pointer items-center gap-2 font-medium text-ink">
                   <input

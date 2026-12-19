@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Avatar } from '../../../components/ui/Avatar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { Modal } from '../../../components/ui/Modal'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
+import { resolveTaskDisplayIdentity } from '../task-display-utils'
 import { useExecutionAccess } from '../../execution/context/ExecutionAccessContext'
 import { ExConfirm, ExIcon, ExState } from '../../execution/execution-ui'
 import { dateTimeLabel, dependencyLabels, executionError, priorityLabels } from '../../execution/execution-utils'
@@ -17,6 +20,7 @@ import { TaskTaxonomyPanel } from './TaskTaxonomyPanel'
 import { useTaskExecutionCapabilities } from '../../execution/hooks/useTaskExecutionCapabilities'
 import { canApproveTaskDone, canUseTaskExecutionAction } from '../../execution/execution-authority'
 import * as disciplineApi from '../../projects/api/discipline-governance-api'
+import { saveEditedTask } from '../task-edit-persistence'
 import {
   TaskContentEditor,
   AssigneeEditor,
@@ -139,7 +143,8 @@ export function TaskDetailModal({
     reload()
   }
 
-  const titleText = task ? task.title : 'Chi tiết công việc'
+  const parsedTitle = task ? resolveTaskDisplayIdentity(task.title, task.taskCode, 'board') : null
+  const titleText = parsedTitle ? parsedTitle.title : 'Chi tiết công việc'
 
   return (
     <Modal
@@ -149,6 +154,23 @@ export function TaskDetailModal({
       busy={mutation.busy}
       onClose={onClose}
       className="app-modal--xl"
+      footer={(
+        <div className="flex w-full flex-wrap items-center justify-between gap-3">
+          <Link
+            to={`${routeBase}/tasks/${taskId}`}
+            className="inline-flex min-h-10 items-center text-sm font-semibold text-primary underline"
+          >
+            Mở trang chi tiết đầy đủ →
+          </Link>
+          <button
+            type="button"
+            className="app-modal__button app-modal__button--primary"
+            onClick={onClose}
+          >
+            Đóng
+          </button>
+        </div>
+      )}
     >
       <div className="space-y-4">
         {/* Badges and actions bar */}
@@ -156,6 +178,7 @@ export function TaskDetailModal({
           <div className="flex flex-wrap items-center gap-2">
             {task && (
               <>
+                {parsedTitle?.code && <span className="ui-code-pill">{parsedTitle.code}</span>}
                 <StatusBadge
                   status={task.status}
                   label={taskStatusLabel(task.status)}
@@ -166,21 +189,20 @@ export function TaskDetailModal({
                   label={`Ưu tiên ${priorityLabels[task.priority ?? '']?.toLowerCase() ?? 'chưa chọn'}`}
                 />
                 {task.isCoreGateTask && (
-                  <StatusBadge tone="info" label="Việc lõi Gate (không thể xóa)" />
+                  <StatusBadge tone="info" label="Việc bắt buộc theo Chặng (không thể xóa)" />
                 )}
               </>
             )}
           </div>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              className="ex-button text-xs"
+            <IconActionButton
+              bordered
+              size="sm"
+              icon="refresh"
+              label="Làm mới"
               disabled={loading || mutation.busy}
               onClick={reload}
-            >
-              <ExIcon name="refresh" />
-              Làm mới
-            </button>
+            />
             {canUpdate && (
               <button
                 type="button"
@@ -213,7 +235,7 @@ export function TaskDetailModal({
         {task && deleting && mayDelete && (
           <ExConfirm
             title="Xóa công việc này?"
-            description="Công việc sẽ được chuyển sang trạng thái đã xóa (có thể hoàn tác trong 5 giây). Các công việc lõi Gate, đã hoàn thành (DONE), thuộc Sprint đã đóng hoặc đã gắn minh chứng học thuật không thể xóa."
+            description="Công việc sẽ được chuyển sang trạng thái đã xóa (có thể hoàn tác trong 5 giây). Các công việc bắt buộc theo Chặng, đã hoàn thành, thuộc đợt đã đóng hoặc đã gắn minh chứng học thuật không thể xóa."
             busy={mutation.busy}
             onCancel={() => setDeleting(false)}
             onConfirm={() => {
@@ -242,6 +264,13 @@ export function TaskDetailModal({
         ) : task ? (
           <>
             <TaskLifecycleStepper status={task.status} />
+            {task.status === 'BLOCKED' && (task.blockerReason || task.blockedSinceAt) && (
+              <div role="alert" className="rounded-xl border border-status-error-border bg-status-error-bg p-3.5 text-sm text-status-error-text space-y-1">
+                <p className="font-semibold">Công việc đang vướng mắc</p>
+                {task.blockerReason && <p>{task.blockerReason}</p>}
+                {task.blockedSinceAt && <p className="text-xs opacity-90">Thời điểm ghi nhận vướng mắc: {dateTimeLabel(task.blockedSinceAt)}</p>}
+              </div>
+            )}
             <TaskReviewCallout
               task={task}
               canUpdateStatus={canApproveTask}
@@ -251,11 +280,22 @@ export function TaskDetailModal({
             />
             {editing === 'content' && (
               <TaskContentEditor
+                projectId={project.id}
                 task={task}
                 timeline={timeline}
                 busy={mutation.busy}
                 onCancel={() => setEditing(null)}
-                onSubmit={payload => task.concurrencyToken ? mutation.run(() => services.task.updateTask(task.id, { ...payload, concurrencyToken: task.concurrencyToken! }), saved) : Promise.resolve(false)}
+                onSubmit={payload => task.concurrencyToken
+                  ? mutation.run(
+                      () => saveEditedTask(task, payload, {
+                        onTaskProgress: (latest) => {
+                          setTask(prev => (prev ? { ...prev, ...latest } : latest))
+                          onTaskUpdated?.()
+                        },
+                      }),
+                      saved,
+                    )
+                  : Promise.resolve(false)}
               />
             )}
 
@@ -264,7 +304,7 @@ export function TaskDetailModal({
               {/* Left Column: Details & Governance */}
               <div className="space-y-4 lg:col-span-7">
                 {/* Description */}
-                <section className="rounded-lg border border-hairline bg-card p-4">
+                <section className="ui-tactile-card p-4">
                   <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-ink-muted">Mô tả công việc</h3>
                   <p className="whitespace-pre-wrap text-sm text-ink">
                     {task.description?.trim() || 'Chưa có mô tả cho công việc này.'}
@@ -302,7 +342,7 @@ export function TaskDetailModal({
                 </section>
 
                 {/* Assignees */}
-                <section className="rounded-lg border border-hairline bg-card p-4">
+                <section className="ui-tactile-card p-4">
                   <div className="mb-2 flex items-center justify-between">
                     <h3 className="text-sm font-bold uppercase tracking-wide text-ink-muted">Người phụ trách</h3>
                     {canAssign && (
@@ -328,10 +368,17 @@ export function TaskDetailModal({
                       onCancel={() => setEditing(null)}
                       onSubmit={ids => task.concurrencyToken ? mutation.run(() => services.task.setTaskAssignees(task.id, ids, task.concurrencyToken!), saved) : Promise.resolve(false)}
                     />
+                  ) : task.assignees.length > 0 ? (
+                    <ul className="space-y-2">
+                      {task.assignees.map(person => (
+                        <li key={person.userId} className="flex items-center gap-2.5 text-sm font-medium text-ink">
+                          <Avatar name={person.userFullName} size="xs" shape="circle" />
+                          <span className="truncate">{person.userFullName}</span>
+                        </li>
+                      ))}
+                    </ul>
                   ) : (
-                    <p className="text-sm text-ink">
-                      {task.assignees.map(person => person.userFullName).join(', ') || 'Chưa phân công người phụ trách.'}
-                    </p>
+                    <p className="text-sm text-ink-muted">Chưa phân công người phụ trách.</p>
                   )}
                   {taskResultLocked && <p className="mt-2 text-xs text-ink-muted">Phân công đã khóa khi chờ nghiệm thu hoặc hoàn thành. Nếu cần chỉnh sửa, trưởng nhóm hoặc GVHD phải mở lại công việc và ghi lý do.</p>}
                   {!team && editing === 'assignees' && (
@@ -340,7 +387,7 @@ export function TaskDetailModal({
                 </section>
 
                 {/* Dependencies */}
-                <section className="rounded-lg border border-hairline bg-card p-4">
+                <section className="ui-tactile-card p-4">
                   <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <h3 className="text-sm font-bold uppercase tracking-wide text-ink-muted">Công việc tiền đề (phụ thuộc)</h3>
@@ -419,7 +466,7 @@ export function TaskDetailModal({
                 </section>
 
                 {/* Status Update / Action Verdict */}
-                <section className="rounded-lg border border-hairline bg-card p-4">
+                <section className="ui-tactile-card p-4">
                   <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-ink-muted">Cập nhật tiến độ</h3>
                   {canUpdateStatus ? (
                     <StatusEditor
@@ -453,13 +500,13 @@ export function TaskDetailModal({
                 {/* Deletion status notice when restricted */}
                 {task.isCoreGateTask ? (
                   <p className="pt-1 text-xs text-ink-muted">
-                    Công việc lõi bắt buộc do hệ thống tự sinh theo Khung kế hoạch học vụ (Chặng đánh giá) nên không thể xóa.
+                    Công việc bắt buộc do hệ thống tự sinh theo Khung kế hoạch học vụ (Chặng đánh giá) nên không thể xóa.
                   </p>
                 ) : !mayDelete && access.canManageStructure && !access.readOnly && allowed('delete_task')?.allowed === false ? (
                   <p className="pt-1 text-xs text-ink-muted">
                     {task.status === 'DONE'
-                      ? 'Công việc đã hoàn thành (DONE) nên không thể xóa — hãy mở lại trạng thái nếu cần chỉnh sửa.'
-                      : 'Công việc thuộc Sprint đã đóng hoặc đã gắn minh chứng học thuật nên không thể xóa — hãy chuyển trạng thái sang Đã hủy (CANCELLED).'}
+                      ? 'Công việc đã hoàn thành nên không thể xóa — hãy mở lại trạng thái nếu cần chỉnh sửa.'
+                      : 'Công việc thuộc đợt đã đóng hoặc đã gắn minh chứng học thuật nên không thể xóa — hãy chuyển trạng thái sang Đã hủy.'}
                   </p>
                 ) : null}
               </div>
@@ -523,7 +570,7 @@ export function TaskDetailModal({
 
                 {/* Tab 2: History */}
                 {activeTab === 'history' && (
-                  <section className="rounded-lg border border-hairline bg-card p-4">
+                  <section className="ui-tactile-card p-4">
                     <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-ink-muted">Lịch sử thay đổi</h3>
                     {historyLoading ? (
                       <ExState loading />
@@ -559,23 +606,6 @@ export function TaskDetailModal({
             </div>
           </>
         ) : null}
-
-        {/* Modal Footer */}
-        <div className="flex flex-wrap items-center justify-between border-t border-hairline pt-4">
-          <Link
-            to={`${routeBase}/tasks/${taskId}`}
-            className="inline-flex min-h-10 items-center text-sm font-semibold text-primary underline"
-          >
-            Mở trang chi tiết đầy đủ →
-          </Link>
-          <button
-            type="button"
-            className="app-modal__button app-modal__button--primary"
-            onClick={onClose}
-          >
-            Đóng
-          </button>
-        </div>
       </div>
     </Modal>
   )

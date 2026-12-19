@@ -6,10 +6,13 @@ import { getArchiveDossier, unarchiveProject, type ArchiveDossierFinalFile, type
 import { projectStatusLabel } from '../utils/project-status'
 import { displayLabel } from '../../../components/ui/display-label'
 import { Button } from '../../../components/ui/Button'
+import { DocumentPreviewModal } from '../../../components/ui/DocumentPreviewModal'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { WorkspacePage } from '../../../components/ui/WorkspacePage'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../../components/ui/Table'
+import { getFileSafePreview } from '../../../services/api/office-preview.api'
 import { ProposalComplianceSummaryCard } from '../components/ProposalComplianceSummaryCard'
 
 function fmtDate(value: string | null | undefined): string {
@@ -38,6 +41,7 @@ export function ProjectArchiveViewPage() {
   const [unarchiveReason, setUnarchiveReason] = useState('')
   const [unarchiveBusy, setUnarchiveBusy] = useState(false)
   const [downloadingFileId, setDownloadingFileId] = useState<number | null>(null)
+  const [previewFile, setPreviewFile] = useState<ArchiveDossierFinalFile | null>(null)
 
   async function handleDownloadArchiveFile(file: ArchiveDossierFinalFile) {
     if (downloadingFileId !== null) return
@@ -133,7 +137,7 @@ export function ProjectArchiveViewPage() {
               Khôi phục về Hoàn thành
             </Button>
           )}
-          <Button variant="secondary" size="sm" icon="refresh" className="min-h-[44px] min-w-[44px]" aria-label="Tải lại" disabled={loading} onClick={() => void load()} />
+          <IconActionButton icon="refresh" label="Tải lại" bordered disabled={loading} onClick={() => void load()} />
         </div>
       }
     >
@@ -383,17 +387,34 @@ export function ProjectArchiveViewPage() {
                       <p className="font-medium text-ink">{item.title}</p>
                       <div className="mt-1 flex flex-wrap gap-2 text-xs text-ink-muted">
                         {item.files.length === 0 ? 'Không có tệp' : item.files.map(f => (
-                          <div key={f.fileId} className="inline-flex flex-wrap items-center gap-2 rounded border border-hairline bg-card px-2.5 py-1">
-                            <span className="font-medium text-ink">{f.fileName} ({(f.sizeBytes / 1024).toFixed(1)} KB)</span>
-                            {f.sha256 && <code className="font-mono text-ink-muted" title={f.sha256}>SHA256: {f.sha256.slice(0, 12)}…</code>}
+                          <div key={f.fileId} className="inline-flex flex-wrap items-center gap-2 rounded-lg border border-hairline bg-card px-3 py-1.5">
                             <button
                               type="button"
-                              disabled={downloadingFileId === f.fileId}
-                              onClick={() => void handleDownloadArchiveFile(f)}
-                              className="inline-flex min-h-11 items-center rounded-md px-2 font-semibold text-primary hover:bg-primary-subtle disabled:opacity-50"
+                              disabled={downloadingFileId !== null}
+                              onClick={() => setPreviewFile(f)}
+                              className="text-left font-medium text-ink transition-colors hover:text-primary hover:underline disabled:opacity-50"
                             >
-                              {downloadingFileId === f.fileId ? 'Đang tải…' : 'Tải xuống'}
+                              {f.fileName} ({(f.sizeBytes / 1024).toFixed(1)} KB)
                             </button>
+                            {f.sha256 && <code className="font-mono text-ink-muted" title={f.sha256}>SHA256: {f.sha256.slice(0, 12)}…</code>}
+                            <div className="ui-icon-group">
+                              <IconActionButton
+                                icon="visibility"
+                                label="Xem trước"
+                                tone="primary"
+                                size="sm"
+                                disabled={downloadingFileId !== null}
+                                onClick={() => setPreviewFile(f)}
+                              />
+                              <IconActionButton
+                                icon="download"
+                                label="Tải xuống"
+                                size="sm"
+                                loading={downloadingFileId === f.fileId}
+                                disabled={downloadingFileId !== null && downloadingFileId !== f.fileId}
+                                onClick={() => void handleDownloadArchiveFile(f)}
+                              />
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -436,6 +457,25 @@ export function ProjectArchiveViewPage() {
             )}
           </section>
         </div>
+      )}
+
+      {previewFile && (
+        <DocumentPreviewModal
+          open
+          fileId={previewFile.fileId}
+          fileName={previewFile.fileName}
+          fileSize={previewFile.sizeBytes}
+          loadBlob={(signal) => {
+            const apiPath = previewFile.downloadUrl.startsWith('/api/v1/')
+              ? previewFile.downloadUrl.slice('/api/v1'.length)
+              : previewFile.downloadUrl
+            return httpGetBlob(apiPath, { signal })
+          }}
+          loadSafePreview={(signal) => getFileSafePreview(previewFile.fileId, signal)}
+          preferPdfJsViewer
+          onDownload={() => void handleDownloadArchiveFile(previewFile)}
+          onClose={() => setPreviewFile(null)}
+        />
       )}
     </WorkspacePage>
   )

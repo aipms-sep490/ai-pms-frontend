@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { DatePicker } from '../../../components/ui/DatePicker'
 import { displayLabel } from '../../../components/ui/display-label'
 import type {
   GateRequirement,
@@ -6,7 +7,6 @@ import type {
   ReviewGateTemplate,
 } from '../types/review-gates.types'
 import { GateRequirementDrawer } from './GateRequirementDrawer'
-import { gateWeightTotal, validateGateWeights } from '../api/review-gates-contract'
 
 interface ReviewGateBuilderProps {
   template: ReviewGateTemplate
@@ -42,7 +42,6 @@ export function ReviewGateBuilder({
   }, [template.concurrencyToken, template.gates.length])
 
   const currentGate = template.gates[selectedGateIndex] || template.gates[0]
-  const weightsError = validateGateWeights(template.gates)
   const readOnly = busy || template.status === 'PUBLISHED'
   const formErrorRef = useRef<HTMLParagraphElement>(null)
   useEffect(() => { if (formError) formErrorRef.current?.focus() }, [formError])
@@ -74,13 +73,16 @@ export function ReviewGateBuilder({
       blockNextGate: true,
       start: null,
       end: null,
-      reviewerPolicy: 'Assigned Reviewer',
+      reviewerPolicy: 'Phản biện được phân công',
       reviewScope: 'COMMON',
       requirements: [],
     }
+    // V5.2 weight-free editing: strip any legacy V4 weights when adding a new Chặng
+    // so template serialization never fails on partial/mixed weights.
+    const normalizedExisting = template.gates.map((gate) => ({ ...gate, weight: undefined }))
     onChange({
       ...template,
-      gates: [...template.gates, newGate],
+      gates: [...normalizedExisting, newGate],
       gatesCount: template.gates.length + 1,
     })
     setSelectedGateIndex(template.gates.length)
@@ -157,7 +159,7 @@ export function ReviewGateBuilder({
           )}
           <button
             type="button"
-            disabled={readOnly || Boolean(weightsError)}
+            disabled={readOnly}
             onClick={onSaveDraft}
             className="min-h-10 rounded-lg border border-hairline bg-card px-4 py-2 text-xs font-semibold text-ink-soft shadow-2xs hover:bg-canvas disabled:opacity-50"
           >
@@ -165,7 +167,7 @@ export function ReviewGateBuilder({
           </button>
           <button
             type="button"
-            disabled={readOnly || Boolean(weightsError)}
+            disabled={readOnly}
             onClick={onPublish}
             className="min-h-10 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-primary-hover disabled:opacity-50"
           >
@@ -174,11 +176,11 @@ export function ReviewGateBuilder({
         </div>
       </div>
 
-      <div id="gate-weights-help" className="rounded-lg border border-hairline bg-card p-4 text-sm text-ink-soft" aria-live="polite">
-        <p>Trọng số học vụ: để trống tất cả hoặc nhập đủ các cổng, mỗi cổng 0–100%, tổng đúng 100%.</p>
-        <p className="mt-1 font-semibold">Tổng hiện tại: {gateWeightTotal(template.gates)}% · {template.gates.filter(gate => gate.weight != null).length}/{template.gates.length} cổng đã nhập.</p>
-        {(weightsError || formError) && <p ref={formErrorRef} tabIndex={-1} id="gate-weights-error" role="alert" className="mt-2 text-status-error-text">{weightsError || formError}</p>}
-      </div>
+      {formError && (
+        <p ref={formErrorRef} tabIndex={-1} role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg px-4 py-3 text-sm text-status-error-text">
+          {formError}
+        </p>
+      )}
 
       {template.status !== 'PUBLISHED' && (
         <fieldset disabled={readOnly} className="grid grid-cols-1 gap-3 rounded-xl border border-hairline bg-card p-4 shadow-2xs sm:grid-cols-2 lg:grid-cols-4">
@@ -244,7 +246,7 @@ export function ReviewGateBuilder({
       )}
 
       {template.status === 'PUBLISHED' && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-hairline border-l-4 border-l-status-success-text bg-card p-3.5 text-xs text-ink-soft shadow-xs">
+        <div className="flex items-start gap-2.5 rounded-xl border border-status-success-border bg-status-success-bg/35 p-3.5 text-xs text-ink-soft">
           <span className="material-symbols-outlined mt-0.5 text-[18px] text-status-success-text" aria-hidden="true">lock</span>
           <span>
             <strong className="text-ink">Mẫu tiến trình đã công bố chính thức:</strong> Cấu trúc các Chặng đánh giá đã được chốt bất biến. Để thay đổi yêu cầu hoặc bổ sung Chặng cho đợt tiếp theo, vui lòng chọn <strong className="text-ink">Nhân bản bản nháp mới</strong>.
@@ -265,7 +267,7 @@ export function ReviewGateBuilder({
                 disabled={readOnly || template.gates.length >= 20}
                 className="inline-flex items-center gap-1 rounded-md bg-primary-subtle px-2.5 py-1 text-xs font-bold text-primary hover:bg-primary/20 disabled:opacity-50"
               >
-                ＋ Thêm Gate
+                ＋ Thêm Chặng
               </button>
             </div>
 
@@ -310,8 +312,8 @@ export function ReviewGateBuilder({
           <div className="rounded-xl border border-status-warning-border bg-status-warning-bg/70 p-4 text-xs text-status-warning-text">
             <strong>Nguyên tắc ràng buộc học thuật:</strong>
             <p className="mt-1 leading-relaxed text-status-warning-text">
-              Mỗi Gate có thể chặn các Gate kế tiếp nếu nhóm sinh viên nhận kết luận <code>REVISION_REQUIRED</code>.
-              Sinh viên vẫn được quyền xem workspace và nộp minh chứng mới; chỉ bị chặn các hành động bảo vệ/chuyển giai đoạn.
+              Mỗi Chặng có thể chặn các Chặng kế tiếp nếu nhóm sinh viên nhận kết luận Cần chỉnh sửa.
+              Sinh viên vẫn được quyền xem không gian làm việc và nộp minh chứng mới; chỉ bị chặn các hành động chuyển Chặng hoặc bảo vệ.
             </p>
           </div>
         </div>
@@ -335,17 +337,9 @@ export function ReviewGateBuilder({
               </div>
 
               {/* Form Fields */}
-              <div>
-                <label htmlFor="gate-weight" className="block text-xs font-semibold text-ink-soft">Trọng số học vụ của {currentGate.code} (%)</label>
-                <input id="gate-weight" type="number" min="0" max="100" step="any" value={currentGate.weight ?? ''}
-                  aria-describedby={`gate-weights-help${weightsError || formError ? ' gate-weights-error' : ''}`}
-                  aria-invalid={Boolean(weightsError)}
-                  onChange={event => updateCurrentGate('weight', event.target.value === '' ? undefined : event.target.valueAsNumber)}
-                  className="mt-1.5 min-h-10 w-full rounded-lg border border-line-strong bg-card p-2 text-sm text-ink" />
-              </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="gate-code" className="block text-xs font-semibold text-ink-soft">Mã Gate</label>
+                  <label htmlFor="gate-code" className="block text-xs font-semibold text-ink-soft">Mã Chặng</label>
                   <input id="gate-code"
                     value={currentGate.code}
                     readOnly
@@ -375,20 +369,26 @@ export function ReviewGateBuilder({
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="gate-start" className="block text-xs font-semibold text-ink-soft">Bắt đầu nhận hồ sơ</label>
-                  <input id="gate-start"
-                    type="date"
+                  <DatePicker
+                    id="gate-start"
+                    disablePast
+                    delegatePastValidation
                     value={currentGate.start?.slice(0, 10) ?? ''}
-                    onChange={e => updateCurrentGate('start', e.target.value)}
-                    className="mt-1.5 min-h-10 w-full rounded-lg border border-hairline bg-card p-2 text-xs text-ink"
+                    max={currentGate.end?.slice(0, 10) || undefined}
+                    onChange={val => updateCurrentGate('start', val)}
+                    className="mt-1.5"
                   />
                 </div>
                 <div>
                   <label htmlFor="gate-end" className="block text-xs font-semibold text-ink-soft">Kết thúc nhận hồ sơ</label>
-                  <input id="gate-end"
-                    type="date"
+                  <DatePicker
+                    id="gate-end"
+                    disablePast
+                    delegatePastValidation
                     value={currentGate.end?.slice(0, 10) ?? ''}
-                    onChange={e => updateCurrentGate('end', e.target.value)}
-                    className="mt-1.5 min-h-10 w-full rounded-lg border border-hairline bg-card p-2 text-xs text-ink"
+                    min={currentGate.start?.slice(0, 10) || undefined}
+                    onChange={val => updateCurrentGate('end', val)}
+                    className="mt-1.5"
                   />
                 </div>
               </div>
@@ -401,7 +401,7 @@ export function ReviewGateBuilder({
                     onChange={e => updateCurrentGate('required', e.target.checked)}
                     className="h-4 w-4 rounded text-primary"
                   />
-                  Gate bắt buộc (Mandatory Gate)
+                  Chặng bắt buộc
                 </label>
 
                 <label className="flex items-center gap-2 text-xs font-semibold text-ink-soft cursor-pointer">
@@ -411,7 +411,7 @@ export function ReviewGateBuilder({
                     onChange={e => updateCurrentGate('blockNextGate', e.target.checked)}
                     className="h-4 w-4 rounded text-primary"
                   />
-                  Chặn Gate tiếp theo nếu chưa PASS
+                  Chặn Chặng tiếp theo nếu chưa Đạt
                 </label>
 
                 <label className="flex items-center gap-2 text-xs font-semibold text-ink-soft cursor-pointer">
@@ -421,7 +421,7 @@ export function ReviewGateBuilder({
                     onChange={e => updateCurrentGate('blocksDefense', e.target.checked)}
                     className="h-4 w-4 rounded text-primary"
                   />
-                  Điều kiện bắt buộc để được bảo vệ (Blocks Defense)
+                  Điều kiện bắt buộc để được bảo vệ
                 </label>
               </div>
 
@@ -433,7 +433,7 @@ export function ReviewGateBuilder({
                       Danh mục minh chứng đầu ra ({currentGate.requirements.length})
                     </h4>
                     <p className="text-xs text-ink-muted">
-                      Sinh viên nộp đủ các yêu cầu bắt buộc mới được phân công Reviewer thẩm định.
+                      Sinh viên nộp đủ các yêu cầu bắt buộc mới được phân công Phản biện thẩm định.
                     </p>
                   </div>
                   <button
@@ -451,7 +451,7 @@ export function ReviewGateBuilder({
                 <div className="space-y-2">
                   {currentGate.requirements.length === 0 ? (
                     <div className="rounded-lg border border-dashed border-hairline p-6 text-center text-xs text-ink-muted">
-                      Chưa có yêu cầu nào trong Gate này. Bấm &quot;Thêm yêu cầu&quot; để thiết lập tiêu chí thẩm định.
+                      Chưa có yêu cầu nào trong Chặng này. Bấm &quot;Thêm yêu cầu&quot; để thiết lập tiêu chí thẩm định.
                     </div>
                   ) : (
                     currentGate.requirements.map((req, rIdx) => (

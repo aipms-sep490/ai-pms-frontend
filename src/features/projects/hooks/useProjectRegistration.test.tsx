@@ -132,8 +132,10 @@ describe('useProjectRegistration', () => {
     await act(async () => { await result.current.submit() })
     expect(api.submitProject).not.toHaveBeenCalled()
     expect(result.current.error?.kind).toBe('validation')
-    expect(result.current.error?.fields?.mktAttributionLimits).toContain('POL-04')
-    expect(result.current.error?.fields?.integrationDeliverableSummary).toContain('POL-05')
+    expect(result.current.error?.fields?.mktAttributionLimits).toContain('giới hạn ghi nhận dữ liệu')
+    expect(result.current.error?.fields?.mktAttributionLimits).not.toContain('POL-04')
+    expect(result.current.error?.fields?.integrationDeliverableSummary).toContain('INT-*')
+    expect(result.current.error?.fields?.integrationDeliverableSummary).not.toContain('POL-05')
 
     // Positive: filling INT-* in expectedOutput + attribution limits allows submit
     api.submitProject.mockResolvedValue({ ...itMktProject, status: 'Submitted' })
@@ -163,7 +165,8 @@ describe('useProjectRegistration', () => {
 
     await act(async () => { await result.current.resubmit() })
     expect(api.resubmitProject).not.toHaveBeenCalled()
-    expect(result.current.error?.fields?.mktAttributionLimits).toContain('POL-04')
+    expect(result.current.error?.fields?.mktAttributionLimits).toContain('giới hạn ghi nhận dữ liệu')
+    expect(result.current.error?.fields?.mktAttributionLimits).not.toContain('POL-04')
     expect(result.current.error?.fields?.integrationDeliverableSummary).toBeUndefined()
   })
 })

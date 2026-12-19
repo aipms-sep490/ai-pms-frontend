@@ -25,13 +25,15 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('DeliverableAiReviewModal', () => {
-  it('shows criteria and citations without raw identifiers', async () => {
+  it('shows qualitative V5.2 criteria labels and citations without readinessPercent or raw identifiers', async () => {
     render(<DeliverableAiReviewModal projectId={7} versionId={22} versionNumber={1} onClose={vi.fn()} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Bắt đầu kiểm tra' }))
     await screen.findByText('Còn thiếu minh chứng kiểm thử.')
+    expect(screen.getByText('Đánh giá định tính: Cần rà soát')).toBeTruthy()
+    expect(screen.getByText('Cần rà soát')).toBeTruthy()
     expect(screen.getByText('Kiến trúc')).toBeTruthy()
     expect(screen.getByText('Rubric IT · v1 · Kiến trúc')).toBeTruthy()
-    expect(screen.queryByText(/901|deliverableVersionId|criterionId/)).toBeNull()
+    expect(screen.queryByText(/50%|901|deliverableVersionId|criterionId/)).toBeNull()
   })
 
   it('locks duplicate review requests while the first request is pending', async () => {

@@ -49,12 +49,16 @@ export interface ReferenceRubricCriterionDto {
   weightPercent: number
   maxScore: number
   sortOrder: number
+  isIntegration?: boolean | null
+  is_integration?: boolean | null
 }
 
 export interface ReferenceRubricDto {
   id: number
+  code?: string | null
   name: string
   description?: string | null
+  evaluationStage?: string | null
   departmentId: number
   majorId?: number | null
   status: string
@@ -170,6 +174,7 @@ export const commitDepartmentStudentImport = (input: {
   markProfilesVerified?: boolean
   upsertExisting?: boolean
   requireGoogleSso?: boolean
+  officialRosterReference?: string | null
 }) =>
   httpPost<V52StudentImportCommitResult>('/users/student-import/commit', {
     majorId: input.majorId,
@@ -177,6 +182,7 @@ export const commitDepartmentStudentImport = (input: {
     ...(input.markProfilesVerified !== undefined ? { markProfilesVerified: input.markProfilesVerified } : {}),
     ...(input.upsertExisting !== undefined ? { upsertExisting: input.upsertExisting } : {}),
     ...(input.requireGoogleSso !== undefined ? { requireGoogleSso: input.requireGoogleSso } : {}),
+    ...(input.officialRosterReference ? { officialRosterReference: input.officialRosterReference } : {}),
   })
 
 export const exportDepartmentInterdisciplinaryRoster = (

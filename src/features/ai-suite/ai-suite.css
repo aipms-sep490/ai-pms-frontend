@@ -43,7 +43,7 @@
   flex-shrink: 0;
   border-radius: 10px;
   background: linear-gradient(135deg, var(--color-primary), var(--color-primary-hover));
-  color: #ffffff;
+  color: var(--color-on-primary);
   box-shadow: var(--shadow-primary);
 }
 
@@ -110,38 +110,38 @@
 .ais-btn--primary {
   background: var(--color-primary);
   border-color: var(--color-primary);
-  color: #ffffff;
+  color: var(--color-on-primary);
   box-shadow: var(--shadow-primary);
 }
 
 .ais-btn--primary:hover:not(:disabled) {
   background: var(--color-primary-hover);
   border-color: var(--color-primary-hover);
-  color: #ffffff;
+  color: var(--color-on-primary);
   box-shadow: var(--shadow-primary-hover);
 }
 
 .ais-btn--success {
   background: var(--color-academic-emerald);
   border-color: transparent;
-  color: #ffffff;
+  color: var(--color-on-primary);
 }
 
 .ais-btn--success:hover:not(:disabled) {
-  color: #ffffff;
+  color: var(--color-on-primary);
   filter: brightness(1.06);
 }
 
 .ais-btn--mic-active {
   background: var(--color-danger-strong);
   border-color: var(--color-danger-strong-hover);
-  color: #ffffff;
+  color: var(--color-on-primary);
   animation: ais-pulse 1.3s ease-in-out infinite;
 }
 
 .ais-btn--mic-active:hover:not(:disabled) {
   background: var(--color-danger-strong-hover);
-  color: #ffffff;
+  color: var(--color-on-primary);
 }
 
 @keyframes ais-pulse {
@@ -269,8 +269,17 @@
 .ais-input:focus,
 .ais-select:focus,
 .ais-textarea:focus {
-  outline: 2px solid color-mix(in oklab, var(--color-primary) 30%, transparent);
+  outline: none;
   border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 16%, transparent);
+}
+
+.ais-select:focus-visible,
+.ais-textarea:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-color: var(--color-primary);
+  box-shadow: none;
 }
 
 .ais-kpi-grid {

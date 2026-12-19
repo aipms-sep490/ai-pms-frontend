@@ -272,6 +272,6 @@ it('hides student weekly-report and task drafting slash commands for DEPARTMENT_
   expect(screen.queryByRole('option', { name: /Soạn báo cáo tuần/ })).toBeNull()
   expect(screen.queryByRole('option', { name: /Soạn công việc mới/ })).toBeNull()
   expect(screen.queryByRole('option', { name: /Tự động setup đồ án/ })).toBeNull()
-  expect(screen.getByRole('option', { name: /Tự động setup Rubric/ })).toBeTruthy()
+  expect(screen.getByRole('option', { name: /Thiết lập bộ tiêu chí/ })).toBeTruthy()
   expect(screen.getByRole('option', { name: /Tiến độ & hạn nộp/ })).toBeTruthy()
 })

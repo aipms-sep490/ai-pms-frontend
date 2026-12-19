@@ -35,7 +35,20 @@ it('renders Health Pulse, Spec Vault pinned resources, CRITICAL anchored comment
 
   expect(screen.getByText(/Chưa đủ dữ liệu/)).toBeTruthy()
   expect(screen.getByText(/1 góp ý nghiêm trọng chưa giải quyết/)).toBeTruthy()
+  expect(screen.getByText('Hoạt động nhóm 4 tuần gần nhất')).toBeTruthy()
+  expect(screen.queryByText(/Bản đồ hoạt động|Bản đồ 4 tuần/i)).toBeNull()
+  expect(screen.getByText('14 hoạt động')).toBeTruthy()
+  expect(screen.getAllByText('T1').length).toBe(2)
+  expect(screen.getAllByText('T4').length).toBe(2)
   expect(screen.getByText(/Cần hỗ trợ — chưa có hoạt động > 10 ngày/)).toBeTruthy()
+
+  // Member name button discloses full name on tap/keyboard and dismisses on Escape
+  const memberBtn = screen.getByRole('button', { name: 'Nguyễn Minh An' })
+  expect(memberBtn.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(memberBtn)
+  expect(memberBtn.getAttribute('aria-expanded')).toBe('true')
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(memberBtn.getAttribute('aria-expanded')).toBe('false')
 
   fireEvent.click(screen.getByRole('button', { name: 'Đánh dấu đã xử lý' }))
   await waitFor(() => expect(onResolve).toHaveBeenCalledWith(9))
@@ -78,7 +91,7 @@ it('blocks javascript: XSS URLs, renders empty states, confirms pin deletion, sh
 
   expect(screen.queryByRole('link', { name: 'Mở liên kết' })).toBeNull()
   expect(screen.getByText('Liên kết không hợp lệ (đã chặn)')).toBeTruthy()
-  expect(screen.getByText(/Chưa có nhận xét ghim nào cho cổng G1/)).toBeTruthy()
+  expect(screen.getByText(/Chưa có nhận xét ghim nào cho Chặng G1/)).toBeTruthy()
   expect(screen.getByText('Bạn')).toBeTruthy()
 
   // Delete pin requires modal confirmation
@@ -92,4 +105,45 @@ it('blocks javascript: XSS URLs, renders empty states, confirms pin deletion, sh
   fireEvent.change(input, { target: { value: 'Nhắn nhanh bằng Enter' } })
   fireEvent.keyDown(input, { key: 'Enter' })
   await waitFor(() => expect(onPostMessage).toHaveBeenCalledWith('Nhắn nhanh bằng Enter'))
+})
+
+it('renders a 5-member team as a full-width 4-week activity matrix without orphan cards or raw HTML tables', () => {
+  const { container } = render(
+    <ProjectHubPanel
+      sections={['heatmap']}
+      pinnedResources={[]}
+      anchoredComments={[]}
+      heatmap={{
+        projectId: 5,
+        weeks: 4,
+        generatedAtUtc: '2026-11-20T00:00:00Z',
+        members: [
+          { userId: 1, fullName: 'Thành viên 1', majorId: 1, weeklyCounts: [0, 1, 3, 6], totalActions: 10, lastActivityAt: '2026-11-19T00:00:00Z', daysSinceLastActivity: 1, isSilentMember: false },
+          { userId: 2, fullName: 'Thành viên 2', majorId: 1, weeklyCounts: [2, 2, 1, 0], totalActions: 5, lastActivityAt: '2026-11-15T00:00:00Z', daysSinceLastActivity: 5, isSilentMember: false },
+          { userId: 3, fullName: 'Thành viên 3', majorId: 2, weeklyCounts: [4, 5, 4, 3], totalActions: 16, lastActivityAt: '2026-11-19T00:00:00Z', daysSinceLastActivity: 1, isSilentMember: false },
+          { userId: 4, fullName: 'Thành viên 4', majorId: 2, weeklyCounts: [1, 0, 2, 2], totalActions: 5, lastActivityAt: '2026-11-18T00:00:00Z', daysSinceLastActivity: 2, isSilentMember: false },
+          { userId: 5, fullName: 'Thành viên 5', majorId: 1, weeklyCounts: [0, 0], totalActions: 0, lastActivityAt: null, daysSinceLastActivity: null, isSilentMember: true },
+        ],
+        silentMemberIds: [5],
+      }}
+    />,
+  )
+
+  expect(container.querySelector('table')).toBeNull()
+  const rows = container.querySelectorAll('ul > li')
+  expect(rows).toHaveLength(5)
+  expect(screen.getByText('16 hoạt động')).toBeTruthy()
+  expect(screen.getByText('Tuần 1')).toBeTruthy()
+  expect(screen.getByText('Tuần 4')).toBeTruthy()
+  expect(screen.getByText('Tổng hoạt động')).toBeTruthy()
+  expect(screen.getAllByText('Tuần 1:').length).toBe(5)
+  expect(screen.getAllByText('—').length).toBe(2)
+
+  // Every member disclosure uses flex-col so short names (e.g. "Võ Văn") keep warning pills aligned on line 2
+  const disclosures = container.querySelectorAll('[data-member-name-disclosure]')
+  expect(disclosures).toHaveLength(5)
+  disclosures.forEach((node) => {
+    expect(node.className).toContain('flex-col')
+    expect(node.className).not.toContain('flex-wrap')
+  })
 })

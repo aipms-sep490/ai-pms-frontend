@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Avatar } from '../../../components/ui/Avatar'
 import { FilterToolbar } from '../../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { Pagination } from '../../../components/ui/Pagination'
 import { useClientPagination } from '../../../components/ui/useClientPagination'
 import type { PagedResult, TeamInvitationCandidateDto, TeamInvitationDto } from '../../../types/backend'
@@ -12,15 +13,15 @@ interface TeamInvitationsPanelProps {
   receivedInvitations: TeamInvitationDto[]
   isLeader: boolean
   rosterLocked: boolean
-  /** Presentation-only hint (derived from team.academicScope + current roster) for
-   * which interdisciplinary major still needs members. Never a substitute for the
-   * server's own eligibility reasons. */
+  /** Scope majors available for candidate filtering (remains usable even when remaining === 0). */
   unfilledMajors?: { majorId: number; majorName?: string; remaining: number }[]
   candidates: PagedResult<TeamInvitationCandidateDto>
   candidateSearch: string
+  candidateMajorId?: number | null
   candidateLoading: boolean
   candidateError?: string | null
   onCandidateSearchChange: (value: string) => void
+  onCandidateMajorIdChange?: (majorId: number | null) => void
   onCandidatePageChange: (page: number) => void
   onRetryCandidates: () => void
   isMutationPending: (action: string, id?: number) => boolean
@@ -39,9 +40,11 @@ export function TeamInvitationsPanel({
   unfilledMajors = [],
   candidates,
   candidateSearch,
+  candidateMajorId,
   candidateLoading,
   candidateError,
   onCandidateSearchChange,
+  onCandidateMajorIdChange,
   onCandidatePageChange,
   onRetryCandidates,
   isMutationPending,
@@ -52,9 +55,18 @@ export function TeamInvitationsPanel({
 }: TeamInvitationsPanelProps) {
   const [activeTab, setActiveTab] = useState<'sent' | 'received'>(() => (!isLeader && sentInvitations.length === 0 ? 'received' : 'sent'))
   const [message, setMessage] = useState('')
-  const [majorFilter, setMajorFilter] = useState<number | null>(null)
+  const [localMajorFilter, setLocalMajorFilter] = useState<number | null>(null)
+  const majorFilter = candidateMajorId !== undefined ? candidateMajorId : localMajorFilter
+  const handleMajorFilterChange = (nextMajorId: number | null) => {
+    if (onCandidateMajorIdChange) {
+      onCandidateMajorIdChange(nextMajorId)
+    } else {
+      setLocalMajorFilter(nextMajorId)
+    }
+  }
   const [inviteStatusFilter, setInviteStatusFilter] = useState('')
   const [inviteSearch, setInviteSearch] = useState('')
+  // Server query filters by majorId when supported; client guard keeps results consistent on older BE responses.
   const visibleCandidates = majorFilter == null ? candidates.items : candidates.items.filter((candidate) => candidate.majorId === majorFilter)
   const personName = (id: number) => memberNames[id] || candidates.items.find(candidate => candidate.userId === id)?.fullName
   const statusLabel = (status: string) => ({ PENDING: 'Đang chờ phản hồi', ACCEPTED: 'Đã chấp nhận', REJECTED: 'Đã từ chối', CANCELLED: 'Đã hủy', EXPIRED: 'Đã hết hạn' }[status] || 'Chưa có thông tin')
@@ -109,28 +121,22 @@ export function TeamInvitationsPanel({
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-hairline bg-card">
-      <div className="flex items-center justify-between gap-4 border-b border-hairline px-5 py-4">
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="ui-tactile-card overflow-hidden">
+      <div className="flex items-center justify-between gap-4 border-b border-[var(--studio-border)] px-5 py-4">
+        <div className="ws-toolbar__segments" role="group" aria-label="Loại lời mời nhóm">
           <button
             type="button"
+            className="ws-toolbar__segment !min-h-11 !px-3.5"
+            aria-pressed={activeTab === 'sent'}
             onClick={() => setActiveTab('sent')}
-            className={`min-h-11 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
-              activeTab === 'sent'
-                ? 'border border-primary/20 bg-primary-subtle text-primary'
-                : 'text-ink-muted hover:bg-canvas hover:text-ink'
-            }`}
           >
             Lời mời đã gửi ({sentInvitations.length})
           </button>
           <button
             type="button"
+            className="ws-toolbar__segment !min-h-11 !px-3.5"
+            aria-pressed={activeTab === 'received'}
             onClick={() => setActiveTab('received')}
-            className={`min-h-11 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
-              activeTab === 'received'
-                ? 'border border-primary/20 bg-primary-subtle text-primary'
-                : 'text-ink-muted hover:bg-canvas hover:text-ink'
-            }`}
           >
             Lời mời đã nhận ({receivedInvitations.length})
           </button>
@@ -141,7 +147,7 @@ export function TeamInvitationsPanel({
         <div className="flex flex-col gap-5 p-5">
           {/* Invite form (for leader only) */}
           {isLeader && !rosterLocked && (
-            <div className="flex flex-col gap-4 rounded-xl border border-hairline bg-canvas/50 p-4 sm:p-5">
+            <div className="flex flex-col gap-4 rounded-2xl border border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/55 p-4 sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h4 className="flex items-center gap-1.5 text-sm font-bold text-ink">
@@ -166,14 +172,13 @@ export function TeamInvitationsPanel({
                       className="min-h-11 w-full min-w-0 rounded-lg border border-line-strong bg-card pl-9 pr-9 py-2 text-sm text-ink focus:border-primary focus:outline-hidden focus:ring-2 focus:ring-primary/20"
                     />
                     {candidateSearch && (
-                      <button
-                        type="button"
-                        aria-label="Xóa từ khóa tìm kiếm"
+                      <IconActionButton
+                        icon="close"
+                        label="Xóa từ khóa tìm kiếm"
+                        size="sm"
                         onClick={() => onCandidateSearchChange('')}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-muted hover:bg-canvas hover:text-ink"
-                      >
-                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
-                      </button>
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2"
+                      />
                     )}
                   </div>
                 </label>
@@ -189,16 +194,26 @@ export function TeamInvitationsPanel({
                 </label>
               </div>
               {unfilledMajors.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-xs font-semibold text-ink-muted">Ngành còn thiếu:</span>
-                  <button type="button" onClick={() => setMajorFilter(null)}
-                    className={`min-h-9 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${majorFilter === null ? 'border border-primary/25 bg-primary-subtle text-primary' : 'border border-hairline bg-card text-ink-muted hover:bg-canvas hover:text-ink'}`}>
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc ứng viên theo chuyên ngành">
+                  <span className="text-xs font-semibold text-ink-muted">Lọc theo ngành:</span>
+                  <button
+                    type="button"
+                    aria-pressed={majorFilter === null}
+                    onClick={() => handleMajorFilterChange(null)}
+                    className={`min-h-9 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${majorFilter === null ? 'border border-primary/25 bg-primary-subtle text-primary' : 'border border-hairline bg-card text-ink-muted hover:bg-canvas hover:text-ink'}`}
+                  >
                     Tất cả ngành
                   </button>
                   {unfilledMajors.map((entry) => (
-                    <button key={entry.majorId} type="button" onClick={() => setMajorFilter(entry.majorId)}
-                      className={`min-h-9 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${majorFilter === entry.majorId ? 'border border-primary/25 bg-primary-subtle text-primary' : 'border border-hairline bg-card text-ink-muted hover:bg-canvas hover:text-ink'}`}>
-                      {entry.majorName ?? 'Chuyên ngành khác'} (còn thiếu {entry.remaining})
+                    <button
+                      key={entry.majorId}
+                      type="button"
+                      aria-pressed={majorFilter === entry.majorId}
+                      onClick={() => handleMajorFilterChange(entry.majorId)}
+                      className={`min-h-9 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${majorFilter === entry.majorId ? 'border border-primary/25 bg-primary-subtle text-primary' : 'border border-hairline bg-card text-ink-muted hover:bg-canvas hover:text-ink'}`}
+                    >
+                      {entry.majorName ?? 'Chuyên ngành khác'}
+                      {entry.remaining > 0 ? ` (còn thiếu ${entry.remaining})` : ' (đã đủ tối thiểu)'}
                     </button>
                   ))}
                 </div>
@@ -235,17 +250,17 @@ export function TeamInvitationsPanel({
                       <p className="p-4 text-center text-xs text-ink-muted">
                         {majorFilter == null
                           ? `Không tìm thấy sinh viên phù hợp với từ khóa "${candidateSearch.trim()}".`
-                          : 'Không có ứng viên ngành này trong trang hiện tại.'}
+                          : 'Không tìm thấy ứng viên phù hợp cho chuyên ngành đã chọn.'}
                       </p>
                     ) : visibleCandidates.map((candidate) => (
-                      <div key={candidate.userId} className="flex flex-wrap items-center justify-between gap-3 p-3.5 transition-colors hover:bg-canvas/60 sm:flex-nowrap">
+                      <div key={candidate.userId} className="flex flex-wrap items-center justify-between gap-3 p-3.5 transition-colors hover:bg-[var(--studio-surface-soft)]/70 sm:flex-nowrap">
                         <div className="flex min-w-0 items-center gap-3 text-xs">
                           <Avatar name={candidate.fullName} toneSeed={candidate.userId} size="sm" shape="circle" />
                           <div className="min-w-0 space-y-0.5">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <p className="truncate text-sm font-bold text-ink">{candidate.fullName}</p>
                               {candidate.studentCode && (
-                                <span className="rounded border border-hairline bg-canvas px-1.5 py-0.5 font-mono text-xs font-semibold text-ink-soft">
+                                <span className="ui-code-pill">
                                   {candidate.studentCode}
                                 </span>
                               )}
@@ -337,7 +352,7 @@ export function TeamInvitationsPanel({
                     const inviterName = inv.invitedByName || personName(inv.invitedBy)
 
                     return (
-                      <div key={inv.id} className="flex flex-wrap items-center justify-between gap-4 p-3.5 hover:bg-canvas sm:flex-nowrap">
+                      <div key={inv.id} className="flex flex-wrap items-center justify-between gap-4 p-3.5 transition-colors hover:bg-[var(--studio-surface-soft)]/70 sm:flex-nowrap">
                         <div className="flex min-w-0 items-center gap-3">
                           <Avatar name={targetUser} size="sm" />
                           <div className="min-w-0">
@@ -372,14 +387,14 @@ export function TeamInvitationsPanel({
                           </span>
 
                           {isLeader && inv.status === 'PENDING' && !rosterLocked && (
-                            <button
-                              type="button"
-                              disabled={isMutationPending('cancel', inv.id)}
+                            <IconActionButton
+                              icon="cancel"
+                              label="Hủy lời mời"
+                              tone="danger"
+                              size="sm"
+                              loading={isMutationPending('cancel', inv.id)}
                               onClick={() => handleCancel(inv.id)}
-                              className="min-h-11 rounded-lg px-3 py-1.5 text-xs font-semibold text-status-error-text transition-colors hover:bg-status-error-bg disabled:opacity-50"
-                            >
-                              {isMutationPending('cancel', inv.id) ? 'Đang hủy...' : 'Hủy lời mời'}
-                            </button>
+                            />
                           )}
                         </div>
                       </div>
@@ -455,7 +470,7 @@ export function TeamInvitationsPanel({
                   const inviterName = inv.invitedByName || personName(inv.invitedBy)
 
                   return (
-                    <div key={inv.id} className="flex flex-wrap items-center justify-between gap-4 p-4 hover:bg-canvas sm:flex-nowrap">
+                    <div key={inv.id} className="flex flex-wrap items-center justify-between gap-4 p-4 transition-colors hover:bg-[var(--studio-surface-soft)]/70 sm:flex-nowrap">
                       <div className="flex min-w-0 items-center gap-3">
                         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-xs font-bold text-primary">
                           <span className="material-symbols-outlined text-[20px]" aria-hidden="true">groups</span>

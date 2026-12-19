@@ -27,6 +27,10 @@ export interface Meeting {
    */
   meetingDeliveryMode?: import('./video/meeting-video.types').MeetingDeliveryMode
   videoChannel?: import('./video/meeting-video.types').MeetingVideoChannel
+  minutes?: string | null
+  decisions?: string | null
+  blockers?: string | null
+  recordingUrl?: string | null
 }
 export interface MeetingParticipant {
   id: number
@@ -66,6 +70,10 @@ export interface MeetingSchedule {
   /** Transitional optional fields: absent values preserve legacy Meeting API compatibility. */
   meetingDeliveryMode?: import('./video/meeting-video.types').MeetingDeliveryMode
   videoChannel?: import('./video/meeting-video.types').MeetingVideoChannel
+  minutes?: string | null
+  decisions?: string | null
+  blockers?: string | null
+  recordingUrl?: string | null
 }
 export interface CreateMeeting extends MeetingSchedule {
   participantUserIds: number[]
@@ -76,6 +84,10 @@ export interface CreateMeeting extends MeetingSchedule {
 export interface MeetingNotes {
   meetingNotes: string | null
   attendances: { userId: number; attendanceStatus: AttendanceStatus }[]
+  minutes?: string | null
+  decisions?: string | null
+  blockers?: string | null
+  recordingUrl?: string | null
 }
 export interface MeetingCandidate { userId: number; fullName: string; role: string }
 export interface MeetingDecision {

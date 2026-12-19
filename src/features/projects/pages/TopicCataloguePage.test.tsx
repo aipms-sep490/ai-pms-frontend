@@ -40,6 +40,8 @@ describe('TopicCataloguePage', () => {
   it('renders backend-scoped topic data, ignores URL scope, and does not treat compatibility advice as authority', () => {
     page()
     expect(screen.getByText(/Chuyên ngành của bạn: SE · Software Engineering/)).toBeTruthy(); expect(screen.getByText('AI topic')).toBeTruthy(); expect(screen.getByText(/chưa phù hợp với chuyên ngành/)).toBeTruthy()
+    expect(screen.queryByText(/Tham khảo các đề tài đã công bố/)).toBeNull()
+    expect(screen.getByText('Chi tiết')).toBeTruthy()
     expect(discovery.useTopicDiscovery.mock.calls[0][1]).toMatchObject({ academicSemesterId: 4, projectPeriodId: 9, status: 'PUBLISHED', page: 1, pageSize: 12 })
   })
 

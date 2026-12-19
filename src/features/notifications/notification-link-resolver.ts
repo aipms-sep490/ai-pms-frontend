@@ -1,8 +1,35 @@
 import { env } from '../../app/config/env'
 import type { NotificationItem } from './notifications-api'
 
-export interface NotificationLink { url: string; label: string }
-type Target = NotificationLink | ((id: number) => NotificationLink)
+export interface NotificationLink {
+  url: string
+  label: string
+  externalUrl?: string | null
+  externalLabel?: string | null
+}
+type Target = NotificationLink | ((id: number, entity: string) => NotificationLink)
+
+function safeInternalRoute(route: string | null | undefined): string | null {
+  if (!route?.startsWith('/') || route.startsWith('//')) return null
+  try {
+    const decoded = decodeURIComponent(route)
+    const hasControl = [...decoded].some(character => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)
+    if (decoded.startsWith('//') || decoded.includes('\\') || /\s/.test(decoded) || hasControl) return null
+    return new URL(route, 'https://ai-pms.invalid').origin === 'https://ai-pms.invalid' ? route : null
+  } catch {
+    return null
+  }
+}
+
+function safeExternalUrl(raw: string | null | undefined): string | null {
+  if (!raw?.trim()) return null
+  try {
+    const parsed = new URL(raw.trim())
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.toString() : null
+  } catch {
+    return null
+  }
+}
 const identities = { student: 'STUDENT', lecturer: 'LECTURER', department: 'DEPARTMENT_STAFF', admin: 'ADMIN' } as const
 type RecipientRole = keyof typeof identities
 const defaultPriority: readonly RecipientRole[] = ['student', 'lecturer', 'department', 'admin']
@@ -49,17 +76,67 @@ const meeting: Rule = { entities: ['MEETING'], targets: {
   student: id => ({ url: `/project/meetings/${id}`, label: 'Xem cuộc họp' }),
   lecturer: { url: '/calendar', label: 'Xem lịch họp được mời' },
 } }
-const meetingAction: Rule = { entities: ['MEETING_ACTION_ITEM'], targets: {
-  student: { url: '/project/meetings', label: 'Xem cuộc họp của đồ án hiện tại' }, lecturer: meeting.targets.lecturer,
+const meetingAction: Rule = { entities: ['MEETING_ACTION_ITEM', 'PROJECT_ACTION_ITEM'], targets: {
+  student: { url: '/project/meetings', label: 'Xem cuộc họp & đầu việc của đồ án' }, lecturer: meeting.targets.lecturer,
 } }
 const report: Rule = { entities: ['PROGRESS_REPORT'], targets: {
   student: id => ({ url: `/project/reports/${id}`, label: 'Xem báo cáo' }), lecturer: ownProjects,
 } }
-const finalSubmission: Rule = { entities: ['PROJECT'], targets: {
+const finalSubmission: Rule = { entities: ['PROJECT', 'FINAL_SUBMISSION'], targets: {
   student: { url: '/project/final-handover', label: 'Mở Bàn giao cuối — EduNext' },
-  lecturer: id => ({ url: `/supervisor/projects/${id}/final-submission`, label: 'Xem hồ sơ bàn giao cuối' }),
-  department: id => ({ url: `/department/projects/${id}/final-submission`, label: 'Xem hồ sơ bàn giao' }),
+  lecturer: (id, entity) => entity === 'PROJECT'
+    ? { url: `/supervisor/projects/${id}/final-submission`, label: 'Xem hồ sơ bàn giao cuối' }
+    : ownProjects,
+  department: (id, entity) => entity === 'PROJECT'
+    ? { url: `/department/projects/${id}/final-submission`, label: 'Xem hồ sơ bàn giao' }
+    : { url: '/department/portfolio', label: 'Xem danh mục đồ án của bộ môn' },
 } }
+const finalMentorReturned: Rule = { entities: ['PROJECT', 'FINAL_SUBMISSION'], targets: {
+  student: { url: '/project/final-handover', label: 'Chỉnh sửa hồ sơ bàn giao cuối' },
+  lecturer: (id, entity) => entity === 'PROJECT'
+    ? { url: `/supervisor/projects/${id}/final-submission`, label: 'Xem phản hồi Cố vấn chuyên ngành' }
+    : ownProjects,
+  department: (id, entity) => entity === 'PROJECT'
+    ? { url: `/department/projects/${id}/final-submission`, label: 'Xem hồ sơ bàn giao' }
+    : { url: '/department/portfolio', label: 'Xem danh mục đồ án của bộ môn' },
+} }
+const finalMentorApproved: Rule = { entities: ['PROJECT', 'FINAL_SUBMISSION'], targets: {
+  student: { url: '/project/final-handover', label: 'Xem tiến độ xác nhận bản cuối' },
+  lecturer: (id, entity) => entity === 'PROJECT'
+    ? { url: `/supervisor/projects/${id}/final-submission`, label: 'Mở xác nhận phiên bản cuối' }
+    : ownProjects,
+  department: (id, entity) => entity === 'PROJECT'
+    ? { url: `/department/projects/${id}/final-submission`, label: 'Xem hồ sơ bàn giao' }
+    : { url: '/department/portfolio', label: 'Xem danh mục đồ án của bộ môn' },
+} }
+const stageReviewSessionPublished: Rule = {
+  entities: ['PROJECT', 'PROJECT_GATE', 'STAGE_REVIEW_SESSION', 'PROJECT_GATE_REVIEW_SESSION'],
+  targets: {
+    student: { url: '/project/stages', label: 'Xem lịch Phiên đánh giá Chặng' },
+    lecturer: { url: '/lecturer/stage-reviews', label: 'Mở lịch Phản biện Chặng' },
+    department: { url: '/department/stage-reviews', label: 'Quản lý Phiên đánh giá Chặng' },
+  },
+}
+const teamLeaderTransferred: Rule = {
+  entities: ['PROJECT', 'TEAM', 'TEAM_LEADER_CHANGE_REQUEST'],
+  targets: {
+    student: { url: '/team', label: 'Xem cơ cấu & Trưởng nhóm mới' },
+    lecturer: ownProjects,
+    department: { url: '/department/portfolio', label: 'Xem danh mục đồ án của bộ môn' },
+  },
+}
+const peerVoting: Rule = {
+  entities: ['PROJECT', 'PEER_EVALUATION_ROUND', 'PEER_VOTING_ROUND', 'PEER_EVALUATION'],
+  targets: {
+    student: { url: '/project/peer-contribution', label: 'Mở Đánh giá chéo nội bộ' },
+    lecturer: (id, entity) => entity === 'PROJECT'
+      ? { url: `/supervisor/projects/${id}/peer-contribution`, label: 'Xem kết quả Đánh giá chéo' }
+      : ownProjects,
+    department: (id, entity) => entity === 'PROJECT'
+      ? { url: `/department/projects/${id}/peer-contribution`, label: 'Xem Đánh giá chéo đồ án' }
+      : { url: '/department/portfolio', label: 'Xem danh mục đồ án của bộ môn' },
+  },
+}
 const result: Rule = { entities: ['PROJECT', 'STUDENT_RESULT'], targets: {
   student: { url: '/project/result', label: 'Xem kết quả đồ án hiện tại' },
 } }
@@ -195,14 +272,14 @@ const rubricApprovalRequested: Rule = {
   },
 }
 const profileVerification: Rule = {
-  entities: ['USER', 'ACADEMIC_PROFILE', 'STUDENT_QUALIFICATION'],
+  entities: ['USER', 'ACADEMIC_PROFILE', 'STUDENT_QUALIFICATION', 'DEPARTMENT'],
   targets: {
     student: { url: '/profile', label: 'Xem hồ sơ học vụ cá nhân' },
     department: { url: '/academic/profile-verifications', label: 'Mở xác minh hồ sơ sinh viên' },
   },
 }
 const studentQualificationVerified: Rule = {
-  entities: ['USER', 'STUDENT_QUALIFICATION', 'ACADEMIC_PROFILE'],
+  entities: ['USER', 'STUDENT_QUALIFICATION', 'ACADEMIC_PROFILE', 'DEPARTMENT'],
   targets: {
     student: { url: '/project/home', label: 'Xem lộ trình đăng ký đồ án' },
     department: { url: '/department/students', label: 'Xem điều kiện sinh viên' },
@@ -304,6 +381,24 @@ const rules: Record<string, Rule | null> = {
   STUDENT_QUALIFICATION_VERIFIED: studentQualificationVerified,
   STUDENT_ACCOUNTS_IMPORTED_PENDING_VERIFICATION: profileVerification,
   ACTION_ITEM_ASSIGNED: meetingAction,
+  PROJECT_ACTION_ITEM_CREATED: meetingAction,
+  PROJECT_ACTION_ITEM_UPDATED: meetingAction,
+  PROJECT_ACTION_ITEM_STATUS_CHANGED: meetingAction,
+  // V5.2 workflow & Box Voting notifications
+  EDUNEXT_SUBMISSION_REMINDER: finalSubmission,
+  STAGE_REVIEW_SESSION_PUBLISHED: stageReviewSessionPublished,
+  FINAL_MENTOR_RETURNED: finalMentorReturned,
+  FINAL_MENTOR_APPROVED: finalMentorApproved,
+  TASK_READY_FOR_REVIEW: task,
+  TASK_APPROVED: task,
+  TASK_APPROVED_DONE: task,
+  TASK_RETURNED: task,
+  TASK_RETURNED_FOR_REVISION: task,
+  TASK_HANDOFF_NUDGE: task,
+  TEAM_LEADER_TRANSFERRED_ON_WITHDRAWAL: teamLeaderTransferred,
+  PEER_VOTING_OPENED: peerVoting,
+  PEER_VOTING_COMPLETED: peerVoting,
+  PEER_VOTING_OVERRIDE_CLOSED: peerVoting,
   // V5.3 Seamless Execution notifications
   DOCUMENT_ANNOTATIONS_PUBLISHED: documentAnnotation,
   DOCUMENT_ANNOTATION_VERIFIED: documentAnnotation,
@@ -315,7 +410,9 @@ const rules: Record<string, Rule | null> = {
   WEEKLY_FOCUS_PINNED_BY_SUPERVISOR: weeklyFocusPinned,
 }
 
-export function resolveNotificationLink(
+export const REGISTERED_NOTIFICATION_LINK_TYPES = Object.keys(rules) as readonly string[]
+
+function resolveFallbackLink(
   item: Pick<NotificationItem, 'notificationType' | 'relatedEntityId' | 'relatedEntityType'>,
   roles: readonly string[],
 ): NotificationLink | null {
@@ -335,7 +432,99 @@ export function resolveNotificationLink(
   for (const role of rule.rolePriority ?? defaultPriority) {
     if (!mine.has(identities[role])) continue
     const target = rule.targets[role]
-    if (target) return typeof target === 'function' ? target(id!) : target
+    if (target) return typeof target === 'function' ? target(id!, entity) : target
   }
   return null
+}
+
+function matchesActiveRoutePattern(pathname: string, roles: readonly string[]): boolean {
+  const mine = new Set(roles.map(role => role.toUpperCase()))
+  const hasAi = env.aiAdvisoryEnabled || env.aiProgressRiskEnabled
+
+  if (
+    pathname === '/profile' || pathname === '/profile/security' ||
+    pathname === '/notifications' || pathname === '/calendar' ||
+    pathname === '/messages' || /^\/messages\/[^/]+$/.test(pathname) ||
+    (pathname === '/academic/assistant' && env.academicAiAssistantEnabled)
+  ) {
+    return mine.size > 0
+  }
+  if (pathname === '/admin/ai-telemetry') {
+    return mine.has('ADMIN') || mine.has('DEPARTMENT_STAFF')
+  }
+  if (pathname.startsWith('/admin/')) {
+    return mine.has('ADMIN') && /^\/admin\/(?:users|organization|semesters|audit-security|access|access\/rbac|access\/users\/\d+|portfolio)$/.test(pathname)
+  }
+  if (
+    pathname === '/lecturer/stage-reviews' ||
+    pathname === '/review/gate-assignments' ||
+    /^\/review\/projects\/\d+\/meetings\/\d+(?:\/video)?$/.test(pathname)
+  ) {
+    return mine.has('LECTURER') || mine.has('DEPARTMENT_STAFF')
+  }
+  if (pathname.startsWith('/department/') || pathname === '/academic' || pathname.startsWith('/academic/')) {
+    if (!mine.has('DEPARTMENT_STAFF')) return false
+    return (
+      /^\/department\/(?:control-tower|student-operations|student-qualifications|academic-setup|stage-reviews|council-proposals|workspace|pre-semester-setup|blueprints|portfolio|supervisors(?:\/\d+)?|students(?:\/\d+)?|topics(?:\/\d+)?|documents|milestone-templates)$/.test(pathname) ||
+      /^\/department\/projects\/(?:progress-matrix|archived|review(?:\/\d+)?)$/.test(pathname) ||
+      /^\/department\/projects\/\d+\/(?:result|governance|final-requirements|final-submission|review-gates|files|contributions|peer-contribution|archive-view)$/.test(pathname) ||
+      (hasAi && /^\/department\/projects\/\d+\/risk$/.test(pathname)) ||
+      /^\/academic(?:\/(?:governance|profile-verifications|review-gates|rubrics))?$/.test(pathname) ||
+      (env.academicAiAssistantEnabled && pathname === '/academic/knowledge') ||
+      /^\/academic\/project-periods\/\d+\/(?:review-gates|policy|room-planner)$/.test(pathname)
+    )
+  }
+  if (pathname.startsWith('/supervisor/') || pathname.startsWith('/mentor/') || pathname.startsWith('/lecturer/')) {
+    if (!mine.has('LECTURER')) return false
+    return (
+      /^\/lecturer\/(?:inbox|projects|availability|topics(?:\/\d+)?)$/.test(pathname) ||
+      /^\/supervisor\/(?:dashboard|workspace|profile)$/.test(pathname) ||
+      pathname === '/mentor/workspace' ||
+      /^\/supervisor\/projects\/\d+\/(?:workspace|progress|milestones(?:\/\d+)?|tasks(?:\/\d+)?|gantt|reports(?:\/\d+)?|meetings(?:\/new|\/\d+(?:\/video)?)?|deliverables|files|evidence|contributions|peer-contribution|final-submission|result|archive-view|review-gates)$/.test(pathname) ||
+      (hasAi && /^\/supervisor\/projects\/\d+\/ai$/.test(pathname)) ||
+      /^\/mentor\/projects\/\d+\/majors\/\d+\/(?:workspace|tasks(?:\/\d+)?|milestones(?:\/\d+)?|gantt|deliverables|files|contributions|peer-contribution|reports(?:\/\d+)?|meetings(?:\/\d+(?:\/video)?)?|evidence|review-gates|final-submission)$/.test(pathname)
+    )
+  }
+  if (pathname.startsWith('/project/') || pathname === '/projects/lifecycle' || pathname === '/team' || pathname === '/team/create' || pathname === '/topics') {
+    if (!mine.has('STUDENT')) return false
+    if (pathname === '/project/agreement') return env.workingAgreementEnabled
+    if (pathname === '/project/ai') return hasAi
+    return (
+      pathname === '/projects/lifecycle' ||
+      pathname === '/team' ||
+      pathname === '/team/create' ||
+      pathname === '/topics' ||
+      /^\/project\/(?:home|stages|rubrics|peer-contribution|final-handover|result|overview|timeline|review-gates|peer-evaluation|final-submission|workspace|milestones(?:\/\d+)?|tasks(?:\/\d+)?|gantt|reports(?:\/new|\/\d+)?|meetings(?:\/new|\/\d+(?:\/video)?)?|deliverables|files|evidence|contributions|templates|periods|source|register|edit|status|supervisor|archive-view)$/.test(pathname)
+    )
+  }
+  return false
+}
+
+function isRouteAllowedForRecipient(route: string, roles: readonly string[]): boolean {
+  const pathname = route.split(/[?#]/)[0]
+  return matchesActiveRoutePattern(pathname, roles)
+}
+
+export function resolveNotificationLink(
+  item: Pick<NotificationItem, 'notificationType' | 'relatedEntityId' | 'relatedEntityType' | 'target'>,
+  roles: readonly string[],
+): NotificationLink | null {
+  const knownRule = Object.hasOwn(rules, item.notificationType) ? rules[item.notificationType] : null
+  if (knownRule?.feature && !env[knownRule.feature]) return null
+
+  const externalUrl = safeExternalUrl(item.target?.externalUrl)
+  const externalLabel = externalUrl ? (item.target?.externalLabel?.trim() || 'Mở cổng ngoài') : null
+  const serverRoute = safeInternalRoute(item.target?.route)
+
+  if (serverRoute && isRouteAllowedForRecipient(serverRoute, roles)) {
+    const fallback = resolveFallbackLink(item, roles)
+    const label = item.target?.label?.trim() || fallback?.label || 'Mở hồ sơ liên quan'
+    return externalUrl
+      ? { url: serverRoute, label, externalUrl, externalLabel }
+      : { url: serverRoute, label }
+  }
+
+  const resolved = resolveFallbackLink(item, roles)
+  if (!resolved) return null
+  return externalUrl ? { ...resolved, externalUrl, externalLabel } : resolved
 }

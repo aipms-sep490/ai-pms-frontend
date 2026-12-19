@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
+import { InstantTooltip } from '../../../components/ui/InstantTooltip'
 import { Modal } from '../../../components/ui/Modal'
 import { dateTimeLabel } from '../../execution/execution-utils'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
@@ -54,7 +55,45 @@ function getSafeExternalUrl(raw: string): string | null {
   }
 }
 
+function activityHeatClasses(count: number | null, maxCount: number): { cell: string; label: string; value: string } {
+  if (count === null) {
+    return {
+      cell: 'border-dashed border-hairline bg-canvas text-ink-muted',
+      label: 'text-ink-muted',
+      value: 'font-medium text-ink-muted',
+    }
+  }
+  if (count <= 0) {
+    return {
+      cell: 'border-hairline bg-canvas text-ink-muted',
+      label: 'text-ink-muted',
+      value: 'font-medium text-ink-muted',
+    }
+  }
+  const ratio = maxCount > 0 ? count / maxCount : 0
+  if (ratio >= 0.75) {
+    return {
+      cell: 'border-primary bg-primary text-white',
+      label: 'text-white',
+      value: 'font-bold text-white',
+    }
+  }
+  if (ratio >= 0.4) {
+    return {
+      cell: 'border-status-success-border bg-status-success-bg text-status-success-text',
+      label: 'text-status-success-text',
+      value: 'font-bold text-status-success-text',
+    }
+  }
+  return {
+    cell: 'border-primary/25 bg-primary-subtle text-primary',
+    label: 'text-primary',
+    value: 'font-semibold text-primary',
+  }
+}
+
 export function ProjectHubPanel({
+  sections,
   pinnedResources,
   anchoredComments,
   heatmap,
@@ -66,6 +105,7 @@ export function ProjectHubPanel({
   pinnedError,
   commentsError,
   heatmapError,
+  heatmapLoading = false,
   pulseError,
   onRetryPinned,
   onRetryComments,
@@ -86,6 +126,7 @@ export function ProjectHubPanel({
   onPromoteMessageToTask,
   onPromoteMessageToDecision,
 }: {
+  sections?: readonly ('pulse' | 'pins' | 'comments' | 'channel' | 'heatmap')[]
   pinnedResources: PinnedResource[]
   anchoredComments: AnchoredComment[]
   heatmap?: InternalContributionHeatmap | null
@@ -97,6 +138,7 @@ export function ProjectHubPanel({
   pinnedError?: string | null
   commentsError?: string | null
   heatmapError?: string | null
+  heatmapLoading?: boolean
   pulseError?: string | null
   onRetryPinned?: () => void
   onRetryComments?: () => void
@@ -125,11 +167,37 @@ export function ProjectHubPanel({
   const [commentContent, setCommentContent] = useState('')
   const [channelInput, setChannelInput] = useState('')
   const [deletePinTarget, setDeletePinTarget] = useState<PinnedResource | null>(null)
+  const [expandedMemberId, setExpandedMemberId] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [actionNotice, setActionNotice] = useState<string | null>(null)
 
-  const openCriticalCount = anchoredComments.filter(c => c.severity === 'CRITICAL' && c.status === 'OPEN').length
+  useEffect(() => {
+    if (expandedMemberId === null) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setExpandedMemberId(null)
+    }
+    const onPointerDown = (event: MouseEvent) => {
+      if (!(event.target as HTMLElement | null)?.closest('[data-member-name-disclosure]')) {
+        setExpandedMemberId(null)
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    document.addEventListener('mousedown', onPointerDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('mousedown', onPointerDown)
+    }
+  }, [expandedMemberId])
+
+  const showPulse = !sections || sections.includes('pulse')
+  const showPins = !sections || sections.includes('pins')
+  const showComments = !sections || sections.includes('comments')
+  const showChannel = !sections || sections.includes('channel')
+  const showHeatmap = !sections || sections.includes('heatmap')
+  const isHeatmapOnly = Boolean(sections && sections.length === 1 && sections[0] === 'heatmap')
+  const safeComments = Array.isArray(anchoredComments) ? anchoredComments : []
+  const openCriticalCount = safeComments.filter(c => c.severity === 'CRITICAL' && c.status === 'OPEN').length
   const pulseStyle = healthPulse ? PULSE_BADGE[healthPulse.status] : null
 
   async function handlePin() {
@@ -200,8 +268,15 @@ export function ProjectHubPanel({
     } finally { setBusy(false) }
   }
 
+  if (isHeatmapOnly && !heatmap && !heatmapError && !heatmapLoading && !actionError && !actionNotice && !allWidgetsFailed) {
+    return null
+  }
+
   return (
-    <section className="space-y-4 rounded-xl border border-hairline bg-card p-4" aria-label="Trung tâm phối hợp đồ án">
+    <section
+      className={isHeatmapOnly ? 'ui-tactile-card overflow-hidden' : 'space-y-4 rounded-xl border border-hairline bg-card p-4'}
+      aria-label={isHeatmapOnly ? 'Hoạt động nhóm theo tuần' : 'Trung tâm phối hợp đồ án'}
+    >
       {actionError && (
         <div role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg px-3 py-2 text-xs font-medium text-status-error-text">
           {actionError}
@@ -226,7 +301,7 @@ export function ProjectHubPanel({
         </div>
       )}
 
-      {healthPulse && pulseStyle ? (
+      {showPulse && (healthPulse && pulseStyle ? (
         <div className={`rounded-lg border p-3 ${pulseStyle.cls}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <strong className="inline-flex items-center gap-2 text-sm">
@@ -248,10 +323,10 @@ export function ProjectHubPanel({
             </button>
           )}
         </div>
-      ) : null}
+      ) : null)}
 
       {/* 1. Pinned Resources */}
-      <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
+      {showPins && <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
         <h3 className="text-xs font-bold text-ink">Tài liệu tham chiếu</h3>
         {pinnedError ? (
           <div className="flex items-center justify-between gap-2 rounded border border-status-warning-border bg-status-warning-bg px-2.5 py-2 text-xs text-status-warning-text">
@@ -320,15 +395,15 @@ export function ProjectHubPanel({
             <button type="button" disabled={busy || !title.trim() || !url.trim()} className="min-h-11 rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50" onClick={() => void handlePin()}>Ghim tài nguyên</button>
           </div>
         )}
-      </div>
+      </div>}
 
       {/* 2. Anchored Comments (with G1/G2/G3 switcher + create form + ACL-safe resolve) */}
-      <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
+      {showComments && <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-xs font-bold text-ink">Nhận xét ghim theo tiêu chí</h3>
             {onGateCodeChange && (
-              <div className="inline-flex rounded-md border border-hairline bg-card p-0.5 text-xs" role="group" aria-label="Chọn cổng góp ý">
+              <div className="inline-flex rounded-md border border-hairline bg-card p-0.5 text-xs" role="group" aria-label="Chọn Chặng góp ý">
                 {(['G1', 'G2', 'G3'] as const).map(code => (
                   <button
                     key={code}
@@ -345,7 +420,7 @@ export function ProjectHubPanel({
           </div>
           {openCriticalCount > 0 && (
             <span className="rounded border border-status-error-border bg-status-error-bg px-2 py-0.5 text-xs font-semibold text-status-error-text">
-              {openCriticalCount} góp ý nghiêm trọng chưa giải quyết (chặn nộp cổng)
+              {openCriticalCount} góp ý nghiêm trọng chưa giải quyết (chặn nộp Chặng)
             </span>
           )}
         </div>
@@ -357,7 +432,7 @@ export function ProjectHubPanel({
           </div>
         ) : anchoredComments.length === 0 ? (
           <p className="rounded border border-dashed border-hairline bg-card px-3 py-2.5 text-xs text-ink-muted">
-            Chưa có nhận xét ghim nào cho cổng {gateCode}.
+            Chưa có nhận xét ghim nào cho Chặng {gateCode}.
           </p>
         ) : (
           <ul className="space-y-1.5 text-xs">
@@ -377,7 +452,7 @@ export function ProjectHubPanel({
                     </button>
                   ) : comment.status === 'OPEN' && studentBlockedFromCritical ? (
                     <span className="rounded border border-status-warning-border bg-status-warning-bg px-2 py-1 text-xs font-semibold text-status-warning-text">
-                      Chờ GVHD / Phản biện xác nhận
+                      Chờ GVHD / Thẩm định xác nhận
                     </span>
                   ) : (
                     <span className="text-xs font-semibold text-status-success-text">{COMMENT_STATUS_LABELS[comment.status] ?? comment.status}</span>
@@ -389,45 +464,49 @@ export function ProjectHubPanel({
         )}
 
         {onCreateAnchoredComment && (
-          <div className="grid gap-2 pt-1 sm:grid-cols-12">
-            <input
-              aria-label="Vị trí neo góp ý"
-              className="sm:col-span-3 min-h-11 rounded border border-hairline bg-card px-2 text-xs text-ink"
-              placeholder="VD: Trang 12 / Mục 3.2"
-              value={anchorRef}
-              onChange={e => setAnchorRef(e.target.value)}
-            />
-            <select
-              aria-label="Mức độ góp ý"
-              className="sm:col-span-2 min-h-11 rounded border border-hairline bg-card px-2 text-xs text-ink"
-              value={commentSeverity}
-              onChange={e => setCommentSeverity(e.target.value as typeof commentSeverity)}
-            >
-              <option value="INFO">Thông tin</option>
-              <option value="WARNING">Cần lưu ý</option>
-              {!isStudent && <option value="CRITICAL">Nghiêm trọng (chặn cổng)</option>}
-            </select>
-            <input
-              aria-label="Nội dung góp ý neo"
-              className="sm:col-span-5 min-h-11 rounded border border-hairline bg-card px-2 text-xs text-ink"
-              placeholder="Nhập góp ý gắn với vị trí tài liệu…"
-              value={commentContent}
-              onChange={e => setCommentContent(e.target.value)}
-            />
-            <button
-              type="button"
-              disabled={busy || !anchorRef.trim() || !commentContent.trim()}
-              onClick={() => void handleCreateComment()}
-              className="sm:col-span-2 min-h-11 rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
-            >
-              Gửi góp ý
-            </button>
+          <div className="space-y-2 pt-1">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <input
+                aria-label="Vị trí neo góp ý"
+                className="min-h-10 min-w-0 w-full rounded-lg border border-hairline bg-card px-2.5 text-xs text-ink"
+                placeholder="VD: Trang 12 / Mục 3.2"
+                value={anchorRef}
+                onChange={e => setAnchorRef(e.target.value)}
+              />
+              <select
+                aria-label="Mức độ góp ý"
+                className="min-h-10 min-w-0 w-full rounded-lg border border-hairline bg-card px-2.5 text-xs text-ink"
+                value={commentSeverity}
+                onChange={e => setCommentSeverity(e.target.value as typeof commentSeverity)}
+              >
+                <option value="INFO">Thông tin</option>
+                <option value="WARNING">Cần lưu ý</option>
+                {!isStudent && <option value="CRITICAL">Nghiêm trọng (chặn Chặng)</option>}
+              </select>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                aria-label="Nội dung góp ý neo"
+                className="min-h-10 min-w-0 flex-1 rounded-lg border border-hairline bg-card px-2.5 text-xs text-ink"
+                placeholder="Nhập góp ý gắn với vị trí tài liệu…"
+                value={commentContent}
+                onChange={e => setCommentContent(e.target.value)}
+              />
+              <button
+                type="button"
+                disabled={busy || !anchorRef.trim() || !commentContent.trim()}
+                onClick={() => void handleCreateComment()}
+                className="min-h-10 shrink-0 whitespace-nowrap rounded-lg bg-primary px-3.5 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
+              >
+                Gửi góp ý
+              </button>
+            </div>
           </div>
         )}
-      </div>
+      </div>}
 
       {/* 3. 3-Channel Context Chat + Convert to Task/Decision */}
-      {onSelectChannelScope && activeChannelScope && (
+      {showChannel && onSelectChannelScope && activeChannelScope && (
         <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-bold text-ink">Trao đổi theo ngữ cảnh</h3>
@@ -540,44 +619,143 @@ export function ProjectHubPanel({
         </div>
       )}
 
-      {/* 4. Internal Contribution Heatmap (Fault-Isolated!) */}
-      {(heatmap || heatmapError) && (
-        <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold text-ink">
-              Bản đồ hoạt động nội bộ {heatmap ? `(${heatmap.weeks} tuần)` : ''}
-            </h3>
+      {/* 4. Weekly Team Activity Matrix (Full-width row per member — zero odd-member orphan void) */}
+      {showHeatmap && (heatmap || heatmapError || heatmapLoading) && (
+        <div className={isHeatmapOnly ? '' : 'space-y-3 rounded-xl border border-hairline bg-canvas p-4'}>
+          <div className={isHeatmapOnly ? 'ui-sheet__bar' : 'flex flex-wrap items-center justify-between gap-2'}>
+            <div className="min-w-0">
+              <h3 className={isHeatmapOnly ? 'ui-sheet__title' : 'text-sm font-bold text-ink'}>
+                {heatmap ? `Hoạt động nhóm ${heatmap.weeks} tuần gần nhất` : 'Hoạt động nhóm gần đây'}
+              </h3>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                Tổng hợp thao tác công việc, báo cáo, tệp và cuộc họp của từng thành viên theo từng tuần để theo dõi nhịp độ phối hợp.
+              </p>
+            </div>
             {heatmap && heatmap.silentMemberIds.length > 0 && (
-              <span className="rounded border border-status-warning-border bg-status-warning-bg px-2 py-0.5 text-xs font-semibold text-status-warning-text">
+              <span className="shrink-0 rounded-full border border-status-warning-border bg-status-warning-bg px-2.5 py-0.5 text-xs font-semibold text-status-warning-text">
                 {heatmap.silentMemberIds.length} thành viên chưa có hoạt động &gt; 10 ngày
               </span>
             )}
           </div>
-          {heatmapError ? (
-            <div className="flex items-center justify-between gap-2 rounded border border-status-warning-border bg-status-warning-bg px-2.5 py-2 text-xs text-status-warning-text">
-              <span>{heatmapError}</span>
-              {onRetryHeatmap && <button type="button" onClick={onRetryHeatmap} className="min-h-11 px-2 font-semibold underline">Thử lại</button>}
+          {heatmapLoading && !heatmap ? (
+            <div className={isHeatmapOnly ? 'ui-sheet__body' : ''}>
+              <div
+                role="status"
+                aria-busy="true"
+                className="flex items-center gap-2 rounded-lg border border-hairline bg-canvas px-3.5 py-4 text-xs font-medium text-ink-muted"
+              >
+                <span className="h-3.5 w-3.5 motion-safe:animate-spin rounded-full border-2 border-primary border-t-transparent" aria-hidden="true" />
+                <span>Đang tải hoạt động nhóm gần đây…</span>
+              </div>
             </div>
-          ) : heatmap ? (
-            <div className="space-y-1.5">
-              {heatmap.members.map(member => (
-                <div key={member.userId} className="flex flex-wrap items-center justify-between gap-2 rounded bg-card px-2.5 py-2 text-xs">
-                  <div>
-                    <strong className="text-ink">{member.fullName}</strong>
-                    {member.isSilentMember && <span className="ml-2 font-semibold text-status-warning-text">Cần hỗ trợ — chưa có hoạt động &gt; 10 ngày</span>}
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    {member.weeklyCounts.map((count, idx) => (
-                      <span key={idx} className="rounded border border-hairline bg-canvas px-2 py-0.5 text-xs text-ink">
-                        Tuần {idx + 1}: {count}
-                      </span>
-                    ))}
-                    <strong className="ml-1 text-ink">Tổng: {member.totalActions}</strong>
-                  </div>
+          ) : heatmapError ? (
+            <div className={isHeatmapOnly ? 'ui-sheet__body' : ''}>
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-status-warning-border bg-status-warning-bg px-3 py-2 text-xs text-status-warning-text">
+                <span>{heatmapError}</span>
+                {onRetryHeatmap && <button type="button" onClick={onRetryHeatmap} className="min-h-11 px-2 font-semibold underline">Thử lại</button>}
+              </div>
+            </div>
+          ) : heatmap ? (() => {
+            const weekCount = Math.max(1, heatmap.weeks || heatmap.members[0]?.weeklyCounts.length || 4)
+            const maxWeeklyCount = Math.max(0, ...heatmap.members.flatMap(member => member.weeklyCounts.filter((v): v is number => typeof v === 'number' && Number.isFinite(v))))
+            const matrixGridCols = `minmax(248px, 1.9fr) repeat(${weekCount}, minmax(48px, 1fr)) 124px`
+
+            if (heatmap.members.length === 0) {
+              return (
+                <div className={isHeatmapOnly ? 'ui-sheet__body' : ''}>
+                  <p className="rounded-lg border border-dashed border-hairline bg-card px-4 py-6 text-center text-xs text-ink-muted">
+                    Chưa có dữ liệu hoạt động thành viên trong {weekCount} tuần gần nhất.
+                  </p>
                 </div>
-              ))}
-            </div>
-          ) : null}
+              )
+            }
+
+            return (
+              <div className={isHeatmapOnly ? '@container overflow-x-auto' : '@container overflow-x-auto rounded-[14px] border border-[var(--studio-border)] bg-card'}>
+                <div
+                  className="hidden items-center gap-2 border-b border-[var(--studio-border)] bg-[var(--studio-surface-soft)] px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-ink-muted @[600px]:grid"
+                  style={{ gridTemplateColumns: matrixGridCols }}
+                  aria-hidden="true"
+                >
+                  <span>Thành viên</span>
+                  {Array.from({ length: weekCount }, (_, idx) => (
+                    <span key={idx} className="text-center whitespace-nowrap">Tuần {idx + 1}</span>
+                  ))}
+                  <span className="text-right whitespace-nowrap">Tổng hoạt động</span>
+                </div>
+                <ul className="divide-y divide-[var(--studio-border)]" aria-label={`Hoạt động thành viên trong ${weekCount} tuần gần nhất`}>
+                  {heatmap.members.map(member => (
+                    <li
+                      key={member.userId}
+                      className="grid min-h-[54px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 bg-card px-4 py-3 transition-colors hover:bg-[var(--studio-surface-soft)] @[600px]:gap-x-2 @[600px]:gap-y-0 @[600px]:[grid-template-columns:var(--hub-matrix-cols)]"
+                      style={{ '--hub-matrix-cols': matrixGridCols } as CSSProperties}
+                    >
+                      <div className="col-start-1 row-start-1 min-w-0">
+                        <div className="relative flex min-w-0 flex-col items-start gap-1.5" data-member-name-disclosure>
+                          <InstantTooltip content={member.fullName}>
+                            <button
+                              type="button"
+                              className="block max-w-full truncate rounded text-left text-sm font-bold leading-snug text-ink hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                              aria-expanded={expandedMemberId === member.userId}
+                              onClick={() => setExpandedMemberId(prev => (prev === member.userId ? null : member.userId))}
+                            >
+                              {member.fullName}
+                            </button>
+                          </InstantTooltip>
+                          {member.isSilentMember && (
+                            <span
+                              className="inline-flex max-w-full items-center gap-1 rounded-full border border-status-warning-border bg-status-warning-bg px-2 py-0.5 text-xs font-semibold text-status-warning-text"
+                              title="Cần hỗ trợ — chưa có hoạt động > 10 ngày"
+                            >
+                              <span className="material-symbols-outlined shrink-0 text-[13px]" aria-hidden="true">schedule</span>
+                              <span className="truncate">Cần hỗ trợ — chưa có hoạt động &gt; 10 ngày</span>
+                            </span>
+                          )}
+                          {expandedMemberId === member.userId && (
+                            <div
+                              role="status"
+                              className="absolute left-0 top-full z-20 mt-1 max-w-full rounded-lg border border-[var(--studio-border-strong)] bg-card px-3 py-1.5 text-xs font-semibold text-ink shadow-md break-words"
+                            >
+                              {member.fullName}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <div
+                        className="col-span-2 row-start-2 grid gap-1.5 @[600px]:contents"
+                        style={{ gridTemplateColumns: `repeat(${weekCount}, minmax(0, 1fr))` }}
+                      >
+                        {Array.from({ length: weekCount }, (_, idx) => {
+                          const raw = idx < member.weeklyCounts.length ? member.weeklyCounts[idx] : null
+                          const count = typeof raw === 'number' && Number.isFinite(raw) ? raw : null
+                          const heat = activityHeatClasses(count, maxWeeklyCount)
+                          return (
+                            <div
+                              key={idx}
+                              className={`flex min-h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-2 py-1 text-center font-mono text-xs tabular-nums ${heat.cell}`}
+                              title={count === null ? `Tuần ${idx + 1}: Chưa có dữ liệu` : `Tuần ${idx + 1}: ${count} hoạt động`}
+                            >
+                              <span className={`@[600px]:hidden ${heat.label}`} aria-hidden="true">T{idx + 1}</span>
+                              <span className="sr-only">Tuần {idx + 1}: </span>
+                              <strong className={heat.value}>{count === null ? '—' : count}</strong>
+                              <span className="sr-only">{count === null ? ' chưa có dữ liệu' : ' hoạt động'}</span>
+                            </div>
+                          )
+                        })}
+                      </div>
+
+                      <div className="col-start-2 row-start-1 justify-self-end @[600px]:col-start-auto @[600px]:row-start-auto">
+                        <span className="inline-flex shrink-0 whitespace-nowrap rounded-full border border-primary/25 bg-primary-subtle px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-primary">
+                          {member.totalActions} hoạt động
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
+          })() : null}
         </div>
       )}
 

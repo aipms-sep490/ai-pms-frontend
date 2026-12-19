@@ -16,7 +16,9 @@ export interface SupervisorProjectSummary {
   reports: SupervisorProjectResource<{ count: number }>
 }
 
-const loading: SupervisorProjectSummary = {
+const SUMMARY_ELIGIBLE_STATUSES = new Set(['ACTIVE', 'FINALSUBMISSION', 'COMPLETED', 'ARCHIVED'])
+
+const loadingSummary: SupervisorProjectSummary = {
   progress: { state: 'loading' },
   attention: { state: 'loading' },
   meetings: { state: 'loading' },
@@ -45,19 +47,28 @@ async function loadScheduledMeetings(projectId: number, from: string) {
 }
 
 /**
- * A read-only, independently recoverable summary. Values are rendered only
+ * A read-only, independently recoverable summary for ACTIVE, FINAL_SUBMISSION,
+ * COMPLETED, and ARCHIVED primary-supervised projects. Values are rendered only
  * after their own Backend response succeeds; no client-side health is inferred.
  */
 export function useSupervisorProjectSummaries(assignments: SupervisorAssignmentDto[], projects: Record<number, ProjectDto>) {
-  const activePrimaryIds = useMemo(() => assignments
-    .filter(assignment => assignment.isPrimary && !assignment.endedAt && projects[assignment.projectId]?.status.replaceAll('_', '').toUpperCase() === 'ACTIVE')
-    .map(assignment => assignment.projectId), [assignments, projects])
+  const eligiblePrimaryIds = useMemo(() => {
+    const ids = assignments
+      .filter((assignment) => {
+        if (!assignment.isPrimary || assignment.endedAt) return false
+        const normalized = projects[assignment.projectId]?.status?.replaceAll('_', '').toUpperCase() ?? ''
+        return SUMMARY_ELIGIBLE_STATUSES.has(normalized)
+      })
+      .map((assignment) => assignment.projectId)
+    return [...new Set(ids)]
+  }, [assignments, projects])
+
   const [summaries, setSummaries] = useState<Record<number, SupervisorProjectSummary>>({})
 
   useEffect(() => {
     let current = true
-    setSummaries(Object.fromEntries(activePrimaryIds.map(id => [id, loading])))
-    for (const projectId of activePrimaryIds) {
+    setSummaries(Object.fromEntries(eligiblePrimaryIds.map((id) => [id, loadingSummary])))
+    for (const projectId of eligiblePrimaryIds) {
       const now = new Date().toISOString()
       void Promise.allSettled([
         services.task.getProjectProgressSummary(projectId),
@@ -66,7 +77,7 @@ export function useSupervisorProjectSummaries(assignments: SupervisorAssignmentD
         getProgressReports(projectId, { page: 1, pageSize: 1 }),
       ]).then(([progress, attention, meetings, reports]) => {
         if (!current) return
-        setSummaries(previous => ({
+        setSummaries((previous) => ({
           ...previous,
           [projectId]: {
             progress: progress.status === 'fulfilled'
@@ -86,7 +97,7 @@ export function useSupervisorProjectSummaries(assignments: SupervisorAssignmentD
       })
     }
     return () => { current = false }
-  }, [activePrimaryIds])
+  }, [eligiblePrimaryIds])
 
   return summaries
 }

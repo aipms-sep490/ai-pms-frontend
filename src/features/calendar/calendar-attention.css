@@ -179,31 +179,42 @@
 }
 
 .calendar-segmented {
-  display: flex;
-  border: 1px solid var(--color-line-strong);
-  border-radius: 0.55rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 10px;
   padding: 3px;
   background: var(--color-card);
 }
 
 .calendar-segmented button {
+  display: inline-flex;
+  align-items: center;
   border: 0;
   background: transparent;
-  min-height: 36px;
-  padding: 0 0.85rem;
-  color: var(--color-ink-muted);
-  border-radius: 0.4rem;
-  font-size: 0.8rem;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  color: var(--color-ink-soft);
+  border-radius: 8px;
+  font-size: 13px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
-  transition: all 140ms ease;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.calendar-segmented button:hover:not([aria-pressed="true"]) {
+  color: var(--color-ink);
+  background: color-mix(in oklab, var(--color-primary) 6%, transparent);
 }
 
 .calendar-segmented button[aria-pressed="true"] {
   background: var(--color-primary-subtle);
   color: var(--color-primary);
-  font-weight: 700;
-  box-shadow: 0 1px 2px color-mix(in oklab, var(--color-brand-navy) 4%, transparent);
+  font-weight: 600;
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--color-brand-navy) 6%, transparent);
 }
 
 .calendar-checkbox {
@@ -289,7 +300,7 @@
 .calendar-event {
   position: relative;
   display: grid;
-  grid-template-columns: 54px 112px minmax(0, 1fr) auto;
+  grid-template-columns: 54px minmax(112px, max-content) minmax(0, 1fr) auto;
   gap: 0.75rem;
   align-items: center;
   text-decoration: none;
@@ -777,6 +788,10 @@
   .attention-panel {
     position: sticky;
     top: 72px;
+    align-self: start;
+    height: auto;
+    max-height: calc(100dvh - 88px);
+    overflow-y: auto;
   }
 }
 

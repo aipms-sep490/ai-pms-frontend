@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { FilterChips, type FilterChipItem } from './FilterChips'
+import { InstantTooltip } from './InstantTooltip'
 import './filter-toolbar.css'
 
 export type ActiveFilterChip = FilterChipItem
@@ -214,29 +215,31 @@ export function FilterToolbar({
           {start}–{end} / {pagination.total}
         </span>
         <div className="ft-pager-btns">
-          <button
-            type="button"
-            className="ft-pager-btn"
-            disabled={pagination.busy || pagination.page <= 1}
-            onClick={() => pagination.onPage(pagination.page - 1)}
-            aria-label="Trang trước (đầu danh sách)"
-            title="Trang trước"
-          >
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">chevron_left</span>
-          </button>
+          <InstantTooltip content="Trang trước">
+            <button
+              type="button"
+              className="ft-pager-btn"
+              disabled={pagination.busy || pagination.page <= 1}
+              onClick={() => pagination.onPage(pagination.page - 1)}
+              aria-label="Trang trước (đầu danh sách)"
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">chevron_left</span>
+            </button>
+          </InstantTooltip>
           <span className="ft-pager-page" aria-live="polite">
             {pagination.page}/{safePages}
           </span>
-          <button
-            type="button"
-            className="ft-pager-btn"
-            disabled={pagination.busy || pagination.page >= safePages}
-            onClick={() => pagination.onPage(pagination.page + 1)}
-            aria-label="Trang sau (đầu danh sách)"
-            title="Trang sau"
-          >
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">chevron_right</span>
-          </button>
+          <InstantTooltip content="Trang sau">
+            <button
+              type="button"
+              className="ft-pager-btn"
+              disabled={pagination.busy || pagination.page >= safePages}
+              onClick={() => pagination.onPage(pagination.page + 1)}
+              aria-label="Trang sau (đầu danh sách)"
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">chevron_right</span>
+            </button>
+          </InstantTooltip>
         </div>
       </div>
     )
@@ -330,38 +333,40 @@ export function FilterToolbar({
       )}
 
       {advancedControls && (
-        <button
-          type="button"
-          className={`ft-btn ft-btn-icon ${advancedOpen || advancedActiveCount > 0 ? 'is-active' : ''}`}
-          aria-expanded={advancedOpen}
-          aria-controls={advancedRegionId}
-          aria-label={advancedLabel}
-          title={advancedLabel}
-          onClick={() => setAdvancedOpen((open) => !open)}
-        >
-          <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
-            tune
-          </span>
-          {advancedActiveCount > 0 && (
-            <span className="ft-badge" aria-label={`${advancedActiveCount} bộ lọc nâng cao đang bật`}>
-              {advancedActiveCount}
+        <InstantTooltip content={advancedLabel}>
+          <button
+            type="button"
+            className={`ft-btn ft-btn-icon ${advancedOpen || advancedActiveCount > 0 ? 'is-active' : ''}`}
+            aria-expanded={advancedOpen}
+            aria-controls={advancedRegionId}
+            aria-label={advancedLabel}
+            onClick={() => setAdvancedOpen((open) => !open)}
+          >
+            <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
+              tune
             </span>
-          )}
-        </button>
+            {advancedActiveCount > 0 && (
+              <span className="ft-badge" aria-label={`${advancedActiveCount} bộ lọc nâng cao đang bật`}>
+                {advancedActiveCount}
+              </span>
+            )}
+          </button>
+        </InstantTooltip>
       )}
 
       {showClearAll && (
-        <button
-          type="button"
-          className="ft-btn ft-btn-clear ft-btn-icon"
-          aria-label={clearAllLabel}
-          title={clearAllLabel}
-          onClick={handleClearAll}
-        >
-          <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
-            filter_alt_off
-          </span>
-        </button>
+        <InstantTooltip content={clearAllLabel}>
+          <button
+            type="button"
+            className="ft-btn ft-btn-clear ft-btn-icon"
+            aria-label={clearAllLabel}
+            onClick={handleClearAll}
+          >
+            <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
+              filter_alt_off
+            </span>
+          </button>
+        </InstantTooltip>
       )}
     </>
   )

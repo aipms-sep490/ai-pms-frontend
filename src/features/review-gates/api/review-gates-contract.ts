@@ -16,7 +16,7 @@ export function validateGateWeights(gates: readonly ReviewGate[]): string | null
   if (gates.every(gate => gate.weight == null)) return null
   const total = gateWeightTotal(gates)
   if (gates.some(gate => gate.weight == null || !Number.isFinite(gate.weight) || gate.weight < 0 || gate.weight > 100) || total !== '100') {
-    return `Nhập trọng số cho tất cả cổng (mỗi cổng từ 0–100%, tổng đúng 100%) hoặc để trống tất cả. Tổng hiện tại: ${total}%.`
+    return `Nhập trọng số cho tất cả Chặng (mỗi Chặng từ 0–100%, tổng đúng 100%) hoặc để trống tất cả. Tổng hiện tại: ${total}%.`
   }
   return null
 }

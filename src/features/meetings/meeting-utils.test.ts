@@ -25,6 +25,7 @@ describe('Meeting time and link boundaries', () => {
     expect(toMeetingInput(null)).toBe('')
     expect(toMeetingInput('invalid')).toBe('')
     expect(formatMeetingTime('invalid')).toBe('Chưa rõ thời gian')
+    expect(formatMeetingTime('2026-12-16T09:51:00Z')).toBe('16:51 · 16/12/2026')
   })
   it('rejects impossible calendar filter dates without blocking valid history dates', () => {
     expect(validCalendarDate('2024-02-29')).toBe(true)

@@ -175,7 +175,7 @@ function ReviewSubmissionModalBody({
         {!isPermitted && (
           <div className="flex items-start gap-2 rounded-lg border border-status-warning-border bg-status-warning-bg p-3 text-xs font-semibold text-status-warning-text">
             <span className="material-symbols-outlined mt-0.5 shrink-0 text-[16px]" aria-hidden="true">warning</span>
-            <span><strong>Quyền hạn:</strong> {blockingMessage || 'Bạn đang xem với vai trò Thành viên (Student Member). Quyền nộp hồ sơ review và bản sửa đổi chính thức thuộc về Trưởng nhóm (Student Leader).'}</span>
+            <span><strong>Quyền hạn:</strong> {blockingMessage || 'Bạn đang xem với vai trò Thành viên nhóm. Quyền nộp hồ sơ thẩm định và bản sửa đổi chính thức thuộc về Trưởng nhóm.'}</span>
           </div>
         )}
 
@@ -194,7 +194,7 @@ function ReviewSubmissionModalBody({
           </div>
           {requirement.reviewerFeedback && (
             <div className="mt-2 rounded-md border border-status-error-border bg-status-error-bg p-2 text-status-error-text">
-              <strong>Phản hồi của Reviewer:</strong> {requirement.reviewerFeedback}
+              <strong>Phản hồi của Phản biện:</strong> {requirement.reviewerFeedback}
             </div>
           )}
         </div>

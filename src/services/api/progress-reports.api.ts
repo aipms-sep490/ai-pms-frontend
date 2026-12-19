@@ -47,7 +47,16 @@ export const createProgressReport = (projectId: number, body: CreateReport) => h
 export const updateProgressReport = (id: number, body: ReportContent & { concurrencyToken: string; progressReportPeriodId?: number | null }) => httpPut<ProgressReport>(`/progress-reports/${id}`, body)
 const reportTokenQuery = (concurrencyToken: string) => `?${new URLSearchParams({ concurrencyToken })}`
 export const submitProgressReport = (id: number, concurrencyToken: string) => httpPost<ProgressReport>(`/progress-reports/${id}/submit${reportTokenQuery(concurrencyToken)}`)
-export const addProgressReportFeedback = (id: number, feedbackText: string, concurrencyToken: string) => httpPost<ReportFeedback>(`/progress-reports/${id}/feedback${reportTokenQuery(concurrencyToken)}`, { feedbackText })
+export type ReportReviewConclusion = 'REVIEWED_OK' | 'NEEDS_EVIDENCE'
+export const addProgressReportFeedback = (
+  id: number,
+  feedbackText: string,
+  concurrencyToken: string,
+  reviewConclusion?: ReportReviewConclusion,
+) => httpPost<ReportFeedback>(
+  `/progress-reports/${id}/feedback${reportTokenQuery(concurrencyToken)}`,
+  reviewConclusion ? { feedbackText, reviewConclusion } : { feedbackText },
+)
 
 export interface ProgressReportEvidenceCandidate {
   fileId: number

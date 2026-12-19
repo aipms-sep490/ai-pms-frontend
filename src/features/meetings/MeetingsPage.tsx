@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
-import { Button } from '../../components/ui/Button'
+import { IconActionButton } from '../../components/ui/IconActionButton'
+import { DatePicker } from '../../components/ui/DatePicker'
 import { FilterToolbar } from '../../components/ui/FilterToolbar'
-import type { FilterChipItem } from '../../components/ui/FilterChips'
 import { StatTileRow } from '../../components/ui/StatTileRow'
+import type { FilterChipItem } from '../../components/ui/FilterChips'
 import { useExecutionAccess } from '../execution/context/ExecutionAccessContext'
 import { getMeetings } from '../../services/api/meetings.api'
 import type { PagedResult } from '../../types/backend'
@@ -135,37 +136,65 @@ function MeetingList() {
 
   return (
     <MeetingShell
-      title="Lịch họp và biên bản"
+      title="Lịch họp & Biên bản"
       projectTitle={project.title}
       backTo={actor === 'student' ? undefined : `${routeBase}/workspace`}
       action={
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" icon="refresh" aria-label="Làm mới" disabled={loading} onClick={() => setRevision(v => v + 1)} />
           {canSchedule && (
             <Link className="mtg-button" to={`${routeBase}/meetings/new`}>
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
               <span>Lên lịch họp</span>
             </Link>
           )}
+          <IconActionButton
+            icon="refresh"
+            label="Làm mới"
+            bordered
+            disabled={loading}
+            onClick={() => setRevision(v => v + 1)}
+          />
         </div>
       }
     >
-      <div className="mb-5">
-        <StatTileRow
-          tiles={[
-            { icon: 'calendar_month', label: 'Tổng cuộc họp', value: data ? data.totalCount : null, caption: 'Toàn bộ lịch họp theo bộ lọc', hero: true },
-            { icon: 'upcoming', label: 'Sắp diễn ra', value: data ? scheduledCount : null, caption: 'Cuộc họp đang lên lịch trên trang này', tone: scheduledCount > 0 ? 'warning' : 'neutral' },
-            { icon: 'event_available', label: 'Đã hoàn tất', value: data ? completedCount : null, caption: 'Đã kết thúc & lưu biên bản trang này', tone: 'success' },
-            { icon: 'event_busy', label: 'Đã hủy', value: data ? cancelledCount : null, caption: 'Lịch đã hủy trên trang này', tone: 'neutral' },
-          ]}
-        />
-      </div>
+      <StatTileRow
+        tiles={[
+          {
+            icon: 'event',
+            label: 'Tổng cuộc họp',
+            value: data ? data.totalCount : null,
+            caption: 'Theo bộ lọc hiện tại',
+            hero: true,
+          },
+          {
+            icon: 'schedule',
+            label: 'Sắp diễn ra',
+            value: data ? scheduledCount : null,
+            caption: 'Đang lên lịch trên trang này',
+            tone: scheduledCount > 0 ? 'warning' : 'neutral',
+          },
+          {
+            icon: 'task_alt',
+            label: 'Đã hoàn tất',
+            value: data ? completedCount : null,
+            caption: 'Đã kết thúc & lưu biên bản',
+            tone: 'success',
+          },
+          {
+            icon: 'cancel',
+            label: 'Đã hủy',
+            value: data ? cancelledCount : null,
+            caption: 'Lịch đã hủy trên trang này',
+            tone: 'neutral',
+          },
+        ]}
+      />
       {assistant.draft && (
         <p role="status" className="mtg-notice">
           Bản nháp biên bản đã sẵn sàng. Chọn cuộc họp để kiểm tra và đưa nội dung vào biểu mẫu; chưa lưu biên bản hoặc điểm danh.
         </p>
       )}
-      <section className="mtg-panel" aria-label="Danh sách cuộc họp">
+      <section className="ui-tactile-card overflow-hidden mtg-panel" aria-label="Danh sách cuộc họp">
         <FilterToolbar
           embedded
           tabs={[
@@ -197,10 +226,10 @@ function MeetingList() {
           advancedControls={
             <>
               <label>Từ ngày
-                <input type="date" aria-label="Từ ngày" value={from} onChange={(e) => updateParam('from', e.target.value)} />
+                <DatePicker aria-label="Từ ngày" value={from} max={to || undefined} onChange={(val) => updateParam('from', val)} />
               </label>
               <label>Đến ngày
-                <input type="date" aria-label="Đến ngày" min={from || undefined} value={to} onChange={(e) => updateParam('to', e.target.value)} />
+                <DatePicker aria-label="Đến ngày" min={from || undefined} value={to} onChange={(val) => updateParam('to', val)} />
               </label>
             </>
           }

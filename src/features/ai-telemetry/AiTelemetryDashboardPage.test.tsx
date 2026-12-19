@@ -120,8 +120,8 @@ describe('AiTelemetryDashboardPage', () => {
     render(<AiTelemetryDashboardPage />)
 
     expect(await screen.findByText('Giám sát Chất lượng Mô hình AI')).toBeTruthy()
-    expect(screen.getByText('ONNX Runtime Active')).toBeTruthy()
-    expect(screen.getByText('Semantic ONNX Active')).toBeTruthy()
+    expect(screen.getByText('Mô hình đang hoạt động')).toBeTruthy()
+    expect(screen.getByText('Tìm kiếm ngữ nghĩa bật')).toBeTruthy()
     expect(screen.getByText('OPENAI_claude-haiku-5-5')).toBeTruthy()
     expect(screen.getByText(/Tỉ lệ công việc quá hạn/)).toBeTruthy()
     expect(screen.getByText('Đạt')).toBeTruthy()
@@ -140,11 +140,11 @@ describe('AiTelemetryDashboardPage', () => {
 
     render(<AiTelemetryDashboardPage />)
 
-    const button = await screen.findByRole('button', { name: 'Re-index Vector RAG' })
+    const button = await screen.findByRole('button', { name: 'Cập nhật chỉ mục tri thức' })
     fireEvent.click(button)
-    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận Re-index' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận cập nhật' }))
 
     await waitFor(() => expect(reindexKnowledgeEmbeddingsMock).toHaveBeenCalledTimes(1))
-    expect(await screen.findByText(/Đã cập nhật vector embedding cho 42 đoạn kiến thức/)).toBeTruthy()
+    expect(await screen.findByText(/Đã cập nhật chỉ mục ngữ nghĩa cho 42 đoạn kiến thức/)).toBeTruthy()
   })
 })

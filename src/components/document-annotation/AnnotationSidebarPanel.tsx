@@ -1,5 +1,8 @@
-import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { useContext, useState, type FormEvent } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { AuthSessionContext } from '../../features/auth/context/auth-session-context'
+import { ExecutionAccessContext } from '../../features/execution/context/ExecutionAccessContext'
+import { resolveProjectTaskDetailUrl } from '../../features/execution/utils/project-route-resolver'
 import { Button } from '../ui/Button'
 import { InlineAlert } from '../ui/InlineAlert'
 import { Modal } from '../ui/Modal'
@@ -64,6 +67,9 @@ export function AnnotationSidebarPanel({
   onSelectAnnotation: (ann: DocumentAnnotationDto) => void
   onRefresh: () => void
 }) {
+  const execution = useContext(ExecutionAccessContext)
+  const auth = useContext(AuthSessionContext)
+  const location = useLocation()
   const [activeTab, setActiveTab] = useState<'current' | 'revision'>('current')
   const [busyId, setBusyId] = useState<number | null>(null)
   const [publishing, setPublishing] = useState(false)
@@ -213,7 +219,7 @@ export function AnnotationSidebarPanel({
                 checked={autoCreateActionItems}
                 onChange={e => setAutoCreateActionItems(e.target.checked)}
               />
-              <span>Tự sinh đầu việc cần làm (Action Items)</span>
+              <span>Tự sinh đầu việc cần làm</span>
             </label>
             <Button
               size="sm"
@@ -300,7 +306,14 @@ export function AnnotationSidebarPanel({
                   <div className="flex flex-wrap items-center gap-1.5 pt-1" onClick={e => e.stopPropagation()}>
                     {ann.linkedTaskId ? (
                       <Link
-                        to={`/project/tasks?taskDetail=${ann.linkedTaskId}`}
+                        to={resolveProjectTaskDetailUrl({
+                          taskId: ann.linkedTaskId,
+                          projectId,
+                          pathname: location.pathname,
+                          executionRouteBase: execution?.routeBase,
+                          roles: auth?.session?.user?.roles,
+                          isStudent,
+                        })}
                         className="inline-flex items-center rounded border border-hairline bg-card px-2 py-0.5 text-xs font-semibold text-primary hover:bg-primary-subtle"
                       >
                         📋 TASK-{ann.linkedTaskId}

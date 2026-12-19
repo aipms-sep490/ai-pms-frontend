@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { PageLoading } from '../../components/ui/PageLoading'
-import { StatTileRow } from '../../components/ui/StatTileRow'
 import { StatusBadge } from '../../components/ui/StatusBadge'
-import { WorkspacePage } from '../../components/ui/WorkspacePage'
 import { useStudentJourney } from '../../app/context'
 import { HttpError } from '../../services/http/http-client'
 import { humanizeHttpError } from '../../services/http/humanize-http-error'
@@ -12,7 +10,6 @@ import type { MyPeerEvaluation, PeerRosterMember, PeerRound } from './peer-eval-
 import { Avatar } from '../../components/ui/Avatar'
 import { Button } from '../../components/ui/Button'
 import { ActionVerdict } from '../../components/ui/ActionVerdict'
-import { EntityIdentityStrip } from '../../components/ui/EntityIdentityStrip'
 import { Modal } from '../../components/ui/Modal'
 import { WorkspaceEmptyState } from '../../components/ui/WorkspaceState'
 import { useActionConfirmation } from '../../components/ui/useActionConfirmation'
@@ -164,54 +161,56 @@ export function ProjectPeerEvaluationPage() {
   const ratedCount = roster.filter(member => form[member.userId]?.rating).length
   const progressPct = roster.length > 0 ? Math.round((ratedCount / roster.length) * 100) : 0
 
-  return <WorkspacePage
-    className="space-y-5"
-    title="Đánh giá đồng đội"
-    eyebrow="Phối hợp nhóm"
-    description="Ghi nhận đóng góp cụ thể và công bằng của từng thành viên. Đây là minh chứng tham khảo cho giảng viên, không tự cộng vào điểm chính thức."
-    action={projectId ? (
-      <div className="flex flex-wrap items-center gap-2">
-        {selectedRound && (
-          <Button variant="ghost" disabled={loading || savingDraft || submitting || !!recovery} onClick={() => void selectRound(null)}>
-            Về đợt đang mở
-          </Button>
+  return <div className="workspace-page workspace-flat workspace-page--wide space-y-5">
+    <header className="ui-canvas-header">
+      <div className="ui-canvas-header__left">
+        {projectId ? (
+          <ul className="ui-canvas-header__meta list-none m-0 p-0" aria-label="Thông tin định danh">
+            <li>Phối hợp nhóm</li>
+            {journey.project?.code && <li><span className="ui-code-pill">{journey.project.code}</span></li>}
+            <li>{journey.project?.title || 'Đồ án hiện tại'}</li>
+          </ul>
+        ) : (
+          <div className="ui-canvas-header__meta">
+            <span>Phối hợp nhóm</span>
+          </div>
         )}
-        <Button variant="outline" icon="history" disabled={loading || savingDraft || submitting || !!recovery} onClick={() => setHistoryOpen(true)} aria-expanded={historyOpen}>
-          Xem các đợt trước
-        </Button>
+        <h1 className="ui-canvas-header__title">Đánh giá đồng đội</h1>
+        <p className="text-sm text-ink-muted">Ghi nhận đóng góp cụ thể và công bằng của từng thành viên. Đây là minh chứng tham khảo cho giảng viên, không tự cộng vào điểm chính thức.</p>
       </div>
-    ) : undefined}
-  >
+      {projectId && (
+        <div className="ui-canvas-header__actions">
+          {selectedRound && (
+            <Button variant="ghost" disabled={loading || savingDraft || submitting || !!recovery} onClick={() => void selectRound(null)}>
+              Về đợt đang mở
+            </Button>
+          )}
+          <Button variant="outline" icon="history" disabled={loading || savingDraft || submitting || !!recovery} onClick={() => setHistoryOpen(true)} aria-expanded={historyOpen}>
+            Xem các đợt trước
+          </Button>
+        </div>
+      )}
+    </header>
     {confirmationDialog}
-    {projectId && <EntityIdentityStrip chips={[{ icon: 'folder', label: 'Đồ án', value: journey.project?.title || 'Đồ án hiện tại' }, ...(journey.project?.code ? [{ icon: 'tag', label: 'Mã đồ án', value: journey.project.code }] : [])]} />}
     {historyOpen && projectId && !loading && !savingDraft && !submitting && !recovery && (
       <Modal open drawer title="Các đợt đánh giá đồng đội" description="Chọn một đợt trước đó để xem lại bài đánh giá bạn đã gửi." onClose={() => setHistoryOpen(false)}>
         <PeerRoundPicker projectId={projectId} userId={myId} onPick={value => { setHistoryOpen(false); void selectRound(value) }} />
       </Modal>
     )}
     {!loading && round && (
-      <StatTileRow
-        tiles={[
-          { icon: 'rate_review', label: 'Đợt đánh giá', value: submitted ? 'Đã gửi' : round.canSubmit ? 'Đang mở' : 'Đã đóng', hero: true, caption: round.title },
-          { icon: 'groups', label: 'Tiến độ đánh giá', value: `${ratedCount}/${roster.length}`, tone: 'info', caption: `${submitted ? 100 : progressPct}% thành viên đã chọn mức đóng góp.` },
-          { icon: 'schedule', label: 'Hạn gửi', value: collaborationDate(round.closesAt), tone: 'warning', caption: 'Giờ Việt Nam (UTC+7).' },
-        ]}
-      />
-    )}
-    {!loading && round && (
-      <section className="rounded-xl border border-hairline bg-card p-5 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-bold text-ink">{round.title}</h2>
-            <p className="mt-0.5 text-xs text-ink-muted">Hạn gửi: {collaborationDate(round.closesAt)}</p>
+      <section className="ui-command-hero p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="font-heading text-base font-bold text-ink">{round.title}</h2>
+            <p className="mt-0.5 text-sm text-ink-muted">Hạn gửi: {collaborationDate(round.closesAt)} · Giờ Việt Nam (UTC+7)</p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <span className="text-sm font-semibold tabular-nums text-ink">{ratedCount}/{roster.length} thành viên đã được đánh giá.</span>
             <StatusBadge tone={submitted ? 'success' : round.canSubmit ? 'info' : 'neutral'} label={submitted ? 'Đã gửi' : round.canSubmit ? 'Đang mở' : 'Đã đóng'} />
           </div>
         </div>
         {roster.length > 0 && (
-          <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-canvas" aria-hidden="true">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-hairline/70" aria-hidden="true">
             <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${submitted ? 100 : progressPct}%` }} />
           </div>
         )}
@@ -230,7 +229,7 @@ export function ProjectPeerEvaluationPage() {
         {(myEval?.submission?.items ?? []).map(item => {
           const mateName = roster.find(mate => mate.userId === item.targetUserId)?.fullName || 'Thành viên nhóm'
           return (
-            <li key={item.targetUserId} className="rounded-xl border border-hairline bg-card p-4 shadow-xs text-sm">
+            <li key={item.targetUserId} className="ui-tactile-card p-4 text-sm">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <Avatar name={mateName} size="sm" />
@@ -269,7 +268,7 @@ export function ProjectPeerEvaluationPage() {
           return (
             <li
               key={mate.userId}
-              className={`space-y-3 rounded-xl border bg-card p-5 shadow-xs ${highlighted ? 'border-status-error-border ring-1 ring-status-error-border' : 'border-hairline'}`}
+              className={`ui-tactile-card space-y-3 p-5 ${highlighted ? 'border-status-error-border ring-1 ring-status-error-border' : ''}`}
             >
               <div className="flex items-center gap-3">
                 <Avatar name={mate.fullName} size="sm" />
@@ -323,5 +322,5 @@ export function ProjectPeerEvaluationPage() {
         <button type="button" onClick={submit} disabled={submitting || savingDraft || !!recovery} className="min-h-11 rounded-lg bg-primary px-5 font-semibold text-white transition-colors hover:bg-primary-hover disabled:opacity-60">{submitting ? 'Đang gửi…' : 'Gửi đánh giá'}</button>
       </div>}
     </>}
-  </WorkspacePage>
+  </div>
 }

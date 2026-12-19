@@ -59,14 +59,14 @@ function ProgressContent({ projectId, compact = false, dock = false, onSaved }: 
         <p className="font-semibold text-ink">Chỉ số nguy cơ: {analysis.riskScore}/100</p>
         {analysis.inferenceMode === 'ONNX_ENSEMBLE_HYBRID' && (
           <span className="rounded-full border border-primary bg-primary-subtle px-2.5 py-0.5 text-xs font-semibold text-primary">
-            ML Ensemble (ONNX · {analysis.featureVersion})
+            Mô hình dự báo rủi ro ({analysis.featureVersion})
           </span>
         )}
       </div>
     )}
     {!compact && analysis.classProbabilities && Object.keys(analysis.classProbabilities).length > 0 && (
       <section className="mt-4 rounded-lg border border-hairline bg-canvas p-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Phân bố xác suất rủi ro (ML Soft-Voting Ensemble)</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Phân bố xác suất rủi ro</h3>
         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const).map(level => {
             const prob = analysis.classProbabilities?.[level] ?? 0

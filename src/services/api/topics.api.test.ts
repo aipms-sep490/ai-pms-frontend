@@ -6,12 +6,28 @@ afterEach(() => vi.unstubAllGlobals())
 
 it('posts semantic proposal content and cancellation without client department scope', async () => {
   const response = { generationStatus: 'COMPLETED', matches: [] }
-  const fetch = vi.fn().mockResolvedValue(ok(response))
+  let observedSignal: AbortSignal | undefined
+  const fetch = vi.fn()
+    .mockImplementationOnce((_url: string, init?: RequestInit) => {
+      observedSignal = init?.signal ?? undefined
+      return Promise.resolve(ok(response))
+    })
+    .mockImplementationOnce((_url: string, init?: RequestInit) => new Promise((_resolve, reject) => {
+      observedSignal = init?.signal ?? undefined
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true })
+    }))
   vi.stubGlobal('fetch', fetch)
   const input = { teamId: 1, projectId: 5, title: 'Đề tài', problemStatement: 'Vấn đề', objectives: 'Mục tiêu', expectedOutput: 'Sản phẩm', domain: 'E-commerce', keywords: ['shop'] }
   const controller = new AbortController()
   expect(await checkTopicSimilarityWithAi(input, controller.signal)).toEqual(response)
-  expect(fetch).toHaveBeenCalledWith('/api/v1/topics/ai-similarity-check', expect.objectContaining({ method: 'POST', body: JSON.stringify(input), signal: controller.signal }))
+  expect(fetch).toHaveBeenCalledWith('/api/v1/topics/ai-similarity-check', expect.objectContaining({ method: 'POST', body: JSON.stringify(input) }))
+  expect(observedSignal).toBeInstanceOf(AbortSignal)
+
+  const cancelController = new AbortController()
+  const pending = checkTopicSimilarityWithAi(input, cancelController.signal)
+  cancelController.abort()
+  await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  expect(observedSignal?.aborted).toBe(true)
 })
 
 describe('getTopicSimilarity', () => {

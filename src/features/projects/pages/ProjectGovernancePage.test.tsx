@@ -299,9 +299,9 @@ describe('ProjectGovernancePage', () => {
     )
 
     await screen.findByText('Báo cáo hàng tuần')
-    const gateSelect = screen.getByLabelText('Chọn cổng đồng bộ EACH_STUDENT') as HTMLSelectElement
+    const gateSelect = screen.getByLabelText('Chọn Chặng đồng bộ mục nộp từng sinh viên') as HTMLSelectElement
     fireEvent.change(gateSelect, { target: { value: 'G2' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Đồng bộ mục nộp từng sinh viên (EACH_STUDENT)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Đồng bộ mục nộp từng sinh viên' }))
 
     await waitFor(() => {
       expect(checklistsApi.expandEachStudentRequirements).toHaveBeenCalledWith(9, 'G2')

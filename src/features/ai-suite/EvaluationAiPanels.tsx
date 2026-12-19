@@ -57,9 +57,9 @@ export function RubricGradingCopilotPanel({
     <AiSuiteCardShell
       enabled={enabled}
       icon="grading"
-      title="AI Trợ lý Rà soát Minh chứng theo Rubric (Chống neo điểm)"
+      title="AI Trợ lý Rà soát Minh chứng theo bộ tiêu chí (Chống neo điểm)"
       badge="AI Tổng hợp minh chứng"
-      subtitle="Đối chiếu hồ sơ nộp, tiến độ và biên bản họp với từng tiêu chí Rubric. Chế độ Anti-Anchoring: AI chỉ tổng hợp bằng chứng và nhận xét định tính — không gợi ý điểm số."
+      subtitle="Đối chiếu hồ sơ nộp, tiến độ và biên bản họp với từng tiêu chí đánh giá. Chế độ chống neo điểm: AI chỉ tổng hợp bằng chứng và nhận xét định tính — không gợi ý điểm số."
       meta={data?.meta}
       error={error}
       notice={notice}
@@ -73,7 +73,7 @@ export function RubricGradingCopilotPanel({
       {data && (
         <div className="space-y-3 text-xs">
           <div className="rounded-lg border border-status-warning-border bg-status-warning-bg p-2.5 text-status-warning-text font-medium">
-            {data.disclaimer || 'Chế độ Chống neo điểm (Anti-Anchoring): AI chỉ tổng hợp bằng chứng và nhận xét định tính — không gợi ý điểm số. Giám khảo độc lập quyết định điểm chính thức.'}
+            {data.disclaimer || 'Chế độ chống neo điểm: AI chỉ tổng hợp bằng chứng và nhận xét định tính — không gợi ý điểm số. Giám khảo độc lập quyết định điểm chính thức.'}
           </div>
           <p className="leading-relaxed text-ink-soft">{data.overallSummary}</p>
 
@@ -175,7 +175,7 @@ export function ScoreCalibrationPanel({ projectId, enabled = env.highRiskAiEnabl
       enabled={enabled}
       compact
       icon="tune"
-      title="AI Kiểm tra Nhất quán Điểm Hội đồng (Score Calibration)"
+      title="AI Kiểm tra Nhất quán Điểm Hội đồng"
       badge="AI Soát điểm tiền công bố"
       subtitle="Phát hiện tự động các phiếu chấm lệch điểm bất thường giữa giám khảo hoặc mâu thuẫn giữa nhận xét và điểm số trước khi Khoa công bố."
       meta={data?.meta}
@@ -200,7 +200,7 @@ export function ScoreCalibrationPanel({ projectId, enabled = env.highRiskAiEnabl
                 <li key={idx} className="rounded-lg border border-hairline bg-canvas p-2.5">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className={a.severity === 'HIGH' ? 'ais-pill ais-pill--danger' : a.severity === 'MEDIUM' ? 'ais-pill ais-pill--warning' : 'ais-pill ais-pill--neutral'}>
-                      {a.severity === 'HIGH' ? 'Mức độ cao' : a.severity === 'MEDIUM' ? 'Mức trung bình' : a.severity === 'LOW' ? 'Mức thấp' : a.severity}
+                      {a.severity === 'HIGH' ? 'Mức độ cao' : a.severity === 'MEDIUM' ? 'Mức trung bình' : a.severity === 'LOW' ? 'Mức thấp' : 'Cần lưu ý'}
                     </span>
                     <strong className="text-ink">{a.title}</strong>
                     {a.criterionName && <span className="text-ink-muted">· {a.criterionName}</span>}

@@ -4,8 +4,20 @@ import { getAcademicHierarchy } from '../api/academic-api'
 import type { AcademicHierarchyOrganization } from '../types/academic.types'
 
 /** Select real academic records; preserve an existing reference even when it is inactive. */
-export function AcademicScopeFields({ departmentId, majorId, onChange, disabled = false, emptyLabel = 'Chưa liên kết' }: {
-  departmentId: string; majorId: string; onChange: (value: { departmentId: string; majorId: string }) => void; disabled?: boolean
+export function AcademicScopeFields({
+  departmentId,
+  majorId,
+  onChange,
+  disabled = false,
+  lockDepartment = false,
+  emptyLabel = 'Chưa liên kết',
+}: {
+  departmentId: string
+  majorId: string
+  onChange: (value: { departmentId: string; majorId: string }) => void
+  disabled?: boolean
+  /** Lock department selector to the actor's own department (e.g. DEPARTMENT_STAFF per V5-POL-03). */
+  lockDepartment?: boolean
   /** Label of the empty choice; filters use "Tất cả" while account forms keep "Chưa liên kết". */
   emptyLabel?: string
 }) {
@@ -29,7 +41,7 @@ export function AcademicScopeFields({ departmentId, majorId, onChange, disabled 
   const majors = departments.find(item => String(item.department.id) === departmentId)?.majors ?? []
   const eligibleMajors = majors.filter(item => item.isActive || String(item.id) === majorId)
   return <div className="academic-scope-fields grid gap-3 sm:grid-cols-2">
-    <label className="block text-sm font-medium text-ink-soft">Bộ môn<select name="departmentId" className="mt-1 block min-h-11 w-full rounded-lg border border-hairline bg-card px-3 text-sm font-normal text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:bg-canvas disabled:text-ink-muted" value={departmentId} disabled={disabled || state !== 'ready'} onChange={event => onChange({ departmentId: event.target.value, majorId: '' })}>
+    <label className="block text-sm font-medium text-ink-soft">Bộ môn<select name="departmentId" className="mt-1 block min-h-11 w-full rounded-lg border border-hairline bg-card px-3 text-sm font-normal text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:bg-canvas disabled:text-ink-muted" value={departmentId} disabled={disabled || lockDepartment || state !== 'ready'} onChange={event => { if (!lockDepartment) onChange({ departmentId: event.target.value, majorId: '' }) }}>
       <option value="">{emptyLabel}</option>
       {departmentId && !choices.some(item => String(item.department.id) === departmentId) && <option value={departmentId}>Bộ môn #{departmentId}</option>}
       {choices.map(({ department }) => <option key={department.id} value={department.id}>{department.name}{department.isActive ? '' : ' · Ngừng hoạt động'}</option>)}

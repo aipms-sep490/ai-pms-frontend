@@ -427,7 +427,7 @@ export function GateRequirementDrawer({
                   <option value="">Chọn chuyên ngành</option>
                   {relevantMajors.length > 0 && otherMajors.length > 0 ? (
                     <>
-                      <optgroup label="Ngành thuộc phạm vi mẫu cổng">
+                      <optgroup label="Ngành thuộc phạm vi mẫu Chặng">
                         {relevantMajors.map(m => (
                           <option key={m.id} value={String(m.id)}>
                             {m.code ? `${m.code} · ${m.name}` : m.name}

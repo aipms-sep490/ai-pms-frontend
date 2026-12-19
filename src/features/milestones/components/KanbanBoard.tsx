@@ -23,15 +23,15 @@ export function KanbanBoard({
           <section
             key={col.id}
             aria-label={`Cột Kanban: ${col.title}`}
-            className="flex flex-col rounded-xl bg-canvas/70 border border-hairline p-3 min-h-[480px]"
+            className="flex flex-col rounded-2xl bg-[var(--studio-lane-bg)] border border-transparent p-3 min-h-[480px]"
           >
             {/* Column Header */}
-            <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-hairline">
+            <div className="flex items-center justify-between px-1 pb-2.5 mb-2">
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-[17px] text-ink-muted" aria-hidden="true">
                   {col.icon}
                 </span>
-                <h2 className="font-heading font-bold text-xs text-ink-soft uppercase tracking-wider">
+                <h2 className="font-heading font-bold text-xs text-ink">
                   {col.title}
                 </h2>
               </div>
@@ -43,7 +43,7 @@ export function KanbanBoard({
             {/* Task Cards Column Body */}
             <div className="flex flex-col gap-2.5 flex-1">
               {tasks.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-12 px-3 text-center border-2 border-dashed border-hairline rounded-lg text-ink-muted">
+                <div className="flex flex-col items-center justify-center py-12 px-3 text-center border border-dashed border-[var(--studio-border-strong)] rounded-2xl text-ink-muted">
                   <span className="material-symbols-outlined text-[24px] mb-1">
                     {hasDetailTasks ? 'inbox' : 'pending'}
                   </span>

@@ -29,7 +29,7 @@
   inset: 0;
   content: "";
   transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / .72), transparent);
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--color-card) 72%, transparent), transparent);
   animation: mk-shimmer 1.5s ease-in-out infinite;
 }
 
@@ -82,7 +82,7 @@
   inset: 0;
   content: "";
   transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / .35), transparent);
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--color-card) 35%, transparent), transparent);
   animation: mk-shimmer 2.2s ease-in-out infinite;
 }
 
@@ -99,7 +99,7 @@
   z-index: 20;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  background-color: rgb(255 255 255 / .85);
+  background-color: color-mix(in oklab, var(--color-card) 85%, transparent);
   border-bottom: 1px solid var(--color-hairline);
 }
 

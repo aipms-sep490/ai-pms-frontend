@@ -6,13 +6,18 @@ import { isActionAllowed, type ProjectStatusHistoryDto } from '../../../types/ba
 import { projectStatusLabel } from '../utils/project-status'
 import { PageLoading } from '../../../components/ui/PageLoading'
 import { Avatar } from '../../../components/ui/Avatar'
-import { Pagination, StatTileRow, useClientPagination } from '../../../components/ui'
+import { Pagination, useClientPagination } from '../../../components/ui'
+import { StatTileRow } from '../../../components/ui/StatTileRow'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
+import { useEmbeddedWorkspace } from '../../../components/ui/EmbeddedWorkspaceContext'
 import { ExecutionPage, ExState } from '../../execution/execution-ui'
 import { dateTimeLabel } from '../../execution/execution-utils'
 import './project-lifecycle.css'
 import { ProjectResponsibilitiesPanel } from '../components/ProjectResponsibilitiesPanel'
+import { StudentProfileTeamDirectTabs } from '../components/StudentProfileTeamDirectTabs'
 
-export function ProjectLifecyclePage() {
+export function ProjectLifecyclePage({ refreshNonce = 0 }: { refreshNonce?: number } = {}) {
+  const isEmbedded = useEmbeddedWorkspace()
   const journey = useStudentJourney()
   const { project, team, assignments, semester } = journey
   const [history, setHistory] = useState<ProjectStatusHistoryDto[]>([])
@@ -32,7 +37,7 @@ export function ProjectLifecyclePage() {
       .catch(() => { if (!cancelled) setHistoryError('Chưa tải được lịch sử đồ án. Hãy thử lại.') })
       .finally(() => { if (!cancelled) setHistoryLoading(false) })
     return () => { cancelled = true }
-  }, [project?.id, revision])
+  }, [project?.id, revision, refreshNonce])
   if (journey.isLoading) return <PageLoading />
   if (journey.error) return <ExecutionPage title="Hồ sơ đồ án"><ExState message="Chưa tải được hồ sơ đồ án. Hãy thử lại." retry={() => void journey.refreshAll()} /></ExecutionPage>
   if (!project || !team) return <ExecutionPage title="Hồ sơ đồ án"><ExState title="Nhóm chưa có hồ sơ đồ án" message="Hoàn thiện điều kiện nhóm rồi tạo đề cương để đăng ký." action={<Link className="ex-button" to="/project/register">Tạo đề cương</Link>} /></ExecutionPage>
@@ -42,30 +47,31 @@ export function ProjectLifecyclePage() {
     ? isActionAllowed(journey.projectActions.actions, 'edit_project_draft')
     : isTeamLeader && (normalizedStatus === 'DRAFT' || normalizedStatus === 'REVISIONREQUIRED')
   const latestRevision = history.find((item) => item.newStatus.replaceAll('_', '').toUpperCase() === 'REVISIONREQUIRED') ?? null
+  const majorCodesSummary = project.majors.map((m) => m.majorCode).filter(Boolean).join(' · ')
   return <ExecutionPage
     title="Hồ sơ đồ án"
     eyebrow={project.code}
     description={`${project.title} · ${team.name} (${team.code})${semester?.name ? ` · ${semester.name}` : ''}`}
     action={
-      <div className="flex flex-wrap items-center gap-2">
-        {(normalizedStatus === 'SUBMITTED' || normalizedStatus === 'UNDERREVIEW') && (
-          <Link to="/project/status" className="ex-button">
-            Theo dõi thẩm định
-          </Link>
-        )}
-        <button
-          type="button"
-          className="ex-button ex-button-icon"
-          aria-label="Làm mới"
-          title="Làm mới"
-          onClick={() => { void journey.refreshAll(); setRevision(value => value + 1) }}
-        >
-          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">refresh</span>
-        </button>
-      </div>
+      isEmbedded ? undefined : (
+        <div className="flex flex-wrap items-center gap-2">
+          {(normalizedStatus === 'SUBMITTED' || normalizedStatus === 'UNDERREVIEW') && (
+            <Link to="/project/status" className="ex-button">
+              Theo dõi thẩm định
+            </Link>
+          )}
+          <IconActionButton
+            bordered
+            icon="refresh"
+            label="Làm mới"
+            onClick={() => { void journey.refreshAll(); setRevision(value => value + 1) }}
+          />
+        </div>
+      )
     }
   >
-    <div className="flex flex-col gap-5">
+    {!isEmbedded && <StudentProfileTeamDirectTabs />}
+    <div className="flex flex-col gap-4">
       {normalizedStatus === 'REVISIONREQUIRED' && (
         <section
           role="status"
@@ -148,16 +154,47 @@ export function ProjectLifecyclePage() {
       )}
       <StatTileRow
         tiles={[
-          { icon: 'badge', label: 'Mã hồ sơ đồ án', value: project.code, caption: project.majors.map(m => m.majorCode).filter(Boolean).join(' · ') || 'Hồ sơ đề tài hiện tại', hero: true },
-          { icon: 'groups', label: 'Thành viên nhóm', value: team.members.length, caption: team.name, tone: 'info' },
-          { icon: 'school', label: 'Phân công hướng dẫn', value: activeAssignments.length, caption: activeAssignments.length > 0 ? 'Giảng viên hướng dẫn đang phụ trách' : 'Chưa phân công GVHD chính', tone: 'neutral' },
-          { icon: 'history', label: 'Mốc lịch sử trạng thái', value: history.length, caption: 'Các bước chuyển trạng thái hồ sơ', tone: 'neutral' },
+          {
+            icon: 'badge',
+            label: 'Mã hồ sơ đồ án',
+            value: project.code,
+            caption: majorCodesSummary || undefined,
+            hero: true,
+          },
+          {
+            icon: 'groups',
+            label: 'Thành viên nhóm',
+            value: team.members.length,
+            caption: team.name,
+          },
+          {
+            icon: 'school',
+            label: 'Phân công hướng dẫn',
+            value: activeAssignments.length,
+            caption: activeAssignments.length > 0 ? 'GV phụ trách' : 'Chưa phân công',
+            tone: activeAssignments.length > 0 ? 'success' : 'warning',
+          },
+          {
+            icon: 'history',
+            label: 'Lịch sử trạng thái',
+            value: history.length,
+            caption: 'Mốc chuyển đổi',
+          },
         ]}
       />
 
       <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-12">
         <div className="flex flex-col gap-5 xl:col-span-8">
-          <section className="workspace-surface p-5 sm:p-6" aria-label="Thông tin đồ án">
+          <section className="workspace-surface lifecycle-profile-sheet" aria-label="Thông tin đồ án">
+            {isEmbedded && (
+              <div className="lifecycle-profile-sheet__head">
+                <h2 className="lifecycle-profile-sheet__title" title={project.title}>{project.title}</h2>
+                {semester?.name && (
+                  <span className="lifecycle-semester-pill">{semester.name}</span>
+                )}
+              </div>
+            )}
+
             <dl className="lifecycle-facts">
               <div>
                 <dt>Trạng thái</dt>
@@ -173,7 +210,7 @@ export function ProjectLifecyclePage() {
                   {project.majors.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5">
                       {project.majors.map((major) => (
-                        <span key={major.majorId} className="inline-flex items-center rounded-md border border-hairline bg-canvas px-2.5 py-0.5 text-xs font-semibold text-ink-soft">
+                        <span key={major.majorId} className="inline-flex items-center rounded-md border border-hairline bg-card px-2 py-0.5 text-xs font-semibold text-ink-soft">
                           {major.majorName || major.majorCode}
                         </span>
                       ))}
@@ -187,7 +224,7 @@ export function ProjectLifecyclePage() {
                 <dt>Giảng viên hướng dẫn</dt>
                 <dd>
                   <span>{supervisor?.supervisorName || 'Chưa phân công'}</span>
-                  {disciplineMentors.length > 0 && <span className="mt-1.5 flex flex-col gap-0.5 text-xs font-normal text-ink-muted">
+                  {disciplineMentors.length > 0 && <span className="mt-1 flex flex-col gap-0.5 text-xs font-normal text-ink-muted">
                     {disciplineMentors.map((item) => {
                       const major = item.majorId == null ? null : project.majors.find((candidate) => candidate.majorId === item.majorId)
                       return <span key={item.id} className="block">{item.supervisorName}{major ? ` · ${major.majorName || major.majorCode}` : ''}</span>
@@ -196,20 +233,21 @@ export function ProjectLifecyclePage() {
                 </dd>
               </div>
             </dl>
-            <div className="mt-5 grid grid-cols-1 gap-4 border-t border-hairline pt-5 sm:grid-cols-2">
-              <div className="rounded-xl border border-hairline/80 bg-canvas/65 p-4">
+
+            <div className="lifecycle-brief-grid">
+              <div className="lifecycle-brief-card">
                 <div className="lifecycle-subheading">
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">flag</span>
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-ink-soft">Mục tiêu đồ án</h2>
+                  <h3 className="lifecycle-subheading__title">Mục tiêu đồ án</h3>
                 </div>
-                <p className="whitespace-pre-line text-sm leading-relaxed text-ink-soft">{project.objectives || 'Chưa có nội dung.'}</p>
+                <StructuredProse content={project.objectives} emptyText="Chưa có nội dung." />
               </div>
-              <div className="rounded-xl border border-hairline/80 bg-canvas/65 p-4">
+              <div className="lifecycle-brief-card">
                 <div className="lifecycle-subheading">
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">inventory_2</span>
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-ink-soft">Sản phẩm kỳ vọng</h2>
+                  <h3 className="lifecycle-subheading__title">Sản phẩm kỳ vọng</h3>
                 </div>
-                <p className="whitespace-pre-line text-sm leading-relaxed text-ink-soft">{project.expectedOutput || 'Chưa có nội dung.'}</p>
+                <StructuredProse content={project.expectedOutput} emptyText="Chưa có nội dung." />
               </div>
             </div>
           </section>
@@ -320,6 +358,55 @@ const historyReasonTranslations: Record<string, string> = {
   'Revision submitted.': 'Nhóm đã nộp bản chỉnh sửa đề cương.',
   'Supervisor assigned.': 'Đã phân công giảng viên hướng dẫn.',
   'Project activated.': 'Đồ án đã chuyển sang giai đoạn thực hiện.',
+}
+
+function StructuredProse({ content, emptyText }: { content?: string | null; emptyText: string }) {
+  const trimmed = (content ?? '').trim()
+  if (!trimmed) {
+    return <p className="lifecycle-prose__empty">{emptyText}</p>
+  }
+
+  const lines = trimmed
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+
+  if (lines.length <= 1) {
+    return <p className="lifecycle-prose__p">{lines[0]}</p>
+  }
+
+  const blocks: Array<{ kind: 'list'; items: string[] } | { kind: 'p'; text: string }> = []
+  for (const line of lines) {
+    const bulletMatch = line.match(/^(?:[-•*–—])\s+(.+)$/)
+    if (bulletMatch) {
+      const prev = blocks[blocks.length - 1]
+      if (prev && prev.kind === 'list') {
+        prev.items.push(bulletMatch[1].trim())
+      } else {
+        blocks.push({ kind: 'list', items: [bulletMatch[1].trim()] })
+      }
+    } else {
+      blocks.push({ kind: 'p', text: line })
+    }
+  }
+
+  return (
+    <div className="lifecycle-prose">
+      {blocks.map((block, idx) =>
+        block.kind === 'list' ? (
+          <ul key={idx} className="lifecycle-prose__list">
+            {block.items.map((item, itemIdx) => (
+              <li key={itemIdx}>{item}</li>
+            ))}
+          </ul>
+        ) : (
+          <p key={idx} className="lifecycle-prose__p">
+            {block.text}
+          </p>
+        ),
+      )}
+    </div>
+  )
 }
 
 function historyReasonLabel(reason: string) {

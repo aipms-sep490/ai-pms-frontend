@@ -15,7 +15,7 @@ describe('RegistrationReadinessChecklist', () => {
     render(<MemoryRouter><RegistrationReadinessChecklist reasons={['SUPERVISOR_NOT_CONFIRMED', 'MENTOR_NOT_CONFIRMED:9']}
       resolveMajorName={(majorId) => majorId === 9 ? 'Trí tuệ nhân tạo' : undefined} /></MemoryRouter>)
     expect(screen.getByText('Chưa có giảng viên hướng dẫn chính xác nhận lời mời.')).toBeTruthy()
-    expect(screen.getByText('Chưa có Mentor xác nhận cho ngành Trí tuệ nhân tạo.')).toBeTruthy()
+    expect(screen.getByText('Chưa có Cố vấn chuyên ngành xác nhận cho ngành Trí tuệ nhân tạo.')).toBeTruthy()
     expect(screen.getByRole('link', { name: /Mời giảng viên hướng dẫn/ }).getAttribute('href')).toBe('/project/supervisor')
   })
 

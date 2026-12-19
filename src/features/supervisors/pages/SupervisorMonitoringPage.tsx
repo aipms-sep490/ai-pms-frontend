@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { Avatar } from '../../../components/ui/Avatar'
 import { Button } from '../../../components/ui/Button'
 import { FilterToolbar, type ActiveFilterChip } from '../../../components/ui/FilterToolbar'
+import { IconActionButton } from '../../../components/ui/IconActionButton'
 import { ListLoading } from '../../../components/ui/ListLoading'
 import { Pagination } from '../../../components/ui/Pagination'
 import { StatTileRow } from '../../../components/ui/StatTileRow'
@@ -89,7 +90,7 @@ export function SupervisorMonitoringPage() {
       title="Giảng viên hướng dẫn"
       description="Tra cứu hồ sơ, chuyên môn và trạng thái sẵn sàng của giảng viên trong bộ môn."
       action={
-        <Button variant="secondary" size="sm" icon="refresh" aria-label="Tải lại" disabled={supervisors.loading} onClick={() => void supervisors.refresh()} />
+        <IconActionButton icon="refresh" label="Tải lại" bordered loading={supervisors.loading} onClick={() => void supervisors.refresh()} />
       }
     >
       <div className="mb-5">

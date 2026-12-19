@@ -1,13 +1,18 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AuthSessionContext, type AuthSessionContextValue } from '../auth/context/auth-session-context'
 import { ChatThread } from './ChatThread'
 import { HttpError } from '../../services/http/http-client'
 
 const mocks = vi.hoisted(() => ({
   detail: vi.fn(), messages: vi.fn(), members: vi.fn(), send: vi.fn(), read: vi.fn(), aiSummary: vi.fn(), aiAssist: vi.fn(),
+  loadOwnAssignments: vi.fn(),
   revision: 0, changedConversations: null as Set<string> | null, refresh: vi.fn(), on: vi.fn(), off: vi.fn(), invoke: vi.fn(),
   chatAiEnabled: true,
+}))
+vi.mock('../supervisors/utils/loadOwnSupervisorAssignments', () => ({
+  loadOwnSupervisorAssignments: (...args: unknown[]) => mocks.loadOwnAssignments(...args),
 }))
 vi.mock('../../app/config/env', async importOriginal => {
   const actual = await importOriginal<typeof import('../../app/config/env')>()
@@ -35,6 +40,7 @@ beforeEach(() => {
   mocks.members.mockResolvedValue({ items: [], nextCursor: null, hasMore: false })
   mocks.invoke.mockResolvedValue(undefined)
   mocks.read.mockResolvedValue(undefined)
+  mocks.loadOwnAssignments.mockResolvedValue([])
   mocks.aiSummary.mockResolvedValue({ summary: 'Nhóm thống nhất hoàn thành API.', decisions: ['Dùng endpoint staging'], openQuestions: [], actionItems: [{ title: 'Hoàn thành API', ownerName: 'Nam', dueAt: '2026-11-07T00:00:00Z' }], generatedAt: '2026-11-06T10:00:00Z', generationStatus: 'COMPLETED' })
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
@@ -344,5 +350,41 @@ describe('chat business and failure boundaries', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hỏi' }))
     expect(await screen.findByText('Nhóm đã thống nhất chốt API trong tuần này.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Xem tin gốc' })).toBeTruthy()
+  })
+
+  it('routes Discipline Mentor task card clicks from /messages/:id to /mentor/projects/:pid/majors/:mid/tasks (T12)', async () => {
+    function LocationProbe() {
+      const loc = useLocation()
+      return <output aria-label="chat-nav-dest">{`${loc.pathname}${loc.search}`}</output>
+    }
+    mocks.detail.mockResolvedValue({ ...room, projectId: '42' })
+    mocks.messages.mockResolvedValue({
+      items: [{
+        ...message,
+        links: [{ linkType: 'TASK', targetId: 77, targetCode: 'TASK-77', targetLabel: 'Kiểm thử API', liveStatus: 'IN_PROGRESS' }],
+      }],
+      nextCursor: null,
+      hasMore: false,
+    })
+    mocks.loadOwnAssignments.mockResolvedValue([
+      { id: 10, projectId: 42, isPrimary: false, assignmentType: 'DISCIPLINE_MENTOR', majorId: 3, endedAt: null },
+    ])
+    const lecturerAuth = {
+      session: { user: { id: 8, roles: ['LECTURER'] } },
+    } as unknown as AuthSessionContextValue
+
+    render(
+      <MemoryRouter initialEntries={['/messages/9']}>
+        <AuthSessionContext.Provider value={lecturerAuth}>
+          <ChatThread id="9" userId="8" />
+          <LocationProbe />
+        </AuthSessionContext.Provider>
+      </MemoryRouter>,
+    )
+
+    const taskBtn = await screen.findByRole('button', { name: /TASK-77/ })
+    await waitFor(() => expect(mocks.loadOwnAssignments).toHaveBeenCalledWith({ status: 'ACTIVE' }))
+    fireEvent.click(taskBtn)
+    expect(screen.getByLabelText('chat-nav-dest').textContent).toBe('/mentor/projects/42/majors/3/tasks?taskDetail=77')
   })
 })

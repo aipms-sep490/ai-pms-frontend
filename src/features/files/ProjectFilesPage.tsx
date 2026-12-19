@@ -1,40 +1,53 @@
-import { Avatar } from '../../components/ui/Avatar'
-import { Modal } from '../../components/ui/Modal'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
+import { BackLink } from '../../components/ui/BackLink'
 import { DocumentPreviewModal, getFileCategory } from '../../components/ui/DocumentPreviewModal'
-import { getFileSafePreview } from '../../services/api/office-preview.api'
+import { useEmbeddedWorkspace } from '../../components/ui/EmbeddedWorkspaceContext'
+import { IconActionButton } from '../../components/ui/IconActionButton'
+import { DatePicker } from '../../components/ui/DatePicker'
+import { ListLoading } from '../../components/ui/ListLoading'
+import { Modal } from '../../components/ui/Modal'
+import { Pagination } from '../../components/ui/Pagination'
+import { ScanStatusBadge } from '../../components/ui/ScanStatusBadge'
+import { Table } from '../../components/ui/Table'
+import { useStudentJourney } from '../../app/context'
+import { getDeliverables, getDeliverableVersions } from '../../services/api/deliverables.api'
 import {
   getDocumentAnnotationSummary,
   type DocumentAnnotationDto,
   type DocumentAnnotationTargetSummaryDto,
 } from '../../services/api/document-annotations.api'
-import { Pagination } from '../../components/ui/Pagination'
-import { ScanStatusBadge } from '../../components/ui/ScanStatusBadge'
-import { StatTileRow } from '../../components/ui/StatTileRow'
-import { FilterToolbar } from '../../components/ui/FilterToolbar'
-import type { FilterChipItem } from '../../components/ui/FilterChips'
-import { dateTimeLabel, utcTimestamp } from '../execution/execution-utils'
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
-import { useStudentJourney } from '../../app/context'
-import { services } from '../../services/service-gateway'
 import { getMeetings } from '../../services/api/meetings.api'
-import { getDeliverables, getDeliverableVersions } from '../../services/api/deliverables.api'
+import { getFileSafePreview } from '../../services/api/office-preview.api'
 import { getProgressReports } from '../../services/api/progress-reports.api'
+import { getUploadPolicy, uploadPolicyLabel, validateUploadFile, type UploadPolicy } from '../../services/api/upload-policies.api'
 import { HttpError } from '../../services/http/http-client'
 import { humanizeHttpError } from '../../services/http/humanize-http-error'
+import { services } from '../../services/service-gateway'
 import { useAuthSession } from '../auth/context/useAuthSession'
 import { getWorkspaceRole } from '../auth/utils/role-access'
+import { ExecutionAccessContext } from '../execution/context/ExecutionAccessContext'
+import { dateTimeLabel, utcTimestamp } from '../execution/execution-utils'
+import { ProjectHubContainer } from '../projects/components/ProjectHubContainer'
+import { humanizeDisciplineTag } from '../../utils/projectDisplayTitle'
+import { cancelProjectFileUpload, getSavedProjectFileUploads, type ProjectFileUploadSession, type SavedProjectFileUpload } from './project-file-uploads'
 import * as api from './project-files-api'
 import type { FileParentType, ProjectFile, ProjectFileFilters } from './project-files-api'
-import { WorkspacePage } from '../../components/ui/WorkspacePage'
-import { ListLoading } from '../../components/ui/ListLoading'
-import { getUploadPolicy, uploadPolicyLabel, validateUploadFile, type UploadPolicy } from '../../services/api/upload-policies.api'
-import { cancelProjectFileUpload, getSavedProjectFileUploads, type ProjectFileUploadSession, type SavedProjectFileUpload } from './project-file-uploads'
+import './project-files.css'
 
 type ParentOption = { type: FileParentType; id: number; label: string }
 type FileSort = 'newest' | 'oldest' | 'name_asc' | 'size_desc'
+type ActiveSheetTab = 'files' | 'references'
+type FileTileKind = 'pdf' | 'sheet' | 'archive' | 'doc'
 
-const parentLabels: Record<string, string> = { TASK: 'Công việc', REPORT: 'Báo cáo tiến độ', MEETING: 'Cuộc họp', VERSION: 'Phiên bản hạng mục', FEEDBACK: 'Phản hồi' }
+const parentLabels: Record<string, string> = {
+  TASK: 'Công việc',
+  REPORT: 'Báo cáo tiến độ',
+  MEETING: 'Cuộc họp',
+  VERSION: 'Phiên bản hạng mục',
+  FEEDBACK: 'Phản hồi',
+}
+
 const formatLabels: Record<string, string> = {
   'application/pdf': 'PDF',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'Word (.docx)',
@@ -51,8 +64,10 @@ export function ProjectFilesPage() {
   const routeId = Number(useParams().projectId)
   const journey = useStudentJourney()
   const { session } = useAuthSession()
+  const isEmbedded = useEmbeddedWorkspace()
   const role = getWorkspaceRole(session?.user)
   const projectId = Number.isInteger(routeId) && routeId > 0 ? routeId : journey.project?.id
+
   const executionBase = useMemo(() => {
     const mentorMatch = location.pathname.match(/^(\/mentor\/projects\/\d+\/majors\/\d+)/)
     if (mentorMatch) return mentorMatch[1]
@@ -62,6 +77,7 @@ export function ProjectFilesPage() {
     if (role === 'lecturer' && projectId) return `/supervisor/projects/${projectId}`
     return null
   }, [location.pathname, projectId, role])
+
   const parentHref = (file: ProjectFile): string | null => {
     if (!executionBase) return null
     if (file.parentType === 'TASK') return `${executionBase}/tasks/${file.parentId}`
@@ -70,22 +86,33 @@ export function ProjectFilesPage() {
     if (file.parentType === 'VERSION') return `${executionBase}/deliverables`
     return null
   }
+
   const isDepartmentRoute = location.pathname.startsWith('/department/projects/')
   const isSupervisorRoute = location.pathname.startsWith('/supervisor/projects/')
   const isMentorRoute = location.pathname.startsWith('/mentor/projects/')
+  const executionAccess = useContext(ExecutionAccessContext)
   const activeStudentProject = !isDepartmentRoute && !isSupervisorRoute && !isMentorRoute && role === 'student' && journey.journeyState === 'ACTIVE' && journey.project?.id === projectId
   const canUpload = activeStudentProject || (!isDepartmentRoute && !isMentorRoute && (isSupervisorRoute || role === 'lecturer') && Number.isInteger(routeId) && routeId > 0)
+  const canPinResources = executionAccess
+    ? (!executionAccess.readOnly && (executionAccess.project?.status ?? '').replaceAll('_', '').toUpperCase() === 'ACTIVE')
+    : activeStudentProject
 
+  const [activeTab, setActiveTab] = useState<ActiveSheetTab>('files')
+  const [advancedOpen, setAdvancedOpen] = useState(false)
   const [filters, setFilters] = useState<ProjectFileFilters>({ page: 1, pageSize: 12 })
+  const [searchDraft, setSearchDraft] = useState('')
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
   const [sortBy, setSortBy] = useState<FileSort>('newest')
+  const loadSeqRef = useRef(0)
+  const loadControllerRef = useRef<AbortController | null>(null)
   const [uploadOpen, setUploadOpen] = useState(false)
   const [data, setData] = useState<{ items: ProjectFile[]; page: number; pageSize: number; totalCount: number } | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [downloadingId, setDownloadingId] = useState<number | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ProjectFile | null>(null)
   const [previewTarget, setPreviewTarget] = useState<ProjectFile | null>(null)
   const [previewAnnotationId, setPreviewAnnotationId] = useState<number | null>(null)
@@ -214,6 +241,7 @@ export function ProjectFilesPage() {
   const [uploadType, setUploadType] = useState<FileParentType>('TASK')
   const [uploadPolicy, setUploadPolicy] = useState<UploadPolicy | null>(null)
   const [policyLoaded, setPolicyLoaded] = useState(false)
+
   useEffect(() => {
     let active = true
     setUploadPolicy(null); setPolicyLoaded(false)
@@ -238,20 +266,41 @@ export function ProjectFilesPage() {
   }, [ownerId, projectId, refreshSavedUploads])
 
   const load = useCallback(async () => {
+    loadControllerRef.current?.abort()
+    const requestSeq = ++loadSeqRef.current
     if (!projectId) { setLoading(false); setData(null); return }
+    const controller = new AbortController()
+    loadControllerRef.current = controller
     setLoading(true)
     try {
-      setData(await api.getProjectFiles(projectId, filters))
+      const next = await api.getProjectFiles(projectId, filters, controller.signal)
+      if (requestSeq !== loadSeqRef.current || controller.signal.aborted) return
+      setData(next)
       setError(null)
     } catch (reason) {
+      if (requestSeq !== loadSeqRef.current || controller.signal.aborted) return
       setData(null)
       setError(fileError(reason, 'tải kho tệp'))
     } finally {
-      setLoading(false)
+      if (requestSeq === loadSeqRef.current) setLoading(false)
     }
   }, [filters, projectId])
 
-  useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    void load()
+    return () => {
+      loadControllerRef.current?.abort()
+    }
+  }, [load])
+
+  useEffect(() => {
+    const trimmed = searchDraft.trim() || undefined
+    if (trimmed === filters.search) return
+    const timer = window.setTimeout(() => {
+      setFilters(current => (current.search === trimmed ? current : { ...current, page: 1, search: trimmed }))
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [searchDraft, filters.search])
 
   useEffect(() => {
     if (!projectId || !canUpload) { setParents([]); return }
@@ -273,7 +322,7 @@ export function ProjectFilesPage() {
     }).catch(() => { if (active) setParentError('Chưa thể xác nhận hạng mục còn cho phép đính kèm tệp. Hãy tải lại trước khi tải lên.') })
       .finally(() => { if (active) setParentLoading(false) })
     return () => { active = false }
-  }, [canUpload, parentRevision, projectId])
+  }, [canUpload, isSupervisorRoute, parentRevision, projectId])
 
   const currentParents = useMemo(() => parents.filter(parent => parent.type === uploadType), [parents, uploadType])
   const totalPages = data ? Math.max(1, Math.ceil(data.totalCount / data.pageSize)) : 1
@@ -302,6 +351,7 @@ export function ProjectFilesPage() {
   }
 
   function clearAllFilters() {
+    setSearchDraft('')
     setFromDate('')
     setToDate('')
     setSortBy('newest')
@@ -309,8 +359,8 @@ export function ProjectFilesPage() {
     setFilters({ page: 1, pageSize: filters.pageSize ?? 12 })
   }
 
-  const activeFilterChips = useMemo<FilterChipItem[]>(() => {
-    const chips: FilterChipItem[] = []
+  const activeFilterChips = useMemo(() => {
+    const chips: { id: string; label: string; value: string }[] = []
     if (filters.search) chips.push({ id: 'search', label: 'Tên tệp', value: filters.search })
     if (filters.parentType) chips.push({ id: 'parentType', label: 'Nguồn', value: parentLabels[filters.parentType] ?? filters.parentType })
     if (filters.contentType) chips.push({ id: 'contentType', label: 'Định dạng', value: formatLabels[filters.contentType] ?? filters.contentType })
@@ -323,14 +373,17 @@ export function ProjectFilesPage() {
     return chips
   }, [filters, journey.team, fromDate, toDate])
 
+  const advancedActiveCount = Number(Boolean(fromDate)) + Number(Boolean(toDate)) + Number(Boolean(filters.uploadedBy))
+
   async function download(file: ProjectFile) {
-    setBusy(true); setError(null)
+    setBusy(true); setDownloadingId(file.id); setError(null)
     try {
       await api.saveProjectFile(file)
     } catch (reason) {
       if (!(reason instanceof Error && reason.name === 'AbortError')) setError(fileError(reason, 'tải tệp'))
     } finally {
       setBusy(false)
+      setDownloadingId(null)
     }
   }
 
@@ -406,328 +459,628 @@ export function ProjectFilesPage() {
   const backLabel = isDepartmentRoute || (!isSupervisorRoute && !isMentorRoute && (role === 'department' || role === 'admin')) ? 'Danh mục đồ án' : 'Tổng quan đồ án'
 
   return (
-    <WorkspacePage
-      className="project-files-page space-y-5"
-      title="Kho tệp đồ án"
-      eyebrow={!isDepartmentRoute && !isSupervisorRoute && !isMentorRoute && journey.project?.code ? `Kho tài liệu • ${journey.project.code}` : 'Kho tài liệu đồ án'}
-      backTo={backTo}
-      backLabel={backLabel}
-      description="Tìm và quản lý tài liệu theo công việc, báo cáo và cuộc họp của nhóm."
-      action={
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="ex-button ex-button-icon" aria-label="Làm mới" title="Làm mới" disabled={loading} onClick={() => void load()}>
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">refresh</span>
-          </button>
+    <div className="workspace-page workspace-flat workspace-page--wide pf-page project-files-page">
+      {!isEmbedded ? (
+        <header className="ui-canvas-header">
+          <div className="ui-canvas-header__left">
+            {backTo && (
+              <BackLink className="pf-back-link" fallback={backTo} exact>
+                <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                <span>{backLabel}</span>
+              </BackLink>
+            )}
+            <div className="pf-header-title-row">
+              <h1 className="ui-canvas-header__title">Tài liệu đồ án</h1>
+              {data && (
+                <span className="ws-page-header__pill">
+                  {data.totalCount} tệp
+                </span>
+              )}
+            </div>
+            <p className="m-0 text-sm text-ink-muted">
+              Quản lý tệp đính kèm từ công việc, báo cáo, cuộc họp và các tài liệu tham chiếu của đồ án.
+            </p>
+          </div>
+          <div className="ui-canvas-header__actions">
+            {canUpload && (
+              <button
+                type="button"
+                className="ex-button ex-button-primary pf-primary-cta"
+                onClick={() => { setError(null); setUploadOpen(true) }}
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                <span>Tải tệp lên</span>
+              </button>
+            )}
+            <IconActionButton
+              icon="refresh"
+              label="Tải lại"
+              bordered
+              disabled={loading}
+              onClick={() => void load()}
+            />
+          </div>
+        </header>
+      ) : (
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {canUpload && (
-            <button type="button" className="ex-button ex-button-primary" onClick={() => { setError(null); setUploadOpen(true) }}>
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">upload_file</span>
-              Đính kèm tệp
+            <button
+              type="button"
+              className="ex-button ex-button-primary pf-primary-cta"
+              onClick={() => { setError(null); setUploadOpen(true) }}
+            >
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+              <span>Tải tệp lên</span>
             </button>
           )}
-        </div>
-      }
-    >
-      {error && !uploadOpen && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-status-error-border bg-status-error-bg p-4 text-sm text-status-error-text">
-          <span>{error}</span>
-          <button type="button" className="min-h-10 font-semibold underline underline-offset-4" onClick={() => void load()}>Tải lại</button>
+          <IconActionButton
+            icon="refresh"
+            label="Tải lại"
+            bordered
+            disabled={loading}
+            onClick={() => void load()}
+          />
         </div>
       )}
+
+      {error && !uploadOpen && (
+        <div role="alert" className="ws-inline-notice border border-status-error-border bg-status-error-bg text-status-error-text">
+          <span>{error}</span>
+          <button type="button" className="font-semibold underline underline-offset-4" onClick={() => void load()}>Tải lại</button>
+        </div>
+      )}
+
       {notice && (
-        <div role="status" className="flex items-center gap-2 rounded-lg border border-hairline border-l-4 border-l-status-success-text bg-card p-4 text-sm text-ink shadow-xs">
-          <span className="material-symbols-outlined text-[19px] text-status-success-text" aria-hidden="true">check_circle</span>
-          <span>{notice}</span>
+        <div role="status" className="ws-inline-notice border border-status-success-border bg-status-success-bg text-status-success-text">
+          <span className="inline-flex items-center gap-2">
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span>
+            <span>{notice}</span>
+          </span>
         </div>
       )}
 
       {canUpload && !busy && resumableUploads.length > 0 && (
-        <section className="workspace-surface p-4 space-y-2" aria-label="Phiên tải đang dang dở">
+        <section className="ui-sheet p-4 space-y-2" aria-label="Phiên tải đang dang dở">
           {resumableUploads.map(saved => (
-            <div key={saved.sessionId} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-hairline bg-canvas p-3 text-sm">
-              <p className="min-w-0 break-words">Phiên tải chưa xác nhận hoàn tất: <strong>{saved.fileName}</strong> · {formatBytes(saved.sizeBytes)}</p>
+            <div key={saved.sessionId} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-canvas p-3 text-sm">
+              <p className="min-w-0 break-words">
+                Phiên tải chưa xác nhận hoàn tất: <strong>{saved.fileName}</strong> · {formatBytes(saved.sizeBytes)}
+              </p>
               <div className="flex flex-wrap gap-2">
-                <button type="button" className="min-h-10 rounded-md bg-primary-subtle px-3 font-semibold text-primary" onClick={() => {
-                  setUploadType(saved.parentType); setUploadParentId(String(saved.parentId)); setUploadProgress(null); setUploadOpen(true)
-                  setNotice(`Chọn lại tệp “${saved.fileName}” có cùng kích thước và thời gian sửa, rồi bấm Tiếp tục tải để tiếp tục.`)
-                }}>Chọn để tiếp tục</button>
-                <button type="button" className="min-h-10 rounded-md px-3 font-semibold text-status-error-text" onClick={() => void cancelUpload(saved.sessionId)}>Hủy phiên</button>
+                <button
+                  type="button"
+                  className="min-h-9 rounded-md bg-primary-subtle px-3 text-sm font-semibold text-primary"
+                  onClick={() => {
+                    setUploadType(saved.parentType); setUploadParentId(String(saved.parentId)); setUploadProgress(null); setUploadOpen(true)
+                    setNotice(`Chọn lại tệp “${saved.fileName}” có cùng kích thước và thời gian sửa, rồi bấm Tiếp tục tải để tiếp tục.`)
+                  }}
+                >
+                  Chọn để tiếp tục
+                </button>
+                <button
+                  type="button"
+                  className="min-h-9 rounded-md px-3 text-sm font-semibold text-status-error-text"
+                  onClick={() => void cancelUpload(saved.sessionId)}
+                >
+                  Hủy phiên
+                </button>
               </div>
             </div>
           ))}
         </section>
       )}
 
-      <StatTileRow
-        tiles={[
-          { icon: 'folder_open', label: 'Tổng tệp đồ án', value: data ? data.totalCount : null, caption: 'Theo bộ lọc nguồn và định dạng hiện tại', hero: true },
-          { icon: 'inventory_2', label: 'Hạng mục & báo cáo', value: data ? data.items.filter(f => f.parentType === 'VERSION' || f.parentType === 'REPORT').length : null, caption: 'Tệp bàn giao và báo cáo trên trang này', tone: 'info' },
-          { icon: 'assignment', label: 'Công việc & họp', value: data ? data.items.filter(f => f.parentType === 'TASK' || f.parentType === 'MEETING').length : null, caption: 'Tệp đính kèm thực thi trên trang này', tone: 'success' },
-          { icon: 'storage', label: 'Dung lượng trang này', value: data ? formatBytes(data.items.reduce((sum, f) => sum + f.sizeBytes, 0)) : null, caption: `${data?.items.length ?? 0} tệp đang hiển thị`, tone: 'neutral' },
-        ]}
-      />
-
-      <section className="workspace-surface overflow-hidden" aria-labelledby="project-file-list">
+      <section className="ui-sheet" aria-labelledby="project-file-list">
         <h2 id="project-file-list" className="sr-only">Tệp trong phạm vi đồ án</h2>
 
-        <FilterToolbar
-          embedded
-          tabs={[
-            { value: '', label: 'Tất cả nguồn' },
-            ...Object.entries(parentLabels).map(([value, label]) => ({ value, label })),
-          ]}
-          activeTab={filters.parentType ?? ''}
-          onTabChange={(val) => setFilters(current => ({ ...current, page: 1, parentType: val || undefined }))}
-          search={filters.search ?? ''}
-          onSearchChange={(val) => setFilters(current => ({ ...current, page: 1, search: val.trim() || undefined }))}
-          searchLabel="Tên tệp"
-          searchPlaceholder="Tìm theo tên tệp…"
-          controls={
-            <>
+        <div className="ui-sheet__bar">
+          <div className="ui-sheet__bar-group">
+            <div className="ws-toolbar__segments" role="tablist" aria-label="Khu vực kho tệp">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'files'}
+                className={`ws-toolbar__segment ${activeTab === 'files' ? 'is-active' : ''}`}
+                onClick={() => setActiveTab('files')}
+              >
+                Tệp dự án
+              </button>
+              {projectId ? (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'references'}
+                  className={`ws-toolbar__segment ${activeTab === 'references' ? 'is-active' : ''}`}
+                  onClick={() => setActiveTab('references')}
+                >
+                  Tài liệu tham chiếu
+                </button>
+              ) : null}
+            </div>
+          </div>
+
+          {activeTab === 'files' && (
+            <div className="ui-sheet__bar-group">
+              <div className="pf-search">
+                <span className="material-symbols-outlined pf-search__icon" aria-hidden="true">search</span>
+                <input
+                  type="search"
+                  aria-label="Tên tệp"
+                  placeholder="Tìm theo tên tệp…"
+                  value={searchDraft}
+                  onChange={e => setSearchDraft(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') {
+                      const trimmed = searchDraft.trim() || undefined
+                      setFilters(current => ({ ...current, page: 1, search: trimmed }))
+                    }
+                  }}
+                />
+                {searchDraft && (
+                  <button
+                    type="button"
+                    className="pf-search__clear"
+                    aria-label="Xóa từ khóa tìm kiếm"
+                    onClick={() => {
+                      setSearchDraft('')
+                      setFilters(current => ({ ...current, page: 1, search: undefined }))
+                    }}
+                  >
+                    <span className="material-symbols-outlined" aria-hidden="true">close</span>
+                  </button>
+                )}
+              </div>
+
               <select
+                className="pf-select"
+                aria-label="Phân loại nguồn"
+                value={filters.parentType ?? ''}
+                onChange={e => setFilters(current => ({ ...current, page: 1, parentType: e.target.value || undefined }))}
+              >
+                <option value="">Tất cả nguồn</option>
+                {Object.entries(parentLabels).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+
+              <select
+                className="pf-select"
                 aria-label="Định dạng tệp"
                 value={filters.contentType ?? ''}
-                onChange={(e) => setFilters(current => ({ ...current, page: 1, contentType: e.target.value || undefined }))}
+                onChange={e => setFilters(current => ({ ...current, page: 1, contentType: e.target.value || undefined }))}
               >
                 <option value="">Tất cả định dạng</option>
-                {Object.entries(formatLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                {Object.entries(formatLabels).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
               </select>
-              {(journey.team?.members?.length ?? 0) > 0 && (
+
+              <select
+                className="pf-select"
+                aria-label="Sắp xếp tệp"
+                value={sortBy}
+                onChange={e => setSortBy(e.target.value as FileSort)}
+              >
+                <option value="newest">Mới nhất</option>
+                <option value="oldest">Cũ nhất</option>
+                <option value="name_asc">Tên tệp A–Z</option>
+                <option value="size_desc">Dung lượng lớn nhất</option>
+              </select>
+
+              <IconActionButton
+                icon="tune"
+                label="Bộ lọc ngày & thành viên"
+                bordered
+                tone={advancedOpen || advancedActiveCount > 0 ? 'primary' : 'neutral'}
+                badgeCount={advancedActiveCount > 0 ? advancedActiveCount : undefined}
+                aria-expanded={advancedOpen}
+                onClick={() => setAdvancedOpen(open => !open)}
+              />
+            </div>
+          )}
+        </div>
+
+        {activeTab === 'files' && advancedOpen && (
+          <div className="pf-advanced-strip">
+            {(journey.team?.members?.length ?? 0) > 0 && (
+              <label className="pf-advanced-field">
+                <span>Người tải</span>
                 <select
                   aria-label="Người tải lên"
                   value={filters.uploadedBy ? String(filters.uploadedBy) : ''}
-                  onChange={(e) => setFilters(current => ({ ...current, page: 1, uploadedBy: e.target.value ? Number(e.target.value) : undefined }))}
+                  onChange={e => setFilters(current => ({ ...current, page: 1, uploadedBy: e.target.value ? Number(e.target.value) : undefined }))}
                 >
                   <option value="">Tất cả thành viên</option>
-                  {journey.team?.members.map(member => <option key={member.userId} value={member.userId}>{member.fullName}</option>)}
+                  {journey.team?.members.map(member => (
+                    <option key={member.userId} value={member.userId}>{member.fullName}</option>
+                  ))}
                 </select>
-              )}
-            </>
-          }
-          sort={{
-            value: sortBy,
-            onChange: (val) => setSortBy(val as FileSort),
-            options: [
-              { value: 'newest', label: 'Mới tải lên' },
-              { value: 'oldest', label: 'Cũ nhất' },
-              { value: 'name_asc', label: 'Tên tệp A–Z' },
-              { value: 'size_desc', label: 'Dung lượng lớn nhất' },
-            ],
-          }}
-          advancedControls={
-            <>
-              <label>Từ ngày
-                <input type="date" aria-label="Từ ngày" value={fromDate} onChange={(e) => updateDateRange(e.target.value, toDate)} />
               </label>
-              <label>Đến hết ngày
-                <input type="date" aria-label="Đến hết ngày" value={toDate} onChange={(e) => updateDateRange(fromDate, e.target.value)} />
-              </label>
-            </>
-          }
-          advancedActiveCount={Number(Boolean(fromDate)) + Number(Boolean(toDate))}
-          advancedLabel="Khoảng ngày"
-          activeChips={activeFilterChips}
-          onRemoveChip={(chipId) => {
-            if (chipId === 'from') updateDateRange('', toDate)
-            else if (chipId === 'to') updateDateRange(fromDate, '')
-            else setFilters(f => ({ ...f, [chipId]: undefined, page: 1 }))
-          }}
-          hasActiveFilters={hasActiveFilters}
-          onClearAll={clearAllFilters}
-          resultSummary={data ? `${sortedItems.length} / ${data.totalCount} tệp` : undefined}
-          pagination={data ? { page: data.page, pages: totalPages, total: data.totalCount, pageSize: data.pageSize, busy: loading || busy, onPage: (nextPage) => setFilters(current => ({ ...current, page: nextPage })) } : undefined}
-        />
+            )}
+            <label className="pf-advanced-field">
+              <span>Từ ngày</span>
+              <DatePicker
+                aria-label="Từ ngày"
+                value={fromDate}
+                max={toDate || undefined}
+                onChange={val => updateDateRange(val, toDate)}
+              />
+            </label>
+            <label className="pf-advanced-field">
+              <span>Đến hết ngày</span>
+              <DatePicker
+                aria-label="Đến hết ngày"
+                value={toDate}
+                min={fromDate || undefined}
+                onChange={val => updateDateRange(fromDate, val)}
+              />
+            </label>
+          </div>
+        )}
 
-        {loading ? (
+        {activeTab === 'files' && hasActiveFilters && (
+          <div className="pf-chips-strip">
+            {activeFilterChips.map(chip => (
+              <span key={chip.id} className="pf-chip">
+                <span>{chip.label}: {chip.value}</span>
+                <button
+                  type="button"
+                  aria-label={`Bỏ lọc ${chip.label}`}
+                  onClick={() => {
+                    if (chip.id === 'from') updateDateRange('', toDate)
+                    else if (chip.id === 'to') updateDateRange(fromDate, '')
+                    else if (chip.id === 'search') {
+                      setSearchDraft('')
+                      setFilters(f => ({ ...f, search: undefined, page: 1 }))
+                    } else setFilters(f => ({ ...f, [chip.id]: undefined, page: 1 }))
+                  }}
+                >
+                  <span className="material-symbols-outlined" aria-hidden="true">close</span>
+                </button>
+              </span>
+            ))}
+            <button type="button" className="pf-clear-btn" onClick={clearAllFilters}>
+              Xóa bộ lọc
+            </button>
+          </div>
+        )}
+
+        {activeTab === 'references' && projectId ? (
+          <div className="pf-refs-pane">
+            <ProjectHubContainer
+              projectId={projectId}
+              sections={['pins']}
+              canPin={canPinResources}
+              isStudent={role === 'student'}
+              currentUserId={session?.user.id ?? null}
+            />
+          </div>
+        ) : loading ? (
           <ListLoading label="Đang tải kho tệp…" />
         ) : !projectId ? (
-          <p className="p-5 text-sm text-ink-muted">Không tìm thấy đồ án để xem tệp.</p>
+          <div className="ui-empty-calm">
+            <span className="material-symbols-outlined" aria-hidden="true">folder_off</span>
+            <p>Không tìm thấy đồ án để xem tệp.</p>
+          </div>
         ) : data && sortedItems.length === 0 ? (
-          <div className="p-8 text-center text-sm text-ink-muted">
-            <span className="material-symbols-outlined mb-2 block text-3xl text-ink-muted" aria-hidden="true">folder_off</span>
-            <p>Chưa có tệp phù hợp. Hãy thay đổi bộ lọc hoặc đính kèm tệp mới.</p>
-            <div className="mt-4 flex justify-center gap-2">
-              {hasActiveFilters && <button type="button" className="ex-button" onClick={clearAllFilters}>Xóa bộ lọc</button>}
-              {canUpload && <button type="button" className="ex-button ex-button-primary" onClick={() => setUploadOpen(true)}>Đính kèm tệp</button>}
+          <div className="ui-empty-calm">
+            <span className="material-symbols-outlined" aria-hidden="true">folder_open</span>
+            <p>Chưa có tệp phù hợp. Hãy thay đổi bộ lọc hoặc tải tệp mới lên.</p>
+            <div className="mt-2 flex justify-center gap-2">
+              {hasActiveFilters && (
+                <button type="button" className="ex-button" onClick={clearAllFilters}>Xóa bộ lọc</button>
+              )}
+              {canUpload && (
+                <button type="button" className="ex-button ex-button-primary pf-primary-cta" onClick={() => setUploadOpen(true)}>
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                  <span>Tải tệp lên</span>
+                </button>
+              )}
             </div>
           </div>
-        ) : data && (
+        ) : data ? (
           <>
-            <ul className="divide-y divide-hairline">
-              {sortedItems.map(file => {
-                const parentLabel = (file.parentType === 'VERSION' ? versionLabels[file.parentId] : parents.find(parent => parent.type === file.parentType && parent.id === file.parentId)?.label) ?? parentLabels[file.parentType] ?? 'Tệp đồ án'
-                const sourceHref = parentHref(file)
-                const uploaderName = file.uploadedByName || journey.team?.members.find(member => member.userId === file.uploadedBy)?.fullName || 'Thành viên dự án'
-                const visual = fileVisual(file.contentType, file.fileName)
-                const annSummary = annotationSummaryByFileId[file.id]
-                const openAnnCount = annSummary?.openCount ?? 0
-                const resolvedAnnCount = annSummary?.resolvedCount ?? 0
-                const verifiedAnnCount = annSummary?.verifiedCount ?? 0
-                const draftAnnCount = annSummary?.draftCount ?? 0
-                const openFileWithAnnotations = () => {
-                  setPreviewAnnotationId(annSummary?.firstOpenAnnotationId ?? annSummary?.firstAnnotationId ?? null)
-                  setPreviewTarget(file)
-                }
-                return (
-                <li key={file.id} className="grid gap-3.5 px-4 py-4 text-sm transition-colors hover:bg-canvas/75 sm:px-5 lg:grid-cols-[42px_minmax(0,1.55fr)_minmax(200px,0.85fr)_auto] lg:items-center">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={openFileWithAnnotations}
-                    aria-label={`Xem trước ${file.fileName}`}
-                    className={`grid size-[42px] shrink-0 place-items-center rounded-xl border transition-opacity hover:opacity-85 ${visual.tone}`}
-                  >
-                    <span className="material-symbols-outlined text-[20px]" aria-hidden="true">{visual.icon}</span>
-                  </button>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={openFileWithAnnotations}
-                        className="block max-w-full truncate text-left text-sm font-bold text-ink transition-colors hover:text-primary hover:underline"
-                        title={file.fileName}
-                      >
-                        {file.fileName}
-                      </button>
-                      {openAnnCount > 0 && (
-                        <button
-                          type="button"
-                          onClick={openFileWithAnnotations}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-status-error-border bg-status-error-bg px-2 py-0.5 text-xs font-semibold text-status-error-text hover:opacity-90"
-                        >
-                          <span className="material-symbols-outlined text-[14px]" aria-hidden="true">border_color</span>
-                          <span>{openAnnCount} góp ý cần sửa</span>
-                        </button>
-                      )}
-                      {openAnnCount === 0 && resolvedAnnCount > 0 && (
-                        <button
-                          type="button"
-                          onClick={openFileWithAnnotations}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-status-warning-border bg-status-warning-bg px-2 py-0.5 text-xs font-semibold text-status-warning-text hover:opacity-90"
-                        >
-                          <span className="material-symbols-outlined text-[14px]" aria-hidden="true">hourglass_top</span>
-                          <span>{resolvedAnnCount} đã báo sửa</span>
-                        </button>
-                      )}
-                      {openAnnCount === 0 && resolvedAnnCount === 0 && verifiedAnnCount > 0 && (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-status-success-border bg-status-success-bg px-2 py-0.5 text-xs font-semibold text-status-success-text">
-                          <span className="material-symbols-outlined text-[14px]" aria-hidden="true">verified</span>
-                          <span>{verifiedAnnCount} góp ý đã đạt</span>
-                        </span>
-                      )}
-                      {draftAnnCount > 0 && (
-                        <span className="inline-flex shrink-0 items-center rounded-full border border-hairline bg-canvas px-2 py-0.5 text-xs font-semibold text-ink-muted">
-                          {draftAnnCount} nháp chưa gửi
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-2 text-xs text-ink-muted">
-                      <span className="inline-flex shrink-0 items-center rounded-full border border-hairline bg-canvas px-2 py-0.5 font-semibold text-ink-soft">
-                        {parentLabels[file.parentType] ?? 'Tệp đồ án'}
-                      </span>
-                      <ScanStatusBadge scanStatus={file.scanStatus} scanDetails={file.scanDetails} />
-                      {sourceHref ? (
-                        <Link to={sourceHref} className="min-w-0 flex-1 truncate font-medium text-primary hover:underline" title={parentLabel}>
-                          {parentLabel}
-                        </Link>
-                      ) : (
-                        <span className="min-w-0 flex-1 truncate" title={parentLabel}>{parentLabel}</span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex flex-col gap-1.5 lg:border-l lg:border-line lg:pl-4">
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                      <span title={file.contentType || undefined} className="inline-flex items-center rounded-md border border-hairline bg-canvas px-2 py-0.5 font-mono font-semibold text-ink-soft">
-                        {fileFormat(file.contentType, file.fileName)} · {formatBytes(file.sizeBytes)}
-                      </span>
-                      <span className="font-mono text-xs text-ink-muted">{dateTimeLabel(file.createdAt)}</span>
-                    </div>
-                    <div className="flex min-w-0 items-center gap-2 text-xs text-ink-soft">
-                      <Avatar name={uploaderName} size="xs" shape="circle" />
-                      <span className="truncate font-medium">{uploaderName}</span>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-                    <button type="button" disabled={busy} className="flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-primary/20 bg-primary-subtle px-3 text-xs font-semibold text-primary transition-all hover:bg-primary/10 disabled:opacity-50" onClick={openFileWithAnnotations}>
-                      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">visibility</span><span>{openAnnCount > 0 ? 'Xem góp ý' : 'Xem trước'}</span>
-                    </button>
-                    <button type="button" disabled={busy} className="flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-hairline bg-card px-3 text-xs font-semibold text-ink-soft transition-all hover:border-primary/35 hover:bg-primary-subtle hover:text-primary disabled:opacity-50" onClick={() => void download(file)}>
-                      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">download</span><span>Tải xuống</span>
-                    </button>
-                    {canDelete(file) && (
-                      <button type="button" disabled={busy} className="min-h-9 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold text-status-error-text transition-colors hover:bg-status-error-bg disabled:opacity-50" onClick={() => setDeleteTarget(file)}>Xóa</button>
-                    )}
-                  </div>
-                </li>
-                )
-              })}
-            </ul>
+            <div className="ui-table-wrap">
+              <Table className="ui-table pf-table">
+                <thead>
+                  <tr>
+                    <th>Tệp tin</th>
+                    <th>Phân loại &amp; Góp ý</th>
+                    <th className="ui-table__actions-col">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sortedItems.map(file => {
+                    const genericParent = Object.hasOwn(parentLabels, file.parentType)
+                      ? parentLabels[file.parentType]
+                      : (humanizeDisciplineTag(file.parentType) || 'Tệp đồ án')
+                    const resolvedParent = (file.parentType === 'VERSION'
+                      ? versionLabels[file.parentId]
+                      : parents.find(parent => parent.type === file.parentType && parent.id === file.parentId)?.label) ?? null
+                    const sourceHref = parentHref(file)
+                    const uploaderName = file.uploadedByName || journey.team?.members.find(member => member.userId === file.uploadedBy)?.fullName || 'Thành viên dự án'
+                    const visual = fileVisual(file.contentType, file.fileName)
+                    const annSummary = annotationSummaryByFileId[file.id]
+                    const openAnnCount = annSummary?.openCount ?? 0
+                    const resolvedAnnCount = annSummary?.resolvedCount ?? 0
+                    const verifiedAnnCount = annSummary?.verifiedCount ?? 0
+                    const draftAnnCount = annSummary?.draftCount ?? 0
+                    const showAbnormalScan = Boolean(
+                      file.scanStatus && !['READY', 'CLEAN'].includes(file.scanStatus.trim().toUpperCase()),
+                    )
+                    const openFileWithAnnotations = () => {
+                      setPreviewAnnotationId(annSummary?.firstOpenAnnotationId ?? annSummary?.firstAnnotationId ?? null)
+                      setPreviewTarget(file)
+                    }
+                    return (
+                      <tr key={file.id}>
+                        <td>
+                          <div className="pf-file-cell">
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={openFileWithAnnotations}
+                              aria-label={`Xem trước ${file.fileName}`}
+                              className="ui-file-tile pf-file-tile-btn"
+                              data-kind={visual.kind}
+                            >
+                              <span className="material-symbols-outlined" aria-hidden="true">{visual.icon}</span>
+                            </button>
+                            <div className="pf-file-info">
+                              <div className="pf-file-title-row">
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={openFileWithAnnotations}
+                                  className="pf-file-name"
+                                  title={file.fileName}
+                                >
+                                  {file.fileName}
+                                </button>
+                                {showAbnormalScan && (
+                                  <ScanStatusBadge scanStatus={file.scanStatus} scanDetails={file.scanDetails} />
+                                )}
+                              </div>
+                              <div className="pf-file-sub">
+                                <span>{formatBytes(file.sizeBytes)}</span>
+                                <span aria-hidden="true">·</span>
+                                <span>{uploaderName}</span>
+                                <span aria-hidden="true">·</span>
+                                <span>{dateTimeLabel(file.createdAt)}</span>
+                                {resolvedParent && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    {sourceHref ? (
+                                      <Link to={sourceHref} className="pf-source-link" title={resolvedParent}>
+                                        {resolvedParent}
+                                      </Link>
+                                    ) : (
+                                      <span className="truncate" title={resolvedParent}>{resolvedParent}</span>
+                                    )}
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td>
+                          <div className="pf-meta-badges">
+                            {sourceHref && !resolvedParent ? (
+                              <Link to={sourceHref} className="pf-cat-pill hover:border-primary hover:text-primary">
+                                {genericParent}
+                              </Link>
+                            ) : (
+                              <span className="pf-cat-pill">{genericParent}</span>
+                            )}
+                            {openAnnCount > 0 && (
+                              <button
+                                type="button"
+                                className="pf-ann-pill pf-ann-pill--open"
+                                onClick={openFileWithAnnotations}
+                              >
+                                <span className="material-symbols-outlined" aria-hidden="true">chat_bubble</span>
+                                <span>{openAnnCount} góp ý</span>
+                              </button>
+                            )}
+                            {openAnnCount === 0 && resolvedAnnCount > 0 && (
+                              <button
+                                type="button"
+                                className="pf-ann-pill pf-ann-pill--resolved"
+                                onClick={openFileWithAnnotations}
+                              >
+                                <span className="material-symbols-outlined" aria-hidden="true">hourglass_top</span>
+                                <span>{resolvedAnnCount} đã sửa</span>
+                              </button>
+                            )}
+                            {openAnnCount === 0 && resolvedAnnCount === 0 && verifiedAnnCount > 0 && (
+                              <span className="pf-ann-pill pf-ann-pill--verified">
+                                <span className="material-symbols-outlined" aria-hidden="true">verified</span>
+                                <span>{verifiedAnnCount} đã đạt</span>
+                              </span>
+                            )}
+                            {draftAnnCount > 0 && (
+                              <span className="pf-ann-pill pf-ann-pill--draft">
+                                {draftAnnCount} nháp
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="ui-table__actions-col">
+                          <div className="ui-icon-group">
+                            <IconActionButton
+                              icon={openAnnCount > 0 ? 'chat_bubble' : 'visibility'}
+                              label={openAnnCount > 0 ? 'Xem góp ý' : 'Xem trước'}
+                              tone={openAnnCount > 0 ? 'warning' : 'primary'}
+                              badgeCount={openAnnCount > 0 ? openAnnCount : undefined}
+                              disabled={busy}
+                              onClick={openFileWithAnnotations}
+                            />
+                            <IconActionButton
+                              icon="download"
+                              label="Tải xuống"
+                              loading={downloadingId === file.id}
+                              disabled={busy && downloadingId !== file.id}
+                              onClick={() => void download(file)}
+                            />
+                            {canDelete(file) && (
+                              <IconActionButton
+                                icon="delete_outline"
+                                label="Xóa"
+                                tone="danger"
+                                disabled={busy}
+                                onClick={() => setDeleteTarget(file)}
+                              />
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </Table>
+            </div>
             {(totalPages > 1 || data.totalCount > data.pageSize) && (
-              <Pagination
-                page={data.page}
-                pages={totalPages}
-                total={data.totalCount}
-                pageSize={data.pageSize}
-                busy={busy}
-                onPage={(nextPage) => setFilters(current => ({ ...current, page: nextPage }))}
-                onPageSizeChange={(newSize) => setFilters(current => ({ ...current, page: 1, pageSize: newSize }))}
-              />
+              <div className="pf-sheet-footer">
+                <Pagination
+                  page={data.page}
+                  pages={totalPages}
+                  total={data.totalCount}
+                  pageSize={data.pageSize}
+                  busy={busy}
+                  onPage={nextPage => setFilters(current => ({ ...current, page: nextPage }))}
+                  onPageSizeChange={newSize => setFilters(current => ({ ...current, page: 1, pageSize: newSize }))}
+                />
+              </div>
             )}
           </>
-        )}
+        ) : null}
       </section>
 
       {canUpload && uploadOpen && (
-        <Modal open title="Đính kèm tệp" description="Chọn công việc, báo cáo hoặc cuộc họp để đính kèm tài liệu." busy={busy} onClose={() => setUploadOpen(false)}>
+        <Modal
+          open
+          title="Tải tệp lên"
+          description="Chọn công việc, báo cáo hoặc cuộc họp để đính kèm tài liệu."
+          busy={busy}
+          onClose={() => setUploadOpen(false)}
+        >
           <div className="space-y-4">
             {error && <p role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg p-3 text-sm text-status-error-text">{error}</p>}
-            <p role="status" className="text-xs text-ink-muted">{uploadPolicy ? uploadPolicyLabel(uploadPolicy) : policyLoaded ? 'Chưa tải được chính sách tệp. Máy chủ sẽ kiểm tra khi tải lên.' : 'Đang tải chính sách tệp…'}</p>
+            <p role="status" className="text-xs text-ink-muted">
+              {uploadPolicy ? uploadPolicyLabel(uploadPolicy) : policyLoaded ? 'Chưa tải được chính sách tệp. Máy chủ sẽ kiểm tra khi tải lên.' : 'Đang tải chính sách tệp…'}
+            </p>
             {parentLoading ? (
               <p role="status" className="text-sm text-ink-muted">Đang xác nhận hạng mục có thể đính kèm…</p>
             ) : parentError ? (
               <p role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg p-3 text-sm text-status-error-text">
-                {parentError} <button type="button" className="font-semibold underline" onClick={() => setParentRevision(value => value + 1)}>Tải lại hạng mục</button>
+                {parentError}{' '}
+                <button type="button" className="font-semibold underline" onClick={() => setParentRevision(value => value + 1)}>
+                  Tải lại hạng mục
+                </button>
               </p>
             ) : (
               <form ref={uploadForm} className="grid gap-4" onSubmit={upload}>
-                <label className="flex flex-col gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted">Gắn với
-                  <select value={uploadType} disabled={busy} onChange={event => { setUploadType(event.target.value as FileParentType); setUploadParentId('') }} className={inputClass}>
+                <label className="flex flex-col gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                  Gắn với
+                  <select
+                    value={uploadType}
+                    disabled={busy}
+                    onChange={event => { setUploadType(event.target.value as FileParentType); setUploadParentId('') }}
+                    className={inputClass}
+                  >
                     <option value="TASK">Công việc</option>
                     <option value="REPORT">Báo cáo tiến độ</option>
                     <option value="MEETING">Cuộc họp</option>
                   </select>
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted">Hạng mục
-                  <select required value={uploadParentId} disabled={busy || !currentParents.length} onChange={event => setUploadParentId(event.target.value)} className={inputClass}>
+                <label className="flex flex-col gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                  Hạng mục
+                  <select
+                    required
+                    value={uploadParentId}
+                    disabled={busy || !currentParents.length}
+                    onChange={event => setUploadParentId(event.target.value)}
+                    className={inputClass}
+                  >
                     <option value="">{currentParents.length ? 'Chọn hạng mục' : 'Không có hạng mục phù hợp'}</option>
-                    {currentParents.map(parent => <option key={`${parent.type}-${parent.id}`} value={parent.id}>{parent.label}</option>)}
+                    {currentParents.map(parent => (
+                      <option key={`${parent.type}-${parent.id}`} value={parent.id}>{parent.label}</option>
+                    ))}
                   </select>
                 </label>
-                <label className="flex flex-col gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted">Tệp
+                <label className="flex flex-col gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                  Tệp
                   <span className="relative grid min-h-11 min-w-0 grid-cols-[auto_minmax(0,1fr)] overflow-hidden rounded-md border border-hairline bg-card normal-case tracking-normal">
                     <span className="flex items-center border-r border-hairline bg-primary-subtle px-3 text-xs font-semibold text-primary">Chọn tệp</span>
                     <span className="truncate px-3 py-3 text-xs font-medium text-ink-muted">{uploadFileName}</span>
-                    <input required type="file" name="file" accept={uploadPolicy?.allowedExtensions.join(',')} disabled={busy || !currentParents.length} className="absolute inset-0 cursor-pointer opacity-0" onChange={event => setUploadFileName(event.target.files?.[0]?.name || 'Chưa chọn tệp')} />
+                    <input
+                      required
+                      type="file"
+                      name="file"
+                      accept={uploadPolicy?.allowedExtensions.join(',')}
+                      disabled={busy || !currentParents.length}
+                      className="absolute inset-0 cursor-pointer opacity-0"
+                      onChange={event => setUploadFileName(event.target.files?.[0]?.name || 'Chưa chọn tệp')}
+                    />
                   </span>
                 </label>
-                {uploadPolicy?.chunkSizeBytes && <p className="text-xs text-ink-muted">Có thể tạm dừng và tiếp tục tải. Khi quay lại trang, chọn lại đúng tệp để tiếp tục phần còn lại.</p>}
+                {uploadPolicy?.chunkSizeBytes && (
+                  <p className="text-xs text-ink-muted">
+                    Có thể tạm dừng và tiếp tục tải. Khi quay lại trang, chọn lại đúng tệp để tiếp tục phần còn lại.
+                  </p>
+                )}
                 {uploadProgress && (
                   <div className="rounded-md border border-hairline bg-canvas p-4">
                     <div role="status" aria-live="polite" className="text-sm text-ink">
                       <p className="break-words font-semibold">{uploadProgress.fileName}</p>
-                      <p className="mt-1">{uploadProgress.state === 'PROCESSING' ? 'Đã gửi đủ dữ liệu. Máy chủ đang kiểm tra và lưu tệp…' : uploadProgress.state === 'FAILED' ? 'Chưa lưu được tệp. Bấm Tiếp tục tải để thử lưu lại, hoặc hủy phiên nếu cần chọn tệp khác.' : `${busy ? 'Đang tải' : 'Đã tạm dừng'}: ${formatBytes(uploadProgress.nextOffset)} / ${formatBytes(uploadProgress.totalBytes)} (${Math.floor(uploadProgress.nextOffset * 100 / Math.max(1, uploadProgress.totalBytes))}%)`}</p>
+                      <p className="mt-1">
+                        {uploadProgress.state === 'PROCESSING'
+                          ? 'Đã gửi đủ dữ liệu. Máy chủ đang kiểm tra và lưu tệp…'
+                          : uploadProgress.state === 'FAILED'
+                            ? 'Chưa lưu được tệp. Bấm Tiếp tục tải để thử lưu lại, hoặc hủy phiên nếu cần chọn tệp khác.'
+                            : `${busy ? 'Đang tải' : 'Đã tạm dừng'}: ${formatBytes(uploadProgress.nextOffset)} / ${formatBytes(uploadProgress.totalBytes)} (${Math.floor(uploadProgress.nextOffset * 100 / Math.max(1, uploadProgress.totalBytes))}%)`}
+                      </p>
                     </div>
-                    <progress aria-label="Tiến độ gửi tệp" className="mt-3 h-2 w-full accent-primary" max={uploadProgress.totalBytes} value={uploadProgress.nextOffset} />
+                    <progress
+                      aria-label="Tiến độ gửi tệp"
+                      className="mt-3 h-2 w-full accent-primary"
+                      max={uploadProgress.totalBytes}
+                      value={uploadProgress.nextOffset}
+                    />
                     <div className="mt-2 flex flex-wrap gap-2">
-                      {busy && <button type="button" className="min-h-10 rounded-md border border-hairline bg-card px-3 text-sm font-semibold text-primary" onClick={() => uploadController.current?.abort()}>{uploadProgress.state === 'PROCESSING' ? 'Tạm dừng theo dõi' : 'Tạm dừng tải'}</button>}
-                      {!busy && uploadProgress.state !== 'PROCESSING' && <button type="button" className="min-h-10 rounded-md px-3 text-sm font-semibold text-status-error-text" onClick={() => void cancelUpload(uploadProgress.sessionId)}>Hủy phiên tải</button>}
+                      {busy && (
+                        <button
+                          type="button"
+                          className="min-h-10 rounded-md border border-hairline bg-card px-3 text-sm font-semibold text-primary"
+                          onClick={() => uploadController.current?.abort()}
+                        >
+                          {uploadProgress.state === 'PROCESSING' ? 'Tạm dừng theo dõi' : 'Tạm dừng tải'}
+                        </button>
+                      )}
+                      {!busy && uploadProgress.state !== 'PROCESSING' && (
+                        <button
+                          type="button"
+                          className="min-h-10 rounded-md px-3 text-sm font-semibold text-status-error-text"
+                          onClick={() => void cancelUpload(uploadProgress.sessionId)}
+                        >
+                          Hủy phiên tải
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}
                 <div className="app-modal__actions">
                   <button type="button" disabled={busy} className="app-modal__button" onClick={() => setUploadOpen(false)}>Hủy</button>
-                  <button type="submit" disabled={busy || !uploadParentId || !currentParents.length} className="min-h-11 rounded-md bg-primary px-5 text-sm font-semibold text-white shadow-primary transition-all hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50">
-                    {busy ? 'Đang tải…' : uploadProgress || resumableUploads.some(saved => saved.parentType === uploadType && String(saved.parentId) === uploadParentId && saved.fileName === uploadFileName) ? 'Tiếp tục tải' : 'Tải lên'}
+                  <button
+                    type="submit"
+                    disabled={busy || !uploadParentId || !currentParents.length}
+                    className="min-h-11 rounded-md bg-primary px-5 text-sm font-semibold text-white shadow-primary transition-all hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {busy
+                      ? 'Đang tải…'
+                      : uploadProgress || resumableUploads.some(saved => saved.parentType === uploadType && String(saved.parentId) === uploadParentId && saved.fileName === uploadFileName)
+                        ? 'Tiếp tục tải'
+                        : 'Tải lên'}
                   </button>
                 </div>
               </form>
@@ -737,13 +1090,22 @@ export function ProjectFilesPage() {
       )}
 
       {deleteTarget && (
-        <Modal open busy={busy} title={`Xóa tệp “${deleteTarget.fileName}”?`} description="Tệp sẽ được xóa khỏi hạng mục đang lưu trữ. Thao tác này không thể hoàn tác." onClose={() => setDeleteTarget(null)}>
+        <Modal
+          open
+          busy={busy}
+          title={`Xóa tệp “${deleteTarget.fileName}”?`}
+          description="Tệp sẽ được xóa khỏi hạng mục đang lưu trữ. Thao tác này không thể hoàn tác."
+          onClose={() => setDeleteTarget(null)}
+        >
           <div className="app-modal__actions">
             <button type="button" disabled={busy} className="app-modal__button" onClick={() => setDeleteTarget(null)}>Giữ lại</button>
-            <button type="button" disabled={busy} className="app-modal__button app-modal__button--danger" onClick={() => void remove()}>{busy ? 'Đang xóa…' : 'Xác nhận xóa'}</button>
+            <button type="button" disabled={busy} className="app-modal__button app-modal__button--danger" onClick={() => void remove()}>
+              {busy ? 'Đang xóa…' : 'Xác nhận xóa'}
+            </button>
           </div>
         </Modal>
       )}
+
       {previewTarget && (
         <DocumentPreviewModal
           key={previewTarget.id}
@@ -777,7 +1139,7 @@ export function ProjectFilesPage() {
           }}
         />
       )}
-    </WorkspacePage>
+    </div>
   )
 }
 
@@ -804,7 +1166,7 @@ function fileError(reason: unknown, action: string) {
   const code = reason.problem?.code ?? reason.problem?.errorCode
   if (code === 'ASSIGNMENT_REVOKED') return 'Phân công của bạn đã bị thu hồi hoặc hết hiệu lực (ASSIGNMENT_REVOKED).'
   if (code === 'SCOPE_ACCESS_DENIED') return 'Tệp hoặc hạng mục này nằm ngoài phạm vi chuyên ngành được phân công (SCOPE_ACCESS_DENIED).'
-  if (code === 'RESTRICTED_DELETE') return 'Không thể xóa tệp vì đang được tham chiếu trong sổ minh chứng, gói Gate hoặc gói nộp cuối đã khóa (RESTRICTED_DELETE).'
+  if (code === 'RESTRICTED_DELETE') return 'Không thể xóa tệp vì đang được tham chiếu trong minh chứng thực hiện, gói thẩm định Chặng hoặc hồ sơ nộp cuối đã khóa (RESTRICTED_DELETE).'
   if (code === 'FILE_QUARANTINED') return 'Tệp đang bị cách ly bảo mật (QUARANTINED) và không được phép tải hoặc xem trước.'
   if (reason.status === 400) return 'Dữ liệu lọc hoặc tệp không hợp lệ.'
   if (reason.status === 401) return 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.'
@@ -814,34 +1176,27 @@ function fileError(reason: unknown, action: string) {
   if (reason.status === 413) return reason.problem?.maxBytesLabel ? `Tệp vượt giới hạn ${reason.problem.maxBytesLabel} do máy chủ công bố.` : 'Tệp vượt giới hạn do máy chủ công bố.'
   return `Không thể ${action}. Hãy thử lại.`
 }
-function fileFormat(contentType?: string | null, fileName?: string | null) {
-  const normalized = contentType?.toLowerCase() ?? ''
-  if (normalized.includes('pdf') || fileName?.toLowerCase().endsWith('.pdf')) return 'PDF'
-  if (normalized.includes('wordprocessingml') || fileName?.toLowerCase().endsWith('.docx')) return 'Word'
-  if (normalized.includes('spreadsheetml') || fileName?.toLowerCase().endsWith('.xlsx')) return 'Excel'
-  if (normalized.includes('presentationml') || fileName?.toLowerCase().endsWith('.pptx')) return 'PowerPoint'
-  if (normalized.includes('zip') || fileName?.toLowerCase().endsWith('.zip')) return 'ZIP'
-  if (normalized.startsWith('image/')) return 'Hình ảnh'
-  return contentType || 'Tệp đính kèm'
-}
 
-function fileVisual(contentType?: string | null, fileName?: string | null): { icon: string; tone: string } {
+function fileVisual(contentType?: string | null, fileName?: string | null): { icon: string; kind: FileTileKind } {
   const normalized = contentType?.toLowerCase() ?? ''
   const lowerName = fileName?.toLowerCase() ?? ''
-  if (normalized.startsWith('image/') || /\.(png|jpe?g|webp|gif|svg)$/.test(lowerName)) {
-    return { icon: 'image', tone: 'border-status-success-border bg-status-success-bg text-status-success-text' }
-  }
   if (normalized.includes('pdf') || lowerName.endsWith('.pdf')) {
-    return { icon: 'picture_as_pdf', tone: 'border-status-error-border bg-status-error-bg text-status-error-text' }
-  }
-  if (normalized.includes('wordprocessingml') || /\.(docx?)$/.test(lowerName)) {
-    return { icon: 'description', tone: 'border-tag-se/25 bg-tag-se-bg text-tag-se' }
+    return { icon: 'picture_as_pdf', kind: 'pdf' }
   }
   if (normalized.includes('spreadsheetml') || /\.(xlsx?|csv)$/.test(lowerName)) {
-    return { icon: 'table_chart', tone: 'border-status-success-border bg-status-success-bg text-status-success-text' }
+    return { icon: 'table_chart', kind: 'sheet' }
+  }
+  if (normalized.startsWith('image/') || /\.(png|jpe?g|webp|gif|svg)$/.test(lowerName)) {
+    return { icon: 'image', kind: 'sheet' }
   }
   if (normalized.includes('zip') || /\.(zip|rar|7z)$/.test(lowerName)) {
-    return { icon: 'folder_zip', tone: 'border-status-warning-border bg-status-warning-bg text-status-warning-text' }
+    return { icon: 'folder_zip', kind: 'archive' }
   }
-  return { icon: 'draft', tone: 'border-primary/20 bg-primary-subtle text-primary' }
+  if (normalized.includes('wordprocessingml') || /\.(docx?)$/.test(lowerName)) {
+    return { icon: 'description', kind: 'doc' }
+  }
+  if (normalized.includes('presentationml') || /\.(pptx?)$/.test(lowerName)) {
+    return { icon: 'slideshow', kind: 'doc' }
+  }
+  return { icon: 'draft', kind: 'doc' }
 }

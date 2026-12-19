@@ -103,4 +103,21 @@ describe('Vietnamese notification copy', () => {
     expect(copy.content).toContain('Xem cuộc họp')
     expect(copy.content).not.toMatch(/Your meeting|Open AI-PMS|Location:/i)
   })
+
+  it('preserves email addresses containing @ in localized Vietnamese ACCOUNT_LOCKED_WITH_OBLIGATIONS details', () => {
+    const locked: NotificationItem = {
+      id: 105,
+      notificationType: 'ACCOUNT_LOCKED_WITH_OBLIGATIONS',
+      title: 'Khóa tài khoản gv.minh@fpt.edu.vn có nghĩa vụ học vụ',
+      content: 'Tài khoản gv.minh@fpt.edu.vn đang phụ trách 2 đồ án cần phân công thay thế.',
+      relatedEntityType: 'USER',
+      relatedEntityId: 42,
+      createdAt: '2026-12-16T08:00:00Z',
+      isRead: false,
+      readAt: null,
+    }
+    const copy = notificationCopy(locked)
+    expect(copy.title).toContain('gv.minh@fpt.edu.vn')
+    expect(copy.content).toContain('gv.minh@fpt.edu.vn')
+  })
 })
