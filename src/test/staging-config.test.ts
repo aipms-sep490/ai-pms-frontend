@@ -13,9 +13,9 @@ describe('staging build configuration (STG-00 / POL-06 / G10)', () => {
     expect(source).toContain("VITE_ENABLE_AI_SUITE: 'true'")
     expect(source).toContain("VITE_ENABLE_CHAT_AI: 'true'")
     expect(source).toContain("VITE_ENABLE_MEETING_AI: 'true'")
-    expect(source).toContain("VITE_ENABLE_SUPERVISOR_RECOMMENDATION: 'true'")
     expect(source).toContain("VITE_ENABLE_RESULT_CORRECTION: 'true'")
 
+    expect(source).toContain("VITE_ENABLE_SUPERVISOR_RECOMMENDATION: 'false'")
     expect(source).toContain("VITE_ENABLE_HIGH_RISK_AI: 'false'")
     expect(source).toContain("VITE_ENABLE_ROOM_PLANNER: 'false'")
     expect(source).toContain("VITE_ENABLE_PEER_EVAL: 'false'")

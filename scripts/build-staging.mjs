@@ -26,8 +26,8 @@ const buildEnv = {
   // POL-06 & Go-Live Gate G10: optional Defense Room Planner and Peer Eval stay off by default.
   VITE_ENABLE_ROOM_PLANNER: 'false',
   VITE_ENABLE_PEER_EVAL: 'false',
-  // Supervisor recommendation matches BE commit 93e3dee (advisory ranking enabled on staging).
-  VITE_ENABLE_SUPERVISOR_RECOMMENDATION: 'true',
+  // Supervisor recommendation stays off on staging (students pick supervisors directly).
+  VITE_ENABLE_SUPERVISOR_RECOMMENDATION: 'false',
   VITE_ENABLE_RESULT_CORRECTION: 'true',
   VITE_ENABLE_WORKFLOW_PREVIEW: 'false',
 }
