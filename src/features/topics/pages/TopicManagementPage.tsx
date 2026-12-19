@@ -454,8 +454,8 @@ export function TopicManagementPage({ mode = 'department' }: { mode?: 'departmen
       size="wide"
       className="topic mk-page-enter"
       eyebrow={isLecturerMode ? 'Không gian giảng viên' : 'Danh mục học vụ'}
-      title={isLecturerMode ? 'Đề xuất đề tài của giảng viên' : 'Quản lý đề tài'}
-      description={isLecturerMode ? 'Soạn và quản lý bản nháp đề tài đề xuất cho Khoa phê duyệt, công bố vào danh mục.' : 'Tạo, kiểm duyệt, công bố và theo dõi các đề tài dùng cho kỳ đồ án.'}
+      title={isLecturerMode ? 'Đề xuất đề tài của giảng viên' : 'Ngân hàng đề tài mẫu'}
+      description={isLecturerMode ? 'Soạn và quản lý bản nháp đề tài đề xuất cho Khoa phê duyệt, công bố vào danh mục.' : 'Kho đề tài mẫu do Khoa và Giảng viên công bố để sinh viên tham khảo hoặc đăng ký. Để duyệt đề cương nhóm nộp hoặc xem đồ án các kỳ, chuyển sang Duyệt đề cương hoặc Kho lưu trữ đồ án.'}
       action={
         <div className="flex flex-wrap items-center gap-2">
           {isLecturerMode && (
@@ -474,6 +474,24 @@ export function TopicManagementPage({ mode = 'department' }: { mode?: 'departmen
                       : `Đề tài đã đề xuất: ${topics.totalCount}`}
               </span>
             </span>
+          )}
+          {!isLecturerMode && (
+            <>
+              <Link
+                to="/department/proposals"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3 text-xs font-semibold text-ink-soft transition-colors hover:border-primary hover:text-primary"
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">fact_check</span>
+                Duyệt đề cương SV
+              </Link>
+              <Link
+                to="/department/archive"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3 text-xs font-semibold text-ink-soft transition-colors hover:border-primary hover:text-primary"
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">inventory_2</span>
+                Kho lưu trữ đồ án
+              </Link>
+            </>
           )}
           {!isLecturerMode && env.academicAiAssistantEnabled && (
             <Button variant="secondary" icon="auto_awesome" onClick={() => setAiBatchOpen(true)}>
@@ -782,13 +800,13 @@ export function TopicManagementPage({ mode = 'department' }: { mode?: 'departmen
         )}
       </section>
 
-      {!topics.loading && totalPages > 1 && (
+      {!topics.loading && topics.totalCount > 0 && (
         <Pagination
           page={topics.page}
           pages={totalPages}
           total={topics.totalCount}
           pageSize={topics.pageSize}
-          pageSizeOptions={[12, 24, 36]}
+          pageSizeOptions={[10, 20, 50]}
           onPage={nextPage => topics.setFilters({ ...topics.filters, page: nextPage })}
           onPageSizeChange={nextSize => topics.setFilters({ ...topics.filters, page: 1, pageSize: nextSize })}
         />

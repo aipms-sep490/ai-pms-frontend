@@ -226,6 +226,21 @@ export function SupervisorSelectionPage() {
 
       {(!selection.activeAssignment || selection.missingMentorMajorIds.length > 0) && <section className="workspace-surface overflow-hidden">
         {slotOptions.length === 0 ? <p className="p-5 text-sm text-ink-muted">Bạn chưa thể gửi yêu cầu hướng dẫn ở trạng thái hiện tại.</p> : <>
+          <div className="border-b border-hairline bg-canvas/60 px-5 py-3.5 text-xs text-ink-soft">
+            <div className="flex items-start gap-2.5">
+              <span className="material-symbols-outlined mt-0.5 text-[18px] text-primary" aria-hidden="true">info</span>
+              <div className="space-y-1">
+                <p className="font-semibold text-ink">Hướng dẫn chọn giảng viên hướng dẫn</p>
+                <ul className="list-disc space-y-0.5 pl-4">
+                  <li>Bạn có thể mời <strong>GVHD chính</strong> ngay khi đề cương đang ở trạng thái <strong>Bản nháp</strong> (không cần chờ Bộ môn duyệt).</li>
+                  {slotOptions.length > 1 || activeMentorAssignments.length > 0 || (journey.project.majors?.length ?? 0) > 1 ? (
+                    <li>Với đồ án <strong>Liên ngành</strong>, nên mời <strong>GVHD chính</strong> trước — khi thầy/cô chấp nhận, chuyên ngành của thầy/cô sẽ tự động được kiêm nhiệm và nhóm chỉ cần mời thêm <strong>Mentor</strong> cho các ngành còn lại.</li>
+                  ) : null}
+                  <li>Dùng thanh tìm kiếm / bộ lọc bên dưới để chọn giảng viên còn slot trống; mỗi giảng viên chỉ đảm nhận 1 vai trò trong cùng đồ án.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
           <div className="border-b border-hairline px-5 py-4">
             <p className="mb-1.5 text-xs font-bold uppercase tracking-wider text-ink-muted">Mời cho vị trí</p>
             {slotOptions.length > 1 ? <div className="flex flex-wrap items-center gap-2">
@@ -235,11 +250,6 @@ export function SupervisorSelectionPage() {
                 {option.label}
               </button>)}
             </div> : <p className="text-sm font-semibold text-ink">{activeSlot?.label}</p>}
-            {slotOptions.length > 1 && (
-              <p className="mt-2 text-xs text-ink-muted">
-                Lưu ý: Nên mời <strong>GVHD chính</strong> trước — khi GVHD chính chấp nhận, chuyên ngành của thầy/cô sẽ tự động được kiêm nhiệm và nhóm chỉ cần mời thêm Mentor cho các ngành còn lại. Mỗi giảng viên chỉ đảm nhận 1 vai trò trong cùng đồ án.
-              </p>
-            )}
           </div>
 
           <FilterToolbar

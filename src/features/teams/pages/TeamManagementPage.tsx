@@ -93,7 +93,10 @@ export function TeamManagementPage() {
   }, [organizationId])
 
   // Modals & Tabs
-  const [activeTab, setActiveTab] = useState<'roster' | 'invitations' | 'eligibility' | 'ai'>('roster')
+  const requestedSection = new URLSearchParams(window.location.search).get('section')
+  const [activeTab, setActiveTab] = useState<'roster' | 'invitations' | 'eligibility' | 'ai'>(
+    requestedSection === 'eligibility' ? 'eligibility' : 'roster',
+  )
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false)
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false)
@@ -411,16 +414,29 @@ export function TeamManagementPage() {
                 )}
               </div>
 
-              {!rosterLocked && team.eligibility.canRegister && permissions.canCreateProjectDraft && (
-                <div className="flex shrink-0 items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => navigate('/project/source')}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-white shadow-primary transition-colors hover:bg-primary-hover"
-                  >
-                    <span>Đăng ký đề tài</span>
-                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
-                  </button>
+              {!rosterLocked && (permissions.canRefreshEligibility || (team.eligibility.canRegister && permissions.canCreateProjectDraft)) && (
+                <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+                  {permissions.canRefreshEligibility && (
+                    <button
+                      type="button"
+                      disabled={isMutationPending('refresh-eligibility', team.id)}
+                      onClick={() => void handleRefreshEligibility()}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-hairline bg-canvas px-3.5 text-sm font-semibold text-ink transition-colors hover:border-primary hover:text-primary disabled:opacity-50"
+                    >
+                      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">verified</span>
+                      <span>{isMutationPending('refresh-eligibility', team.id) ? 'Đang kiểm tra…' : 'Kiểm tra điều kiện'}</span>
+                    </button>
+                  )}
+                  {team.eligibility.canRegister && permissions.canCreateProjectDraft && (
+                    <button
+                      type="button"
+                      onClick={() => navigate('/project/source')}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-white shadow-primary transition-colors hover:bg-primary-hover"
+                    >
+                      <span>Đăng ký đề tài</span>
+                      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+                    </button>
+                  )}
                 </div>
               )}
             </div>
