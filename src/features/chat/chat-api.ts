@@ -25,6 +25,8 @@ export interface PromoteMessageToTaskRequest {
   dueAt?: string | null
   pinWeeklyFocus?: boolean
   weekStartDate?: string | null
+  disciplines?: Array<{ majorId: number; role: 'PRIMARY' | 'SUPPORTING' }> | null
+  labels?: string[] | null
 }
 export interface PromoteMessageToDecisionRequest {
   title: string
