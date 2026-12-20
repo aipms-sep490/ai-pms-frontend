@@ -328,8 +328,10 @@ export function useProjectRegistration({
 
   const handleFailure = useCallback(async (reason: unknown) => {
     const classified = classifyProjectError(reason)
-    if (classified.kind === 'conflict') await refreshAll()
     setError(classified)
+    if (classified.kind === 'conflict') {
+      try { await refreshAll() } catch { /* keep classified conflict error visible */ }
+    }
   }, [refreshAll])
 
   const saveDraft = useCallback(async (): Promise<ProjectDto | null> => {
