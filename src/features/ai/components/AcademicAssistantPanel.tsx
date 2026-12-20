@@ -22,6 +22,8 @@ import {
 } from '../academic-ai-api'
 import type { EvidenceReference } from '../ai-api'
 import { AssistantDraftCard } from './AssistantDraftCard'
+import { AssistantMeetingDraft } from './AssistantMeetingDraft'
+import { createPortal } from 'react-dom'
 import { AssistantMascot } from './AssistantMascot'
 import { AssistantAnswerText, type CitationKind } from './AssistantAnswerText'
 import { AssistantStructuredReportView } from './AssistantStructuredReport'
@@ -125,6 +127,7 @@ function AssistantTyping({ preview }: { preview?: string }) {
 }
 
 export function AcademicAssistantPanel({
+  headerSlot,
   projectId,
   dock = false,
   layout,
@@ -146,6 +149,7 @@ export function AcademicAssistantPanel({
   canOpenTarget,
   onOpenRubrics,
 }: {
+  headerSlot?: HTMLElement | null
   projectId?: number
   allowReportForm?: boolean
   dock?: boolean
@@ -169,6 +173,8 @@ export function AcademicAssistantPanel({
 }) {
   const effectiveLayout = layout ?? (dock ? 'dock' : 'embedded')
   const showBuiltInToolbar = dock && effectiveLayout === 'dock'
+  const [editorHost, setEditorHost] = useState<HTMLDivElement | null>(null)
+  const [editing, setEditing] = useState<AssistantDraft | null>(null)
 
   const [conversation, setConversation] = useState<AssistantConversation | null>(null)
   const [conversations, setConversations] = useState<AssistantConversation[]>([])
@@ -706,7 +712,12 @@ export function AcademicAssistantPanel({
           </p>
         )}
 
-        {item.draft && (
+        {item.draft?.kind === 'MEETING' && useStreamLayout ? (
+          <AssistantMeetingDraft key={item.runId ?? item.generatedAt} draft={item.draft}
+            editKey={item.runId ? `run-${item.runId}` : conversation?.id && item.generatedAt ? `${conversation.id}-${item.generatedAt}` : undefined}
+            host={editorHost} open={editing === item.draft}
+            onOpen={() => setEditing(item.draft!)} onClose={() => setEditing(null)} onUse={onUseDraft} />
+        ) : item.draft && (
           <AssistantDraftCard
             draft={item.draft}
             projectId={projectId}
@@ -721,7 +732,7 @@ export function AcademicAssistantPanel({
         )}
 
         <div className="assistant-answer-footer">
-          <button type="button" className="assistant-action-chip" onClick={() => void copyAnswerText(item.answer, copyId)}>
+          <button type="button" className="assistant-action-chip" title="Sao chép" onClick={() => void copyAnswerText(item.answer, copyId)}>
             <span className="material-symbols-outlined" aria-hidden="true">{copiedKey === copyId ? 'check' : 'content_copy'}</span>
             {copiedKey === copyId ? 'Đã sao chép' : 'Sao chép'}
           </button>
@@ -729,7 +740,7 @@ export function AcademicAssistantPanel({
           {originalQuery && (dock || effectiveLayout === 'fullscreen') && (
             <button
               type="button"
-              className="assistant-action-chip"
+              className="assistant-action-chip" title="Tạo lại"
               disabled={busy}
               onClick={() => void ask(undefined, originalQuery)}
             >
@@ -742,6 +753,7 @@ export function AcademicAssistantPanel({
             <button
               type="button"
               className={`assistant-action-chip${speakingKey === copyId ? ' is-active' : ''}`}
+              title={speakingKey === copyId ? 'Dừng đọc' : 'Nghe'}
               onClick={() => toggleSpeak(item.answer, copyId)}
             >
               <span className="material-symbols-outlined" aria-hidden="true">{speakingKey === copyId ? 'stop_circle' : 'volume_up'}</span>
@@ -778,7 +790,7 @@ export function AcademicAssistantPanel({
 
           {!!item.runId && (
             <details className="assistant-export">
-              <summary>
+              <summary title="Tải câu trả lời">
                 <span className="material-symbols-outlined" aria-hidden="true">download</span>
                 {downloading ? 'Đang chuẩn bị tệp…' : 'Tải câu trả lời'}
               </summary>
@@ -901,8 +913,17 @@ export function AcademicAssistantPanel({
   const showOverlayInspector = inspected && effectiveLayout !== 'fullscreen'
   const showWelcome = !showHistory && !toolMode && (!(dock || effectiveLayout === 'fullscreen') || turns.length === 0)
   const useStreamLayout = dock || effectiveLayout === 'fullscreen'
+  const historyLabel = showHistory ? 'Trở lại chat' : 'Lịch sử hội thoại'
+  const historyButton = (
+    <button type="button" aria-label={historyLabel} title={historyLabel} disabled={busy || historyBusy}
+      onClick={() => showHistory ? setShowHistory(false) : void loadHistory()}>
+      <span className="material-symbols-outlined" aria-hidden="true">{showHistory ? 'arrow_back' : 'history'}</span>
+      {!headerSlot && historyLabel}
+    </button>
+  )
 
   return (
+    <>
     <section
       className={
         effectiveLayout === 'fullscreen'
@@ -937,18 +958,15 @@ export function AcademicAssistantPanel({
         </div>
       )}
 
-      {showBuiltInToolbar && (
+      {showBuiltInToolbar && (headerSlot ? createPortal(historyButton, headerSlot) : (
         <div className="assistant-toolbar">
-          <button type="button" disabled={busy || historyBusy} onClick={() => showHistory ? setShowHistory(false) : void loadHistory()}>
-            <span className="material-symbols-outlined" aria-hidden="true">{showHistory ? 'arrow_back' : 'history'}</span>
-            {showHistory ? 'Trở lại chat' : 'Lịch sử hội thoại'}
-          </button>
+          {historyButton}
           <span className="assistant-context">
             <span className="material-symbols-outlined" aria-hidden="true">{projectId ? 'folder_open' : 'chat_bubble_outline'}</span>
             {pageContext || 'Hỏi đáp chung'}
           </span>
         </div>
-      )}
+      ))}
 
       {showHistory && (
         <div className="assistant-saved-history" aria-label="Lịch sử đã lưu">
@@ -1168,14 +1186,8 @@ export function AcademicAssistantPanel({
         </div>
       )}
 
-      {showScrollJump && useStreamLayout && !showHistory && (
-        <button type="button" className="assistant-scroll-jump" onClick={scrollToLatest} aria-label="Cuộn xuống tin nhắn mới nhất">
-          <span className="material-symbols-outlined" aria-hidden="true">arrow_downward</span>
-          Tin mới nhất
-        </button>
-      )}
-
       <AssistantComposer
+        onJump={showScrollJump && useStreamLayout && !showHistory ? scrollToLatest : undefined}
         query={query}
         onQueryChange={setQuery}
         files={files}
@@ -1206,5 +1218,7 @@ export function AcademicAssistantPanel({
       {!useStreamLayout && busy && <AssistantTyping />}
       {!useStreamLayout && answer && renderAnswer(answer, 'standalone', query, true)}
     </section>
+    {useStreamLayout && <div className="assistant-editor-host" ref={setEditorHost} />}
+    </>
   )
 }

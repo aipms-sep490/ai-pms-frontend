@@ -48,7 +48,7 @@ export function getContextualAssistantChips(pathname: string): readonly string[]
   ]
 }
 
-export function AssistantDock() {
+export function AssistantDock({ showLauncher = false }: { showLauncher?: boolean }) {
   const { session } = useAuthSession()
   const journey = useContext(StudentJourneyContext)
   const { pathname, state } = useLocation()
@@ -72,6 +72,7 @@ export function AssistantDock() {
   return createPortal(
     <SessionAssistantDock
       key={session.user.id}
+      showLauncher={showLauncher}
       scopeKey={scopeKey}
       projectId={projectId}
       pathname={pathname}
@@ -90,6 +91,7 @@ export function AssistantDock() {
 }
 
 function SessionAssistantDock({
+  showLauncher,
   scopeKey,
   projectId,
   pathname,
@@ -103,6 +105,7 @@ function SessionAssistantDock({
   userDisplayName,
   userRoles,
 }: {
+  showLauncher: boolean
   scopeKey: string
   projectId?: number
   pathname: string
@@ -127,6 +130,24 @@ function SessionAssistantDock({
   const finishTimerRef = useRef<number | null>(null)
   const wasBusyRef = useRef(false)
   const dialog = useRef<HTMLDialogElement>(null)
+  const [headerSlot, setHeaderSlot] = useState<HTMLDivElement | null>(null)
+  const [toolsOpen, setToolsOpen] = useState(false)
+  const toolsButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!toolsOpen) return
+    dialog.current?.querySelector<HTMLButtonElement>('#assistant-view-menu button')?.focus()
+    const dismiss = (event: Event) => {
+      if (event.target instanceof Element && !event.target.closest('#assistant-view-menu, [aria-controls="assistant-view-menu"]')) {
+        setToolsOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('focusin', dismiss)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss)
+      document.removeEventListener('focusin', dismiss)
+    }
+  }, [toolsOpen])
 
   const handleBusyChange = (nextBusy: boolean) => {
     setAssistantBusy(nextBusy)
@@ -159,7 +180,7 @@ function SessionAssistantDock({
     const params = new URLSearchParams()
     if (projectId) params.set('projectId', String(projectId))
     if (activeConversationRef.current?.id) params.set('conversationId', String(activeConversationRef.current.id))
-    hide()
+    setOpen(false)
     navigate(`/academic/assistant${params.toString() ? `?${params}` : ''}`)
   }
 
@@ -269,9 +290,16 @@ function SessionAssistantDock({
         id="assistant-dock-dialog"
         aria-labelledby="assistant-dock-title"
         className={`assistant-dock-dialog${expanded ? ' is-expanded' : ''}`}
-        onClose={() => setOpen(false)}
+        onClose={event => {
+          if (!event.currentTarget.open) { setOpen(false); setToolsOpen(false) }
+        }}
         onCancel={event => { if (event.target === event.currentTarget) { event.preventDefault(); hide() } }}
-        onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); hide() } }}
+        onKeyDown={event => {
+          if (event.key !== 'Escape' || event.defaultPrevented) return
+          event.preventDefault()
+          if (toolsOpen) { setToolsOpen(false); toolsButton.current?.focus(); return }
+          hide()
+        }}
       >
         <header className="assistant-dock-header">
           <span className={`assistant-avatar${assistantBusy ? ' is-thinking' : ''}`} aria-hidden="true">
@@ -284,14 +312,15 @@ function SessionAssistantDock({
           <div className="assistant-dock-heading">
             <div className="assistant-dock-title-row">
               <h2 id="assistant-dock-title">Trợ lý AI</h2>
-              <span className="assistant-brand-pill">
-                <span className="assistant-online-dot" aria-hidden="true" />
-                AI-PMS
-              </span>
             </div>
-            <p>{projectId ? 'Phân tích đồ án · Đọc tệp & tự động setup' : 'Hỗ trợ học vụ · Đọc ảnh, tài liệu & đồ án'}</p>
+            <p>{projectId ? 'Đồ án · ' : ''}{pageContext}</p>
           </div>
           <div className="assistant-dock-header-actions">
+            <div ref={setHeaderSlot} className="assistant-header-slot" />
+            <button ref={toolsButton} type="button" aria-controls="assistant-view-menu" aria-expanded={toolsOpen}
+              onClick={() => setToolsOpen(value => !value)} aria-label="Công cụ và gợi ý" title="Công cụ và gợi ý">
+              <span className="material-symbols-outlined" aria-hidden="true">widgets</span>
+            </button>
             <button type="button" aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới" onClick={() => { activeConversationRef.current = null; setReset(value => value + 1) }}>
               <span className="material-symbols-outlined" aria-hidden="true">edit_square</span>
             </button>
@@ -314,6 +343,9 @@ function SessionAssistantDock({
         </header>
         {mounted && (
           <AssistantDockContent
+            headerSlot={headerSlot}
+            toolsOpen={toolsOpen}
+            closeTools={() => { setToolsOpen(false); toolsButton.current?.focus() }}
             key={scopeKey}
             projectId={projectId}
             pathname={pathname}
@@ -336,11 +368,32 @@ function SessionAssistantDock({
           />
         )}
       </dialog>
+      {showLauncher && (
+        <div className="assistant-launcher-wrap">
+          <button
+            type="button"
+            className="assistant-launcher"
+            aria-label={open ? 'Thu nhỏ trợ lý AI' : 'Mở trợ lý AI'}
+            aria-expanded={open}
+            aria-controls="assistant-dock-dialog"
+            onClick={open ? hide : show}
+          >
+            {open
+              ? <span className="material-symbols-outlined" aria-hidden="true">expand_more</span>
+              : <AssistantMascot variant="fab" mood={assistantBusy ? 'thinking' : 'idle'} />}
+            <span className="assistant-launcher-badge" aria-hidden="true">AI</span>
+          </button>
+          {!open && <span className="assistant-launcher-teaser" aria-hidden="true">Trợ lý AI · Alt + A</span>}
+        </div>
+      )}
     </div>
   )
 }
 
 function AssistantDockContent({
+  headerSlot,
+  toolsOpen,
+  closeTools,
   projectId,
   pathname,
   reset,
@@ -360,6 +413,9 @@ function AssistantDockContent({
   workflowBase,
   onNavigate,
 }: {
+  headerSlot: HTMLElement | null
+  toolsOpen: boolean
+  closeTools: () => void
   projectId?: number
   pathname: string
   reset: number
@@ -399,44 +455,48 @@ function AssistantDockContent({
 
   return (
     <>
-      <div className="assistant-policy-strip" role="note" aria-label="Phạm vi hỗ trợ của Trợ lý AI">
-        <span className="assistant-policy-badge">
-          <span className="material-symbols-outlined text-[14px]" aria-hidden="true">verified_user</span>
-          <span>AI hỗ trợ rà soát · Không chấm điểm</span>
-        </span>
-      </div>
-      {projectId && (
-        <nav className="assistant-view-switch" aria-label="Chức năng trợ lý">
-          <button type="button" aria-pressed={!showRisk && !showWorkflow} onClick={() => setView('chat')}>
-            <span className="material-symbols-outlined" aria-hidden="true">chat_bubble</span>Trò chuyện
-          </button>
-          {hasRisk && (
-            <button type="button" aria-pressed={showRisk} onClick={() => { setRiskOpened(true); setView('risk') }}>
-              <span className="material-symbols-outlined" aria-hidden="true">monitoring</span>Rủi ro &amp; tiến độ
-            </button>
-          )}
-          <button type="button" aria-pressed={showWorkflow} onClick={() => setView('workflow')}>
-            <span className="material-symbols-outlined" aria-hidden="true">checklist</span>Hỗ trợ nghiệp vụ
-          </button>
-        </nav>
-      )}
-      {!showRisk && !showWorkflow && contextualChips.length > 0 && (
-        <div className="assistant-context-chips" role="group" aria-label="Gợi ý nhanh theo trang hiện tại">
-          {contextualChips.map((chip) => (
-            <button
-              key={chip}
-              type="button"
-              className="assistant-context-chip"
-              onClick={() => triggerContextChip(chip)}
-            >
-              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">auto_awesome</span>
-              <span>{chip}</span>
-            </button>
-          ))}
+      <div id="assistant-view-menu" hidden={!toolsOpen}
+        onClick={e => { if ((e.target as Element).closest('button')) closeTools() }}>
+        <div className="assistant-policy-strip" role="note" aria-label="Phạm vi hỗ trợ của Trợ lý AI">
+          <span className="assistant-policy-badge">
+            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">verified_user</span>
+            <span>AI hỗ trợ rà soát · Không chấm điểm</span>
+          </span>
         </div>
-      )}
+        {projectId && (
+          <nav className="assistant-view-switch" aria-label="Chức năng trợ lý">
+            <button type="button" aria-pressed={!showRisk && !showWorkflow} onClick={() => setView('chat')}>
+              <span className="material-symbols-outlined" aria-hidden="true">chat_bubble</span>Trò chuyện
+            </button>
+            {hasRisk && (
+              <button type="button" aria-pressed={showRisk} onClick={() => { setRiskOpened(true); setView('risk') }}>
+                <span className="material-symbols-outlined" aria-hidden="true">monitoring</span>Rủi ro &amp; tiến độ
+              </button>
+            )}
+            <button type="button" aria-pressed={showWorkflow} onClick={() => setView('workflow')}>
+              <span className="material-symbols-outlined" aria-hidden="true">checklist</span>Hỗ trợ nghiệp vụ
+            </button>
+          </nav>
+        )}
+        {!showRisk && !showWorkflow && contextualChips.length > 0 && (
+          <div className="assistant-context-chips" role="group" aria-label="Gợi ý nhanh theo trang hiện tại">
+            {contextualChips.map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                className="assistant-context-chip"
+                onClick={() => triggerContextChip(chip)}
+              >
+                <span className="material-symbols-outlined text-[14px]" aria-hidden="true">auto_awesome</span>
+                <span>{chip}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       <div className="assistant-chat-view" hidden={showRisk || showWorkflow}>
         <AcademicAssistantPanel
+          headerSlot={showRisk || showWorkflow ? null : headerSlot}
           allowReportForm={allowReportForm}
           canApplyProjectSetup={canApplyProjectSetup}
           canApplyRubricSetup={canApplyRubricSetup}

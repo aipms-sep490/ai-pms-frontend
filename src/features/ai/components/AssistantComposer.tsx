@@ -74,6 +74,7 @@ function ImagePreview({ file }: { file: File }) {
 export function AssistantComposer({
   query,
   onQueryChange,
+  onJump,
   files,
   onChooseFiles,
   onRemoveFile,
@@ -99,6 +100,7 @@ export function AssistantComposer({
 }: {
   query: string
   onQueryChange: (value: string) => void
+  onJump?: () => void
   files: File[]
   onChooseFiles: (files: File[]) => void
   onRemoveFile: (index: number) => void
@@ -319,16 +321,6 @@ export function AssistantComposer({
         </div>
       )}
 
-      {!toolMode && draftKind && (
-        <div className="assistant-active-mode-bar">
-          <span className="assistant-active-tool-pill">
-            <span className="material-symbols-outlined" aria-hidden="true">edit_note</span>
-            {modeBadgeLabels[draftKind] ?? draftKind}
-            <button type="button" aria-label="Tắt chế độ soạn thảo" onClick={() => onApplyMode('')}>×</button>
-          </span>
-        </div>
-      )}
-
       <input
         ref={fileInput}
         type="file"
@@ -485,15 +477,15 @@ export function AssistantComposer({
               onChooseFiles(Array.from(event.clipboardData.files))
             }
           }}
-          rows={dock ? 2 : 3}
+          rows={dock ? 1 : 3}
           maxLength={2000}
           className="assistant-textarea"
           placeholder={
             recording
               ? 'Đang nghe giọng nói tiếng Việt…'
               : files.length
-              ? 'Nhập câu hỏi về tệp/ảnh đính kèm (hoặc bấm Gửi để phân tích ngay)…'
-              : 'Hỏi tự nhiên (tạo lịch họp, tạo task, setup đồ án…), gõ / chọn lệnh nhanh, dán ảnh…'
+              ? 'Hỏi về tệp đính kèm…'
+              : projectId ? 'Hỏi về đồ án…' : 'Nhập câu hỏi học vụ…'
           }
         />
 
@@ -536,6 +528,13 @@ export function AssistantComposer({
               </button>
             )}
 
+            {!toolMode && draftKind && (
+              <button type="button" className="assistant-clear-mode" aria-label="Tắt chế độ soạn thảo"
+                title="Tắt chế độ soạn thảo" onClick={() => onApplyMode('')}>
+                <span className="material-symbols-outlined" aria-hidden="true">close</span>
+              </button>
+            )}
+
             {speechSupported && (
               <button
                 type="button"
@@ -551,6 +550,10 @@ export function AssistantComposer({
           </div>
 
           <div className="assistant-composer-submit-group">
+            {onJump && <button type="button" className="assistant-scroll-jump" onClick={onJump}
+              title="Tin mới nhất" aria-label="Cuộn xuống tin nhắn mới nhất">
+              <span className="material-symbols-outlined" aria-hidden="true">arrow_downward</span>
+            </button>}
             {query.length > 1400 && (
               <span className="assistant-char-count" aria-live="polite">{query.length}/2000</span>
             )}
@@ -582,11 +585,11 @@ export function AssistantComposer({
       </div>
 
       <div className="assistant-composer-meta">
-        <p className="assistant-advisory">AI chỉ tư vấn · Kiểm tra nguồn trước khi sử dụng</p>
+        <p className="assistant-advisory">AI chỉ tư vấn, không chấm điểm.</p>
         <details className="assistant-file-help">
           <summary>Tệp &amp; phím tắt</summary>
           <p>
-            Hỗ trợ PNG, JPG, WebP, PDF, DOCX, XLSX, TXT, MD, CSV, JSON (tối đa 4 tệp, 10 MB/tệp, tổng 20 MB).
+            Kiểm tra nguồn trước khi sử dụng. Hỗ trợ PNG, JPG, WebP, PDF, DOCX, XLSX, TXT, MD, CSV, JSON (tối đa 4 tệp, 10 MB/tệp, tổng 20 MB).
             Gõ <code>/</code> để chọn nhanh công cụ AI, bấm <code>Alt + A</code> để mở/thu gọn nhanh trợ lý từ mọi trang.
           </p>
         </details>

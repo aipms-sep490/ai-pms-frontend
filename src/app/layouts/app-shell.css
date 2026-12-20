@@ -334,3 +334,48 @@
     padding: 14px 12px 36px;
   }
 }
+
+.corner-chat-hint {
+  position: fixed;
+  z-index: var(--z-index-chat);
+  right: 0;
+  bottom: calc(13px + env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid var(--studio-border);
+  border-right: 0;
+  border-radius: 8px 0 0 8px;
+  color: var(--color-ink-muted);
+  background: color-mix(in oklab, var(--color-brand-navy) 10%, var(--color-card) 90%);
+  opacity: .78;
+  cursor: pointer;
+}
+
+.corner-chat-hint:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+@media (pointer: coarse) {
+  .corner-chat-hint::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 0 -16px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .assistant-launcher-wrap,
+  .chat-launcher-wrap {
+    animation: corner-launcher-in 150ms ease-out;
+  }
+}
+
+@keyframes corner-launcher-in {
+  from { opacity: 0; transform: translateX(14px); }
+  to { opacity: 1; transform: translateX(0); }
+}

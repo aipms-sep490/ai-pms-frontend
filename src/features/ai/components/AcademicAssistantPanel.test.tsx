@@ -275,3 +275,27 @@ it('hides student weekly-report and task drafting slash commands for DEPARTMENT_
   expect(screen.getByRole('option', { name: /Thiết lập bộ tiêu chí/ })).toBeTruthy()
   expect(screen.getByRole('option', { name: /Tiến độ & hạn nộp/ })).toBeTruthy()
 })
+
+it.each(['dock', 'fullscreen'] as const)('keeps meeting edits in %s and only hands off on explicit confirmation', async layout => {
+  const onUse = vi.fn()
+  const draft = { kind: 'MEETING', title: 'Họp nhóm', description: 'Rà soát', meeting: { inviteAll: true, meetingDeliveryMode: 'ONSITE', location: 'P101' } }
+  ask.mockResolvedValue({ answer: 'Lịch dự kiến', citations: [], projectEvidence: [], draft })
+  render(<AcademicAssistantPanel dock layout={layout} projectId={1} onUseDraft={onUse} />)
+  fireEvent.change(screen.getByLabelText('Câu hỏi học vụ'), { target: { value: 'Lên lịch họp' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi' }))
+  const opener = await screen.findByRole('button', { name: /Họp nhóm/ })
+  fireEvent.click(opener)
+  const description = 'Nội dung thảo luận dài\n'.repeat(35)
+  fireEvent.change(screen.getByLabelText('Nội dung'), { target: { value: description } })
+  fireEvent.change(screen.getByLabelText(/Bắt đầu/), { target: { value: '2027-02-08T14:00' } })
+  fireEvent.change(screen.getByLabelText(/Kết thúc/), { target: { value: '2027-02-08T13:00' } })
+  expect(screen.getByText(/phải sau thời gian/)).toBeTruthy()
+  fireEvent.change(screen.getByLabelText(/Kết thúc/), { target: { value: '2027-02-08T15:00' } })
+  fireEvent.click(screen.getByText('Giữ bản nháp'))
+  expect(onUse).not.toHaveBeenCalled()
+  fireEvent.click(opener)
+  expect((screen.getByLabelText('Nội dung') as HTMLTextAreaElement).value).toBe(description)
+  fireEvent.click(screen.getByText('Dùng bản nháp · mở biểu mẫu'))
+  expect(onUse).toHaveBeenCalledWith({ ...draft, description, meeting: { ...draft.meeting,
+    startAt: '2027-02-08T07:00:00.000Z', endAt: '2027-02-08T08:00:00.000Z' } })
+})

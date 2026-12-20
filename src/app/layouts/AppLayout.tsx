@@ -1,5 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { MeetingDraftContext, type MeetingEdits } from '../../features/ai/meeting-draft-context'
 import { Link, Outlet, useLocation } from 'react-router-dom'
+import { ChevronLeft } from 'lucide-react'
+import { env } from '../config/env'
+import { getWorkspaceRole } from '../../features/auth/utils/role-access'
+import { useChat } from '../../features/chat/ChatProvider'
 import { useEntranceMotion } from '../../components/ui/useEntranceMotion'
 import { Sidebar } from './Sidebar'
 import { TopHeader } from './TopHeader'
@@ -100,6 +105,7 @@ export function AppLayout() {
     <InstantTooltipProvider delayDuration={110}>
     <TourProvider>
     <NotificationLiveProvider>
+    <MeetingDraftSession key={session?.user.id}>
     <a
       href="#main-content"
       className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:bg-primary focus:text-white focus:font-semibold focus:rounded-lg focus:shadow-md focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-primary"
@@ -162,11 +168,84 @@ export function AppLayout() {
         </main>
         </div>
       </div>
-      <ChatDock />
-      <AssistantDock />
+      <FloatingDocks fullPage={isFullPageChat} />
     </div>
+    </MeetingDraftSession>
     </NotificationLiveProvider>
     </TourProvider>
     </InstantTooltipProvider>
   )
+}
+
+function MeetingDraftSession({ children }: { children: ReactNode }) {
+  const [edits] = useState(() => new Map<string, MeetingEdits>())
+  return <MeetingDraftContext.Provider value={edits}>{children}</MeetingDraftContext.Provider>
+}
+
+function FloatingDocks({ fullPage }: { fullPage: boolean }) {
+  const { session } = useAuthSession()
+  const { chatDenied } = useChat()
+  const chat = env.chatEnabled && !chatDenied
+  const assistant = env.academicAiAssistantEnabled && getWorkspaceRole(session?.user) !== 'unknown'
+  const enabled = !fullPage && !!session && !env.isMockMode && (chat || assistant)
+  const [reveal, setReveal] = useState<'hover' | 'press' | null>(null)
+  const showLaunchers = enabled && reveal !== null
+  const hint = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!enabled) return
+    const hide = () => setReveal(null)
+    const leave = (event: PointerEvent) => { if (event.pointerType !== 'touch') hide() }
+    const buttons = '.chat-launcher, .assistant-launcher'
+    if (reveal === 'press') document.querySelector<HTMLButtonElement>(buttons)?.focus({ preventScroll: true })
+    const dismissOutside = (event: Event) => {
+      if (reveal === 'press' && event.target instanceof Element && !event.target.closest(buttons)) hide()
+    }
+    const onEscape = (event: KeyboardEvent) => {
+      if (!reveal || event.key !== 'Escape') return
+      hide()
+      if (reveal === 'press') requestAnimationFrame(() => hint.current?.focus({ preventScroll: true }))
+    }
+    const move = (event: PointerEvent) => {
+      if (event.pointerType === 'touch' || event.buttons) return
+      // Once revealed, include both buttons and the gap between them.
+      const right = window.innerWidth - event.clientX
+      const bottom = window.innerHeight - event.clientY
+      if (!reveal && right <= 28 && bottom <= 62) setReveal('hover')
+      if (reveal && (right > 144 || bottom > 84)) hide()
+    }
+    window.addEventListener('pointermove', move, { passive: true })
+    window.addEventListener('pointerdown', dismissOutside)
+    window.addEventListener('focusin', dismissOutside)
+    window.addEventListener('keydown', onEscape)
+    document.documentElement.addEventListener('pointerleave', leave)
+    window.addEventListener('blur', hide)
+    return () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerdown', dismissOutside)
+      window.removeEventListener('focusin', dismissOutside)
+      window.removeEventListener('keydown', onEscape)
+      document.documentElement.removeEventListener('pointerleave', leave)
+      window.removeEventListener('blur', hide)
+    }
+  }, [enabled, reveal])
+
+  return <>
+    {enabled && !showLaunchers && (
+      <button
+        ref={hint}
+        type="button"
+        className="corner-chat-hint"
+        aria-label={chat && assistant ? 'Hiện Tin nhắn và Trợ lý AI' : chat ? 'Hiện Tin nhắn' : 'Hiện Trợ lý AI'}
+        onPointerEnter={event => {
+          if (event.pointerType !== 'touch' && !event.buttons) setReveal('hover')
+        }}
+        onClick={() => setReveal('press')}
+      >
+        <ChevronLeft size={18} strokeWidth={2.4} aria-hidden="true" />
+      </button>
+    )}
+    <ChatDock showLauncher={showLaunchers} />
+    <AssistantDock showLauncher={showLaunchers} />
+  </>
 }
