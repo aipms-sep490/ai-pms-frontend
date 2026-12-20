@@ -247,6 +247,9 @@ export function ProjectPeerContributionPage() {
   const totalPoints = useMemo(() => items.reduce((s, x) => s + (Number(x.allocationPoints) || 0), 0), [items])
   const championCount = useMemo(() => items.filter((x) => x.isChampionVote).length, [items])
   const peerCount = items.length
+  const isSinglePeer = peerCount === 1
+  const isPointsValid = isSinglePeer ? (totalPoints >= 0 && totalPoints <= 100) : totalPoints === 100
+  const isChampionValid = isSinglePeer ? championCount <= 1 : championCount === 1
   // Exact integer parity with BE rule: allocationPoints * peerCount < 70 requires >= 30 chars reason.
   const lowThresholdDisplay = peerCount > 0 ? Math.ceil(70 / peerCount) : 0
   const needsLowReason = (points: number) => peerCount > 0 && points * peerCount < 70
@@ -260,10 +263,10 @@ export function ProjectPeerContributionPage() {
   )
   const missingFormBlockers = useMemo(() => {
     const reasons: string[] = []
-    if (totalPoints !== 100) {
-      reasons.push(`Tổng điểm ${totalPoints}/100`)
+    if (!isPointsValid) {
+      reasons.push(isSinglePeer ? 'Điểm đánh giá phải từ 0 đến 100' : `Tổng điểm ${totalPoints}/100`)
     }
-    if (championCount !== 1) {
+    if (!isChampionValid) {
       reasons.push('Chưa chọn 1 Champion')
     } else if (hasIncompleteChampionNote) {
       reasons.push(`Thiếu lời ghi nhận Champion (>=${MIN_CHAMPION_COMMENT} ký tự)`)
@@ -272,8 +275,8 @@ export function ProjectPeerContributionPage() {
       reasons.push(`Thiếu giải trình điểm thấp (<${lowThresholdDisplay}đ, >=${MIN_LOW_ALLOCATION_COMMENT} ký tự)`)
     }
     return reasons
-  }, [totalPoints, championCount, hasIncompleteChampionNote, hasIncompleteLowReasons, lowThresholdDisplay])
-  const canSubmitPeerForm = totalPoints === 100 && championCount === 1 && !hasIncompleteChampionNote && !hasIncompleteLowReasons
+  }, [isPointsValid, isSinglePeer, totalPoints, isChampionValid, hasIncompleteChampionNote, hasIncompleteLowReasons, lowThresholdDisplay])
+  const canSubmitPeerForm = peerCount > 0 && isPointsValid && isChampionValid && !hasIncompleteChampionNote && !hasIncompleteLowReasons
 
   function distributeEvenly() {
     if (items.length === 0) return
@@ -539,11 +542,16 @@ export function ProjectPeerContributionPage() {
                   <div>
                     <h2 className="font-heading text-base font-bold text-ink">{formatPeerRoundTitle(currentRound.title)}</h2>
                     <p className="mt-0.5 text-sm text-ink-soft">
-                      Quỹ điểm hiện tại:{' '}
-                      <strong className={totalPoints === 100 ? 'text-status-success-text' : 'text-status-error-text'}>
+                      {isSinglePeer ? 'Điểm đánh giá đồng đội: ' : 'Quỹ điểm hiện tại: '}
+                      <strong className={isPointsValid ? 'text-status-success-text' : 'text-status-error-text'}>
                         {totalPoints}/100
                       </strong>{' '}
                       · Champion đã chọn: <strong>{championCount}/1</strong>
+                      {isSinglePeer && (
+                        <span className="ml-1 text-xs text-ink-muted">
+                          (Nhóm 2 thành viên: chấm linh hoạt 0–100đ; dưới 70đ bắt buộc ghi lý do ≥ {MIN_LOW_ALLOCATION_COMMENT} ký tự)
+                        </span>
+                      )}
                     </p>
                   </div>
                   <button
@@ -556,7 +564,7 @@ export function ProjectPeerContributionPage() {
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-hairline/70" aria-hidden="true">
                   <div
-                    className={`h-full rounded-full transition-all ${totalPoints === 100 ? 'bg-academic-emerald' : totalPoints > 100 ? 'bg-danger-strong' : 'bg-primary'}`}
+                    className={`h-full rounded-full transition-all ${isPointsValid ? 'bg-academic-emerald' : totalPoints > 100 ? 'bg-danger-strong' : 'bg-primary'}`}
                     style={{ width: `${Math.min(100, Math.max(0, totalPoints))}%` }}
                   />
                 </div>
