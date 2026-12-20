@@ -24,6 +24,7 @@ export function ChatLauncher({
   buttonRef: Ref<HTMLButtonElement>
 }) {
   const hasUnread = known && count > 0
+  const action = expanded ? 'Thu nhỏ tin nhắn' : minimized ? 'Mở lại tin nhắn' : 'Mở tin nhắn'
   const teaserText = hasUnread ? `Tin nhắn nhóm (${unreadLabel(count)} mới)` : 'Tin nhắn nhóm!'
 
   return (
@@ -33,7 +34,7 @@ export function ChatLauncher({
         type="button"
         className={`chat-launcher${hasUnread ? ' chat-launcher--has-unread' : ''}`}
         onClick={onClick}
-        aria-label={`${minimized ? 'Mở lại tin nhắn' : 'Mở tin nhắn'}${hasUnread ? `, ${count} tin chưa đọc` : ''}${!known ? ', đang đồng bộ' : ''}`}
+        aria-label={`${action}${hasUnread ? `, ${count} tin chưa đọc` : ''}${!known ? ', đang đồng bộ' : ''}`}
         aria-expanded={expanded}
         aria-controls="chat-dock-panel"
       >

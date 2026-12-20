@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { test, expect, type Locator, type Page, type WebSocketRoute } from '@playwright/test'
+import { TOUR_VERSION } from '../../src/features/onboarding/tour-types'
+
+async function hoverCorner(page: Page) {
+  const { width, height } = page.viewportSize()!
+  await page.mouse.move(width - 4, height - 4)
+}
 
 async function expectInside(element: Locator, container: Locator) {
   await expect.poll(async () => {
@@ -33,7 +39,7 @@ test('two authorized clients synchronize, retry a lost reply and clear revoked a
   }
   const contexts = await Promise.all([
     browser.newContext({ viewport: { width: 1440, height: 1000 } }),
-    browser.newContext({ viewport: { width: 375, height: 812 } }),
+    browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true }),
   ])
   const pages: Page[] = []
   for (let index = 0; index < contexts.length; index++) {
@@ -41,11 +47,12 @@ test('two authorized clients synchronize, retry a lost reply and clear revoked a
     page.on('pageerror', error => errors.push(error.message))
     pages.push(page)
     const user = { id: index + 1, email: `fixture${index}@example.test`, fullName: index ? 'Giảng viên B' : 'Giảng viên A', roles: ['LECTURER'] }
-    await page.addInitScript(user => {
+    await page.addInitScript(({ user, tourVersion }) => {
       const session = { user, accessToken: 'test-only-access', refreshToken: 'test-only-refresh', tokenType: 'Bearer', expiresAtUtc: '2099-01-01T00:00:00Z', refreshTokenExpiresAtUtc: '2099-01-02T00:00:00Z' }
       localStorage.setItem('ai-pms.auth-session', JSON.stringify(session))
       localStorage.setItem('token', session.accessToken)
-    }, user)
+      localStorage.setItem(`ai-pms:tour:${user.id}:lecturer`, String(tourVersion))
+    }, { user, tourVersion: TOUR_VERSION })
     await page.route(/http:\/\/127\.0\.0\.1:5188\/api\//, async route => {
       const req = route.request(), url = new URL(req.url()), path = url.pathname
       const json = (body: unknown, status = 200) => route.fulfill({ status, json: body })
@@ -91,15 +98,50 @@ test('two authorized clients synchronize, retry a lost reply and clear revoked a
       })
     })
     await page.goto('/profile')
+    await expect(page.locator('[data-chat-trigger]')).toBeVisible()
+    const hint = page.getByRole('button', { name: 'Hiện Tin nhắn và Trợ lý AI' })
+    await expect(hint).toBeVisible()
+    const bounds = (await hint.boundingBox())!
+    expect(bounds.x + bounds.width).toBe(page.viewportSize()!.width)
+    expect(bounds.width).toBeLessThan(bounds.height)
+    await expect(page.locator('.chat-launcher, .assistant-launcher')).toHaveCount(0)
+    if (index) {
+      await hint.tap()
+      await expect(page.locator('.chat-launcher')).toBeVisible()
+      await page.touchscreen.tap(20, 680)
+      await expect(hint).toBeVisible()
+      await hint.tap()
+    } else {
+      await page.screenshot({ path: 'test-results/corner-edge-tab.png', animations: 'disabled', clip: { x: 1170, y: 850, width: 270, height: 150 } })
+      await hint.focus()
+      await page.keyboard.press('Enter')
+      await expect(page.locator('.chat-launcher')).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(hint).toBeFocused()
+      await page.keyboard.press('Tab')
+      await page.mouse.move(bounds.x - 10, bounds.y + bounds.height / 2)
+      await expect(hint).toBeVisible()
+      await hint.hover()
+    }
+    await expect(hint).toBeHidden()
     await expect(page.getByRole('button', {name:'Mở tin nhắn',exact:true})).toBeVisible()
     await expect(page.getByRole('button', { name: 'Mở trợ lý AI', exact: true })).toBeVisible()
     if (!index) {
+      await page.screenshot({ path: 'test-results/corner-launchers.png', animations: 'disabled', clip: { x: 1170, y: 850, width: 270, height: 150 } })
+      await page.getByRole('button', { name: 'Mở trợ lý AI', exact: true }).click()
+      await expect(page.locator('#assistant-dock-dialog')).toBeVisible()
+      await page.mouse.move(400, 300)
+      await expect(hint).toBeVisible()
+      await expect(page.locator('.chat-launcher, .assistant-launcher')).toHaveCount(0)
+      await expect(page.locator('#assistant-dock-dialog')).toBeVisible()
+      await hoverCorner(page)
       await page.getByRole('button', {name:'Mở tin nhắn',exact:true}).click()
+      await expect(page.locator('#assistant-dock-dialog')).toBeHidden()
       await expect(page.locator('.chat-dock-toolbar [role=status]')).toHaveText('Đã kết nối realtime')
       const search = page.getByRole('searchbox', { name: 'Tìm cuộc trò chuyện' })
       await expectInside(page.locator('.chat-search-wrap>.material-symbols-outlined'), search)
       await search.fill('Không có cuộc trò chuyện này')
-      await expect(page.getByText('Không có cuộc trò chuyện phù hợp. Thử từ khóa khác.')).toBeVisible()
+      await expect(page.getByText('Không có cuộc trò chuyện phù hợp bộ lọc hiện tại.')).toBeVisible()
       await search.fill('')
       await page.locator('.chat-list button').filter({hasText:'Đồ án · Trao đổi nhóm'}).click()
       await expect(page.getByRole('textbox',{name:'Tin nhắn',exact:true})).toBeEnabled()
@@ -118,9 +160,10 @@ test('two authorized clients synchronize, retry a lost reply and clear revoked a
   })).toBe(true)
   await sender.getByRole('button', { name: 'Gửi', exact: true }).click()
   await sender.getByRole('button', { name: 'Gửi lại', exact: true }).click()
+  await hoverCorner(receiver)
   await expect(receiver.getByRole('button',{name:'Mở tin nhắn, 1 tin chưa đọc',exact:true})).toBeVisible()
   expect(reads.filter(actor=>actor===1)).toHaveLength(0)
-  await receiver.getByRole('button',{name:'Mở tin nhắn, 1 tin chưa đọc',exact:true}).click()
+  await receiver.getByRole('button',{name:'Mở tin nhắn, 1 tin chưa đọc',exact:true}).tap()
   await expect(receiver).toHaveURL(/\/profile$/)
   expect(reads.filter(actor=>actor===1)).toHaveLength(0)
   await receiver.locator('.chat-list button').filter({hasText:'Đồ án · Trao đổi nhóm'}).click()
@@ -132,11 +175,14 @@ test('two authorized clients synchronize, retry a lost reply and clear revoked a
   expect(messages).toHaveLength(1)
   await sender.getByRole('textbox',{name:'Tin nhắn',exact:true}).fill('Bản nháp đi cùng trang')
   await sender.getByRole('button',{name:'Thu nhỏ tin nhắn'}).click()
+  await hoverCorner(sender)
   await expect(sender.getByRole('button', { name: 'Mở trợ lý AI', exact: true })).toBeVisible()
   await sender.getByRole('link',{name:'Lịch tổng hợp',exact:true}).click()
   await expect(sender).toHaveURL(/\/calendar$/)
+  await hoverCorner(sender)
   await sender.getByRole('button',{name:'Mở lại tin nhắn',exact:true}).click()
   await expect(sender.getByRole('textbox',{name:'Tin nhắn',exact:true})).toHaveValue('Bản nháp đi cùng trang')
+  await sender.mouse.move(400, 300)
   await expect(sender.getByRole('button', { name: 'Mở trợ lý AI', exact: true })).toBeHidden()
   await sender.getByRole('textbox',{name:'Tin nhắn',exact:true}).fill('OK')
   await sender.getByRole('button',{name:'Gửi',exact:true}).click()
@@ -200,20 +246,20 @@ test('two authorized clients synchronize, retry a lost reply and clear revoked a
     await page.locator('.chat-dock-panel').screenshot({ path: `test-results/chat-${index ? 'mobile' : 'desktop'}-panel.png` })
   }
   // Later messages provide real scroll space beneath the short message under test.
-  for (let index = 3; index <= 8; index++) messages.push({
+  for (let index = 3; index <= 10; index++) messages.push({
     ...messages[1], id: String(index), sequence: String(index), clientMessageId: randomUUID(),
     body: `Nội dung trao đổi tiếp theo ${index}`, concurrencyToken: randomUUID(),
   })
   version++; publish()
   for (const [index, page] of pages.entries()) {
     const history = page.locator('.chat-history')
-    await expect(history.locator('article')).toHaveCount(8)
+    await expect(history.locator('article')).toHaveCount(10)
     const message = history.locator('[data-message-id="2"]')
-    await message.locator('.chat-message-actions').evaluate(actions => {
+    await message.locator('.chat-message-inline-menu').evaluate(actions => {
       const history = actions.closest('.chat-history')!
       history.scrollTop += actions.getBoundingClientRect().top - history.getBoundingClientRect().top - 6
     })
-    const actions = await message.locator('.chat-message-actions').boundingBox(), historyBounds = await history.boundingBox()
+    const actions = await message.locator('.chat-message-inline-menu').boundingBox(), historyBounds = await history.boundingBox()
     expect(actions!.y - historyBounds!.y).toBeGreaterThanOrEqual(0)
     expect(actions!.y - historyBounds!.y).toBeLessThanOrEqual(8)
     const messageMenu = message.locator('.chat-message-more')
@@ -247,6 +293,7 @@ test('two authorized clients synchronize, retry a lost reply and clear revoked a
   await sender.screenshot({ path: 'test-results/chat-narrow-desktop.png', fullPage: true })
   await sender.setViewportSize({ width: 1440, height: 1000 })
   await sender.getByRole('button', { name: 'Đóng tin nhắn', exact: true }).click()
+  await hoverCorner(sender)
   await expect(sender.getByRole('button', { name: 'Mở trợ lý AI', exact: true })).toBeVisible()
   await sender.getByRole('button', { name: 'Mở tin nhắn', exact: true }).click()
   await sender.locator('.chat-list button').filter({ hasText: roomTitle }).click()
@@ -260,6 +307,7 @@ test('two authorized clients synchronize, retry a lost reply and clear revoked a
   await sender.getByRole('link',{name:'Mở trang tin nhắn'}).click()
   await sender.locator('.chat-list button').filter({hasText:'Đồ án · Trao đổi nhóm'}).click()
   await expect(sender).toHaveURL(/\/messages\/9$/)
+  await hoverCorner(sender)
   await expect(sender.getByRole('textbox',{name:'Tin nhắn',exact:true})).toBeEnabled()
   await expect(sender.getByRole('button', { name: 'Mở trợ lý AI', exact: true })).toBeHidden()
   await sender.getByRole('textbox', { name: 'Tin nhắn', exact: true }).fill('Bản nháp trên trang tin nhắn')

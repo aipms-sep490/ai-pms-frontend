@@ -23,12 +23,14 @@ afterEach(() => { cleanup(); vi.resetAllMocks() })
 describe('TaskDetailPage', () => {
   it('offers an assigned member only the state transitions supported by BE', async () => {
     renderPage(false)
+    fireEvent.click(await screen.findByText('Đổi trạng thái'))
     const select = await screen.findByRole('combobox', { name: 'Trạng thái tiếp theo' })
     expect(within(select).getAllByRole('option').map(option => (option as HTMLOptionElement).value)).toEqual(['IN_PROGRESS','BLOCKED','CANCELLED'])
     for (const name of ['Chỉnh sửa','Phân công','Thêm liên kết','Xóa công việc']) expect(screen.queryByRole('button', { name })).toBeNull()
   })
   it('hides status controls for unrelated members', async () => {
     renderPage(false,5); await screen.findByRole('heading', { name: 'Phân tích yêu cầu' })
+    expect(screen.queryByText('Đổi trạng thái')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Cập nhật trạng thái' })).toBeNull()
   })
   it('shows contextual Vietnamese history and Vietnam time', async () => {
@@ -58,6 +60,7 @@ describe('TaskDetailPage', () => {
     api.getTask.mockResolvedValue({ ...task, status: 'DONE' })
     api.updateTaskStatus.mockRejectedValue(new HttpError('stale', 409))
     renderPage(true)
+    fireEvent.click(await screen.findByText('Đổi trạng thái'))
     const reason = await screen.findByRole('textbox', { name: 'Ghi chú thay đổi' }) as HTMLTextAreaElement
     fireEvent.click(screen.getByRole('button', { name: 'Cập nhật trạng thái' }))
     expect(screen.getByText(/Cần ghi lý do thay đổi công việc đã hoàn thành/)).toBeTruthy()
@@ -72,6 +75,7 @@ describe('TaskDetailPage', () => {
     api.getTask.mockResolvedValue({ ...task, status: 'CANCELLED' })
     api.updateTaskStatus.mockRejectedValue(new HttpError('stale', 409))
     renderPage(true)
+    fireEvent.click(await screen.findByText('Đổi trạng thái'))
     const reason = await screen.findByRole('textbox', { name: 'Ghi chú thay đổi' }) as HTMLTextAreaElement
     fireEvent.click(screen.getByRole('button', { name: 'Cập nhật trạng thái' }))
     expect(screen.getByText(/Cần ghi lý do khôi phục công việc đã hủy/)).toBeTruthy()
@@ -91,6 +95,7 @@ describe('TaskDetailPage', () => {
   })
   it('keeps current details usable when history fails without claiming an empty history', async () => {
     api.getTaskHistory.mockRejectedValue(new Error('network')); renderPage(false)
+    fireEvent.click(await screen.findByText('Đổi trạng thái'))
     expect(await screen.findByRole('button', { name: 'Cập nhật trạng thái' })).toBeTruthy()
     expect(await screen.findByText('Chưa thể tải lịch sử. Hãy thử lại.')).toBeTruthy()
     expect(screen.queryByText('Chưa có thay đổi trạng thái.')).toBeNull()
@@ -99,10 +104,12 @@ describe('TaskDetailPage', () => {
     api.getProjectTimeline.mockResolvedValue({projectId:9,milestones:[]}); renderPage(true)
     expect(await screen.findByText(/Công việc này không thuộc đồ án/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Chỉnh sửa' })).toBeNull()
+    expect(screen.queryByText('Đổi trạng thái')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Cập nhật trạng thái' })).toBeNull()
   })
   it('retains the reason when BE rejects a state update', async () => {
     api.updateTaskStatus.mockRejectedValue(new Error('offline')); renderPage(false)
+    fireEvent.click(await screen.findByText('Đổi trạng thái'))
     const reason = await screen.findByRole('textbox', { name:'Ghi chú thay đổi' })
     fireEvent.change(reason, {target:{value:'Chờ bộ dữ liệu'}})
     fireEvent.click(screen.getByRole('button', {name:'Cập nhật trạng thái'}))
@@ -112,6 +119,7 @@ describe('TaskDetailPage', () => {
   })
   it('focuses the reason and retains the selected BLOCKED status when its required reason is blank', async () => {
     renderPage(false)
+    fireEvent.click(await screen.findByText('Đổi trạng thái'))
     const status = await screen.findByRole('combobox', { name: 'Trạng thái tiếp theo' })
     const reason = screen.getByRole('textbox', { name: 'Ghi chú thay đổi' }) as HTMLTextAreaElement
     expect(reason.maxLength).toBe(1000)
@@ -129,6 +137,7 @@ describe('TaskDetailPage', () => {
   })
   it('refreshes task and capability observations after a 403 without replaying the mutation', async () => {
     api.updateTaskStatus.mockRejectedValue(new HttpError('denied', 403)); renderPage(false)
+    fireEvent.click(await screen.findByText('Đổi trạng thái'))
     await screen.findByRole('button', { name: 'Cập nhật trạng thái' })
     fireEvent.click(screen.getByRole('button', { name: 'Cập nhật trạng thái' }))
     expect(await screen.findByText(/Quyền thao tác đã thay đổi/)).toBeTruthy()
@@ -147,6 +156,7 @@ describe('TaskDetailPage', () => {
   it('hides DONE option and review approval buttons for a non-leader assignee on IN_REVIEW tasks', async () => {
     api.getTask.mockResolvedValue({ ...task, status: 'IN_REVIEW' })
     renderPage(false)
+    fireEvent.click(await screen.findByText('Đổi trạng thái'))
     const select = await screen.findByRole('combobox', { name: 'Trạng thái tiếp theo' })
     expect(within(select).getAllByRole('option').map(o => (o as HTMLOptionElement).value)).not.toContain('DONE')
     expect(screen.queryByRole('button', { name: /Nghiệm thu đạt/i })).toBeNull()
@@ -158,6 +168,7 @@ describe('TaskDetailPage', () => {
     api.getTask.mockResolvedValue({ ...task, status: 'IN_REVIEW' })
     api.updateTaskStatus.mockResolvedValue({ ...task, status: 'DONE', concurrencyToken: 'done-token' })
     renderPage(true)
+    fireEvent.click(await screen.findByText('Đổi trạng thái'))
     const select = await screen.findByRole('combobox', { name: 'Trạng thái tiếp theo' })
     expect(within(select).getAllByRole('option').map(o => (o as HTMLOptionElement).value)).toContain('DONE')
     const acceptButton = screen.getByRole('button', { name: /Nghiệm thu đạt|Duyệt hoàn thành/i })

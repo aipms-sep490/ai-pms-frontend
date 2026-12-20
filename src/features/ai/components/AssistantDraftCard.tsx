@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ExpandingNotes } from './AssistantMeetingDraft'
 import { DateTimePicker } from '../../../components/ui/DateTimePicker'
 import { displayLabel } from '../../../components/ui/display-label'
 import type { AssistantDraft } from '../academic-ai-api'
@@ -412,7 +413,7 @@ export function AssistantDraftCard({
     <fieldset className="assistant-draft">
       <legend>Bản nháp {labels[draft.kind] ?? 'nội dung'}</legend>
       <label>Tiêu đề<input value={title} maxLength={255} onChange={event => setTitle(event.target.value)} /></label>
-      <label>Nội dung<textarea value={description} maxLength={4000} rows={4} onChange={event => setDescription(event.target.value)} /></label>
+      <label>Nội dung<ExpandingNotes value={description} onChange={setDescription} /></label>
       {draft.kind === 'TASK' && draft.task && (
         <div className="assistant-tool-help">
           {draft.task.startAt && <p>Bắt đầu: {formatMeetingTime(draft.task.startAt)} (giờ Việt Nam)</p>}

@@ -35,7 +35,7 @@ const tree = () => (
   </MemoryRouter>
 )
 
-it('does NOT render a floating bottom-right mascot blob (T19) and opens cleanly via TopHeader event or Alt+A', () => {
+it('keeps its launcher hidden by default and opens via the header event', () => {
   render(tree())
   expect(document.querySelector('.assistant-launcher')).toBeNull()
   expect(screen.queryByRole('dialog')).toBeNull()
@@ -48,6 +48,16 @@ it('does NOT render a floating bottom-right mascot blob (T19) and opens cleanly 
 
   fireEvent(window, new Event(assistantToggleEvent))
   expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('opens from the octopus and stays open when the pointer leaves the corner', () => {
+  const view = render(<MemoryRouter><AssistantDock showLauncher /></MemoryRouter>)
+  const button = screen.getByRole('button', { name: 'Mở trợ lý AI' })
+  expect(button.querySelector('img')?.getAttribute('src')).toBe('/aipms-bot-avatar.png')
+  fireEvent.click(button)
+  view.rerender(<MemoryRouter><AssistantDock /></MemoryRouter>)
+  expect(document.querySelector('.assistant-launcher')).toBeNull()
+  expect(screen.getByRole('dialog', { name: 'Trợ lý AI' })).toBeTruthy()
 })
 
 it('opens in place, keeps draft when closed, restores focus to TopHeader trigger, and resets on user switch', () => {
@@ -109,15 +119,19 @@ it('opens risk on demand, keeps chat drafts and clears the previous project on n
   fireEvent(window, new Event(assistantOpenEvent))
   expect(screen.queryByLabelText('Risk 9')).toBeNull()
   fireEvent.change(screen.getByLabelText('Draft 9'), { target: { value: 'Keep this draft' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Công cụ và gợi ý' }))
   fireEvent.click(screen.getByRole('button', { name: 'Rủi ro & tiến độ' }))
   expect(screen.getByRole('region', { name: 'Risk 9' })).toBeTruthy()
   expect(screen.queryByRole('textbox')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Công cụ và gợi ý' }))
   fireEvent.click(screen.getByRole('button', { name: 'Trò chuyện' }))
   expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Keep this draft')
+  fireEvent.click(screen.getByRole('button', { name: 'Công cụ và gợi ý' }))
   fireEvent.click(screen.getByRole('button', { name: 'Rủi ro & tiến độ' }))
   fireEvent.click(screen.getByRole('button', { name: 'Other project' }))
   expect(screen.queryByLabelText('Risk 9')).toBeNull()
   expect(screen.getByLabelText('Draft 42')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Công cụ và gợi ý' }))
   fireEvent.click(screen.getByRole('button', { name: 'Rủi ro & tiến độ' }))
   expect(screen.getByRole('region', { name: 'Risk 42' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Cuộc trò chuyện mới' }))
@@ -127,11 +141,13 @@ it('opens risk on demand, keeps chat drafts and clears the previous project on n
 it('hides risk without project context, for student-only sessions, or when its feature flag is off', () => {
   const view = render(tree())
   fireEvent(window, new Event(assistantOpenEvent))
+  fireEvent.click(screen.getByRole('button', { name: 'Công cụ và gợi ý' }))
   expect(screen.queryByRole('button', { name: 'Rủi ro & tiến độ' })).toBeNull()
   view.unmount()
 
   const studentView = render(<MemoryRouter initialEntries={['/project/ai']}><AssistantDock /></MemoryRouter>)
   fireEvent(window, new Event(assistantOpenEvent))
+  fireEvent.click(screen.getByRole('button', { name: 'Công cụ và gợi ý' }))
   expect(screen.queryByRole('button', { name: 'Rủi ro & tiến độ' })).toBeNull()
   studentView.unmount()
 
@@ -139,6 +155,7 @@ it('hides risk without project context, for student-only sessions, or when its f
   state.riskEnabled = false
   render(<MemoryRouter initialEntries={['/department/projects/9/risk']}><AssistantDock /></MemoryRouter>)
   fireEvent(window, new Event(assistantOpenEvent))
+  fireEvent.click(screen.getByRole('button', { name: 'Công cụ và gợi ý' }))
   expect(screen.queryByRole('button', { name: 'Rủi ro & tiến độ' })).toBeNull()
 })
 
@@ -146,9 +163,11 @@ it('opens workflow support inside the dock while keeping the chat draft', () => 
   render(<MemoryRouter initialEntries={['/supervisor/projects/9/ai']}><AssistantDock /></MemoryRouter>)
   fireEvent(window, new Event(assistantOpenEvent))
   fireEvent.change(screen.getByLabelText('Draft 9'), { target: { value: 'Keep this' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Công cụ và gợi ý' }))
   fireEvent.click(screen.getByRole('button', { name: 'Hỗ trợ nghiệp vụ' }))
   expect(screen.getByLabelText('Workflow 9')).toBeTruthy()
   expect(screen.queryByRole('textbox')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Công cụ và gợi ý' }))
   fireEvent.click(screen.getByRole('button', { name: 'Trò chuyện' }))
   expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Keep this')
 })
@@ -202,6 +221,7 @@ it('shows neutral non-grading AI badge and pathname-tailored contextual chips ac
       </MemoryRouter>,
     )
     fireEvent(window, new Event(assistantOpenEvent))
+    fireEvent.click(screen.getByRole('button', { name: 'Công cụ và gợi ý' }))
     expect(screen.getByText('AI hỗ trợ rà soát · Không chấm điểm')).toBeTruthy()
     const chipBtn = screen.getByRole('button', { name: expectedChip })
     fireEvent.click(chipBtn)
