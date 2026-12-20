@@ -515,14 +515,14 @@ function FinalSubmissionWorkspace({
     )}
     {!loading && loaded && !locked && <>
       <section aria-label="Quy trình xác nhận bàn giao cuối kỳ" className="ui-tactile-card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-5 px-6 pt-5 pb-4">
-          <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex flex-col gap-4 px-6 pt-5 pb-4">
+          <div className="min-w-0 space-y-1">
             <h2 className="font-heading text-base font-bold text-ink">Lộ trình bàn giao EduNext &amp; Xác nhận phiên bản cuối</h2>
             <p className="text-sm text-ink-soft">
               1. Tải gói .zip + Phiếu xác nhận · 2. Nộp bài chính thức trên EduNext · 3. {isTeamLeader ? 'Dán biên nhận EduNext để hoàn tất' : 'Trưởng nhóm dán biên nhận EduNext'}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-5">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-hairline/70 pt-3.5">
             <div className="grid grid-cols-2 gap-x-5 gap-y-2 sm:grid-cols-4">
               <div className="min-w-0">
                 <p className="text-xs font-medium text-ink-muted">Trạng thái</p>
