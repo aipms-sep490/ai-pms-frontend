@@ -2,7 +2,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState, type For
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { BackLink } from '../../components/ui/BackLink'
 import { DocumentPreviewModal, getFileCategory } from '../../components/ui/DocumentPreviewModal'
-import { useEmbeddedWorkspace } from '../../components/ui/EmbeddedWorkspaceContext'
+import { EmbeddedWorkspaceProvider, useEmbeddedWorkspace } from '../../components/ui/EmbeddedWorkspaceContext'
 import { IconActionButton } from '../../components/ui/IconActionButton'
 import { DatePicker } from '../../components/ui/DatePicker'
 import { ListLoading } from '../../components/ui/ListLoading'
@@ -28,6 +28,7 @@ import { useAuthSession } from '../auth/context/useAuthSession'
 import { getWorkspaceRole } from '../auth/utils/role-access'
 import { ExecutionAccessContext } from '../execution/context/ExecutionAccessContext'
 import { dateTimeLabel, utcTimestamp } from '../execution/execution-utils'
+import { ProjectEvidenceLedgerPage } from '../evidence/ProjectEvidenceLedger'
 import { ProjectHubContainer } from '../projects/components/ProjectHubContainer'
 import { humanizeDisciplineTag } from '../../utils/projectDisplayTitle'
 import { cancelProjectFileUpload, getSavedProjectFileUploads, type ProjectFileUploadSession, type SavedProjectFileUpload } from './project-file-uploads'
@@ -37,7 +38,7 @@ import './project-files.css'
 
 type ParentOption = { type: FileParentType; id: number; label: string }
 type FileSort = 'newest' | 'oldest' | 'name_asc' | 'size_desc'
-type ActiveSheetTab = 'files' | 'references'
+type ActiveSheetTab = 'files' | 'evidence' | 'references'
 type FileTileKind = 'pdf' | 'sheet' | 'archive' | 'doc'
 
 const parentLabels: Record<string, string> = {
@@ -60,7 +61,7 @@ const formatLabels: Record<string, string> = {
 
 export function ProjectFilesPage() {
   const location = useLocation()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const routeId = Number(useParams().projectId)
   const journey = useStudentJourney()
   const { session } = useAuthSession()
@@ -97,7 +98,26 @@ export function ProjectFilesPage() {
     ? (!executionAccess.readOnly && (executionAccess.project?.status ?? '').replaceAll('_', '').toUpperCase() === 'ACTIVE')
     : activeStudentProject
 
-  const [activeTab, setActiveTab] = useState<ActiveSheetTab>('files')
+  const rawTab = searchParams.get('tab')
+  const [activeTab, setActiveTabState] = useState<ActiveSheetTab>(() => {
+    if (rawTab === 'evidence' && executionAccess) return 'evidence'
+    if (rawTab === 'references') return 'references'
+    return 'files'
+  })
+  useEffect(() => {
+    if (rawTab === 'evidence' && executionAccess) setActiveTabState('evidence')
+    else if (rawTab === 'references') setActiveTabState('references')
+    else if (!rawTab) setActiveTabState('files')
+  }, [rawTab, executionAccess])
+  const setActiveTab = useCallback((next: ActiveSheetTab) => {
+    setActiveTabState(next)
+    setSearchParams(current => {
+      const updated = new URLSearchParams(current)
+      if (next === 'files') updated.delete('tab')
+      else updated.set('tab', next)
+      return updated
+    }, { replace: true })
+  }, [setSearchParams])
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [filters, setFilters] = useState<ProjectFileFilters>({ page: 1, pageSize: 12 })
   const [searchDraft, setSearchDraft] = useState('')
@@ -585,6 +605,17 @@ export function ProjectFilesPage() {
               >
                 Tệp dự án
               </button>
+              {executionAccess ? (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'evidence'}
+                  className={`ws-toolbar__segment ${activeTab === 'evidence' ? 'is-active' : ''}`}
+                  onClick={() => setActiveTab('evidence')}
+                >
+                  Minh chứng thực hiện
+                </button>
+              ) : null}
               {projectId ? (
                 <button
                   type="button"
@@ -745,7 +776,13 @@ export function ProjectFilesPage() {
           </div>
         )}
 
-        {activeTab === 'references' && projectId ? (
+        {activeTab === 'evidence' && executionAccess ? (
+          <div className="pf-evidence-pane p-4">
+            <EmbeddedWorkspaceProvider>
+              <ProjectEvidenceLedgerPage />
+            </EmbeddedWorkspaceProvider>
+          </div>
+        ) : activeTab === 'references' && projectId ? (
           <div className="pf-refs-pane">
             <ProjectHubContainer
               projectId={projectId}
@@ -785,7 +822,7 @@ export function ProjectFilesPage() {
                 <thead>
                   <tr>
                     <th>Tệp tin</th>
-                    <th>Phân loại &amp; Góp ý</th>
+                    <th>Phân loại</th>
                     <th className="ui-table__actions-col">Thao tác</th>
                   </tr>
                 </thead>
@@ -871,16 +908,6 @@ export function ProjectFilesPage() {
                               </Link>
                             ) : (
                               <span className="pf-cat-pill">{genericParent}</span>
-                            )}
-                            {openAnnCount > 0 && (
-                              <button
-                                type="button"
-                                className="pf-ann-pill pf-ann-pill--open"
-                                onClick={openFileWithAnnotations}
-                              >
-                                <span className="material-symbols-outlined" aria-hidden="true">chat_bubble</span>
-                                <span>{openAnnCount} góp ý</span>
-                              </button>
                             )}
                             {openAnnCount === 0 && resolvedAnnCount > 0 && (
                               <button

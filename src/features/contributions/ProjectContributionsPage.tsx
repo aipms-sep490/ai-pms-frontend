@@ -3,7 +3,6 @@ import { Avatar } from '../../components/ui/Avatar'
 import { BackLink } from '../../components/ui/BackLink'
 import { Button } from '../../components/ui/Button'
 import { DocumentPreviewModal } from '../../components/ui/DocumentPreviewModal'
-import { EChart, type FusionChartOption } from '../../components/charts/EChart'
 import { FilterToolbar } from '../../components/ui/FilterToolbar'
 import { IconActionButton } from '../../components/ui/IconActionButton'
 import { InlineAlert } from '../../components/ui/InlineAlert'
@@ -25,13 +24,6 @@ import { ContributionFairnessPanel } from '../ai-suite/ContributionFairnessPanel
 import { ProjectHubContainer } from '../projects/components/ProjectHubContainer'
 
 type MemberSort = 'score_desc' | 'tasks_desc' | 'evidence_desc' | 'name_asc'
-type ContributionChartMetric = 'activityScore' | 'completedTasks' | 'teamSharePercent'
-
-function readCssToken(name: string): string | undefined {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return undefined
-  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-  return value || undefined
-}
 
 export function ProjectContributionsPage() {
   const { requestConfirmation, confirmationDialog } = useActionConfirmation()
@@ -47,7 +39,7 @@ export function ProjectContributionsPage() {
   const [page, setPage] = useState(1)
   const [memberSearch, setMemberSearch] = useState('')
   const [memberSort, setMemberSort] = useState<MemberSort>('score_desc')
-  const [chartMetric, setChartMetric] = useState<ContributionChartMetric>('activityScore')
+  const [exportingExcel, setExportingExcel] = useState(false)
   const [summary, setSummary] = useState<ContributionSummary | null>(null)
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null)
   const [evidencePage, setEvidencePage] = useState(1)
@@ -60,22 +52,6 @@ export function ProjectContributionsPage() {
   const [evidenceError, setEvidenceError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() => (
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      : false
-  ))
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
-    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const onChange = (event: MediaQueryListEvent) => setPrefersReducedMotion(event.matches)
-    if (typeof mediaQuery.addEventListener === 'function') {
-      mediaQuery.addEventListener('change', onChange)
-      return () => mediaQuery.removeEventListener('change', onChange)
-    }
-    return undefined
-  }, [])
 
   const load = useCallback(async () => {
     if (!projectId) { setLoading(false); return }
@@ -120,26 +96,23 @@ export function ProjectContributionsPage() {
     }
   }
 
-  const exportCsv = () => {
-    if (!summary?.members.length) return
-    const headers = [
-      'Mã thành viên', 'Họ và tên', 'Công việc hoàn tất', 'Công việc được giao',
-      'Báo cáo đã nộp', 'Cuộc họp tham gia', 'Bản nộp hoàn tất', 'Tệp tải lên',
-      'Tổng minh chứng', 'Điểm hoạt động', 'Tỷ trọng nhóm (%)', 'Đúng hạn (%)', 'Tỷ lệ làm lại (%)',
-    ]
-    const rows = summary.members.map((m) => [
-      m.userId, `"${m.displayName.replace(/"/g, '""')}"`, m.completedTasks, m.assignedTasks,
-      m.submittedReports, m.attendedMeetings, m.submittedDeliverableVersions, m.uploadedFiles,
-      m.evidenceCount, m.activityScore, m.teamSharePercent ?? 0, m.onTimeRate ?? '', m.reworkRate ?? '',
-    ])
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\r\n')
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = `bao-cao-dong-gop-do-an-${projectId ?? 'summary'}.csv`
-    anchor.click()
-    window.setTimeout(() => URL.revokeObjectURL(url), 60000)
+  const exportExcel = async () => {
+    if (!projectId || !summary?.members.length || exportingExcel) return
+    setExportingExcel(true)
+    try {
+      const blob = await api.exportContributionsExcel(projectId, snapshot)
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `bao-cao-dong-gop-do-an-${projectId}.xlsx`
+      anchor.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000)
+      setError(null)
+    } catch {
+      setError('Không thể xuất file Excel thống kê đóng góp. Vui lòng thử lại.')
+    } finally {
+      setExportingExcel(false)
+    }
   }
 
   const selectedMember = summary?.members.find(member => member.userId === selectedUserId)
@@ -159,171 +132,6 @@ export function ProjectContributionsPage() {
       return b.activityScore - a.activityScore || b.evidenceCount - a.evidenceCount
     })
   }, [summary, memberSearch, memberSort])
-
-  const hasTeamShareData = useMemo(
-    () => (summary?.members ?? []).some((m) => m.teamSharePercent != null),
-    [summary],
-  )
-  const effectiveChartMetric: ContributionChartMetric =
-    chartMetric === 'teamSharePercent' && !hasTeamShareData ? 'activityScore' : chartMetric
-
-  const chartMembers = useMemo(() => {
-    const list = summary?.members ?? []
-    const scoped = effectiveChartMetric === 'teamSharePercent'
-      ? list.filter((m) => m.teamSharePercent != null)
-      : list
-    return [...scoped].sort((a, b) => {
-      if (effectiveChartMetric === 'completedTasks') {
-        return b.completedTasks - a.completedTasks || b.activityScore - a.activityScore
-      }
-      if (effectiveChartMetric === 'teamSharePercent') {
-        return (b.teamSharePercent ?? -1) - (a.teamSharePercent ?? -1) || b.activityScore - a.activityScore
-      }
-      return b.activityScore - a.activityScore || b.evidenceCount - a.evidenceCount
-    })
-  }, [summary, effectiveChartMetric])
-
-  const missingTeamShareCount = effectiveChartMetric === 'teamSharePercent'
-    ? (summary?.members.length ?? 0) - chartMembers.length
-    : 0
-
-  const chartMetricMeta = useMemo(() => {
-    if (effectiveChartMetric === 'completedTasks') {
-      return {
-        label: 'Công việc hoàn tất',
-        unit: ' việc',
-        max: undefined as number | undefined,
-      }
-    }
-    if (effectiveChartMetric === 'teamSharePercent') {
-      return {
-        label: 'Tỷ trọng nhóm (%)',
-        unit: '%',
-        max: 100 as number | undefined,
-      }
-    }
-    return {
-      label: 'Điểm hoạt động',
-      unit: ' điểm',
-      max: undefined as number | undefined,
-    }
-  }, [effectiveChartMetric])
-
-  const contributionChartOption = useMemo<FusionChartOption>(() => {
-    const primaryColor = readCssToken('--color-primary')
-    const emeraldColor = readCssToken('--color-academic-emerald')
-    const inkColor = readCssToken('--color-ink')
-    const mutedColor = readCssToken('--color-ink-muted')
-    const hairlineColor = readCssToken('--color-hairline')
-    const studioBorderColor = readCssToken('--studio-border') || hairlineColor
-    const cardColor = readCssToken('--color-card')
-    const ordered = [...chartMembers].reverse()
-    const labels = ordered.map((m) => m.displayName)
-    const values = ordered.map((m) => {
-      if (effectiveChartMetric === 'completedTasks') return m.completedTasks
-      if (effectiveChartMetric === 'teamSharePercent') {
-        return m.teamSharePercent != null ? Number(m.teamSharePercent.toFixed(1)) : null
-      }
-      return m.activityScore
-    })
-    const barColor = effectiveChartMetric === 'completedTasks' ? emeraldColor : primaryColor
-
-    return {
-      animation: !prefersReducedMotion,
-      animationDuration: prefersReducedMotion ? 0 : 360,
-      grid: {
-        left: 16,
-        right: 56,
-        top: 12,
-        bottom: 12,
-        outerBoundsMode: 'same',
-        outerBoundsContain: 'axisLabel',
-      },
-      tooltip: {
-        trigger: 'axis',
-        axisPointer: { type: 'shadow' },
-        confine: true,
-        renderMode: 'richText',
-        backgroundColor: cardColor,
-        borderColor: studioBorderColor,
-        borderWidth: 1,
-        textStyle: {
-          color: inkColor,
-          fontSize: 13,
-        },
-        formatter: (params: unknown) => {
-          const list = Array.isArray(params) ? params : [params]
-          const first = list[0] as { dataIndex?: number } | undefined
-          const idx = typeof first?.dataIndex === 'number' ? first.dataIndex : -1
-          const member = ordered[idx]
-          if (!member) return ''
-          const lines = [
-            member.displayName,
-            `Điểm hoạt động: ${member.activityScore}`,
-            `Công việc hoàn tất: ${member.completedTasks}/${member.assignedTasks}`,
-            `Tổng chứng cứ: ${member.evidenceCount}`,
-          ]
-          if (member.teamSharePercent != null) {
-            lines.push(`Tỷ trọng nhóm: ${member.teamSharePercent.toFixed(1)}%`)
-          }
-          return lines.join('\n')
-        },
-      },
-      xAxis: {
-        type: 'value',
-        max: chartMetricMeta.max,
-        minInterval: effectiveChartMetric === 'completedTasks' ? 1 : undefined,
-        axisLabel: {
-          color: mutedColor,
-          fontSize: 12,
-          formatter: effectiveChartMetric === 'teamSharePercent' ? '{value}%' : '{value}',
-        },
-        splitLine: {
-          lineStyle: {
-            color: hairlineColor,
-            type: 'dashed',
-          },
-        },
-      },
-      yAxis: {
-        type: 'category',
-        data: labels,
-        axisLine: { show: false },
-        axisTick: { show: false },
-        axisLabel: {
-          color: inkColor,
-          fontSize: 13,
-          fontWeight: 600,
-          width: 168,
-          overflow: 'truncate',
-        },
-      },
-      series: [
-        {
-          name: chartMetricMeta.label,
-          type: 'bar',
-          data: values,
-          barMaxWidth: 22,
-          itemStyle: {
-            color: barColor,
-            borderRadius: [0, 8, 8, 0],
-          },
-          label: {
-            show: true,
-            position: 'right',
-            color: inkColor,
-            fontSize: 12,
-            fontWeight: 600,
-            formatter: (params: unknown) => {
-              const p = params as { value?: number | null }
-              if (typeof p?.value !== 'number') return ''
-              return effectiveChartMetric === 'teamSharePercent' ? `${p.value}%` : String(p.value)
-            },
-          },
-        },
-      ],
-    }
-  }, [chartMembers, effectiveChartMetric, chartMetricMeta, prefersReducedMotion])
 
   const filteredEvidence = useMemo(() => {
     const needle = evidenceSearch.trim().toLowerCase()
@@ -404,8 +212,8 @@ export function ProjectContributionsPage() {
         </div>
         {summary && (
           <div className="ui-canvas-header__actions">
-            <Button variant="secondary" size="sm" icon="download" onClick={exportCsv}>
-              Xuất báo cáo (CSV)
+            <Button variant="secondary" size="sm" icon="download" disabled={exportingExcel || !summary.members.length} onClick={() => void exportExcel()}>
+              {exportingExcel ? 'Đang xuất…' : 'Xuất Excel (.xlsx)'}
             </Button>
             {canSnapshot && (
               <Button variant="primary" size="sm" disabled={busy} onClick={() => void rebuild()}>
@@ -473,66 +281,6 @@ export function ProjectContributionsPage() {
               Chưa đủ chứng cứ để so sánh hoạt động giữa các thành viên. Đây không phải là đánh giá hoặc điểm học phần.
             </InlineAlert>
           )}
-
-          {/* Real Apache ECharts 6 Horizontal Breakdown Chart */}
-          <section className="ui-tactile-card overflow-hidden" aria-labelledby="contribution-chart-heading">
-            <div className="ui-sheet__bar">
-              <div className="min-w-0">
-                <h2 id="contribution-chart-heading" className="ui-sheet__title">
-                  Biểu đồ phân bổ đóng góp nhóm
-                </h2>
-                <p className="mt-0.5 text-xs text-ink-muted">
-                  Trực quan hóa trực tiếp từ dữ liệu hệ thống ({chartMembers.length}/{summary.members.length} thành viên) · Di chuột để xem chi tiết từng chỉ số.
-                  {missingTeamShareCount > 0 && ` Đang ẩn ${missingTeamShareCount} thành viên chưa có dữ liệu tỷ trọng nhóm.`}
-                </p>
-              </div>
-              {summary.members.length > 0 && (
-                <div className="ws-toolbar__segments" role="group" aria-label="Chọn chỉ số biểu đồ đóng góp">
-                  <button
-                    type="button"
-                    className="ws-toolbar__segment"
-                    aria-pressed={effectiveChartMetric === 'activityScore'}
-                    onClick={() => setChartMetric('activityScore')}
-                  >
-                    Điểm hoạt động
-                  </button>
-                  <button
-                    type="button"
-                    className="ws-toolbar__segment"
-                    aria-pressed={effectiveChartMetric === 'completedTasks'}
-                    onClick={() => setChartMetric('completedTasks')}
-                  >
-                    Công việc hoàn tất
-                  </button>
-                  {hasTeamShareData && (
-                    <button
-                      type="button"
-                      className="ws-toolbar__segment"
-                      aria-pressed={effectiveChartMetric === 'teamSharePercent'}
-                      onClick={() => setChartMetric('teamSharePercent')}
-                    >
-                      Tỷ trọng nhóm (%)
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-            <div className="ui-sheet__body">
-              {chartMembers.length === 0 ? (
-                <div className="ui-empty-calm py-8">
-                  <span className="material-symbols-outlined" aria-hidden="true">bar_chart</span>
-                  <p className="text-sm text-ink-muted">Chưa có dữ liệu thành viên để hiển thị biểu đồ đóng góp.</p>
-                </div>
-              ) : (
-                <EChart
-                  option={contributionChartOption}
-                  height={Math.max(196, Math.min(340, chartMembers.length * 44 + 52))}
-                  ariaLabel={`Biểu đồ phân bổ đóng góp thành viên theo ${chartMetricMeta.label}`}
-                  notMerge
-                />
-              )}
-            </div>
-          </section>
 
           <section className="ui-tactile-card overflow-hidden" aria-labelledby="contribution-members-heading">
             <h2 id="contribution-members-heading" className="sr-only">Hoạt động theo thành viên</h2>

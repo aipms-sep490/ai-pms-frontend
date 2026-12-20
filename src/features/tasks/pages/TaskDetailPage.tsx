@@ -126,7 +126,6 @@ function TaskDetail({ id }: { id: number }) {
   const allowed = (code: string) => taskCapabilities.get(code)
   const mentorScopeProven = access.actor !== 'mentor' || (mentorDisciplineScope === 'ready' && Boolean(access.supervisor?.majorId) && mentorDisciplineItems.some(item => item.majorId === access.supervisor?.majorId))
   const canUpdate = contextValid && canUseTaskExecutionAction(access, 'update_task', allowed('update_task'), mentorScopeProven)
-  const canUpdateStatus = contextValid && canUseTaskExecutionAction(access, 'change_task_status', allowed('change_task_status'), mentorScopeProven)
   const canApproveTask = contextValid && canApproveTaskDone(access, allowed('change_task_status'), allowed('approve_task'))
   const taskResultLocked = !['TODO', 'IN_PROGRESS', 'BLOCKED'].includes(task.status)
   const canAssign = contextValid && !taskResultLocked && canUseTaskExecutionAction(access, 'assign_task', allowed('assign_task'), mentorScopeProven)
@@ -223,8 +222,6 @@ function TaskDetail({ id }: { id: number }) {
         <p className="ex-muted">{task.status === 'DONE' ? 'Công việc đã hoàn thành nên không thể xóa — hãy mở lại trạng thái nếu cần chỉnh sửa.' : 'Công việc thuộc đợt đã đóng hoặc đã gắn minh chứng học thuật nên không thể xóa — hãy chuyển trạng thái sang Đã hủy.'}</p>
       ) : null}
     </div><aside className="xl:col-span-4 space-y-5 min-w-0">
-      <section className="ex-panel"><div className="ex-panel-heading"><h2>Cập nhật tiến độ</h2></div><div className="ex-padding">{canUpdateStatus ? <StatusEditor key={task.status} task={task} canApproveDone={canApproveTask} busy={mutation.busy} onSubmit={(newStatus, reason) => task.concurrencyToken ? mutation.run(() => services.task.updateTaskStatus(task.id, { newStatus, reason: reason.trim() || null, concurrencyToken: task.concurrencyToken! }), reload, 'Đã cập nhật trạng thái.') : Promise.resolve(false)} />
-        : <p className="ex-muted">Người phụ trách, trưởng nhóm và giảng viên hướng dẫn có thể cập nhật trạng thái công việc.</p>}</div></section>
       <section className="ex-panel"><div className="ex-panel-heading"><h2>Người phụ trách</h2>{canAssign && <button className="ex-text-button" disabled={mutation.busy} onClick={() => { mutation.clear(); setEditing('assignees') }}>Phân công</button>}</div>
         <div className="ex-padding">{editing === 'assignees' && canAssign ? <AssigneeEditor key={task.updatedAt} task={task} candidates={candidates} busy={mutation.busy} onCancel={() => setEditing(null)} onSubmit={ids => task.concurrencyToken ? mutation.run(() => services.task.setTaskAssignees(task.id, ids, task.concurrencyToken!), saved) : Promise.resolve(false)} />
           : task.assignees.length > 0 ? <ul className="space-y-2">{task.assignees.map(person => <li key={person.userId} className="flex items-center gap-2.5 text-sm font-medium text-ink"><Avatar name={person.userFullName} size="sm" shape="circle" /><span className="truncate">{person.userFullName}</span></li>)}</ul> : <p className="ex-muted">Chưa phân công người phụ trách.</p>}{!team && editing === 'assignees' && <ExState message={teamLoadError ?? 'Chưa tải được danh sách thành viên nhóm. Bạn vẫn xem được công việc nhưng chưa giao được người phụ trách.'} retry={retryTeam} />}</div>

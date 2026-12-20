@@ -56,7 +56,6 @@ export const workspaceRouteRegistry: readonly WorkspaceRouteMeta[] = [
   // Group 3 — Tài liệu & Minh chứng
   { id: 'student-deliverables', path: '/project/deliverables', title: 'Sản phẩm bàn giao', breadcrumb: 'Sản phẩm bàn giao', icon: 'description', section: 'student', group: 'Tài liệu & Minh chứng', groupOrder: 3, identityRoles: ['STUDENT'], navigationVisibility: 'contextual', projectStates: ACTIVE_EXECUTION_STATES },
   { id: 'student-files', path: '/project/files', title: 'Tài liệu đồ án', breadcrumb: 'Tài liệu đồ án', icon: 'folder_open', section: 'student', group: 'Tài liệu & Minh chứng', groupOrder: 3, identityRoles: ['STUDENT'], navigationVisibility: 'contextual', projectStates: ACTIVE_EXECUTION_STATES },
-  { id: 'student-evidence', path: '/project/evidence', title: 'Minh chứng thực hiện', breadcrumb: 'Minh chứng thực hiện', icon: 'verified', section: 'student', group: 'Tài liệu & Minh chứng', groupOrder: 3, identityRoles: ['STUDENT'], navigationVisibility: 'contextual', projectStates: ACTIVE_EXECUTION_STATES },
   { id: 'student-reference-rubrics', path: '/project/rubrics', title: 'Tiêu chí & Biểu mẫu Khoa', breadcrumb: 'Tiêu chí & Biểu mẫu Khoa', icon: 'rule', section: 'student', group: 'Tài liệu & Minh chứng', groupOrder: 3, identityRoles: ['STUDENT'], navigationVisibility: 'always' },
 
   // Group 4 — Đánh giá & Bàn giao

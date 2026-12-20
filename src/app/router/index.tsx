@@ -70,7 +70,6 @@ import {
   StudentProjectResultPage,
   ProjectContributionsPage,
   ProjectFilesPage,
-  ProjectEvidenceLedgerPage,
   ProjectAiPage,
   ProjectWorkingAgreementPage,
   RoomPlannerPage,
@@ -161,7 +160,7 @@ export const appRouter = createBrowserRouter([
                   { path: 'project/meetings/:meetingId', element: <MeetingDetailPage /> },
                   { path: 'project/deliverables', element: <DeliverablesPage /> },
                   { path: 'project/files', element: <ProjectFilesPage /> },
-                  { path: 'project/evidence', element: <ProjectEvidenceLedgerPage /> },
+                  { path: 'project/evidence', element: <RedirectPreserveQuery to="/project/files?tab=evidence" /> },
                   { path: 'project/contributions', element: <ProjectContributionsPage /> },
                   ...(env.aiAdvisoryEnabled || env.aiProgressRiskEnabled
                     ? [{ path: 'project/ai', element: <ProjectAiPage /> }]
@@ -218,7 +217,7 @@ export const appRouter = createBrowserRouter([
                   { path: 'supervisor/projects/:projectId/meetings/:meetingId', element: <MeetingDetailPage /> },
                   { path: 'supervisor/projects/:projectId/deliverables', element: <DeliverablesPage /> },
                   { path: 'supervisor/projects/:projectId/files', element: <ProjectFilesPage /> },
-                  { path: 'supervisor/projects/:projectId/evidence', element: <ProjectEvidenceLedgerPage /> },
+                  { path: 'supervisor/projects/:projectId/evidence', element: <RedirectParamPreserveQuery buildTo={p => `/supervisor/projects/${p.projectId}/files?tab=evidence`} /> },
                   { path: 'supervisor/projects/:projectId/rubrics', element: <StudentReferenceRubricsPage /> },
                   { path: 'supervisor/projects/:projectId/contributions', element: <ProjectContributionsPage /> },
                   { path: 'supervisor/projects/:projectId/peer-contribution', element: <ProjectPeerContributionPage /> },
@@ -249,7 +248,7 @@ export const appRouter = createBrowserRouter([
                   { path: 'mentor/projects/:projectId/majors/:majorId/meetings', element: <MeetingsPage /> },
                   { path: 'mentor/projects/:projectId/majors/:majorId/meetings/:meetingId/video', element: <MeetingVideoRoomPage /> },
                   { path: 'mentor/projects/:projectId/majors/:majorId/meetings/:meetingId', element: <MeetingDetailPage /> },
-                  { path: 'mentor/projects/:projectId/majors/:majorId/evidence', element: <ProjectEvidenceLedgerPage /> },
+                  { path: 'mentor/projects/:projectId/majors/:majorId/evidence', element: <RedirectParamPreserveQuery buildTo={p => `/mentor/projects/${p.projectId}/majors/${p.majorId}/files?tab=evidence`} /> },
                   { path: 'mentor/projects/:projectId/majors/:majorId/review-gates', element: <StudentReviewTimelinePage /> },
                   {
                     path: 'mentor/projects/:projectId/majors/:majorId/final-submission',

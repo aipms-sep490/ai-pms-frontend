@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
-const api = vi.hoisted(() => ({ getContributions: vi.fn(), getContributionEvidence: vi.fn(), rebuildContributionSnapshot: vi.fn() }))
+const api = vi.hoisted(() => ({ getContributions: vi.fn(), getContributionEvidence: vi.fn(), rebuildContributionSnapshot: vi.fn(), exportContributionsExcel: vi.fn() }))
 vi.mock('./contributions-api', () => api)
 vi.mock('../../app/context', () => ({ useStudentJourney: () => ({ isLoading: false, project: null }) }))
 vi.mock('../auth/context/useAuthSession', () => ({ useAuthSession: () => ({ session: { user: { id: 2, roles: ['DEPARTMENT_STAFF'] } } }) }))
@@ -24,7 +24,7 @@ describe('ProjectContributionsPage', () => {
     await waitFor(() => expect(api.getContributionEvidence).toHaveBeenLastCalledWith(9, 4, 1, 'MEETING'))
   })
 
-  it('exports contribution metrics as UTF-8 CSV when download button is clicked', async () => {
+  it('exports contribution metrics as formatted Excel (.xlsx) when download button is clicked', async () => {
     api.getContributions.mockResolvedValue({
       dataStatus: 'CURRENT',
       activityVariance: 0.12,
@@ -47,6 +47,7 @@ describe('ProjectContributionsPage', () => {
         uploadedFiles: 6,
       }],
     })
+    api.exportContributionsExcel.mockResolvedValue(new Blob(['xlsx-bytes'], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
 
     const createObjectURL = vi.fn().mockReturnValue('blob:mock-url')
     const revokeObjectURL = vi.fn()
@@ -61,13 +62,14 @@ describe('ProjectContributionsPage', () => {
       </MemoryRouter>
     )
 
-    const exportBtn = await screen.findByRole('button', { name: /Xuất báo cáo \(CSV\)/ })
+    const exportBtn = await screen.findByRole('button', { name: /Xuất Excel \(\.xlsx\)/ })
     expect(exportBtn).toBeTruthy()
     fireEvent.click(exportBtn)
-    expect(createObjectURL).toHaveBeenCalled()
+    await waitFor(() => expect(api.exportContributionsExcel).toHaveBeenCalledWith(9, false))
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalled())
   })
 
-  it('renders Apache ECharts horizontal breakdown chart from real API members and switches metrics cleanly', async () => {
+  it('omits the redundant horizontal contribution chart section and keeps period-neutral header', async () => {
     api.getContributions.mockResolvedValue({
       dataStatus: 'SUFFICIENT',
       activityVariance: 0.08,
@@ -115,89 +117,8 @@ describe('ProjectContributionsPage', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByRole('img', { name: 'Biểu đồ phân bổ đóng góp thành viên theo Điểm hoạt động' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Công việc hoàn tất' }))
-    expect(screen.getByRole('img', { name: 'Biểu đồ phân bổ đóng góp thành viên theo Công việc hoàn tất' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Tỷ trọng nhóm (%)' }))
-    expect(screen.getByRole('img', { name: 'Biểu đồ phân bổ đóng góp thành viên theo Tỷ trọng nhóm (%)' })).toBeTruthy()
-  })
-
-  it('renders graceful empty state instead of mounting chart when summary has zero members', async () => {
-    api.getContributions.mockResolvedValue({
-      dataStatus: 'INSUFFICIENT_DATA',
-      activityVariance: null,
-      page: 1,
-      pageSize: 20,
-      totalCount: 0,
-      ruleVersion: 'activity-v2',
-      snapshotHash: null,
-      snapshotAt: null,
-      members: [],
-    })
-
-    render(
-      <MemoryRouter initialEntries={['/department/projects/9/contributions']}>
-        <Routes>
-          <Route path="/department/projects/:projectId/contributions" element={<ProjectContributionsPage />} />
-        </Routes>
-      </MemoryRouter>,
-    )
-
-    expect(await screen.findByText('Chưa có dữ liệu thành viên để hiển thị biểu đồ đóng góp.')).toBeTruthy()
-    expect(screen.queryByRole('img', { name: /Biểu đồ phân bổ đóng góp thành viên/ })).toBeNull()
-  })
-
-  it('excludes members without teamSharePercent from share chart instead of fabricating zero and uses period-neutral header', async () => {
-    api.getContributions.mockResolvedValue({
-      dataStatus: 'SUFFICIENT',
-      activityVariance: 0.12,
-      page: 1,
-      pageSize: 20,
-      totalCount: 2,
-      ruleVersion: 'activity-v2',
-      snapshotHash: null,
-      snapshotAt: null,
-      members: [
-        {
-          userId: 4,
-          displayName: 'Nguyễn An',
-          assignedTasks: 6,
-          completedTasks: 5,
-          submittedReports: 4,
-          attendedMeetings: 5,
-          submittedDeliverableVersions: 2,
-          activityScore: 92,
-          evidenceCount: 14,
-          uploadedFiles: 7,
-          teamSharePercent: 60,
-        },
-        {
-          userId: 5,
-          displayName: 'Trần Bình',
-          assignedTasks: 5,
-          completedTasks: 4,
-          submittedReports: 3,
-          attendedMeetings: 4,
-          submittedDeliverableVersions: 1,
-          activityScore: 71,
-          evidenceCount: 9,
-          uploadedFiles: 4,
-        },
-      ],
-    })
-
-    render(
-      <MemoryRouter initialEntries={['/department/projects/9/contributions']}>
-        <Routes>
-          <Route path="/department/projects/:projectId/contributions" element={<ProjectContributionsPage />} />
-        </Routes>
-      </MemoryRouter>,
-    )
-
     expect(await screen.findByRole('heading', { level: 1, name: 'Thống kê đóng góp nhóm' })).toBeTruthy()
     expect(screen.queryByText(/4 tuần/i)).toBeNull()
-    expect(await screen.findByRole('button', { name: 'Tỷ trọng nhóm (%)' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Tỷ trọng nhóm (%)' }))
-    expect(screen.getByText(/Đang ẩn 1 thành viên chưa có dữ liệu tỷ trọng nhóm\./)).toBeTruthy()
+    expect(screen.queryByText('Biểu đồ phân bổ đóng góp nhóm')).toBeNull()
   })
 })

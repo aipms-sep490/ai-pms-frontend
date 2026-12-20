@@ -1,4 +1,4 @@
-import { httpGet, httpPost } from '../../services/http/http-client'
+import { httpGet, httpGetBlob, httpPost } from '../../services/http/http-client'
 import type { PagedResult } from '../../types/backend'
 
 export interface ContributionMember {
@@ -26,3 +26,5 @@ export const getContributionEvidence = (projectId: number, userId: number, page:
   return httpGet<PagedResult<ContributionEvidence>>(`${root(projectId)}/${userId}/evidence?${query}`)
 }
 export const rebuildContributionSnapshot = (projectId: number) => httpPost<ContributionSummary>(`${root(projectId)}/snapshot`)
+export const exportContributionsExcel = (projectId: number, snapshot: boolean) =>
+  httpGetBlob(`${root(projectId)}/export?snapshot=${snapshot}`)

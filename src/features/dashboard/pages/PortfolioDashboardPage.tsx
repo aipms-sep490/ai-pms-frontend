@@ -68,7 +68,7 @@ export function PortfolioDashboardPage() {
     return () => controller.abort()
   }, [session?.accessToken])
   const [exporting, setExporting] = useState(false)
-  const [exportFormat, setExportFormat] = useState<PortfolioExportFormat>('csv')
+  const [exportFormat, setExportFormat] = useState<PortfolioExportFormat>('xlsx')
   const [archiveTarget, setArchiveTarget] = useState<DashboardProject | null>(null)
   const [archiveReason, setArchiveReason] = useState('')
   const [archivingId, setArchivingId] = useState<number | null>(null)

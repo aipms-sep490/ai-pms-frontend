@@ -25,7 +25,6 @@ import {
   TaskContentEditor,
   AssigneeEditor,
   DependencyEditor,
-  StatusEditor,
   taskStatusTone,
   taskPriorityTone,
 } from '../pages/TaskDetailPage'
@@ -127,7 +126,6 @@ export function TaskDetailModal({
   )
 
   const canUpdate = contextValid && canUseTaskExecutionAction(access, 'update_task', allowed('update_task'), mentorScopeProven)
-  const canUpdateStatus = contextValid && canUseTaskExecutionAction(access, 'change_task_status', allowed('change_task_status'), mentorScopeProven)
   const canApproveTask = contextValid && canApproveTaskDone(access, allowed('change_task_status'), allowed('approve_task'))
   const taskResultLocked = !task || !['TODO', 'IN_PROGRESS', 'BLOCKED'].includes(task.status)
   const canAssign = contextValid && !taskResultLocked && canUseTaskExecutionAction(access, 'assign_task', allowed('assign_task'), mentorScopeProven)
@@ -462,28 +460,6 @@ export function TaskDetailModal({
                       onCancel={() => setEditing(null)}
                       onSubmit={(dependsOnTaskId, dependencyType) => task.concurrencyToken ? mutation.run(() => services.task.addTaskDependency({ taskId: task.id, dependsOnTaskId, dependencyType, concurrencyToken: task.concurrencyToken! }), saved) : Promise.resolve(false)}
                     />
-                  )}
-                </section>
-
-                {/* Status Update / Action Verdict */}
-                <section className="ui-tactile-card p-4">
-                  <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-ink-muted">Cập nhật tiến độ</h3>
-                  {canUpdateStatus ? (
-                    <StatusEditor
-                      key={task.status}
-                      task={task}
-                      canApproveDone={canApproveTask}
-                      busy={mutation.busy}
-                      onSubmit={(newStatus, reason) => task.concurrencyToken ? mutation.run(
-                        () => services.task.updateTaskStatus(task.id, { newStatus, reason: reason.trim() || null, concurrencyToken: task.concurrencyToken! }),
-                        reload,
-                        'Đã cập nhật trạng thái.'
-                      ) : Promise.resolve(false)}
-                    />
-                  ) : (
-                    <p className="text-xs text-ink-muted">
-                      Người phụ trách, trưởng nhóm và GVHD có thể cập nhật trạng thái công việc.
-                    </p>
                   )}
                 </section>
 
