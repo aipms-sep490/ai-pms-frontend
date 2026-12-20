@@ -304,7 +304,7 @@ export function ProjectContributionsPage() {
                 value: memberSort,
                 onChange: (val) => setMemberSort(val as MemberSort),
                 options: [
-                  { value: 'score_desc', label: 'Điểm hoạt động cao nhất' },
+                  { value: 'score_desc', label: 'Điểm đóng góp cao nhất' },
                   { value: 'tasks_desc', label: 'Hoàn thành việc nhiều nhất' },
                   { value: 'evidence_desc', label: 'Nhiều chứng cứ nhất' },
                   { value: 'name_asc', label: 'Tên A–Z' },
@@ -361,8 +361,19 @@ export function ProjectContributionsPage() {
                         <ContributionStat label="Báo cáo" value={member.submittedReports} active={member.submittedReports > 0} />
                         <ContributionStat label="Cuộc họp" value={member.attendedMeetings} active={member.attendedMeetings > 0} />
                         <ContributionStat label="Bản nộp" value={member.submittedDeliverableVersions} active={member.submittedDeliverableVersions > 0} />
-                        <ContributionStat label="Tệp" value={member.uploadedFiles} active={member.uploadedFiles > 0} />
-                        <ContributionStat label="Hoạt động" value={member.activityScore} active={member.activityScore > 0} highlight />
+                        <ContributionStat
+                          label="Tệp"
+                          value={member.uploadedFiles}
+                          active={member.uploadedFiles > 0}
+                          tooltip="Số tệp tải lên làm chứng cứ đối chiếu (không cộng vào điểm đóng góp để tránh tải trùng)."
+                        />
+                        <ContributionStat
+                          label="Điểm đóng góp"
+                          value={member.activityScore}
+                          active={member.activityScore > 0}
+                          highlight
+                          tooltip="Điểm quy đổi từ đầu ra hoàn tất: Công việc DONE (Thấp 0.75 · TB 1.0 · Cao 1.5 · Khẩn cấp 2.0, chia đều nếu làm chung) + Báo cáo đã nộp (1.0) + Cuộc họp tham gia (1.0) + Bản nộp (1.0)."
+                        />
                       </div>
                       <div className="ui-icon-group">
                         <IconActionButton
@@ -549,9 +560,12 @@ function Pager({ page, total, onChange }: { page: number; total: number; onChang
   )
 }
 
-function ContributionStat({ label, value, active = false, highlight = false }: { label: string; value: string | number; active?: boolean; highlight?: boolean }) {
+function ContributionStat({ label, value, active = false, highlight = false, tooltip }: { label: string; value: string | number; active?: boolean; highlight?: boolean; tooltip?: string }) {
   return (
-    <div className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5 ${highlight && active ? 'border-primary/30 bg-primary-subtle/55' : 'border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/80'}`}>
+    <div
+      title={tooltip}
+      className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5 ${highlight && active ? 'border-primary/30 bg-primary-subtle/55' : 'border-[var(--studio-border)] bg-[var(--studio-surface-soft)]/80'}`}
+    >
       <span className="whitespace-nowrap text-xs text-ink-muted">{label}</span>
       <strong className={`font-mono text-xs tabular-nums ${highlight && active ? 'font-bold text-primary' : active ? 'font-bold text-ink' : 'font-medium text-ink-muted'}`}>
         {value}

@@ -556,7 +556,7 @@ export function ProjectHeatmapCompact({ projectId, mentorMajorId }: { projectId:
   return (
     <div className="space-y-3 rounded-xl border border-hairline bg-canvas p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-xs font-bold text-ink">Hoạt động nhóm {heatmap.weeks} tuần gần nhất</h4>
+        <h4 className="text-xs font-bold text-ink">Tần suất thao tác {heatmap.weeks} tuần gần nhất</h4>
         {heatmap.silentMemberIds.length > 0 && (
           <span className="rounded-full border border-status-warning-border bg-status-warning-bg px-2.5 py-0.5 text-xs font-semibold text-status-warning-text">
             {heatmap.silentMemberIds.length} thành viên chưa có hoạt động &gt; 10 ngày
@@ -583,7 +583,7 @@ export function ProjectHeatmapCompact({ projectId, mentorMajorId }: { projectId:
                   </button>
                 </InstantTooltip>
                 <span className="shrink-0 whitespace-nowrap rounded-full border border-primary/25 bg-primary-subtle px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-primary">
-                  {m.totalActions} hoạt động
+                  {m.totalActions} lượt thao tác
                 </span>
                 {expandedMemberId === m.userId && (
                   <div
@@ -611,7 +611,7 @@ export function ProjectHeatmapCompact({ projectId, mentorMajorId }: { projectId:
                 <div
                   key={idx}
                   className="flex min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-hairline bg-canvas px-1.5 py-1.5 text-center font-mono text-xs tabular-nums"
-                  title={`Tuần ${idx + 1}: ${count} hoạt động`}
+                  title={`Tuần ${idx + 1}: ${count} lượt thao tác`}
                 >
                   <span className="text-ink-muted">T{idx + 1}</span>
                   <strong className={count > 0 ? 'font-bold text-ink' : 'font-medium text-ink-muted'}>{count}</strong>

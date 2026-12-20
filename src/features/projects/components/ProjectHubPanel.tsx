@@ -625,7 +625,7 @@ export function ProjectHubPanel({
           <div className={isHeatmapOnly ? 'ui-sheet__bar' : 'flex flex-wrap items-center justify-between gap-2'}>
             <div className="min-w-0">
               <h3 className={isHeatmapOnly ? 'ui-sheet__title' : 'text-sm font-bold text-ink'}>
-                {heatmap ? `Hoạt động nhóm ${heatmap.weeks} tuần gần nhất` : 'Hoạt động nhóm gần đây'}
+                {heatmap ? `Tần suất thao tác ${heatmap.weeks} tuần gần nhất` : 'Tần suất thao tác gần đây'}
               </h3>
               <p className="mt-0.5 text-xs text-ink-muted">
                 Tổng hợp thao tác công việc, báo cáo, tệp và cuộc họp của từng thành viên theo từng tuần để theo dõi nhịp độ phối hợp.
@@ -681,7 +681,7 @@ export function ProjectHubPanel({
                   {Array.from({ length: weekCount }, (_, idx) => (
                     <span key={idx} className="text-center whitespace-nowrap">Tuần {idx + 1}</span>
                   ))}
-                  <span className="text-right whitespace-nowrap">Tổng hoạt động</span>
+                  <span className="text-right whitespace-nowrap">Tổng thao tác</span>
                 </div>
                 <ul className="divide-y divide-[var(--studio-border)]" aria-label={`Hoạt động thành viên trong ${weekCount} tuần gần nhất`}>
                   {heatmap.members.map(member => (
@@ -734,12 +734,12 @@ export function ProjectHubPanel({
                             <div
                               key={idx}
                               className={`flex min-h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-2 py-1 text-center font-mono text-xs tabular-nums ${heat.cell}`}
-                              title={count === null ? `Tuần ${idx + 1}: Chưa có dữ liệu` : `Tuần ${idx + 1}: ${count} hoạt động`}
+                              title={count === null ? `Tuần ${idx + 1}: Chưa có dữ liệu` : `Tuần ${idx + 1}: ${count} lượt thao tác`}
                             >
                               <span className={`@[600px]:hidden ${heat.label}`} aria-hidden="true">T{idx + 1}</span>
                               <span className="sr-only">Tuần {idx + 1}: </span>
                               <strong className={heat.value}>{count === null ? '—' : count}</strong>
-                              <span className="sr-only">{count === null ? ' chưa có dữ liệu' : ' hoạt động'}</span>
+                              <span className="sr-only">{count === null ? ' chưa có dữ liệu' : ' lượt thao tác'}</span>
                             </div>
                           )
                         })}
@@ -747,7 +747,7 @@ export function ProjectHubPanel({
 
                       <div className="col-start-2 row-start-1 justify-self-end @[600px]:col-start-auto @[600px]:row-start-auto">
                         <span className="inline-flex shrink-0 whitespace-nowrap rounded-full border border-primary/25 bg-primary-subtle px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-primary">
-                          {member.totalActions} hoạt động
+                          {member.totalActions} lượt thao tác
                         </span>
                       </div>
                     </li>
