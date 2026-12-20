@@ -588,17 +588,22 @@ export function ProjectPeerContributionPage() {
                         <span className="font-semibold text-ink">{item.fullName}</span>
                         <label className="inline-flex items-center gap-2 text-sm font-medium text-ink cursor-pointer">
                           <input
-                            type="radio"
+                            type={isSinglePeer ? 'checkbox' : 'radio'}
                             name="champion-vote"
                             checked={item.isChampionVote}
                             onChange={() =>
                               setItems((prev) =>
-                                prev.map((p) => ({ ...p, isChampionVote: p.targetUserId === item.targetUserId })),
+                                prev.map((p) => ({
+                                  ...p,
+                                  isChampionVote: isSinglePeer
+                                    ? !p.isChampionVote
+                                    : p.targetUserId === item.targetUserId,
+                                })),
                               )
                             }
                           />
                           <span className="material-symbols-outlined text-[16px] text-status-warning-text" aria-hidden="true">star</span>
-                          <span>Chọn làm Champion</span>
+                          <span>{isSinglePeer ? 'Chọn làm Champion (tùy chọn)' : 'Chọn làm Champion'}</span>
                         </label>
                       </div>
 
