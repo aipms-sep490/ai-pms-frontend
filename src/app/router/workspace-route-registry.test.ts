@@ -60,7 +60,7 @@ describe('workspace route registry (Grouped role navigation + V5.2 screens)', ()
     expect(new Set(workspaceRouteRegistry.map((route) => route.path)).size).toBe(workspaceRouteRegistry.length)
   })
 
-  it('preserves Option A balanced navigation per role (14 Student, 6 Lecturer, 10 Dept, 5 Admin) without bottom utility clutter', () => {
+  it('preserves Option A balanced navigation per role (13 Student, 6 Lecturer, 10 Dept, 5 Admin) without bottom utility clutter', () => {
     const paths = workspaceRouteRegistry.map((r) => r.path)
     expect(paths).toEqual(
       expect.arrayContaining([
@@ -71,7 +71,6 @@ describe('workspace route registry (Grouped role navigation + V5.2 screens)', ()
         '/project/milestones',
         '/project/meetings',
         '/project/reports',
-        '/project/ai',
         '/project/deliverables',
         '/project/files',
         '/project/rubrics',
@@ -128,11 +127,11 @@ describe('workspace route registry (Grouped role navigation + V5.2 screens)', ()
     }
   })
 
-  it('keeps student-member and student-leader navigation consistent (14 ACTIVE items, hides /topics & /project/periods once ACTIVE)', () => {
+  it('keeps student-member and student-leader navigation consistent (13 ACTIVE items, hides /topics & /project/periods once ACTIVE)', () => {
     const member = getWorkspaceNavigation(access({ identityRole: 'student', identityRoles: ['STUDENT'], projectId: 4, projectState: 'ACTIVE', assignments: ['TEAM_MEMBER'] }))
     const leader = getWorkspaceNavigation(access({ identityRole: 'student', identityRoles: ['STUDENT'], projectId: 4, projectState: 'FinalSubmission', assignments: ['TEAM_LEADER'] }))
     expect(leader.map((route) => route.path)).toEqual(member.map((route) => route.path))
-    expect(leader).toHaveLength(14)
+    expect(leader).toHaveLength(13)
     expect(leader.map((route) => route.path)).toEqual([
       '/project/home',
       '/project/profile-team',
@@ -141,7 +140,6 @@ describe('workspace route registry (Grouped role navigation + V5.2 screens)', ()
       '/project/milestones',
       '/project/meetings',
       '/project/reports',
-      '/project/ai',
       '/project/deliverables',
       '/project/files',
       '/project/rubrics',

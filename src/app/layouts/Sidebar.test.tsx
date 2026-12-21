@@ -96,7 +96,7 @@ function mount(
 }
 
 describe('Sidebar Option A balanced role navigation', () => {
-  it('renders 14 balanced student links in 4 open groups without nested accordions or bottom utility clutter', () => {
+  it('renders 13 balanced student links in 4 open groups without nested accordions or bottom utility clutter', () => {
     mount('/project/stages', false, ['STUDENT'], 'FinalSubmission')
     const nav = screen.getByRole('navigation', { name: 'Danh mục chức năng' })
     // Option A: clean flat open groups (zero collapsible accordion buttons)
@@ -108,7 +108,7 @@ describe('Sidebar Option A balanced role navigation', () => {
       'Tài liệu & Minh chứng',
       'Đánh giá & Bàn giao',
     ])
-    expect(nav.querySelectorAll('a[href]')).toHaveLength(14)
+    expect(nav.querySelectorAll('a[href]')).toHaveLength(13)
     expect(screen.getByRole('link', { name: 'Tổng quan đồ án' })).toBeDefined()
     expect(screen.getByRole('link', { name: 'Hồ sơ & Thành viên' })).toBeDefined()
     expect(screen.getByRole('link', { name: 'Thẩm định Chặng 1–3' }).getAttribute('aria-current')).toBe('page')
