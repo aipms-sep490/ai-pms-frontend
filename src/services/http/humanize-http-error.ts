@@ -185,6 +185,16 @@ export const ERROR_CODE_MAP: Record<string, string> = {
   CHAT_MESSAGE_NOT_PROMOTABLE: 'Tin nhắn này không đủ điều kiện chuyển đổi (chỉ hỗ trợ tin nhắn còn hiệu lực trong kênh nhóm đồ án).',
   WEEKLY_FOCUS_LIMIT_EXCEEDED: 'Đã đạt giới hạn tối đa số công việc trọng tâm trong tuần (tối đa 5 mục do sinh viên ghim hoặc 7 mục toàn nhóm).',
   STREAM_PDF_UNSUPPORTED: 'Định dạng tệp này không hỗ trợ chuyển đổi sang PDF trực tuyến để tô đen.',
+
+  // V5.2 Extended Defense Council Proposals (V5-T12)
+  COUNCIL_PLAN_LOCKED: 'Hội đồng này đang được cố định. Vui lòng bỏ cố định kèm lý do trước khi chỉnh sửa.',
+  COUNCIL_EXPORT_BLOCKED: 'Phương án chưa đạt điều kiện xuất Excel. Vui lòng kiểm tra toàn bộ và xử lý hết các lỗi chặn.',
+  COUNCIL_STRUCTURE_INVALID: 'Cơ cấu Hội đồng không hợp lệ: cần 3–5 thành viên, đúng 1 Chủ tịch, 1 Thư ký và đủ đại diện chuyên ngành.',
+  COUNCIL_ROOM_INVALID: 'Phòng bảo vệ không hoạt động, không thuộc danh sách kế hoạch hoặc không đủ sức chứa.',
+  COUNCIL_TIME_WINDOW_INVALID: 'Khung giờ hoặc thứ tự ca bảo vệ vượt quá khung làm việc cho phép của kế hoạch.',
+  SECOND_DEFENSE_RECORD_INCOMPLETE: 'Hồ sơ bảo vệ đợt 2 chưa đầy đủ căn cứ lần đầu, số thành viên hoặc vượt quá thời hạn một tháng theo quy định.',
+  PREVIEW_EXPIRED_OR_STALE: 'Bản xem trước đã hết hạn hoặc dữ liệu nguồn đã thay đổi. Vui lòng chạy lại Tự động đề xuất.',
+  EMPTY_COUNCIL_NOT_ALLOWED: 'Phương án còn hội đồng rỗng chưa có nhóm. Vui lòng gán nhóm hoặc gỡ hội đồng rỗng trước khi xuất.',
 }
 
 export function hasMappedHttpErrorCode(code: string | null | undefined): boolean {
