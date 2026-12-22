@@ -666,30 +666,43 @@ export function DepartmentStageReviewsPage() {
           </section>
 
           <section className="ui-tactile-card p-6 space-y-4">
-            <h2 className="font-heading text-base font-bold text-ink">3. Chốt Điều kiện Bảo vệ sau Chặng 3</h2>
-            <form onSubmit={handleUpdateEligibility} className="grid gap-4 max-w-xl">
-              <label className="grid gap-1 text-sm font-medium text-ink">
-                Kết luận điều kiện bảo vệ
-                <select
-                  value={eligibility}
-                  onChange={(e) => setEligibility(e.target.value as 'ELIGIBLE' | 'NOT_ELIGIBLE' | 'SECOND_DEFENSE')}
-                  className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
-                >
-                  <option value="ELIGIBLE">Đủ điều kiện bảo vệ đợt chính</option>
-                  <option value="SECOND_DEFENSE">Chuyển bảo vệ đợt 2</option>
-                  <option value="NOT_ELIGIBLE">Không đủ điều kiện bảo vệ</option>
-                </select>
-              </label>
-              <label className="grid gap-1 text-sm font-medium text-ink">
-                Ghi chú quyết định
-                <input
-                  type="text"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
-                  placeholder="Ghi chú biên bản Chặng 3..."
-                />
-              </label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-heading text-base font-bold text-ink">3. Chốt Điều kiện Bảo vệ sau Chặng 3</h2>
+              {selectedProjectOption ? (
+                <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-800">
+                  Đang chọn: {selectedProjectOption.primaryLabel}
+                </span>
+              ) : (
+                <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900">
+                  Chưa chọn đồ án — hãy chọn ở Bước 1 phía trên
+                </span>
+              )}
+            </div>
+            <form onSubmit={handleUpdateEligibility} className="grid gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <label className="grid gap-1 text-sm font-medium text-ink">
+                  Kết luận điều kiện bảo vệ
+                  <select
+                    value={eligibility}
+                    onChange={(e) => setEligibility(e.target.value as 'ELIGIBLE' | 'NOT_ELIGIBLE' | 'SECOND_DEFENSE')}
+                    className="min-h-10 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                  >
+                    <option value="ELIGIBLE">Đủ điều kiện bảo vệ đợt chính</option>
+                    <option value="SECOND_DEFENSE">Chuyển bảo vệ đợt 2</option>
+                    <option value="NOT_ELIGIBLE">Không đủ điều kiện bảo vệ</option>
+                  </select>
+                </label>
+                <label className="grid gap-1 text-sm font-medium text-ink">
+                  Ghi chú quyết định
+                  <input
+                    type="text"
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    className="min-h-10 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                    placeholder="Ghi chú biên bản Chặng 3..."
+                  />
+                </label>
+              </div>
               <div className="space-y-3">
                 <button
                   type="submit"

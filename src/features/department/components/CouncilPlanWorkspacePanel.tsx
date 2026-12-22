@@ -681,6 +681,12 @@ export function CouncilPlanWorkspacePanel({
             )
           })()}
 
+          {plan.status === 'EXPORTED' && (
+            <div className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-950">
+              <strong>Phiên bản v{plan.versionNumber} đã chốt &amp; xuất gửi Khảo thí.</strong> Các nút chỉnh sửa và xét nhanh điều kiện đang tạm khóa để bảo toàn bản đã xuất. Muốn thêm/duyệt nhóm mới hoặc điều chỉnh hội đồng, hãy bấm nút màu vàng <strong>Mở phiên bản điều chỉnh</strong> ở góc trên phải.
+            </div>
+          )}
+
           {/* Coverage strip from server scope */}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-center">
@@ -760,7 +766,7 @@ export function CouncilPlanWorkspacePanel({
                 onChange={(e) => setAllowEarlyDraft(e.target.checked)}
                 disabled={!plan.canEdit}
               />
-              Cho phép xếp Nháp sớm (ACTIVE + G3 PASSED)
+              <span>Cho phép xếp Nháp sớm (ACTIVE · G3 Đạt)</span>
             </label>
             <div className="flex items-end justify-end">
               <button
@@ -892,7 +898,7 @@ export function CouncilPlanWorkspacePanel({
               <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
                 Điều chỉnh nguyên tử & Cố định theo hội đồng ({plan.proposals.length})
               </h4>
-              <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+              <div className={`grid grid-cols-1 gap-2 ${plan.proposals.length > 1 ? 'lg:grid-cols-2' : ''}`}>
                 {plan.proposals.map((p) => (
                   <div key={p.id} className="rounded-lg border border-slate-200 bg-white p-3 text-xs shadow-xs">
                     <div className="flex items-center justify-between gap-2">
