@@ -4,10 +4,10 @@ import { MemoryRouter } from 'react-router-dom'
 import { PortfolioDashboardPage } from './PortfolioDashboardPage'
 import { HttpError } from '../../../services/http/http-client'
 
-const api = vi.hoisted(() => ({ getWorkspaceRole: vi.fn(), getPortfolioDashboard: vi.fn(), exportPortfolioCsv: vi.fn(), archiveProject: vi.fn(), getReviewActions: vi.fn() }))
+const api = vi.hoisted(() => ({ getWorkspaceRole: vi.fn(), getPortfolioDashboard: vi.fn(), exportPortfolio: vi.fn(), exportPortfolioCsv: vi.fn(), archiveProject: vi.fn(), getReviewActions: vi.fn() }))
 vi.mock('../../auth/context/useAuthSession', () => ({ useAuthSession: () => ({ session: { accessToken: 'department-token', user: { id: 3, roles: ['DEPARTMENT_STAFF'] } } }) }))
 vi.mock('../../auth/utils/role-access', () => ({ getWorkspaceRole: api.getWorkspaceRole }))
-vi.mock('../api/dashboard-api', () => ({ getPortfolioDashboard: api.getPortfolioDashboard, exportPortfolioCsv: api.exportPortfolioCsv }))
+vi.mock('../api/dashboard-api', () => ({ getPortfolioDashboard: api.getPortfolioDashboard, exportPortfolio: api.exportPortfolio, exportPortfolioCsv: api.exportPortfolioCsv }))
 vi.mock('../../projects/api/archive-project', () => ({ archiveProject: api.archiveProject }))
 vi.mock('../../projects/api/project-review-api', () => ({ getReviewActions: api.getReviewActions }))
 
@@ -20,6 +20,15 @@ const dashboard = {
 beforeEach(() => { vi.clearAllMocks(); api.getWorkspaceRole.mockReturnValue('department'); api.getPortfolioDashboard.mockResolvedValue(dashboard); api.getReviewActions.mockResolvedValue({ actions: [{ code: 'archive_project', allowed: false, reasons: ['Chưa đủ điều kiện'] }] }) })
 afterEach(cleanup)
 
+it('exports Excel by default', async () => {
+  api.exportPortfolio.mockReturnValue(new Promise(() => {}))
+  render(<MemoryRouter><PortfolioDashboardPage /></MemoryRouter>)
+  await screen.findByText(/Portfolio contract/)
+  fireEvent.click(screen.getByRole('button', { name: 'Xuất XLSX' }))
+  expect(api.exportPortfolio).toHaveBeenCalledWith(expect.any(Object), 'xlsx')
+  expect(api.exportPortfolioCsv).not.toHaveBeenCalled()
+})
+
 it.each([
   [401, 'Phiên đăng nhập đã hết hạn'],
   [403, 'Bạn chưa có quyền'],
@@ -29,6 +38,7 @@ it.each([
   api.exportPortfolioCsv.mockRejectedValue(new HttpError('Export failed', Number(status)))
   render(<MemoryRouter><PortfolioDashboardPage /></MemoryRouter>)
   await screen.findByText(/Portfolio contract/)
+  fireEvent.change(screen.getByLabelText('Định dạng xuất'), { target: { value: 'csv' } })
   fireEvent.click(screen.getByRole('button', { name: 'Xuất CSV' }))
   expect((await screen.findByRole('alert')).textContent).toContain(message)
   expect(screen.queryByText(/Đã tạo tệp CSV/)).toBeNull()
@@ -38,6 +48,7 @@ it('prevents duplicate export while a download is pending', async () => {
   api.exportPortfolioCsv.mockReturnValue(new Promise(() => {}))
   render(<MemoryRouter><PortfolioDashboardPage /></MemoryRouter>)
   await screen.findByText(/Portfolio contract/)
+  fireEvent.change(screen.getByLabelText('Định dạng xuất'), { target: { value: 'csv' } })
   const button = screen.getByRole('button', { name: 'Xuất CSV' })
   fireEvent.click(button); fireEvent.click(button)
   expect(api.exportPortfolioCsv).toHaveBeenCalledTimes(1)

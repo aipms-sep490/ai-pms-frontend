@@ -63,7 +63,8 @@ function ProjectAiView({ showLegacyAsk }: { showLegacyAsk: boolean }) {
     navigate(dest)
   }
 
-  const [scenarioOpen, setScenarioOpen] = useState(false)
+  type AiPageTab = 'analysis' | 'chat' | 'scenario' | 'history'
+  const [activeTab, setActiveTab] = useState<AiPageTab>(actor !== 'student' ? 'analysis' : 'chat')
 
   return (
     <WorkspacePage
@@ -77,29 +78,75 @@ function ProjectAiView({ showLegacyAsk }: { showLegacyAsk: boolean }) {
           <button
             type="button"
             onClick={() => navigate(`/academic/assistant?projectId=${project.id}`)}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-hairline bg-card px-4 py-2 text-sm font-semibold text-ink transition-colors hover:border-primary hover:bg-primary-subtle hover:text-primary"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-hairline bg-card px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:border-primary hover:bg-primary-subtle hover:text-primary"
           >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">open_in_new</span>
+            <span className="material-symbols-outlined text-[17px]" aria-hidden="true">open_in_new</span>
             Mở toàn màn hình
           </button>
           <button
             type="button"
             onClick={openAssistant}
-            className="min-h-11 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
+            <span className="material-symbols-outlined text-[17px]" aria-hidden="true">auto_awesome</span>
             Mở trò chuyện nổi
           </button>
         </div>
       ) : undefined}
     >
-      {actor !== 'student' && (
-        <>
-          <ProjectProgressAnalysisPanel projectId={project.id} onSaved={() => setHistoryRevision(revision => revision + 1)} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="ws-toolbar__segments" role="tablist" aria-label="Chế độ xem Trợ lý AI">
+          {actor !== 'student' && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'analysis'}
+              className={`ws-toolbar__segment ${activeTab === 'analysis' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('analysis')}
+            >
+              Phân tích &amp; Rủi ro
+            </button>
+          )}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'chat'}
+            className={`ws-toolbar__segment ${activeTab === 'chat' ? 'is-active' : ''}`}
+            onClick={() => setActiveTab('chat')}
+          >
+            Trò chuyện AI
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'scenario'}
+            className={`ws-toolbar__segment ${activeTab === 'scenario' ? 'is-active' : ''}`}
+            onClick={() => setActiveTab('scenario')}
+          >
+            Giả lập kịch bản
+          </button>
+          {env.aiRunHistoryEnabled && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'history'}
+              className={`ws-toolbar__segment ${activeTab === 'history' ? 'is-active' : ''}`}
+              onClick={() => setActiveTab('history')}
+            >
+              Lịch sử phân tích
+            </button>
+          )}
+        </div>
+      </div>
+
+      {actor !== 'student' && activeTab === 'analysis' && (
+        <div className="space-y-4">
           <ProjectAiDigestCard projectId={project.id} />
-        </>
+          <ProjectProgressAnalysisPanel projectId={project.id} onSaved={() => setHistoryRevision(revision => revision + 1)} />
+        </div>
       )}
 
-      {env.academicAiAssistantEnabled ? (
+      {activeTab === 'chat' && (env.academicAiAssistantEnabled ? (
         <section className="assistant-embedded-card rounded-xl border border-hairline bg-card shadow-xs overflow-hidden">
           <div className="assistant-embedded-head">
             <div>
@@ -141,31 +188,21 @@ function ProjectAiView({ showLegacyAsk }: { showLegacyAsk: boolean }) {
           <h2 className="font-heading text-base font-semibold text-ink">Trợ lý hỏi đáp theo đồ án đang tắt</h2>
           <p className="mt-1 text-sm text-ink-muted">Tính năng hỏi đáp AI cũ đã được tắt theo chính sách vận hành an toàn. Vui lòng sử dụng phân tích tiến độ tất định bên trên hoặc Trợ lý Học vụ khi được kích hoạt.</p>
         </section>
+      ))}
+
+      {activeTab === 'history' && env.aiRunHistoryEnabled && (
+        <AiAnalysisRunsPanel key={historyRevision} projectId={project.id} />
       )}
 
-      {env.aiRunHistoryEnabled && <AiAnalysisRunsPanel key={historyRevision} projectId={project.id} />}
-
-      <section className="rounded-xl border border-hairline bg-card shadow-xs">
-        <button
-          type="button"
-          aria-expanded={scenarioOpen}
-          onClick={() => setScenarioOpen(v => !v)}
-          className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:bg-canvas"
-        >
-          <div className="min-w-0">
-            <h2 className="font-heading text-base font-semibold text-ink">Giả lập kịch bản tiến độ</h2>
-            <p className="mt-0.5 text-xs text-ink-muted">Ước lượng tác động khi thay đổi số công việc quá hạn hoặc vướng mắc.</p>
+      {activeTab === 'scenario' && (
+        <section className="ui-tactile-card p-5">
+          <div className="mb-4">
+            <h2 className="font-heading text-base font-bold text-ink">Giả lập kịch bản tiến độ (What-if)</h2>
+            <p className="mt-0.5 text-xs text-ink-muted">Ước lượng tác động lên mức rủi ro khi thay đổi số công việc quá hạn hoặc vướng mắc.</p>
           </div>
-          <span className="material-symbols-outlined shrink-0 text-ink-muted" aria-hidden="true">
-            {scenarioOpen ? 'expand_less' : 'expand_more'}
-          </span>
-        </button>
-        {scenarioOpen && (
-          <div className="border-t border-hairline p-4">
-            <ProgressScenarioPanel />
-          </div>
-        )}
-      </section>
+          <ProgressScenarioPanel />
+        </section>
+      )}
     </WorkspacePage>
   )
 }

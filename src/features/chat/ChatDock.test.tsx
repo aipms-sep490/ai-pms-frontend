@@ -31,8 +31,8 @@ const tree = () => (
   </MemoryRouter>
 )
 
-describe('ChatDock drawer (T19 — no floating launcher blob, triggered via TopHeader)', () => {
-  it('never renders a floating bottom-right chat launcher blob and opens/minimizes cleanly via events', () => {
+describe('ChatDock drawer', () => {
+  it('keeps its launcher hidden by default and opens/minimizes via header events', () => {
     const states: boolean[] = []
     const record = (event: Event) => states.push((event as CustomEvent<boolean>).detail)
     window.addEventListener(chatDockExpandedEvent, record)
@@ -117,11 +117,13 @@ describe('ChatDock drawer (T19 — no floating launcher blob, triggered via TopH
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('renders the F-Froggy mascot cleanly inside the open dock header without floating blob', () => {
+  it('shows the unread count on the revealed frog and opens the same chat drawer', () => {
     mocks.count = 3
-    render(tree())
-    expect(document.querySelector('.chat-launcher')).toBeNull()
-    fireEvent(window, new Event(chatDockOpenEvent))
+    render(<MemoryRouter><ChatDock showLauncher /></MemoryRouter>)
+    const button = screen.getByRole('button', { name: 'Mở tin nhắn, 3 tin chưa đọc' })
+    expect(button.querySelector('img')?.getAttribute('src')).toBe('/aipms-chat-froggy.png')
+    fireEvent.click(button)
+    expect(screen.getByRole('dialog')).toBeTruthy()
     const headerImg = document.querySelector('.chat-dock-toolbar img.chat-mascot--header') as HTMLImageElement
     expect(headerImg).toBeTruthy()
     expect(headerImg.getAttribute('src')).toBe('/aipms-chat-froggy.png')

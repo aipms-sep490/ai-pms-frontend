@@ -189,7 +189,7 @@ describe('ProjectHubContainer (CL-02 Fault Isolation, Retry & Decoupled Chat)', 
     expect(screen.getByRole('status').textContent).toContain('Đang tải hoạt động nhóm gần đây')
 
     resolveRetry(sampleHeatmap)
-    expect(await screen.findByText('Hoạt động nhóm 4 tuần gần nhất')).toBeTruthy()
+    expect(await screen.findByText('Tần suất thao tác 4 tuần gần nhất')).toBeTruthy()
     expect(screen.getByText('Nguyễn Minh An')).toBeTruthy()
   })
 })

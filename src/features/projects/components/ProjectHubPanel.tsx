@@ -625,7 +625,7 @@ export function ProjectHubPanel({
           <div className={isHeatmapOnly ? 'ui-sheet__bar' : 'flex flex-wrap items-center justify-between gap-2'}>
             <div className="min-w-0">
               <h3 className={isHeatmapOnly ? 'ui-sheet__title' : 'text-sm font-bold text-ink'}>
-                {heatmap ? `Hoạt động nhóm ${heatmap.weeks} tuần gần nhất` : 'Hoạt động nhóm gần đây'}
+                {heatmap ? `Tần suất thao tác ${heatmap.weeks} tuần gần nhất` : 'Tần suất thao tác gần đây'}
               </h3>
               <p className="mt-0.5 text-xs text-ink-muted">
                 Tổng hợp thao tác công việc, báo cáo, tệp và cuộc họp của từng thành viên theo từng tuần để theo dõi nhịp độ phối hợp.
@@ -658,7 +658,7 @@ export function ProjectHubPanel({
           ) : heatmap ? (() => {
             const weekCount = Math.max(1, heatmap.weeks || heatmap.members[0]?.weeklyCounts.length || 4)
             const maxWeeklyCount = Math.max(0, ...heatmap.members.flatMap(member => member.weeklyCounts.filter((v): v is number => typeof v === 'number' && Number.isFinite(v))))
-            const matrixGridCols = `minmax(248px, 1.9fr) repeat(${weekCount}, minmax(48px, 1fr)) 124px`
+            const matrixGridCols = `minmax(220px, 1.8fr) repeat(${weekCount}, minmax(48px, 1fr)) 160px`
 
             if (heatmap.members.length === 0) {
               return (
@@ -673,7 +673,7 @@ export function ProjectHubPanel({
             return (
               <div className={isHeatmapOnly ? '@container overflow-x-auto' : '@container overflow-x-auto rounded-[14px] border border-[var(--studio-border)] bg-card'}>
                 <div
-                  className="hidden items-center gap-2 border-b border-[var(--studio-border)] bg-[var(--studio-surface-soft)] px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-ink-muted @[600px]:grid"
+                  className="hidden items-center gap-3 border-b border-[var(--studio-border)] bg-[var(--studio-surface-soft)] px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-ink-muted @[600px]:grid"
                   style={{ gridTemplateColumns: matrixGridCols }}
                   aria-hidden="true"
                 >
@@ -681,13 +681,13 @@ export function ProjectHubPanel({
                   {Array.from({ length: weekCount }, (_, idx) => (
                     <span key={idx} className="text-center whitespace-nowrap">Tuần {idx + 1}</span>
                   ))}
-                  <span className="text-right whitespace-nowrap">Tổng hoạt động</span>
+                  <span className="text-right whitespace-nowrap">Tổng thao tác</span>
                 </div>
                 <ul className="divide-y divide-[var(--studio-border)]" aria-label={`Hoạt động thành viên trong ${weekCount} tuần gần nhất`}>
                   {heatmap.members.map(member => (
                     <li
                       key={member.userId}
-                      className="grid min-h-[54px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 bg-card px-4 py-3 transition-colors hover:bg-[var(--studio-surface-soft)] @[600px]:gap-x-2 @[600px]:gap-y-0 @[600px]:[grid-template-columns:var(--hub-matrix-cols)]"
+                      className="grid min-h-[54px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 bg-card px-4 py-3 transition-colors hover:bg-[var(--studio-surface-soft)] @[600px]:gap-x-3 @[600px]:gap-y-0 @[600px]:[grid-template-columns:var(--hub-matrix-cols)]"
                       style={{ '--hub-matrix-cols': matrixGridCols } as CSSProperties}
                     >
                       <div className="col-start-1 row-start-1 min-w-0">
@@ -734,12 +734,12 @@ export function ProjectHubPanel({
                             <div
                               key={idx}
                               className={`flex min-h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-2 py-1 text-center font-mono text-xs tabular-nums ${heat.cell}`}
-                              title={count === null ? `Tuần ${idx + 1}: Chưa có dữ liệu` : `Tuần ${idx + 1}: ${count} hoạt động`}
+                              title={count === null ? `Tuần ${idx + 1}: Chưa có dữ liệu` : `Tuần ${idx + 1}: ${count} lượt thao tác`}
                             >
                               <span className={`@[600px]:hidden ${heat.label}`} aria-hidden="true">T{idx + 1}</span>
                               <span className="sr-only">Tuần {idx + 1}: </span>
                               <strong className={heat.value}>{count === null ? '—' : count}</strong>
-                              <span className="sr-only">{count === null ? ' chưa có dữ liệu' : ' hoạt động'}</span>
+                              <span className="sr-only">{count === null ? ' chưa có dữ liệu' : ' lượt thao tác'}</span>
                             </div>
                           )
                         })}
@@ -747,7 +747,7 @@ export function ProjectHubPanel({
 
                       <div className="col-start-2 row-start-1 justify-self-end @[600px]:col-start-auto @[600px]:row-start-auto">
                         <span className="inline-flex shrink-0 whitespace-nowrap rounded-full border border-primary/25 bg-primary-subtle px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-primary">
-                          {member.totalActions} hoạt động
+                          {member.totalActions} lượt thao tác
                         </span>
                       </div>
                     </li>

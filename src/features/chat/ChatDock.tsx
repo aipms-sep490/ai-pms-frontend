@@ -7,18 +7,19 @@ import { useChat } from './ChatProvider'
 import { ChatConversations } from './ChatPage'
 import { ChatThread } from './ChatThread'
 import { ChatMascot } from './ChatMascot'
+import { ChatLauncher } from './ChatLauncher'
 import { chatConnectionLabel } from './chat-events'
 import './chat.css'
-import { chatDockExpandedEvent, chatDockOpenEvent, chatDockStateRequestEvent, chatDockToggleEvent, floatingPanelEvent } from '../ai/assistant-dock-events'
+import { chatDockExpandedEvent, chatDockOpenEvent, chatDockStateRequestEvent, chatDockToggleEvent, floatingPanelEvent, toggleChatDock } from '../ai/assistant-dock-events'
 
 export type ChatDockView = { type: 'closed' } | { type: 'list' } | { type: 'conversation'; conversationId: string } | { type: 'minimized'; conversationId?: string }
-export function ChatDock() {
+export function ChatDock({ showLauncher = false }: { showLauncher?: boolean }) {
   const { session } = useAuthSession()
   const { chatDenied } = useChat()
   if (!session || !env.chatEnabled || env.isMockMode || chatDenied) return null
-  return <SessionChatDock key={session.user.id} userId={String(session.user.id)} />
+  return <SessionChatDock key={session.user.id} userId={String(session.user.id)} showLauncher={showLauncher} />
 }
-function SessionChatDock({ userId }: { userId: string }) {
+function SessionChatDock({ userId, showLauncher }: { userId: string; showLauncher: boolean }) {
   const { unreadCount, unreadKnown, state, inbox } = useChat()
   const location = useLocation()
   const [view, setView] = useState<ChatDockView>({ type: 'closed' })
@@ -27,6 +28,7 @@ function SessionChatDock({ userId }: { userId: string }) {
   const prevUnreadRef = useRef(unreadCount)
   const hydratedUnreadRef = useRef(false)
   const dialog = useRef<HTMLDialogElement>(null)
+  const launcher = useRef<HTMLButtonElement>(null)
   const fullPage = location.pathname === '/messages' || location.pathname.startsWith('/messages/')
   const expanded = !fullPage && (view.type === 'list' || view.type === 'conversation')
   const conversationId = view.type === 'conversation' || view.type === 'minimized' ? view.conversationId : undefined
@@ -127,7 +129,7 @@ function SessionChatDock({ userId }: { userId: string }) {
   // Desktop remains non-modal; dismiss before keyboard focus moves behind it.
   const blurPanel = (event: FocusEvent<HTMLDialogElement>) => {
     const triggerEl = document.querySelector<HTMLButtonElement>('[data-chat-trigger]')
-    if (expanded && !window.matchMedia('(max-width: 700px)').matches && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== triggerEl) {
+    if (expanded && !window.matchMedia('(max-width: 700px)').matches && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== triggerEl && event.relatedTarget !== launcher.current) {
       setView({ type: 'minimized', conversationId })
     }
   }
@@ -160,6 +162,19 @@ function SessionChatDock({ userId }: { userId: string }) {
       {view.type === 'list' && <ChatConversations compact onOpen={room => setView({ type: 'conversation', conversationId: room.id })} />}
       {conversationId && <ChatThread key={conversationId} id={conversationId} userId={userId} active={expanded && view.type === 'conversation'} />}
     </dialog>
+
+    {showLauncher && (
+      <ChatLauncher
+        buttonRef={launcher}
+        count={unreadCount}
+        known={unreadKnown}
+        connected={state === 'connected'}
+        expanded={expanded}
+        minimized={view.type === 'minimized'}
+        hideTeaser={Boolean(incomingToast)}
+        onClick={toggleChatDock}
+      />
+    )}
 
     {incomingToast && !expanded && (
       <aside className="chat-incoming-toast" role="status" aria-label="Thông báo tin nhắn mới">

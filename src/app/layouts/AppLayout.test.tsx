@@ -7,6 +7,10 @@ import { AppLayout } from './AppLayout'
 import { StudentJourneyContext, type StudentJourneyContextValue } from '../context/StudentJourneyContext'
 
 const notificationMocks = vi.hoisted(() => ({ unread: vi.fn() }))
+vi.mock('../config/env', async importOriginal => {
+  const { env } = await importOriginal<typeof import('../config/env')>()
+  return { env: { ...env, chatEnabled: true, academicAiAssistantEnabled: true, isMockMode: false } }
+})
 vi.mock('../../features/notifications/notifications-api', () => ({
   getUnreadCount: notificationMocks.unread,
   getNotifications: vi.fn().mockResolvedValue({ items: [] }),
@@ -108,7 +112,7 @@ describe('AppLayout & V5.2 Navigation Shell', () => {
     },
   )
 
-  it('renders Option A student navigation, TopHeader utilities, and zero floating mascot launcher blobs', () => {
+  it('renders student navigation and header utilities with the corner launchers initially hidden', () => {
     renderAppLayout()
     expect(screen.getByRole('img', { name: 'AIPMS' })).toBeDefined()
     expect(screen.getAllByText('Tổng quan đồ án').length).toBeGreaterThanOrEqual(1)
@@ -118,6 +122,51 @@ describe('AppLayout & V5.2 Navigation Shell', () => {
     expect(screen.getByRole('button', { name: /Cổng FPTU/i })).toBeDefined()
     expect(document.querySelector('.assistant-launcher')).toBeNull()
     expect(document.querySelector('.chat-launcher')).toBeNull()
+  })
+
+  it('reveals both mascots only near the bottom right and keeps them visible across the gap', () => {
+    renderAppLayout()
+    const hint = () => screen.queryByRole('button', { name: 'Hiện Tin nhắn và Trợ lý AI' })
+    expect(hint()).toBeTruthy()
+    const move = (right: number, bottom: number, pointerType = 'mouse') => fireEvent.pointerMove(window, {
+      clientX: window.innerWidth - right, clientY: window.innerHeight - bottom, pointerType,
+    })
+    const launchers = () => document.querySelectorAll('.assistant-launcher, .chat-launcher')
+    move(5, 5, 'touch')
+    expect(launchers()).toHaveLength(0)
+    move(5, 160)
+    expect(launchers()).toHaveLength(0)
+    move(160, 5)
+    expect(launchers()).toHaveLength(0)
+    move(5, 5)
+    expect(launchers()).toHaveLength(2)
+    expect(hint()).toBeNull()
+    move(68, 35)
+    move(95, 35)
+    expect(launchers()).toHaveLength(2)
+    move(200, 150)
+    expect(launchers()).toHaveLength(0)
+    move(5, 5)
+    fireEvent.pointerLeave(document.documentElement)
+    expect(launchers()).toHaveLength(0)
+    expect(hint()).toBeTruthy()
+  })
+
+  it('opens from the corner hint and dismisses on Escape or an outside tap', () => {
+    renderAppLayout()
+    const hint = () => screen.getByRole('button', { name: 'Hiện Tin nhắn và Trợ lý AI' })
+    fireEvent.click(hint())
+    expect(document.activeElement).toBe(document.querySelector('.chat-launcher'))
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(document.querySelector('.chat-launcher')).toBeNull()
+    fireEvent.click(hint())
+    fireEvent.pointerDown(document.body, { pointerType: 'touch' })
+    expect(hint()).toBeTruthy()
+  })
+
+  it.each(['/messages/9', '/academic/assistant'])('omits the hint on %s', path => {
+    renderAppLayout([path])
+    expect(document.querySelector('.corner-chat-hint')).toBeNull()
   })
 
   it('toggles the mobile drawer and restores focus after Escape', () => {
