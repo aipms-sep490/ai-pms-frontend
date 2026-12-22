@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { InlineAlert } from '../../../components/ui/InlineAlert'
 import { Modal } from '../../../components/ui/Modal'
 import { StatusBadge } from '../../../components/ui/StatusBadge'
+import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../../components/ui/Table'
 import { HttpError } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
 import {
@@ -906,68 +907,66 @@ export function CouncilPlanWorkspacePanel({
               </div>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-slate-200 text-xs">
-                <thead className="bg-slate-50 text-left text-slate-600">
-                  <tr>
-                    <th className="px-2 py-1.5">Đồ án / Nhóm</th>
-                    <th className="px-2 py-1.5">Mô hình</th>
-                    <th className="px-2 py-1.5">Phân loại</th>
-                    <th className="px-2 py-1.5">Lý do từ máy chủ</th>
-                    <th className="px-2 py-1.5">Hội đồng</th>
-                    {defenseRound === 'SECOND_DEFENSE' && <th className="px-2 py-1.5">Hồ sơ đợt 2</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {(candidatePage?.items ?? []).map((c) => (
-                    <tr key={c.projectId}>
-                      <td className="px-2 py-1.5">
-                        <div className="font-semibold text-slate-900">{c.projectCode}</div>
-                        <div className="text-slate-500">
-                          {c.teamCode} · {c.studentCount} SV
-                        </div>
-                      </td>
-                      <td className="px-2 py-1.5">{c.projectMode}</td>
-                      <td className="px-2 py-1.5">
-                        <StatusBadge status={c.bucket} label={bucketLabels[c.bucket] ?? c.bucket} />
-                      </td>
-                      <td className="px-2 py-1.5 text-slate-600">{c.reason}</td>
-                      <td className="px-2 py-1.5 font-medium text-indigo-700">{c.assignedCouncilCode ?? 'Chưa xếp'}</td>
-                      {defenseRound === 'SECOND_DEFENSE' && (
-                        <td className="px-2 py-1.5">
-                          <button
-                            type="button"
-                            disabled={c.projectStatus === 'COMPLETED' || c.projectStatus === 'ARCHIVED'}
-                            title={
-                              c.projectStatus === 'COMPLETED' || c.projectStatus === 'ARCHIVED'
-                                ? `Đồ án đã ở trạng thái ${c.projectStatus}, không thể đăng ký bảo vệ đợt 2`
-                                : 'Cập nhật hồ sơ đăng ký đợt 2'
-                            }
-                            onClick={() => {
-                              setSdModalProjectId(c.projectId)
-                              setSdFirstDate(c.secondDefense?.firstDefenseActualDate ?? '')
-                              setSdMemberCount(String(c.secondDefense?.firstCouncilMemberCount ?? 3))
-                              setSdRefCode(c.secondDefense?.schoolReferenceCode ?? '')
-                              setSdDeadlineDate(c.secondDefense?.schoolDeadlineDate ?? '')
-                            }}
-                            className="whitespace-nowrap rounded border border-slate-300 px-2 py-0.5 text-xs hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            Cập nhật hồ sơ
-                          </button>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                  {candidatePage && candidatePage.items.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="px-2 py-4 text-center text-slate-500">
-                        Không có nhóm nào khớp bộ lọc.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+            <Table className="min-w-full text-xs">
+              <TableHead>
+                <TableRow head>
+                  <TableHeaderCell className="px-2 py-1.5">Đồ án / Nhóm</TableHeaderCell>
+                  <TableHeaderCell className="px-2 py-1.5">Mô hình</TableHeaderCell>
+                  <TableHeaderCell className="px-2 py-1.5">Phân loại</TableHeaderCell>
+                  <TableHeaderCell className="px-2 py-1.5">Lý do từ máy chủ</TableHeaderCell>
+                  <TableHeaderCell className="px-2 py-1.5">Hội đồng</TableHeaderCell>
+                  {defenseRound === 'SECOND_DEFENSE' && <TableHeaderCell className="px-2 py-1.5">Hồ sơ đợt 2</TableHeaderCell>}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {(candidatePage?.items ?? []).map((c) => (
+                  <TableRow key={c.projectId}>
+                    <TableCell className="px-2 py-1.5">
+                      <div className="font-semibold text-slate-900">{c.projectCode}</div>
+                      <div className="text-slate-500">
+                        {c.teamCode} · {c.studentCount} SV
+                      </div>
+                    </TableCell>
+                    <TableCell className="px-2 py-1.5">{c.projectMode}</TableCell>
+                    <TableCell className="px-2 py-1.5">
+                      <StatusBadge status={c.bucket} label={bucketLabels[c.bucket] ?? c.bucket} />
+                    </TableCell>
+                    <TableCell className="px-2 py-1.5 text-slate-600">{c.reason}</TableCell>
+                    <TableCell className="px-2 py-1.5 font-medium text-indigo-700">{c.assignedCouncilCode ?? 'Chưa xếp'}</TableCell>
+                    {defenseRound === 'SECOND_DEFENSE' && (
+                      <TableCell className="px-2 py-1.5">
+                        <button
+                          type="button"
+                          disabled={c.projectStatus === 'COMPLETED' || c.projectStatus === 'ARCHIVED'}
+                          title={
+                            c.projectStatus === 'COMPLETED' || c.projectStatus === 'ARCHIVED'
+                              ? `Đồ án đã ở trạng thái ${c.projectStatus}, không thể đăng ký bảo vệ đợt 2`
+                              : 'Cập nhật hồ sơ đăng ký đợt 2'
+                          }
+                          onClick={() => {
+                            setSdModalProjectId(c.projectId)
+                            setSdFirstDate(c.secondDefense?.firstDefenseActualDate ?? '')
+                            setSdMemberCount(String(c.secondDefense?.firstCouncilMemberCount ?? 3))
+                            setSdRefCode(c.secondDefense?.schoolReferenceCode ?? '')
+                            setSdDeadlineDate(c.secondDefense?.schoolDeadlineDate ?? '')
+                          }}
+                          className="whitespace-nowrap rounded border border-slate-300 px-2 py-0.5 text-xs hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          Cập nhật hồ sơ
+                        </button>
+                      </TableCell>
+                    )}
+                  </TableRow>
+                ))}
+                {candidatePage && candidatePage.items.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={6} className="px-2 py-4 text-center text-slate-500">
+                      Không có nhóm nào khớp bộ lọc.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
 
             {candidatePage && candidatePage.totalCount > candidatePage.pageSize && (
               <div className="flex items-center justify-end gap-2 text-xs">

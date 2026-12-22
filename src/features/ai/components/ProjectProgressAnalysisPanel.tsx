@@ -323,7 +323,7 @@ function ProgressContent({
                         key={idx}
                         className="flex items-start gap-2.5 rounded-lg border border-hairline bg-canvas/55 px-3 py-2.5 text-sm leading-5 text-ink-soft"
                       >
-                        <span className={`mt-0.5 shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-bold ${severityChipClass(sig.severity)}`}>
+                        <span className={`mt-0.5 shrink-0 rounded-md border px-2 py-0.5 text-xs font-bold ${severityChipClass(sig.severity)}`}>
                           {displayLabel(sig.severity)}
                         </span>
                         <span className="min-w-0 flex-1">{sig.text}</span>
