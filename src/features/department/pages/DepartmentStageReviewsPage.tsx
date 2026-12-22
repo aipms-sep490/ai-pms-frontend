@@ -94,6 +94,8 @@ export function DepartmentStageReviewsPage() {
   // Defense eligibility form
   const [eligibility, setEligibility] = useState<'ELIGIBLE' | 'NOT_ELIGIBLE' | 'SECOND_DEFENSE'>('ELIGIBLE')
   const [note, setNote] = useState('')
+  const [eligibilityBusy, setEligibilityBusy] = useState(false)
+  const [eligibilityFeedback, setEligibilityFeedback] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error' | 'info'; text: string } | null>(null)
 
@@ -299,17 +301,21 @@ export function DepartmentStageReviewsPage() {
     e.preventDefault()
     if (!projectId.trim()) return
     setBusy(true)
+    setEligibilityBusy(true)
     setFeedback(null)
+    setEligibilityFeedback(null)
     try {
       await updateDefenseEligibility(Number(projectId), eligibility, note.trim() || null)
-      setFeedback({
-        tone: 'success',
-        text: `Đã chốt điều kiện bảo vệ đồ án ${selectedProjectOption?.primaryLabel ?? `#${projectId}`}: ${eligibilityLabel[eligibility]}.`,
-      })
+      const msg = `Đã chốt điều kiện bảo vệ đồ án ${selectedProjectOption?.primaryLabel ?? `#${projectId}`}: ${eligibilityLabel[eligibility]}.`
+      setFeedback({ tone: 'success', text: msg })
+      setEligibilityFeedback({ tone: 'success', text: msg })
     } catch (err) {
-      setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể cập nhật điều kiện bảo vệ.') })
+      const errMsg = humanizeHttpError(err, 'Không thể cập nhật điều kiện bảo vệ.')
+      setFeedback({ tone: 'error', text: errMsg })
+      setEligibilityFeedback({ tone: 'error', text: errMsg })
     } finally {
       setBusy(false)
+      setEligibilityBusy(false)
     }
   }
 
@@ -684,14 +690,17 @@ export function DepartmentStageReviewsPage() {
                   placeholder="Ghi chú biên bản Chặng 3..."
                 />
               </label>
-              <div>
+              <div className="space-y-3">
                 <button
                   type="submit"
-                  disabled={busy || !projectId.trim()}
+                  disabled={busy || eligibilityBusy || !projectId.trim()}
                   className="min-h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-white disabled:opacity-50"
                 >
-                  Cập nhật điều kiện bảo vệ
+                  {eligibilityBusy ? 'Đang lưu điều kiện bảo vệ...' : 'Cập nhật điều kiện bảo vệ'}
                 </button>
+                {eligibilityFeedback && (
+                  <InlineAlert tone={eligibilityFeedback.tone}>{eligibilityFeedback.text}</InlineAlert>
+                )}
               </div>
             </form>
           </section>

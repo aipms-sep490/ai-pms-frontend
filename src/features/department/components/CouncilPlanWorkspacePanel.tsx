@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { InlineAlert } from '../../../components/ui/InlineAlert'
 import { Modal } from '../../../components/ui/Modal'
-import { StatusBadge } from '../../../components/ui/StatusBadge'
 import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../../components/ui/Table'
 import { HttpError } from '../../../services/http/http-client'
 import { humanizeHttpError } from '../../../services/http/humanize-http-error'
+import { updateDefenseEligibility } from '../../../services/api/external-portals.api'
 import {
   applyAutoSchedule,
   createCouncilPlanExport,
@@ -45,11 +45,52 @@ const bucketLabels: Record<string, string> = {
   EXCLUDED: 'Bị loại',
 }
 
+const bucketPillClass: Record<string, string> = {
+  MANDATORY: 'border-emerald-300 bg-emerald-100 text-emerald-800',
+  EARLY_DRAFT: 'border-sky-300 bg-sky-100 text-sky-800',
+  PENDING: 'border-amber-300 bg-amber-100 text-amber-900',
+  EXCLUDED: 'border-rose-300 bg-rose-100 text-rose-800',
+}
+
 const planStatusLabel: Record<string, string> = {
   DRAFT: 'Bản nháp',
   HAS_CONFLICTS: 'Có xung đột',
   CONFLICT_FREE: 'Đạt kiểm tra',
-  EXPORTED: 'Đã tạo tệp đề xuất',
+  EXPORTED: 'Đã xuất gửi Khảo thí',
+}
+
+const planStatusPillClass: Record<string, string> = {
+  DRAFT: 'border-slate-300 bg-slate-100 text-slate-700',
+  HAS_CONFLICTS: 'border-rose-300 bg-rose-100 text-rose-800',
+  CONFLICT_FREE: 'border-emerald-300 bg-emerald-100 text-emerald-800',
+  EXPORTED: 'border-indigo-300 bg-indigo-100 text-indigo-800',
+}
+
+const rolePillClass: Record<string, string> = {
+  CHAIR: 'border-indigo-300 bg-indigo-50 text-indigo-800',
+  SECRETARY: 'border-teal-300 bg-teal-50 text-teal-800',
+  MEMBER: 'border-slate-200 bg-slate-100 text-slate-700',
+}
+
+const roleText: Record<string, string> = {
+  CHAIR: 'Chủ tịch',
+  SECRETARY: 'Thư ký',
+  MEMBER: 'Ủy viên',
+}
+
+const modePillClass: Record<string, string> = {
+  IT_ONLY: 'border-blue-200 bg-blue-50 text-blue-800',
+  MKT_ONLY: 'border-purple-200 bg-purple-50 text-purple-800',
+  IT_MKT: 'border-fuchsia-200 bg-fuchsia-50 text-fuchsia-800',
+  OTHER: 'border-slate-200 bg-slate-50 text-slate-700',
+}
+
+function ColorPill({ className, children }: { className: string; children: React.ReactNode }) {
+  return (
+    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap ${className}`}>
+      {children}
+    </span>
+  )
 }
 
 function fmtVn(iso?: string | null): string {
@@ -467,6 +508,30 @@ export function CouncilPlanWorkspacePanel({
     }
   }
 
+  async function handleQuickEligibility(projectId: number, projectCode: string, nextEligibility: 'ELIGIBLE' | 'NOT_ELIGIBLE') {
+    setBusy(true)
+    setFeedback(null)
+    try {
+      await updateDefenseEligibility(
+        projectId,
+        nextEligibility,
+        nextEligibility === 'ELIGIBLE' ? 'Khoa duyệt đủ điều kiện bảo vệ' : 'Khoa đánh dấu không đủ điều kiện bảo vệ',
+      )
+      await loadPlan({ preserveFeedback: true })
+      setFeedback({
+        tone: 'success',
+        text:
+          nextEligibility === 'ELIGIBLE'
+            ? `Đã duyệt ${projectCode} → Đủ điều kiện bảo vệ (ELIGIBLE).`
+            : `Đã đánh dấu ${projectCode} → Không đủ điều kiện (NOT_ELIGIBLE).`,
+      })
+    } catch (err) {
+      setFeedback({ tone: 'error', text: humanizeHttpError(err, `Không thể cập nhật điều kiện bảo vệ cho ${projectCode}.`) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function handleSaveSecondDefense(e: React.FormEvent) {
     e.preventDefault()
     if (!sdModalProjectId) return
@@ -507,7 +572,11 @@ export function CouncilPlanWorkspacePanel({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {plan && <StatusBadge status={plan.status} label={planStatusLabel[plan.status] ?? plan.status} />}
+          {plan && (
+            <ColorPill className={planStatusPillClass[plan.status] ?? 'border-slate-300 bg-slate-100 text-slate-700'}>
+              {planStatusLabel[plan.status] ?? plan.status}
+            </ColorPill>
+          )}
           <button
             type="button"
             disabled={busy || !plan?.canEdit}
@@ -569,6 +638,49 @@ export function CouncilPlanWorkspacePanel({
 
       {plan && (
         <>
+          {/* 4-Step Visual Workflow Stepper */}
+          {(() => {
+            const step1Done = plan.coverage.mandatoryTotal > 0 || (plan.allowEarlyDraft && plan.coverage.earlyDraftTotal > 0)
+            const step2Done = plan.proposals.length > 0 && plan.coverage.mandatoryUnscheduled === 0 && step1Done
+            const step3Done = plan.status === 'CONFLICT_FREE' || plan.status === 'EXPORTED'
+            const step4Done = plan.status === 'EXPORTED'
+            const steps = [
+              { num: 1, title: 'Duyệt nhóm & Chọn phòng', done: step1Done, active: !step1Done },
+              { num: 2, title: 'Tự động chia hội đồng', done: step2Done, active: step1Done && !step2Done },
+              { num: 3, title: 'Kiểm tra H1–H9', done: step3Done, active: step2Done && !step3Done },
+              { num: 4, title: 'Xuất Excel gửi Khảo thí', done: step4Done, active: step3Done && !step4Done },
+            ]
+            return (
+              <ol className="grid grid-cols-2 gap-2 md:grid-cols-4" aria-label="Tiến trình lập đề xuất hội đồng">
+                {steps.map((s) => (
+                  <li
+                    key={s.num}
+                    className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-medium ${
+                      s.done
+                        ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                        : s.active
+                          ? 'border-indigo-400 bg-indigo-50 text-indigo-950 ring-1 ring-indigo-200'
+                          : 'border-slate-200 bg-slate-50 text-slate-500'
+                    }`}
+                  >
+                    <span
+                      className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                        s.done
+                          ? 'bg-emerald-600 text-white'
+                          : s.active
+                            ? 'bg-indigo-600 text-white'
+                            : 'bg-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {s.done ? '✓' : s.num}
+                    </span>
+                    <span className="truncate">{s.title}</span>
+                  </li>
+                ))}
+              </ol>
+            )
+          })()}
+
           {/* Coverage strip from server scope */}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-center">
@@ -782,10 +894,13 @@ export function CouncilPlanWorkspacePanel({
               </h4>
               <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
                 {plan.proposals.map((p) => (
-                  <div key={p.id} className="rounded-lg border border-slate-200 p-3 text-xs">
+                  <div key={p.id} className="rounded-lg border border-slate-200 bg-white p-3 text-xs shadow-xs">
                     <div className="flex items-center justify-between gap-2">
-                      <div className="font-semibold text-slate-900">
-                        {p.councilCode} — {p.name} {p.isLocked ? '🔒' : ''}
+                      <div className="flex flex-wrap items-center gap-1.5 font-semibold text-slate-900">
+                        <span>{p.councilCode} — {p.name} {p.isLocked ? '🔒' : ''}</span>
+                        <ColorPill className={planStatusPillClass[p.status] ?? 'border-slate-300 bg-slate-100 text-slate-700'}>
+                          {planStatusLabel[p.status] ?? p.status}
+                        </ColorPill>
                       </div>
                       <div className="flex shrink-0 gap-1">
                         <button
@@ -821,8 +936,17 @@ export function CouncilPlanWorkspacePanel({
                       </div>
                     </div>
                     <div className="mt-1 text-slate-500">
-                      Phòng: {p.roomCode ?? '—'} · {fmtVn(p.scheduledStartAt)} → {fmtVn(p.scheduledEndAt)}
+                      Phòng: <strong className="text-slate-700">{p.roomCode ?? '—'}</strong> · {fmtVn(p.scheduledStartAt)} → {fmtVn(p.scheduledEndAt)}
                     </div>
+                    {p.members.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {p.members.map((m) => (
+                          <ColorPill key={m.id} className={rolePillClass[m.roleCode] ?? rolePillClass.MEMBER}>
+                            {m.fullName} ({roleText[m.roleCode] ?? m.roleCode})
+                          </ColorPill>
+                        ))}
+                      </div>
+                    )}
                     <div className="mt-2 space-y-1">
                       {p.projects.map((pr, idx) => (
                         <div key={pr.id} className="flex items-center justify-between rounded bg-slate-50 px-2 py-1">
@@ -915,6 +1039,7 @@ export function CouncilPlanWorkspacePanel({
                   <TableHeaderCell className="px-2 py-1.5">Phân loại</TableHeaderCell>
                   <TableHeaderCell className="px-2 py-1.5">Lý do từ máy chủ</TableHeaderCell>
                   <TableHeaderCell className="px-2 py-1.5">Hội đồng</TableHeaderCell>
+                  {defenseRound === 'MAIN' && plan.canEdit && <TableHeaderCell className="px-2 py-1.5">Xét nhanh ĐK</TableHeaderCell>}
                   {defenseRound === 'SECOND_DEFENSE' && <TableHeaderCell className="px-2 py-1.5">Hồ sơ đợt 2</TableHeaderCell>}
                 </TableRow>
               </TableHead>
@@ -927,12 +1052,52 @@ export function CouncilPlanWorkspacePanel({
                         {c.teamCode} · {c.studentCount} SV
                       </div>
                     </TableCell>
-                    <TableCell className="px-2 py-1.5">{c.projectMode}</TableCell>
                     <TableCell className="px-2 py-1.5">
-                      <StatusBadge status={c.bucket} label={bucketLabels[c.bucket] ?? c.bucket} />
+                      <ColorPill className={modePillClass[c.projectMode] ?? modePillClass.OTHER}>{c.projectMode}</ColorPill>
+                    </TableCell>
+                    <TableCell className="px-2 py-1.5">
+                      <ColorPill className={bucketPillClass[c.bucket] ?? 'border-slate-300 bg-slate-100 text-slate-700'}>
+                        {bucketLabels[c.bucket] ?? c.bucket}
+                      </ColorPill>
                     </TableCell>
                     <TableCell className="px-2 py-1.5 text-slate-600">{c.reason}</TableCell>
-                    <TableCell className="px-2 py-1.5 font-medium text-indigo-700">{c.assignedCouncilCode ?? 'Chưa xếp'}</TableCell>
+                    <TableCell className="px-2 py-1.5">
+                      {c.assignedCouncilCode ? (
+                        <ColorPill className="border-indigo-300 bg-indigo-50 text-indigo-800">{c.assignedCouncilCode}</ColorPill>
+                      ) : (
+                        <span className="text-slate-400">Chưa xếp</span>
+                      )}
+                    </TableCell>
+                    {defenseRound === 'MAIN' && plan.canEdit && (
+                      <TableCell className="px-2 py-1.5">
+                        {c.projectStatus === 'COMPLETED' || c.projectStatus === 'ARCHIVED' ? (
+                          <span className="text-slate-400">—</span>
+                        ) : (
+                          <div className="flex gap-1">
+                            {c.defenseEligibility !== 'ELIGIBLE' && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleQuickEligibility(c.projectId, c.projectCode, 'ELIGIBLE')}
+                                className="whitespace-nowrap rounded border border-emerald-400 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-40"
+                              >
+                                Duyệt Đủ ĐK
+                              </button>
+                            )}
+                            {c.defenseEligibility !== 'NOT_ELIGIBLE' && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleQuickEligibility(c.projectId, c.projectCode, 'NOT_ELIGIBLE')}
+                                className="whitespace-nowrap rounded border border-rose-300 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-800 hover:bg-rose-100 disabled:opacity-40"
+                              >
+                                Loại
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </TableCell>
+                    )}
                     {defenseRound === 'SECOND_DEFENSE' && (
                       <TableCell className="px-2 py-1.5">
                         <button
