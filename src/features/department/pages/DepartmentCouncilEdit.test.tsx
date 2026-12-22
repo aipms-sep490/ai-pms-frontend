@@ -5,17 +5,23 @@ import { AcademicWorkflowContext } from '../../../app/context'
 import * as councilApi from '../../../services/api/council-proposals.api'
 import { DepartmentCouncilProposalsPage } from './DepartmentCouncilProposalsPage'
 
-vi.mock('../../../services/api/council-proposals.api', () => ({
-  listCouncilProposals: vi.fn(),
-  createCouncilProposal: vi.fn(),
-  updateCouncilProposal: vi.fn(),
-  nominateCouncilMember: vi.fn(),
-  removeCouncilMember: vi.fn(),
-  assignCouncilProject: vi.fn(),
-  removeCouncilProject: vi.fn(),
-  autoSolveCouncilProposals: vi.fn(),
-  exportCouncilProposalsExcel: vi.fn(),
-}))
+vi.mock('../../../services/api/council-proposals.api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../services/api/council-proposals.api')>()
+  return {
+    ...actual,
+    getOrCreateCouncilPlan: vi.fn().mockResolvedValue(null),
+    listCouncilPlanCandidates: vi.fn().mockResolvedValue({ page: 1, pageSize: 20, totalCount: 0, coverage: { mandatoryTotal: 0, mandatoryScheduled: 0, mandatoryUnscheduled: 0, earlyDraftTotal: 0, earlyDraftScheduled: 0, pendingTotal: 0, excludedTotal: 0, availableRoomCount: 0, availableLecturerCount: 0 }, items: [] }),
+    listCouncilProposals: vi.fn(),
+    createCouncilProposal: vi.fn(),
+    updateCouncilProposal: vi.fn(),
+    nominateCouncilMember: vi.fn(),
+    removeCouncilMember: vi.fn(),
+    assignCouncilProject: vi.fn(),
+    removeCouncilProject: vi.fn(),
+    autoSolveCouncilProposals: vi.fn(),
+    exportCouncilProposalsExcel: vi.fn(),
+  }
+})
 
 vi.mock('../../../services/api/external-portals.api', () => ({
   completeProjectDefense: vi.fn(),

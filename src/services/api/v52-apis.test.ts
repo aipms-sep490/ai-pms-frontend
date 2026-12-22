@@ -110,7 +110,7 @@ describe('V5.2 Business Core API clients', () => {
       ['/api/v1/council-proposals/7/projects', 'POST'],
       ['/api/v1/council-proposals/7/projects/10?concurrencyToken=c-3', 'DELETE'],
       ['/api/v1/council-proposals/auto-solve', 'POST'],
-      ['/api/v1/council-proposals/60004/export-excel', 'GET'],
+      ['/api/v1/council-proposals/60004/export-excel?defenseRound=MAIN', 'GET'],
       ['/api/v1/projects/10/final-submission/mentor-review', 'POST'],
       ['/api/v1/projects/10/final-submission/edunext-receipt', 'PATCH'],
     ])

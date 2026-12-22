@@ -30,6 +30,7 @@ import { getProjects } from '../../../services/api/projects.api'
 import { getAssignments } from '../../../services/api/supervisors.api'
 import { getPlannerRooms, type RoomDto } from '../../defense/room-planner-api'
 import { archiveProject } from '../../projects/api/archive-project'
+import { CouncilPlanWorkspacePanel } from '../components/CouncilPlanWorkspacePanel'
 import type { PagedResult, ProjectSummaryDto } from '../../../types/backend'
 import { splitProjectDisplayTitle } from '../../../utils/projectDisplayTitle'
 
@@ -180,7 +181,7 @@ export function DepartmentCouncilProposalsPage() {
     let active = true
     void Promise.allSettled(
       missingIds.map(async (projectId) => {
-        const res = await getAssignments(projectId, { status: 'ACTIVE', page: 1, pageSize: 20 })
+        const res = await getAssignments(projectId, { page: 1, pageSize: 50 })
         const userIds = (res?.items ?? []).map((item) => item.supervisorUserId).filter((uid) => Number.isFinite(uid) && uid > 0)
         return { projectId, userIds }
       }),
@@ -583,6 +584,14 @@ export function DepartmentCouncilProposalsPage() {
 
       {tab === 'councils' && (
         <div className="space-y-5">
+          {semesterId && Number(semesterId) > 0 && (
+            <CouncilPlanWorkspacePanel
+              semesterId={Number(semesterId)}
+              defenseRound={defenseRound}
+              allRooms={rooms}
+              onPlanProposalsSynced={setProposals}
+            />
+          )}
           <section className="ui-tactile-card p-6 space-y-4">
             <div className="flex flex-wrap items-end gap-3">
               <label className="grid gap-1 text-sm font-medium text-ink">

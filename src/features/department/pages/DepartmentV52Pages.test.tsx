@@ -48,7 +48,31 @@ const httpGetMock = vi.hoisted(() => vi.fn())
 
 vi.mock('../../../services/api/external-portals.api', () => portalsMocks)
 vi.mock('../../../services/api/stage-reviews.api', () => stageReviewMocks)
-vi.mock('../../../services/api/council-proposals.api', () => councilMocks)
+vi.mock('../../../services/api/council-proposals.api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../services/api/council-proposals.api')>()
+  return {
+    ...actual,
+    getOrCreateCouncilPlan: vi.fn().mockResolvedValue(null),
+    listCouncilPlanCandidates: vi.fn().mockResolvedValue({
+      page: 1,
+      pageSize: 20,
+      totalCount: 0,
+      coverage: {
+        mandatoryTotal: 0,
+        mandatoryScheduled: 0,
+        mandatoryUnscheduled: 0,
+        earlyDraftTotal: 0,
+        earlyDraftScheduled: 0,
+        pendingTotal: 0,
+        excludedTotal: 0,
+        availableRoomCount: 0,
+        availableLecturerCount: 0,
+      },
+      items: [],
+    }),
+    ...councilMocks,
+  }
+})
 vi.mock('../../../services/api/projects.api', () => ({
   getProjects: getProjectsMock,
 }))
