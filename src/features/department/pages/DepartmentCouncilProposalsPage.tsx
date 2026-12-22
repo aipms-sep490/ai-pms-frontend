@@ -584,23 +584,17 @@ export function DepartmentCouncilProposalsPage() {
 
       {tab === 'councils' && (
         <div className="space-y-5">
-          {semesterId && Number(semesterId) > 0 && (
-            <CouncilPlanWorkspacePanel
-              semesterId={Number(semesterId)}
-              defenseRound={defenseRound}
-              allRooms={rooms}
-              onPlanProposalsSynced={setProposals}
-            />
-          )}
-          <section className="ui-tactile-card p-6 space-y-4">
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="grid gap-1 text-sm font-medium text-ink">
-                Học kỳ
+          {/* Primary Scope Selector Bar at the top — single source of truth for Semester & Defense Round */}
+          <section className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
+            <div className="flex flex-wrap items-end gap-4">
+              <label className="grid gap-1 text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Học kỳ áp dụng
                 {semesters.length > 0 ? (
                   <select
+                    aria-label="Học kỳ"
                     value={semesterId}
                     onChange={(e) => setSemesterId(e.target.value)}
-                    className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                    className="min-h-10 min-w-[260px] rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900"
                   >
                     <option value="">— Chọn học kỳ —</option>
                     {semesters.map((s) => (
@@ -611,29 +605,50 @@ export function DepartmentCouncilProposalsPage() {
                   </select>
                 ) : (
                   <input
+                    aria-label="Học kỳ"
                     type="number"
                     min={1}
                     value={semesterId}
                     onChange={(e) => setSemesterId(e.target.value)}
-                    className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                    className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm"
                     placeholder="Nhập mã số học kỳ"
                   />
                 )}
               </label>
 
-              <label className="grid gap-1 text-sm font-medium text-ink">
+              <label className="grid gap-1 text-xs font-semibold uppercase tracking-wide text-slate-600">
                 Đợt bảo vệ
                 <select
+                  aria-label="Đợt bảo vệ"
                   value={defenseRound}
                   onChange={(e) => setDefenseRound(e.target.value as 'MAIN' | 'SECOND_DEFENSE')}
-                  className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                  className="min-h-10 min-w-[200px] rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-900"
                 >
                   <option value="MAIN">Đợt bảo vệ chính</option>
                   <option value="SECOND_DEFENSE">Đợt bảo vệ 2</option>
                 </select>
               </label>
+            </div>
+          </section>
 
-              <label className="grid gap-1 text-sm font-medium text-ink">
+          {semesterId && Number(semesterId) > 0 && (
+            <CouncilPlanWorkspacePanel
+              semesterId={Number(semesterId)}
+              defenseRound={defenseRound}
+              allRooms={rooms}
+              onPlanProposalsSynced={setProposals}
+            />
+          )}
+
+          <section className="ui-tactile-card p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
+              <div>
+                <h2 className="font-heading text-base font-bold text-ink">Chi tiết &amp; Chỉnh sửa thủ công từng Hội đồng</h2>
+                <p className="text-xs text-ink-muted">Quản lý trực tiếp danh sách thành viên và đồ án trên từng hội đồng lẻ (tự động đồng bộ với kế hoạch phía trên).</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="grid gap-1 text-xs font-medium text-ink">
                 Lọc điều kiện bảo vệ đồ án
                 <select
                   aria-label="Lọc điều kiện bảo vệ đồ án"
@@ -652,7 +667,7 @@ export function DepartmentCouncilProposalsPage() {
                 type="button"
                 disabled={busy || !semesterId.trim()}
                 onClick={() => void loadProposals()}
-                className="min-h-10 rounded-lg border border-hairline px-4 text-sm font-semibold text-ink disabled:opacity-50"
+                className="min-h-10 rounded-lg border border-hairline bg-white px-4 text-xs font-semibold text-ink hover:bg-slate-50 disabled:opacity-50"
               >
                 Tải danh sách
               </button>
@@ -660,7 +675,7 @@ export function DepartmentCouncilProposalsPage() {
                 type="button"
                 disabled={busy || !semesterId.trim()}
                 onClick={() => void handleAutoSolve()}
-                className="min-h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50"
+                className="min-h-10 rounded-lg border border-indigo-300 bg-indigo-50 px-4 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-50"
               >
                 Chạy Bộ giải chống trùng lịch
               </button>
@@ -668,7 +683,7 @@ export function DepartmentCouncilProposalsPage() {
                 type="button"
                 disabled={busy || !semesterId.trim()}
                 onClick={() => void handleExportExcel()}
-                className="min-h-10 rounded-lg border border-hairline px-4 text-sm font-semibold text-primary disabled:opacity-50"
+                className="min-h-10 rounded-lg border border-hairline bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               >
                 Xuất Excel 3 Sheet (.xlsx)
               </button>
@@ -880,40 +895,40 @@ export function DepartmentCouncilProposalsPage() {
             )}
           </section>
 
-          <section className="ui-tactile-card p-6 space-y-4 max-w-2xl">
-            <h2 className="font-heading text-base font-bold text-ink">Tạo Đề xuất Hội đồng mới</h2>
-            <form onSubmit={handleCreateProposal} className="grid gap-3">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <label className="grid gap-1 text-xs font-medium text-ink">
+          <section className="ui-tactile-card p-6 space-y-4">
+            <h2 className="font-heading text-base font-bold text-ink">Tạo Đề xuất Hội đồng mới (Thủ công)</h2>
+            <form onSubmit={handleCreateProposal} className="grid gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <label className="grid min-w-0 gap-1 text-xs font-medium text-ink">
                   <span>Mã hội đồng <span className="text-status-error-text" aria-hidden="true">*</span></span>
                   <input
                     type="text"
                     value={councilCode}
                     onChange={(e) => setCouncilCode(e.target.value)}
-                    className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                    className="min-h-10 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm"
                     placeholder="VD: HD-SE-01"
                     required
                   />
                 </label>
-                <label className="grid gap-1 text-xs font-medium text-ink">
+                <label className="grid min-w-0 gap-1 text-xs font-medium text-ink">
                   <span>Tên hội đồng <span className="text-status-error-text" aria-hidden="true">*</span></span>
                   <input
                     type="text"
                     value={councilName}
                     onChange={(e) => setCouncilName(e.target.value)}
-                    className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                    className="min-h-10 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm"
                     placeholder="VD: Hội đồng CNTT 01"
                     required
                   />
                 </label>
-                <label className="grid gap-1 text-xs font-medium text-ink">
+                <label className="grid min-w-0 gap-1 text-xs font-medium text-ink">
                   Phòng dự kiến (tùy chọn)
                   {rooms.length > 0 ? (
                     <select
                       aria-label="Phòng dự kiến"
                       value={roomCode}
                       onChange={(e) => setRoomCode(e.target.value)}
-                      className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                      className="min-h-10 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm"
                     >
                       <option value="">— Chưa chọn phòng —</option>
                       {rooms.map((room) => (
@@ -927,13 +942,13 @@ export function DepartmentCouncilProposalsPage() {
                       type="text"
                       value={roomCode}
                       onChange={(e) => setRoomCode(e.target.value)}
-                      className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                      className="min-h-10 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm"
                       placeholder="VD: AL-401"
                     />
                   )}
                 </label>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label className="grid gap-1 text-xs font-medium text-ink">
                   Bắt đầu dự kiến (tùy chọn)
                   <DateTimePicker

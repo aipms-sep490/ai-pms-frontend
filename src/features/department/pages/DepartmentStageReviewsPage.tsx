@@ -94,6 +94,8 @@ export function DepartmentStageReviewsPage() {
   // Defense eligibility form
   const [eligibility, setEligibility] = useState<'ELIGIBLE' | 'NOT_ELIGIBLE' | 'SECOND_DEFENSE'>('ELIGIBLE')
   const [note, setNote] = useState('')
+  const [eligibilityBusy, setEligibilityBusy] = useState(false)
+  const [eligibilityFeedback, setEligibilityFeedback] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error' | 'info'; text: string } | null>(null)
 
@@ -299,17 +301,21 @@ export function DepartmentStageReviewsPage() {
     e.preventDefault()
     if (!projectId.trim()) return
     setBusy(true)
+    setEligibilityBusy(true)
     setFeedback(null)
+    setEligibilityFeedback(null)
     try {
       await updateDefenseEligibility(Number(projectId), eligibility, note.trim() || null)
-      setFeedback({
-        tone: 'success',
-        text: `Đã chốt điều kiện bảo vệ đồ án ${selectedProjectOption?.primaryLabel ?? `#${projectId}`}: ${eligibilityLabel[eligibility]}.`,
-      })
+      const msg = `Đã chốt điều kiện bảo vệ đồ án ${selectedProjectOption?.primaryLabel ?? `#${projectId}`}: ${eligibilityLabel[eligibility]}.`
+      setFeedback({ tone: 'success', text: msg })
+      setEligibilityFeedback({ tone: 'success', text: msg })
     } catch (err) {
-      setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể cập nhật điều kiện bảo vệ.') })
+      const errMsg = humanizeHttpError(err, 'Không thể cập nhật điều kiện bảo vệ.')
+      setFeedback({ tone: 'error', text: errMsg })
+      setEligibilityFeedback({ tone: 'error', text: errMsg })
     } finally {
       setBusy(false)
+      setEligibilityBusy(false)
     }
   }
 
@@ -660,38 +666,54 @@ export function DepartmentStageReviewsPage() {
           </section>
 
           <section className="ui-tactile-card p-6 space-y-4">
-            <h2 className="font-heading text-base font-bold text-ink">3. Chốt Điều kiện Bảo vệ sau Chặng 3</h2>
-            <form onSubmit={handleUpdateEligibility} className="grid gap-4 max-w-xl">
-              <label className="grid gap-1 text-sm font-medium text-ink">
-                Kết luận điều kiện bảo vệ
-                <select
-                  value={eligibility}
-                  onChange={(e) => setEligibility(e.target.value as 'ELIGIBLE' | 'NOT_ELIGIBLE' | 'SECOND_DEFENSE')}
-                  className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
-                >
-                  <option value="ELIGIBLE">Đủ điều kiện bảo vệ đợt chính</option>
-                  <option value="SECOND_DEFENSE">Chuyển bảo vệ đợt 2</option>
-                  <option value="NOT_ELIGIBLE">Không đủ điều kiện bảo vệ</option>
-                </select>
-              </label>
-              <label className="grid gap-1 text-sm font-medium text-ink">
-                Ghi chú quyết định
-                <input
-                  type="text"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  className="min-h-10 rounded-lg border border-hairline bg-canvas px-3 text-sm"
-                  placeholder="Ghi chú biên bản Chặng 3..."
-                />
-              </label>
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-heading text-base font-bold text-ink">3. Chốt Điều kiện Bảo vệ sau Chặng 3</h2>
+              {selectedProjectOption ? (
+                <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-800">
+                  Đang chọn: {selectedProjectOption.primaryLabel}
+                </span>
+              ) : (
+                <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900">
+                  Chưa chọn đồ án — hãy chọn ở Bước 1 phía trên
+                </span>
+              )}
+            </div>
+            <form onSubmit={handleUpdateEligibility} className="grid gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <label className="grid gap-1 text-sm font-medium text-ink">
+                  Kết luận điều kiện bảo vệ
+                  <select
+                    value={eligibility}
+                    onChange={(e) => setEligibility(e.target.value as 'ELIGIBLE' | 'NOT_ELIGIBLE' | 'SECOND_DEFENSE')}
+                    className="min-h-10 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                  >
+                    <option value="ELIGIBLE">Đủ điều kiện bảo vệ đợt chính</option>
+                    <option value="SECOND_DEFENSE">Chuyển bảo vệ đợt 2</option>
+                    <option value="NOT_ELIGIBLE">Không đủ điều kiện bảo vệ</option>
+                  </select>
+                </label>
+                <label className="grid gap-1 text-sm font-medium text-ink">
+                  Ghi chú quyết định
+                  <input
+                    type="text"
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    className="min-h-10 w-full rounded-lg border border-hairline bg-canvas px-3 text-sm"
+                    placeholder="Ghi chú biên bản Chặng 3..."
+                  />
+                </label>
+              </div>
+              <div className="space-y-3">
                 <button
                   type="submit"
-                  disabled={busy || !projectId.trim()}
+                  disabled={busy || eligibilityBusy || !projectId.trim()}
                   className="min-h-11 rounded-lg bg-primary px-5 text-sm font-semibold text-white disabled:opacity-50"
                 >
-                  Cập nhật điều kiện bảo vệ
+                  {eligibilityBusy ? 'Đang lưu điều kiện bảo vệ...' : 'Cập nhật điều kiện bảo vệ'}
                 </button>
+                {eligibilityFeedback && (
+                  <InlineAlert tone={eligibilityFeedback.tone}>{eligibilityFeedback.text}</InlineAlert>
+                )}
               </div>
             </form>
           </section>
