@@ -87,7 +87,7 @@ const modePillClass: Record<string, string> = {
 
 function ColorPill({ className, children }: { className: string; children: React.ReactNode }) {
   return (
-    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap ${className}`}>
+    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${className}`}>
       {children}
     </span>
   )
@@ -664,7 +664,7 @@ export function CouncilPlanWorkspacePanel({
                     }`}
                   >
                     <span
-                      className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                      className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
                         s.done
                           ? 'bg-emerald-600 text-white'
                           : s.active
@@ -1085,7 +1085,7 @@ export function CouncilPlanWorkspacePanel({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => handleQuickEligibility(c.projectId, c.projectCode, 'ELIGIBLE')}
-                                className="whitespace-nowrap rounded border border-emerald-400 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-40"
+                                className="whitespace-nowrap rounded border border-emerald-400 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-40"
                               >
                                 Duyệt Đủ ĐK
                               </button>
@@ -1095,7 +1095,7 @@ export function CouncilPlanWorkspacePanel({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => handleQuickEligibility(c.projectId, c.projectCode, 'NOT_ELIGIBLE')}
-                                className="whitespace-nowrap rounded border border-rose-300 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-800 hover:bg-rose-100 disabled:opacity-40"
+                                className="whitespace-nowrap rounded border border-rose-300 bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-800 hover:bg-rose-100 disabled:opacity-40"
                               >
                                 Loại
                               </button>
