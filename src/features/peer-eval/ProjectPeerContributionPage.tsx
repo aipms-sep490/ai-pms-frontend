@@ -51,7 +51,23 @@ const anomalyFlagLabel: Record<string, string> = {
   LOW_TASK_HIGH_VOTE: 'Hoàn thành ít việc nhưng nhận điểm chéo cao',
   LOW_ALLOCATION: 'Phân bổ điểm dưới 70% mức trung bình',
   EXTREME_VARIANCE: 'Đánh giá chênh lệch lớn giữa các thành viên',
-  CHAMPION_LOW_SYSTEM_ACTIVITY: 'Được chọn Champion nhưng minh chứng hệ thống thấp',
+  CHAMPION_LOW_SYSTEM_ACTIVITY: 'Được bình chọn xuất sắc nhất nhưng minh chứng hệ thống thấp',
+}
+
+const SCORE_LEVEL_LABELS: Record<number, string> = {
+  1: 'Rất thấp',
+  2: 'Cần cải thiện',
+  3: 'Đạt yêu cầu',
+  4: 'Tốt',
+  5: 'Xuất sắc',
+}
+
+function getMemberInitials(name: string): string {
+  const cleaned = name.replace(/\(.*?\)/g, '').trim()
+  const parts = cleaned.split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return 'SV'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
 }
 
 function formatAnomalyFlag(flag: string): string {
@@ -267,9 +283,9 @@ export function ProjectPeerContributionPage() {
       reasons.push(isSinglePeer ? 'Điểm đánh giá phải từ 0 đến 100' : `Tổng điểm ${totalPoints}/100`)
     }
     if (!isChampionValid) {
-      reasons.push('Chưa chọn 1 Champion')
+      reasons.push('Chưa chọn 1 thành viên xuất sắc nhất nhóm')
     } else if (hasIncompleteChampionNote) {
-      reasons.push(`Thiếu lời ghi nhận Champion (>=${MIN_CHAMPION_COMMENT} ký tự)`)
+      reasons.push(`Thiếu lời ghi nhận thành viên xuất sắc nhất (>=${MIN_CHAMPION_COMMENT} ký tự)`)
     }
     if (hasIncompleteLowReasons) {
       reasons.push(`Thiếu giải trình điểm thấp (<${lowThresholdDisplay}đ, >=${MIN_LOW_ALLOCATION_COMMENT} ký tự)`)
@@ -313,7 +329,7 @@ export function ProjectPeerContributionPage() {
     if (submitNow && hasIncompleteChampionNote) {
       setFeedback({
         tone: 'error',
-        text: `Thành viên được bình chọn Champion bắt buộc có lời ghi nhận đóng góp tối thiểu ${MIN_CHAMPION_COMMENT} ký tự.`,
+        text: `Thành viên được bình chọn xuất sắc nhất nhóm bắt buộc có lời ghi nhận đóng góp tối thiểu ${MIN_CHAMPION_COMMENT} ký tự.`,
       })
       return
     }
@@ -402,7 +418,7 @@ export function ProjectPeerContributionPage() {
     if (hasUnsavedChanges) {
       const decision = await requestConfirmation({
         title: 'Tải lại dữ liệu và bỏ thay đổi chưa lưu?',
-        description: 'Bạn đang có thay đổi chưa lưu nháp (phân bổ điểm, bình chọn Champion hoặc nhận xét). Tải lại từ máy chủ sẽ thay thế toàn bộ chỉnh sửa này.',
+        description: 'Bạn đang có thay đổi chưa lưu nháp (phân bổ điểm, bình chọn thành viên xuất sắc nhất hoặc nhận xét). Tải lại từ máy chủ sẽ thay thế toàn bộ chỉnh sửa này.',
         confirmLabel: 'Tải lại',
         danger: true,
       })
@@ -422,8 +438,8 @@ export function ProjectPeerContributionPage() {
           </div>
           <p className="text-sm text-ink-muted">
             {mine?.submission?.affectsOfficialResult === false
-              ? 'Đánh giá mức độ đóng góp giữa các thành viên trong nhóm bằng quỹ 100 điểm, bình chọn 1 thành viên tiêu biểu (Champion) và đối chiếu minh chứng hệ thống (chỉ tham khảo nội bộ, không ảnh hưởng điểm học phần).'
-              : 'Đánh giá mức độ đóng góp giữa các thành viên trong nhóm bằng quỹ 100 điểm, bình chọn 1 thành viên tiêu biểu (Champion) và đối chiếu minh chứng hệ thống theo quy chế học kỳ hiện tại.'}
+              ? 'Đánh giá mức độ đóng góp giữa các thành viên trong nhóm bằng quỹ 100 điểm, bình chọn 1 thành viên xuất sắc nhất nhóm và đối chiếu minh chứng hệ thống (chỉ tham khảo nội bộ, không ảnh hưởng điểm học phần).'
+              : 'Đánh giá mức độ đóng góp giữa các thành viên trong nhóm bằng quỹ 100 điểm, bình chọn 1 thành viên xuất sắc nhất nhóm và đối chiếu minh chứng hệ thống theo quy chế học kỳ hiện tại.'}
           </p>
         </div>
         {projectId > 0 && (
@@ -536,41 +552,77 @@ export function ProjectPeerContributionPage() {
           )}
 
           {currentRound && currentRound.status === 'OPEN' && isStudent && mine?.status !== 'SUBMITTED' && (
-            <div className="ui-tactile-card overflow-clip">
-              <div className="border-b border-hairline bg-canvas/40 px-6 py-5 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
+            <div className="space-y-4">
+              {/* Summary & Budget Header Card */}
+              <div className="ui-tactile-card p-5 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="space-y-1.5">
                     <h2 className="font-heading text-base font-bold text-ink">{formatPeerRoundTitle(currentRound.title)}</h2>
-                    <p className="mt-0.5 text-sm text-ink-soft">
-                      {isSinglePeer ? 'Điểm đánh giá đồng đội: ' : 'Quỹ điểm hiện tại: '}
-                      <strong className={isPointsValid ? 'text-status-success-text' : 'text-status-error-text'}>
-                        {totalPoints}/100
-                      </strong>{' '}
-                      · Champion đã chọn: <strong>{championCount}/1</strong>
-                      {isSinglePeer && (
-                        <span className="ml-1 text-xs text-ink-muted">
-                          (Nhóm 2 thành viên: chấm linh hoạt 0–100đ; dưới 70đ bắt buộc ghi lý do ≥ {MIN_LOW_ALLOCATION_COMMENT} ký tự)
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-semibold tabular-nums ${
+                        isPointsValid
+                          ? 'border-status-success-border bg-status-success-bg text-status-success-text'
+                          : 'border-status-error-border bg-status-error-bg text-status-error-text'
+                      }`}>
+                        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                          {isPointsValid ? 'check_circle' : 'pie_chart'}
                         </span>
-                      )}
-                    </p>
+                        <span>{isSinglePeer ? 'Điểm đánh giá:' : 'Quỹ điểm:'}</span>
+                        <strong>{totalPoints}/100</strong>
+                        {!isSinglePeer && totalPoints !== 100 && (
+                          <span className="font-medium">
+                            ({totalPoints < 100 ? `còn thiếu ${100 - totalPoints}đ` : `vượt quá ${totalPoints - 100}đ`})
+                          </span>
+                        )}
+                      </span>
+
+                      <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-semibold ${
+                        selectedChampionItem
+                          ? 'border-status-warning-border bg-status-warning-bg text-status-warning-text'
+                          : 'border-hairline bg-canvas text-ink-soft'
+                      }`}>
+                        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                          {selectedChampionItem ? 'workspace_premium' : 'star_outline'}
+                        </span>
+                        <span>
+                          {selectedChampionItem
+                            ? `Xuất sắc nhất: ${selectedChampionItem.fullName}`
+                            : isSinglePeer
+                              ? 'Thành viên xuất sắc nhất: Chưa chọn (tùy chọn)'
+                              : 'Thành viên xuất sắc nhất: Chưa chọn (0/1)'}
+                        </span>
+                      </span>
+                    </div>
+                    {isSinglePeer && (
+                      <p className="text-xs text-ink-muted">
+                        Nhóm 2 thành viên: chấm linh hoạt 0–100 điểm; dưới 70 điểm bắt buộc ghi lý do khách quan tối thiểu {MIN_LOW_ALLOCATION_COMMENT} ký tự.
+                      </p>
+                    )}
                   </div>
+
                   <button
                     type="button"
                     onClick={distributeEvenly}
-                    className="min-h-9 rounded-lg border border-hairline bg-card px-3.5 text-xs font-semibold text-primary transition-colors hover:border-primary/40 hover:bg-primary-subtle"
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-primary/30 bg-primary-subtle px-4 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-white"
                   >
-                    Chia đều nháp
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">balance</span>
+                    <span>Chia đều nháp</span>
                   </button>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-hairline/70" aria-hidden="true">
-                  <div
-                    className={`h-full rounded-full transition-all ${isPointsValid ? 'bg-academic-emerald' : totalPoints > 100 ? 'bg-danger-strong' : 'bg-primary'}`}
-                    style={{ width: `${Math.min(100, Math.max(0, totalPoints))}%` }}
-                  />
+
+                {/* Visual Budget Bar */}
+                <div className="space-y-1">
+                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-hairline/70" aria-hidden="true">
+                    <div
+                      className={`h-full rounded-full transition-all duration-200 ${isPointsValid ? 'bg-academic-emerald' : totalPoints > 100 ? 'bg-danger-strong' : 'bg-primary'}`}
+                      style={{ width: `${Math.min(100, Math.max(0, totalPoints))}%` }}
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="divide-y divide-hairline px-6">
+              {/* Member Evaluation Cards */}
+              <div className="space-y-3.5">
                 {items.map((item) => {
                   const requiresReason = needsLowReason(item.allocationPoints)
                   const requiresChampionNote = item.isChampionVote
@@ -582,11 +634,62 @@ export function ProjectPeerContributionPage() {
                     : requiresChampionNote
                       ? MIN_CHAMPION_COMMENT
                       : 0
+                  const updatePoints = (nextVal: number) => {
+                    const clamped = Math.max(0, Math.min(100, Math.round(nextVal) || 0))
+                    setItems((prev) =>
+                      prev.map((p) => (p.targetUserId === item.targetUserId ? { ...p, allocationPoints: clamped } : p)),
+                    )
+                  }
+                  const criteriaFields = [
+                    { field: 'scheduleScore' as const, label: 'Đúng hạn', icon: 'schedule' },
+                    { field: 'qualityScore' as const, label: 'Chất lượng', icon: 'verified' },
+                    { field: 'collabScore' as const, label: 'Phối hợp', icon: 'groups' },
+                  ]
                   return (
-                    <div key={item.targetUserId} className="py-5 space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <span className="font-semibold text-ink">{item.fullName}</span>
-                        <label className="inline-flex items-center gap-2 text-sm font-medium text-ink cursor-pointer">
+                    <article
+                      key={item.targetUserId}
+                      className={`rounded-2xl border p-5 transition-all space-y-4 ${
+                        item.isChampionVote
+                          ? 'border-status-warning-border bg-status-warning-bg/35 shadow-sm'
+                          : 'border-hairline bg-card shadow-xs'
+                      }`}
+                    >
+                      {/* Card Header: Avatar + Name + Best-Member Toggle Pill */}
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline/70 pb-3.5">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            aria-hidden="true"
+                            className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                              item.isChampionVote
+                                ? 'bg-status-warning-bg text-status-warning-text border border-status-warning-border'
+                                : 'bg-primary-subtle text-primary border border-primary/20'
+                            }`}
+                          >
+                            {getMemberInitials(item.fullName)}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-heading text-sm font-bold text-ink">{item.fullName}</span>
+                              {item.isChampionVote && (
+                                <span className="inline-flex items-center gap-1 rounded-full border border-status-warning-border bg-status-warning-bg px-2 py-0.5 text-xs font-semibold text-status-warning-text">
+                                  <span className="material-symbols-outlined text-[14px]" aria-hidden="true">workspace_premium</span>
+                                  <span>Xuất sắc nhất</span>
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-ink-muted tabular-nums">
+                              Điểm đang phân bổ: <strong className="text-ink">{item.allocationPoints} / 100</strong>
+                            </p>
+                          </div>
+                        </div>
+
+                        <label
+                          className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all select-none ${
+                            item.isChampionVote
+                              ? 'border-status-warning-border bg-status-warning-bg text-status-warning-text shadow-xs'
+                              : 'border-hairline bg-canvas text-ink-soft hover:border-primary/40 hover:bg-primary-subtle/50 hover:text-primary'
+                          }`}
+                        >
                           <input
                             type={isSinglePeer ? 'checkbox' : 'radio'}
                             name="champion-vote"
@@ -601,67 +704,158 @@ export function ProjectPeerContributionPage() {
                                 })),
                               )
                             }
+                            className="h-4 w-4 shrink-0 accent-primary"
                           />
-                          <span className="material-symbols-outlined text-[16px] text-status-warning-text" aria-hidden="true">star</span>
-                          <span>{isSinglePeer ? 'Chọn làm Champion (tùy chọn)' : 'Chọn làm Champion'}</span>
+                          <span className="material-symbols-outlined text-[16px] text-status-warning-text" aria-hidden="true">
+                            {item.isChampionVote ? 'star' : 'star_outline'}
+                          </span>
+                          <span>
+                            {isSinglePeer
+                              ? 'Chọn làm thành viên xuất sắc nhất nhóm (tùy chọn)'
+                              : 'Chọn làm thành viên xuất sắc nhất nhóm'}
+                          </span>
                         </label>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                        <label className="grid gap-1 text-xs font-medium text-ink">
-                          Phân bổ quỹ (0–100)
-                          <input
-                            type="number"
-                            min={0}
-                            max={100}
-                            value={item.allocationPoints}
-                            onChange={(e) => {
-                              const val = Math.max(0, Math.min(100, Number(e.target.value) || 0))
-                              setItems((prev) =>
-                                prev.map((p) => (p.targetUserId === item.targetUserId ? { ...p, allocationPoints: val } : p)),
-                              )
-                            }}
-                            className="min-h-9 rounded-lg border border-hairline bg-canvas px-2 text-sm"
-                          />
-                        </label>
-                        {(['scheduleScore', 'qualityScore', 'collabScore'] as const).map((field) => (
-                          <label key={field} className="grid gap-1 text-xs font-medium text-ink">
-                            {field === 'scheduleScore' ? 'Đúng hạn (1–5)' : field === 'qualityScore' ? 'Chất lượng (1–5)' : 'Phối hợp (1–5)'}
+                      {/* Two-Zone Intuitive Scoring Area */}
+                      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                        {/* Zone 1: Budget Allocation Slider + Exact Input */}
+                        <div className="rounded-xl border border-hairline bg-canvas/60 p-3.5 space-y-2.5 lg:col-span-5">
+                          <div className="flex items-center justify-between gap-2">
+                            <label
+                              htmlFor={`peer-points-${item.targetUserId}`}
+                              className="text-xs font-semibold text-ink"
+                            >
+                              Phân bổ quỹ (0–100)
+                            </label>
+                            {requiresReason && (
+                              <span className="rounded-full border border-status-warning-border bg-status-warning-bg px-2 py-0.5 text-xs font-semibold text-status-warning-text">
+                                Dưới {lowThresholdDisplay}đ · cần giải trình
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2.5">
                             <input
-                              type="number"
-                              min={1}
-                              max={5}
-                              value={item[field]}
-                              onChange={(e) => {
-                                const val = Math.max(1, Math.min(5, Number(e.target.value) || 1))
-                                setItems((prev) =>
-                                  prev.map((p) => (p.targetUserId === item.targetUserId ? { ...p, [field]: val } : p)),
-                                )
-                              }}
-                              className="min-h-9 rounded-lg border border-hairline bg-canvas px-2 text-sm"
+                              type="range"
+                              min={0}
+                              max={100}
+                              step={1}
+                              aria-label={`Thanh trượt điểm của ${item.fullName}`}
+                              value={item.allocationPoints}
+                              onChange={(e) => updatePoints(Number(e.target.value))}
+                              className="h-2 flex-1 cursor-pointer accent-primary"
                             />
-                          </label>
-                        ))}
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                aria-label={`Giảm 5 điểm cho ${item.fullName}`}
+                                onClick={() => updatePoints(item.allocationPoints - 5)}
+                                className="inline-flex h-9 w-8 items-center justify-center rounded-lg border border-hairline bg-card text-xs font-bold text-ink-soft hover:border-primary/40 hover:text-primary"
+                              >
+                                −5
+                              </button>
+                              <input
+                                id={`peer-points-${item.targetUserId}`}
+                                type="number"
+                                min={0}
+                                max={100}
+                                value={item.allocationPoints}
+                                onChange={(e) => updatePoints(Number(e.target.value))}
+                                className="h-9 w-16 rounded-lg border border-hairline bg-card px-2 text-center text-sm font-bold tabular-nums text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                              />
+                              <button
+                                type="button"
+                                aria-label={`Tăng 5 điểm cho ${item.fullName}`}
+                                onClick={() => updatePoints(item.allocationPoints + 5)}
+                                className="inline-flex h-9 w-8 items-center justify-center rounded-lg border border-hairline bg-card text-xs font-bold text-ink-soft hover:border-primary/40 hover:text-primary"
+                              >
+                                +5
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Zone 2: 3 Criteria (1–5 Interactive Pill Scale) */}
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 lg:col-span-7">
+                          {criteriaFields.map(({ field, label, icon }) => {
+                            const currentScore = item[field]
+                            return (
+                              <div key={field} className="rounded-xl border border-hairline bg-canvas/60 p-3 space-y-2">
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink">
+                                    <span className="material-symbols-outlined text-[15px] text-primary" aria-hidden="true">{icon}</span>
+                                    <span>{label}</span>
+                                  </span>
+                                  <span className="text-xs font-semibold text-primary">
+                                    {currentScore}/5 · {SCORE_LEVEL_LABELS[currentScore]}
+                                  </span>
+                                </div>
+                                <div className="grid grid-cols-5 gap-1" role="group" aria-label={`${label} của ${item.fullName}`}>
+                                  {[1, 2, 3, 4, 5].map((score) => {
+                                    const active = currentScore === score
+                                    return (
+                                      <button
+                                        key={score}
+                                        type="button"
+                                        title={`${score} — ${SCORE_LEVEL_LABELS[score]}`}
+                                        aria-pressed={active}
+                                        onClick={() =>
+                                          setItems((prev) =>
+                                            prev.map((p) => (p.targetUserId === item.targetUserId ? { ...p, [field]: score } : p)),
+                                          )
+                                        }
+                                        className={`h-8 rounded-lg border text-xs font-bold tabular-nums transition-all ${
+                                          active
+                                            ? 'border-primary bg-primary text-white shadow-xs'
+                                            : 'border-hairline bg-card text-ink-soft hover:border-primary/40 hover:bg-primary-subtle hover:text-primary'
+                                        }`}
+                                      >
+                                        {score}
+                                      </button>
+                                    )
+                                  })}
+                                </div>
+                              </div>
+                            )
+                          })}
+                        </div>
                       </div>
 
-                      <label className="grid gap-1 text-xs font-medium text-ink">
-                        <span>
-                          {requiresChampionNote ? 'Lời ghi nhận Champion' : 'Nhận xét / Giải trình'}{' '}
-                          {requiresReason ? (
-                            <>
-                              <span className="text-status-error-text" aria-hidden="true">*</span>{' '}
-                              (Bắt buộc ≥ {MIN_LOW_ALLOCATION_COMMENT} ký tự do phân bổ dưới {lowThresholdDisplay} điểm — {trimmedLen}/{MIN_LOW_ALLOCATION_COMMENT})
-                            </>
-                          ) : requiresChampionNote ? (
-                            <>
-                              <span className="text-status-error-text" aria-hidden="true">*</span>{' '}
-                              (Bắt buộc ≥ {MIN_CHAMPION_COMMENT} ký tự — {trimmedLen}/{MIN_CHAMPION_COMMENT})
-                            </>
-                          ) : (
-                            '(tùy chọn)'
+                      {/* Comment / Justification Textarea */}
+                      <label className="grid gap-1.5 text-xs font-medium text-ink">
+                        <span className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-semibold">
+                            {requiresChampionNote ? 'Lời ghi nhận thành viên xuất sắc nhất nhóm' : 'Nhận xét / Giải trình'}{' '}
+                            {requiresReason ? (
+                              <>
+                                <span className="text-status-error-text" aria-hidden="true">*</span>{' '}
+                                <span className="font-normal text-status-error-text">
+                                  (Bắt buộc ≥ {MIN_LOW_ALLOCATION_COMMENT} ký tự do phân bổ dưới {lowThresholdDisplay} điểm)
+                                </span>
+                              </>
+                            ) : requiresChampionNote ? (
+                              <>
+                                <span className="text-status-error-text" aria-hidden="true">*</span>{' '}
+                                <span className="font-normal text-ink-soft">
+                                  (Bắt buộc ≥ {MIN_CHAMPION_COMMENT} ký tự)
+                                </span>
+                              </>
+                            ) : (
+                              <span className="font-normal text-ink-muted">(tùy chọn)</span>
+                            )}
+                          </span>
+                          {minRequiredChars > 0 && (
+                            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                              trimmedLen >= minRequiredChars
+                                ? 'bg-status-success-bg text-status-success-text'
+                                : 'bg-status-warning-bg text-status-warning-text'
+                            }`}>
+                              {trimmedLen}/{minRequiredChars} ký tự
+                            </span>
                           )}
                         </span>
                         <textarea
+                          rows={2}
                           value={item.comment}
                           aria-required={minRequiredChars > 0 || undefined}
                           aria-invalid={lowReasonError || championNoteError || undefined}
@@ -670,7 +864,7 @@ export function ProjectPeerContributionPage() {
                               prev.map((p) => (p.targetUserId === item.targetUserId ? { ...p, comment: e.target.value } : p)),
                             )
                           }
-                          className={`min-h-16 rounded-lg border p-2 text-sm bg-canvas ${
+                          className={`min-h-18 rounded-xl border bg-card px-3.5 py-2.5 text-sm text-ink outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15 ${
                             lowReasonError || championNoteError
                               ? 'border-status-error-border'
                               : requiresReason || requiresChampionNote
@@ -681,8 +875,8 @@ export function ProjectPeerContributionPage() {
                             requiresReason
                               ? 'Nêu rõ lý do khách quan (tối thiểu 30 ký tự)...'
                               : requiresChampionNote
-                                ? 'Ghi nhận điểm nổi bật của thành viên Champion (tối thiểu 10 ký tự)...'
-                                : 'Ghi nhận đóng góp của đồng đội...'
+                                ? 'Ghi nhận điểm nổi bật của thành viên xuất sắc nhất nhóm (tối thiểu 10 ký tự)...'
+                                : 'Ghi nhận đóng góp của đồng đội (không bắt buộc)...'
                           }
                         />
                         {lowReasonError && (
@@ -692,30 +886,34 @@ export function ProjectPeerContributionPage() {
                         )}
                         {championNoteError && (
                           <span role="alert" className="text-xs font-medium text-status-error-text">
-                            Vui lòng nhập lời ghi nhận Champion tối thiểu {MIN_CHAMPION_COMMENT} ký tự (còn thiếu {MIN_CHAMPION_COMMENT - trimmedLen} ký tự).
+                            Vui lòng nhập lời ghi nhận thành viên xuất sắc nhất nhóm tối thiểu {MIN_CHAMPION_COMMENT} ký tự (còn thiếu {MIN_CHAMPION_COMMENT - trimmedLen} ký tự).
                           </span>
                         )}
                       </label>
-                    </div>
+                    </article>
                   )
                 })}
               </div>
 
               {/* Sticky Bottom Form Action Bar */}
               <div
-                className="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 border-t border-hairline bg-card px-6 py-4"
+                className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-hairline bg-card/95 px-5 py-3.5 shadow-md backdrop-blur-xs"
                 role="region"
                 aria-label="Thanh hành động gửi phiếu đánh giá chéo"
               >
                 <div className="min-w-0 flex-1 text-xs">
                   {missingFormBlockers.length > 0 ? (
-                    <p className="font-semibold text-status-error-text" role="status">
-                      {missingFormBlockers.join(' · ')}
+                    <p className="inline-flex items-center gap-1.5 font-semibold text-status-error-text" role="status">
+                      <span className="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">error_outline</span>
+                      <span>{missingFormBlockers.join(' · ')}</span>
                     </p>
                   ) : (
                     <p className="inline-flex items-center gap-1.5 font-semibold text-status-success-text" role="status">
-                      <span className="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
-                      <span>Đủ điều kiện gửi phiếu Đánh giá chéo (100/100 điểm · 1 Champion)</span>
+                      <span className="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">check_circle</span>
+                      <span>
+                        Đủ điều kiện gửi phiếu Đánh giá chéo ({totalPoints}/100 điểm
+                        {selectedChampionItem ? ` · Xuất sắc nhất: ${selectedChampionItem.fullName}` : ''})
+                      </span>
                     </p>
                   )}
                 </div>
@@ -724,7 +922,7 @@ export function ProjectPeerContributionPage() {
                     type="button"
                     disabled={busy}
                     onClick={() => void handleSaveAndSubmit(false)}
-                    className="min-h-10 rounded-lg border border-hairline bg-card px-4 text-sm font-semibold text-ink hover:bg-canvas disabled:opacity-50"
+                    className="min-h-10 rounded-xl border border-hairline bg-card px-4 text-sm font-semibold text-ink transition-colors hover:bg-canvas disabled:opacity-50"
                   >
                     Lưu nháp
                   </button>
@@ -732,7 +930,7 @@ export function ProjectPeerContributionPage() {
                     type="button"
                     disabled={busy || !canSubmitPeerForm}
                     onClick={() => void handleSaveAndSubmit(true)}
-                    className="min-h-10 rounded-lg bg-primary px-5 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-50"
+                    className="min-h-10 rounded-xl bg-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
                   >
                     Gửi phiếu Đánh giá chéo
                   </button>
@@ -776,7 +974,7 @@ export function ProjectPeerContributionPage() {
                 </p>
                 {myChampionName && (
                   <div className="rounded-lg border border-hairline bg-canvas px-3.5 py-2.5 text-xs text-ink-soft">
-                    Ghi nhận cá nhân của bạn: Bạn đã bình chọn <strong className="text-ink">{myChampionName}</strong> làm Champion của nhóm. Toàn bộ phiếu bầu của các thành viên khác được giữ ẩn danh tuyệt đối.
+                    Ghi nhận cá nhân của bạn: Bạn đã bình chọn <strong className="text-ink">{myChampionName}</strong> là thành viên xuất sắc nhất nhóm. Toàn bộ phiếu bầu của các thành viên khác được giữ ẩn danh tuyệt đối.
                   </div>
                 )}
                 <div className="rounded-lg border border-primary/25 bg-primary-subtle px-3.5 py-2.5 text-xs text-primary flex items-start gap-2">
@@ -826,7 +1024,7 @@ export function ProjectPeerContributionPage() {
                     <TableHeaderCell>Công việc hoàn thành / Tổng</TableHeaderCell>
                     <TableHeaderCell>Minh chứng · BC tuần · Họp</TableHeaderCell>
                     <TableHeaderCell>TB Quỹ 100đ</TableHeaderCell>
-                    <TableHeaderCell>★ Champion</TableHeaderCell>
+                    <TableHeaderCell>★ Xuất sắc nhất</TableHeaderCell>
                     <TableHeaderCell>Cờ lệch pha</TableHeaderCell>
                   </TableRow>
                 </TableHead>
@@ -839,8 +1037,8 @@ export function ProjectPeerContributionPage() {
                           {summary.championUserIds.includes(m.userId) && (
                             <span
                               className="material-symbols-outlined text-[16px] text-status-warning-text"
-                              title="Champion của nhóm"
-                              aria-label="Champion"
+                              title="Thành viên xuất sắc nhất nhóm"
+                              aria-label="Thành viên xuất sắc nhất nhóm"
                             >
                               emoji_events
                             </span>

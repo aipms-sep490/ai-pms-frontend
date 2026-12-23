@@ -116,7 +116,7 @@ describe('ProjectPeerContributionPage (V5.2 Champion Box Voting)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Chia đều nháp' }))
     const submitBtn = screen.getByRole('button', { name: 'Gửi phiếu Đánh giá chéo' }) as HTMLButtonElement
     expect(submitBtn.disabled).toBe(true)
-    expect(screen.getByText(/Thiếu lời ghi nhận Champion \(>=10 ký tự\)/i)).toBeTruthy()
+    expect(screen.getByText(/Thiếu lời ghi nhận thành viên xuất sắc nhất \(>=10 ký tự\)/i)).toBeTruthy()
 
     const commentBoxes = screen.getAllByPlaceholderText(/lý do khách quan|Ghi nhận điểm nổi bật|đóng góp của đồng đội/i)
     fireEvent.change(commentBoxes[0], { target: { value: 'Đóng góp tích cực và hỗ trợ cả nhóm hoàn thành đúng tiến độ.' } })

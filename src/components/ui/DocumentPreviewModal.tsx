@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import type { DocumentAnnotationContext } from '../document-annotation/AnnotatableDocumentViewer'
 import type { OfficePreview } from '../../services/api/office-preview.api'
 import { EmbeddedDocumentViewer, getFileCategory } from './EmbeddedDocumentViewer'
@@ -51,7 +52,7 @@ export function DocumentPreviewModal({
 
   if (!open) return null
 
-  return (
+  const dialogNode = (
     <dialog
       ref={dialogRef}
       className="doc-preview-dialog"
@@ -78,4 +79,6 @@ export function DocumentPreviewModal({
       />
     </dialog>
   )
+
+  return typeof document !== 'undefined' ? createPortal(dialogNode, document.body) : dialogNode
 }
