@@ -90,7 +90,7 @@ function CreateMeetingView() {
             key={draftState.key}
             initialDraft={draftState.draft}
             busy={busy}
-            locked={uncertain || (!!draftState.draft?.meeting?.inviteAll && (candidates.loading || !!candidates.error))}
+            locked={uncertain || ((!!draftState.draft?.meeting?.inviteAll || (draftState.draft?.meeting?.inviteeUserIds?.length ?? 0) > 0 || (draftState.draft?.meeting?.inviteeNames?.length ?? 0) > 0) && (candidates.loading || !!candidates.error))}
             currentUserId={currentUserId}
             candidates={candidates.data}
             candidatesLoading={candidates.loading}

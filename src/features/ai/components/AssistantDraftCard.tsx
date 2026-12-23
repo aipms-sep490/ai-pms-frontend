@@ -450,6 +450,9 @@ export function AssistantDraftCard({
           )}
           {draft.meeting.location && <p>Địa điểm: {draft.meeting.location}</p>}
           {draft.meeting.inviteAll && <p>Chọn sẵn tất cả thành viên và giảng viên trong danh sách được phép mời của đồ án.</p>}
+          {!draft.meeting.inviteAll && draft.meeting.inviteeNames && draft.meeting.inviteeNames.length > 0 && (
+            <p>Thành phần chọn sẵn: {draft.meeting.inviteeNames.join(', ')}</p>
+          )}
         </div>
       )}
 

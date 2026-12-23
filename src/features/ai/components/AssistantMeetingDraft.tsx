@@ -76,6 +76,9 @@ export function AssistantMeetingDraft({ draft, editKey, host, open, onOpen, onCl
             : <label>Liên kết họp<input type="url" value={meeting.onlineUrl ?? ''} onChange={e => setMeeting({ ...meeting, onlineUrl: e.target.value })} /></label>)}
           <label>Nội dung<ExpandingNotes value={notes} onChange={setNotes} /></label>
           {meeting.inviteAll && <p>Chọn sẵn tất cả thành viên và giảng viên được phép mời.</p>}
+          {!meeting.inviteAll && meeting.inviteeNames && meeting.inviteeNames.length > 0 && (
+            <p>Thành phần chọn sẵn: {meeting.inviteeNames.join(', ')}</p>
+          )}
           <p>{onUse ? 'Thay đổi được giữ trong phiên chat. Chưa tạo lịch hay gửi lời mời.' : 'Mở trợ lý từ trang đồ án của sinh viên hoặc GVHD để chuyển bản nháp sang biểu mẫu.'}</p>
         </div>
         <footer><button type="button" onClick={close}>Giữ bản nháp</button>
