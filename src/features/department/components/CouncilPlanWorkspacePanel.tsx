@@ -30,6 +30,7 @@ import {
   type WorkingWindowDto,
 } from '../../../services/api/council-proposals.api'
 import type { RoomDto } from '../../defense/room-planner-api'
+import { splitProjectDisplayTitle } from '../../../utils/projectDisplayTitle'
 
 interface Props {
   semesterId: number
@@ -125,7 +126,7 @@ export function CouncilPlanWorkspacePanel({
   const [selectedRoomIds, setSelectedRoomIds] = useState<number[]>([])
 
   // 2nd defense registration modal (T07)
-  const [sdModalProjectId, setSdModalProjectId] = useState<number | null>(null)
+  const [sdModalProject, setSdModalProject] = useState<{ id: number; label: string } | null>(null)
   const [sdFirstDate, setSdFirstDate] = useState('')
   const [sdMemberCount, setSdMemberCount] = useState('3')
   const [sdRefCode, setSdRefCode] = useState('')
@@ -136,6 +137,7 @@ export function CouncilPlanWorkspacePanel({
     source: CouncilProposalDto
     projectId: number
     projectCode: string
+    projectLabel: string
     targetId: string
   } | null>(null)
   const [lockModal, setLockModal] = useState<{ proposal: CouncilProposalDto; lock: boolean; reason: string } | null>(null)
@@ -366,7 +368,7 @@ export function CouncilPlanWorkspacePanel({
       setMoveModal(null)
       setFeedback({
         tone: 'success',
-        text: `Đã chuyển ${moveModal.projectCode} từ ${moveModal.source.councilCode} sang ${target.councilCode}.`,
+        text: `Đã chuyển ${moveModal.projectLabel} từ ${moveModal.source.councilCode} sang ${target.councilCode}.`,
       })
     } catch (err) {
       await handleConcurrency409(err, 'Không thể chuyển nhóm sang hội đồng đích.')
@@ -511,7 +513,7 @@ export function CouncilPlanWorkspacePanel({
     }
   }
 
-  async function handleQuickEligibility(projectId: number, projectCode: string, nextEligibility: 'ELIGIBLE' | 'NOT_ELIGIBLE') {
+  async function handleQuickEligibility(projectId: number, projectLabel: string, nextEligibility: 'ELIGIBLE' | 'NOT_ELIGIBLE') {
     setBusy(true)
     setFeedback(null)
     try {
@@ -529,11 +531,11 @@ export function CouncilPlanWorkspacePanel({
         tone: 'success',
         text:
           nextEligibility === 'ELIGIBLE'
-            ? `Đã duyệt ${projectCode} → Đủ điều kiện bảo vệ (ELIGIBLE).`
-            : `Đã đánh dấu ${projectCode} → Không đủ điều kiện (NOT_ELIGIBLE).`,
+            ? `Đã duyệt ${projectLabel} → Đủ điều kiện bảo vệ (ELIGIBLE).`
+            : `Đã đánh dấu ${projectLabel} → Không đủ điều kiện (NOT_ELIGIBLE).`,
       })
     } catch (err) {
-      setFeedback({ tone: 'error', text: humanizeHttpError(err, `Không thể cập nhật điều kiện bảo vệ cho ${projectCode}.`) })
+      setFeedback({ tone: 'error', text: humanizeHttpError(err, `Không thể cập nhật điều kiện bảo vệ cho ${projectLabel}.`) })
     } finally {
       setBusy(false)
     }
@@ -541,20 +543,20 @@ export function CouncilPlanWorkspacePanel({
 
   async function handleSaveSecondDefense(e: React.FormEvent) {
     e.preventDefault()
-    if (!sdModalProjectId) return
+    if (!sdModalProject) return
     setBusy(true)
     setFeedback(null)
     try {
       await upsertSecondDefenseRegistration({
         academicSemesterId: semesterId,
-        projectId: sdModalProjectId,
+        projectId: sdModalProject.id,
         registrationStatus: 'CONFIRMED',
         firstDefenseActualDate: sdFirstDate || null,
         firstCouncilMemberCount: sdMemberCount ? Number(sdMemberCount) : null,
         schoolReferenceCode: sdRefCode.trim() || null,
         schoolDeadlineDate: sdDeadlineDate || null,
       })
-      setSdModalProjectId(null)
+      setSdModalProject(null)
       const refreshed = await loadPlan({ preserveFeedback: true })
       const targetPlanId = refreshed?.id ?? plan?.id
       if (targetPlanId) {
@@ -876,11 +878,18 @@ export function CouncilPlanWorkspacePanel({
                 <div className="rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
                   <div className="font-semibold">Nhóm chưa xếp được ({preview.unscheduledProjects.length}):</div>
                   <ul className="mt-1 list-disc pl-5">
-                    {preview.unscheduledProjects.map((u) => (
-                      <li key={u.projectId}>
-                        <strong>{u.projectCode}</strong>: {u.reason}
-                      </li>
-                    ))}
+                    {preview.unscheduledProjects.map((u) => {
+                      const uTitle = splitProjectDisplayTitle(u.projectTitle, u.projectCode)
+                      return (
+                        <li key={u.projectId} title={uTitle.fullTitle}>
+                          <strong>{uTitle.shortTitle}</strong>
+                          {uTitle.shortTitle !== u.projectCode && (
+                            <span className="ml-1 font-mono text-amber-800">({u.projectCode})</span>
+                          )}
+                          : {u.reason}
+                        </li>
+                      )
+                    })}
                   </ul>
                 </div>
               )}
@@ -965,59 +974,72 @@ export function CouncilPlanWorkspacePanel({
                       </div>
                     )}
                     <div className="mt-2 space-y-1">
-                      {p.projects.map((pr, idx) => (
-                        <div key={pr.id} className="flex items-center justify-between rounded bg-slate-50 px-2 py-1">
-                          <span>
-                            #{pr.slotOrder} <strong>{pr.projectCode}</strong> ({fmtVn(pr.slotStartAt)}
-                            {pr.slotEndAt ? ` → ${fmtVn(pr.slotEndAt)}` : ''})
-                            {idx > 0 && p.projects[idx - 1]?.slotEndAt && pr.slotStartAt && (() => {
-                              const gapMin = Math.round(
-                                (new Date(pr.slotStartAt).getTime() - new Date(p.projects[idx - 1].slotEndAt!).getTime()) / 60000,
-                              )
-                              return gapMin > 0 ? (
-                                <span className="ml-1.5 inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0 text-xs font-medium text-amber-800">
-                                  đệm {gapMin}p
-                                </span>
-                              ) : null
-                            })()}
-                          </span>
-                          <div className="flex gap-1">
-                            <button
-                              type="button"
-                              aria-label={`Đưa ${pr.projectCode} lên`}
-                              disabled={busy || !plan.canEdit || p.isLocked || idx === 0}
-                              onClick={() => handleMoveOrder(p, pr.projectId, -1)}
-                              className="rounded border px-1.5 py-0.5 disabled:opacity-40"
-                            >
-                              ↑
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`Đưa ${pr.projectCode} xuống`}
-                              disabled={busy || !plan.canEdit || p.isLocked || idx === p.projects.length - 1}
-                              onClick={() => handleMoveOrder(p, pr.projectId, 1)}
-                              className="rounded border px-1.5 py-0.5 disabled:opacity-40"
-                            >
-                              ↓
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busy || !plan.canEdit || p.isLocked || plan.proposals.length < 2}
-                              onClick={() =>
-                                setMoveModal({
-                                  source: p,
-                                  projectId: pr.projectId,
-                                  projectCode: pr.projectCode,
-                                  targetId: String(plan.proposals.find((x) => x.id !== p.id)?.id ?? ''),
-                                })
-                              }
-                              className="rounded border border-indigo-300 px-1.5 py-0.5 text-indigo-700 hover:bg-indigo-50 disabled:opacity-40"
-                            >
-                              Chuyển HĐ
-                            </button>
+                      {p.projects.map((pr, idx) => {
+                        const prTitle = splitProjectDisplayTitle(pr.projectTitle, pr.projectCode)
+                        const prLabel = prTitle.shortTitle !== pr.projectCode
+                          ? `${prTitle.shortTitle} (${pr.projectCode})`
+                          : pr.projectCode
+                        return (
+                          <div key={pr.id} className="flex items-center justify-between gap-2 rounded bg-slate-50 px-2 py-1">
+                            <span className="min-w-0" title={prTitle.fullTitle}>
+                              #{pr.slotOrder} <strong className="text-slate-900">{prTitle.shortTitle}</strong>
+                              {prTitle.shortTitle !== pr.projectCode && (
+                                <span className="ml-1 font-mono text-slate-500">({pr.projectCode})</span>
+                              )}{' '}
+                              <span className="text-slate-500">
+                                · {fmtVn(pr.slotStartAt)}
+                                {pr.slotEndAt ? ` → ${fmtVn(pr.slotEndAt)}` : ''}
+                              </span>
+                              {idx > 0 && p.projects[idx - 1]?.slotEndAt && pr.slotStartAt && (() => {
+                                const gapMin = Math.round(
+                                  (new Date(pr.slotStartAt).getTime() - new Date(p.projects[idx - 1].slotEndAt!).getTime()) / 60000,
+                                )
+                                return gapMin > 0 ? (
+                                  <span className="ml-1.5 inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0 text-xs font-medium text-amber-800">
+                                    đệm {gapMin}p
+                                  </span>
+                                ) : null
+                              })()}
+                            </span>
+                            <div className="flex shrink-0 gap-1">
+                              <button
+                                type="button"
+                                aria-label={`Đưa ${pr.projectCode} lên`}
+                                disabled={busy || !plan.canEdit || p.isLocked || idx === 0}
+                                onClick={() => handleMoveOrder(p, pr.projectId, -1)}
+                                className="rounded border px-1.5 py-0.5 disabled:opacity-40"
+                              >
+                                ↑
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Đưa ${pr.projectCode} xuống`}
+                                disabled={busy || !plan.canEdit || p.isLocked || idx === p.projects.length - 1}
+                                onClick={() => handleMoveOrder(p, pr.projectId, 1)}
+                                className="rounded border px-1.5 py-0.5 disabled:opacity-40"
+                              >
+                                ↓
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy || !plan.canEdit || p.isLocked || plan.proposals.length < 2}
+                                onClick={() =>
+                                  setMoveModal({
+                                    source: p,
+                                    projectId: pr.projectId,
+                                    projectCode: pr.projectCode,
+                                    projectLabel: prLabel,
+                                    targetId: String(plan.proposals.find((x) => x.id !== p.id)?.id ?? ''),
+                                  })
+                                }
+                                className="rounded border border-indigo-300 px-1.5 py-0.5 text-indigo-700 hover:bg-indigo-50 disabled:opacity-40"
+                              >
+                                Chuyển HĐ
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        )
+                      })}
                     </div>
                   </div>
                 ))}
@@ -1072,85 +1094,105 @@ export function CouncilPlanWorkspacePanel({
                 </TableRow>
               </TableHead>
               <TableBody>
-                {(candidatePage?.items ?? []).map((c) => (
-                  <TableRow key={c.projectId}>
-                    <TableCell className="px-2 py-1.5">
-                      <div className="font-semibold text-slate-900">{c.projectCode}</div>
-                      <div className="text-slate-500">
-                        {c.teamCode} · {c.studentCount} SV
-                      </div>
-                    </TableCell>
-                    <TableCell className="px-2 py-1.5">
-                      <ColorPill className={modePillClass[c.projectMode] ?? modePillClass.OTHER}>{c.projectMode}</ColorPill>
-                    </TableCell>
-                    <TableCell className="px-2 py-1.5">
-                      <ColorPill className={bucketPillClass[c.bucket] ?? 'border-slate-300 bg-slate-100 text-slate-700'}>
-                        {bucketLabels[c.bucket] ?? c.bucket}
-                      </ColorPill>
-                    </TableCell>
-                    <TableCell className="px-2 py-1.5 text-slate-600">{c.reason}</TableCell>
-                    <TableCell className="px-2 py-1.5">
-                      {c.assignedCouncilCode ? (
-                        <ColorPill className="border-indigo-300 bg-indigo-50 text-indigo-800">{c.assignedCouncilCode}</ColorPill>
-                      ) : (
-                        <span className="text-slate-400">Chưa xếp</span>
-                      )}
-                    </TableCell>
-                    {defenseRound === 'MAIN' && plan.canEdit && (
-                      <TableCell className="px-2 py-1.5">
-                        {c.projectStatus === 'COMPLETED' || c.projectStatus === 'ARCHIVED' ? (
-                          <span className="text-slate-400">—</span>
-                        ) : (
-                          <div className="flex gap-1">
-                            {c.defenseEligibility !== 'ELIGIBLE' && (
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => handleQuickEligibility(c.projectId, c.projectCode, 'ELIGIBLE')}
-                                className="whitespace-nowrap rounded border border-emerald-400 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-40"
-                              >
-                                Duyệt Đủ ĐK
-                              </button>
-                            )}
-                            {c.defenseEligibility !== 'NOT_ELIGIBLE' && (
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => handleQuickEligibility(c.projectId, c.projectCode, 'NOT_ELIGIBLE')}
-                                className="whitespace-nowrap rounded border border-rose-300 bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-800 hover:bg-rose-100 disabled:opacity-40"
-                              >
-                                Loại
-                              </button>
-                            )}
+                {(candidatePage?.items ?? []).map((c) => {
+                  const displayTitle = splitProjectDisplayTitle(c.projectTitle, c.projectCode)
+                  const showCodeInMeta = displayTitle.shortTitle !== c.projectCode
+                  const projectLabel = showCodeInMeta
+                    ? `${displayTitle.shortTitle} (${c.projectCode})`
+                    : c.projectCode
+                  return (
+                    <TableRow key={c.projectId}>
+                      <TableCell className="max-w-[300px] px-2 py-1.5">
+                        <div className="font-semibold text-slate-900 leading-snug" title={displayTitle.fullTitle}>
+                          {displayTitle.shortTitle}
+                        </div>
+                        {displayTitle.subtitle && (
+                          <div className="truncate text-xs text-slate-600" title={displayTitle.fullTitle}>
+                            {displayTitle.subtitle}
                           </div>
                         )}
+                        <div className="mt-0.5 text-xs text-slate-500">
+                          {showCodeInMeta && (
+                            <>
+                              <span className="font-mono">{c.projectCode}</span>
+                              {' · '}
+                            </>
+                          )}
+                          {c.teamCode} · {c.studentCount} SV
+                        </div>
                       </TableCell>
-                    )}
-                    {defenseRound === 'SECOND_DEFENSE' && (
                       <TableCell className="px-2 py-1.5">
-                        <button
-                          type="button"
-                          disabled={c.projectStatus === 'COMPLETED' || c.projectStatus === 'ARCHIVED'}
-                          title={
-                            c.projectStatus === 'COMPLETED' || c.projectStatus === 'ARCHIVED'
-                              ? `Đồ án đã ở trạng thái ${c.projectStatus}, không thể đăng ký bảo vệ đợt 2`
-                              : 'Cập nhật hồ sơ đăng ký đợt 2'
-                          }
-                          onClick={() => {
-                            setSdModalProjectId(c.projectId)
-                            setSdFirstDate(c.secondDefense?.firstDefenseActualDate ?? '')
-                            setSdMemberCount(String(c.secondDefense?.firstCouncilMemberCount ?? 3))
-                            setSdRefCode(c.secondDefense?.schoolReferenceCode ?? '')
-                            setSdDeadlineDate(c.secondDefense?.schoolDeadlineDate ?? '')
-                          }}
-                          className="whitespace-nowrap rounded border border-slate-300 px-2 py-0.5 text-xs hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          Cập nhật hồ sơ
-                        </button>
+                        <ColorPill className={modePillClass[c.projectMode] ?? modePillClass.OTHER}>{c.projectMode}</ColorPill>
                       </TableCell>
-                    )}
-                  </TableRow>
-                ))}
+                      <TableCell className="px-2 py-1.5">
+                        <ColorPill className={bucketPillClass[c.bucket] ?? 'border-slate-300 bg-slate-100 text-slate-700'}>
+                          {bucketLabels[c.bucket] ?? c.bucket}
+                        </ColorPill>
+                      </TableCell>
+                      <TableCell className="px-2 py-1.5 text-slate-600">{c.reason}</TableCell>
+                      <TableCell className="px-2 py-1.5">
+                        {c.assignedCouncilCode ? (
+                          <ColorPill className="border-indigo-300 bg-indigo-50 text-indigo-800">{c.assignedCouncilCode}</ColorPill>
+                        ) : (
+                          <span className="text-slate-400">Chưa xếp</span>
+                        )}
+                      </TableCell>
+                      {defenseRound === 'MAIN' && plan.canEdit && (
+                        <TableCell className="px-2 py-1.5">
+                          {c.projectStatus === 'COMPLETED' || c.projectStatus === 'ARCHIVED' ? (
+                            <span className="text-slate-400">—</span>
+                          ) : (
+                            <div className="flex gap-1">
+                              {c.defenseEligibility !== 'ELIGIBLE' && (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => handleQuickEligibility(c.projectId, projectLabel, 'ELIGIBLE')}
+                                  className="whitespace-nowrap rounded border border-emerald-400 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-40"
+                                >
+                                  Duyệt Đủ ĐK
+                                </button>
+                              )}
+                              {c.defenseEligibility !== 'NOT_ELIGIBLE' && (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => handleQuickEligibility(c.projectId, projectLabel, 'NOT_ELIGIBLE')}
+                                  className="whitespace-nowrap rounded border border-rose-300 bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-800 hover:bg-rose-100 disabled:opacity-40"
+                                >
+                                  Loại
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </TableCell>
+                      )}
+                      {defenseRound === 'SECOND_DEFENSE' && (
+                        <TableCell className="px-2 py-1.5">
+                          <button
+                            type="button"
+                            disabled={c.projectStatus === 'COMPLETED' || c.projectStatus === 'ARCHIVED'}
+                            title={
+                              c.projectStatus === 'COMPLETED' || c.projectStatus === 'ARCHIVED'
+                                ? `Đồ án đã ở trạng thái ${c.projectStatus}, không thể đăng ký bảo vệ đợt 2`
+                                : 'Cập nhật hồ sơ đăng ký đợt 2'
+                            }
+                            onClick={() => {
+                              setSdModalProject({ id: c.projectId, label: projectLabel })
+                              setSdFirstDate(c.secondDefense?.firstDefenseActualDate ?? '')
+                              setSdMemberCount(String(c.secondDefense?.firstCouncilMemberCount ?? 3))
+                              setSdRefCode(c.secondDefense?.schoolReferenceCode ?? '')
+                              setSdDeadlineDate(c.secondDefense?.schoolDeadlineDate ?? '')
+                            }}
+                            className="whitespace-nowrap rounded border border-slate-300 px-2 py-0.5 text-xs hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            Cập nhật hồ sơ
+                          </button>
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  )
+                })}
                 {candidatePage && candidatePage.items.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={6} className="px-2 py-4 text-center text-slate-500">
@@ -1229,7 +1271,7 @@ export function CouncilPlanWorkspacePanel({
 
       {/* Move Project Modal */}
       {moveModal && plan && (
-        <Modal open title={`Chuyển nhóm ${moveModal.projectCode}`} onClose={() => setMoveModal(null)}>
+        <Modal open title={`Chuyển nhóm ${moveModal.projectLabel}`} onClose={() => setMoveModal(null)}>
           <form onSubmit={handleMoveProject} className="space-y-3 text-xs">
             <div className="rounded bg-slate-50 p-2">
               Hội đồng nguồn: <strong>{moveModal.source.councilCode}</strong> ({fmtVn(moveModal.source.scheduledStartAt)})
@@ -1351,8 +1393,8 @@ export function CouncilPlanWorkspacePanel({
       )}
 
       {/* Second Defense Registration Modal */}
-      {sdModalProjectId && (
-        <Modal open title={`Hồ sơ bảo vệ đợt 2 — Đồ án #${sdModalProjectId}`} onClose={() => setSdModalProjectId(null)}>
+      {sdModalProject && (
+        <Modal open title={`Hồ sơ bảo vệ đợt 2 — ${sdModalProject.label}`} onClose={() => setSdModalProject(null)}>
           <form onSubmit={handleSaveSecondDefense} className="space-y-3 text-xs">
             <label className="block">
               Ngày bảo vệ thực tế lần đầu (yyyy-MM-dd):
@@ -1396,7 +1438,7 @@ export function CouncilPlanWorkspacePanel({
               />
             </label>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setSdModalProjectId(null)} className="rounded border px-3 py-1.5">
+              <button type="button" onClick={() => setSdModalProject(null)} className="rounded border px-3 py-1.5">
                 Hủy
               </button>
               <button type="submit" disabled={busy} className="rounded bg-indigo-600 px-3 py-1.5 text-white">

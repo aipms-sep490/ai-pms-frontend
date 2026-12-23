@@ -109,7 +109,8 @@ describe('CouncilPlanWorkspacePanel (T07-T08)', () => {
         expect.any(AbortSignal),
       ),
     )
-    expect(await screen.findByText('PRJ-125')).toBeTruthy()
+    expect(await screen.findByText('Capstone 125')).toBeTruthy()
+    expect(screen.getByText('PRJ-125')).toBeTruthy()
   })
 
   it('runs preview -> diff -> apply flow and passes idempotencyKey', async () => {

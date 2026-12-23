@@ -208,7 +208,7 @@ export function DepartmentCouncilProposalsPage() {
         const displayTitle = splitProjectDisplayTitle(p.title)
         return {
           id: p.id,
-          primaryLabel: `${p.code} — ${displayTitle.shortTitle}`,
+          primaryLabel: `${displayTitle.shortTitle} (${p.code})`,
           secondaryLabel: [
             p.teamName ? `Nhóm: ${p.teamName}` : null,
             `Trạng thái: ${displayLabel(p.status)}`,
@@ -224,7 +224,7 @@ export function DepartmentCouncilProposalsPage() {
       const displayTitle = splitProjectDisplayTitle(p.title)
       return {
         id: p.id,
-        primaryLabel: `${p.code} — ${displayTitle.shortTitle}`,
+        primaryLabel: `${displayTitle.shortTitle} (${p.code})`,
         secondaryLabel: [
           p.teamName ? `Nhóm: ${p.teamName}` : null,
           displayTitle.subtitle ? p.title : (!p.teamName ? `Đồ án #${p.id}` : null),
@@ -818,20 +818,32 @@ export function DepartmentCouncilProposalsPage() {
                         <p className="text-xs font-semibold text-ink">Đồ án trong hội đồng ({p.projects.length}):</p>
                         {p.projects.length > 0 ? (
                           <div className="flex flex-wrap gap-2">
-                            {p.projects.map((pr) => (
-                              <span key={pr.id} className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-canvas px-2.5 py-1 text-xs text-ink-soft">
-                                #{pr.slotOrder} · {pr.projectCode}
-                                <button
-                                  type="button"
-                                  disabled={busy}
-                                  onClick={() => void handleRemoveProject(p, pr.projectId)}
-                                  className="text-status-error-text hover:underline"
-                                  aria-label={`Gỡ đồ án ${pr.projectCode}`}
+                            {p.projects.map((pr) => {
+                              const prTitle = splitProjectDisplayTitle(pr.projectTitle, pr.projectCode)
+                              return (
+                                <span
+                                  key={pr.id}
+                                  title={prTitle.fullTitle}
+                                  className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-canvas px-2.5 py-1 text-xs text-ink-soft"
                                 >
-                                  ×
-                                </button>
-                              </span>
-                            ))}
+                                  <span>
+                                    #{pr.slotOrder} · <strong className="font-semibold text-ink">{prTitle.shortTitle}</strong>
+                                    {prTitle.shortTitle !== pr.projectCode && (
+                                      <span className="ml-1 font-mono text-ink-muted">({pr.projectCode})</span>
+                                    )}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => void handleRemoveProject(p, pr.projectId)}
+                                    className="text-status-error-text hover:underline"
+                                    aria-label={`Gỡ đồ án ${pr.projectCode}`}
+                                  >
+                                    ×
+                                  </button>
+                                </span>
+                              )
+                            })}
                           </div>
                         ) : (
                           <p className="text-xs text-ink-muted">Chưa gán đồ án.</p>
