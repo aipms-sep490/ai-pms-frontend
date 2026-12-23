@@ -185,14 +185,17 @@ export function CouncilPlanWorkspacePanel({
       const data = await getOrCreateCouncilPlan(semesterId, defenseRound, null, ctrl.signal)
       if (!ctrl.signal.aborted) {
         syncPlanState(data)
+        return data
       }
+      return null
     } catch (err) {
-      if (ctrl.signal.aborted) return
+      if (ctrl.signal.aborted) return null
       if (err instanceof HttpError && err.status === 403) {
         setForbiddenState(true)
         setPlan(null)
       }
       setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể tải kế hoạch đề xuất hội đồng.') })
+      return null
     } finally {
       if (!ctrl.signal.aborted) setBusy(false)
     }
@@ -517,7 +520,11 @@ export function CouncilPlanWorkspacePanel({
         nextEligibility,
         nextEligibility === 'ELIGIBLE' ? 'Khoa duyệt đủ điều kiện bảo vệ' : 'Khoa đánh dấu không đủ điều kiện bảo vệ',
       )
-      await loadPlan({ preserveFeedback: true })
+      const refreshed = await loadPlan({ preserveFeedback: true })
+      const targetPlanId = refreshed?.id ?? plan?.id
+      if (targetPlanId) {
+        await loadCandidates(targetPlanId, candPageNum, candSearch, candBucket)
+      }
       setFeedback({
         tone: 'success',
         text:
@@ -548,7 +555,11 @@ export function CouncilPlanWorkspacePanel({
         schoolDeadlineDate: sdDeadlineDate || null,
       })
       setSdModalProjectId(null)
-      await loadPlan()
+      const refreshed = await loadPlan({ preserveFeedback: true })
+      const targetPlanId = refreshed?.id ?? plan?.id
+      if (targetPlanId) {
+        await loadCandidates(targetPlanId, candPageNum, candSearch, candBucket)
+      }
       setFeedback({ tone: 'success', text: 'Đã cập nhật hồ sơ bảo vệ đợt 2.' })
     } catch (err) {
       setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể lưu hồ sơ đợt 2.') })
@@ -748,7 +759,7 @@ export function CouncilPlanWorkspacePanel({
               />
             </label>
             <label className="text-xs font-medium text-slate-700">
-              Đệm đổi phòng (≥ 15 phút)
+              Đệm chuyển ca / đổi phòng (≥ 15 phút)
               <input
                 type="number"
                 min={15}
@@ -957,7 +968,18 @@ export function CouncilPlanWorkspacePanel({
                       {p.projects.map((pr, idx) => (
                         <div key={pr.id} className="flex items-center justify-between rounded bg-slate-50 px-2 py-1">
                           <span>
-                            #{pr.slotOrder} <strong>{pr.projectCode}</strong> ({fmtVn(pr.slotStartAt)})
+                            #{pr.slotOrder} <strong>{pr.projectCode}</strong> ({fmtVn(pr.slotStartAt)}
+                            {pr.slotEndAt ? ` → ${fmtVn(pr.slotEndAt)}` : ''})
+                            {idx > 0 && p.projects[idx - 1]?.slotEndAt && pr.slotStartAt && (() => {
+                              const gapMin = Math.round(
+                                (new Date(pr.slotStartAt).getTime() - new Date(p.projects[idx - 1].slotEndAt!).getTime()) / 60000,
+                              )
+                              return gapMin > 0 ? (
+                                <span className="ml-1.5 inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0 text-xs font-medium text-amber-800">
+                                  đệm {gapMin}p
+                                </span>
+                              ) : null
+                            })()}
                           </span>
                           <div className="flex gap-1">
                             <button
