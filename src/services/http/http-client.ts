@@ -10,6 +10,7 @@ function isLongRunningAiRequest(method: string, path: string): boolean {
     if (clean.endsWith('/video/ai/transcript')) return false
     return (
       clean.includes('/ai/') ||
+      clean.includes('/ai-') ||
       clean.includes('/ai-suite/') ||
       clean.includes('/academic/assistant/') ||
       clean.includes('/video/ai/')
@@ -19,6 +20,8 @@ function isLongRunningAiRequest(method: string, path: string): boolean {
     return (
       clean.endsWith('/progress-analysis') ||
       clean.endsWith('/ai/digest') ||
+      clean.endsWith('/ai/workflow-assistance') ||
+      clean.endsWith('/safe-preview') ||
       /\/reports\/\d+\/summary$/.test(clean)
     )
   }
