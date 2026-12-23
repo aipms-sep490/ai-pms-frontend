@@ -68,6 +68,7 @@ export interface FinalDraft {
 export interface FinalRequirements {
   projectId: number; concurrencyToken: string | null
   items: Array<{ deliverableId: number; title: string }>
+  canManage?: boolean
 }
 export interface CreateRequiredDeliverableInput {
   title: string
@@ -132,4 +133,5 @@ export const createRequiredDeliverable = (projectId: number, body: CreateRequire
 export const getFinalChecklist = (projectId: number) => httpGet<FinalChecklist>(`${root(projectId)}/final-submission/checklist`)
 export const getLockedFinalSubmission = (projectId: number) => optional(httpGet<LockedFinalSubmission>(`${root(projectId)}/final-submission`))
 export const downloadLockedFile = (projectId: number, fileId: number) => httpGetBlob(`${root(projectId)}/final-submission/files/${fileId}/download`)
+export const downloadLockedBundle = (projectId: number) => httpGetBlob(`${root(projectId)}/final-submission/download-bundle`)
 export const submitFinalSubmission = (projectId: number, draftConcurrencyToken: string, requirementsConcurrencyToken: string) => httpPost<LockedFinalSubmission>(`${root(projectId)}/final-submission`, { draftConcurrencyToken, requirementsConcurrencyToken })

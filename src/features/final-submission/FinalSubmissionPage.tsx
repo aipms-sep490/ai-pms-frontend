@@ -651,6 +651,11 @@ function FinalSubmissionWorkspace({
           <strong>Phân quyền trong nhóm:</strong> Chỉ Trưởng nhóm được lập bản nháp và gửi xác nhận phiên bản cuối. Thành viên khác vẫn có thể tải tệp lên từng hạng mục được phân công.
         </div>
       )}
+      {checklist?.blockers.includes('REQUIREMENTS_NOT_CONFIGURED') && (
+        <InlineAlert tone="info">
+          <strong>Đang chờ Khoa chủ trì công bố hạng mục cuối kỳ:</strong> Khi Cán bộ Khoa chủ trì tạo danh sách hạng mục cần nộp, các mục bắt buộc sẽ tự động hiển thị tại đây để nhóm tải tệp và gửi Mentor / GVHD chính xác nhận trước khi nộp lên EduNext.
+        </InlineAlert>
+      )}
       {deliverables.length > 0 && (() => {
         const requiredIdSet = new Set((checklist?.items ?? []).map(i => i.deliverableId))
         const requiredDeliverables = requiredIdSet.size > 0
@@ -891,6 +896,7 @@ export function LockedPackageView({
 }) {
   const [error, setError] = useState<string | null>(null)
   const [downloadingId, setDownloadingId] = useState<number | null>(null)
+  const [downloadingBundle, setDownloadingBundle] = useState(false)
   const [previewFile, setPreviewFile] = useState<{ id: number; fileName: string; contentType?: string; sizeBytes?: number } | null>(null)
   const [edunextUrlInput, setEdunextUrlInput] = useState(lockStatus?.edunextReceipt?.submissionUrl ?? '')
   const [receiptCodeInput, setReceiptCodeInput] = useState(lockStatus?.edunextReceipt?.receiptCode ?? '')
@@ -945,6 +951,24 @@ export function LockedPackageView({
     } catch { setError('Không thể tải tệp trong hồ sơ đã xác nhận.') }
     finally { setDownloadingId(null) }
   }
+
+  const downloadBundle = async () => {
+    setDownloadingBundle(true)
+    try {
+      const blob = await api.downloadLockedBundle(projectId)
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `AI-PMS_Project_${projectId}_Final_Confirmed.zip`
+      anchor.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      setError(null)
+    } catch {
+      setError('Không thể tải gói .zip hồ sơ đã xác nhận.')
+    } finally {
+      setDownloadingBundle(false)
+    }
+  }
   return (
     <section className="ui-tactile-card p-6 text-ink space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -981,6 +1005,16 @@ export function LockedPackageView({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              icon="folder_zip"
+              disabled={downloadingBundle}
+              onClick={() => void downloadBundle()}
+            >
+              {downloadingBundle ? 'Đang nén gói .zip…' : 'Tải trọn bộ gói .zip'}
+            </Button>
             <a
               href={flmPortalUrl}
               target="_blank"
@@ -1503,7 +1537,42 @@ export function FinalRequirementsPage() {
   const normalizedStatus = (projectMeta?.status ?? '').toUpperCase()
   const isProjectFinalized = normalizedStatus === 'COMPLETED' || normalizedStatus === 'ARCHIVED'
   const isPackageLocked = Boolean(lockedPackage)
-  const canEditRequirements = !isProjectFinalized && !isPackageLocked && (!normalizedStatus || normalizedStatus === 'ACTIVE')
+  const isLeadDepartmentStaff = requirements?.canManage !== false
+  const canEditRequirements = isLeadDepartmentStaff && !isProjectFinalized && !isPackageLocked && (!normalizedStatus || normalizedStatus === 'ACTIVE')
+
+  const createStandardPresetItems = async () => {
+    if (!canEditRequirements || creating || busy) return
+    const presets = [
+      { title: 'Báo cáo tổng kết cuối kỳ', deliverableType: 'REPORT', description: 'Báo cáo đồ án tốt nghiệp bản hoàn chỉnh (PDF/DOCX) theo mẫu chuẩn FPTU.' },
+      { title: 'Slide bảo vệ hội đồng', deliverableType: 'SLIDE', description: 'Bài thuyết trình bảo vệ cuối kỳ trước hội đồng (PDF/PPTX).' },
+      { title: 'Gói mã nguồn & Sản phẩm', deliverableType: 'CODE', description: 'Tệp nén mã nguồn, hướng dẫn cài đặt hoặc tài liệu minh chứng sản phẩm cuối kỳ.' },
+    ]
+    const existingTitles = new Set(deliverables.map((d) => d.title.trim().toLowerCase()))
+    const toCreate = presets.filter((p) => !existingTitles.has(p.title.toLowerCase()))
+    if (toCreate.length === 0) {
+      setSuccess('Đồ án đã có đủ 3 hạng mục chuẩn cuối kỳ.')
+      return
+    }
+    setCreating(true); setSuccess(null); setError(null)
+    try {
+      for (const preset of toCreate) {
+        await api.createRequiredDeliverable(projectId, {
+          title: preset.title,
+          description: preset.description,
+          deliverableType: preset.deliverableType,
+          dueAt: null,
+          markAsRequired: true,
+        })
+      }
+      await load()
+      setSuccess(`Đã tạo nhanh ${toCreate.length} hạng mục bắt buộc cuối kỳ và thông báo tới nhóm sinh viên.`)
+    } catch (reason) {
+      if (reason instanceof HttpError && reason.status === 409) await load()
+      setError(message(reason))
+    } finally {
+      setCreating(false)
+    }
+  }
 
   const createDeliverableItem = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -1597,7 +1666,7 @@ export function FinalRequirementsPage() {
                   </span>
                 ) : (
                   <span className="inline-flex items-center rounded-full border border-hairline bg-canvas px-2 py-0.5 text-xs font-medium text-ink-muted">
-                    {item.isSupervisorCreated ? 'Khoa / GVHD tạo' : 'Nhóm / AI tạo'}
+                    {item.isSupervisorCreated ? 'Khoa chủ trì tạo' : 'Nhóm / AI tạo'}
                   </span>
                 )}
               </span>
@@ -1654,18 +1723,24 @@ export function FinalRequirementsPage() {
       )}
       {!loading && !canEditRequirements && (
         <InlineAlert
-          tone="success"
+          tone={isLeadDepartmentStaff ? 'success' : 'info'}
           action={
-            <Link
-              to={isProjectFinalized ? `/department/projects/${projectId}/result` : `/department/projects/${projectId}/final-submission`}
-              className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover"
-            >
-              <span>{isProjectFinalized ? 'Xem hồ sơ kết quả' : 'Xem hồ sơ đã xác nhận'}</span>
-              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
-            </Link>
+            isLeadDepartmentStaff ? (
+              <Link
+                to={isProjectFinalized ? `/department/projects/${projectId}/result` : `/department/projects/${projectId}/final-submission`}
+                className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover"
+              >
+                <span>{isProjectFinalized ? 'Xem hồ sơ kết quả' : 'Xem hồ sơ đã xác nhận'}</span>
+                <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
+              </Link>
+            ) : undefined
           }
         >
-          {isProjectFinalized ? (
+          {!isLeadDepartmentStaff ? (
+            <>
+              <strong>Chế độ chỉ xem:</strong> Chỉ Cán bộ <strong>Khoa chủ trì</strong> của đồ án mới có quyền tạo hoặc thay đổi danh sách hạng mục bàn giao cuối kỳ.
+            </>
+          ) : isProjectFinalized ? (
             <>
               <strong>Đồ án đã hoàn thành &amp; lưu trữ:</strong> Bộ yêu cầu bàn giao đã chốt và chuyển sang chế độ chỉ xem, không thể thêm, xóa hay chỉnh sửa.
             </>
@@ -1681,11 +1756,23 @@ export function FinalRequirementsPage() {
         <>
           {canEditRequirements && (
             <section className="ui-tactile-card p-5 space-y-4">
-              <div>
-                <h2 className="font-semibold text-ink">Tạo hạng mục cần nộp mới</h2>
-                <p className="mt-1 text-xs text-ink-muted">
-                  Hạng mục tạo tại đây sẽ xuất hiện trực tiếp trong trang <strong>Bàn giao cuối — EduNext</strong> của sinh viên để nhóm tải tệp lên và gửi xác nhận phiên bản cuối.
-                </p>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-semibold text-ink">Tạo hạng mục cần nộp mới (Khoa chủ trì)</h2>
+                  <p className="mt-1 text-xs text-ink-muted">
+                    Hạng mục tạo tại đây sẽ tự động thông báo và hiển thị trong trang <strong>Bàn giao cuối — EduNext</strong> của sinh viên để nhóm tải tệp lên và gửi GVHD chính / Mentor xác nhận.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  icon="auto_awesome"
+                  disabled={creating || busy}
+                  onClick={() => void createStandardPresetItems()}
+                >
+                  Thêm nhanh 3 hạng mục chuẩn cuối kỳ
+                </Button>
               </div>
               <form className="space-y-3" onSubmit={e => void createDeliverableItem(e)}>
                 <div className="grid gap-3 md:grid-cols-3">
