@@ -7,6 +7,8 @@ export interface AssistantMeetingDraft {
   meetingDeliveryMode?: 'ONSITE' | 'REMOTE' | 'HYBRID' | null
   videoChannel?: 'NONE' | 'IN_APP_VIDEO' | 'EXTERNAL_LINK' | null
   location?: string | null; onlineUrl?: string | null; inviteAll?: boolean
+  inviteeUserIds?: number[] | null
+  inviteeNames?: string[] | null
 }
 export interface AssistantTaskDraft {
   startAt?: string | null

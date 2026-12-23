@@ -141,8 +141,14 @@ export function MeetingScheduleForm({
 
   // Derive the initial selection from authorized candidates, even when they load after the form.
   const [participantChoices, setParticipantChoices] = useState<Record<number, boolean>>({})
+  const preselectedInviteeIds = new Set(initialDraft?.meeting?.inviteeUserIds ?? [])
+  const preselectedInviteeNames = new Set((initialDraft?.meeting?.inviteeNames ?? []).map((n) => n.trim().toLowerCase()))
   const participants = candidates
-    .filter((candidate) => participantChoices[candidate.userId] ?? initialDraft?.meeting?.inviteAll === true)
+    .filter((candidate) => participantChoices[candidate.userId] ?? (
+      initialDraft?.meeting?.inviteAll === true
+      || preselectedInviteeIds.has(candidate.userId)
+      || preselectedInviteeNames.has(candidate.fullName.trim().toLowerCase())
+    ))
     .map((candidate) => candidate.userId)
   const [recurrence, setRecurrence] = useState<MeetingRecurrence>('NONE')
   const [occurrenceCount, setOccurrenceCount] = useState('1')
