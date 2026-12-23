@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  AI_HTTP_TIMEOUT_MS,
   DEFAULT_HTTP_TIMEOUT_MS,
   HttpError,
   configureHttpAuthentication,
   httpGet,
+  httpPost,
   httpPostForm,
   httpPutBlob,
 } from './http-client'
@@ -163,6 +165,29 @@ describe('shared HTTP authentication pipeline', () => {
       })
       await vi.advanceTimersByTimeAsync(DEFAULT_HTTP_TIMEOUT_MS + 10)
       await assertion
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('allows long-running AI endpoints (e.g. meeting summarize) beyond 15s up to AI_HTTP_TIMEOUT_MS', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.stubGlobal('fetch', vi.fn().mockImplementation((_url: string, init?: RequestInit) => (
+        new Promise((resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('Aborted', 'AbortError'))
+          }, { once: true })
+          setTimeout(() => {
+            resolve(response(200, { id: 1, mode: 'FULL_MINUTES' }))
+          }, 25_000)
+        })
+      )))
+
+      const promise = httpPost('/meetings/130019/video/ai/summarize', { mode: 'FULL_MINUTES' })
+      await vi.advanceTimersByTimeAsync(25_500)
+      await expect(promise).resolves.toMatchObject({ id: 1, mode: 'FULL_MINUTES' })
+      expect(AI_HTTP_TIMEOUT_MS).toBeGreaterThanOrEqual(120_000)
     } finally {
       vi.useRealTimers()
     }

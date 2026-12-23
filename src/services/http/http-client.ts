@@ -2,6 +2,28 @@
 import type { ApiProblem } from '../../types/api.types'
 
 export const DEFAULT_HTTP_TIMEOUT_MS = 15_000
+export const AI_HTTP_TIMEOUT_MS = 120_000
+
+function isLongRunningAiRequest(method: string, path: string): boolean {
+  const clean = path.split('?')[0].toLowerCase()
+  if (method === 'POST') {
+    if (clean.endsWith('/video/ai/transcript')) return false
+    return (
+      clean.includes('/ai/') ||
+      clean.includes('/ai-suite/') ||
+      clean.includes('/academic/assistant/') ||
+      clean.includes('/video/ai/')
+    )
+  }
+  if (method === 'GET') {
+    return (
+      clean.endsWith('/progress-analysis') ||
+      clean.endsWith('/ai/digest') ||
+      /\/reports\/\d+\/summary$/.test(clean)
+    )
+  }
+  return false
+}
 
 export interface HttpRequestOptions {
   signal?: AbortSignal
@@ -273,9 +295,12 @@ async function send<TResponse>(
 ): Promise<TResponse> {
   const requestInit = createRequestInit(options)
   const isFormData = typeof FormData !== 'undefined' && body instanceof FormData
+  const defaultTimeoutMs = isFormData
+    ? null
+    : (isLongRunningAiRequest(method, path) ? AI_HTTP_TIMEOUT_MS : DEFAULT_HTTP_TIMEOUT_MS)
   const effectiveTimeoutMs = options?.timeoutMs !== undefined
     ? (options.timeoutMs && options.timeoutMs > 0 ? options.timeoutMs : null)
-    : (isFormData ? null : DEFAULT_HTTP_TIMEOUT_MS)
+    : defaultTimeoutMs
 
   if (effectiveTimeoutMs !== null) {
     const controller = new AbortController()
