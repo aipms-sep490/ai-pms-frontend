@@ -128,4 +128,47 @@ describe('DepartmentCouncilProposalsPage (Phase 3.2 Edit Council + Conflict Sugg
     fireEvent.click(screen.getByRole('button', { name: 'Chạy Bộ giải chống trùng lịch' }))
     expect(await screen.findByText(/Dời phiên HD-SE-02 lùi 20 phút hoặc chuyển cùng tầng nhà Alpha/)).toBeTruthy()
   })
+
+  it('allows moving start date to a later day without max-lock and auto-shifts end date', async () => {
+    const proposal: councilApi.CouncilProposalDto = {
+      id: 43,
+      academicSemesterId: 60004,
+      leadDepartmentId: 1,
+      councilCode: 'HD-SE-02',
+      name: 'Hội đồng CNTT 02',
+      defenseRound: 'MAIN',
+      scheduledStartAt: '2026-12-25T08:00:00+07:00',
+      scheduledEndAt: '2026-12-25T11:30:00+07:00',
+      roomCode: 'AL-302',
+      status: 'DRAFT',
+      concurrencyToken: 'tok-council-2',
+      members: [],
+      projects: [],
+    }
+    mockedCouncilApi.listCouncilProposals.mockResolvedValue([proposal])
+    mockedCouncilApi.updateCouncilProposal.mockResolvedValue({
+      ...proposal,
+      scheduledStartAt: '2026-12-28T09:00:00+07:00',
+      scheduledEndAt: '2026-12-28T12:30:00+07:00',
+      concurrencyToken: 'tok-council-3',
+    })
+
+    mountPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Tải danh sách' }))
+    expect(await screen.findByText(/HD-SE-02 — Hội đồng CNTT 02/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa hội đồng' }))
+    const dialog = await screen.findByRole('dialog')
+    const startInput = dialog.querySelector('input[value="2026-12-25T08:00"]') as HTMLInputElement
+    expect(startInput).toBeTruthy()
+    fireEvent.change(startInput, { target: { value: '2026-12-28T09:00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
+
+    await waitFor(() =>
+      expect(mockedCouncilApi.updateCouncilProposal).toHaveBeenCalledWith(43, expect.objectContaining({
+        scheduledStartAt: '2026-12-28T09:00:00+07:00',
+        scheduledEndAt: '2026-12-28T12:30:00+07:00',
+      })),
+    )
+  })
 })
