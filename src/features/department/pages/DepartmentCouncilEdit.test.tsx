@@ -18,6 +18,7 @@ vi.mock('../../../services/api/council-proposals.api', async (importOriginal) =>
     removeCouncilMember: vi.fn(),
     assignCouncilProject: vi.fn(),
     removeCouncilProject: vi.fn(),
+    reorderCouncilProjects: vi.fn(),
     autoSolveCouncilProposals: vi.fn(),
     exportCouncilProposalsExcel: vi.fn(),
   }
@@ -169,6 +170,80 @@ describe('DepartmentCouncilProposalsPage (Phase 3.2 Edit Council + Conflict Sugg
         scheduledStartAt: '2026-12-28T09:00:00+07:00',
         scheduledEndAt: '2026-12-28T12:30:00+07:00',
       })),
+    )
+  })
+
+  it('applies afternoon session preset and resyncs project slots via reorderCouncilProjects when editing a council with projects', async () => {
+    const proposal: councilApi.CouncilProposalDto = {
+      id: 44,
+      academicSemesterId: 60004,
+      leadDepartmentId: 1,
+      councilCode: 'HD02',
+      name: 'Hội đồng bảo vệ HD02',
+      defenseRound: 'MAIN',
+      scheduledStartAt: '2026-12-25T08:00:00+07:00',
+      scheduledEndAt: '2026-12-25T09:45:00+07:00',
+      roomCode: 'AL-302',
+      status: 'DRAFT',
+      concurrencyToken: 'tok-hd02-1',
+      members: [],
+      projects: [
+        {
+          id: 1,
+          projectId: 130019,
+          projectCode: 'PRJ-1',
+          projectTitle: 'EcoStay AI',
+          slotOrder: 1,
+          slotStartAt: '2026-12-25T08:00:00+07:00',
+          slotEndAt: '2026-12-25T08:45:00+07:00',
+        },
+        {
+          id: 2,
+          projectId: 160019,
+          projectCode: 'PRJ-2',
+          projectTitle: 'TravelSync AI',
+          slotOrder: 2,
+          slotStartAt: '2026-12-25T09:00:00+07:00',
+          slotEndAt: '2026-12-25T09:45:00+07:00',
+        },
+      ],
+    }
+    const updatedProposal: councilApi.CouncilProposalDto = {
+      ...proposal,
+      scheduledStartAt: '2026-12-25T13:30:00+07:00',
+      scheduledEndAt: '2026-12-25T15:15:00+07:00',
+      concurrencyToken: 'tok-hd02-2',
+    }
+    const syncedProposal: councilApi.CouncilProposalDto = {
+      ...updatedProposal,
+      concurrencyToken: 'tok-hd02-3',
+      projects: [
+        { ...proposal.projects[0], slotStartAt: '2026-12-25T13:30:00+07:00', slotEndAt: '2026-12-25T14:15:00+07:00' },
+        { ...proposal.projects[1], slotStartAt: '2026-12-25T14:30:00+07:00', slotEndAt: '2026-12-25T15:15:00+07:00' },
+      ],
+    }
+
+    mockedCouncilApi.listCouncilProposals.mockResolvedValue([proposal])
+    mockedCouncilApi.updateCouncilProposal.mockResolvedValue(updatedProposal)
+    mockedCouncilApi.reorderCouncilProjects.mockResolvedValue(syncedProposal)
+
+    mountPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Tải danh sách' }))
+    expect(await screen.findByText(/HD02 — Hội đồng bảo vệ HD02/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sửa hội đồng' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ca chiều (13:30)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
+
+    await waitFor(() =>
+      expect(mockedCouncilApi.updateCouncilProposal).toHaveBeenCalledWith(44, expect.objectContaining({
+        scheduledStartAt: '2026-12-25T13:30:00+07:00',
+        scheduledEndAt: '2026-12-25T15:15:00+07:00',
+        concurrencyToken: 'tok-hd02-1',
+      })),
+    )
+    await waitFor(() =>
+      expect(mockedCouncilApi.reorderCouncilProjects).toHaveBeenCalledWith(44, [130019, 160019], 'tok-hd02-2'),
     )
   })
 })

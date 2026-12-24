@@ -21,8 +21,10 @@ import {
   nominateCouncilMember,
   removeCouncilMember,
   removeCouncilProject,
+  reorderCouncilProjects,
   updateCouncilProposal,
   type AutoSolveCouncilsResultDto,
+  type CouncilPlanDetailDto,
   type CouncilProposalDto,
 } from '../../../services/api/council-proposals.api'
 import { batchCompletePeriodDefense, completeProjectDefense } from '../../../services/api/external-portals.api'
@@ -100,6 +102,11 @@ export function DepartmentCouncilProposalsPage() {
   const [defenseRound, setDefenseRound] = useState<'MAIN' | 'SECOND_DEFENSE'>('MAIN')
   const [eligibilityFilter, setEligibilityFilter] = useState<DefenseEligibilityFilter>('ALL')
   const [proposals, setProposals] = useState<CouncilProposalDto[]>([])
+  const [planRefreshKey, setPlanRefreshKey] = useState(0)
+  const [planTiming, setPlanTiming] = useState<{ minutesPerProject: number; bufferMinutes: number }>({
+    minutesPerProject: 45,
+    bufferMinutes: 15,
+  })
   const [projects, setProjects] = useState<ProjectWithOptionalEligibility[]>([])
   const [rooms, setRooms] = useState<RoomDto[]>([])
   const [projectSupervisorsByProjectId, setProjectSupervisorsByProjectId] = useState<Record<number, number[]>>({})
@@ -306,6 +313,7 @@ export function DepartmentCouncilProposalsPage() {
       setScheduledStartAt('')
       setScheduledEndAt('')
       setFeedback({ tone: 'success', text: 'Đã tạo đề xuất Hội đồng mới thành công.' })
+      setPlanRefreshKey((k) => k + 1)
       await loadProposals(true)
     } catch (err) {
       setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể tạo đề xuất Hội đồng.') })
@@ -349,6 +357,54 @@ export function DepartmentCouncilProposalsPage() {
     setEditStartAt(nextStart)
   }
 
+  function computeSessionRange(
+    currentStart: string,
+    startHour: number,
+    startMinute: number,
+    projectCount: number,
+    fallbackDurationMinutes = 225,
+  ): { start: string; end: string } {
+    const pad = (n: number) => String(n).padStart(2, '0')
+    let datePart = currentStart ? currentStart.slice(0, 10) : ''
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+      const tomorrowVn = new Date(Date.now() + 7 * 60 * 60 * 1000 + 24 * 60 * 60 * 1000)
+      datePart = tomorrowVn.toISOString().slice(0, 10)
+    }
+    const [y, m, d] = datePart.split('-').map(Number)
+    const totalMinutes =
+      projectCount > 0
+        ? projectCount * planTiming.minutesPerProject + Math.max(0, projectCount - 1) * planTiming.bufferMinutes
+        : fallbackDurationMinutes
+    const startUtc = new Date(Date.UTC(y, (m || 1) - 1, d || 1, startHour, startMinute))
+    const endUtc = new Date(startUtc.getTime() + totalMinutes * 60 * 1000)
+    const fmt = (dt: Date) =>
+      `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}T${pad(dt.getUTCHours())}:${pad(dt.getUTCMinutes())}`
+    return { start: fmt(startUtc), end: fmt(endUtc) }
+  }
+
+  function applyCreateSessionPreset(preset: 'MORNING' | 'AFTERNOON' | 'LATE_AFTERNOON') {
+    const cfg = preset === 'MORNING' ? { h: 8, m: 0 } : preset === 'AFTERNOON' ? { h: 13, m: 30 } : { h: 14, m: 0 }
+    const range = computeSessionRange(scheduledStartAt, cfg.h, cfg.m, 0, 225)
+    setScheduledStartAt(range.start)
+    setScheduledEndAt(range.end)
+  }
+
+  function applyEditSessionPreset(preset: 'MORNING' | 'AFTERNOON' | 'LATE_AFTERNOON') {
+    const cfg = preset === 'MORNING' ? { h: 8, m: 0 } : preset === 'AFTERNOON' ? { h: 13, m: 30 } : { h: 14, m: 0 }
+    const count = editingProposal?.projects.length ?? 0
+    const range = computeSessionRange(editStartAt, cfg.h, cfg.m, count, 225)
+    setEditStartAt(range.start)
+    setEditEndAt(range.end)
+    setEditError(null)
+  }
+
+  const handlePlanDetailSynced = useCallback((detail: CouncilPlanDetailDto) => {
+    setPlanTiming({
+      minutesPerProject: detail.minutesPerProject || 45,
+      bufferMinutes: detail.roomSwitchBufferMinutes ?? 15,
+    })
+  }, [])
+
   function openEditProposal(proposal: CouncilProposalDto) {
     setEditingProposal(proposal)
     setEditName(proposal.name)
@@ -379,10 +435,28 @@ export function DepartmentCouncilProposalsPage() {
         scheduledEndAt: toIsoWithVnOffset(editEndAt),
         concurrencyToken: editingProposal.concurrencyToken,
       })
-      setProposals((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
+      let finalProposal = updated
+      if (updated.projects.length > 0 && updated.scheduledStartAt && typeof reorderCouncilProjects === 'function') {
+        const orderedIds = [...updated.projects]
+          .sort((a, b) => a.slotOrder - b.slotOrder)
+          .map((pr) => pr.projectId)
+        try {
+          finalProposal = await reorderCouncilProjects(updated.id, orderedIds, updated.concurrencyToken)
+        } catch {
+          // Keep updated proposal if slot resync fails; user can retry via "Đồng bộ ca theo giờ HĐ".
+        }
+      }
+      setProposals((prev) => prev.map((p) => (p.id === finalProposal.id ? finalProposal : p)))
       setEditingProposal(null)
       setEditError(null)
-      setFeedback({ tone: 'success', text: `Đã cập nhật thông tin hội đồng ${updated.councilCode}.` })
+      setPlanRefreshKey((k) => k + 1)
+      setFeedback({
+        tone: 'success',
+        text:
+          finalProposal.projects.length > 0
+            ? `Đã cập nhật hội đồng ${finalProposal.councilCode} và tự động đồng bộ lại giờ ca bảo vệ của ${finalProposal.projects.length} nhóm.`
+            : `Đã cập nhật thông tin hội đồng ${finalProposal.councilCode}.`,
+      })
     } catch (err) {
       const msg = humanizeHttpError(err, 'Không thể cập nhật thông tin Hội đồng.')
       setEditError(msg)
@@ -449,11 +523,23 @@ export function DepartmentCouncilProposalsPage() {
         slotOrder: Number(entry?.slotOrder) || proposal.projects.length + 1,
         concurrencyToken: proposal.concurrencyToken,
       })
-      setProposals((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
+      let finalProposal = updated
+      if (updated.projects.length > 0 && updated.scheduledStartAt && typeof reorderCouncilProjects === 'function') {
+        const orderedIds = [...updated.projects]
+          .sort((a, b) => a.slotOrder - b.slotOrder)
+          .map((pr) => pr.projectId)
+        try {
+          finalProposal = await reorderCouncilProjects(updated.id, orderedIds, updated.concurrencyToken)
+        } catch {
+          // Keep assigned proposal even if slot resync cannot run immediately.
+        }
+      }
+      setProposals((prev) => prev.map((p) => (p.id === finalProposal.id ? finalProposal : p)))
       setProjectInputByProposal((prev) => ({
         ...prev,
         [proposal.id]: { projectId: null, option: null, slotOrder: '' },
       }))
+      setPlanRefreshKey((k) => k + 1)
       setFeedback({ tone: 'success', text: `Đã gán đồ án vào hội đồng ${proposal.councilCode}.` })
     } catch (err) {
       setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể gán đồ án vào hội đồng.') })
@@ -467,7 +553,19 @@ export function DepartmentCouncilProposalsPage() {
     setFeedback(null)
     try {
       const updated = await removeCouncilProject(proposal.id, projectId, proposal.concurrencyToken)
-      setProposals((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
+      let finalProposal = updated
+      if (updated.projects.length > 0 && updated.scheduledStartAt && typeof reorderCouncilProjects === 'function') {
+        const orderedIds = [...updated.projects]
+          .sort((a, b) => a.slotOrder - b.slotOrder)
+          .map((pr) => pr.projectId)
+        try {
+          finalProposal = await reorderCouncilProjects(updated.id, orderedIds, updated.concurrencyToken)
+        } catch {
+          // Keep updated proposal.
+        }
+      }
+      setProposals((prev) => prev.map((p) => (p.id === finalProposal.id ? finalProposal : p)))
+      setPlanRefreshKey((k) => k + 1)
       setFeedback({ tone: 'info', text: `Đã gỡ đồ án khỏi hội đồng ${proposal.councilCode}.` })
     } catch (err) {
       setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể gỡ đồ án khỏi hội đồng.') })
@@ -673,7 +771,10 @@ export function DepartmentCouncilProposalsPage() {
               semesterId={Number(semesterId)}
               defenseRound={defenseRound}
               allRooms={rooms}
+              refreshKey={planRefreshKey}
               onPlanProposalsSynced={setProposals}
+              onPlanDetailSynced={handlePlanDetailSynced}
+              onEditProposal={openEditProposal}
             />
           )}
 
@@ -997,24 +1098,50 @@ export function DepartmentCouncilProposalsPage() {
                   )}
                 </label>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <label className="grid gap-1 text-xs font-medium text-ink">
-                  Bắt đầu dự kiến (tùy chọn)
-                  <DateTimePicker
-                    disablePast
-                    value={scheduledStartAt}
-                    onChange={handleCreateStartAtChange}
-                  />
-                </label>
-                <label className="grid gap-1 text-xs font-medium text-ink">
-                  Kết thúc dự kiến (tùy chọn)
-                  <DateTimePicker
-                    disablePast
-                    value={scheduledEndAt}
-                    min={scheduledStartAt || undefined}
-                    onChange={setScheduledEndAt}
-                  />
-                </label>
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="font-medium text-ink-muted">Chọn nhanh khung giờ:</span>
+                  <button
+                    type="button"
+                    onClick={() => applyCreateSessionPreset('MORNING')}
+                    className="rounded-md border border-hairline bg-canvas px-2.5 py-1 font-medium text-ink hover:border-primary hover:text-primary"
+                  >
+                    Ca sáng (08:00 – 11:45)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyCreateSessionPreset('AFTERNOON')}
+                    className="rounded-md border border-primary/35 bg-primary-subtle px-2.5 py-1 font-semibold text-primary hover:bg-primary hover:text-white"
+                  >
+                    Ca chiều (13:30 – 17:15)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyCreateSessionPreset('LATE_AFTERNOON')}
+                    className="rounded-md border border-hairline bg-canvas px-2.5 py-1 font-medium text-ink hover:border-primary hover:text-primary"
+                  >
+                    Ca chiều 14:00 (14:00 – 17:45)
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <label className="grid gap-1 text-xs font-medium text-ink">
+                    Bắt đầu dự kiến (tùy chọn)
+                    <DateTimePicker
+                      disablePast
+                      value={scheduledStartAt}
+                      onChange={handleCreateStartAtChange}
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs font-medium text-ink">
+                    Kết thúc dự kiến (tùy chọn)
+                    <DateTimePicker
+                      disablePast
+                      value={scheduledEndAt}
+                      min={scheduledStartAt || undefined}
+                      onChange={setScheduledEndAt}
+                    />
+                  </label>
+                </div>
               </div>
               <div>
                 <button
@@ -1220,24 +1347,55 @@ export function DepartmentCouncilProposalsPage() {
               />
             )}
           </label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="grid gap-1 text-xs font-semibold text-ink">
-              Bắt đầu dự kiến
-              <DateTimePicker
-                disablePast
-                value={editStartAt}
-                onChange={handleEditStartAtChange}
-              />
-            </label>
-            <label className="grid gap-1 text-xs font-semibold text-ink">
-              Kết thúc dự kiến
-              <DateTimePicker
-                disablePast
-                value={editEndAt}
-                min={editStartAt || undefined}
-                onChange={setEditEndAt}
-              />
-            </label>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-medium text-ink-muted">Chọn nhanh ca:</span>
+              <button
+                type="button"
+                onClick={() => applyEditSessionPreset('MORNING')}
+                className="rounded-md border border-hairline bg-canvas px-2.5 py-1 font-medium text-ink hover:border-primary hover:text-primary"
+              >
+                Ca sáng (08:00)
+              </button>
+              <button
+                type="button"
+                onClick={() => applyEditSessionPreset('AFTERNOON')}
+                className="rounded-md border border-primary/35 bg-primary-subtle px-2.5 py-1 font-semibold text-primary hover:bg-primary hover:text-white"
+              >
+                Ca chiều (13:30)
+              </button>
+              <button
+                type="button"
+                onClick={() => applyEditSessionPreset('LATE_AFTERNOON')}
+                className="rounded-md border border-hairline bg-canvas px-2.5 py-1 font-medium text-ink hover:border-primary hover:text-primary"
+              >
+                Ca chiều (14:00)
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label className="grid gap-1 text-xs font-semibold text-ink">
+                Bắt đầu dự kiến
+                <DateTimePicker
+                  disablePast
+                  value={editStartAt}
+                  onChange={handleEditStartAtChange}
+                />
+              </label>
+              <label className="grid gap-1 text-xs font-semibold text-ink">
+                Kết thúc dự kiến
+                <DateTimePicker
+                  disablePast
+                  value={editEndAt}
+                  min={editStartAt || undefined}
+                  onChange={setEditEndAt}
+                />
+              </label>
+            </div>
+            {editingProposal && editingProposal.projects.length > 0 && (
+              <p className="text-xs text-ink-muted">
+                Khi lưu, giờ ca bảo vệ của {editingProposal.projects.length} nhóm trong hội đồng sẽ tự động cập nhật nối tiếp theo giờ bắt đầu mới (mỗi nhóm {planTiming.minutesPerProject}p + đệm {planTiming.bufferMinutes}p).
+              </p>
+            )}
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button

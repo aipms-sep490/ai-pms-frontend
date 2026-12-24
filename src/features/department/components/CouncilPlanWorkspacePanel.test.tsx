@@ -157,4 +157,75 @@ describe('CouncilPlanWorkspacePanel (T07-T08)', () => {
       ),
     )
   })
+
+  it('configures afternoon working windows via preset and repairs mismatched council slots in 1 click', async () => {
+    const mismatchedProposal: councilApi.CouncilProposalDto = {
+      id: 77,
+      academicSemesterId: 1,
+      leadDepartmentId: 10,
+      councilCode: 'HD02',
+      name: 'Hội đồng bảo vệ HD02',
+      defenseRound: 'MAIN',
+      scheduledStartAt: '2026-12-25T06:30:00Z', // 13:30 VN
+      scheduledEndAt: '2026-12-25T10:15:00Z', // 17:15 VN
+      roomCode: 'AL-302',
+      status: 'HAS_CONFLICTS',
+      concurrencyToken: 'tok-p77',
+      members: [],
+      projects: [
+        {
+          id: 1,
+          projectId: 130019,
+          projectCode: 'PRJ-A',
+          projectTitle: 'EcoStay AI',
+          slotOrder: 1,
+          slotStartAt: '2026-12-25T01:00:00Z', // stale 08:00 VN
+          slotEndAt: '2026-12-25T01:45:00Z',
+        },
+      ],
+    }
+    const planWithMismatch: councilApi.CouncilPlanDetailDto = {
+      ...basePlan,
+      proposals: [mismatchedProposal],
+    }
+    api.getOrCreateCouncilPlan.mockResolvedValue(planWithMismatch)
+    api.listCouncilPlanCandidates.mockResolvedValue({
+      page: 1,
+      pageSize: 20,
+      totalCount: 0,
+      coverage: basePlan.coverage,
+      items: [],
+    })
+    api.updateCouncilPlan.mockResolvedValue({ ...planWithMismatch, concurrencyToken: 'tok-plan-2' })
+    api.setCouncilPlanRooms.mockResolvedValue({ ...planWithMismatch, concurrencyToken: 'tok-plan-3' })
+    api.reorderCouncilProjects.mockResolvedValue(mismatchedProposal)
+
+    render(<CouncilPlanWorkspacePanel semesterId={1} defenseRound="MAIN" allRooms={[]} />)
+
+    const syncBtn = await screen.findByRole('button', { name: 'Đồng bộ ca theo giờ HĐ' })
+    fireEvent.click(syncBtn)
+    await waitFor(() =>
+      expect(api.reorderCouncilProjects).toHaveBeenCalledWith(77, [130019], 'tok-p77'),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chỉ ca chiều (13:30–17:30)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu cấu hình kế hoạch' }))
+
+    await waitFor(() =>
+      expect(api.updateCouncilPlan).toHaveBeenCalledWith(
+        10,
+        expect.objectContaining({
+          workingWindows: expect.arrayContaining([
+            expect.objectContaining({
+              date: '2026-12-25',
+              startTime: '13:30',
+              endTime: '17:30',
+              breakStart: null,
+              breakEnd: null,
+            }),
+          ]),
+        }),
+      ),
+    )
+  })
 })

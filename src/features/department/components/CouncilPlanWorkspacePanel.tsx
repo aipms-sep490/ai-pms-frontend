@@ -36,7 +36,10 @@ interface Props {
   semesterId: number
   defenseRound: 'MAIN' | 'SECOND_DEFENSE'
   allRooms: RoomDto[]
+  refreshKey?: number
   onPlanProposalsSynced?: (proposals: CouncilProposalDto[]) => void
+  onPlanDetailSynced?: (plan: CouncilPlanDetailDto) => void
+  onEditProposal?: (proposal: CouncilProposalDto) => void
 }
 
 const bucketLabels: Record<string, string> = {
@@ -101,11 +104,72 @@ function fmtVn(iso?: string | null): string {
   return d.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false })
 }
 
+function getVnTodayYmd(): string {
+  const vn = new Date(Date.now() + 7 * 60 * 60 * 1000)
+  return vn.toISOString().slice(0, 10)
+}
+
+function addDaysYmd(ymd: string, days: number): string {
+  const [y, m, d] = ymd.split('-').map(Number)
+  const dt = new Date(Date.UTC(y || 2026, (m || 1) - 1, (d || 1) + days))
+  return dt.toISOString().slice(0, 10)
+}
+
+function isWeekendYmd(ymd: string): boolean {
+  const [y, m, d] = ymd.split('-').map(Number)
+  const dow = new Date(Date.UTC(y || 2026, (m || 1) - 1, d || 1)).getUTCDay()
+  return dow === 0 || dow === 6
+}
+
+function buildPresetDates(existingWindows: WorkingWindowDto[], proposals: CouncilProposalDto[]): string[] {
+  const dates = new Set<string>()
+  if (existingWindows.length > 0) {
+    for (const w of existingWindows) {
+      if (w.date) dates.add(w.date)
+    }
+  } else {
+    for (const p of proposals) {
+      if (p.scheduledStartAt) {
+        const d = new Date(p.scheduledStartAt)
+        if (!Number.isNaN(d.getTime())) {
+          dates.add(new Date(d.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10))
+        }
+      }
+    }
+    let cur = addDaysYmd(getVnTodayYmd(), 1)
+    let addedWeekdays = 0
+    while (addedWeekdays < 5) {
+      if (!isWeekendYmd(cur)) {
+        dates.add(cur)
+        addedWeekdays++
+      }
+      cur = addDaysYmd(cur, 1)
+    }
+  }
+  return Array.from(dates).sort()
+}
+
+function hasSlotTimeMismatch(proposal: CouncilProposalDto): boolean {
+  if (!proposal.scheduledStartAt || !proposal.scheduledEndAt || proposal.projects.length === 0) return false
+  const pStart = new Date(proposal.scheduledStartAt).getTime()
+  const pEnd = new Date(proposal.scheduledEndAt).getTime()
+  if (Number.isNaN(pStart) || Number.isNaN(pEnd)) return false
+  return proposal.projects.some((pr) => {
+    if (!pr.slotStartAt || !pr.slotEndAt) return true
+    const s = new Date(pr.slotStartAt).getTime()
+    const e = new Date(pr.slotEndAt).getTime()
+    return Number.isNaN(s) || Number.isNaN(e) || s < pStart || e > pEnd
+  })
+}
+
 export function CouncilPlanWorkspacePanel({
   semesterId,
   defenseRound,
   allRooms,
+  refreshKey = 0,
   onPlanProposalsSynced,
+  onPlanDetailSynced,
+  onEditProposal,
 }: Props) {
   const [plan, setPlan] = useState<CouncilPlanDetailDto | null>(null)
   const [candidatePage, setCandidatePage] = useState<CouncilCandidatePageDto | null>(null)
@@ -168,8 +232,9 @@ export function CouncilPlanWorkspacePanel({
       setWindows(data.workingWindows ?? [])
       setSelectedRoomIds(data.rooms.map((r) => r.roomId))
       onPlanProposalsSynced?.(data.proposals)
+      onPlanDetailSynced?.(data)
     },
-    [onPlanProposalsSynced],
+    [onPlanProposalsSynced, onPlanDetailSynced],
   )
 
   const loadPlan = useCallback(async (opts?: { preserveValidation?: boolean; preserveFeedback?: boolean }) => {
@@ -225,15 +290,15 @@ export function CouncilPlanWorkspacePanel({
     [],
   )
 
-  // Reload plan whenever semesterId or defenseRound changes (cancels stale requests!)
+  // Reload plan whenever semesterId, defenseRound, or external manual mutation refreshKey changes
   useEffect(() => {
     setCandPageNum(1)
-    void loadPlan()
+    void loadPlan(refreshKey > 0 ? { preserveFeedback: true } : undefined)
     return () => {
       planAbortRef.current?.abort()
       candAbortRef.current?.abort()
     }
-  }, [loadPlan])
+  }, [loadPlan, refreshKey])
 
   // Reload server-side paginated candidates when plan/page/filter changes
   useEffect(() => {
@@ -255,9 +320,79 @@ export function CouncilPlanWorkspacePanel({
     setFeedback({ tone: 'error', text: humanizeHttpError(err, fallback) })
   }
 
+  function applyWindowPreset(mode: 'AFTERNOON' | 'FULL_CONTINUOUS' | 'FULL_WITH_BREAK' | 'MORNING' | 'DEFAULT_CLEAR') {
+    if (mode === 'DEFAULT_CLEAR') {
+      setWindows([])
+      return
+    }
+    const dates = buildPresetDates(windows, plan?.proposals ?? [])
+    const presetConfig: Record<Exclude<typeof mode, 'DEFAULT_CLEAR'>, Omit<WorkingWindowDto, 'date'>> = {
+      AFTERNOON: { startTime: '13:30', endTime: '17:30', breakStart: null, breakEnd: null },
+      FULL_CONTINUOUS: { startTime: '08:00', endTime: '17:30', breakStart: null, breakEnd: null },
+      FULL_WITH_BREAK: { startTime: '08:00', endTime: '17:30', breakStart: '12:00', breakEnd: '13:30' },
+      MORNING: { startTime: '08:00', endTime: '12:00', breakStart: null, breakEnd: null },
+    }
+    const cfg = presetConfig[mode]
+    setWindows(dates.map((date) => ({ date, ...cfg })))
+  }
+
+  function addWorkingWindowRow() {
+    const lastDate = windows.length > 0 ? windows[windows.length - 1].date : getVnTodayYmd()
+    const nextDate = addDaysYmd(lastDate, 1)
+    const template = windows[windows.length - 1]
+    setWindows((prev) => [
+      ...prev,
+      {
+        date: nextDate,
+        startTime: template?.startTime || '13:30',
+        endTime: template?.endTime || '17:30',
+        breakStart: template?.breakStart ?? null,
+        breakEnd: template?.breakEnd ?? null,
+      },
+    ])
+  }
+
+  function updateWorkingWindowRow(index: number, patch: Partial<WorkingWindowDto>) {
+    setWindows((prev) => prev.map((w, i) => (i === index ? { ...w, ...patch } : w)))
+  }
+
+  function removeWorkingWindowRow(index: number) {
+    setWindows((prev) => prev.filter((_, i) => i !== index))
+  }
+
   async function handleSaveConfig(e: React.FormEvent) {
     e.preventDefault()
     if (!plan) return
+    const normalizedWindows: WorkingWindowDto[] = windows.map((w) => ({
+      date: w.date.trim(),
+      startTime: w.startTime.trim(),
+      endTime: w.endTime.trim(),
+      breakStart: w.breakStart?.trim() || null,
+      breakEnd: w.breakEnd?.trim() || null,
+    }))
+    for (const w of normalizedWindows) {
+      if (!w.date || !w.startTime || !w.endTime || w.startTime >= w.endTime) {
+        setFeedback({
+          tone: 'error',
+          text: `Khung giờ ngày ${w.date || '(trống)'} không hợp lệ: giờ kết thúc phải sau giờ bắt đầu.`,
+        })
+        return
+      }
+      if ((w.breakStart && !w.breakEnd) || (!w.breakStart && w.breakEnd)) {
+        setFeedback({
+          tone: 'error',
+          text: `Khung giờ ngày ${w.date}: vui lòng điền đủ cả giờ bắt đầu và kết thúc nghỉ trưa, hoặc để trống cả hai.`,
+        })
+        return
+      }
+      if (w.breakStart && w.breakEnd && w.breakStart >= w.breakEnd) {
+        setFeedback({
+          tone: 'error',
+          text: `Khung giờ nghỉ trưa ngày ${w.date} không hợp lệ: giờ kết thúc nghỉ phải sau giờ bắt đầu nghỉ.`,
+        })
+        return
+      }
+    }
     setBusy(true)
     setFeedback(null)
     setConflictRefreshNotice(null)
@@ -268,12 +403,12 @@ export function CouncilPlanWorkspacePanel({
         minutesPerProject,
         roomSwitchBufferMinutes: bufferMinutes,
         allowEarlyDraft,
-        workingWindows: windows,
+        workingWindows: normalizedWindows,
         concurrencyToken: plan.concurrencyToken,
       })
       const withRooms = await setCouncilPlanRooms(updated.id, selectedRoomIds, updated.concurrencyToken)
       syncPlanState(withRooms)
-      setFeedback({ tone: 'success', text: 'Đã lưu cấu hình kế hoạch và danh sách phòng.' })
+      setFeedback({ tone: 'success', text: 'Đã lưu cấu hình kế hoạch, khung giờ làm việc và danh sách phòng.' })
     } catch (err) {
       await handleConcurrency409(err, 'Không thể lưu cấu hình kế hoạch.')
     } finally {
@@ -440,6 +575,27 @@ export function CouncilPlanWorkspacePanel({
       setFeedback({ tone: 'success', text: `Đã cập nhật thứ tự nhóm trong ${proposal.councilCode}.` })
     } catch (err) {
       await handleConcurrency409(err, 'Không thể đổi thứ tự nhóm.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleSyncCouncilSlots(proposal: CouncilProposalDto) {
+    if (proposal.projects.length === 0) return
+    const orderedIds = [...proposal.projects]
+      .sort((a, b) => a.slotOrder - b.slotOrder)
+      .map((pr) => pr.projectId)
+    setBusy(true)
+    setFeedback(null)
+    try {
+      await reorderCouncilProjects(proposal.id, orderedIds, proposal.concurrencyToken)
+      await loadPlan({ preserveFeedback: true })
+      setFeedback({
+        tone: 'success',
+        text: `Đã đồng bộ lại ca bảo vệ của ${orderedIds.length} nhóm theo khung giờ mới của ${proposal.councilCode}. Bấm "Kiểm tra toàn bộ (H1–H9)" để xác nhận.`,
+      })
+    } catch (err) {
+      await handleConcurrency409(err, `Không thể đồng bộ lại ca cho ${proposal.councilCode}.`)
     } finally {
       setBusy(false)
     }
@@ -790,6 +946,142 @@ export function CouncilPlanWorkspacePanel({
                 Lưu cấu hình kế hoạch
               </button>
             </div>
+
+            {/* Working Windows (Morning / Afternoon / Continuous) */}
+            <div className="space-y-2 border-t border-slate-200 pt-2.5 md:col-span-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-semibold text-slate-800">
+                    Khung giờ tổ chức hội đồng (Sáng / Chiều / Nghỉ trưa)
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    {windows.length === 0
+                      ? 'Đang dùng mặc định máy chủ (08:00–17:30, nghỉ trưa 12:00–13:30 → Tự động đề xuất luôn ưu tiên xếp ca sáng đến 11:45 trước). Chọn "Chỉ ca chiều" hoặc "Cả ngày không nghỉ trưa" rồi bấm Lưu để xếp buổi chiều.'
+                      : `Đang cấu hình ${windows.length} khung giờ. Bấm "Lưu cấu hình kế hoạch" để áp dụng trước khi chạy Tự động đề xuất.`}
+                  </p>
+                </div>
+                {plan.canEdit && (
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => applyWindowPreset('AFTERNOON')}
+                      className="rounded-md border border-indigo-300 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
+                    >
+                      Chỉ ca chiều (13:30–17:30)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyWindowPreset('FULL_CONTINUOUS')}
+                      className="rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                    >
+                      Cả ngày không nghỉ trưa (08:00–17:30)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyWindowPreset('FULL_WITH_BREAK')}
+                      className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                    >
+                      Sáng &amp; Chiều (nghỉ 12:00–13:30)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => applyWindowPreset('MORNING')}
+                      className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                    >
+                      Chỉ ca sáng (08:00–12:00)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={addWorkingWindowRow}
+                      className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                    >
+                      + Thêm ngày
+                    </button>
+                    {windows.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => applyWindowPreset('DEFAULT_CLEAR')}
+                        className="rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100"
+                      >
+                        Về mặc định
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {windows.length > 0 && (
+                <div className="space-y-1.5">
+                  {windows.map((w, idx) => (
+                    <div
+                      key={`${w.date}-${idx}`}
+                      className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                    >
+                      <label className="inline-flex items-center gap-1 text-slate-600">
+                        <span>Ngày</span>
+                        <input
+                          type="date"
+                          value={w.date}
+                          disabled={!plan.canEdit}
+                          onChange={(e) => updateWorkingWindowRow(idx, { date: e.target.value })}
+                          className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs text-slate-900"
+                        />
+                      </label>
+                      <label className="inline-flex items-center gap-1 text-slate-600">
+                        <span>Từ</span>
+                        <input
+                          type="time"
+                          value={w.startTime}
+                          disabled={!plan.canEdit}
+                          onChange={(e) => updateWorkingWindowRow(idx, { startTime: e.target.value })}
+                          className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs text-slate-900"
+                        />
+                      </label>
+                      <label className="inline-flex items-center gap-1 text-slate-600">
+                        <span>Đến</span>
+                        <input
+                          type="time"
+                          value={w.endTime}
+                          disabled={!plan.canEdit}
+                          onChange={(e) => updateWorkingWindowRow(idx, { endTime: e.target.value })}
+                          className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs text-slate-900"
+                        />
+                      </label>
+                      <label className="inline-flex items-center gap-1 text-slate-600">
+                        <span>Nghỉ trưa</span>
+                        <input
+                          type="time"
+                          value={w.breakStart ?? ''}
+                          disabled={!plan.canEdit}
+                          onChange={(e) => updateWorkingWindowRow(idx, { breakStart: e.target.value || null })}
+                          className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs text-slate-900"
+                          aria-label={`Bắt đầu nghỉ trưa ngày ${w.date}`}
+                        />
+                        <span>–</span>
+                        <input
+                          type="time"
+                          value={w.breakEnd ?? ''}
+                          disabled={!plan.canEdit}
+                          onChange={(e) => updateWorkingWindowRow(idx, { breakEnd: e.target.value || null })}
+                          className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs text-slate-900"
+                          aria-label={`Kết thúc nghỉ trưa ngày ${w.date}`}
+                        />
+                      </label>
+                      {plan.canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => removeWorkingWindowRow(idx)}
+                          aria-label={`Xóa khung giờ ngày ${w.date}`}
+                          className="ml-auto rounded border border-rose-200 px-2 py-0.5 text-xs text-rose-700 hover:bg-rose-50"
+                        >
+                          Xóa
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
             {allRooms.length > 0 && (
               <div className="md:col-span-4">
                 <div className="mb-1 text-xs font-medium text-slate-700">Phòng dự kiến của kế hoạch:</div>
@@ -928,7 +1220,27 @@ export function CouncilPlanWorkspacePanel({
                           {planStatusLabel[p.status] ?? p.status}
                         </ColorPill>
                       </div>
-                      <div className="flex shrink-0 gap-1">
+                      <div className="flex flex-wrap shrink-0 gap-1">
+                        {onEditProposal && (
+                          <button
+                            type="button"
+                            disabled={busy || !plan.canEdit || p.isLocked}
+                            onClick={() => onEditProposal(p)}
+                            className="whitespace-nowrap rounded border border-indigo-300 bg-indigo-50 px-2 py-0.5 font-medium text-indigo-800 hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            Đổi giờ / Phòng
+                          </button>
+                        )}
+                        {hasSlotTimeMismatch(p) && (
+                          <button
+                            type="button"
+                            disabled={busy || !plan.canEdit || p.isLocked}
+                            onClick={() => void handleSyncCouncilSlots(p)}
+                            className="whitespace-nowrap rounded border border-amber-400 bg-amber-50 px-2 py-0.5 font-semibold text-amber-900 hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            Đồng bộ ca theo giờ HĐ
+                          </button>
+                        )}
                         <button
                           type="button"
                           disabled={busy || !plan.canEdit}
