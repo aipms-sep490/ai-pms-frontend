@@ -339,6 +339,36 @@ export function DepartmentCouncilProposalsPage() {
     return `${shifted.getFullYear()}-${pad(shifted.getMonth() + 1)}-${pad(shifted.getDate())}T${pad(shifted.getHours())}:${pad(shifted.getMinutes())}`
   }
 
+  function resolvePresetDate(currentStart: string): string {
+    if (currentStart && /^\d{4}-\d{2}-\d{2}/.test(currentStart)) {
+      return currentStart.slice(0, 10)
+    }
+    const existingDate = proposals.find((p) => p.scheduledStartAt)?.scheduledStartAt
+    if (existingDate) {
+      const local = toLocalInputValue(existingDate)
+      if (local && new Date(local).getTime() > Date.now()) return local.slice(0, 10)
+    }
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    return `${tomorrow.getFullYear()}-${pad(tomorrow.getMonth() + 1)}-${pad(tomorrow.getDate())}`
+  }
+
+  function applySessionPreset(
+    currentStart: string,
+    session: 'MORNING' | 'AFTERNOON',
+    setStart: (v: string) => void,
+    setEnd: (v: string) => void,
+  ) {
+    const datePart = resolvePresetDate(currentStart)
+    if (session === 'MORNING') {
+      setStart(`${datePart}T08:00`)
+      setEnd(`${datePart}T11:45`)
+    } else {
+      setStart(`${datePart}T13:30`)
+      setEnd(`${datePart}T17:30`)
+    }
+  }
+
   function handleCreateStartAtChange(nextStart: string) {
     setScheduledEndAt((currentEnd) => shiftEndToFollowStart(scheduledStartAt, nextStart, currentEnd))
     setScheduledStartAt(nextStart)
@@ -997,6 +1027,23 @@ export function DepartmentCouncilProposalsPage() {
                   )}
                 </label>
               </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-medium text-ink-muted">Chọn nhanh ca:</span>
+                <button
+                  type="button"
+                  onClick={() => applySessionPreset(scheduledStartAt, 'MORNING', setScheduledStartAt, setScheduledEndAt)}
+                  className="rounded-md border border-hairline bg-canvas px-2.5 py-1 font-medium text-ink hover:border-primary hover:text-primary"
+                >
+                  Ca sáng (08:00–11:45)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applySessionPreset(scheduledStartAt, 'AFTERNOON', setScheduledStartAt, setScheduledEndAt)}
+                  className="rounded-md border border-hairline bg-canvas px-2.5 py-1 font-medium text-ink hover:border-primary hover:text-primary"
+                >
+                  Ca chiều (13:30–17:30)
+                </button>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label className="grid gap-1 text-xs font-medium text-ink">
                   Bắt đầu dự kiến (tùy chọn)
@@ -1220,6 +1267,23 @@ export function DepartmentCouncilProposalsPage() {
               />
             )}
           </label>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-medium text-ink-muted">Chọn nhanh ca:</span>
+            <button
+              type="button"
+              onClick={() => applySessionPreset(editStartAt, 'MORNING', setEditStartAt, setEditEndAt)}
+              className="rounded-md border border-hairline bg-canvas px-2.5 py-1 font-medium text-ink hover:border-primary hover:text-primary"
+            >
+              Ca sáng (08:00–11:45)
+            </button>
+            <button
+              type="button"
+              onClick={() => applySessionPreset(editStartAt, 'AFTERNOON', setEditStartAt, setEditEndAt)}
+              className="rounded-md border border-hairline bg-canvas px-2.5 py-1 font-medium text-ink hover:border-primary hover:text-primary"
+            >
+              Ca chiều (13:30–17:30)
+            </button>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="grid gap-1 text-xs font-semibold text-ink">
               Bắt đầu dự kiến
