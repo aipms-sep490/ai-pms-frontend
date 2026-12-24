@@ -136,6 +136,7 @@ export function DepartmentCouncilProposalsPage() {
   const [editRoomCode, setEditRoomCode] = useState('')
   const [editStartAt, setEditStartAt] = useState('')
   const [editEndAt, setEditEndAt] = useState('')
+  const [editError, setEditError] = useState<string | null>(null)
 
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error' | 'info'; text: string } | null>(null)
@@ -321,22 +322,55 @@ export function DepartmentCouncilProposalsPage() {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
   }
 
+  function shiftEndToFollowStart(prevStart: string, nextStart: string, currentEnd: string): string {
+    if (!nextStart || !currentEnd) return currentEnd
+    const nextStartDate = new Date(nextStart)
+    const currentEndDate = new Date(currentEnd)
+    if (Number.isNaN(nextStartDate.getTime()) || Number.isNaN(currentEndDate.getTime())) return currentEnd
+    if (currentEndDate > nextStartDate) return currentEnd
+    const prevStartDate = prevStart ? new Date(prevStart) : null
+    const rawDuration =
+      prevStartDate && !Number.isNaN(prevStartDate.getTime()) && currentEndDate > prevStartDate
+        ? currentEndDate.getTime() - prevStartDate.getTime()
+        : 3 * 60 * 60 * 1000
+    const durationMs = Math.max(60 * 60 * 1000, rawDuration)
+    const shifted = new Date(nextStartDate.getTime() + durationMs)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    return `${shifted.getFullYear()}-${pad(shifted.getMonth() + 1)}-${pad(shifted.getDate())}T${pad(shifted.getHours())}:${pad(shifted.getMinutes())}`
+  }
+
+  function handleCreateStartAtChange(nextStart: string) {
+    setScheduledEndAt((currentEnd) => shiftEndToFollowStart(scheduledStartAt, nextStart, currentEnd))
+    setScheduledStartAt(nextStart)
+  }
+
+  function handleEditStartAtChange(nextStart: string) {
+    setEditEndAt((currentEnd) => shiftEndToFollowStart(editStartAt, nextStart, currentEnd))
+    setEditStartAt(nextStart)
+  }
+
   function openEditProposal(proposal: CouncilProposalDto) {
     setEditingProposal(proposal)
     setEditName(proposal.name)
     setEditRoomCode(proposal.roomCode ?? '')
     setEditStartAt(toLocalInputValue(proposal.scheduledStartAt))
     setEditEndAt(toLocalInputValue(proposal.scheduledEndAt))
+    setEditError(null)
   }
 
   async function handleUpdateProposal(e: React.FormEvent) {
     e.preventDefault()
     if (!editingProposal || !editName.trim()) {
-      setFeedback({ tone: 'error', text: 'Vui lòng nhập Tên hội đồng trước khi lưu.' })
+      setEditError('Vui lòng nhập Tên hội đồng trước khi lưu.')
+      return
+    }
+    if (editStartAt && editEndAt && editEndAt <= editStartAt) {
+      setEditError('Thời gian kết thúc dự kiến phải sau thời gian bắt đầu dự kiến.')
       return
     }
     setBusy(true)
     setFeedback(null)
+    setEditError(null)
     try {
       const updated = await updateCouncilProposal(editingProposal.id, {
         name: editName.trim(),
@@ -347,9 +381,12 @@ export function DepartmentCouncilProposalsPage() {
       })
       setProposals((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
       setEditingProposal(null)
+      setEditError(null)
       setFeedback({ tone: 'success', text: `Đã cập nhật thông tin hội đồng ${updated.councilCode}.` })
     } catch (err) {
-      setFeedback({ tone: 'error', text: humanizeHttpError(err, 'Không thể cập nhật thông tin Hội đồng.') })
+      const msg = humanizeHttpError(err, 'Không thể cập nhật thông tin Hội đồng.')
+      setEditError(msg)
+      setFeedback({ tone: 'error', text: msg })
     } finally {
       setBusy(false)
     }
@@ -966,8 +1003,7 @@ export function DepartmentCouncilProposalsPage() {
                   <DateTimePicker
                     disablePast
                     value={scheduledStartAt}
-                    max={scheduledEndAt || undefined}
-                    onChange={setScheduledStartAt}
+                    onChange={handleCreateStartAtChange}
                   />
                 </label>
                 <label className="grid gap-1 text-xs font-medium text-ink">
@@ -1141,9 +1177,14 @@ export function DepartmentCouncilProposalsPage() {
         title={editingProposal ? `Sửa Hội đồng ${editingProposal.councilCode}` : 'Sửa Hội đồng'}
         description="Cập nhật tên, phòng dự kiến hoặc khung giờ tổ chức hội đồng."
         busy={busy}
-        onClose={() => setEditingProposal(null)}
+        onClose={() => { setEditingProposal(null); setEditError(null) }}
       >
         <form onSubmit={(e) => void handleUpdateProposal(e)} className="grid gap-3">
+          {editError && (
+            <div role="alert" className="rounded-lg border border-status-error-border bg-status-error-bg px-3 py-2 text-xs font-medium text-status-error-text">
+              {editError}
+            </div>
+          )}
           <label className="grid gap-1 text-xs font-semibold text-ink">
             Tên hội đồng
             <input
@@ -1185,8 +1226,7 @@ export function DepartmentCouncilProposalsPage() {
               <DateTimePicker
                 disablePast
                 value={editStartAt}
-                max={editEndAt || undefined}
-                onChange={setEditStartAt}
+                onChange={handleEditStartAtChange}
               />
             </label>
             <label className="grid gap-1 text-xs font-semibold text-ink">
